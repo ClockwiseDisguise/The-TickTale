@@ -2,7 +2,7 @@ import type { AccountId } from '@ticktale/core';
 
 export type AccountStatus = 'active' | 'disabled';
 export type AccountRole = 'user' | 'admin';
-/** 对局记录与胜率统计的可见范围；昵称、头像等基本信息始终公开。 */
+/** 汇总统计的可见范围；昵称、头像等基本信息始终公开。 */
 export type RecordsVisibility = 'public' | 'friends' | 'private';
 
 /** 服务端账号记录。跨局身份复用 core 的共享词汇，账号与座位的绑定仍归大厅。 */
@@ -24,7 +24,7 @@ export interface Account {
   readonly avatarFrameId: string | null;
   /** 选中的聊天气泡主题 id；null 表示保留原生气泡。素材本体由管理员维护。 */
   readonly bubbleThemeId: string | null;
-  /** 对局记录与胜率统计的可见范围；昵称、头像等基本信息仍公开。 */
+  /** 汇总统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;

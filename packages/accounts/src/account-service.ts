@@ -53,7 +53,7 @@ export interface AccountService {
   /** 按 id 的方法只供可信服务端使用；HTTP 宿主须先确认访问者权限。 */
   getProfile(id: AccountId): Promise<AccountProfile | undefined>;
   /**
-   * 他人主页：账号停用或不存在时返回 undefined。可见范围只约束对局记录与统计，
+   * 他人主页：账号停用或不存在时返回 undefined。可见范围只约束汇总统计，
    * 昵称、头像等基本信息仍对他人可见。
    */
   getPublicProfile(id: AccountId): Promise<PublicProfileView | undefined>;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, LoaderCircle, RefreshCw, Search, Shield } from 'lucide-react';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
@@ -15,14 +15,16 @@ import { AiPresets } from './AiPresets';
 import { AvatarFrames } from './AvatarFrames';
 import { BubbleThemes } from './BubbleThemes';
 import { ServerStatus } from './ServerStatus';
+import { GameArchive } from '../records/GameArchive';
+import { LlmRequests } from './LlmRequests';
 import './admin.css';
 
 const PAGE_SIZE = 20;
 const roomStatus: Record<AdminRoomDto['status'], string> = { lobby: '准备中', playing: '进行中', finished: '已结束', closed: '已关闭' };
-const ADMIN_TABS = ['accounts', 'rooms', 'invitations', 'avatarFrames', 'bubbleThemes', 'aiPresets', 'status'] as const;
+const ADMIN_TABS = ['accounts', 'rooms', 'games', 'traces', 'invitations', 'avatarFrames', 'bubbleThemes', 'aiPresets', 'status'] as const;
 type AdminTab = typeof ADMIN_TABS[number];
 const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
-  accounts: '账号管理', rooms: '房间管理', invitations: '邀请注册', avatarFrames: '头像框', bubbleThemes: '气泡主题', aiPresets: 'AI 预设', status: '服务器状态',
+  accounts: '账号管理', rooms: '房间管理', games: '对局记录', traces: 'AI 调试', invitations: '邀请注册', avatarFrames: '头像框', bubbleThemes: '气泡主题', aiPresets: 'AI 预设', status: '服务器状态',
 };
 type Action =
   | { kind: 'account'; account: AdminAccountDto }
@@ -41,6 +43,9 @@ export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome():
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
   const [tab, setTab] = useState<AdminTab>('accounts');
+  const [gameId, setGameId] = useState('');
+  const [archiveDenied, setArchiveDenied] = useState(false);
+  const revokeArchive = useCallback(() => setArchiveDenied(true), []);
   const panel = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -104,7 +109,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     if (next === tab) return;
     preservePanelViewport(panel.current);
     setState({ status: 'loading', resource: '' });
-    setTab(next); setStatus(''); setOffset(0); setNotice('');
+    setGameId(''); setTab(next); setStatus(''); setOffset(0); setNotice('');
   }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
@@ -154,7 +159,10 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、头像框、气泡主题、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
     <MotionTabs className="profile-tabs admin-tabs" activeKey={tab} label="后台管理模块">{ADMIN_TABS.map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{ADMIN_TAB_LABELS[id]}</button>)}</MotionTabs>
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
-      {tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
+      {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
+        : tab === 'games' ? <GameArchive initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
+        : tab === 'traces' ? <LlmRequests gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
+        : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();
         const nextQuery = search.trim();

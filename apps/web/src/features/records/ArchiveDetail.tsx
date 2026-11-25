@@ -1,0 +1,43 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { ROLES } from '../../shared/roles/catalog';
+import { ReadState, roster, source, status, storyteller, time } from './controls';
+import { gameDetail } from './transport';
+import { useArchiveRead } from './useArchiveRead';
+import { ArchiveEvents } from './ArchiveEvents';
+
+export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
+  gameId: string; onDebug?(id: string): void; back(): void; onDenied(): void;
+}) {
+  const admin = !!onDebug;
+  const load = useCallback(() => gameDetail(admin, gameId), [admin, gameId]);
+  const [live, setLive] = useState(false);
+  const detail = useArchiveRead(load, live, onDenied);
+  const game = detail.data;
+  useEffect(() => { setLive(game?.status === 'running'); }, [game?.status]);
+  return <section className={admin ? 'archive-workspace' : 'records-history archive-workspace'}>
+    <button className="back-link" type="button" autoFocus onClick={back}><ArrowLeft size={16} />返回对局列表</button>
+    <ReadState loading={!game && detail.loading} error={detail.error} retry={detail.refresh} />
+    {game && <>
+      <div className="records-toolbar"><h2>{game.title ?? '对局详情'}</h2>{onDebug && <button type="button" className="button button--secondary" onClick={() => onDebug(gameId)}>查看本局 AI 调试</button>}</div>
+      <p className="archive-summary"><strong>{status[game.status]}</strong> · {source[game.source]} · {roster[game.roster]}阵容 · {storyteller[game.storytellerType]}说书人</p>
+      <dl className="archive-facts"><div><dt>对局 ID</dt><dd>{gameId}</dd></div><div><dt>房间 ID</dt><dd>{game.roomId ?? '未知'}</dd></div>
+        <div><dt>开局时间</dt><dd>{time(game.startedAt)}</dd></div><div><dt>结束时间</dt><dd>{game.endedAt === null ? '—' : time(game.endedAt)}</dd></div>
+        <div><dt>胜方</dt><dd>{game.winner === 'good' ? '善良阵营' : game.winner === 'evil' ? '邪恶阵营' : '未确认'}</dd></div>
+        <div><dt>真相揭示</dt><dd>{game.revealed ? '已揭示' : '未揭示'}</dd></div></dl>
+      {game.incomplete && <p className="records-note">部分记录缺失。</p>}
+      {'canFavorite' in game && !game.canFavorite && <p className="records-note">本局不在可收藏范围内。可收藏最近 20 场已计入战绩的对局，最多收藏 20 场。</p>}
+      <h3>参与者</h3>
+      {game.participants.length ? <div className="record-detail-table-wrap"><table className="record-detail-table">
+        <thead><tr>{['席位', '参与者', '操控方式', '角色', '阵营', '状态', '胜负'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{game.participants.map(p => <tr key={p.actorId}>
+          <td>{p.kind === 'controller' ? '模拟操作者' : p.kind === 'storyteller' ? '说书人' : p.seat === null ? '玩家' : p.seat + ' 号'}</td>
+          <td>{p.displayName ?? p.actorId}</td><td>{p.actorType === 'simulated' ? '模拟手控席位' : p.actorType === 'ai' ? 'AI' : '真人'}</td>
+          <td>{p.role ? ROLES.find(r => r.id.toLowerCase() === p.role!.replaceAll('-', '').toLowerCase())?.name ?? p.role : '—'}</td>
+          <td>{p.alignment === 'good' ? '善良' : p.alignment === 'evil' ? '邪恶' : '—'}</td>
+          <td>{p.alive === null ? '—' : p.alive ? '存活' : '出局'}</td><td>{p.won === null ? '—' : p.won ? '胜利' : '落败'}</td>
+        </tr>)}</tbody></table></div> : <p className="records-note">没有留存参与者信息。</p>}
+      <ArchiveEvents admin={admin} game={game} onDenied={onDenied} />
+    </>}
+  </section>;
+}

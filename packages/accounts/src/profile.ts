@@ -38,7 +38,7 @@ export interface PublicAccountProfile {
   readonly createdAt: number;
 }
 
-/** 他人主页视图：基本信息始终返回；可见范围只控制对局记录与统计。 */
+/** 他人主页视图：基本信息始终返回；可见范围只控制汇总统计。 */
 export interface PublicProfileView {
   readonly profile: PublicAccountProfile;
   readonly recordsVisibility: RecordsVisibility;

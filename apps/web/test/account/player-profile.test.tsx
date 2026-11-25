@@ -44,12 +44,15 @@ it('shows a public profile without email, keeps basic info when records are hidd
   const { unmount } = render(<PlayerProfileModal accountId="p2" fallbackName="玩家2" onClose={() => {}} />);
   await screen.findByText('@player2');
   expect(screen.queryByText('player2@example.com')).toBeNull();
-  expect(screen.queryByText('该玩家未向你公开对局记录与统计')).toBeNull();
+  expect(screen.queryByText('该玩家未向你公开胜率统计')).toBeNull();
+  expect(screen.queryByRole('tab', { name: '对局回顾' })).toBeNull();
+  expect(vi.mocked(fetch).mock.calls.map(([path]) => path)).toContain('/api/accounts/p2/stats');
+  expect(vi.mocked(fetch).mock.calls.map(([path]) => path).some(path => String(path).includes('/games'))).toBe(false);
   unmount();
 
   const privateView = render(<PlayerProfileModal accountId="private" fallbackName="私密玩家" onClose={() => {}} />);
   await screen.findByText('@private');
-  expect(screen.getByText('该玩家未向你公开对局记录与统计')).toBeTruthy();
+  expect(screen.getByText('该玩家未向你公开胜率统计')).toBeTruthy();
   privateView.unmount();
 
   render(<PlayerProfileModal accountId="missing" fallbackName="隐身玩家" onClose={() => {}} />);

@@ -72,7 +72,7 @@ export const bubbleThemeListResponseSchema = z.strictObject({
 /** 严格白名单：误把 Account 直接交给网络层时，密码摘要等额外字段会使校验失败。 */
 export const accountRoleSchema = z.enum(['user', 'admin']);
 export const accountStatusSchema = z.enum(['active', 'disabled']);
-/** 对局记录与胜率统计的可见范围；基本信息不受它影响。 */
+/** 汇总统计的可见范围；基本信息不受它影响。 */
 export const recordsVisibilitySchema = z.enum(['public', 'friends', 'private']);
 export const accountProfileSchema = z.strictObject({
   id: identifierSchema,
@@ -104,7 +104,7 @@ export const publicAccountProfileSchema = z.strictObject({
 
 /**
  * 账号不存在或停用时统一返回 visible:false，不区分原因。
- * `recordsHidden` 是“当前查看者”是否被挡在对局记录与统计之外，基本信息始终可见。
+ * `recordsHidden` 是“当前查看者”是否被挡在汇总统计之外，基本信息始终可见。
  */
 export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible', [
   z.strictObject({

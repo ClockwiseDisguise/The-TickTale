@@ -32,7 +32,7 @@ function publicProfile(profile: PublicAccountProfileDto): PublicUserProfile {
     createdAt: profile.createdAt,
   };
 }
-/** 返回 null 表示账号不存在或不可用；recordsHidden 只影响对局记录，基本信息照常展示。 */
+/** 返回 null 表示账号不存在或不可用；recordsHidden 只影响汇总统计，基本信息照常展示。 */
 export async function remotePlayerProfile(accountId: string): Promise<PublicPlayerProfile | null> {
   const result = publicAccountProfileResponseSchema.parse(
     await http(`/accounts/${encodeURIComponent(accountId)}/profile`, undefined, 'GET'),

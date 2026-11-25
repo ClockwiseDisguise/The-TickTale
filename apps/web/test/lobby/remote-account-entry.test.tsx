@@ -141,7 +141,7 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
     if (path === '/api/auth/login') return new Response(JSON.stringify({ profile, expiresAt: Date.now()+60000 }));
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
-    if (path === `/api/accounts/${profile.id}/games`) return Response.json({ recent: [], favorites: [] });
+    if (path.split('?')[0] === '/api/games') return Response.json({ items: [], nextCursor: null });
     if (path === `/api/accounts/${profile.id}/stats`) return Response.json({ total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] });
     if (path === '/api/ai-presets') return Response.json({ presets: [] });
     if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
@@ -168,7 +168,7 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(screen.getAllByText('新玩家2').length).toBeGreaterThan(0));
 
-  fireEvent.click(screen.getByRole('tab', { name: '对局回顾' }));
+  fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
   expect(await screen.findByText('还没有对局记录')).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '胜率统计' }));
   expect(await screen.findByText('还没有胜率统计')).toBeTruthy();

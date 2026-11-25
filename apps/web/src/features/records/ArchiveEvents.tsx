@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AdminGameRecordDetailDto, GameRecordEventsDto } from '@ticktale/protocol';
+import type { JournalEntry } from '@ticktale/core';
+import { JournalList } from '../game/journal/JournalList';
+import { ReadState, time } from './controls';
+import { gameEvents } from './transport';
+import { useArchiveRead } from './useArchiveRead';
+
+type EventRow = GameRecordEventsDto['items'][number];
+type Group = { id: string; kind: 'journal'; entries: JournalEntry[] } | { id: string; kind: 'chat'; entry: Extract<EventRow['payload'], { kind: 'chat' }>['entry'] };
+function groupEvents(rows: EventRow[]) {
+  const groups: Group[] = [];
+  for (const row of rows) {
+    const previous = groups.at(-1);
+    if (row.payload.kind === 'chat') groups.push({ id: row.id, kind: 'chat', entry: row.payload.entry });
+    else if (previous?.kind === 'journal') previous.entries.push(row.payload.entry);
+    else groups.push({ id: row.id, kind: 'journal', entries: [row.payload.entry] });
+  }
+  return groups;
+}
+
+export function ArchiveEvents({ admin, game, onDenied }: { admin: boolean; game: AdminGameRecordDetailDto; onDenied(): void }) {
+  const [reset, setReset] = useState(0);
+  return <EventStream key={reset} admin={admin} game={game} onDenied={onDenied} restart={() => setReset(value => value + 1)} />;
+}
+function EventStream({ admin, game, onDenied, restart }: {
+  admin: boolean; game: AdminGameRecordDetailDto; onDenied(): void; restart(): void;
+}) {
+  const previous = useRef<GameRecordEventsDto & { clipped: boolean } | null>(null);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const old = previous.current;
+    const last = old?.items.at(-1);
+    const page = await gameEvents(admin, game.gameId, old && last ? { scope: old.scope, order: last.order } : null);
+    const sameStream = old?.scope === page.scope;
+    const items = sameStream ? old.items.concat(page.items) : page.items;
+    const combined = { ...page, items: items.slice(-600), clipped: items.length > 600 || (sameStream && old.clipped) };
+    if (!signal.aborted) previous.current = combined;
+    return combined;
+  }, [admin, game.gameId]);
+  const [hasMore, setHasMore] = useState(false);
+  const result = useArchiveRead(load, game.status === 'running' && !hasMore, onDenied);
+  const terminalRead = useRef(game.status);
+  useEffect(() => {
+    setHasMore(!!result.data?.nextCursor);
+    if (terminalRead.current !== game.status && !result.loading) {
+      terminalRead.current = game.status;
+      result.refresh();
+    }
+  }, [result.data, result.loading, result.refresh, game.status]);
+  const groups = useMemo(() => groupEvents(result.data?.items ?? []), [result.data]);
+  const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
+    name: p.displayName ?? undefined, online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
+  const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
+  return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>
+    {result.data && <span className="records-note">{result.data.scope === 'full' ? '完整事件' : '当前账号可见'}</span>}</div>
+    <ReadState loading={!result.data && result.loading} error={result.error} retry={result.refresh} />
+    {result.data && <>{result.data.clipped && <p className="records-note">当前显示最近加载的 600 条。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
+      {!groups.length && <p className="records-note">暂无可见事件或公开聊天。</p>}
+      {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} />
+        : <article className="archive-chat" key={group.id}><header><strong>{group.entry.sender.displayName}</strong><small>公开发言 · {time(group.entry.at)}</small></header><p>{group.entry.body}</p></article>)}
+      {result.data.nextCursor && <button className="button button--secondary" type="button" disabled={result.loading} onClick={result.refresh}>加载更多事件</button>}
+    </>}
+  </section>;
+}

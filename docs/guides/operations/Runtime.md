@@ -57,9 +57,9 @@ pnpm dev
 
 | 适配器 | 配置 | 保留的数据 |
 | --- | --- | --- |
-| PGlite（默认） | `TICKTALE_STORAGE=pglite`；目录默认 `.data/ticktale`，可用 `TICKTALE_PGLITE_DATA_DIR` 覆盖 | 账号、昵称和头像跨重启保留；会话在内存，重启后重新登录；启动自动迁移 |
+| PGlite（默认） | `TICKTALE_STORAGE=pglite`；目录默认 `.data/ticktale`，可用 `TICKTALE_PGLITE_DATA_DIR` 覆盖 | 账号资料、档案、战绩与调试记录跨重启保留；会话在内存，重启后重新登录；启动自动迁移 |
 | 内存 | 显式 `TICKTALE_STORAGE=memory` | 账号和会话随进程丢失；仅用于临时开发或测试；不能用持久账号 CLI 初始化 |
-| PostgreSQL + Redis | `TICKTALE_STORAGE=database`、`DATABASE_URL`、`REDIS_URL` | PostgreSQL 保留账号资料，Redis 保留会话并应用有效期；按需以 `TICKTALE_MIGRATE_ON_START=true` 启动迁移 |
+| PostgreSQL + Redis | `TICKTALE_STORAGE=database`、`DATABASE_URL`、`REDIS_URL` | PostgreSQL 保留账号资料、档案、战绩与调试记录，Redis 保留会话并应用有效期；按需以 `TICKTALE_MIGRATE_ON_START=true` 启动迁移 |
 
 省略或留空 `TICKTALE_PGLITE_DATA_DIR` 均使用默认持久目录，并不切换为内存。相对自定义路径由运行进程解析，跨 CLI/服务端使用时优先指定相同绝对路径。首次使用新 PostgreSQL 数据库需先准备 schema，或在执行账号初始化前设置 `TICKTALE_MIGRATE_ON_START=true`；账号命令也使用相同迁移配置。数据库适配器是同一运行时的存储选择，不是另一套账号或游戏服务。外部 PostgreSQL/Redis 的连接与部署需在目标环境验收。
 
@@ -150,7 +150,13 @@ pnpm dev
 
 ## 生命周期与迁移边界
 
-所有适配器下，房间、准备、进行中的对局、待决策、对局日志、验证码和 WS 去重记录仍在单个服务进程内存。浏览器刷新或网络重连通过 `session.get` 恢复本人可见的状态快照（不含日志内容，只带 `journalHead/journalEpoch`），再用 `session.journal` 按 `afterOffset` 和 `epoch` 分页补齐日志；**服务进程重启会丢失房间与对局**。账号持久化不意味着游戏持久化：账号、好友、**已结束对局的累计胜率战绩**以及每账号最近 20 条对局引用（另可收藏 20 条）随账号存储落库（共享记录 `game_records` + 账号引用 `account_game_results`；`memory` 适配器下仍只在进程内存），引用全部消失的共享记录会被删除。当前提供最近对局、收藏列表与单局详情查询，但没有完整历史分页、复盘、事件重放或跨节点房间恢复。公聊和私聊在房间存续期间保留，开局不清空，房间删除或到期回收后丢弃，详见[聊天契约](../../reference/platform/CommunicationAndStorytellerDevelopment.md#通道与完成语义)；邮件验证及尚未注册角色能力没有可用服务。静态角色目录、美术和脚本测试不能证明这些功能存在。
+房间、准备状态、引擎和待决策保存在单个权威服务进程。浏览器重连沿用 `session.get` 与 `session.journal`。服务重启时会话中的游戏无法续玩，持久化库中遗留的 running 档案标记为 interrupted，pending 模型调用标记为 cancelled。memory 适配器重启后清空所有记录。
+
+PGlite 启动时自动迁移，外部 PostgreSQL 部署应用迁移 0020–0023（或使用上文的启动迁移选项）。迁移保留已有累计胜率、最近和收藏引用，按留存的玩家快照、战绩引用与日志回填 legacy 档案，以 incomplete 标记历史缺口。已裁剪的行无法重建。新档案从正式房间或单人模拟开局起保存，独立于房间回收和收藏窗口。事件包含正式日志及开局后公开聊天，私聊没有独立归档流。
+
+含 AI 玩家的对局和单人模拟只存档。全真人玩家正式对局继续计入胜率，真人或 AI 说书人均可主持。AI 玩家使用独立 actor ID。普通账号仅能查看自己参与的对局，管理员可在后台实时读取全部档案和模型调用。
+
+`TICKTALE_LLM_TRACE_RETENTION_DAYS` 为调试正文保留天数，默认 7，须为正整数。到期清除完整请求、响应、解析、执行和错误正文，保留调用元数据、到期标记及对局档案。认证 header 和 API key 不进入调试记录。导出附件和查看正文均要求当前会话拥有管理员权限。
 
 当前严格协议信封为 **v8**。旧标签页、旧缓存页面与旧连接需刷新加载新客户端；前后端应同步更新。不兼容旧双宿主协议，也不保留旧业务缓存迁移。`{ accepted: true }` 只表示请求已接受，后续以授权快照为准；接受后的异步失败由 `operation.failed` 提供请求标识和错误，该事件不参与序列 ACK。
 
