@@ -20,7 +20,7 @@ export const llmRequestMetadataSchema = z.strictObject({
   startedAt: timestampSchema, completedAt: timestampSchema.nullable(), durationMs: timestampSchema.nullable(),
   promptDigest: z.string().nullable(), contentDigest: z.string().nullable(), status,
   usage: z.strictObject({ inputTokens: timestampSchema, outputTokens: timestampSchema }).nullable(),
-  parseStatus: z.enum(['pending', 'succeeded', 'failed', 'skipped']),
+  parseStatus: z.enum(['pending', 'succeeded', 'failed', 'skipped', 'interrupted']),
   executionStatus: z.enum(['unknown', 'accepted', 'rejected', 'cancelled', 'expired', 'silent']), expired: z.boolean(),
 });
 export const llmRequestDetailSchema = llmRequestMetadataSchema.extend({

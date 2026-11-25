@@ -98,7 +98,7 @@ it('retries a known terminal result at shutdown after an extended storage outage
   available = true;
   await recorder.dispose();
   expect(await archive.detail({ kind: 'participant', accountId }, gameId)).toMatchObject({
-    status: 'finished', endedAt: 12, revealed: true, winner: 'good', participants: expect.arrayContaining([expect.objectContaining({ role: 'soldier' })]),
+    status: 'finished', endedAt: 20, revealed: true, winner: 'good', participants: expect.arrayContaining([expect.objectContaining({ role: 'soldier' })]),
   });
 });
 

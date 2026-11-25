@@ -50,9 +50,12 @@ export function createInMemoryLlmRequestRepository(archive: GameArchiveRepositor
     async interruptPending(now) {
       let count = 0;
       for (const [id, request] of requests) {
-        if (request.status !== 'pending') continue;
-        requests.set(id, { ...request, status: 'cancelled', completedAt: now, parseStatus: request.parseStatus === 'pending' ? 'skipped' : request.parseStatus,
-          error: request.expired ? null : { code: 'process-interrupted' } });
+        if (request.status === 'pending') {
+          requests.set(id, { ...request, status: 'cancelled', completedAt: now, parseStatus: request.parseStatus === 'pending' ? 'skipped' : request.parseStatus,
+            error: request.expired ? null : { code: 'process-interrupted' } });
+        } else if (request.parseStatus === 'pending') {
+          requests.set(id, { ...request, parseStatus: 'interrupted' });
+        } else continue;
         count++;
       }
       return count;

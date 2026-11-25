@@ -172,20 +172,23 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
 });
 it('hides the displayed body immediately when list metadata expires before a pending detail read', async () => {
   let expired = false;
+  const recovered = { ...trace, parseStatus: 'interrupted' };
   let finish!: (response: Response) => void;
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
     if (path === '/api/admin/llm-requests/try1') {
-      if (!expired) return Response.json(body);
+      if (!expired) return Response.json({ ...body, ...recovered });
       return new Promise<Response>(done => { finish = done; });
     }
-    return Response.json(page([{ ...trace, expired }]));
+    return Response.json(page([{ ...recovered, expired }]));
   });
   vi.stubGlobal('fetch', fetcher); vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
-  await screen.findByText(/私有提示/); expired = true;
+  await screen.findByText(/私有提示/);
+  expect(screen.getByText('进程中断，解析结果未确认')).toBeTruthy();
+  expired = true;
   await act(async () => { vi.advanceTimersByTime(3000); });
   expect(screen.queryByText(/私有提示/)).toBeNull();
   expect(screen.getByText(/调试正文已到期/)).toBeTruthy();

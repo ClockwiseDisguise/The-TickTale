@@ -43,7 +43,7 @@ const blockedRequests = new Set<ClientRequest['type']>([
 ]);
 
 export function createSinglePlayerService(options: {
-  createRuntime: (now: () => number, options: { manualProgression: true; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'> }) => SinglePlayerRuntime;
+  createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'> }) => SinglePlayerRuntime;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
 }) {
@@ -246,12 +246,13 @@ export function createSinglePlayerService(options: {
     }
   }
   async function initialize(owner: AccountProfileDto, mode: SimulationMode): Promise<Simulation> {
-    const startedAt = options.now?.() ?? Date.now();
+    const recordingNow = options.now ?? Date.now;
+    const startedAt = recordingNow();
     const sim: Simulation = {
       id: randomUUID(), mode, hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
       profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    sim.runtime = options.createRuntime(() => clock(sim), { manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName } });
+    sim.runtime = options.createRuntime(() => clock(sim), { recordingNow, manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName } });
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {

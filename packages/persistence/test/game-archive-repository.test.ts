@@ -327,6 +327,23 @@ function llmContract(repository: () => LlmRequestRepository, archive: () => Game
     expect(await requests.detail(prompt.attemptId)).toMatchObject({ status: 'cancelled', parseStatus: 'skipped',
       executionStatus: 'unknown', responseBody: null, error: { code: 'process-interrupted' }, completedAt: 4000 });
   });
+  it.each([false, true])('recovers a missing parse receipt after transport settled (expired=%s)', async expired => {
+    const requests = repository();
+    await archive().start(mixed);
+    for (const status of ['succeeded', 'failed', 'cancelled'] as const) {
+      await requests.start({ ...prompt, attemptId: status });
+      await requests.complete(status, { status, completedAt: 1012, durationMs: 12, usage: { inputTokens: 3, outputTokens: 1 },
+        responseBody: 'raw\0\n', responseText: 'answer', error: status === 'succeeded' ? null : { code: status } });
+      if (status === 'cancelled') await requests.setOutcome(status, { executionStatus: 'expired', executionResult: { reason: 'deadline' } });
+    }
+    if (expired) expect(await requests.expireBodies(2000, 100)).toBe(3);
+    const before = await Promise.all(['succeeded', 'failed', 'cancelled'].map(id => requests.detail(id)));
+    expect(await requests.interruptPending(4000)).toBe(3);
+    expect(await requests.interruptPending(4001)).toBe(0);
+    for (const row of before) {
+      expect(await requests.detail(row!.attemptId)).toEqual({ ...row, parseStatus: 'interrupted' });
+    }
+  });
   it.each([['cancelled', 'aborted'], ['failed', 'http']] as const)(
     'attaches late physical receipts to %s/%s, respecting retention and preserving terminal results', async (status, code) => {
       const requests = repository();

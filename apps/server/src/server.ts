@@ -16,7 +16,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { parsePlayerTiming, playerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -51,7 +51,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     if (build && build.playerBundleSha256 !== roomPlayerBundle(playerContent, effectiveTiming).playerBundleSha256) {
       throw new Error('已加载的玩家资料与发布指纹不一致');
     }
-    const appOptions = { ...options, traceNow: now, registry, playerContent, playerTiming: effectiveTiming, now, logger, ...(build && { releaseBuild: {
+    const appOptions = { ...options, registry, playerContent, playerTiming: effectiveTiming, now, logger, ...(build && { releaseBuild: {
       ...build, protocolVersion: PROTOCOL_VERSION,
     } }) };
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({

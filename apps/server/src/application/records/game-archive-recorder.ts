@@ -27,7 +27,7 @@ function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
   return participants;
 }
 
-export function createGameArchiveRecorder(repository: GameArchiveRepository, now: () => number, logger: Logger, simulator?: Simulator) {
+export function createGameArchiveRecorder(repository: GameArchiveRepository, recordingNow: () => number, logger: Logger, simulator?: Simulator) {
   type Recording = {
     actors: GameArchiveActor[];
     accounts: Set<AccountId>;
@@ -58,7 +58,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
     const { gameId } = input;
     try { await retry(() => repository.start(input)); } catch {
       active.delete(gameId);
-      const endedAt = now();
+      const endedAt = recordingNow();
       // A rejected write may already have committed. Roll back only a row that exists.
       const reconcile = async () => {
         const row = await repository.detail({ kind: 'admin' }, gameId);
@@ -151,7 +151,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
     if (!record) return;
     active.delete(gameId);
     if (!record.finished) {
-      const endedAt = now();
+      const endedAt = recordingNow();
       void terminal(gameId, { status: 'interrupted', endedAt });
     }
   }
@@ -166,7 +166,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
       const ai = players.filter(actor => actor.actorType === 'ai').length;
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
       active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
-      await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: room.updatedAt,
+      await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: recordingNow(),
         source: simulator ? 'simulation' : 'room', roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
         storytellerType: room.storyteller.kind, participants }));
     },
@@ -183,9 +183,9 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, now
     async finish(result: FinishedGame) {
       const record = active.get(result.gameId);
       if (record) record.finished = true;
-      const { gameId, endedAt, winner, revealed } = result;
+      const { gameId, winner, revealed } = result;
       const participants = result.players.map(({ accountId, role, alignment, alive, won }) => ({ actorId: accountId, role, alignment, alive, won }));
-      await terminal(gameId, { status: 'finished', endedAt, winner, revealed, participants });
+      await terminal(gameId, { status: 'finished', endedAt: recordingNow(), winner, revealed, participants });
     },
     async dispose() {
       for (const gameId of active.keys()) interrupt(gameId);

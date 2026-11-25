@@ -6,7 +6,7 @@ import { accessDenied, useArchiveRead } from '../records/useArchiveRead';
 import { readAttempt } from './llmTransport';
 
 export const transportStatus = { pending: '等待响应', succeeded: '成功', failed: '失败', cancelled: '已取消' };
-const parseStatus = { pending: '等待解析', succeeded: '成功', failed: '失败', skipped: '已跳过' };
+const parseStatus = { pending: '等待解析', succeeded: '成功', failed: '失败', skipped: '已跳过', interrupted: '进程中断，解析结果未确认' };
 const executionStatus = { unknown: '未确认', accepted: '已采纳', rejected: '已拒绝', cancelled: '已取消', expired: '执行已超时', silent: '静默或跳过' };
 const kind = { initial: '初次请求', repair: '修复请求', fallback: '备用请求' };
 const json = (value: unknown) => value == null ? null : JSON.stringify(value, null, 2);

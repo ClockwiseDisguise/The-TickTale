@@ -6,7 +6,7 @@ export const DEFAULT_LLM_BODY_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
 export type LlmAttemptKind = 'initial' | 'repair' | 'fallback';
 export type LlmActorKind = 'player' | 'storyteller';
 export type LlmRequestStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
-export type LlmParseStatus = 'pending' | 'succeeded' | 'failed' | 'skipped';
+export type LlmParseStatus = 'pending' | 'succeeded' | 'failed' | 'skipped' | 'interrupted';
 export type LlmExecutionStatus = 'unknown' | 'accepted' | 'rejected' | 'cancelled' | 'expired' | 'silent';
 
 export interface LlmRequestUsage {
@@ -53,7 +53,7 @@ export interface LlmRequestComplete {
 }
 
 export interface LlmRequestOutcome {
-  readonly parseStatus?: Exclude<LlmParseStatus, 'pending'>;
+  readonly parseStatus?: Exclude<LlmParseStatus, 'pending' | 'interrupted'>;
   readonly executionStatus?: Exclude<LlmExecutionStatus, 'unknown'>;
   /** JSON 序列化后的解析结果。 */
   readonly parsedResult?: unknown;
@@ -111,6 +111,7 @@ export interface LlmRequestRepository {
   detail(attemptId: string): Promise<LlmRequestDetail | undefined>;
   /** Supplement a settled abort, timeout or HTTP failure without changing its terminal status. */
   attachLateReceipt(attemptId: string, receipt: Pick<LlmRequestComplete, 'usage' | 'responseBody' | 'responseText'>): Promise<void>;
+  /** Recover unfinished transport or parse stages after process loss. Returns the number of affected attempts. */
   interruptPending(now: number): Promise<number>;
   expireBodies(now: number, retentionMs?: number): Promise<number>;
 }

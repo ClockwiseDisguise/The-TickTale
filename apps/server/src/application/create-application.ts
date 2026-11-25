@@ -22,7 +22,8 @@ import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly now?: () => number;
-  readonly traceNow?: () => number;
+  /** Host time for archive lifecycle and model receipts when gameplay uses a simulated clock. */
+  readonly recordingNow?: () => number;
   readonly random?: RandomSource;
   readonly storyteller?: (roomId: string) => Storyteller;
   readonly registry?: CharacterRegistry;
@@ -60,8 +61,9 @@ export function createApplication(services: AccountServices, cookieName: string,
   const now = options.now ?? Date.now;
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
-  const archive = createGameArchiveRecorder(services.gameArchive, now, logger, options.simulationOwner);
-  const traces = createLlmRequestRecorder(services.llmRequests, options.traceNow ?? now, async gameId => {
+  const recordingNow = options.recordingNow ?? now;
+  const archive = createGameArchiveRecorder(services.gameArchive, recordingNow, logger, options.simulationOwner);
+  const traces = createLlmRequestRecorder(services.llmRequests, recordingNow, async gameId => {
     logger.error('model request write failed (game ' + gameId + ')');
     await archive.markIncomplete(gameId);
   });

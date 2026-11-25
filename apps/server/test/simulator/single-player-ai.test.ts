@@ -18,7 +18,7 @@ const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: 
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispose())); vi.unstubAllGlobals(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };
-async function fixture(configured = true) {
+async function fixture(configured = true, wallNow?: () => number) {
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
@@ -29,7 +29,7 @@ async function fixture(configured = true) {
     await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   }
   const release = createReleaseGate({ now: () => 0 });
-  const service = createSinglePlayerService({ createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, releaseGames: release.games('simulator'), now, random, manualClock: true, recordGame: false }) });
+  const service = createSinglePlayerService({ now: wallNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...progression, releaseGames: release.games('simulator'), now, random, manualClock: true, recordGame: false }) });
   cleanup.push(() => service.dispose());
   return { service, services, release };
 }
@@ -67,13 +67,15 @@ it('rejects AI mode without a configured model and preserves the manual simulati
 });
 
 it('awaits an old simulator storyteller HTTP receipt across a restart', async () => {
-  const { service, services, release } = await fixture();
+  let wallNow = 1_000_000;
+  const { service, services, release } = await fixture(true, () => wallNow);
   let finish!: () => void;
   const response = new Promise<void>(resolve => { finish = resolve; });
   const fetch = vi.fn(async () => { await response; return { ok: false, status: 500 }; });
   vi.stubGlobal('fetch', fetch);
   try {
     let sim = (await service.create(owner, { mode: 'ai-storyteller' })).state!;
+    await service.operate(owner, sim.id, { type: 'advance', seconds: 10 });
     const run = (type: ClientRequest['type'], payload: Record<string, unknown> = {}) => service.operate(owner, sim.id, {
       type: 'request', actorId: sim.hostId, request: command(type, { roomId: sim.snapshot.room.id, ...payload }),
     });
@@ -92,18 +94,20 @@ it('awaits an old simulator storyteller HTTP receipt across a restart', async ()
     expect((await services.gameArchive.events(viewer, archiveId, { limit: 200 }))!.items.every(row =>
       row.payload.kind !== 'journal' || row.payload.entry.audience.kind === 'public')).toBe(true);
     const next = sim.tasks.find(task => task.action === 'progress')!;
+    wallNow += 10;
     await service.operate(owner, sim.id, { type: 'progress', taskId: next.id });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    wallNow += 20;
     let replaced = false;
     const restart = service.operate(owner, sim.id, { type: 'restart' }).then(result => { replaced = true; return result; });
     await new Promise(resolve => setTimeout(resolve, 1050));
     expect(replaced).toBe(false);
     const old = await services.llmRequests.list({ gameId: archiveId, limit: 100 });
-    expect(old.items).toContainEqual(expect.objectContaining({ status: 'cancelled', parseStatus: 'skipped', executionStatus: 'unknown' }));
     expect(release.status().active.simulator).toBe(1);
     finish();
     expect((await restart).state!.id).not.toBe(sim.id);
-    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({ status: 'interrupted', revealed: false });
+    expect(old.items).toContainEqual(expect.objectContaining({ status: 'cancelled', parseStatus: 'skipped', executionStatus: 'unknown', startedAt: 1_000_010, completedAt: 1_000_030 }));
+    expect(await services.gameArchive.detail(viewer, archiveId)).toMatchObject({ status: 'interrupted', revealed: false, startedAt: 1_000_000, endedAt: 1_000_030 });
     expect(release.status().active.simulator).toBe(0);
   } finally { finish(); }
 });

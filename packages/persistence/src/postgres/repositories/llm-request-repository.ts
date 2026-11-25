@@ -79,7 +79,11 @@ export function createPostgresLlmRequestRepository<TResult extends PgQueryResult
           const [row] = await tx.with(changed).select({ n: sql<number>`count(*)::int` }).from(changed);
           count += row?.n ?? 0;
         }
-        return count;
+        // The transport receipt can commit before the independent parse receipt.
+        const parses = tx.$with('interrupted_parses').as(tx.update(requests).set({ parseStatus: 'interrupted' })
+          .where(eq(requests.parseStatus, 'pending')).returning({ id: requests.attemptId }));
+        const [row] = await tx.with(parses).select({ n: sql<number>`count(*)::int` }).from(parses);
+        return count + (row?.n ?? 0);
       });
     },
     async expireBodies(now, retentionMs = DEFAULT_LLM_BODY_RETENTION_MS) {

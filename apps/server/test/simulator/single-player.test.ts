@@ -12,7 +12,7 @@ import {
 } from '@ticktale/persistence';
 import { createApplication, type ApplicationOptions } from '../../src/application/create-application.js';
 import { createOfficialRegistry } from '@ticktale/characters';
-import type { AccountId, RoleId } from '@ticktale/core';
+import type { AccountId, GameId, RoleId, RoomId } from '@ticktale/core';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 
@@ -32,7 +32,7 @@ function fixture(options: ApplicationOptions = {}, liveNow?: () => number) {
   );
   const service = createSinglePlayerService({ now: liveNow, createRuntime: (now, progression) => createApplication(services, 'session', { ...options, ...progression, now, manualClock: !liveNow, recordGame: false }) });
   cleanup.push(() => service.dispose());
-  return Object.assign(service, { stats: services.gameStats });
+  return Object.assign(service, { stats: services.gameStats, archive: services.gameArchive });
 }
 
 function state(response: SimulationResponse) {
@@ -58,6 +58,28 @@ async function prepare(service: ReturnType<typeof fixture>, assignment = roles) 
 }
 
 describe('single player runtime', () => {
+  it('orders a fast-forwarded simulation by host time and preserves the chat clock through finish', async () => {
+    let wallNow = 1_000_000;
+    const service = fixture({}, () => wallNow);
+    const lobby = state(await service.create(owner));
+    await service.operate(owner, lobby.id, { type: 'advance', seconds: 10 });
+    const { sim, run } = await prepare(service);
+    const id = sim.snapshot.game!.id as GameId;
+    const admin = { kind: 'admin' } as const;
+    wallNow += 100;
+    await run(sim.hostId, 'chat.send', { channel: 'public', body: 'simulation time' });
+    // A later formal game starts while the simulator is ten game seconds ahead.
+    const formalId = 'later-room-game' as GameId;
+    await service.archive.start({ gameId: formalId, roomId: '123456' as RoomId, title: 'Formal', source: 'room',
+      roster: 'human', storytellerType: 'human', startedAt: wallNow, participants: [] });
+    wallNow += 100;
+    await run(sim.hostId, 'game.command', { command: { type: 'forceEnd', winner: 'good', reason: 'Simulation finished' } });
+    await expect.poll(async () => (await service.archive.detail(admin, id))?.status).toBe('finished');
+    expect(await service.archive.detail(admin, id)).toMatchObject({ startedAt: 1_000_000, endedAt: 1_000_200 });
+    expect((await service.archive.list(admin, { limit: 2 })).items.map(game => game.gameId)).toEqual([formalId, id]);
+    expect((await service.archive.events(admin, id, { limit: 200 }))?.items.map(row => row.payload)).toContainEqual(
+      expect.objectContaining({ kind: 'chat', entry: expect.objectContaining({ at: 1_010_100, body: 'simulation time' }) }));
+  });
   it('resumes one isolated room with five occupied virtual seats under concurrent creation', async () => {
     const service = fixture();
     expect(await service.mine(owner)).toEqual({ state: null });

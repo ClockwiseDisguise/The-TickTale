@@ -23,7 +23,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
     {heading}
     {aiSeats && <section className="game-section">
       <h3>AI 玩家</h3>
-      <p className="muted">AI 玩家使用开局时房主的模型配置。含 AI 玩家的对局不会计入任何人的战绩和历史。</p>
+      <p className="muted">AI 玩家使用开局时房主的模型配置。含 AI 玩家的对局会保存在参与者的「我的对局」中，不计入胜率。</p>
       {available < emptySeats && <p role="status">当前还有 {emptySeats} 个空座位，成员名额剩余 {available} 个。</p>}
       <div className="button-row">
         <button type="button" className="button button--primary" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>用 AI 填满空座位</button>
