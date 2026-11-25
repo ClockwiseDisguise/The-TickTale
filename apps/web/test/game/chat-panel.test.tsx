@@ -291,7 +291,7 @@ it('renders bubble themes from the room projection, own profile, and departed pr
     expect(themed.style.minWidth).not.toBe('');
     expect(themed.style.getPropertyValue('--bt-src')).toBe(`url("${bubbleUrl}")`);
     expect(themed.style.getPropertyValue('--bt-slice')).toBe('50 62 40 112 fill');
-    expect(themed.style.getPropertyValue('--bt-width')).toContain('var(--bs-fit)');
+    expect(themed.style.getPropertyValue('--bt-width')).toContain('var(--bs-fit, 1)');
     expect(screen.getByText('未知主题').className).toBe('');
     await waitFor(() => expect(screen.getByText('我的气泡', { selector: '.bubble-art__text' }).closest('p')?.className).toBe('chat-bubble bubble-art'));
     await waitFor(() => expect(screen.getByText('离开者的气泡', { selector: '.bubble-art__text' }).closest('p')?.className).toBe('chat-bubble bubble-art'));
