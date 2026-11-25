@@ -1,6 +1,6 @@
 # AI 玩家提示与回合协议
 
-每次发言或游戏操作使用 `player-turn-v2`。模型收到两条消息，一条 `system`，一条 `user`。
+每次发言或游戏操作使用 `player-turn-v3`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
 system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
@@ -46,24 +46,26 @@ user   = self + information + actions + log + memory + strategy + persona + task
 | 字段 | 来源与含义 |
 | --- | --- |
 | `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
-| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ id, text }] }`。 |
+| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ text }] }`。 |
 | `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。待发送草稿不会进入。 |
-| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `id`、`kind`、`text`，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", id, name }`。 |
+| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `kind`、`text`，不带记录 ID，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
 | `memory` | 模型跨轮保留的读数可信度、对席位的怀疑与身份假设，以及关系判断。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
 | `persona` | 模型跨轮保留的措辞习惯、例句与此刻情绪。 |
 
 `self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
 
-`phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。`id` 用来指回原条目，内部排序计数不对模型暴露。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
+`phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。记录 ID 和内部排序计数仅由宿主管理。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
 
-宿主内部记录仍逐条保留日期与阶段，出站组装时只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；原消息 ID、正文、说话者与收件人保持不变，不合并或概括原话。空记录块仍为 `[]`。
+宿主内部记录仍逐条保留 ID、日期与阶段。出站组装移除记录和账号的追踪 ID，只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；正文、说话者身份和收件人称呼保留，不合并或概括原话。空记录块仍为 `[]`。
+
+`persona.cardId` 仅供宿主选择卡片，不发送给模型。角色代码、公开角色卡的 `id` 和能力选项的 `id` 用于游戏判断和合法操作，继续保留。私聊 `task.to` 与日志使用相同的无账号 ID 参与者表达，真实收件账号由宿主预先绑定。旧声明消息引用字段退出状态与输出契约，不提供兼容回写。
 
 ~~~json
 "log": [
   { "day": 1, "phase": "day", "entries": [
-    { "id": "chat-1", "kind": "chat", "from": 2, "text": "我是共情者。" },
-    { "id": "chat-2", "kind": "chat", "from": 3, "text": "昨晚的数字是多少？" }
+    { "kind": "chat", "from": 2, "text": "我是共情者。" },
+    { "kind": "chat", "from": 3, "text": "昨晚的数字是多少？" }
   ] }
 ]
 ~~~

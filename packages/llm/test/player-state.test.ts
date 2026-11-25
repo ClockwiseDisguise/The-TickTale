@@ -7,7 +7,7 @@ const scope = { seats: [1, 2, 4, 5], roleIds: ['empath', 'imp', 'poisoner', 'mon
 const initial = () => createInitialPlayerState([2, 4], persona);
 const claimed = {
   roleId: 'empath', why: 'cover', stage: 'claimed', reading: '有三个邪恶',
-  claimedAt: { day: 1, msgId: 'chat-1' }, exit: { when: '被追问', line: '收回', how: 'pass' },
+  exit: { when: '被追问', line: '收回', how: 'pass' },
 } as const;
 
 describe('player state', () => {
@@ -92,13 +92,13 @@ describe('player state', () => {
     expect(after.strategy).toEqual({ bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' });
   });
 
-  it('merges same-role bluff exit fields and fully replaces the declaration reference', () => {
+  it('merges same-role bluff exit fields', () => {
     const before = applyStatePatch(initial(), { strategy: { bluff: claimed } }, scope);
     const after = applyStatePatch(before, {
-      strategy: { bluff: { stage: 'dropped', exit: { line: '改口' }, claimedAt: { day: 2, msgId: 'chat-2' } } },
+      strategy: { bluff: { stage: 'dropped', exit: { line: '改口' } } },
     }, scope);
     expect(after.strategy.bluff).toEqual({
-      ...claimed, stage: 'dropped', exit: { when: '被追问', line: '改口', how: 'pass' }, claimedAt: { day: 2, msgId: 'chat-2' },
+      ...claimed, stage: 'dropped', exit: { when: '被追问', line: '改口', how: 'pass' },
     });
   });
 
@@ -107,6 +107,12 @@ describe('player state', () => {
     expect(() => applyStatePatch(before, { strategy: { bluff: { roleId: 'chef' } } }, scope)).toThrow();
     const replacement = { roleId: 'chef', why: 'bait', stage: 'dropped', exit: { when: '', line: '是我编的。' } } as const;
     expect(applyStatePatch(before, { strategy: { bluff: replacement } }, scope).strategy.bluff).toEqual(replacement);
+  });
+
+  it('rejects retired claim message references instead of accepting a legacy patch', () => {
+    expect(() => applyStatePatch(initial(), { strategy: { bluff: {
+      ...claimed, claimedAt: { day: 1, msgId: 'retired-message-id' },
+    } } } as PlayerStatePatch, scope)).toThrow();
   });
 
   it('clears candidates immediately without changing the retained note or prior state', () => {

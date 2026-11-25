@@ -6,6 +6,10 @@ export function expandHistory<T>(groups: readonly { day: number; phase: PlayerPh
   return groups.flatMap(({ day, phase, entries }) => entries.map(entry => ({ ...entry, day, phase })));
 }
 
+export function withoutRecordIds<T extends { readonly id: string }>(records: readonly T[]) {
+  return records.map(({ id: _id, ...record }) => record);
+}
+
 export const scriptRoles: readonly PublicRoleCard[] = [
   { id: 'empath', name: '共情者', ability: '每夜得知相邻存活玩家中邪恶玩家的数量。' },
   { id: 'imp', name: '小恶魔', ability: '每夜选择一名玩家死亡。' },

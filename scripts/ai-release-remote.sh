@@ -111,7 +111,7 @@ case "$1" in
       previous=$(node -e '
         const s=require(process.argv[1]);
         const fields=["revision","serverSha256","webSha256","knowledgeSha256","playerBundleSha256","playerProtocol"];
-        if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v2" || !/^[a-f0-9]{40}$/.test(s.revision)
+        if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v3" || !/^[a-f0-9]{40}$/.test(s.revision)
           || fields.slice(1,-1).some(key=>typeof s[key]!=="string" || !/^[a-f0-9]{64}$/.test(s[key]))) process.exit(1);
         console.log(s.revision);
       ' "$root/apps/server/release.json")

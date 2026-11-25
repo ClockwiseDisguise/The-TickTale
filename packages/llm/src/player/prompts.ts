@@ -1,7 +1,7 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { buildTurnContract } from './contract.js';
-import { groupPlayerHistory } from './history.js';
+import { groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
 import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -76,13 +76,14 @@ export function buildPlayerMessages(
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const instruction = content.prompts.tasks[task.kind];
+  const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const contract = buildTurnContract(task, context, { seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds });
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({ self,
-      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerHistory(log), memory, strategy,
-      persona: { cardId: persona.cardId, who: card.who, voice: card.voice, lines: card.lines,
+      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log), memory, strategy,
+      persona: { who: card.who, voice: card.voice, lines: card.lines,
         ...(card.avoid === undefined ? {} : { avoid: card.avoid }), mood: persona.mood },
-      task: { ...task, instruction, ...(options?.repair ? { repair: content.prompts.repair } : {}) }, contract }) },
+      task: { ...promptTask, instruction, ...(options?.repair ? { repair: content.prompts.repair } : {}) }, contract }) },
   ];
 }

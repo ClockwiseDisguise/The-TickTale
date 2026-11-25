@@ -2,7 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
   type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
 import { loadPlayerPromptText } from '../src/player/content.js';
-import { completion, context, credentials, expandHistory, model, personaCard, scriptRoleIds, scriptRoles } from './player-fixtures.js';
+import { completion, context, credentials, expandHistory, model, personaCard, scriptRoleIds, scriptRoles, withoutRecordIds } from './player-fixtures.js';
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
 const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
@@ -65,8 +65,8 @@ it('sends two messages with the complete log and task contract, then binds retur
   const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, ...stateBlocks } = input;
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
-    .toEqual(stateBlocks);
-  expect(personaBlock).toEqual({ cardId: 'pink-elf', who: personaCard.who, voice: personaCard.voice,
+    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
+  expect(personaBlock).toEqual({ who: personaCard.who, voice: personaCard.voice,
     lines: personaCard.lines, avoid: personaCard.avoid, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);
@@ -83,6 +83,38 @@ it('accepts repeated and contradictory speech and preserves requested patch labe
   const fake = model(output);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
   expect(fake.calls).toHaveLength(1);
+});
+
+it('omits internal record, account and persona IDs from every physical request while retaining game identifiers', async () => {
+  const peer = { kind: 'spectator' as const, id: 'private-peer-account-key', name: '观众' };
+  const entry = { id: 'private-chat-record-key', day: 1, phase: 'day' as const, kind: 'chat' as const,
+    from: { kind: 'storyteller' as const, id: 'private-host-account-key', name: '说书人' }, to: peer,
+    text: ' 原话里的 id=abc 不做改写。 ' };
+  const input = { ...context(),
+    information: [{ id: 'private-information-record-key', day: 1, phase: 'night' as const, text: '正式信息' }],
+    actions: [{ id: 'private-action-record-key', day: 1, phase: 'night' as const, text: '正式操作' }], log: [entry, entry] };
+  const saved = structuredClone(input);
+  const task = { kind: 'speech', channel: 'direct', trigger: 'reply', to: peer } as const;
+  const fake = model({ invalid: true }, silent);
+  await expect(player({ fetch: fake.fetch }).speak(input, task, { ...binding, requestTask: 'human-private-chat' }))
+    .resolves.toMatchObject(silent);
+  expect(fake.calls).toHaveLength(2);
+  for (const { messages } of fake.calls) {
+    const user = JSON.parse(messages[1]!.content);
+    for (const value of ['private-peer-account-key','private-host-account-key','private-chat-record-key',
+      'private-information-record-key','private-action-record-key','pink-elf']) expect(messages[1]!.content).not.toContain(value);
+    expect(user.information[0].entries).toEqual([{ text: '正式信息' }]);
+    expect(user.actions[0].entries).toEqual([{ text: '正式操作' }]);
+    expect(user.log[0].entries).toEqual(Array.from({ length: 2 }, () => ({ kind: 'chat',
+      from: { kind: 'storyteller', name: '说书人' }, to: { kind: 'spectator', name: '观众' }, text: entry.text })));
+    expect(user.task.to).toEqual({ kind: 'spectator', name: '观众' });
+    expect(user.persona).not.toHaveProperty('cardId');
+    expect(JSON.stringify(user.contract)).not.toContain('claimedAt');
+    expect(user.self.role).toBe('empath');
+    expect(messages[0]!.content).toContain('"roleId":"empath"');
+  }
+  expect(input).toEqual(saved);
+  expect(task.to.id).toBe(peer.id);
 });
 
 it('gives speech, votes and confirmations the 4096-token update and answer budget', async () => {
@@ -177,7 +209,7 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
   expect(fixed.scriptRoles).toEqual(scriptRoles);
   const user = JSON.parse(messages[1]!.content);
-  expect(expandHistory(user.log)).toEqual(base.log);
+  expect(expandHistory(user.log)).toEqual(withoutRecordIds(base.log));
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
   expect(messages[1]!.content).not.toContain('host-only');
 });

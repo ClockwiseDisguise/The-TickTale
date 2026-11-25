@@ -3,7 +3,7 @@ import {
   type PersonaSelection, type PlayerBluff, type PlayerLink, type PlayerRoleHypothesis,
   type PlayerState, type PlayerStatePatch, type StateScope, strategyStances, suspicionLabels,
 } from './types.js';
-import { array, integer, keys, member, object, optional, text, unique } from './validation.js';
+import { array, keys, member, object, optional, text, unique } from './validation.js';
 
 type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']>;
 
@@ -84,17 +84,12 @@ function requireCompleteBluff(patch: BluffPatch): asserts patch is PlayerBluff {
 function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScope): BluffPatch | null {
   if (value === null) return null;
   const row = object(value);
-  keys(row, ['roleId', 'why', 'stage', 'reading', 'claimedAt', 'exit']);
+  keys(row, ['roleId', 'why', 'stage', 'reading', 'exit']);
   const patch = {
     ...optional(row, 'roleId', role => member(role, scope.roleIds)),
     ...optional(row, 'why', why => member(why, bluffReasons)),
     ...optional(row, 'stage', stage => member(stage, bluffStages)),
     ...optional(row, 'reading', text),
-    ...optional(row, 'claimedAt', value => {
-      const claim = object(value);
-      keys(claim, ['day', 'msgId']);
-      return { day: integer(claim.day, 0), msgId: text(claim.msgId) };
-    }),
     ...optional(row, 'exit', value => {
       const exit = object(value);
       keys(exit, ['when', 'line', 'how']);

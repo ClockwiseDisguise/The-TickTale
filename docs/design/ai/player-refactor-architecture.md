@@ -46,7 +46,7 @@ flowchart TD
 | self | 本席授权快照里的认知身份、阵营、生死、当前桌面与本席可见资源 | 白名单投影当前日期、阶段、公开名册和提名、投票摘要，以及本席死亡票和剩余技能次数 |
 | information | 正式送达本席的信息及合法魔典授权快照 | 按收件范围接收，原文保留 |
 | actions | 该席已获接受的操作及执行状态 | 根据回执记账；草稿不进入 |
-| log | 全部本席可见聊天、公开事件、公开死亡 | 保留正文、ID、时序和受众 |
+| log | 全部本席可见聊天、公开事件、公开死亡 | 宿主保留 ID；模型保留正文、时序、身份称呼和受众，不携带追踪 ID |
 | memory | 模型 update.memory | 结构与标签检查、局部合并 |
 | strategy | 模型 update.strategy | 局部合并；不推断、强制或校验打法 |
 | persona | 人设文案提供 who/voice/lines/avoid，运行时初始化 mood，之后由模型 update.persona.mood 更新 | 卡面只读、按 cardId 注入；mood 局部合并，不按压力规则计算情绪 |
@@ -136,7 +136,7 @@ memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluf
 - 某个 realRole[seat] 的 candidates 数组整体替换，note 省略则保留。
 - links 数组整体替换；[] 清空。未知对象键拒绝，不接受任意 JSON 深合并。
 - strategy.push 和 bluff 可显式设 null 清空；其他字段不以 null 表示省略。
-- 同一 roleId 下的 bluff 可局部更新；roleId 改变时必须提交完整新 bluff，不能继承旧 reading、exit、claimedAt。
+- 同一 roleId 下的 bluff 可局部更新；roleId 改变时必须提交完整新 bluff，不能继承旧 reading、exit。
 - persona 只接受 mood；卡面文本只读，回写 who、voice、lines、avoid 或 cardId 时整份结果被拒绝。
 - 不自动生成 note、sinceDay、退水理由或情绪。sinceDay 从本版状态协议移除。
 
@@ -144,7 +144,7 @@ memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluf
 
 ownInfoTrust、links.strength 与候选 sure 在输入、回写和保存中统一采用极低、较低、中等、较高、极高五档，拒绝数字和未知标签。没有隐藏数值映射、权重归一化、排序或每轮变化上限。候选列表按模型给出的顺序整体替换，空数组立即清空。suspicion 沿用高度怀疑、有些怀疑、中立、比较信任、高度信任。具体字段见 [玩家状态](player-state.md)。
 
-bluff.stage 的推进、换身份次数、disclose 与发言一致性都只写入模型提示，代码只检查字段类型和枚举。同轮被顶并退水可直接输出最终 dropped。claimedAt 可省略，模型可以在下一轮从原始 log 补充当时尚未送达的消息 ID。
+bluff.stage 的推进、换身份次数、disclose 与发言一致性都只写入模型提示，代码只检查字段类型和枚举。同轮被顶并退水可直接输出最终 dropped。声明进展保存在 stage、reading 和策略笔记中，不要求模型回填消息编号。
 
 ## 6. 发言调度与同席协调
 
@@ -335,7 +335,7 @@ common、阵营片段、output、公开角色表和 roleStrategies 按固定顺�
 
 log 不再按关键词选证据，不提炼 position，不做来源归并，不截成最近若干条。现有 chat seq 是频道内序号，publicJournalHead 只能定位公开日志前缀，无法确定同一公开前缀下跨公私聊的精确顺序。因此在 game-session 正式发布聊天或日志时分配局内单调 publishOrder，并把它作为内部元数据保留到历史读取。它表示“正式送达顺序”，不取隐藏引擎事件的执行顺序。
 
-本席历史读取先按受众过滤，再按 publishOrder 排序；模型只得到稳定记录 ID、日期、阶段和原文，不得到全局计数，避免从序号缺口推断别席私聊。该内部排序字段不加入面向用户的公共聊天 DTO；为服务端授权事实读取提供同一正式内部视图。information/actions 可继续独立分区，保留各自的真实送达顺序。
+本席历史读取先按受众过滤，再按 publishOrder 排序；宿主保留稳定记录 ID，模型只得到日期、阶段、原文和可读参与者，不得到追踪 ID 或全局计数，避免从序号缺口推断别席私聊。该内部排序字段不加入面向用户的公共聊天 DTO；为服务端授权事实读取提供同一正式内部视图。information/actions 可继续独立分区，保留各自的真实送达顺序。
 
 启动时补全已有的本席可见历史后再启动模型，订阅与历史读取用游标去重。不能只收启动后的聊天，也不能依据正文、跨频道 seq 或客户端时间猜顺序。新局一开始就采用新发布位置；不为旧局提供旧日志推序兼容路径。
 

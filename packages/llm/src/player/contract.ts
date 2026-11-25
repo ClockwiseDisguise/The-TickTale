@@ -72,8 +72,6 @@ function patchSchema(state: PlayerState, scope: StateScope) {
   const exit = { when: stringSchema, line: stringSchema, how: choice(bluffExitMethods) };
   const bluffFields = {
     why: choice(bluffReasons), stage: choice(bluffStages), reading: stringSchema,
-    claimedAt: shape({ day: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, msgId: stringSchema },
-      ['day', 'msgId']),
   };
   const replacementRoles = roleIds.filter(role => role !== priorRole);
   const replacement = replacementRoles.length > 0 ? shape({
