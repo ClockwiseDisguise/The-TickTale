@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download } from 'lucide-react';
 import type { LlmRequestMetadataDto } from '@ticktale/protocol';
 import { ReadState, time } from '../records/controls';
@@ -21,8 +21,8 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
   const expired = expiryReceipt ?? (metadata?.expired ? metadata : undefined);
   // Expiry is irreversible. Retiring the body loader also invalidates its in-flight reads.
   const load = useCallback(() => expired ? Promise.resolve(undefined) : readAttempt(id), [expired, id]);
-  const [live, setLive] = useState(true);
-  const read = useArchiveRead(load, live && !expired, onDenied);
+  // Late receipts and execution changes can arrive while this attempt is off the metadata page.
+  const read = useArchiveRead(load, !expired, onDenied);
   const detail = read.data;
   const attempt = expired ?? detail;
   const bodyExpired = useRef(false);
@@ -30,19 +30,6 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
     const receipt = expired ?? (detail?.expired ? detail : undefined);
     if (receipt) { bodyExpired.current = true; setExpiryReceipt(receipt); }
   }, [expired, detail]);
-  const opened = useRef(Date.now());
-  const signature = metadata ? JSON.stringify(metadata) : '';
-  const lastSignature = useRef(signature);
-  useEffect(() => {
-    if (!attempt) return;
-    // A failed HTTP response can acquire its raw body after status and usage have settled.
-    if (attempt.status === 'pending' || lastSignature.current !== signature) opened.current = Date.now();
-    setLive(!attempt.expired && (attempt.status === 'pending' || Date.now() - opened.current < 30_000));
-    if (lastSignature.current !== signature && !read.loading) {
-      lastSignature.current = signature;
-      read.refresh();
-    }
-  }, [attempt, signature, read.loading, read.refresh]);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const mounted = useRef(false);

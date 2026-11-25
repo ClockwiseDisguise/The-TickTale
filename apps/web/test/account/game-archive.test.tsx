@@ -192,3 +192,103 @@ it('hides the displayed body immediately when list metadata expires before a pen
   await act(async () => { finish(Response.json(body)); });
   expect(screen.queryByText(/私有提示/)).toBeNull();
 });
+
+async function pollArchive() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+}
+
+it.each(['pending filter', 'full first page'])('keeps validating an open attempt after it leaves the %s', async reason => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  let leftPage = false;
+  let executionStatus = 'unknown';
+  let expired = false;
+  let forbidden = false;
+  const replacement = Array.from({ length: 25 }, (_, i) => ({ ...trace, attemptId: 'new-' + i }));
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    const current = { ...trace, status: reason === 'pending filter' && !leftPage ? 'pending' : 'succeeded', executionStatus, expired };
+    if (path === '/api/admin/llm-requests/try1') {
+      if (forbidden) return Response.json({}, { status: 403 });
+      return Response.json({ ...body, ...current, requestBody: expired ? null : body.requestBody });
+    }
+    const url = new URL(path, 'http://local');
+    if (url.pathname !== '/api/admin/llm-requests') throw Error(path);
+    if (!leftPage) return Response.json(page([current]));
+    if (url.searchParams.get('status') === 'pending') return Response.json(page([]));
+    return Response.json(page(replacement, { startedAt: 100, attemptId: 'new-24' }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  if (reason === 'pending filter') {
+    fireEvent.change(screen.getByLabelText('传输状态'), { target: { value: 'pending' } });
+    fireEvent.click(screen.getByRole('button', { name: '筛选请求' }));
+  }
+  fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+  await screen.findByText(/私有提示/);
+  leftPage = true;
+  for (let i = 0; i < 12; i++) await pollArchive();
+  executionStatus = 'accepted';
+  await pollArchive();
+  expect(screen.getByText('已采纳')).toBeTruthy();
+
+  if (reason === 'pending filter') expired = true;
+  else forbidden = true;
+  await pollArchive();
+  expect(screen.queryByText(/私有提示/)).toBeNull();
+  expect(screen.getByText(expired ? /调试正文已到期/ : /管理权限已失效/)).toBeTruthy();
+  const details = () => fetcher.mock.calls.filter(([path]) => path === '/api/admin/llm-requests/try1').length;
+  const reads = details();
+  await pollArchive();
+  expect(details()).toBe(reads);
+  expect(fetcher.mock.calls.some(([path]) => path.includes('/llm-requests/new-'))).toBe(false);
+});
+
+it.each(['', 'running'])('discovers newly started games from an empty admin first page with status "%s"', async status => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let items: (typeof game)[] = [];
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    return Response.json(page(items));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  if (status) fireEvent.change(screen.getByLabelText('对局状态'), { target: { value: status } });
+  await screen.findByText(status ? '没有符合条件的对局' : '还没有对局记录');
+  items = [game];
+  await pollArchive();
+  expect(screen.getByRole('button', { name: /查看对局.*月下小镇/ })).toBeTruthy();
+  items = [];
+  await pollArchive();
+  expect(screen.queryByText('月下小镇')).toBeNull();
+  items = [{ ...game, gameId: 'g2', title: '次日的小镇' }];
+  await pollArchive();
+  expect(screen.getByText('次日的小镇')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '账号管理' }));
+  const reads = () => fetcher.mock.calls.filter(([path]) => path.startsWith('/api/admin/games')).length;
+  const previous = reads();
+  await pollArchive();
+  expect(reads()).toBe(previous);
+});
+
+it('receives a very late raw response for a selected cancelled attempt with unchanged metadata', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  const cancelled = { ...trace, status: 'cancelled', executionStatus: 'cancelled' };
+  let raw: string | null = null;
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.endsWith('/try1')) return Response.json({ ...body, ...cancelled, responseBody: raw });
+    return Response.json(page([cancelled, { ...cancelled, attemptId: 'try2' }]));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
+  await screen.findByText(/私有提示/);
+  for (let i = 0; i < 12; i++) await pollArchive();
+  raw = '迟到的原始响应';
+  await pollArchive();
+  expect(screen.getByText(raw)).toBeTruthy();
+  expect(fetcher.mock.calls.some(([path]) => path.endsWith('/try2'))).toBe(false);
+});

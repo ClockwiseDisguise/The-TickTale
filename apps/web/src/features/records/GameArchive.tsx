@@ -25,6 +25,7 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
   if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected(undefined)} onDenied={revoke} />;
   const cursor = pages.at(-1);
   const search = queryString({ ...filters, afterAt: cursor?.at, afterGameId: cursor?.gameId });
+  const watchNewGames = !!onDebug && !cursor && filters.source !== 'legacy' && (!filters.status || filters.status === 'running');
   return <section className={onDebug ? 'archive-workspace' : 'records-history archive-workspace'}>
     <div className="records-toolbar"><h2>{onDebug ? '对局记录' : '我的对局'}</h2>{!onDebug && <div className="records-switch" role="group" aria-label="对局范围">
       <button type="button" aria-pressed={!filters.favorites} onClick={() => filter('favorites', '')}>全部对局</button>
@@ -36,18 +37,18 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
       <SelectFilter label="来源" value={filters.source} options={source} change={value => filter('source', value)} />
       <SelectFilter label="说书人" value={filters.storytellerType} options={storyteller} change={value => filter('storytellerType', value)} />
     </div>
-    <GamePage key={search} admin={!!onDebug} search={search} onDenied={revoke} open={setSelected} index={pages.length}
+    <GamePage key={search} admin={!!onDebug} watchNewGames={watchNewGames} search={search} onDenied={revoke} open={setSelected} index={pages.length}
       previous={() => setPages(pages.slice(0, -1))} next={cursor => setPages([...pages, cursor])} />
   </section>;
 }
-function GamePage({ admin, search, onDenied, open, index, previous, next }: {
-  admin: boolean; search: string; onDenied(): void; open(id: string): void; index: number; previous(): void;
+function GamePage({ admin, watchNewGames, search, onDenied, open, index, previous, next }: {
+  admin: boolean; watchNewGames: boolean; search: string; onDenied(): void; open(id: string): void; index: number; previous(): void;
   next(cursor: NonNullable<AdminGameRecordListDto['nextCursor']>): void;
 }) {
-  const [live, setLive] = useState(false);
+  const [hasRunningGame, setHasRunningGame] = useState(false);
   const load = useCallback(() => games(admin, search), [admin, search]);
-  const list = useArchiveRead(load, live, onDenied);
-  useEffect(() => { setLive(!!list.data?.items.some(item => item.status === 'running')); }, [list.data]);
+  const list = useArchiveRead(load, watchNewGames || hasRunningGame, onDenied);
+  useEffect(() => { setHasRunningGame(!!list.data?.items.some(item => item.status === 'running')); }, [list.data]);
   const [writing, setWriting] = useState(false);
   const [notice, setNotice] = useState('');
   const mounted = useRef(false);
