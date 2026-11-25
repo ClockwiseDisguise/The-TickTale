@@ -15,7 +15,7 @@
 | `strategy.disclose` | `full` 完整透露身份及已有读数、`half` 部分透露、`fake` 投放假内容、`others-only` 只评别人。 |
 | `strategy.push` | `null` 或 `{ target: 座位号 }`，表示想把注意力引向谁。 |
 | `strategy.note` | 给下轮自己的简短策略笔记。 |
-| `persona.cardId` | 所选人设卡的 ID。卡面文本不在运行时状态里，组装提示时按 ID 从内容包读取。 |
+| `persona.cardId` | 仅宿主内部保存所选人设卡 ID，按它读取卡面；模型输入只含卡面与 mood，不含 cardId。 |
 | `persona.mood` | `{ kind, intensity }`。`kind` 为 `calm`、`pressed`、`angry`、`eager`、`uneasy`，`intensity` 为整数 `1`、`2` 或 `3`。 |
 
 记忆和策略里的座位只要求真实存在于本席授权的桌面范围，死者仍可被讨论和怀疑。角色 ID 按注册表与公开剧本校验。实际操作另用每次 `task` 的候选和资格。模型可以根据自己读数的可靠程度重估怀疑，也可以依据独立证词维持怀疑。程序只读取结构，怀疑标签没有对应分值或跨轮调幅。
@@ -28,12 +28,11 @@ interface PlayerBluff {
   why: 'magnet' | 'bait' | 'cover' | 'stall' | 'blend' | 'pollute' | 'frame';
   stage: 'planned' | 'claimed' | 'covering' | 'dropped';
   reading?: string;
-  claimedAt?: { day: number; msgId: string };
   exit: { when: string; line: string; how?: 'jam' | 'counter' | 'pass' };
 }
 ~~~
 
-`roleId` 是假跳的注册角色 ID，`why` 是动机，`reading` 可保存编过的读数。`exit` 记收场时机、接话和可选的接法。`claimedAt` 仅填写模型已经从可见日志知道的声明编号，当轮发送前通常未知，可以留待下轮补。阶段、动机与接法的语言指导见 [策略与表达](strategy-model.md)。
+`roleId` 是假跳的注册角色 ID，`why` 是动机，`reading` 可保存编过的读数。`exit` 记收场时机、接话和可选的接法。声明进展由 stage、reading 和策略笔记表达，不记录消息编号。阶段、动机与接法的语言指导见 [策略与表达](strategy-model.md)。
 
 ### 初始化
 
@@ -56,10 +55,10 @@ interface PlayerBluff {
 | `strategy.stance`、`disclose`、`note` | 给出哪个就替换哪个。 |
 | `strategy.push` | 给出完整 `{ target }` 替换。显式 `null` 清空。 |
 | `strategy.bluff` | 显式 `null` 清空。已有同一角色时可省略 `roleId` 或写同一 ID，并局部更新已定义字段。新建或换 `roleId` 时提交完整新对象，包含 `roleId`、`why`、`stage` 和带 `when`、`line` 的 `exit`，旧对象所有字段一起替换。 |
-| `strategy.bluff.exit`、`claimedAt` | 同一角色的 `exit` 可按 `when`、`line`、`how` 局部更新。给出 `claimedAt` 时须同时给 `day` 和 `msgId`，整体替换。 |
+| `strategy.bluff.exit` | 同一角色可按 `when`、`line`、`how` 局部更新。 |
 | `persona` | 只接受 `mood` 的 `kind`、`intensity`。卡面文本只读，出现 `who`、`voice`、`lines`、`avoid` 或 `cardId` 时整份结果被拒绝。 |
 
-`null` 在 patch 中仅用于清空 `strategy.bluff` 或 `strategy.push`。换假跳角色时如果省略 `reading`、`claimedAt` 或 `exit.how`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
+`null` 在 patch 中仅用于清空 `strategy.bluff` 或 `strategy.push`。换假跳角色时如果省略 `reading` 或 `exit.how`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
 
 ### 标签与结构校验
 

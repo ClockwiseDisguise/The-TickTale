@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { ApplicationActor, ChatEvent } from '@ticktale/communication';
 import type { AccountId, RandomSource } from '@ticktale/core';
-import type { ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
+import type { ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerPromptSpeaker, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
 import { clientRequestSchema, journalPageSchema, PROTOCOL_VERSION, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
@@ -19,7 +19,10 @@ const endpoint = 'https://scripted.invalid/v1/chat/completions';
 const fiveSeatRoles = ['soldier', 'slayer', 'monk', 'poisoner', 'imp'];
 const random: RandomSource = { next: () => 0, int: min => min, pick: rows => rows[0]!, shuffle: rows => [...rows] };
 
-export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory> & PlayerPromptHistory & { task: PlayerTask; contract: unknown };
+type PromptTask = Exclude<PlayerTask, { kind: 'speech'; channel: 'direct' }>
+  | Omit<Extract<PlayerTask, { kind: 'speech'; channel: 'direct' }>, 'to'> & { to: PlayerPromptSpeaker };
+export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory | 'persona'> & PlayerPromptHistory
+  & { persona: Omit<PlayerContext['persona'], 'cardId'>; task: PromptTask; contract: unknown };
 export type QualityOutput = TurnOutput<SpeechAnswer | PlayerActionAnswer>;
 export interface QualityCall {
   binding: PlayerCallOptions;

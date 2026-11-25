@@ -1,6 +1,11 @@
-import type { PlayerActionRecord, PlayerInformation, PlayerLogEntry, PlayerPhase } from './types.js';
+import type { PlayerActionRecord, PlayerChatSpeaker, PlayerInformation, PlayerLogEntry, PlayerPhase } from './types.js';
 
-type Entry<T> = T extends PlayerInformation ? Omit<T, 'day' | 'phase'> : never;
+type Entry<T> = T extends PlayerInformation ? Omit<T, 'id' | 'day' | 'phase'> : never;
+export type PlayerPromptSpeaker = number | { readonly kind: 'storyteller' | 'spectator'; readonly name: string };
+type PromptLogEntry = PlayerInformation & (
+  | { readonly kind: 'chat'; readonly from: PlayerPromptSpeaker; readonly to?: PlayerPromptSpeaker }
+  | { readonly kind: 'public' | 'death' }
+);
 
 export interface PlayerHistoryGroup<T extends PlayerInformation> {
   readonly day: number;
@@ -11,13 +16,24 @@ export interface PlayerHistoryGroup<T extends PlayerInformation> {
 export interface PlayerPromptHistory {
   readonly information: readonly PlayerHistoryGroup<PlayerInformation>[];
   readonly actions: readonly PlayerHistoryGroup<PlayerActionRecord>[];
-  readonly log: readonly PlayerHistoryGroup<PlayerLogEntry>[];
+  readonly log: readonly PlayerHistoryGroup<PromptLogEntry>[];
+}
+
+export function promptSpeaker(speaker: PlayerChatSpeaker): PlayerPromptSpeaker {
+  return typeof speaker === 'number' ? speaker : { kind: speaker.kind, name: speaker.name };
+}
+
+export function groupPlayerLog(records: readonly PlayerLogEntry[]): PlayerPromptHistory['log'] {
+  const projected: PromptLogEntry[] = records.map(row => row.kind === 'chat' ? {
+    ...row, from: promptSpeaker(row.from), ...(row.to === undefined ? {} : { to: promptSpeaker(row.to) }),
+  } : row);
+  return groupPlayerHistory(projected);
 }
 
 /** Only adjacent records share a header: late deliveries must keep their original position. */
 export function groupPlayerHistory<T extends PlayerInformation>(records: readonly T[]): readonly PlayerHistoryGroup<T>[] {
   const groups: { day: number; phase: PlayerPhase; entries: Entry<T>[] }[] = [];
-  for (const { day, phase, ...entry } of records) {
+  for (const { id: _id, day, phase, ...entry } of records) {
     let group = groups.at(-1);
     if (!group || group.day !== day || group.phase !== phase) {
       group = { day, phase, entries: [] };

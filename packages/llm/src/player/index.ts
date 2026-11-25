@@ -1,5 +1,5 @@
 export * from './types.js';
-export type { PlayerHistoryGroup, PlayerPromptHistory } from './history.js';
+export type { PlayerHistoryGroup, PlayerPromptHistory, PlayerPromptSpeaker } from './history.js';
 export { createInitialPlayerState, applyStatePatch, parseStatePatch } from './state.js';
 export { buildTurnContract, parseTurnOutput } from './contract.js';
 export { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent, type PlayerPromptText } from './prompts.js';

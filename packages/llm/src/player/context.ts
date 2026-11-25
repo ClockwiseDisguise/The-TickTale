@@ -58,11 +58,10 @@ function snapshotLog(row: PlayerLogEntry): PlayerLogEntry {
 }
 
 function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
-  const { claimedAt, exit } = bluff;
+  const { exit } = bluff;
   return {
     roleId: text(bluff.roleId), why: member(bluff.why, bluffReasons), stage: member(bluff.stage, bluffStages),
     ...(bluff.reading === undefined ? {} : { reading: text(bluff.reading) }),
-    ...(claimedAt === undefined ? {} : { claimedAt: { day: integer(claimedAt.day, 0), msgId: text(claimedAt.msgId) } }),
     exit: { when: text(exit.when), line: text(exit.line), ...(exit.how === undefined ? {} : { how: member(exit.how, bluffExitMethods) }) },
   };
 }

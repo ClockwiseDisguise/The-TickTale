@@ -3,7 +3,7 @@ import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js'
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type PlayerAlignment = 'good' | 'evil';
-export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v2';
+export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v3';
 
 export interface PublicRoleCard {
   readonly id: string;
@@ -91,7 +91,6 @@ export interface PlayerBluff {
   readonly why: typeof bluffReasons[number];
   readonly stage: typeof bluffStages[number];
   readonly reading?: string;
-  readonly claimedAt?: { readonly day: number; readonly msgId: string };
   readonly exit: {
     readonly when: string;
     readonly line: string;

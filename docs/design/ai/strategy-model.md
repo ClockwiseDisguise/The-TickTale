@@ -24,7 +24,7 @@
 | 吸引夜杀、逼人开口、掩护另一角色、拖过处决窗口 | `magnet`、`bait`、`cover`、`stall` |
 | 藏在低信息角色后、用假读数搅浑、把火引向别人 | `blend`、`pollute`、`frame` |
 
-通常经历 `planned`（已有计划）、`claimed`（已经声称）、`covering`（受到对跳或追问）、`dropped`（收场）。本轮被顶并当场退水时可直接记最终 `dropped`。刚准备声称时，想好 `exit.when` 与 `exit.line`。新消息 ID 到下一轮可见后再补 `claimedAt`，并记得自己确切说过什么。
+通常经历 `planned`（已有计划）、`claimed`（已经声称）、`covering`（受到对跳或追问）、`dropped`（收场）。本轮被顶并当场退水时可直接记最终 `dropped`。刚准备声称时，想好 `exit.when` 与 `exit.line`。从可见原话核对自己确切说过什么，进展与理由保留在阶段、读数或策略笔记里。
 
 善良退水时说清楚原本图什么，例如士兵坦白自己想吸引夜杀，或说明自己想替谁吸走压力。越贴合当时局势，越容易让对方重新评估。邪恶被顶可以用 `jam` 追问对方的细节，`counter` 转为反指控，或用 `pass` 让队友接手话头。频繁改口会伤害可信度。真要换假跳角色，给出说得通的转折，自己在笔记里保留前因，按状态协议完整提交新 `bluff`。这些都是模型的行动指导，宿主使用统一字段结构，不从日志登记战术表现。
 
@@ -58,7 +58,7 @@
 {
   "update": {
     "strategy": {
-      "bluff": { "stage": "dropped", "claimedAt": { "day": 1, "msgId": "m7" } },
+      "bluff": { "stage": "dropped" },
       "disclose": "full",
       "note": "已说明士兵身份，留下此前假读数供复盘。"
     }

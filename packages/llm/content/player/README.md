@@ -6,6 +6,8 @@
 
 角色打法卡和人设卡由 `@ticktale/content` 管理。打法卡 ID 用注册表原值，例如 `soldier`、`scarlet-woman`。`unknown` 供本席尚未知晓角色时使用。人设卡用性格和句法区分人物：`who`（性格内核）、`voice`（句子骨架与口癖上限）、`lines`（2–4 条 `{ when, say }` 处境台词）、可选 `avoid`（这张卡独有的失败模式），加载时校验长度上限。现有卡片为 `soft-hearted`、`pink-elf` 等。运行时状态只保存 `persona.cardId` 与 `mood`，卡面文本在组装提示时按 ID 读取。认知阵营未知时在预览中使用 `--alignment unknown`。
 
+模型输入不含人设卡 ID、记录 ID 或账号追踪 ID。角色注册代码和正式能力选项标识继续保留；宿主内部仍使用原 ID 处理授权、去重、回执与调试。
+
 从仓库根目录使用项目锁定的 pnpm 运行检查或预览。
 
 ```sh
