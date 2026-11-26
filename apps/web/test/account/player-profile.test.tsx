@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlayerProfileModal } from '../../src/features/account/PlayerProfileModal';
 import { RoomMembersPanel } from '../../src/features/game/room/RoomMembersPanel';
 import { playerSnapshot } from '../fixtures/snapshots';
@@ -16,8 +16,8 @@ it('opens the profile of another member from the room roster', () => {
   render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false} canDisband={false}
     canLeave={false} busy={false} onArrange={() => {}} onUnseat={() => {}} onKick={() => {}}
     onDisband={() => {}} onLeaveRoom={() => {}} onViewProfile={view} />);
-  const links = screen.getAllByRole('button', { name: '个人主页' });
-  fireEvent.click(links[0]!);
+  fireEvent.click(screen.getByRole('button', { name: '玩家2更多操作' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '个人主页' }));
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', name: '玩家2' }));
 });
 
@@ -46,7 +46,7 @@ it('shows a public profile without email, keeps basic info when records are hidd
   expect(screen.queryByText('player2@example.com')).toBeNull();
   expect(screen.queryByText('该玩家未向你公开胜率统计')).toBeNull();
   expect(screen.queryByRole('tab', { name: '对局回顾' })).toBeNull();
-  expect(vi.mocked(fetch).mock.calls.map(([path]) => path)).toContain('/api/accounts/p2/stats');
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.map(([path]) => path)).toContain('/api/accounts/p2/stats'));
   expect(vi.mocked(fetch).mock.calls.map(([path]) => path).some(path => String(path).includes('/games'))).toBe(false);
   unmount();
 

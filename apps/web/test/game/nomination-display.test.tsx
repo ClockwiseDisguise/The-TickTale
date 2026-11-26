@@ -22,7 +22,7 @@ it('allows a fourth eligible nomination with five living players after three com
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(nominate);
  expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});
- expect(screen.getByLabelText('当前提名次数').textContent).toBe('第 3 次');
+ expect(screen.getByLabelText('当前提名次数').textContent).toBe('3');
  expect(screen.getByLabelText('总提名次数').textContent).toBe('5 次');
  expect(screen.queryByText(/今日提名次数已用完/)).toBeNull();
  expect(screen.getByText('待处决最低票数').parentElement?.textContent).toBe('待处决最低票数3 票');
@@ -38,7 +38,7 @@ it.each([
  { name: 'a new day', snapshot: playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2 }), current: 0, total: 7 },
 ])('shows the daily total rather than remaining rounds for $name', ({ snapshot, current, total }) => {
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={() => {}} send={() => true} />);
- expect(screen.getByLabelText('当前提名次数').textContent).toBe(`第 ${current} 次`);
+ expect(screen.getByLabelText('当前提名次数').textContent).toBe(String(current));
  expect(screen.getByLabelText('总提名次数').textContent).toBe(`${total} 次`);
 });
 it.each(['already nominated','dead','paused','disconnected'] as const)('keeps the nomination guard for %s',reason=>{

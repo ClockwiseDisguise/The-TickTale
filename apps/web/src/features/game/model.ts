@@ -38,6 +38,7 @@ export interface GameSnapshot {
   setupIssues?: ConfigurationDto['setupIssues'];
   presetCandidates?: { seat: number; roles: string[] }[];
   lifecycle?: GameDto['lifecycle'];
+  resolving?: boolean;
   rolesDealt?: boolean;
   network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; enabledRoleIds: string[] };
   script: ScriptDto | null; roles: RoleDto[]; setupChoices: { seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];

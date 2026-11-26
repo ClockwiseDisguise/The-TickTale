@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ChatEntryDto, ChatMessagePayloadDto, ChatViewDto } from '@ticktale/protocol';
+import { CHAT_MESSAGE_MAX_CODE_POINTS, type ChatEntryDto, type ChatMessagePayloadDto, type ChatViewDto } from '@ticktale/protocol';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { snapshotStore } from '../fixtures/snapshots';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
@@ -27,6 +27,41 @@ function fixture() {
   };
   return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
 }
+
+it('tracks unread channels while the panel is hidden and clears only the channel opened', async () => {
+  const { chat, push } = fixture();
+  const onUnreadChange = vi.fn();
+  const props = { room, snapshot, chat, now: 1000, onUnreadChange };
+  const ownSender = { accountId: room.profile.id, displayName: room.profile.displayName };
+  const view = render(<ChatPanel {...props} visible={false} />);
+  expect(chat.history).not.toHaveBeenCalled();
+  push({ channel: 'public', entry: { ...entry(1, '自己的消息'), sender: ownSender } });
+  expect(onUnreadChange).not.toHaveBeenCalledWith(true);
+  push({ channel: 'public', entry: entry(2, '公聊新消息') });
+  expect(onUnreadChange).toHaveBeenLastCalledWith(true);
+  push({ channel: 'direct', entry: { ...entry(1, '私聊新消息'), recipient: ownSender } });
+  view.rerender(<ChatPanel {...props} visible />);
+  await screen.findByRole('textbox', { name: '发给大群聊' });
+  expect(onUnreadChange).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: /玩家1/ }));
+  expect(onUnreadChange).toHaveBeenLastCalledWith(false);
+});
+
+it('shows the character count only near the limit and blocks oversized messages', async () => {
+  const { chat } = fixture();
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  await screen.findByRole('heading', { name: '还没有人发言' });
+  const input = screen.getByRole('textbox', { name: '发给大群聊' });
+  const threshold = Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * 0.8);
+  expect(screen.queryByText(`0 / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeNull();
+  fireEvent.change(input, { target: { value: '钟'.repeat(threshold - 1) } });
+  expect(screen.queryByText(`${threshold - 1} / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeNull();
+  fireEvent.change(input, { target: { value: '钟'.repeat(threshold) } });
+  expect(screen.getByText(`${threshold} / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeTruthy();
+  fireEvent.change(input, { target: { value: '钟'.repeat(CHAT_MESSAGE_MAX_CODE_POINTS + 1) } });
+  expect(screen.getByText('消息超过字数上限')).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '发送' }).disabled).toBe(true);
+});
 
 it('reveals the authorized evil group and isolates its messages and draft from public chat', async () => {
   const { chat, push } = fixture();

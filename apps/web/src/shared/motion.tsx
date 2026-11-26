@@ -61,8 +61,12 @@ export function usePanelMotion(ref: RefObject<HTMLElement | null>, activeKey: st
     previous.current = activeKey;
     const element = ref.current;
     if (!element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const animations = Array.from(element.children, child => child.animate([{ opacity: .65 }, { opacity: 1 }], {
-      duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)',
+    const dramatic = document.documentElement.dataset.motion === 'dramatic';
+    const keyframes = dramatic
+      ? [{ opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }]
+      : [{ opacity: .65 }, { opacity: 1 }];
+    const animations = Array.from(element.children, child => child.animate(keyframes, {
+      duration: dramatic ? 240 : 180, easing: 'cubic-bezier(.16, 1, .3, 1)',
     }));
     return () => animations.forEach(animation => animation.cancel());
   }, [activeKey, ref]);

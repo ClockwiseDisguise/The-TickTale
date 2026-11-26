@@ -5,14 +5,32 @@ import { pendingSummary, useFriendNotifications } from '../../features/friends/u
 import type { UserProfile } from '../../shared/types';
 import { Avatar } from '../../shared/ui/Avatar';
 
-export function AppHeader({ profile, onHome, onProfile, onSettings, onLogout, onFriends, onAdmin }: {
-  profile?: UserProfile | null; onHome: () => void; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void;
+export type AccountMenuProps = {
+  profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void;
+};
+
+export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, 'profile'> & {
+  profile?: UserProfile | null; onHome: () => void;
 }) {
+  return <header className="app-header">
+    <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
+      <img src="/compact/icon.webp" width="40" height="40" alt="" />
+      <span className="brand__wordmark">The TickTale</span>
+      <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
+    </button>
+    <div className="app-header__right">
+      <span className="header-note">每个故事，都有另一面。</span>
+      {profile && <AccountMenu {...menu} profile={profile} />}
+    </div>
+  </header>;
+}
+
+export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriends, onAdmin, compact }: AccountMenuProps & { compact?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const counts = useFriendNotifications(!!profile && !!onFriends);
+  const counts = useFriendNotifications(!!onFriends);
   const pendingCount = counts.requests + counts.invitations;
   const pendingLabel = pendingSummary(counts);
   useEffect(() => {
@@ -27,23 +45,15 @@ export function AppHeader({ profile, onHome, onProfile, onSettings, onLogout, on
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, [menuOpen]);
-  return <header className="app-header">
-    <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
-      <img src="/compact/icon.webp" width="40" height="40" alt="" />
-      <span className="brand__wordmark">The TickTale</span>
-      <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
-    </button>
-    <div className="app-header__right">
-      <span className="header-note">每个故事，都有另一面。</span>
-      {profile && <div className="account-menu" ref={menuRef}>
+  return <div className={`account-menu${compact ? ' account-menu--compact' : ''}`} ref={menuRef}>
         <button ref={triggerRef} type="button" className="account-menu__trigger" onClick={() => setMenuOpen(!menuOpen)}
           aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${profile.displayName}，个人菜单${pendingLabel ? `，${pendingLabel}` : ''}`}>
           <span className="account-menu__avatar">
             <Avatar profile={profile} />
             {pendingCount > 0 && <span className="account-menu__dot" aria-hidden="true" />}
           </span>
-          <span className="account-menu__name" title={profile.displayName}>{profile.displayName}</span>
-          <ChevronDown size={15} aria-hidden="true" />
+          {!compact && <><span className="account-menu__name" title={profile.displayName}>{profile.displayName}</span>
+            <ChevronDown size={15} aria-hidden="true" /></>}
         </button>
         {menuOpen && <div id={menuId} className="account-menu__panel">
           <p className="account-menu__label" title={profile.displayName}>{profile.displayName}</p>
@@ -52,9 +62,7 @@ export function AppHeader({ profile, onHome, onProfile, onSettings, onLogout, on
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><Shield size={17} />后台管理</button>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>
-          <button type="button" className="account-menu__mobile-close" onClick={() => setMenuOpen(false)}>关闭菜单</button>
+          <button type="button" className="account-menu__mobile-close" onClick={() => { setMenuOpen(false); triggerRef.current?.focus(); }}>关闭菜单</button>
         </div>}
-      </div>}
-    </div>
-  </header>;
+  </div>;
 }

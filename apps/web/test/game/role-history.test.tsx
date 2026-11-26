@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
-import { playerSnapshot, room } from '../fixtures/snapshots';
+import { playerSnapshot, room, targetAction } from '../fixtures/snapshots';
 import { journalEntry } from '../fixtures/journal';
 
 afterEach(cleanup);
@@ -15,15 +15,16 @@ it('keeps delivered identities and earlier ability logs visible after becoming t
     journalEntry(4, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'poisoner', alignment: 'evil' } }),
     journalEntry(5, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'imp', actualMessage: { type: 'identity', role: 'chef', alignment: 'good' } }),
   ];
-  const snapshot = playerSnapshot({ journal, myRole: { roleId: 'Imp', faction: 'evil' }, myAction: undefined });
+  const snapshot = playerSnapshot({ journal, myRole: { roleId: 'Imp', faction: 'evil' }, myAction: undefined,
+    actionHistory: [{ ...targetAction('Monk'), round: 1, stage: 'complete', status: 'done', targets: ['s2'] }] });
   render(<MyRolePanel room={room} snapshot={snapshot} send={() => true} begin={() => {}} now={0} />);
   expect(screen.getByRole('heading', { name: '小恶魔', level: 2 })).toBeTruthy();
-  const history = screen.getByRole('region', { name: '身份历程' });
-  expect(within(history).getAllByRole('listitem').map(item => item.textContent)).toEqual([
-    '第 1 夜 · 初始身份：红唇女郎 · 邪恶阵营',
-    '第 1 天 · 红唇女郎 → 小恶魔 · 邪恶阵营',
-  ]);
-  expect(history.textContent).not.toMatch(/投毒者|厨师/);
+  const night = screen.getByRole('heading', { name: '第 1 夜' }).closest('details')!;
+  const day = screen.getByRole('heading', { name: '第 1 天' }).closest('details')!;
+  expect(night.textContent).toContain('初始身份：红唇女郎 · 邪恶阵营');
+  expect(day.textContent).toContain('红唇女郎 → 小恶魔 · 邪恶阵营');
+  expect(within(night).getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家2');
+  expect(night.textContent).not.toMatch(/投毒者|初始身份：厨师/);
   const log = document.querySelector('.journal-view')!;
   expect(log.textContent).toContain('红唇女郎');
   expect(log.textContent).toContain('小恶魔');

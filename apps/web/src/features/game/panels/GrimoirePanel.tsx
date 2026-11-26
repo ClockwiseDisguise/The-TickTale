@@ -43,7 +43,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin }: { decis
       <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
       <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
     </fieldset>)}</div>
-    <button className="button button--primary" disabled={blocked || (form.editable && !validRoles)} onClick={() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } })}>确认展示</button>
+    <button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)} onClick={() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } })}>确认展示</button>
   </section>;
 }
 

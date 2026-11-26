@@ -2,30 +2,56 @@
 name: The TickTale
 description: 中文血染钟楼的深色圆桌工作台
 colors:
-  bg: "#0e1620"
-  surface: "#1b2733"
-  surface-raised: "#293849"
-  surface-soft: "#141f2b"
-  gold: "#c6a66e"
-  gold-bright: "#edcf95"
-  gold-soft: "#74654d"
-  accent: "#963e4d"
-  accent-hover: "#b64c5d"
-  text: "#f0e8d8"
-  muted: "#b8bfd0"
-  subtle: "#8f9aaf"
-  line: "#354055"
-  danger: "#ff9ba6"
-  success: "#8ecbb7"
-  warning: "#e6c17e"
-  blue: "#9cbce5"
+  bg: "#081726"
+  surface: "#10263b"
+  surface-raised: "#183852"
+  surface-soft: "#0a1a2b"
+  gold: "#ecc272"
+  gold-bright: "#ffe3a3"
+  gold-soft: "rgba(236, 198, 122, 0.42)"
+  accent: "#ab3729"
+  accent-hover: "linear-gradient(180deg, #cc4b3b 0%, #a83528 100%)"
+  text: "#f7f1e5"
+  muted: "#bfd0df"
+  subtle: "#879fb5"
+  line: "rgba(142, 180, 206, 0.22)"
+  danger: "#f7a19b"
+  success: "#9ce5be"
+  warning: "#f6cc7a"
+  blue: "#94cdfa"
+  scene-top: "#122f48"
+  scene-bottom: "#05101b"
+  surface-elevated: "linear-gradient(180deg, rgba(21, 46, 70, 0.96), rgba(14, 32, 50, 0.98))"
+  surface-hover: "#204766"
+  surface-recessed: "rgba(6, 16, 28, 0.82)"
+  paper: "#f7ebd4"
+  paper-gradient: "linear-gradient(180deg, #faf0de 0%, #efe0c4 100%)"
+  token-surface: "radial-gradient(circle at 35% 30%, #fffaf0 0%, #ead7b7 100%)"
+  line-subtle: "rgba(142, 180, 206, 0.14)"
+  line-strong: "rgba(158, 194, 218, 0.34)"
+  line-gold-soft: "rgba(236, 198, 122, 0.42)"
+  line-gold: "#f0cd84"
+  accent-gradient: "linear-gradient(180deg, #be4233 0%, #982e22 100%)"
+  danger-bg: "linear-gradient(180deg, #7d2c32 0%, #632126 100%)"
+  outsider: "#98e6cc"
+  ink: "#0d2638"
+  ink-muted: "#2c4a5e"
+shadows:
+  shadow-panel: "inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -8px rgba(3, 10, 18, 0.62)"
+  shadow-input: "inset 0 2px 4px rgba(2, 8, 15, 0.42)"
+  shadow-btn-primary: "inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 3px 10px rgba(152, 46, 34, 0.38)"
+  shadow-btn-secondary: "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 6px rgba(3, 10, 18, 0.28)"
+  shadow-seat: "inset 0 1px 2px rgba(255, 255, 255, 0.72), 0 5px 14px rgba(4, 12, 22, 0.46)"
+  shadow-popover: "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(3, 9, 17, 0.76)"
+  shadow-modal: "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 68px rgba(2, 7, 14, 0.82)"
+  ring-focus: "0 0 0 3px rgba(240, 205, 132, 0.26)"
 typography:
   display:
     fontFamily: "'TickTale Display', 'Songti SC', 'SimSun', serif"
     fontWeight: 900
   brand:
     fontFamily: "Dumbledor, 'Noto Serif SC', 'Songti SC', 'SimSun', serif"
-    fontSize: "1.85rem"
+    fontSize: "1.5rem"
     fontWeight: 400
   body:
     fontFamily: "'TickTale Text', 'Songti SC', 'SimSun', serif"
@@ -33,14 +59,14 @@ typography:
     lineHeight: 1.75
   label:
     fontFamily: "'TickTale Text', 'Songti SC', 'SimSun', serif"
-    fontSize: ".9375rem"
+    fontSize: ".875rem"
     fontWeight: 500
 rounded:
   compact: "4px"
   field: "6px"
-  button: "7px"
-  entry: "10px"
-  panel: "12px"
+  button: "6px"
+  entry: "8px"
+  panel: "10px"
   modal: "14px"
 spacing:
   compact: "8px"
@@ -50,29 +76,29 @@ spacing:
   panel: "28px"
 components:
   button-primary:
-    backgroundColor: "{colors.accent}"
+    backgroundColor: "linear-gradient(180deg, #be4233 0%, #982e22 100%)"
     textColor: "#fff7f5"
     rounded: "{rounded.button}"
-    padding: ".65rem 1.15rem"
+    padding: "8px 16px"
   button-primary-hover:
     backgroundColor: "{colors.accent-hover}"
   button-secondary:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.text}"
     rounded: "{rounded.button}"
-    padding: ".65rem 1.15rem"
+    padding: "8px 16px"
   button-ghost:
     backgroundColor: "transparent"
     textColor: "{colors.muted}"
     rounded: "{rounded.button}"
-    padding: ".65rem 1.15rem"
+    padding: "8px 16px"
   button-danger:
-    backgroundColor: "#623140"
+    backgroundColor: "{colors.danger-bg}"
     textColor: "#ffd6db"
     rounded: "{rounded.button}"
-    padding: ".65rem 1.15rem"
+    padding: "8px 16px"
   field:
-    backgroundColor: "#121c2d"
+    backgroundColor: "rgba(6, 16, 28, 0.82)"
     textColor: "{colors.text}"
     rounded: "{rounded.field}"
     padding: ".65rem .8rem"
@@ -95,6 +121,8 @@ components:
 ## Overview
 
 **Creative North Star: "午夜钟楼书卷"**
+
+当前设计令牌与交互以文末「2026-11-26 午夜书卷精修与移动工作台」为准；较早日期的章节保留为演进记录。完整数值表见 [本轮设计方案](docs/frontend-ui-optimize-261125/design.md)。
 
 墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。
 
@@ -263,3 +291,39 @@ rem 换算基准保留 16px，正文基准改为 15px；现有文字相较上一
 手机端覆盖集中于 `styles/mobile.css`：600px 以下顶栏为 48px 加安全区，正文 15px、一般操作文字 13–14px、次要状态 11–12px、标题 20–24px，输入框维持 16px。缩减装饰和间距，按钮保留至少 44px 的主要点按区域。小屏统计为两列，管理列表操作换行。
 
 900px 以下工作台面板随内容展开，使用文档滚动；投票历史同样解除固定高度和滚动隔离。600px 以下座位支持圆桌/列表切换，10 座起默认列表：360px 起四列，更窄时三列，头像 48px，姓名与角色 12px，继续复用同一套座位选择、状态和权限。桌面仍按圆形几何排布，原生确认弹窗继续独立滚动。
+
+
+## 2026-11-26 午夜书卷精修与移动工作台
+
+本节同步 [执行计划](docs/frontend-ui-optimize-261125/plan.md) 与实现，优先于前述历史尺寸和颜色记录。所有页面继续使用本地 TickTale Text / Display 与 Dumbledor 品牌字。
+
+### 令牌与排版
+
+- 深墨蓝背景 `#081726`，标准表面 `#10263b`、抬升表面 `#183852`、悬停表面 `#204766`、凹入输入槽 `rgba(6,16,28,.82)`；面板使用顶缘微光与柔和投影，输入使用内阴影。
+- 旧金选择与焦点 `#f0cd84`，暖白正文 `#f7f1e5`，次要文字 `#bfd0df`；页面及弹窗主动作统一火漆暗红渐变 `#be4233 → #982e22`。宣纸表单使用深棕焦点，保证浅色背景上的键盘焦点对比。
+- 圆角按 `4 / 6 / 8 / 10 / 14px` 分别用于徽章、按钮输入、卡片、面板和弹窗。按钮桌面高40px；手机主触控高44px，小次按钮视觉高36px并扩展触控区域。
+- 正文桌面15px、手机14px，行高1.75；按钮及页签14px/1.3；区块标题桌面16px、手机15px；页面标题桌面28px、手机21px。输入手机16px，计时与统计使用等宽数字。
+
+### 动效与反馈
+
+- `localStorage['ticktale.motion-mode']` 持久化 `subtle | dramatic`，默认subtle；首帧将档位写入 `html[data-motion]`。账号设置与圆桌显示设置实时同步，并响应其他标签页的storage变更。
+- 克制档保留按钮、页签与折叠反馈；戏剧档增加可选座位2400ms呼吸、昼夜900ms扫光、密信和终局浮现。系统 `prefers-reduced-motion: reduce` 优先关闭两档动画和过渡。
+- Disclosure 保留原生details和summary键盘操作，Grid轨道实现220ms开合，戏剧档260ms；收起完成才清除open。revealKey自动展开，内容保留挂载以保存草稿。
+- 轻提示使用共享队列，同屏最多2条；success/info驻留2600ms，error驻留4500ms，1000ms内同文同类合并重置。弹窗打开时提示进入其可访问层，不遮挡主要操作。房号复制额外显示1400ms就地勾选反馈。
+
+### 操作面板
+
+- 玩家身份名片图标桌面64px、手机52px，紧接当前技能操作，再显示获知信息与能力身份时间轴；夜晚需操作时收起长能力说明。
+- 说书人夜晚先显示38px进度摘要，再显示当前决策、魔典或黎明结算，最后显示完整队列；队列与引擎都处理完成后才开放黎明结算，入昼保持决策页。
+- 投票规则收进规则说明抽屉，无提名时显示进度与门槛，赞成/反对使用等宽48px按钮，死亡票同意提示置于按钮上方。
+- 时间与播报延迟合并成默认收起的Disclosure；输入错误和未保存延迟自动展开。声明提供身份快捷卡，杂耍猜测为紧凑配对行，艺术家/博学者私访置顶。成员每行保留一个高频操作，其余收入可键盘关闭的更多菜单。
+- 聊天在80%字数时才显示计数，频道独立保留草稿；日志筛选横向滚动，昼夜分组标题吸顶。
+
+### 手机单屏工作台
+
+- `>900px` 保留双面板，`<=900px` 使用100dvh的flex单屏容器：48px顶栏、安全区、活动内容、56px底栏，整页不滚动，正文在各自面板内滚动。跨越901/900px不重建草稿。
+- 顶栏合并返回或模拟身份抽屉、房间详情与复制、阶段倒计时、显示设置和账号菜单。单人模拟的菜单使用真实登录账号，角色工作台使用各自虚拟身份。
+- 玩家底栏：圆桌、角色、投票、聊天、更多；真人说书人：圆桌、决策、设置、聊天、日志；AI主持准备期房主：圆桌、AI主持、角色、聊天、更多；观众：圆桌、投票、聊天、日志。终局显示结算入口。更多以底部抽屉收纳低频操作，待办和聊天未读显示提示点。
+- 圆桌内36px分段提供座位、剧本、成员。选人或选角色自动切至对应分段，保留发起操作面板；52px悬浮坞在数量和合法范围满足后允许完成返回，再从原操作卡确认提交。取消恢复原草稿和视图。
+- 自动座位显示阈值为13人：5–12人默认圆桌，13–15人默认列表；手动选择优先，选人阶段强制圆桌。手机状态栏外露圆桌/列表快捷开关。
+- `<=600px` 剧本卡为单列，图标40px、正文14px/1.65；`<=359px` 座位列表降为三列。大厅用136px横幅和紧凑横卡，认证插画112px，注册用户名/邮箱及密码/确认密码成对排布；好友搜索保持输入和按钮同排，后台及战绩列表收紧纵向留白。

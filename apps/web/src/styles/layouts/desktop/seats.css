@@ -85,7 +85,6 @@
 .seat-ring .seat-role { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--seat-role-font); line-height: var(--seat-role-line); margin: 0; }
 .seat-ring .seat-status-tags { position: absolute; bottom: 0; right: -4px; z-index: 2; display: flex; gap: 2px; }
 .seat-status-tag { display: grid; place-items: center; width: var(--status-tag-size); height: var(--status-tag-size); font-size: clamp(11px, calc(var(--status-tag-size) * .5), 14px); line-height: 1; }
-.seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled):not(.game-seat--selected) { transform: translateY(-3px) scale(1.06); }
 .seat-ring .seat-position:is(:hover, :has(:focus-visible)) { z-index: 4; }
 .seat-choice-hint { position: absolute; top: -14px; left: 50%; padding: 4px 8px; font-size: .75rem; line-height: 1.4; white-space: nowrap; transform: translate(-50%, 4px); }
 .seat-position:is(:hover, :has(:focus-visible)) .seat-choice-hint { transform: translate(-50%, 0); }

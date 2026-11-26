@@ -53,8 +53,10 @@
   .friend-row__actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
   .friend-row__actions .button { min-height: 44px; }
 }
-@media (max-width: 540px) {
-  .friends-search { flex-wrap: wrap; }
-  .friends-search .field { flex-basis: 100%; }
-  .friends-search > button { width: 100%; }
+@media (max-width: 600px) {
+  .friends-heading { margin: 10px 0 14px; }
+  .friends-search { flex-wrap: nowrap; gap: 8px; margin-block: 16px; }
+  .friends-search .field { flex: 1; min-width: 0; }
+  .friends-search > button { width: auto; }
+  .friend-row { padding-block: 12px; }
 }

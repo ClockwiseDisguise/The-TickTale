@@ -5,7 +5,7 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { NominationDisplay } from '../day/NominationDisplay';
 import { isStoryteller, type RoomSnapshot, type Seat, type SecretSeat } from '../model';
 import { Clock } from '../panels/Clock';
-import { phaseLabel } from '../room/phaseLabel';
+import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 import { canPick, type Selection } from '../selection/types';
 import { circularSeatLayout } from './seatLayout';
 import { SeatPortrait } from './SeatPortrait';
@@ -14,9 +14,11 @@ import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 import { playerName } from '../text/playerName';
 
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review }: {
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
+  compact?: boolean;
+  onSeatViewChange?(view: SeatView): void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const mobileList = selection?.kind !== 'players' && seatListActive(seatView, snapshot.seats.length);
@@ -41,7 +43,6 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   const layout = useMemo(() => circularSeatLayout(snapshot.seats.length, availableSize.width, availableSize.height), [snapshot.seats.length, availableSize.width, availableSize.height]);
   const ringStyle = { width: layout.width, height: layout.height, '--seat-size': `${layout.seatSize}px`, '--seat-label-width': `${layout.labelWidth}px`, '--seat-label-height': `${layout.labelHeight}px`, '--seat-name-font': `${layout.nameFont}px`, '--seat-role-font': `${layout.roleFont}px`, '--seat-name-line': `${layout.dense ? layout.labelHeight / 2 : 22}px`, '--seat-role-line': `${layout.dense ? layout.labelHeight / 2 : 20}px` } as CSSProperties;
   const host = isStoryteller(snapshot);
-  const action = snapshot.myAction; const queue = host ? snapshot.queue : [];
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
@@ -50,9 +51,13 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
-      <div className="table-status__identity"><h2><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span><span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
+      <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
       </div>
-      {snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={host ? queue.find(a => a.status === 'active')?.deadline ?? snapshot.deadline : action?.deadline ?? snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
+      {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
+      {selection?.kind !== 'players' && onSeatViewChange && <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
+        <button type="button" aria-pressed={!mobileList} onClick={() => onSeatViewChange('circle')}>圆桌</button>
+        <button type="button" aria-pressed={mobileList} onClick={() => onSeatViewChange('list')}>列表</button>
+      </div>}
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)}提名 {name(nomination.targetId)}{votingId ? ` · 当前轮到 ${name(votingId)}投票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">

@@ -100,11 +100,14 @@
   .status-card--wide dl { grid-template-columns: minmax(0, 1fr); }
   .status-network-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .status-network-traffic { flex-wrap: wrap; }
-  .admin-body { padding: 14px; }
-  .admin-filters { flex-wrap: wrap; gap: 10px; }
-  .admin-filters > .field:first-child { flex-basis: 100%; }
-  .admin-filters > .field { flex: 1; }
-  .admin-list > li { flex-wrap: wrap; gap: 10px; padding-block: 14px; }
+  .admin-body { padding: 12px; }
+  .admin-filters { flex-wrap: wrap; gap: 8px; }
+  .admin-filters > .field:first-child:has(.admin-search) { flex-basis: 100%; }
+  .admin-filters > .field { flex: 1; min-width: 0; }
+  .admin-search { min-width: 0; }
+  .admin-search > input { min-width: 0; width: 100%; }
+  .admin-search > .button { flex: none; }
+  .admin-list > li { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
   .avatar-frame-thumb { width: 52px; height: 52px; }
   .avatar-frame-preview { width: min(180px, 100%); }
   .bubble-theme-thumb { width: 72px; height: 48px; }

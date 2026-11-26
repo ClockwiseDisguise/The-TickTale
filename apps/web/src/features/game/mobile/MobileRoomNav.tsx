@@ -1,0 +1,97 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { BookOpen, CircleEllipsis, ClipboardList, Gavel, Hand, MessagesSquare, ScrollText, Settings2, UserRound, Users, X } from 'lucide-react';
+import { isStoryteller, type RoomSnapshot } from '../model';
+
+export type RoomTab = 'role' | 'decisions' | 'settings' | 'vote' | 'chat' | 'declaration' | 'logs' | 'settlement';
+type Destination = RoomTab | 'table';
+
+const labels = {
+  table: '圆桌', role: '角色', decisions: '决策', settings: '设置', vote: '投票', chat: '聊天', declaration: '公开声明', logs: '日志', settlement: '结算',
+};
+const icons = {
+  table: Users, role: UserRound, decisions: Gavel, settings: Settings2, vote: Hand, chat: MessagesSquare, declaration: ScrollText, logs: ClipboardList, settlement: BookOpen,
+};
+
+function mobileRoomDestinations(snapshot: RoomSnapshot): { main: Destination[]; more?: RoomTab[] } {
+  const host = isStoryteller(snapshot);
+  if (snapshot.viewer === 'spectator') return { main: ['table', 'vote', 'chat', 'logs'] };
+  if (snapshot.phase === 'finished') return { main: ['table', 'settlement', host ? 'settings' : 'role', 'chat', 'logs'] };
+  if (host) return { main: ['table', 'decisions', 'settings', 'chat', 'logs'] };
+  if (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost && snapshot.phase === 'setup') {
+    return { main: ['table', 'settings', 'role', 'chat'], more: ['vote', 'declaration', 'logs'] };
+  }
+  return { main: ['table', 'role', 'vote', 'chat'], more: ['declaration', 'logs', ...(snapshot.storytellerKind === 'ai' ? ['settings' as const] : [])] };
+}
+
+export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect }: {
+  snapshot: RoomSnapshot; current: Destination; unread: boolean; locked: boolean; panelId: string;
+  onSelect(destination: Destination): void;
+}) {
+  const { main, more } = mobileRoomDestinations(snapshot);
+  const [expanded, setExpanded] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sheetId = useId();
+  const titleId = useId();
+  const open = expanded && !!more?.length && !locked;
+  const visibleMore = more?.includes(current as RoomTab) ? current as RoomTab : undefined;
+  useEffect(() => { setExpanded(false); }, [locked, snapshot.viewer, snapshot.phase, snapshot.storytellerKind, snapshot.isRoomHost]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>('.mobile-room-nav__option')?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      triggerRef.current?.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  function labelFor(destination: Destination, inMore = false) {
+    if (destination === 'settings' && snapshot.storytellerKind === 'ai') return 'AI 主持';
+    if (inMore && destination === 'vote') return '提名投票';
+    if (inMore && destination === 'logs') return '全局日志';
+    return labels[destination];
+  }
+  const pending = {
+    role: snapshot.phase === 'night' && !!snapshot.myAction && ['active', 'delegated'].includes(snapshot.myAction.status) && snapshot.myAction.canAnswer !== false && snapshot.myAction.decision?.canAnswer !== false,
+    decisions: isStoryteller(snapshot) && snapshot.queue.some(action => action.decision && ['active', 'delegated'].includes(action.status)),
+    vote: snapshot.viewer === 'player' && snapshot.phase === 'day' && ['nominations', 'debate', 'vote'].includes(snapshot.dayStage),
+    chat: unread,
+  };
+
+  return <nav aria-label="房间主导航" className={`mobile-room-nav${main.length === 4 && !more ? ' mobile-room-nav--four' : ''}`}>
+    {main.map(destination => {
+      const Icon = icons[destination];
+      const attention = pending[destination as keyof typeof pending];
+      return <button key={destination} id={`${panelId}-mobile-${destination}`} type="button" aria-current={current === destination ? 'page' : undefined}
+        aria-controls={`${panelId}-${destination === 'table' ? 'static' : 'dynamic'}`} disabled={locked && current !== destination}
+        aria-description={attention ? destination === 'chat' ? '有未读消息' : '有待办事项' : undefined} onClick={() => onSelect(destination)}>
+        <Icon size={20} aria-hidden="true" /><span>{labelFor(destination)}</span>{attention && <i className="mobile-room-nav__dot" aria-hidden="true" />}
+      </button>;
+    })}
+    {more && <button ref={triggerRef} id={`${panelId}-mobile-more`} type="button" aria-expanded={open} aria-haspopup="dialog"
+      aria-controls={sheetId} aria-current={visibleMore ? 'page' : undefined} disabled={locked} onClick={() => setExpanded(true)}>
+      <CircleEllipsis size={20} aria-hidden="true" /><span>{visibleMore ? labelFor(visibleMore, true) : '更多'}</span>
+      {more.includes('vote') && pending.vote && <i className="mobile-room-nav__dot" aria-hidden="true" />}
+    </button>}
+    {open && <dialog ref={dialogRef} id={sheetId} className="mobile-room-more" aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); setExpanded(false); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setExpanded(false);
+      }}>
+      <div className="mobile-room-more__heading"><h2 id={titleId}>更多</h2>
+        <button type="button" className="icon-button" aria-label="关闭更多" onClick={() => setExpanded(false)}><X size={19} /></button>
+      </div>
+      {more?.map(destination => {
+        const Icon = icons[destination];
+        return <button key={destination} type="button" className="mobile-room-nav__option" aria-pressed={destination === current}
+          onClick={() => { setExpanded(false); onSelect(destination); }}><Icon size={19} aria-hidden="true" />{labelFor(destination, true)}</button>;
+      })}
+    </dialog>}
+  </nav>;
+}

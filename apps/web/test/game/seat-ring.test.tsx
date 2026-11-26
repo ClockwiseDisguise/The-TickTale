@@ -31,6 +31,11 @@ function renderRing(count = 7) {
 
 function drunkGame() { const snapshot=hostSnapshot(); snapshot.secretSeats[0]={id:'s1',trueRole:'Drunk',perceivedRole:'Washerwoman',trueFaction:'good',drunk:true,poisoned:false}; return snapshot; }
 
+it.each([[10, false], [12, false], [13, true]])('chooses the default seat layout for %i seats', (count, list) => {
+  const view = renderRing(count);
+  expect(Boolean(view.container.querySelector('.table-view--mobile-list'))).toBe(list);
+});
+
 it('uses the circle while picking a player and restores the saved list layout afterward', () => {
   const props = { snapshot: hostSnapshot(), seatView: 'list' as const, onChoose() {}, onSeat() {}, onManage() {}, now: 0 };
   const selection = { kind: 'players' as const, count: 1, eligible: ['s2'], selected: [], title: '选择玩家', complete() {} };

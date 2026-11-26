@@ -13,22 +13,25 @@ import type { PanelProps } from './types';
 import { Clock } from './Clock';
 import '../chat/chat.css';
 
-type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & { chat?: RoomChat };
+type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & {
+  chat?: RoomChat; visible?: boolean; active?: boolean; onUnreadChange?(unread: boolean): void;
+};
 const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function ChatPanel({ chat, snapshot, room, now }: ChatProps) {
-  if (!chat) return <div className="game-panel-body">
+export function ChatPanel({ chat, snapshot, room, now, visible = true, active = true, onUnreadChange }: ChatProps) {
+  if (!chat) return visible && <div className="game-panel-body">
     <EmptyState title="对局聊天室" icon={<MessagesSquare size={26} />} description={snapshot.network.connection !== 'connected'
       ? '正在等待房间连接。' : '聊天暂不可用，请稍后重试。'} />
   </div>;
   return <RoomConversations key={JSON.stringify([room.id, room.profile.id])}
-    {...{ chat, snapshot, room, now }} />;
+    {...{ chat, snapshot, room, now, visible, active, onUnreadChange }} />;
 }
 
-type LiveProps = ChatProps & { chat: RoomChat };
+type LiveProps = ChatProps & { chat: RoomChat; visible: boolean; active: boolean };
 function RoomConversations(props: LiveProps) {
-  const { room, snapshot, chat } = props;
+  const { room, snapshot, chat, visible, active, onUnreadChange } = props;
   const [peer, selectPeer] = useState<string | null>(null);
+  const [opened, setOpened] = useState(visible);
   const [drafts, setDrafts] = useState(new Map<string | null, string>());
   const [known, setKnown] = useState(new Map<string, string>());
   const [unread, setUnread] = useState(new Set<string | null>());
@@ -37,13 +40,29 @@ function RoomConversations(props: LiveProps) {
   const themes = useBubbleThemes();
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : peer === EVIL_CHAT_PEER ? '邪恶方群组' : member?.name ?? known.get(peer) ?? '已离开的成员';
-  useEffect(() => chat.subscribe(event => {
-    const partner = chatPeer(event, room.profile.id);
-    if (partner === undefined) return;
-    if (partner && partner.accountId !== EVIL_CHAT_PEER) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
-    const channel = partner?.accountId ?? null;
-    if (channel !== peer && event.entry.sender.accountId !== room.profile.id) setUnread(previous => new Set(previous).add(channel));
-  }), [chat, room.profile.id, peer]);
+  useEffect(() => {
+    if (!active) return;
+    return chat.subscribe(event => {
+      const partner = chatPeer(event, room.profile.id);
+      if (partner === undefined) return;
+      if (partner && partner.accountId !== EVIL_CHAT_PEER) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
+      const channel = partner?.accountId ?? null;
+      if ((!visible || channel !== peer) && event.entry.sender.accountId !== room.profile.id) {
+        setUnread(previous => previous.has(channel) ? previous : new Set(previous).add(channel));
+      }
+    });
+  }, [chat, room.profile.id, active, peer, visible]);
+  useEffect(() => {
+    if (!visible) return;
+    setOpened(true);
+    setUnread(previous => {
+      if (!previous.has(peer)) return previous;
+      const next = new Set(previous);
+      next.delete(peer);
+      return next;
+    });
+  }, [peer, visible]);
+  useEffect(() => { onUnreadChange?.(unread.size > 0); }, [onUnreadChange, unread]);
 
   function open(id: string | null, name?: string) {
     if (id !== null && name) setKnown(previous => new Map(previous).set(id, name));
@@ -51,9 +70,10 @@ function RoomConversations(props: LiveProps) {
     setUnread(previous => { const next = new Set(previous); next.delete(id); return next; });
   }
   const marker = (id: string | null) => unread.has(id) ? <span className="chat-unread" aria-label="有新消息" /> : null;
+  if (!opened && !visible) return null;
   return <div className="chat-panel room-chat">
     <nav className="chat-channels" aria-label="聊天频道">
-      <button type="button" className={peer === null ? 'is-active' : ''} aria-pressed={peer === null} onClick={() => open(null)}>
+      <button type="button" className={`chat-channel-public${peer === null ? ' is-active' : ''}`} aria-pressed={peer === null} onClick={() => open(null)}>
         <MessagesSquare size={18} /><span>大群聊</span>{marker(null)}
       </button>
       {snapshot.evilChat && <button type="button" className={peer === EVIL_CHAT_PEER ? 'is-active' : ''}
@@ -64,7 +84,7 @@ function RoomConversations(props: LiveProps) {
       {members.map(person => <button key={person.id} type="button" title={person.name}
         className={peer === person.id ? 'is-active' : ''} aria-pressed={peer === person.id} onClick={() => open(person.id, person.name)}>
         <ChatAvatar size={26} {...person} frame={person.avatarFrameId ? frames?.get(person.avatarFrameId) : undefined} />
-        <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
+        <span className="chat-contact"><span>{person.name}</span><small className={person.seat !== null && !person.storyteller ? 'chat-contact-seat' : undefined}>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}
       </button>)}
       {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) =>
@@ -82,14 +102,14 @@ function RoomConversations(props: LiveProps) {
   </div>;
 }
 
-function Conversation({ room, snapshot, chat, now, peer, title, departed, draft, edit, sent, frames, themes }: LiveProps & {
+function Conversation({ room, snapshot, chat, now, active, visible, peer, title, departed, draft, edit, sent, frames, themes }: LiveProps & {
   peer: string | null; title: string; departed: boolean; draft: string; edit(value: string): void; sent(original: string): void;
   frames?: Map<string, AvatarFrameDto>; themes?: Map<string, BubbleThemeDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
   const evil = peer === EVIL_CHAT_PEER;
   const members = snapshot.roomMembers;
-  const history = useChatHistory(chat, room.profile.id, peer, connected);
+  const history = useChatHistory(chat, room.profile.id, peer, connected && active);
   const archived = useChatProfiles([...new Set(history.entries
     .map(entry => entry.sender.accountId)
     .filter(id => id !== room.profile.id && !members.some(person => person.id === id)))]);
@@ -109,13 +129,13 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
   const destination = peer === null ? '大群聊' : title;
   useLayoutEffect(() => {
     const element = list.current;
-    if (!element) return;
+    if (!element || !visible) return;
     const previous = anchor.current;
     if (previous && (history.entries[0]?.seq ?? 0) < previous.seq) {
       element.scrollTop = previous.top + element.scrollHeight - previous.height;
       anchor.current = null;
     } else if (!previous && follow.current) element.scrollTop = element.scrollHeight;
-  }, [history.entries]);
+  }, [history.entries, visible]);
   async function submit() {
     if (blocked || sendingRef.current) return;
     sendingRef.current = true; setSending(true); setSendError('');
@@ -181,8 +201,9 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
         }} />
         <div className="chat-compose__action">
           <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={14} />{sending ? '发送中' : '发送'}</button>
-          <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>
-        </div></div>
+        </div>
+        {length >= Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * 0.8) && <small className={length > CHAT_MESSAGE_MAX_CODE_POINTS ? 'text-danger' : ''}>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>}
+      </div>
       {feedback && <div className="chat-compose__feedback"><span role={sendError ? 'alert' : 'status'}>{feedback}</span></div>}
     </form>
   </section>;

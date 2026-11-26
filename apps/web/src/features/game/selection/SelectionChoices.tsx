@@ -50,11 +50,12 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
     if (updateKey) latest.current.onChange(latest.current.picks);
   }, [updateKey]);
 
-  function choose() {
+  function choose(trigger: HTMLButtonElement) {
     const initial = [...picks];
     const restore = onCancel;
     begin({
       ...request,
+      trigger,
       initialSelected: picks,
       currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled }),
       complete(ids) {
@@ -71,7 +72,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
     });
   }
 
-  return <button type="button" className="information-card selection-choice" aria-label={label} aria-describedby={descriptionId} disabled={disabled || candidates.length < min} onClick={choose}>
+  return <button type="button" className="information-card selection-choice" aria-label={label} aria-describedby={descriptionId} disabled={disabled || candidates.length < min} onClick={event => choose(event.currentTarget)}>
     <span id={descriptionId} className="information-card__items">{Array.from({ length: count }, (_, index) => {
       const id = picks[index];
       const stateClass = id ? ' selection-choice__slot--selected' : !disabled && candidates.length > 0 && candidates.length >= min ? ' selection-choice__slot--eligible' : '';

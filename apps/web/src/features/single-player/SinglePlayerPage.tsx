@@ -8,6 +8,8 @@ import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { http, HttpFailure } from '../../shared/network';
 import { saveSession, SESSION_KEY } from '../../shared/session';
 import { AppHeader } from '../../app/shell/AppHeader';
+import type { AccountMenuProps } from '../../app/shell/AppHeader';
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { SimulationSession } from './session';
@@ -66,7 +68,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [localError, setLocalError] = useState('');
   const [progressing, setProgressing] = useState(false);
-  const [compact, setCompact] = useState(() => window.matchMedia?.('(max-width: 900px)').matches ?? false);
+  const compact = useViewportMatch(compactViewportQuery);
   const [controlsOpen, setControlsOpen] = useState(false);
   const controlsId = useId();
   const controlsRef = useRef<HTMLElement>(null);
@@ -75,13 +77,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   const [focus, setFocus] = useState<{ actorId: string; key: number; panel?: 'role' | 'decisions' | 'vote' }>();
   const focusSequence = useRef(0);
   const lastId = useRef(state.id);
-  useEffect(() => {
-    const media = window.matchMedia?.('(max-width: 900px)');
-    if (!media) return;
-    const resize = () => { setCompact(media.matches); setControlsOpen(false); };
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
-  }, []);
+  useEffect(() => { setControlsOpen(false); }, [compact]);
   useEffect(() => {
     if (!controlsOpen) return;
     controlsClose.current?.focus({ preventScroll: true });
@@ -98,7 +94,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', escape);
-      const target = window.matchMedia?.('(max-width: 900px)').matches
+      const target = window.matchMedia?.(compactViewportQuery).matches
         ? controlsToggle.current : controlsRef.current?.querySelector<HTMLButtonElement>('.single-player-actor.is-selected');
       target?.focus({ preventScroll: true });
     };
@@ -162,10 +158,15 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   const declarationNeedsHost = !!state.snapshot.game?.pendingDeclarationReview
     || (state.snapshot.game?.pendingDeclaration && state.tasks.some(task => task.actorId === state.hostId && task.panel === 'decisions'));
   const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
+  const account: AccountMenuProps = {
+    profile: owner,
+    onProfile: () => { location.hash = 'profile'; },
+    onSettings: () => { location.hash = 'settings'; },
+    onFriends: () => { location.hash = 'friends'; },
+    onLogout: () => setLogoutOpen(true),
+  };
   return <div className="single-player-app" data-controls-open={controlsOpen}>
-    <div className="single-player-header" inert={controlsOpen}>
-      <AppHeader profile={owner} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onSettings={() => { location.hash = 'settings'; }} onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
-    </div>
+    {!compact && <div className="single-player-header" inert={controlsOpen}><AppHeader {...account} onHome={onLeave} /></div>}
     <div className="single-player-layout">
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
       <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
@@ -182,7 +183,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
         {(localError || error) && <div className="single-player-error" role="alert">{localError || error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
         {restarting && <p className="single-player-restarting" role="status">正在准备新的小镇…</p>}
-        {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined}
+        {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined} mobileAccount={account}
           onDeclarationAdjudicate={declarationNeedsHost && !actor.storyteller ? () => select(state.hostId, true, 'decisions') : undefined} /></div>)}
       </div>
     </div>
@@ -192,8 +193,8 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
 }
 
 type Actor = SimulationState['actors'][number];
-function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onDeclarationAdjudicate, roomHeadingControl }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onDeclarationAdjudicate?(): void; roomHeadingControl?: ReactNode }) {
+function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onDeclarationAdjudicate, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onDeclarationAdjudicate?(): void; roomHeadingControl?: ReactNode; mobileAccount: AccountMenuProps }) {
   const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '自由模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, { connectionFactory: session.connectionFactory(actor.id), now: session.now }), [session, actor.id]);
-  return <GameRoom room={room} roomHeadingControl={roomHeadingControl} adapterFactory={adapterFactory} now={session.now} active={active} hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onDeclarationAdjudicate={onDeclarationAdjudicate} onLeave={onLeave} onProfile={() => { location.hash = 'profile'; }} />;
+  return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory} now={session.now} active={active} hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onDeclarationAdjudicate={onDeclarationAdjudicate} onLeave={onLeave} onProfile={mobileAccount.onProfile} />;
 }

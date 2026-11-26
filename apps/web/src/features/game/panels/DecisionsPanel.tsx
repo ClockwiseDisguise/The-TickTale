@@ -6,7 +6,7 @@ import { VotingPanel } from '../day/VotingPanel';
 import { JournalList } from '../journal/JournalList';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import { ActionCard } from '../night/ActionCard';
-import { NightQueue } from '../night/NightQueue';
+import { NightQueue, NightQueueSummary } from '../night/NightQueue';
 import { FirstNightControl } from '../preparation/FirstNightControl';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { GrimoireControls } from './GrimoirePanel';
@@ -36,11 +36,11 @@ function DeathRuling({ snapshot, begin, send, confirm }: PanelProps & { confirm:
       if (state && !remoteWriteBlocked(state) && livingTargets(state).includes(selected.id) && send({ type: 'storytellerKill', id: selected.id })) setTarget('');
     });
   }
-  return <Disclosure title="说书人裁定死亡" className="game-section"><p className="muted">由服务器处理死亡与角色效果。</p>
+  return <Disclosure title="说书人裁定死亡" className="game-section"><div data-selection-form><p className="muted">由服务器处理死亡与角色效果。</p>
     <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={livingTargets} selected={selected ? [selected.id] : []}
       label="选择裁定死亡的玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
-    <button type="button" className="button button--danger" disabled={blocked || !selected} onClick={rule}>裁定死亡</button>
-  </Disclosure>;
+    <button type="button" className="button button--danger" data-selection-submit disabled={blocked || !selected} onClick={rule}>裁定死亡</button>
+  </div></Disclosure>;
 }
 
 function MadnessRuling({ snapshot, begin, send }: PanelProps) {
@@ -59,14 +59,14 @@ function MadnessRuling({ snapshot, begin, send }: PanelProps) {
     try { sessionStorage.setItem(key,JSON.stringify(value)); } catch { /* The mounted form retains its intent. */ }
     setRetry(value); send({type:'judgeMadness',...value});
   };
-  return <Disclosure title="疯狂判定" className="game-section"><div className="game-stack">
+  return <Disclosure title="疯狂判定" className="game-section"><div className="game-stack" data-selection-form>
     <p className="muted">记录玩家的公开行为，由相应角色能力决定是否提出处决裁定。</p>
     {retry ? <><p role="status">已提交{snapshot.seats.find(seat=>seat.id===retry.id)?.number ?? retry.id}号的疯狂证据。可重试同一操作，或在处理完成后记录新的证据。</p>
       <button className="button button--secondary" disabled={blocked} onClick={submit}>重试同一判定</button>
       <button className="button button--ghost" disabled={blocked} onClick={()=>{setRetry(undefined);setTarget('');setEvidence('');try{sessionStorage.removeItem(key);}catch{/* Local state is already cleared. */}}}>记录新证据</button></> : <>
       <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={eligible.includes(target)?[target]:[]} label="选择疯狂裁定对象" disabled={blocked} onChange={([id])=>setTarget(id??'')} />
-      <label className="game-field"><span>疯狂行为证据</span><textarea rows={3} maxLength={4096} disabled={blocked} value={evidence} onChange={event=>setEvidence(event.target.value)} /></label>
-      <button className="button button--primary" disabled={blocked || !eligible.includes(target) || !evidence.trim()} onClick={submit}>提交疯狂判定</button>
+      <label className="field"><span>疯狂行为证据</span><textarea rows={3} maxLength={4096} disabled={blocked} value={evidence} onChange={event=>setEvidence(event.target.value)} /></label>
+      <button className="button button--primary" data-selection-submit disabled={blocked || !eligible.includes(target) || !evidence.trim()} onClick={submit}>提交疯狂判定</button>
     </>}
   </div></Disclosure>;
 }
@@ -75,9 +75,15 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const { snapshot, send, begin, now, confirm } = props;
   if (!isStoryteller(snapshot)) return null;
   const action = snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
+  // Completed death-triggered decisions can retain active history entries.
+  const waitingForNight = snapshot.resolving ?? snapshot.queue.some(item => item.status !== 'done' && item.status !== 'skipped');
   return <div className="game-panel-body game-stack">
     {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
-    {snapshot.phase === 'night' && <><NightQueue snapshot={snapshot} />{snapshot.grimoire?.id ? <GrimoireControls snapshot={snapshot} send={send} now={now} /> : action ? <><ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /></> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><JournalList entries={snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round)} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}</>}
+    {snapshot.phase === 'night' && <>
+      <NightQueueSummary snapshot={snapshot} />
+      {snapshot.grimoire?.id ? <GrimoireControls snapshot={snapshot} send={send} now={now} /> : action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : waitingForNight ? <div className="game-waiting" role="status"><Moon size={20} aria-hidden="true" /><p>夜晚行动仍在处理中，等待当前行动结束。</p></div> : <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>夜晚队列已完成。审核死亡、复活与状态变化后，迎接白天。</p><JournalList entries={snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round)} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('确认黎明结算', '公开本夜死亡与复活结果，并进入白天。', () => send({ type: 'dawn' }))}>确认结算，进入白天</button></section>}
+      <NightQueue snapshot={snapshot} />
+    </>}
     {snapshot.phase === 'day' && <>
       <VotingPanel {...props} decisionCard={action && <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />} />
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}

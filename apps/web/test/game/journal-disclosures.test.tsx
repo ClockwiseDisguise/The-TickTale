@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { JournalList } from '../../src/features/game/journal/JournalList';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { journalEntry } from '../fixtures/journal';
-import { playerSnapshot, room } from '../fixtures/snapshots';
+import { playerSnapshot, room, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
@@ -41,16 +41,17 @@ it('opens the phase containing a newly selected review entry', async () => {
   await vi.waitFor(() => expect(group.open).toBe(true));
 });
 
-it('gives information cards the same heading level as ability controls and logs, with one collapsible header', () => {
-  const snapshot = playerSnapshot({ nightInformation: [{ id: 'receipt', channel: 'ability', messageType: 'evilNeighborCount', sourceRoleId: 'Empath', round: 1, playerIds: [], value: 0, text: '没有邪恶邻居' }] });
+it('puts current actions first and displays receipts before the personal timeline', () => {
+  const snapshot = playerSnapshot({ myAction: targetAction('Poisoner'), nightInformation: [{ id: 'receipt', channel: 'ability', messageType: 'evilNeighborCount', sourceRoleId: 'Empath', round: 1, playerIds: [], value: 0, text: '没有邪恶邻居' }] });
   render(<MyRolePanel room={room} snapshot={snapshot} send={() => true} begin={() => {}} now={0} />);
-  expect(screen.getByRole('heading', { name: '技能操作', level: 3 })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: '能力日志', level: 3 })).toBeTruthy();
-  const heading = screen.getByRole('heading', { name: '信息卡片', level: 3 });
-  const disclosure = heading.closest('details')!;
-  expect(disclosure.open).toBe(false);
-  fireEvent.click(heading.closest('summary')!);
-  expect(disclosure.open).toBe(true);
-  expect(screen.queryByRole('heading', { name: '收到的信息' })).toBeNull();
-  expect(within(disclosure).getByText('0')).toBeTruthy();
+  const expand = screen.getByRole('button', { name: '展开能力说明' });
+  expect(expand.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(expand);
+  expect(screen.getByRole('button', { name: '收起能力说明' }).getAttribute('aria-expanded')).toBe('true');
+  const action = screen.getByRole('heading', { name: '技能操作', level: 3 });
+  const receipts = screen.getByRole('region', { name: '收到的信息' });
+  const timeline = screen.getByRole('heading', { name: '能力与身份记录', level: 3 });
+  expect(action.compareDocumentPosition(receipts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(receipts.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(receipts).getByText('0')).toBeTruthy();
 });

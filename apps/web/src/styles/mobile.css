@@ -4,21 +4,23 @@
 }
 @media (max-width: 600px) {
   :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { min-width: 0; font-size: .9375rem; line-height: 1.6; }
+  body { min-width: 0; font-size: .875rem; line-height: 1.75; }
   .app-header { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
   .brand { gap: 6px; min-height: 44px; }
   .brand img { width: 24px; height: 24px; }
-  .brand__wordmark { font-size: 1.1875rem; }
+  .brand__wordmark { font-size: 1.25rem; }
   .app-header__right { gap: 6px; }
   .account-menu__trigger { min-height: 44px; gap: 3px; }
   .account-menu__trigger .avatar { max-width: 28px; max-height: 28px; }
   .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .button { min-height: 44px; padding: 8px 12px; font-size: .875rem; }
+  .button--small { position: relative; min-height: 36px; padding: 4px 10px; }
+  .button--small::after { content: ''; position: absolute; inset: -4px 0; }
   input:not([type='range']), textarea, select { font-size: 16px; }
   .account-main { width: calc(100% - 24px); padding-top: 14px; }
-  h1, .profile-heading h1, .friends-heading h1 { font-size: 1.375rem; }
+  h1, .profile-heading h1, .friends-heading h1 { font-size: 1.3125rem; }
   h2 { font-size: 1.125rem; }
-  .profile-heading, .friends-heading { margin: 12px 0 18px; }
+  .profile-heading, .friends-heading { margin: 10px 0 14px; }
   .profile-heading p, .friends-heading p { font-size: .8125rem; margin-top: 4px; }
   .profile-tabs { margin-bottom: 18px; gap: 0; }
   .profile-tabs > button { min-height: 44px; padding: 8px; font-size: .8125rem; gap: 5px; }
@@ -32,7 +34,7 @@
   .friends-tabs > button { min-height: 44px; padding: 8px 4px; gap: 4px; font-size: .8125rem; }
   .friends-tabs > button svg { width: 15px; height: 15px; }
   .friends-content { padding: 16px 12px; min-height: 260px; }
-  .friend-row { padding-block: 14px; }
+  .friend-row { padding-block: 12px; }
   .room-status { font-size: .6875rem; padding: 3px 5px; }
   .time-fields { gap: 8px 10px; }
   .setup-readiness { padding: 12px; }
@@ -41,6 +43,6 @@
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
   .seat-list-nomination { color: var(--gold); }
   .modal { width: calc(100% - 16px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  .modal__body { font-size: .9375rem; }
+  .modal__body { font-size: .875rem; }
   .empty-state { padding: 24px 12px; }
 }

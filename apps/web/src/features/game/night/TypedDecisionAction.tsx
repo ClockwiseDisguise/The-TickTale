@@ -86,7 +86,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
         {resultPreview && <ChoiceResultCard label="待发送的信息" seats={snapshot.seats} roleIds={[]}
           playerIds={form.targets.map(number => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number))}
           value={typeof selected === 'boolean' || typeof selected === 'number' ? selected : undefined} awaitingValue={selected === undefined} />}
-        <button className="button button--primary" disabled={blocked || (form.shape !== 'none' && selected === undefined)}
+        <button className="button button--primary" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
           onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}>发送信息</button>
       </> : <p role="status">正在等待可用的表单…</p>}
   </section>;
@@ -120,7 +120,7 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
     }} />
     {matches.length===1 && <p>登记结果：{label(matches[0]!)}</p>}
     {matches.length>1 && <div className="button-row" role="group" aria-label="可用登记结果">{matches.map((option,index)=><button key={index} className="button button--secondary" disabled={blocked} aria-pressed={selected===option} onClick={()=>setSelectedOption(option)}>{label(option)}</button>)}</div>}
-    <button className="button button--primary" disabled={blocked || !selected} onClick={()=>selected && submit(selected)}>确认登记</button>
+    <button className="button button--primary" data-selection-submit disabled={blocked || !selected} onClick={()=>selected && submit(selected)}>确认登记</button>
   </>;
 }
 

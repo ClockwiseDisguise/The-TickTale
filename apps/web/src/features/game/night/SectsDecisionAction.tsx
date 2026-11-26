@@ -36,7 +36,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin }: { action:
         decisionId={action.id} label="选择善良角色" disabled={blocked} onChange={([id]) => { setGood(id ?? ''); if (!dreamer.pairs.some(pair => pair.goodRole === id && pair.evilRole === evil)) setEvil(''); }} />
       <RoleSelection snapshot={snapshot} begin={begin} eligible={dreamer.pairs.filter(pair => !good || pair.goodRole === good).map(pair => pair.evilRole)} selected={evil ? [evil] : []}
         decisionId={action.id} label="选择邪恶角色" disabled={blocked} onChange={([id]) => setEvil(id ?? '')} />
-      <button className="button button--primary" disabled={blocked || !dreamer.pairs.some(pair => pair.goodRole === good && pair.evilRole === evil)}
+      <button className="button button--primary" data-selection-submit disabled={blocked || !dreamer.pairs.some(pair => pair.goodRole === good && pair.evilRole === evil)}
         onClick={() => submitAnswer({ type: 'dreamerRoles', player: { seat: dreamer.targetSeat }, goodRole: good, evilRole: evil })}>发送信息</button>
     </>}
     {savant && <>

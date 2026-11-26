@@ -35,9 +35,9 @@ export function DeliveryDelayField({ value, disabled, send, onDirty }: {
     <h3>裁决结果随机延迟</h3>
     <div className="time-fields">
       <Field label="最短延迟（秒）"><input type="number" min={0} step={1} aria-label="最短延迟（秒）"
-        disabled={disabled} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field>
+        disabled={disabled} value={minimum} onChange={event => { setMinimum(event.target.value); setError(''); }} /></Field>
       <Field label="最长延迟（秒）"><input type="number" min={0} step={1} aria-label="最长延迟（秒）"
-        disabled={disabled} value={maximum} onChange={event => setMaximum(event.target.value)} /></Field>
+        disabled={disabled} value={maximum} onChange={event => { setMaximum(event.target.value); setError(''); }} /></Field>
     </div>
     <p className="muted">合法结果确认后，在此范围内随机等待再发送。两项均为 0 时立即发送。</p>
     {error && <p role="alert">{error}</p>}

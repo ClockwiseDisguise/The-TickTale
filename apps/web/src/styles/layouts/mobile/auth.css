@@ -84,13 +84,23 @@
 .auth-story__rule { margin-top: 16px; max-width: 240px; font-size: .8125rem; }
 .auth-content { padding: 32px 24px; }
 .auth-title { font-size: 1.75rem; }
-@media (max-width: 600px) {
-  .auth-illustration { height: 170px; min-height: 170px; }
+@media (max-width: 767px) {
+  .auth-illustration, .auth-scene--register .auth-illustration { height: 112px; min-height: 112px; }
   .auth-brand { margin: 12px 20px; }
   .auth-brand > img { width: 26px; height: 26px; }
   .auth-brand > span { font-size: 1.375rem; }
-  .auth-story { top: 70px; left: 20px; }
-  .auth-story h1 { font-size: 1.375rem; margin: 0; }
-  .auth-content, .auth-scene--register .auth-content { padding: 22px 20px; }
-  .auth-title { font-size: 1.5rem; }
+  .auth-story { top: 54px; left: 20px; }
+  .auth-story h1 { font-size: 1.125rem; margin: 0; line-height: 1.35; }
+  .auth-story h1 > br { display: none; }
+  .auth-content, .auth-scene--register .auth-content { padding: 18px 16px; }
+  .auth-form, .auth-scene--register .auth-form, .auth-scene--register .auth-form-pair { gap: 12px; }
+  .auth-scene--register .auth-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auth-scene--register .auth-form-pair { display: contents; }
+  .auth-scene--register .auth-form .field { min-width: 0; }
+  .auth-scene--register .auth-form > :is(.field, .button-row, .inline-error, .auth-submit) { grid-column: 1 / -1; }
+  .auth-scene--register .auth-form > .field:has(input:is([name='password'], [name='confirmation'])) { grid-column: auto; }
+  .auth-subtitle { margin-top: 6px; }
+  .auth-privacy { margin-top: 12px; }
+  .auth-switch { margin-top: 16px; }
+  .auth-title, .auth-scene--register .auth-title { font-size: 1.5rem; }
 }

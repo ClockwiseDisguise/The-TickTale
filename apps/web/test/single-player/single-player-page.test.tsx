@@ -40,7 +40,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
   await screen.findByRole('button', { name: '切换到说书人' });
-  expect(location.hash).toBe('#single-player/simulation-one');
+  await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
   first.unmount();
   render(<App />);
   await screen.findByRole('button', { name: '切换到说书人' });
@@ -90,7 +90,7 @@ it('opens mobile controls and closes them after changing identity while preservi
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   render(<SinglePlayerPage onLeave={() => {}} />);
   let toggle = await screen.findByRole('button', { name: '打开侧边控制栏' });
-  expect(toggle.closest('.room-heading__identity')).not.toBeNull();
+  expect(toggle.closest('.mobile-room-header__identity')).not.toBeNull();
   expect(toggle.closest('.single-player-header')).toBeNull();
   const count = await screen.findByRole('spinbutton', { name: '座位人数' });
   await waitFor(() => expect((count as HTMLInputElement).disabled).toBe(false));
@@ -110,6 +110,17 @@ it('opens mobile controls and closes them after changing identity while preservi
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('button', { name: /切换到说书人/ }));
   expect((screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement).value).toBe('9');
+});
+
+it('puts the real owner account menu in the single compact simulation header', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const view = render(<SinglePlayerPage onLeave={() => {}} />);
+  const menu = await screen.findByRole('button', { name: /真实账号，个人菜单/ });
+  expect(menu.closest('.mobile-room-header')).toBeTruthy();
+  expect(view.container.querySelector('.single-player-header')).toBeNull();
+  fireEvent.click(menu);
+  fireEvent.click(within(view.container.querySelector<HTMLElement>('.account-menu__panel')!).getByRole('button', { name: '设置' }));
+  expect(location.hash).toBe('#settings');
 });
 
 it('authenticates the real owner and keeps local room drafts across identities', async () => {

@@ -42,6 +42,13 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     rollupOptions: {
+      onwarn(warning, warn) {
+        // Zod's prose mentions PURE markers; Rollup already removes these comments.
+        const zodCore = /\/node_modules\/zod\/v4\/core\/(?:regexes|util)\.js$/.test(normalizePath(warning.id ?? ''));
+        const prose = warning.message.includes('Anchors a pattern source.') || warning.message.includes('Wrapped in a `@__PURE__` IIFE');
+        if (warning.code === 'INVALID_ANNOTATION' && zodCore && prose) return;
+        warn(warning);
+      },
       input: (mode === 'wiki-reading' ? ['./wiki-reading.html'] : ['./index.html', './wiki-reading.html'])
         .map(path => fileURLToPath(new URL(path, import.meta.url))),
     },

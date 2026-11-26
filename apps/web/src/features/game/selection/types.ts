@@ -1,6 +1,7 @@
 import type { RoomSnapshot } from '../model';
 
 export interface Selection {
+  trigger?: HTMLElement;
   decisionId?: string;
   roleField?: 'role' | 'perceivedRole';
   presetSeat?: number;

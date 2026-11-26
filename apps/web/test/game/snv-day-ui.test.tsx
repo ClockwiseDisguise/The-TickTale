@@ -11,6 +11,8 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   const send = vi.fn(() => true);
   const props = { snapshot, room, send, begin() {}, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
+  const visit = screen.getByRole('heading', { name: '艺术家私访' });
+  expect(visit.compareDocumentPosition(screen.getByRole('heading', { name: '公开声明' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox', { name: '艺术家的问题' }), { target: { value: '2号是恶魔吗？' } });
   fireEvent.click(screen.getByRole('button', { name: '私下询问说书人' }));
   expect(send).toHaveBeenCalledWith({ type: 'privateVisit', key: 'artist', text: '2号是恶魔吗？', intentId: expect.any(String) });
@@ -18,6 +20,15 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   view.unmount(); render(<DeclarationPanel {...props} />);
   fireEvent.click(screen.getByRole('button', { name: '重试同一私访' }));
   expect(send.mock.calls.at(-1)).toEqual(command);
+});
+it('selects an available public role in place without opening the script picker', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'chat' });
+  const begin = vi.fn();
+  render(<DeclarationPanel snapshot={snapshot} room={room} send={() => true} begin={begin} now={0} />);
+  fireEvent.click(screen.getByRole('button', { name: '猎手' }));
+  expect(begin).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '猎手' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: '猎手声明目标' })).toBeTruthy();
 });
 it('杂耍艺人可在角色声明中选择玩家与角色后公开猜测', () => {
   const snapshot = playerSnapshot({ phase: 'day', dayStage: 'chat' });

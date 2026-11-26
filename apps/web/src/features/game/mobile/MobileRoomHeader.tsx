@@ -1,0 +1,45 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { AccountMenu, type AccountMenuProps } from '../../../app/shell/AppHeader';
+import type { RoomSnapshot } from '../model';
+import { Clock } from '../panels/Clock';
+import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
+
+export function MobileRoomHeader({ title, snapshot, now, control, details, settings, account, onLeave, blocked }: {
+  title: string; snapshot: RoomSnapshot; now: number; control?: ReactNode; details: ReactNode; settings: ReactNode;
+  account?: AccountMenuProps; onLeave(): void; blocked: boolean;
+}) {
+  const info = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  const disconnected = snapshot.network.connection !== 'connected';
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (info.current?.open && !info.current.contains(event.target as Node)) info.current.open = false;
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, []);
+
+  return <header className="mobile-room-header" inert={blocked}>
+    <div className="mobile-room-header__identity">
+      {control ?? <button type="button" className="icon-button mobile-room-header__back" aria-label="返回大厅" onClick={onLeave}><ArrowLeft size={19} /></button>}
+      <details ref={info} className="mobile-room-header__info" onKeyDown={event => {
+        if (event.key !== 'Escape' || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        summary.current?.focus();
+      }}>
+        <summary ref={summary} title={title}>
+          <h1>{title}</h1>
+          {disconnected && <i role="status" aria-label="服务器连接未就绪" className="mobile-room-header__offline" />}
+        </summary>
+        <div className="mobile-room-header__popover">{details}</div>
+      </details>
+    </div>
+    <div className="mobile-room-header__phase"><span>{phaseLabel(snapshot)}</span>
+      {snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock compact deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={disconnected} />}
+    </div>
+    {settings}
+    {account && <AccountMenu {...account} compact />}
+  </header>;
+}

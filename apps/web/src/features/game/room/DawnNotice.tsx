@@ -49,9 +49,9 @@ export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, activ
 
 export function DawnDialog({ deathIds, seats, onClose }: { deathIds: readonly string[]; seats: Seat[]; onClose(): void }) {
   return <Modal title={GAME_COPY.dawn.title} onClose={onClose} footer={<button className="button button--primary" onClick={onClose}>{GAME_COPY.dawn.confirm}</button>}>
-    {!deathIds.length ? <p className="dawn-no-deaths">{GAME_COPY.dawn.noDeaths}</p> : <>
-      <p>{GAME_COPY.dawn.deathsIntro}</p>
-      <InformationCard label={GAME_COPY.dawn.deathsLabel}>{deathIds.map(id => {
+    {!deathIds.length ? <p className="dawn-no-deaths dawn-receipt">{GAME_COPY.dawn.noDeaths}</p> : <>
+      <p className="dawn-receipt">{GAME_COPY.dawn.deathsIntro}</p>
+      <InformationCard label={GAME_COPY.dawn.deathsLabel} className="dawn-receipt dawn-receipt--deaths">{deathIds.map(id => {
         const seat = seats.find(item => item.id === id);
         return <div className="information-card__item" role="listitem" key={id}>
           <PlayerToken seat={seat} showRevealedRole={false} avatars />

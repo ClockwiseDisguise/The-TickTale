@@ -54,7 +54,7 @@ it('gives the current role and historical identity changes the same role colors'
     journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const snapshot = playerSnapshot({ myRole: { roleId: 'Imp', faction: 'evil' }, journal, myAction: undefined });
-  const { container } = render(<MyRolePanel room={room} snapshot={snapshot} begin={() => {}} send={() => true} now={0} />);
-  expect(container.querySelector('.my-role-heading h2 .game-text--evil')?.textContent).toBe('小恶魔');
-  expect(screen.getByRole('region', { name: '身份历程' }).querySelectorAll('.game-text--evil').length).toBeGreaterThanOrEqual(3);
+  render(<MyRolePanel room={room} snapshot={snapshot} begin={() => {}} send={() => true} now={0} />);
+  expect(screen.getByRole('heading', { name: '小恶魔', level: 2 }).querySelector('.game-text--evil')?.textContent).toBe('小恶魔');
+  expect(screen.getByRole('region', { name: '能力与身份记录' }).querySelectorAll('.game-text--evil').length).toBeGreaterThanOrEqual(3);
 });

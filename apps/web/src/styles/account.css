@@ -270,3 +270,7 @@
   .ai-settings__footer .button-row { width: 100%; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .account-skeleton > span { animation: none; } }
+@media (max-width: 600px) {
+  .profile-heading { margin: 10px 0 14px; }
+  .profile-heading > .button { margin-top: 12px; }
+}

@@ -29,11 +29,27 @@ it('offers member transfer and AI hosting controls during preparation', () => {
   const onAi = vi.fn();
   render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', storytellerKind: 'human', isRoomHost: true, roomMembers: members })}
     canTransferStoryteller canUseAiStoryteller onTransferStoryteller={onTransfer} onUseAiStoryteller={onAi} />);
-  fireEvent.click(screen.getByRole('button', { name: '转让说书人' }));
+  expect(screen.queryByRole('menuitem', { name: '转让说书人' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '鲍勃更多操作' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '转让说书人' }));
   expect(onTransfer).toHaveBeenCalledWith(expect.objectContaining({ id: 'bob' }));
   fireEvent.click(screen.getByRole('button', { name: '交给 AI 说书人' }));
   expect(onAi).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: '由我主持' })).toBeNull();
+});
+
+it('dismisses member actions outside the menu and restores the trigger on Escape', () => {
+  render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ roomMembers: members })} />);
+  const trigger = screen.getByRole('button', { name: '鲍勃更多操作' });
+  fireEvent.click(trigger);
+  const action = screen.getByRole('menuitem', { name: '个人主页' });
+  expect(document.activeElement).toBe(action);
+  fireEvent.keyDown(action, { key: 'Escape' });
+  expect(screen.queryByRole('menuitem', { name: '个人主页' })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByText('鲍勃'));
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('keeps the AI handover entry for a room host who is also the storyteller', () => {

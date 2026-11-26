@@ -107,6 +107,7 @@
   border:1px solid var(--line);
   border-radius:7px
 }
+.game-dynamic-view--chat{height:100%;min-height:0}
 .game-box--static .game-box__content{
   border-top-left-radius:7px
 }
@@ -131,9 +132,8 @@
   display:flex;
   align-items:center;
   justify-content:space-between;
-  flex-wrap:wrap;
   gap:12px;
-  padding:12px 0;
+  padding:8px 0;
   border-bottom:1px solid var(--line)
 }
 .member-roster>li:last-child{
@@ -167,19 +167,78 @@
   font-size:0.8125rem;
   line-height:1.4
 }
-.member-roster__profile{
-  font-size:0.8125rem
-}
 .member-roster__actions{
   display:flex;
-  flex-wrap:wrap;
+  align-items:center;
+  flex:none;
   justify-content:flex-end;
-  gap:8px;
+  gap:4px;
   min-width:0;
   margin-left:auto
 }
 .member-roster__actions .button{
   white-space:nowrap
+}
+.member-actions-menu{position:relative}
+.member-actions-menu__trigger{
+  display:grid;
+  place-items:center;
+  position:relative;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer
+}
+.member-actions-menu__trigger::before{
+  content:'';
+  position:absolute;
+  inset:4px;
+  border:1px solid var(--line);
+  border-radius:8px
+}
+.member-actions-menu__trigger:is(:hover,[aria-expanded='true']){color:var(--gold-bright)}
+.member-actions-menu__trigger:focus-visible,.member-actions-menu__items button:focus-visible{
+  outline:2px solid var(--gold);
+  outline-offset:-2px
+}
+.member-actions-menu__items{
+  position:absolute;
+  z-index:4;
+  inset-inline-end:0;
+  inset-block-start:100%;
+  display:grid;
+  min-width:8rem;
+  padding:4px;
+  background:var(--surface-raised);
+  border:1px solid var(--line-strong);
+  border-radius:8px;
+  box-shadow:var(--shadow-panel)
+}
+.member-actions-menu__items button{
+  min-height:40px;
+  padding:6px 10px;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  color:var(--text);
+  font:inherit;
+  font-size:.8125rem;
+  text-align:start;
+  white-space:nowrap;
+  cursor:pointer
+}
+.member-actions-menu__items button:hover{background:var(--surface-hover)}
+.member-actions-menu__items button.text-danger{color:var(--danger)}
+.member-actions-menu__items button[aria-disabled='true']{opacity:.5;cursor:default}
+.member-room-footer{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  padding-top:8px;
+  border-top:1px solid var(--line)
 }
 .game-app .muted{
   color:var(--muted)
@@ -594,17 +653,18 @@
 .time-fields{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px 16px;
+  gap:10px 12px;
   margin-top:0
 }
 .time-fields .field input{
   min-height:39px;
   width:100%
 }
-.seat-count-field{
-  width:6rem
-}
+.time-settings .game-disclosure__body > .game-section{margin-top:12px}
+.seat-count-field{width:5rem}
 .seat-count-control { display: flex; align-items: flex-end; gap: 8px; }
+.seat-count-steps{display:flex;gap:4px}
+.seat-count-steps .button{width:36px;padding-inline:0}
 .seat-count-field input{
   min-height:39px
 }
@@ -654,22 +714,28 @@
   margin-bottom:0;
   text-align:center
 }
-.my-role-heading{
+.my-role-card{
   display:flex;
-  align-items:center;
-  gap:16px;
-  margin:0 0 18px
+  align-items:flex-start;
+  gap:12px
 }
-.my-role-heading h2{
-  font-size:1.875rem;
-  margin:0 0 8px
+.my-role-card > .role-icon{flex:none}
+.my-role-card__copy{min-width:0;flex:1}
+.my-role-card__identity{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.my-role-card__identity h2{margin:0}
+.my-role-card__ability{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  margin-top:6px
 }
+.my-role-card__ability .text-button{flex:none;font-size:.75rem}
 .faction-label{
   font-size:0.8125rem;
   border:1px solid #49608088;
   color:var(--blue);
   padding:5px 8px;
-  border-radius:3px;
+  border-radius:999px;
   background:#7d9fcb0a
 }
 .faction-label--evil{
@@ -677,19 +743,76 @@
   color:var(--danger);
   background:#9d3f5011
 }
-.ability-description{
+.my-role-card .ability-description{
   font-size:0.9375rem;
-  line-height:1.8!important;
-  color:var(--text)
+  min-width:0;
+  margin:0;
+  color:var(--text);
+  line-height:1.55
 }
+.ability-description--truncated{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .remaining-uses{
-  font-size:0.875rem;
+  padding:3px 8px;
+  border:1px solid var(--line-gold);
+  border-radius:999px;
+  font-size:.75rem;
   color:var(--muted)
 }
 .remaining-uses strong{
-  margin-left:8px;
   color:var(--gold)
 }
+.private-visit-card{
+  padding:12px;
+  border:1px solid var(--line-gold-soft);
+  border-radius:8px;
+  background:var(--surface-soft)
+}
+.declaration-quick-roles{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px
+}
+.declaration-quick-roles .button{
+  padding:4px 8px;
+  gap:6px
+}
+.declaration-quick-roles .button[aria-pressed='true']{
+  border-color:var(--line-gold);
+  color:var(--gold-bright)
+}
+.juggler-guess-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  min-height:56px
+}
+.juggler-guess-row .information-card.selection-choice{
+  min-width:0;
+  width:100%;
+  margin:0;
+  padding:6px
+}
+.juggler-guess-row .selection-choice .information-card__item{
+  display:flex;
+  flex-direction:row;
+  justify-content:flex-start;
+  align-items:center;
+  gap:4px;
+  flex:1;
+  min-width:0;
+  width:100%
+}
+.juggler-guess-row .selection-choice .information-token{
+  --information-token-size:24px;
+  flex:none
+}
+.juggler-guess-row .selection-choice .information-card__label{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.juggler-guess-row > .button{padding-inline:8px}
 .action-card{
   border:1px solid #56647b;
   background:#172235;
@@ -740,21 +863,19 @@
 }
 .game-waiting{
   display:flex;
-  flex-direction:column;
   align-items:center;
-  text-align:center;
   gap:8px;
-  padding:18px 8px;
-  color:var(--muted)
+  padding:12px 14px;
+  color:var(--muted);
+  background:var(--surface-soft);
+  border-radius:8px
 }
 .game-waiting svg{
-  color:var(--muted)
+  flex:none
 }
-.game-waiting p{
-  font-family:var(--font-body);
-  letter-spacing:.12em;
-  font-size:0.9375rem;
-  margin:5px 0
+.game-app .game-waiting p{
+  font-size:.875rem;
+  margin:0
 }
 .game-waiting small{
   font-size:0.8125rem
@@ -876,13 +997,17 @@
 }
 .log-filters{
   display:flex;
-  flex-wrap:wrap;
+  overflow-x:auto;
+  scrollbar-width:none;
   gap:7px;
-  margin:18px 0 25px
+  margin:0 0 12px
 }
 .log-filters button{
-  border:1px solid #414f64;
-  border-radius:20px;
+  flex:none;
+  height:34px;
+  white-space:nowrap;
+  border:1px solid var(--line-strong);
+  border-radius:999px;
   background:none;
   color:var(--muted);
   font-size:0.75rem;
@@ -893,7 +1018,36 @@
   color:var(--gold);
   background:#c7a56a0c
 }
-.night-queue progress,.vote-progress progress{
+.game-app .logs-panel .journal-phase-group > summary{
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding-inline:8px;
+  background:color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter:blur(8px)
+}
+.game-app .logs-panel .journal-phase-group > summary:hover{
+  background:color-mix(in srgb, var(--surface-hover) 88%, transparent)
+}
+.night-queue-summary{
+  display:flex;
+  align-items:center;
+  min-height:38px;
+  gap:10px;
+  padding:0 10px;
+  background:var(--surface-soft);
+  border-radius:8px;
+  font-size:.75rem;
+  white-space:nowrap
+}
+.night-queue-summary progress{
+  flex:1;
+  min-width:32px;
+  height:6px;
+  accent-color:var(--gold)
+}
+.night-queue-summary__current{overflow:hidden;text-overflow:ellipsis;color:var(--gold)}
+.vote-progress progress{
   height:4px;
   width:100%;
   accent-color:#c7a56a
@@ -903,13 +1057,13 @@
   padding:0;
   max-height:285px;
   overflow-y:auto;
-  margin:15px 0
+  margin:8px 0 0
 }
 .queue-item{
   display:flex;
   align-items:center;
   gap:10px;
-  padding:10px 8px;
+  padding:8px 10px;
   border-bottom:1px solid #44506455;
   border-left:2px solid transparent
 }
@@ -945,11 +1099,8 @@
 .queue-item--active em{
   color:var(--gold)
 }
-.queue-item--done{
-  opacity:.6
-}
-.queue-item--skipped{
-  opacity:.45
+.queue-item--done,.queue-item--skipped{
+  opacity:.62
 }
 .queue-item--skipped strong{
   text-decoration:line-through
@@ -1356,25 +1507,20 @@
     padding:9px 6px
   }
 }
+@media(max-width:900px){
+  .my-role-card > .role-icon{width:52px!important;height:52px!important}
+}
+@media(max-width:420px){
+  .time-fields{grid-template-columns:minmax(0,1fr)}
+  .game-app .time-settings .game-disclosure__heading{flex-wrap:wrap;gap:0 8px}
+  .time-settings .game-disclosure__count{flex-basis:calc(100% - 26px);order:2}
+}
 @media(max-width:540px){
-  .my-role-heading{
-    gap:15px
-  }
-  .my-role-heading .role-icon{
-    width:78px!important;
-    height:78px!important
-  }
-  .my-role-heading h2{
-    font-size:1.875rem
-  }
   .action-card{
     padding:14px
   }
   .action-card .section-heading h3{
     font-size:1.125rem
-  }
-  .ability-description{
-    font-size:0.9375rem
   }
   .selection-slot{
     padding:12px;
@@ -1385,9 +1531,6 @@
   }
   .selection-slot small{
     font-size:0.75rem
-  }
-  .time-fields{
-    gap:12px
   }
   .selection-banner{
     padding:13px;

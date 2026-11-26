@@ -141,6 +141,7 @@ export function projectSnapshot({
     dayPreview: isStoryteller ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
     dawn: game?.dawn ? { day: game.dawn.day, deathIds: game.dawn.deaths.map(String) } : undefined,
     lifecycle: game?.lifecycle,
+    resolving: game?.busy === true,
     rolesDealt: !!game,
     canRandomize: local?.canRandomize,
     ...(isStoryteller && configuration ? {

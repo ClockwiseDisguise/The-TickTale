@@ -49,7 +49,7 @@
   .records-history, .records-stats { padding: 14px; }
   .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; padding-bottom: 16px; }
   .records-totals dd { font-size: 1.5rem; }
-  .record-list > li { gap: 12px; padding-block: 14px; }
+  .record-list > li { gap: 12px; padding-block: 12px; }
   .record-open { gap: 12px; }
   .record-identity { gap: 4px 8px; }
   .record-identity time { flex-basis: 100%; }

@@ -50,10 +50,10 @@ export function DemonBluffsCard({ roleIds }: { roleIds: readonly string[] }) {
   </div>)}</InformationCard>;
 }
 
-export function ReceivedNightInformation({ information, seats, embedded = false }: { information: NightInformation[]; seats: Seat[]; embedded?: boolean }) {
+export function ReceivedNightInformation({ information, seats }: { information: NightInformation[]; seats: Seat[] }) {
   const receipts = information.filter(info => info.messageType !== 'identity');
   if (!receipts.length) return null;
-  return <section className={`${embedded ? '' : 'game-section '}night-information`} aria-label="收到的信息" tabIndex={-1}>{!embedded && <h3>收到的信息</h3>}{receipts.reverse().map(info => <article className="night-information__receipt" key={info.id}>
+  return <section className="game-section night-information" aria-label="收到的信息" tabIndex={-1}><h3>收到的信息</h3>{receipts.reverse().map(info => <article className="night-information__receipt" key={info.id}>
     <p className="muted">{info.phaseLabel ?? `第 ${info.round} 夜`} · {info.sourceLabel ?? <RoleName id={info.sourceRoleId} fallback={info.sourceRoleId} />}</p>
     <InformationContent info={info} seats={seats} showDescription={info.sourceRoleId !== 'Empath' && info.sourceRoleId !== 'Fortuneteller'} />
   </article>)}</section>;

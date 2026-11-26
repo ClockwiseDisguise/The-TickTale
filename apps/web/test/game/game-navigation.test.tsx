@@ -5,6 +5,7 @@ import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import { hostSnapshot, playerSnapshot, snapshotStore, targetAction } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
+import type { RoomSnapshot } from '../../src/features/game/model';
 
 const room: RoomEntry = {
   id: '123456', title: '导航测试', viewer: 'storyteller', mode: 'created',
@@ -18,6 +19,72 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function mountCompact(snapshot: RoomSnapshot) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener() {}, removeEventListener() {} }));
+  const store = snapshotStore(snapshot);
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  const view = render(<GameRoom room={{ ...room, viewer: snapshot.viewer }} onLeave={() => {}} onProfile={() => {}} />);
+  const nav = within(screen.getByRole('navigation', { name: '房间主导航' }));
+  return { ...store, ...view, nav };
+}
+
+it('drops a compact preset picker when the storyteller authority is revoked', () => {
+  const store = mountCompact(hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman'] }] }));
+  fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  expect(store.container.querySelector('.mobile-selection-banner')?.textContent).toContain('预设角色');
+  act(() => store.replace(playerSnapshot({ phase: 'setup', isRoomHost: false, selfSeatId: undefined })));
+  const stalePreset = store.container.querySelector('button.script-role:not(:disabled)');
+  if (stalePreset) fireEvent.click(stalePreset);
+  expect(store.commands.some(command => command.type === 'preset')).toBe(false);
+  expect(store.container.querySelector('.mobile-selection-banner')).toBeNull();
+  expect(store.nav.getByRole<HTMLButtonElement>('button', { name: '角色' }).disabled).toBe(false);
+});
+
+it('drops a compact AI seat picker when the AI room host authority is revoked', () => {
+  const initial = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true });
+  initial.roomMembers[0] = { ...initial.roomMembers[0]!, host: true };
+  initial.seats[1] = { ...initial.seats[1]!, playerId: undefined, name: undefined };
+  const store = mountCompact(initial);
+  fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+  fireEvent.click(screen.getByRole('button', { name: '选择空座位添加 AI' }));
+  expect(store.container.querySelector('.mobile-selection-banner')?.textContent).toContain('选择 AI 玩家的空座位');
+  act(() => store.replace({ ...initial, isRoomHost: false, roomMembers: initial.roomMembers.map(member => ({ ...member, host: !member.self && member.seat === 3 })) }));
+  const staleSeat = store.container.querySelector('button.game-seat--eligible');
+  if (staleSeat) fireEvent.click(staleSeat);
+  expect(store.commands.some(command => command.type === 'addAiAtSeat')).toBe(false);
+  expect(store.container.querySelector('.mobile-selection-banner')).toBeNull();
+  expect(store.nav.getByRole<HTMLButtonElement>('button', { name: '角色' }).disabled).toBe(false);
+});
+
+it('returns to voting when a compact nomination picker loses its source form', () => {
+  const initial = playerSnapshot({ phase: 'day', dayStage: 'nominations' });
+  const store = mountCompact(initial);
+  fireEvent.click(store.nav.getByRole('button', { name: '投票' }));
+  const source = screen.getByRole('button', { name: '选择要提名的玩家' });
+  fireEvent.click(source);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  expect(screen.getByRole('button', { name: '完成返回' })).toBeTruthy();
+  act(() => store.replace({ ...initial, dayStage: 'vote', nomination: { actorId: 's3', targetId: 's4', order: ['s1', 's2'], cursor: 0, votes: {} } }));
+  expect(source.isConnected).toBe(false);
+  expect(screen.queryByRole('button', { name: '完成返回' })).toBeNull();
+  expect(store.nav.getByRole('button', { name: '投票' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('button', { name: '举手' }));
+  expect(store.commands.filter(command => command.type !== 'tick').map(command => command.type)).toEqual(['vote']);
+});
+
+it('keeps the storyteller on the decisions tab when dawn opens public chat', () => {
+  const initial = hostSnapshot({ phase: 'night' });
+  const store = snapshotStore(initial);
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
+  render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
+  act(() => store.replace({ ...initial, phase: 'day', dayStage: 'chat' }));
+  expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('button', { name: '进入提名' })).toBeTruthy();
+});
+
 it('keeps the sole required player synchronized between the picker and the auto-filled draft', () => {
   const base = targetAction('Poisoner');
   const action = { ...base, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...base.decision!, min: 1, max: 1, candidates: [2] } };
