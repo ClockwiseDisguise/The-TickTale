@@ -179,3 +179,152 @@ it('retains independent consequences and all five category facets when summarizi
   expect(row!.categories).toEqual(['ability', 'ruling', 'state']);
   expect(row!.entries).toHaveLength(3);
 });
+
+it('deduplicates paired effect/status changes and merges unlinked dusk recoveries', () => {
+  const active = [
+    journalEntry(1, { type: 'action.started', role: 'sailor', abilityKey: 'drink', mode: 'actual' }, { actionId: 'drink', actorSeat: 5 }),
+    journalEntry(2, { type: 'choice.made', chooserSeat: 5, displayRole: 'sailor', choiceKind: 'player', selection: { seats: [2] } }, { actionId: 'drink', actorSeat: 5 }),
+    journalEntry(3, { type: 'effect.changed', role: 'sailor', sourceSeat: 5, targetSeat: 2, kind: 'drunk', state: 'active', effectId: 'e1' }, { actionId: 'drink', actorSeat: 5 }),
+    journalEntry(4, { type: 'status.changed', seat: 2, before: { drunk: false, poisoned: false }, after: { drunk: true, poisoned: false } }, { actionId: 'drink', actorSeat: 5 }),
+    journalEntry(5, { type: 'action.resolved', role: 'sailor', abilityKey: 'drink', outcome: 'effective', targetSeat: 2 }, { actionId: 'drink', actorSeat: 5 }),
+  ];
+  expect(summarizeJournal(active, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果生效了。']);
+
+  const duskClear = [
+    journalEntry(6, { type: 'effect.changed', role: 'sailor', sourceSeat: 5, targetSeat: 2, kind: 'drunk', state: 'ended', effectId: 'e1' }),
+    journalEntry(7, { type: 'status.changed', seat: 2, before: { drunk: true, poisoned: false }, after: { drunk: false, poisoned: false } }),
+  ];
+  expect(summarizeJournal(duskClear, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果已结束，2号已醒酒。']);
+});
+
+it('expands vote hands, consumed ghost votes and threshold inside combined nomination summaries', () => {
+  const entries = [
+    journalEntry(1, { type: 'nomination.made', nominator: 2, nominee: 7 }, { day: 1, phase: 'day' }),
+    journalEntry(2, { type: 'vote.cast', nominee: 7, casts: [
+      { voter: 1, inFavor: true, deadVoteConsumed: false },
+      { voter: 4, inFavor: true, deadVoteConsumed: true },
+      { voter: 5, inFavor: true, deadVoteConsumed: false },
+      { voter: 3, inFavor: false, deadVoteConsumed: false },
+    ] }, { day: 1, phase: 'day' }),
+    journalEntry(3, { type: 'vote.settled', nominator: 2, nominee: 7, votes: 3, threshold: 3, tied: false, invalidated: false, result: 'passed' }, { day: 1, phase: 'day' }),
+  ];
+  const [storyRow] = summarizeJournal(entries, { storyteller: true });
+  expect(storyRow!.text).toBe('2号提名7号，得3票（门槛3票）；1号、4号和5号举手赞成（4号消耗亡者票）。7号暂列处决候选。');
+  const [selfRow] = summarizeJournal(entries, { selfSeat: 4 });
+  expect(selfRow!.text).toContain('1号、你和5号举手赞成（你消耗亡者票）');
+});
+
+it('merges dawn announcements with night deaths and revivals, and marks peaceful dawns explicitly', () => {
+  const peaceful = [journalEntry(1, { type: 'phase.changed', phase: 'day', stage: 'dawn' }, { day: 1, phase: 'day' })];
+  expect(summarizeJournal(peaceful).map(r => r.text)).toEqual(['天亮了，昨夜无人死亡。']);
+
+  const eventful = [
+    ...peaceful,
+    journalEntry(2, { type: 'life.announced', seat: 2, alive: false }, { day: 1, phase: 'day' }),
+    journalEntry(3, { type: 'life.announced', seat: 7, alive: false }, { day: 1, phase: 'day' }),
+    journalEntry(4, { type: 'life.announced', seat: 4, alive: true }, { day: 1, phase: 'day' }),
+  ];
+  const [row] = summarizeJournal(eventful, { selfSeat: 2 });
+  expect(row!.text).toBe('天亮了，昨夜你和7号死亡，4号复活。');
+  expect(row!.categories).toEqual(['process', 'state']);
+});
+
+it('merges multi-step choices, role-change identity receipts, Vortox/Philosopher context and Spy/Recluse misregistrations', () => {
+  const gamblerAction = { actionId: 'gamble', actorSeat: 5 };
+  const gamblerEntries = [
+    journalEntry(1, { type: 'action.started', role: 'gambler', abilityKey: 'gamble', mode: 'actual' }, gamblerAction),
+    journalEntry(2, { type: 'choice.made', chooserSeat: 5, displayRole: 'gambler', choiceKind: 'player', selection: { seats: [2] } }, gamblerAction),
+    journalEntry(3, { type: 'choice.made', chooserSeat: 5, displayRole: 'gambler', choiceKind: 'role', selection: { role: 'imp' } }, gamblerAction),
+    journalEntry(4, { type: 'action.resolved', role: 'gambler', abilityKey: 'gamble', outcome: 'noChange', targetSeat: 2 }, gamblerAction),
+  ];
+  expect(summarizeJournal(personalJournalEntries(gamblerEntries, 5), { selfSeat: 5 })[0]!.text).toBe('你选择猜测2号是小恶魔。');
+  expect(summarizeJournal(gamblerEntries, { storyteller: true })[0]!.text).toBe('5号赌徒猜测2号是小恶魔，猜测正确，未造成死亡。');
+
+  const pitHagAction = { actionId: 'transform', actorSeat: 6 };
+  const pitHagEntries = [
+    journalEntry(10, { type: 'action.started', role: 'pithag', abilityKey: 'transform', mode: 'actual' }, pitHagAction),
+    journalEntry(11, { type: 'choice.made', chooserSeat: 6, displayRole: 'pithag', choiceKind: 'player', selection: { seats: [2] } }, pitHagAction),
+    journalEntry(12, { type: 'choice.made', chooserSeat: 6, displayRole: 'pithag', choiceKind: 'role', selection: { role: 'drunk' } }, pitHagAction),
+    journalEntry(13, { type: 'identity.changed', seat: 2, before: 'chef', after: 'drunk' }, pitHagAction),
+    journalEntry(14, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'fortuneteller', alignment: 'good' } }, pitHagAction),
+    journalEntry(15, { type: 'action.resolved', role: 'pithag', abilityKey: 'transform', outcome: 'effective', targetSeat: 2 }, pitHagAction),
+  ];
+  const pitHagRows = summarizeJournal(pitHagEntries, { storyteller: true });
+  expect(pitHagRows).toHaveLength(1);
+  expect(pitHagRows[0]!.text).toContain('2号由厨师变为酒鬼（认知身份为占卜师）');
+
+  const philoAction = { actionId: 'philo-div', actorSeat: 3 };
+  const philoEntries = [
+    journalEntry(20, { type: 'action.started', role: 'fortuneteller', sourceRole: 'philosopher', abilityKey: 'divination', mode: 'actual' }, philoAction),
+    journalEntry(21, { type: 'choice.made', chooserSeat: 3, displayRole: 'fortuneteller', choiceKind: 'player', selection: { seats: [2, 7] } }, philoAction),
+    journalEntry(22, { type: 'registration.resolved', seat: 7, askerSeat: 3, reading: 'role', before: { role: 'recluse', team: 'outsider', alignment: 'good' }, after: { role: 'imp', team: 'demon', alignment: 'evil' } }, philoAction),
+    journalEntry(23, { type: 'information.received', recipientSeat: 3, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 7 }], yes: false } }, philoAction),
+    journalEntry(24, { type: 'action.resolved', role: 'fortuneteller', abilityKey: 'divination', outcome: 'ineffective', reason: 'vortox', referenceMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 7 }], yes: true } }, philoAction),
+  ];
+  const [philoRow] = summarizeJournal(philoEntries, { storyteller: true });
+  expect(philoRow!.text).toContain('3号哲学家使用占卜师能力选择了2号和7号');
+  expect(philoRow!.text).toContain('受涡流影响，实际告知「没有恶魔」');
+  expect(philoRow!.text).toContain('本次查验中7号陌客被视为小恶魔');
+});
+
+it('unifies multi-recipient evil recognition and demon bluffs without second-person pronoun leaks', () => {
+  const rec = { actionId: 'rec-1', actorSeat: 5 };
+  const entries = [
+    journalEntry(1, { type: 'action.started', role: 'imp', abilityKey: 'recognition', mode: 'actual' }, rec),
+    journalEntry(2, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 2 }, { seat: 7 }] } }, rec),
+    journalEntry(3, { type: 'information.received', recipientSeat: 7, channel: 'setup', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 2 }, { seat: 7 }] } }, rec),
+    journalEntry(4, { type: 'information.received', recipientSeat: 5, channel: 'setup', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 2 }, { seat: 7 }] } }, rec),
+    journalEntry(5, { type: 'information.received', recipientSeat: 5, channel: 'setup', actualMessage: { type: 'demonBluffs', bluffs: ['chef', 'monk', 'saint'] } }, rec),
+    journalEntry(6, { type: 'action.resolved', role: 'imp', abilityKey: 'recognition', outcome: 'effective' }, rec),
+  ];
+  const storyRows = summarizeJournal(entries, { storyteller: true });
+  expect(storyRows).toHaveLength(1);
+  expect(storyRows[0]!.text).toBe('邪恶阵营完成互认：5号是恶魔（小恶魔），爪牙为2号和7号；恶魔获知伪装角色：厨师、僧侣、圣徒。');
+  expect(storyRows[0]!.text).not.toMatch(/你的|你是/);
+
+  const demonPersonal = summarizeJournal(personalJournalEntries(entries, 5), { selfSeat: 5 });
+  expect(demonPersonal.map(r => r.text)).toEqual(['你得知，你的爪牙是2号和7号；伪装角色是厨师、僧侣、圣徒。']);
+});
+
+it.each([
+  ['gossip', 'death'],
+  ['tinker', 'death'],
+  ['cerenovus', 'madness'],
+  ['zombuul', 'surviveFirstDeath'],
+  ['lunatic', 'recognition'],
+] as const)('keeps an unresolved %s action pending instead of inventing its outcome', (role, abilityKey) => {
+  const entries = [journalEntry(1, { type: 'action.started', role, abilityKey, mode: 'actual' }, { actionId: 'pending', actorSeat: 5 })];
+  const [row] = summarizeJournal(entries, { storyteller: true });
+  expect(row!.text).toContain('开始');
+  expect(row!.text).not.toMatch(/未造成死亡|不予处决|本夜未让|触发首次免死|收到假邪恶互认/);
+});
+
+it.each([
+  ['gossip', 'death', 'noChange', '未造成死亡'],
+  ['tinker', 'death', 'noChange', '本夜未让'],
+  ['cerenovus', 'madness', 'noChange', '不予处决'],
+  ['cerenovus', 'madness', 'scheduled', '立即执行处决'],
+  ['zombuul', 'surviveFirstDeath', 'effective', '触发首次免死'],
+] as const)('summarizes a resolved %s %s action from its recorded %s outcome', (role, abilityKey, outcome, expected) => {
+  const action = { actionId: 'complete', actorSeat: 5 };
+  const entries = [
+    journalEntry(1, { type: 'action.started', role, abilityKey, mode: 'actual' }, action),
+    journalEntry(2, { type: 'action.resolved', role, abilityKey, outcome }, action),
+  ];
+  expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain(expected);
+});
+
+it('keeps received Lunatic minions and bluffs in the recognition summary', () => {
+  const action = { actionId: 'false-recognition', actorSeat: 5 };
+  const entries = [
+    journalEntry(1, { type: 'action.started', role: 'lunatic', abilityKey: 'recognition', mode: 'actual' }, action),
+    journalEntry(2, { type: 'information.received', recipientSeat: 5, channel: 'setup', actualMessage: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 2 }] } }, action),
+    journalEntry(3, { type: 'information.received', recipientSeat: 5, channel: 'setup', actualMessage: { type: 'demonBluffs', bluffs: ['chef', 'monk', 'saint'] } }, action),
+  ];
+  const [row] = summarizeJournal(entries, { storyteller: true });
+  expect(row!.text).toContain('假爪牙为2号');
+  expect(row!.text).toContain('假伪装角色为厨师、僧侣、圣徒');
+  const [partial] = summarizeJournal([entries[0]!, entries[2]!], { storyteller: true });
+  expect(partial!.text).toContain('厨师、僧侣、圣徒');
+  expect(partial!.text).not.toContain('无假爪牙');
+});

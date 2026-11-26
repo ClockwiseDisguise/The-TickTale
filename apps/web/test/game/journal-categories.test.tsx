@@ -40,3 +40,20 @@ it('filters a correlated summary by every category without exposing raw facts', 
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
   expect(screen.queryByText(/poison-effect/)).toBeNull();
 });
+
+it('collapses opening identities and unifies own action truth in LogsPanel after game reveal or full-truth spectating', () => {
+  const action = { actionId: 'div-1', actorSeat: 1 };
+  const journal = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'fortuneteller', alignment: 'good' } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
+    journalEntry(3, { type: 'action.started', role: 'fortuneteller', abilityKey: 'divination', mode: 'actual' }, action),
+    journalEntry(4, { type: 'choice.made', chooserSeat: 1, displayRole: 'fortuneteller', choiceKind: 'player', selection: { seats: [2, 3] } }, action),
+    journalEntry(5, { type: 'information.received', recipientSeat: 1, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } }, action),
+    journalEntry(6, { type: 'action.resolved', role: 'fortuneteller', abilityKey: 'divination', outcome: 'ineffective', reason: 'vortox', referenceMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: true } }, action),
+  ];
+  render(<LogsPanel snapshot={playerSnapshot({ phase: 'finished', journal })} />);
+  const texts = journalSummaryTexts();
+  expect(texts).toHaveLength(2);
+  expect(texts[0]).toBe('各玩家均已得知自己视角下的身份');
+  expect(texts[1]).toContain('受涡流影响，实际告知「没有恶魔」');
+});

@@ -1,6 +1,10 @@
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from './journalRendering';
-import { choiceText, compactEntry, informationText, seatName, sentence, subject, type JournalReader } from './summaryText';
+import {
+  abilityNames, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
+  factionName, informationText, joinNames, joinSubjects, registrationClause,
+  seatName, sentence, subject, voteSettledText, type JournalReader,
+} from './summaryText';
 import { GAME_COPY } from '../text/gameCopy';
 
 export interface JournalSummary {
@@ -12,14 +16,22 @@ export interface JournalSummary {
 
 type EventOf<T extends JournalEvent['type']> = Extract<JournalEvent, { type: T }>;
 
-function selectedMessageTargets(choice: EventOf<'choice.made'> | undefined, message: EventOf<'information.received'>['actualMessage']): boolean {
-  if (!choice || !('seats' in choice.selection)) return false;
+function selectedMessageTargets(
+  choices: readonly EventOf<'choice.made'>[],
+  message: EventOf<'information.received'>['actualMessage'],
+): boolean {
+  const chosenSeats = choices.flatMap(choice => 'seats' in choice.selection ? choice.selection.seats : []);
+  if (!chosenSeats.length) return false;
   const targets = 'players' in message ? message.players.map(player => player.seat) : 'player' in message ? [message.player.seat] : [];
-  return targets.length > 0 && [...targets].sort().join(',') === [...choice.selection.seats].sort().join(',');
+  return targets.length > 0 && [...targets].sort((a, b) => a - b).join(',') === [...chosenSeats].sort((a, b) => a - b).join(',');
 }
 
 function eventOf<T extends JournalEvent['type']>(entries: readonly JournalEntry[], type: T): EventOf<T> | undefined {
   return entries.find(entry => entry.event.type === type)?.event as EventOf<T> | undefined;
+}
+
+function eventsOf<T extends JournalEvent['type']>(entries: readonly JournalEntry[], type: T): EventOf<T>[] {
+  return entries.flatMap(entry => entry.event.type === type ? [entry.event as EventOf<T>] : []);
 }
 
 function historicalMalady(entries: readonly JournalEntry[], seat: number | undefined, seq: number): string | undefined {
@@ -34,101 +46,571 @@ function historicalMalady(entries: readonly JournalEntry[], seat: number | undef
   if (status.poisoned) return '中毒';
 }
 
+function actorSubjectWithSource(
+  seat: number | undefined,
+  displayRole: string | undefined,
+  start: EventOf<'action.started'> | undefined,
+  reader: JournalReader,
+  sameOwner = true,
+): { who: string; roleOverride?: string; simulated: boolean } {
+  const simulated = start?.mode === 'simulated' && sameOwner;
+  if (simulated && seat !== reader.selfSeat) {
+    const roleOverride = `${subject(seat, start.sourceRole, reader)}以${journalRoleName(start.role)}身份`;
+    return { who: roleOverride, roleOverride, simulated: true };
+  }
+  if (!simulated && sameOwner && start?.sourceRole && start.sourceRole !== start.role && seat !== reader.selfSeat) {
+    const roleOverride = `${subject(seat, start.sourceRole, reader)}使用${journalRoleName(start.role)}能力`;
+    return { who: roleOverride, roleOverride, simulated: false };
+  }
+  return { who: subject(seat, displayRole ?? start?.role, reader), simulated };
+}
+
+function shortMessageLabel(
+  message: EventOf<'information.received'>['actualMessage'],
+  owner: number,
+  sameTargets: boolean,
+  reader: JournalReader,
+): string {
+  if (sameTargets) {
+    if (message.type === 'demonAmongTwo') return message.yes ? '有恶魔' : '没有恶魔';
+    if (message.type === 'sameAlignment') return message.yes ? '属于同一阵营' : '属于不同阵营';
+    if (message.type === 'dreamerRoles') return `${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
+    if (message.type === 'playerRole') return journalRoleName(message.role);
+  }
+  return informationText(message, owner, reader);
+}
+
+function recognitionSummary(entries: JournalEntry[], reader: JournalReader): string {
+  const start = eventOf(entries, 'action.started');
+  const receipts = eventsOf(entries, 'information.received');
+  const evilRec = receipts.find((item): item is EventOf<'information.received'> & { actualMessage: Extract<EventOf<'information.received'>['actualMessage'], { type: 'evilRecognition' }> } =>
+    item.actualMessage.type === 'evilRecognition');
+  const bluffsRec = receipts.find((item): item is EventOf<'information.received'> & { actualMessage: Extract<EventOf<'information.received'>['actualMessage'], { type: 'demonBluffs' }> } =>
+    item.actualMessage.type === 'demonBluffs');
+
+  if (reader.selfSeat !== undefined && !reader.storyteller) {
+    const ownReceipts = receipts.filter(item => item.recipientSeat === reader.selfSeat);
+    if (ownReceipts.length > 1) {
+      return `你得知，${ownReceipts.map(item => informationText(item.actualMessage, reader.selfSeat, reader)).join('；')}。`;
+    }
+    const single = entries.find(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === reader.selfSeat);
+    if (single) return compactEntry(single, reader);
+  }
+
+  const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat ?? evilRec?.recipientSeat ?? bluffsRec?.recipientSeat;
+  if (start?.role === 'lunatic' && (evilRec || bluffsRec)) {
+    const minions = evilRec?.actualMessage.minions.map(player => player.seat) ?? [];
+    const bluffs = bluffsRec?.actualMessage.bluffs ?? [];
+    const parts = [
+      evilRec ? (minions.length ? `假爪牙为${joinNames(minions, reader)}` : '无假爪牙') : '',
+      bluffs.length ? `假伪装角色为${bluffs.map(journalRoleName).join('、')}` : '',
+    ].filter(Boolean);
+    return `${subject(actorSeat, 'lunatic', reader)}收到假邪恶互认（${parts.join('；')}）。`;
+  }
+
+  if (evilRec) {
+    const demonSeat = evilRec.actualMessage.demon.seat;
+    const demonRole = start?.role ? `（${journalRoleName(start.role)}）` : '';
+    const minions = evilRec.actualMessage.minions.map(player => player.seat);
+    const demonClause = `${seatName(demonSeat, reader)}是恶魔${demonRole}`;
+    const minionClause = minions.length ? `爪牙为${joinNames(minions, reader)}` : '本局没有爪牙';
+    const bluffClause = bluffsRec
+      ? (bluffsRec.actualMessage.bluffs.length
+          ? `；恶魔获知伪装角色：${bluffsRec.actualMessage.bluffs.map(journalRoleName).join('、')}`
+          : '；未提供伪装角色')
+      : '';
+    return `${minions.length ? '邪恶阵营完成互认：' : ''}${demonClause}，${minionClause}${bluffClause}。`;
+  }
+
+  if (bluffsRec) {
+    const bluffs = bluffsRec.actualMessage.bluffs;
+    return `${subject(bluffsRec.recipientSeat, start?.role, reader)}${bluffs.length ? `获知伪装角色：${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
+  }
+  return entries.map(entry => compactEntry(entry, reader)).join('');
+}
+
 function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string | undefined {
-  const receipt = eventOf(entries, 'information.received');
-  if (!receipt) return;
-  const receipts = entries.filter(entry => entry.event.type === 'information.received');
-  if (receipts.length > 1) return entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' || entry.event.type === 'information.received').map(entry => compactEntry(entry, reader)).join('');
-  const receiptEntry = entries.find(entry => entry.event === receipt)!;
-  const choice = eventOf(entries, 'choice.made');
+  const allReceipts = entries.filter((entry): entry is JournalEntry & { event: EventOf<'information.received'> } => {
+    const { event } = entry;
+    if (event.type !== 'information.received') return false;
+    if (reader.selfSeat === undefined && event.channel === 'setup' && event.actualMessage.type === 'identity') {
+      const recipient = event.recipientSeat;
+      if (entries.some(other =>
+        (other.event.type === 'identity.changed' && other.event.seat === recipient) ||
+        (other.event.type === 'alignment.changed' && other.event.seat === recipient))) return false;
+    }
+    return true;
+  });
+  if (!allReceipts.length) return;
   const start = eventOf(entries, 'action.started');
   const result = eventOf(entries, 'action.resolved');
+
+  // If the primary actor has their own ability receipt while another player received a secondary side-notice
+  // (e.g. Exorcist notifying Demon), handle cross-seat side notices in actionSummary rather than colliding here.
+  const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat;
+  const ownReceipts = actorSeat !== undefined && allReceipts.some(item => item.event.recipientSeat === actorSeat)
+    ? allReceipts.filter(item => item.event.recipientSeat === actorSeat)
+    : allReceipts;
+
+  if (ownReceipts.length > 1) {
+    const owner = ownReceipts[0]!.event.recipientSeat;
+    const sameOwner = ownReceipts.every(item => item.event.recipientSeat === owner);
+    if (sameOwner) {
+      const { who, roleOverride } = actorSubjectWithSource(owner, ownReceipts[0]!.event.displayRole, start, reader);
+      const choiceEvents = entries.flatMap(entry =>
+        (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') && entry.event.chooserSeat === owner ? [entry.event] : []);
+      const prefix = combinedChoicesClause(choiceEvents, reader, roleOverride) ?? who;
+      const body = ownReceipts.map(item => informationText(item.event.actualMessage, owner, reader)).join('；');
+      return `${prefix}${choiceEvents.length ? '，得知' : '得知，'}${body}。`;
+    }
+    return entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' || entry.event.type === 'information.received')
+      .map(entry => compactEntry(entry, reader)).join('');
+  }
+
+  const receiptEntry = ownReceipts[0]!;
+  const receipt = receiptEntry.event;
   const owner = receipt.recipientSeat;
   const sameOwner = receiptEntry.actorSeat === undefined || receiptEntry.actorSeat === owner;
-  const choices = entries.filter(entry => entry.event.type === 'choice.made');
-  const matchingChoice = choices.length === 1 && choice?.chooserSeat === owner && (!receipt.displayRole || choice.displayRole === receipt.displayRole) ? choice : undefined;
   const message = receipt.actualMessage;
-  if (message.type === 'identity' || message.type === 'evilRecognition' || message.type === 'demonBluffs') return compactEntry(receiptEntry, reader);
-  const displayRole = receipt.displayRole;
-  let who = subject(owner, displayRole, reader);
-  const simulated = start?.mode === 'simulated' && sameOwner;
-  if (simulated && reader.selfSeat !== owner) who = `${subject(owner, start.sourceRole, reader)}以${journalRoleName(start.role)}身份`;
-  let prefix = matchingChoice ? choiceText(matchingChoice, reader) : who;
-  if (simulated && matchingChoice && reader.selfSeat !== owner) {
-    prefix = prefix.replace(subject(owner, matchingChoice.displayRole, reader), who);
+  if (message.type === 'identity' || message.type === 'evilRecognition' || message.type === 'demonBluffs') {
+    return compactEntry(receiptEntry, reader);
   }
+
+  const displayRole = receipt.displayRole;
+  const { who, roleOverride, simulated } = actorSubjectWithSource(owner, displayRole, start, reader, sameOwner);
+  const matchingChoices = entries.flatMap(entry =>
+    entry.event.type === 'choice.made' && entry.event.chooserSeat === owner && (!displayRole || entry.event.displayRole === displayRole)
+      ? [entry.event] : []);
+  const prefix = matchingChoices.length ? combinedChoicesClause(matchingChoices, reader, roleOverride)! : who;
+
+  const reference = result?.referenceMessage;
+  const malady = historicalMalady(history, owner, receiptEntry.seq);
+  const vortox = result?.reason === 'vortox';
+  const impaired = simulated || !!malady || vortox || result?.outcome === 'ineffective';
+  const reason = vortox
+    ? (malady ? `受涡流影响（且当时${seatName(owner, reader)}${malady}）` : '受涡流影响')
+    : simulated ? '此次模拟行动'
+    : malady ? `当时${seatName(owner, reader)}${malady}`
+    : impaired ? '本次能力失效' : '';
+
+  if (message.type === 'artistAnswer') {
+    const askPrefix = `${who}私下提问「${message.question}」`;
+    const normal = `${askPrefix}，得知答案是「${artistAnswerLabel(message.answer)}」。`;
+    if (!sameOwner || reader.selfSeat === owner) return normal;
+    if (!reference || reference.type !== 'artistAnswer') {
+      if (vortox) return `受涡流影响，${normal}`;
+      return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
+    }
+    const same = reference.answer === message.answer;
+    if (!impaired && same) return normal;
+    if (same) return `${askPrefix}。${reason}，仍按${simulated ? '参考' : '原'}结果告知「${artistAnswerLabel(message.answer)}」。`;
+    return `${askPrefix}，${simulated ? '参考答案是' : '本应得到'}「${artistAnswerLabel(reference.answer)}」。${reason ? `${reason}，` : ''}实际告知「${artistAnswerLabel(message.answer)}」。`;
+  }
+
   const actual = informationText(message, owner, reader);
-  const sameTargets = selectedMessageTargets(matchingChoice, message);
+  const sameTargets = selectedMessageTargets(matchingChoices, message);
   const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
     : message.type === 'dreamerRoles' && sameTargets ? `对方是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`
     : message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
     : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}` : actual;
-  let normal = `${prefix}${matchingChoice ? '，' : ''}得知，${learned}。`;
+  let normal = `${prefix}${matchingChoices.length ? '，' : ''}得知，${learned}。`;
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {
-    normal = `${who}得知，孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
+    normal = `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
   }
   // A receipt sent to a different seat has no relationship to the actor's reference result.
   if (!sameOwner || reader.selfSeat === owner) return normal.replace('，得知，', '，得知');
-  const reference = result?.referenceMessage;
-  const malady = historicalMalady(history, owner, receiptEntry.seq);
-  const impaired = simulated || !!malady || result?.outcome === 'ineffective';
-  if (!reference) return malady ? `${who}当时${malady}。${normal}` : normal;
+  if (!reference) {
+    if (vortox) return `受涡流影响，${normal}`;
+    return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
+  }
   const expected = informationText(reference, owner, reader);
   const same = expected === actual;
-  const expectedLabel = selectedMessageTargets(matchingChoice, reference) && reference.type === 'demonAmongTwo' ? reference.yes ? '有恶魔' : '没有恶魔' : expected;
-  const actualLabel = sameTargets && message.type === 'demonAmongTwo' ? message.yes ? '有恶魔' : '没有恶魔' : actual;
+  const expectedLabel = shortMessageLabel(reference, owner, selectedMessageTargets(matchingChoices, reference), reader);
+  const actualLabel = shortMessageLabel(message, owner, sameTargets, reader);
   if (!impaired && same) return normal.replace('，得知，', '，得知');
-  const reason = simulated ? '此次模拟行动' : malady ? `当时${seatName(owner, reader)}${malady}` : impaired ? '本次能力失效' : '';
   if (same) return `${sentence(prefix)}${reason}，仍按${simulated ? '参考' : '原'}结果告知「${actualLabel}」。`;
   return `${prefix}，${simulated ? '参考结果是' : '本应得知'}「${expectedLabel}」。${reason ? `${reason}，` : ''}实际告知「${actualLabel}」。`;
 }
 
+function impairmentCauseText(
+  start: EventOf<'action.started'> | undefined,
+  result: EventOf<'action.resolved'> | undefined,
+  malady: string | undefined,
+): string {
+  if (start?.mode === 'simulated' || result?.reason === 'simulated') return '因属于模拟行动';
+  if (malady) return `因当时${malady}`;
+  if (result?.reason === 'vortox') return '受涡流影响';
+  if (result?.reason === 'impaired') return '因醉酒或中毒';
+  return '因能力失效';
+}
+
+function deathOutcomeClause(
+  death: EventOf<'death.resolved'>,
+  actorSeat: number | undefined,
+  reader: JournalReader,
+  inlineAfterChoice: boolean,
+): string {
+  const person = seatName(death.seat, reader);
+  const protections = death.preventedBy?.map(p => subject(p.seat, p.role, reader)).join('、');
+  const bypassed = death.bypassedPreventions?.map(p => subject(p.seat, p.role, reader)).join('、');
+  if (death.outcome === 'prevented') {
+    if (death.preventedBy?.length === 1 && death.preventedBy[0]!.seat === death.seat) {
+      return `${subject(death.seat, death.preventedBy[0]!.role, reader)}凭自身能力免于死亡`;
+    }
+    return `${person}的死亡被${protections || '保护'}阻止`;
+  }
+  if (death.outcome === 'noChange') {
+    return inlineAfterChoice ? `${person}未因此死亡` : `针对${person}的行动未造成新的死亡`;
+  }
+  if (inlineAfterChoice && death.sourceSeat === actorSeat) {
+    return `${person}死亡${bypassed ? `（穿透了${bypassed}的保护）` : ''}`;
+  }
+  if (death.sourceSeat === null && death.tags.includes('pierce') && !death.tags.includes('execution')) {
+    return `${person}被说书人裁定死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
+  }
+  if (death.sourceSeat === death.seat) {
+    return `${person}因自身能力死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
+  }
+  return `${person}${death.sourceSeat === null ? '' : `因${seatName(death.sourceSeat, reader)}的行动`}死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
+}
+
+function summarizeEffectsAndStatuses(
+  entries: readonly JournalEntry[],
+  reader: JournalReader,
+): string[] {
+  const effects = eventsOf(entries, 'effect.changed');
+  const statuses = eventsOf(entries, 'status.changed');
+  const out: string[] = [];
+  const handledStatusSeats = new Set<number>();
+
+  // Group multi-target effects sharing the same source, role, kind, and state (e.g. Minstrel mass drunkenness).
+  const groups = new Map<string, EventOf<'effect.changed'>[]>();
+  for (const effect of effects) {
+    const key = `${effect.sourceSeat}:${effect.role}:${effect.kind}:${effect.state}`;
+    const list = groups.get(key) ?? [];
+    list.push(effect);
+    groups.set(key, list);
+  }
+
+  for (const group of groups.values()) {
+    const first = group[0]!;
+    const sourceWho = subject(first.sourceSeat, first.role, reader);
+    const kindLabel = first.kind === 'drunk' ? '醉酒效果' : '毒';
+    if (group.length === 1) {
+      const target = first.targetSeat;
+      const matchingStatus = statuses.find(s => s.seat === target);
+      if (first.state === 'active' && matchingStatus) {
+        const onlySameMaladyActivated =
+          (first.kind === 'drunk' && !matchingStatus.before.drunk && matchingStatus.after.drunk && matchingStatus.before.poisoned === matchingStatus.after.poisoned && matchingStatus.before.alive === matchingStatus.after.alive) ||
+          (first.kind === 'poisoned' && !matchingStatus.before.poisoned && matchingStatus.after.poisoned && matchingStatus.before.drunk === matchingStatus.after.drunk && matchingStatus.before.alive === matchingStatus.after.alive);
+        if (onlySameMaladyActivated) handledStatusSeats.add(target);
+      }
+      if (first.state === 'ended' && matchingStatus) {
+        const onlySameMaladyCleared =
+          (first.kind === 'drunk' && matchingStatus.before.drunk && !matchingStatus.after.drunk && matchingStatus.before.poisoned === matchingStatus.after.poisoned && matchingStatus.before.alive === matchingStatus.after.alive) ||
+          (first.kind === 'poisoned' && matchingStatus.before.poisoned && !matchingStatus.after.poisoned && matchingStatus.before.drunk === matchingStatus.after.drunk && matchingStatus.before.alive === matchingStatus.after.alive);
+        if (onlySameMaladyCleared) {
+          handledStatusSeats.add(target);
+          out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}已结束，${seatName(target, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}。`);
+          continue;
+        }
+      }
+      out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}${{ active: '生效了', suspended: '暂时失效', ended: '已结束' }[first.state]}。`);
+    } else {
+      const targets = group.map(item => item.targetSeat);
+      for (const seat of targets) {
+        const matchingStatus = statuses.find(s => s.seat === seat);
+        if (!matchingStatus) continue;
+        const simpleChange = matchingStatus.before.alive === matchingStatus.after.alive
+          && (first.kind === 'drunk' ? matchingStatus.before.poisoned === matchingStatus.after.poisoned : matchingStatus.before.drunk === matchingStatus.after.drunk);
+        if (simpleChange) handledStatusSeats.add(seat);
+      }
+      if (first.state === 'active') {
+        out.push(`${sourceWho}使${joinNames(targets, reader)}${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
+      } else if (first.state === 'ended') {
+        const recovered = targets.filter(seat => statuses.some(s => s.seat === seat && (first.kind === 'drunk' ? s.before.drunk && !s.after.drunk : s.before.poisoned && !s.after.poisoned)));
+        const recoveryTail = recovered.length === targets.length
+          ? `，${recovered.length > 2 ? '上述玩家' : joinNames(recovered, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}`
+          : recovered.length > 0
+            ? `，其中${joinNames(recovered, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}`
+            : '';
+        out.push(`${sourceWho}对${joinNames(targets, reader)}的${kindLabel}已结束${recoveryTail}。`);
+      } else {
+        out.push(`${sourceWho}对${joinNames(targets, reader)}的${kindLabel}暂时失效。`);
+      }
+    }
+  }
+
+  for (const statusEntry of entries) {
+    if (statusEntry.event.type !== 'status.changed') continue;
+    if (handledStatusSeats.has(statusEntry.event.seat)) continue;
+    out.push(sentence(changedStatus(statusEntry.event, reader)));
+  }
+  return out;
+}
+
+function summarizePrivateStates(entries: readonly JournalEntry[], reader: JournalReader): string[] {
+  const states = eventsOf(entries, 'privateState.changed');
+  if (!states.length) return [];
+  const groups = new Map<string, EventOf<'privateState.changed'>[]>();
+  for (const item of states) {
+    const key = `${item.ownerSeat}:${item.role}:${item.key}:${item.state}`;
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  const out: string[] = [];
+  for (const group of groups.values()) {
+    const first = group[0]!;
+    const targets = joinNames(group.map(item => item.targetSeat), reader);
+    if (first.key === 'protection') {
+      const label = first.role === 'devilsadvocate' ? '处决保护' : '保护';
+      out.push(`${subject(first.ownerSeat, first.role, reader)}对${targets}的${label}${first.state === 'active' ? '已生效' : '已结束'}。`);
+    } else {
+      out.push(`${targets}${first.state === 'active' ? '成为' : '不再是'}${subject(first.ownerSeat, first.role, reader)}的主人。`);
+    }
+  }
+  return out;
+}
+
+function summarizeIdentityAndAlignment(entries: readonly JournalEntry[], reader: JournalReader): string[] {
+  const identities = eventsOf(entries, 'identity.changed');
+  const alignments = eventsOf(entries, 'alignment.changed');
+  const identityReceipts = eventsOf(entries, 'information.received').flatMap(item =>
+    item.channel === 'setup' && item.actualMessage.type === 'identity' ? [item] : []);
+  const seats = [...new Set([...identities.map(i => i.seat), ...alignments.map(a => a.seat)])];
+  const out: string[] = [];
+  for (const seat of seats) {
+    const idChange = identities.findLast(item => item.seat === seat);
+    const alignChange = alignments.findLast(item => item.seat === seat);
+    const receipt = identityReceipts.findLast(item => item.recipientSeat === seat);
+    const disguise = receipt && receipt.actualMessage.type === 'identity' && idChange && receipt.actualMessage.role !== idChange.after
+      ? journalRoleName(receipt.actualMessage.role) : undefined;
+    const informedNote = receipt
+      ? (disguise ? `，认知身份为${disguise}` : '，已获知新身份')
+      : '';
+    if (idChange && alignChange) {
+      out.push(`${seatName(seat, reader)}由${journalRoleName(idChange.before)}变为${journalRoleName(idChange.after)}（阵营转为${factionName(alignChange.after)}${informedNote}）。`);
+    } else if (idChange) {
+      out.push(`${seatName(seat, reader)}由${journalRoleName(idChange.before)}变为${journalRoleName(idChange.after)}${informedNote ? `（${informedNote.slice(1)}）` : ''}。`);
+    } else if (alignChange) {
+      out.push(`${seatName(seat, reader)}由${factionName(alignChange.before)}转为${factionName(alignChange.after)}${informedNote}。`);
+    }
+  }
+  return out;
+}
+
 function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string {
-  const receipt = receivedSummary(entries, history, reader);
   const start = eventOf(entries, 'action.started');
+  if (start?.abilityKey === 'recognition' || entries.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition')) {
+    return recognitionSummary(entries, reader);
+  }
+
+  const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat;
+  const { who: actorWho, roleOverride } = actorSubjectWithSource(actorSeat, start?.role, start, reader);
   const result = eventOf(entries, 'action.resolved');
-  const choice = eventOf(entries, 'choice.made') ?? eventOf(entries, 'choice.passed');
-  const choices = entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed');
+  const resultEntry = entries.find(entry => entry.event === result);
+  const malady = historicalMalady(history, actorSeat, (resultEntry ?? entries.at(-1))!.seq);
+  const cause = impairmentCauseText(start, result, malady);
+
+  // Special self-contained mechanical actions (Storyteller / Revealed view):
+  if (start?.abilityKey === 'surviveFirstDeath' && result?.outcome === 'effective' && reader.selfSeat === undefined) {
+    return `${actorWho}触发首次免死，暗中保持存活并在场面上表现为死亡。`;
+  }
+  if (start?.abilityKey === 'statement' && reader.selfSeat === undefined) {
+    const ruling = eventOf(entries, 'ruling.made');
+    if (ruling && typeof ruling.answer === 'boolean') {
+      return `说书人裁定${actorWho}今日的公开声明为「${ruling.answer ? '真' : '假'}」。`;
+    }
+  }
+  if (start?.abilityKey === 'death' && start.role === 'gossip' && result && reader.selfSeat === undefined) {
+    const deaths = eventsOf(entries, 'death.resolved');
+    if (deaths.length) {
+      const clauses = deaths.map(death => deathOutcomeClause(death, actorSeat, reader, true));
+      return `${actorWho}因今日公开声明属实，造成${clauses.join('；')}。`.replace('造成', deaths[0]!.outcome === 'killed' ? '使' : '触发死亡结算，');
+    }
+    return malady
+      ? `${actorWho}结算今日公开声明，因当时${malady}未造成死亡。`
+      : `${actorWho}今日公开声明不成立，本夜未造成死亡。`;
+  }
+  if (start?.abilityKey === 'death' && start.role === 'tinker' && result && reader.selfSeat === undefined) {
+    const death = eventOf(entries, 'death.resolved');
+    if (death?.outcome === 'killed') return `说书人裁定${actorWho}因自身能力死亡。`;
+    if (death?.outcome === 'prevented') return `说书人裁定${actorWho}触发死亡，${deathOutcomeClause(death, actorSeat, reader, false)}。`;
+    return `说书人本夜未让${actorWho}死亡。`;
+  }
+  if (start?.abilityKey === 'nomination' && start.role === 'virgin' && reader.selfSeat === undefined) {
+    const nominator = result?.targetSeat !== undefined ? seatName(result.targetSeat, reader) : '提名者';
+    if (entries.some(entry => entry.event.type === 'rule.applied' && entry.event.rule === 'immediateExecution')) {
+      return `${nominator}首次提名${actorWho}，被视为镇民并立即被处决。`;
+    }
+    if (result?.outcome === 'ineffective') {
+      return `${nominator}首次提名${actorWho}，${cause}，能力已消耗且未触发处决。`;
+    }
+    if (result?.reason === 'notTownsfolk') {
+      return `${nominator}首次提名${actorWho}，因${nominator}未被视为镇民，能力已消耗且提名照常进行。`;
+    }
+  }
+
+  const choiceEvents = entries.flatMap(entry =>
+    entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' ? [entry.event] : []);
+  if (start?.abilityKey === 'madness' && !choiceEvents.length && result && reader.selfSeat === undefined) {
+    const targetName = result?.targetSeat !== undefined ? seatName(result.targetSeat, reader) : actorWho;
+    return result?.outcome === 'scheduled'
+      ? `说书人裁定${targetName}违背${journalRoleName(start.role)}的疯狂约束，立即执行处决。`
+      : `说书人审核了${targetName}的疯狂表现，裁定不予处决。`;
+  }
+
+  // Madness night action (Cerenovus) when Storyteller views both choice and target's madness receipt:
+  const madnessReceipt = eventsOf(entries, 'information.received').find(item => item.actualMessage.type === 'madness');
+  if (start?.abilityKey === 'madness' && choiceEvents.length && madnessReceipt?.actualMessage.type === 'madness' && reader.selfSeat !== madnessReceipt.recipientSeat) {
+    const targetLabel = seatName(madnessReceipt.recipientSeat, reader);
+    const madRole = journalRoleName(madnessReceipt.actualMessage.role);
+    return `${actorWho}使${targetLabel}需疯狂地证明自己是${madRole}（持续至第${madnessReceipt.actualMessage.untilDawn}天黎明）。`;
+  }
+
+  // Exorcist effective wake suppression with cross-seat Demon notice:
+  const crossPlayerRoleReceipt = actorSeat !== undefined
+    ? eventsOf(entries, 'information.received').find(item => item.recipientSeat !== actorSeat && item.actualMessage.type === 'playerRole')
+    : undefined;
+  if (start?.abilityKey === 'exorcise' && result?.outcome === 'effective' && crossPlayerRoleReceipt && reader.selfSeat !== crossPlayerRoleReceipt.recipientSeat) {
+    const targetLabel = seatName(crossPlayerRoleReceipt.recipientSeat, reader);
+    return `${actorWho}选择了${targetLabel}，${targetLabel}本夜不会因恶魔能力醒来，并获知${seatName(actorSeat!, reader)}是驱魔人。`;
+  }
+
+  const receipt = receivedSummary(entries, history, reader);
   const grimoire = entries.filter(entry => entry.event.type === 'grimoire.display');
-  const parts: string[] = [];
-  if (receipt) parts.push(receipt);
-  else if (grimoire.length) {
+  const misregistrations = eventsOf(entries, 'registration.resolved')
+    .filter(item => JSON.stringify(item.before) !== JSON.stringify(item.after))
+    .map(item => `（${registrationClause(item, reader, true)}）`);
+
+  if (receipt) {
+    return `${receipt}${misregistrations.join('')}`;
+  }
+
+  if (grimoire.length) {
     const opened = grimoire.find(entry => entry.event.type === 'grimoire.display' && entry.event.state === 'opened');
     const authorized = eventOf(grimoire, 'grimoire.display');
     const ended = grimoire.at(-1)?.event;
-    parts.push(!opened && authorized?.state === 'authorized' && ended?.type === 'grimoire.display' && ended.state === 'ended'
+    return !opened && authorized?.state === 'authorized' && ended?.type === 'grimoire.display' && ended.state === 'ended'
       ? `${subject(authorized.recipientSeat, undefined, reader)}获准查看魔典，本次未打开。`
-      : compactEntry(opened ?? grimoire.at(-1)!, reader));
-  } else if (choice) {
-    const selectedTarget = choice.type === 'choice.made' && 'seats' in choice.selection && choice.selection.seats.length === 1 ? choice.selection.seats[0] : undefined;
-    const confirmedChoice = result?.outcome === 'effective' && selectedTarget !== undefined && entries.some(entry =>
-      (entry.event.type === 'privateState.changed' && entry.event.state === 'active' && entry.event.targetSeat === selectedTarget) ||
-      (entry.event.type === 'effect.changed' && entry.event.state === 'active' && entry.event.targetSeat === selectedTarget));
-    if (!confirmedChoice) parts.push(...choices.map(entry => compactEntry(entry, reader)));
+      : compactEntry(opened ?? grimoire.at(-1)!, reader);
   }
 
-  // Keep every independent consequence. Start/confirmation/reference details live in the disclosure.
-  const consequences = entries.filter(entry => ['death.resolved', 'effect.changed', 'status.changed', 'privateState.changed', 'identity.changed', 'alignment.changed', 'setup.applied', 'rule.applied'].includes(entry.event.type));
-  for (const entry of consequences) {
-    if (entry.event.type === 'rule.applied' && entry.event.rule === 'abilityConsumed' && result) continue;
-    parts.push(compactEntry(entry, reader));
+  // Po charging (passed choice + scheduled outcome):
+  if (choiceEvents.length === 1 && choiceEvents[0]!.type === 'choice.passed' && journalRoleName(choiceEvents[0]!.displayRole) === '珀') {
+    if (reader.selfSeat === choiceEvents[0]!.chooserSeat) return '你选择本夜不袭击并蓄力。';
+    if (result?.outcome === 'ineffective') return `${actorWho}选择本夜不袭击并蓄力，${cause}，蓄力未生效。`;
+    return `${actorWho}选择本夜不袭击并蓄力，下个夜晚可袭击3名玩家。`;
   }
-  for (const entry of entries) {
-    if (entry.event.type !== 'life.changed') continue;
-    const life = entry.event;
-    if (!life.alive && entries.some(other => other.event.type === 'death.resolved' && other.event.seat === life.seat && other.event.outcome === 'killed')) continue;
-    parts.push(compactEntry(entry, reader));
+
+  const chosenSeats = choiceEvents.flatMap(item => item.type === 'choice.made' && 'seats' in item.selection ? item.selection.seats : []);
+  const choiceClause = combinedChoicesClause(choiceEvents, reader, roleOverride);
+
+  const deaths = eventsOf(entries, 'death.resolved');
+  const effectAndStatusParts = summarizeEffectsAndStatuses(entries, reader);
+  const privateStateParts = summarizePrivateStates(entries, reader);
+  const identityParts = summarizeIdentityAndAlignment(entries, reader);
+  const setupParts = entries.filter(entry => entry.event.type === 'setup.applied').map(entry => compactEntry(entry, reader));
+  const ruleParts = entries.filter(entry =>
+    entry.event.type === 'rule.applied' && !(entry.event.rule === 'abilityConsumed' && result) && entry.event.rule !== 'appearedDead'
+  ).map(entry => compactEntry(entry, reader));
+  const revivalParts = entries.filter(entry =>
+    entry.event.type === 'life.changed' && entry.event.alive
+  ).map(entry => compactEntry(entry, reader));
+  const standaloneLifeDeaths = entries.filter(entry =>
+    entry.event.type === 'life.changed' && !entry.event.alive &&
+    !deaths.some(death => death.seat === (entry.event as EventOf<'life.changed'>).seat && death.outcome === 'killed')
+  ).map(entry => compactEntry(entry, reader));
+
+  const hasConsequences = deaths.length > 0 || effectAndStatusParts.length > 0 || privateStateParts.length > 0
+    || identityParts.length > 0 || setupParts.length > 0 || ruleParts.length > 0 || revivalParts.length > 0 || standaloneLifeDeaths.length > 0;
+
+  // Choice + ineffective with no state/death consequences -> single clean sentence:
+  if (choiceClause && result?.outcome === 'ineffective' && !hasConsequences && reader.selfSeat === undefined) {
+    const actionLabel = abilityNames[result.abilityKey] ?? result.abilityKey;
+    return `${choiceClause}，${cause}，${actionLabel}未生效。${misregistrations.join('')}`;
   }
-  if (!receipt && result && !grimoire.length) {
-    const concrete = consequences.some(entry => entry.event.type !== 'status.changed');
-    if (!concrete || result.outcome === 'ineffective' || result.outcome === 'scheduled') {
-      const resultEntry = entries.find(entry => entry.event === result)!;
-      let text = compactEntry(resultEntry, reader);
-      const malady = historicalMalady(history, resultEntry.actorSeat, resultEntry.seq);
+
+  // Choice + noChange with no state/death consequences -> role-specific explanation:
+  if (choiceClause && result?.outcome === 'noChange' && !hasConsequences && reader.selfSeat === undefined) {
+    const targetLabel = result.targetSeat !== undefined ? seatName(result.targetSeat, reader) : '目标';
+    if (result.abilityKey === 'gamble') return `${choiceClause}，猜测正确，未造成死亡。${misregistrations.join('')}`;
+    if (result.abilityKey === 'exorcise') return `${choiceClause}，${targetLabel}未被视为恶魔，未产生效果。${misregistrations.join('')}`;
+    if (result.abilityKey === 'charm') return `${choiceClause}，${targetLabel}未被视为恶魔，未发生身份交换。${misregistrations.join('')}`;
+    if (result.abilityKey === 'transform') return `${choiceClause}，因该角色已在场，未发生角色变化。${misregistrations.join('')}`;
+    if (result.abilityKey === 'inebriate') return `${choiceClause}，因该角色不在场，未产生效果。${misregistrations.join('')}`;
+    if (result.abilityKey === 'resurrect') {
+      const why = result.reason === 'notDead' ? '并非死亡状态' : '未被视为镇民';
+      return `${choiceClause}，因${targetLabel}${why}，复活未生效。${misregistrations.join('')}`;
+    }
+    if (result.abilityKey === 'shot') {
+      return `${actorWho}向${targetLabel}开枪，因${targetLabel}未被视为恶魔，未造成死亡。${misregistrations.join('')}`;
+    }
+    return `${choiceClause}，未产生变化。${misregistrations.join('')}`;
+  }
+
+  // Choice + death(s) (e.g. Demon attack, Assassin, Gambler wrong guess, Godfather):
+  const parts: string[] = [];
+  let choiceEmitted = false;
+  if (choiceClause && deaths.length > 0) {
+    if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
+      parts.push(`${choiceClause}，猜测错误，${seatName(actorSeat, reader)}死亡。`);
+    } else {
+      const deathClauses = deaths.map(death => deathOutcomeClause(death, actorSeat, reader, true));
+      parts.push(`${choiceClause}，${deathClauses.join('；')}。`);
+    }
+    choiceEmitted = true;
+  } else if (choiceClause && revivalParts.length === 1 && chosenSeats.length === 1 && entries.some(e => e.event.type === 'life.changed' && e.event.alive && e.event.seat === chosenSeats[0])) {
+    parts.push(`${choiceClause}，${seatName(chosenSeats[0]!, reader)}复活。`);
+    choiceEmitted = true;
+  } else if (choiceClause) {
+    const coveredSeats = new Set<number>([
+      ...eventsOf(entries, 'privateState.changed').filter(s => s.state === 'active').map(s => s.targetSeat),
+      ...eventsOf(entries, 'effect.changed').filter(e => e.state === 'active').map(e => e.targetSeat),
+    ]);
+    const confirmedChoice = result?.outcome === 'effective' && chosenSeats.length > 0 && chosenSeats.every(seat => coveredSeats.has(seat));
+    if (result?.outcome === 'effective' && result.abilityKey === 'transform' && identityParts.length === 1) {
+      parts.push(`${actorWho}使${identityParts[0]}`);
+      identityParts.length = 0;
+      choiceEmitted = true;
+    } else if (!confirmedChoice) {
+      parts.push(sentence(choiceClause));
+      choiceEmitted = true;
+    }
+  }
+
+  if (!choiceEmitted || deaths.length === 0) {
+    for (const death of deaths) parts.push(sentence(deathOutcomeClause(death, actorSeat, reader, false)));
+  }
+
+  // Pukka scheduled poison: combine effect + scheduled into one sentence instead of two!
+  if (result?.outcome === 'scheduled' && result.abilityKey === 'poison' && effectAndStatusParts.length === 1) {
+    parts.push(effectAndStatusParts[0]!.replace(/。$/u, '，将在后续夜晚结算致死。'));
+  } else {
+    parts.push(...effectAndStatusParts);
+  }
+
+  parts.push(...privateStateParts, ...identityParts, ...setupParts, ...ruleParts);
+  if (!(choiceEmitted && revivalParts.length === 1 && chosenSeats.length === 1)) {
+    parts.push(...revivalParts);
+  }
+  parts.push(...standaloneLifeDeaths);
+
+  if (result && !grimoire.length) {
+    const concrete = deaths.length > 0 || effectAndStatusParts.length > 0 || privateStateParts.length > 0
+      || identityParts.length > 0 || setupParts.length > 0 || ruleParts.length > 0 || revivalParts.length > 0;
+    const pukkaCombined = result.outcome === 'scheduled' && result.abilityKey === 'poison' && effectAndStatusParts.length === 1;
+    const gainEffective = result.outcome === 'effective' && result.abilityKey === 'gainAbility' && choiceEmitted;
+    if (!pukkaCombined && !gainEffective && (!concrete || result.outcome === 'ineffective' || result.outcome === 'scheduled')) {
+      let text = compactEntry(resultEntry!, reader);
       if (malady) text = text.replace('（醉酒或中毒）', `（当时${malady}）`);
       parts.push(text);
     }
   }
+
+  if (misregistrations.length) parts.push(misregistrations.join(''));
+
   if (!parts.length) {
     const informative = entries.filter(entry => entry.event.type !== 'action.started');
     if (informative.length) parts.push(...informative.map(entry => compactEntry(entry, reader)));
@@ -144,23 +626,21 @@ function ownerOf(entry: JournalEntry): number | undefined {
   return entry.actorSeat;
 }
 
-function actionKey(entry: JournalEntry, reader: JournalReader, actor?: number): string | undefined {
-  if (!entry.actionId || entry.audience.kind === 'public') return;
-  const event = entry.event;
-  if (event.type === 'information.received' && event.channel === 'setup') return;
-  const personal = reader.selfSeat !== undefined && !reader.storyteller && ownerOf(entry) === reader.selfSeat;
-  const scope = entry.audience.kind === 'seat'
-    ? `seat${ownerOf(entry)}` : personal ? 'truth' : 'action';
-  // A storyteller can correlate the actor's receipt with the mechanism, while other recipients stay separate.
-  const audience = !personal && entry.audience.kind === 'seat' && ownerOf(entry) === (entry.actorSeat ?? actor) ? 'action' : scope;
-  return `${entry.day}:${entry.phase}:${entry.actionId}:${audience}`;
-}
-
 function makeRow(entries: JournalEntry[], text: string): JournalSummary {
   return { id: entries[0]!.id, entries, text, categories: [...new Set(entries.map(entry => entry.category))] };
 }
 
-function combinePublic(rows: JournalSummary[], reader: JournalReader): JournalSummary[] {
+function renderDawnRow(entries: readonly JournalEntry[], reader: JournalReader): string {
+  const deaths = entries.flatMap(entry => entry.event.type === 'life.announced' && !entry.event.alive ? [entry.event.seat] : []);
+  const revivals = entries.flatMap(entry => entry.event.type === 'life.announced' && entry.event.alive ? [entry.event.seat] : []);
+  const clauses = [
+    deaths.length ? `昨夜${joinSubjects(deaths, reader)}死亡` : '',
+    revivals.length ? `${deaths.length ? '' : '昨夜'}${joinSubjects(revivals, reader)}复活` : '',
+  ].filter(Boolean);
+  return clauses.length ? `天亮了，${clauses.join('，')}。` : '天亮了，昨夜无人死亡。';
+}
+
+function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, history: readonly JournalEntry[]): JournalSummary[] {
   const combined: JournalSummary[] = [];
   for (const row of rows) {
     const previous = combined.at(-1);
@@ -171,28 +651,88 @@ function combinePublic(rows: JournalSummary[], reader: JournalReader): JournalSu
       combined.push(row);
       continue;
     }
-    let text: string | undefined;
+
+    // 1. Dawn phase change + consecutive dawn life announcements:
+    const previousFirst = previous.entries[0]!;
+    if (row.entries.length === 1 && event.type === 'life.announced'
+      && previousFirst.event.type === 'phase.changed' && previousFirst.event.stage === 'dawn'
+      && previous.entries.every((item, idx) => idx === 0 || item.event.type === 'life.announced')) {
+      const mergedEntries = [...previous.entries, ...row.entries];
+      combined[combined.length - 1] = makeRow(mergedEntries, renderDawnRow(mergedEntries, reader));
+      continue;
+    }
+
+    // 2. Nomination + Vote Cast + Vote Settled (expanding hands raised, dead votes, and threshold!):
     if (event.type === 'vote.settled' && prior.event.type === 'vote.cast' && prior.event.nominee === event.nominee) {
+      const settledText = voteSettledText(event, reader, prior.event);
       const nomination = combined.at(-2);
       const nominationEntry = nomination?.entries[0];
       if (nominationEntry?.event.type === 'nomination.made' && nominationEntry.day === current.day && nominationEntry.phase === current.phase &&
         nominationEntry.event.nominator === event.nominator && nominationEntry.event.nominee === event.nominee) {
         combined.pop();
-        combined[combined.length - 1] = makeRow([...nomination!.entries, ...previous.entries, ...row.entries], row.text);
+        combined[combined.length - 1] = makeRow([...nomination!.entries, ...previous.entries, ...row.entries], settledText);
         continue;
       }
-      text = row.text;
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], settledText);
+      continue;
     }
-    if (event.type === 'vote.settled' && prior.event.type === 'nomination.made' && prior.event.nominee === event.nominee && prior.event.nominator === event.nominator) text = row.text;
+    if (event.type === 'vote.settled' && prior.event.type === 'nomination.made' && prior.event.nominee === event.nominee && prior.event.nominator === event.nominator) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], voteSettledText(event, reader));
+      continue;
+    }
+
+    // 3. Slayer claim + resolution + matching death announcement:
     if (event.type === 'declaration.resolved' && prior.event.type === 'public.claim' && prior.event.claim.type === 'slayer'
       && prior.event.claim.intentId === event.intentId && prior.event.seat === event.actor && prior.event.claim.target === event.target) {
-      text = `${previous.text}${event.died ? `${seatName(event.target, reader)}死亡。` : '什么也没发生。'}`;
+      const text = `${previous.text}${event.died ? `${seatName(event.target, reader)}死亡。` : '什么也没发生。'}`;
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], text);
+      continue;
     }
     if (event.type === 'life.announced' && !event.alive &&
       ((prior.event.type === 'execution.resolved' && prior.event.died && prior.event.seat === event.seat) ||
-       (prior.event.type === 'declaration.resolved' && prior.event.died && prior.event.target === event.seat))) text = previous.text;
-    if (text !== undefined) combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], text);
-    else combined.push(row);
+       (prior.event.type === 'declaration.resolved' && prior.event.died && prior.event.target === event.seat))) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
+      continue;
+    }
+
+    // 4. Unlinked dusk/dawn effect expirations & status recoveries (e.g. Sailor, Innkeeper, Courtier, Minstrel, Poisoner):
+    if (!current.actionId && !prior.actionId
+      && (event.type === 'effect.changed' || event.type === 'status.changed')
+      && previous.entries.every(item => !item.actionId && (item.event.type === 'effect.changed' || item.event.type === 'status.changed'))) {
+      const effects = eventsOf(previous.entries, 'effect.changed');
+      const canMergeEffect = event.type === 'effect.changed' && effects.length > 0
+        && effects[0]!.sourceSeat === event.sourceSeat && effects[0]!.role === event.role
+        && effects[0]!.kind === event.kind && effects[0]!.state === event.state;
+      const canMergeStatus = event.type === 'status.changed' && effects.some(eff => eff.targetSeat === event.seat);
+      if (canMergeEffect || canMergeStatus) {
+        const mergedEntries = [...previous.entries, ...row.entries];
+        combined[combined.length - 1] = makeRow(mergedEntries, summarizeEffectsAndStatuses(mergedEntries, reader).join(''));
+        continue;
+      }
+    }
+
+    // 5. Unlinked simultaneous privateState expirations (e.g. Innkeeper's two protections ending at dawn):
+    if (!current.actionId && !prior.actionId && event.type === 'privateState.changed'
+      && previous.entries.every(item => !item.actionId && item.event.type === 'privateState.changed'
+        && item.event.ownerSeat === event.ownerSeat && item.event.role === event.role
+        && item.event.key === event.key && item.event.state === event.state)) {
+      const mergedEntries = [...previous.entries, ...row.entries];
+      combined[combined.length - 1] = makeRow(mergedEntries, summarizePrivateStates(mergedEntries, reader).join(''));
+      continue;
+    }
+
+    // 6. Action-linked identity receipt right after an action row that already recorded that seat's role/alignment change:
+    if (reader.selfSeat === undefined && row.entries.length === 1 && current.actionId && prior.actionId === current.actionId
+      && event.type === 'information.received' && event.channel === 'setup' && event.actualMessage.type === 'identity'
+      && previous.entries.some(item =>
+        (item.event.type === 'identity.changed' && item.event.seat === event.recipientSeat) ||
+        (item.event.type === 'alignment.changed' && item.event.seat === event.recipientSeat))) {
+      const mergedEntries = [...previous.entries, ...row.entries];
+      combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { storyteller: reader.storyteller, seatNames: reader.seatNames }));
+      continue;
+    }
+
+    combined.push(row);
   }
   return combined;
 }
@@ -215,30 +755,58 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       }
     }
   }
+
   const actors = new Map<string, number>();
-  const recognitionReceipts = new Map<string, JournalEntry>();
+  const actionAbilities = new Map<string, { role: string; abilityKey: string; failed?: boolean }>();
+  const recognitionActions = new Set<string>();
   for (const entry of entries) {
-    if (entry.actionId && entry.actorSeat !== undefined && entry.event.type === 'action.started') actors.set(entry.actionId, entry.actorSeat);
-    if (entry.actionId && entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition' && !recognitionReceipts.has(entry.actionId)) recognitionReceipts.set(entry.actionId, entry);
+    if (!entry.actionId) continue;
+    if (entry.actorSeat !== undefined && entry.event.type === 'action.started') actors.set(entry.actionId, entry.actorSeat);
+    if ('abilityKey' in entry.event && 'role' in entry.event) {
+      const current = actionAbilities.get(entry.actionId);
+      const failed = current?.failed || ('outcome' in entry.event && entry.event.outcome === 'ineffective');
+      actionAbilities.set(entry.actionId, { role: entry.event.role, abilityKey: entry.event.abilityKey, failed });
+    }
+    if (entry.event.type === 'information.received' && (entry.event.actualMessage.type === 'evilRecognition' || entry.event.actualMessage.type === 'demonBluffs')) {
+      recognitionActions.add(entry.actionId);
+    }
   }
+
   let segment = 0;
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
-    // Correlate successful recognition bookkeeping with the actual delivered
-    // receipts, including receipts addressed to other evil players.
-    if (entry.actionId && ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type)
-      && 'abilityKey' in entry.event && entry.event.abilityKey === 'recognition'
-      && !('outcome' in entry.event && entry.event.outcome !== 'effective')
-      && recognitionReceipts.has(entry.actionId)) {
-      const receipt = recognitionReceipts.get(entry.actionId)!;
-      return `recognition:${entry.actionId}:${receipt.id}`;
+
+    if (entry.actionId && entry.audience.kind !== 'public') {
+      const meta = actionAbilities.get(entry.actionId);
+      const personal = reader.selfSeat !== undefined && !reader.storyteller && ownerOf(entry) === reader.selfSeat;
+
+      // Group Evil Recognition & Demon Bluffs (including Lunatic false setup) cleanly per viewer perspective:
+      const isRecognition = (meta?.abilityKey === 'recognition' && !meta.failed) || recognitionActions.has(entry.actionId);
+      if (isRecognition && (
+        ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type) ||
+        (entry.event.type === 'information.received' && (entry.event.actualMessage.type === 'evilRecognition' || entry.event.actualMessage.type === 'demonBluffs'))
+      )) {
+        return personal ? `recognition:${segment}:${entry.actionId}:seat${reader.selfSeat}` : `recognition:${segment}:${entry.actionId}`;
+      }
+
+      // Group Cerenovus madness target notice & Exorcist Demon notice into the Storyteller's action summary:
+      if (!personal && entry.event.type === 'information.received' && (
+        (meta?.abilityKey === 'madness' && entry.event.actualMessage.type === 'madness') ||
+        (meta?.abilityKey === 'exorcise' && !meta.failed && entry.event.actualMessage.type === 'playerRole')
+      )) {
+        return `${segment}:${entry.day}:${entry.phase}:${entry.actionId}:action`;
+      }
+
+      if (!(entry.event.type === 'information.received' && entry.event.channel === 'setup')) {
+        const actor = actors.get(entry.actionId);
+        const scope = entry.audience.kind === 'seat' ? `seat${ownerOf(entry)}` : personal ? 'truth' : 'action';
+        const audience = !personal && entry.audience.kind === 'seat' && ownerOf(entry) === (entry.actorSeat ?? actor) ? 'action' : scope;
+        return `${segment}:${entry.day}:${entry.phase}:${entry.actionId}:${audience}`;
+      }
     }
-    if (entry.actionId && entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition') {
-      const receipt = recognitionReceipts.get(entry.actionId)!;
-      if (entry === receipt) return `recognition:${entry.actionId}:${entry.id}`;
-    }
+
     if (entry.event.type === 'grimoire.display' && !entry.actionId) {
       const displayScope = `${segment}:${entry.day}:${entry.phase}:${entry.event.recipientSeat}`;
       const key = entry.event.state === 'authorized' ? entry.id : displays.get(displayScope) ?? entry.id;
@@ -246,9 +814,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       if (entry.event.state === 'ended') displays.delete(displayScope);
       return `grimoire:${key}`;
     }
-    const key = actionKey(entry, reader, entry.actionId ? actors.get(entry.actionId) : undefined);
-    return key ? `${segment}:${key}` : undefined;
+    return undefined;
   });
+
   const groups = new Map<string, JournalEntry[]>();
   for (const [index, entry] of entries.entries()) {
     const key = keys[index];
@@ -265,9 +833,15 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       if (emitted.has(key)) continue;
       emitted.add(key);
       const group = groups.get(key)!;
-      rows.push(makeRow(group, key === 'opening-identities' ? GAME_COPY.journal.initialIdentitiesDealt
-        : actionSummary(group, history, entry.audience.kind === 'truth' ? { storyteller: reader.storyteller, seatNames: reader.seatNames } : reader)));
-    } else rows.push(makeRow([entry], compactEntry(entry, reader)));
+      const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
+        ? { storyteller: reader.storyteller, seatNames: reader.seatNames }
+        : reader;
+      rows.push(makeRow(group, key === 'opening-identities'
+        ? GAME_COPY.journal.initialIdentitiesDealt
+        : actionSummary(group, history, effectiveReader)));
+    } else {
+      rows.push(makeRow([entry], compactEntry(entry, reader)));
+    }
   }
-  return combinePublic(rows, reader);
+  return combineAdjacentRows(rows, reader, history);
 }

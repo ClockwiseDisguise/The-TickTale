@@ -15,9 +15,13 @@ const words = new Map<string, Tone>([
   ['善良阵营', 'good'], ['邪恶阵营', 'evil'], ['善良', 'good'], ['邪恶', 'evil'],
   ['镇民', 'good'], ['外来者', 'good'], ['恶魔', 'evil'], ['爪牙', 'evil'],
   ['醉酒', 'drunk'], ['中毒', 'poisoned'], ['疯狂', 'madness'], ['未生效', 'warning'], ['失效', 'warning'],
-  ['未中毒', 'muted'], ['没有中毒', 'muted'], ['未醉酒', 'muted'], ['没有醉酒', 'muted'],
+  ['未中毒', 'muted'], ['没有中毒', 'muted'], ['已解毒', 'muted'],
+  ['未醉酒', 'muted'], ['没有醉酒', 'muted'], ['已醒酒', 'muted'],
   ['未疯狂', 'muted'], ['没有疯狂', 'muted'],
-  ['未死亡', 'muted'], ['没有死亡', 'muted'], ['死亡', 'warning'], ['处决', 'warning'],
+  ['无人死亡', 'muted'], ['未造成死亡', 'muted'], ['未造成新的死亡', 'muted'],
+  ['未死亡', 'muted'], ['没有死亡', 'muted'], ['免于死亡', 'positive'], ['免死', 'positive'],
+  ['无人被处决', 'muted'], ['未触发处决', 'muted'], ['不予处决', 'muted'],
+  ['死亡', 'warning'], ['处决', 'warning'],
   ['复活', 'positive'], ['生效', 'positive'], ['获胜', 'positive'],
 ]);
 for (const role of ROLES) {

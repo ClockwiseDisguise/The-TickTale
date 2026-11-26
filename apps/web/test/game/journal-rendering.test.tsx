@@ -104,6 +104,8 @@ const roleKeys = [
   ['pukka', 'recognition', '普卡', '邪恶互认'], ['pukka', 'poison', '普卡', '投毒'], ['pukka', 'settlePoison', '普卡', '结算旧中毒'],
   ['mayor', 'redirect', '镇长', '转移死亡'], ['slayer', 'shot', '猎手', '猎手射击'], ['virgin', 'nomination', '贞洁者', '提名触发'],
   ['spy', 'grimoire', '间谍', '查看魔典'], ['scarlet-woman', 'takeover', '红唇女郎', '接任恶魔'], ['baron', 'setup', '男爵', '开局设置'],
+  ['exorcist', 'exorcise', '驱魔人', '驱魔'], ['courtier', 'inebriate', '侍臣', '施加醉酒'], ['philosopher', 'gainAbility', '哲学家', '获取能力'],
+  ['snakecharmer', 'charm', '舞蛇人', '交换身份'], ['pithag', 'transform', '麻脸巫婆', '改变角色'], ['zombuul', 'surviveFirstDeath', '僵怖', '首次假死'],
 ];
 it.each(roleKeys)('renders %s %s using the recorded role and ability key', (role, abilityKey, roleName, actionName) => {
   const entry = journalEntry(1, { type: 'action.started', role: role!, abilityKey: abilityKey!, mode: 'actual' }, { actorSeat: 3, actionId: 'a1' });

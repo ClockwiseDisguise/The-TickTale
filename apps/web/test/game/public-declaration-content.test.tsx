@@ -39,7 +39,7 @@ it('announces a Moonchild public choice with its own role and wording', () => {
   expect(dialog.textContent).toMatch(/公开选择/);
   expect(dialog.querySelector('.game-seat img[src$="/Moonchild.webp"]')).toBeTruthy();
   expect(dialog.textContent).not.toMatch(/猎手/);
-  expect(screen.getByRole('status').textContent).toBe('已公开选择座位 3');
+  expect(screen.getByRole('status').textContent).toBe('已公开选择3号 玩家3。');
 });
 
 it('omits private picker and ruling content for all non-storytellers and recognizes an interrupted declaration', () => {

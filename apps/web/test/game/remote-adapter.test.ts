@@ -1179,6 +1179,18 @@ it('renders the Saint server verdict as a Chinese result without predicting it b
   transport.receive(data); expect(adapter.getSnapshot().winnerReason).toBe('圣徒因处决死亡，其阵营落败'); adapter.dispose?.();
 });
 
+it.each(['good', 'evil'] as const)('keeps the Mastermind execution explanation consistent with the authoritative %s winner', winner => {
+  const adapter = start(true); const data = live([], true);
+  data.game!.lifecycle = 'ended';
+  data.game!.verdict = { winner, reason: 'mastermind-execution' };
+  transport.receive(data);
+  const snapshot = adapter.getSnapshot();
+  expect(snapshot.winner).toBe(winner);
+  expect(snapshot.winnerReason).toContain('被处决者的阵营落败');
+  expect(snapshot.winnerReason).not.toContain(`${winner === 'good' ? '邪恶' : '善良'}阵营获胜`);
+  adapter.dispose?.();
+});
+
 it('restores owner declaration completions across reconnect independently of the newest public result', () => {
  const adapter=start(true); const data=live([],true);
  data.game!.phase='day'; data.game!.busy=false;

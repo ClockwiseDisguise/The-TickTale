@@ -14,8 +14,10 @@ function eventSeats(event: JournalEvent): number[] {
   switch (event.type) {
     case 'public.claim': {
       const claim = event.claim;
+      const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? [Number(claim.text)] : [];
       const targets = 'target' in claim ? [claim.target]
-        : claim.type === 'roleGuess' ? claim.guesses.map(guess => guess.target.seat) : [];
+        : claim.type === 'roleGuess' ? claim.guesses.map(guess => guess.target.seat)
+        : klutzSeat;
       return [event.seat, ...targets];
     }
     case 'declaration.resolved': return [event.actor, event.target];

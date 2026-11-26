@@ -31,7 +31,12 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
     && result.target === declaration.target && result.ability === declaration.ability;
   const ended = resolved || interrupted;
   const deathSeat = result?.text.match(/^座位 (\d+) 死亡$/);
-  const resultText = deathSeat ? `${seatName(Number(deathSeat[1]))}死亡。` : result?.text;
+  const chosenSeat = result?.text.match(/^已公开选择座位 (\d+)$/);
+  const resultText = deathSeat
+    ? `${seatName(Number(deathSeat[1]))}死亡。`
+    : chosenSeat
+      ? `已公开选择${seatName(Number(chosenSeat[1]))}。`
+      : result?.text;
   const host = isStoryteller(snapshot);
   const picking = host && Boolean(picker);
   const roleId = declaration.ability === 'moonchild' ? 'Moonchild' : 'Slayer';

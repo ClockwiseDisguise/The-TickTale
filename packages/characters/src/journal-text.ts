@@ -8,24 +8,39 @@ const abilityNames: Record<string, string> = {
   voteSettlement: '投票结算', winCondition: '胜负判定', poison: '投毒', recognition: '邪恶互认', kill: '夜间击杀',
   succession: '恶魔传位', settlePoison: '结算旧中毒', redirect: '转移死亡', shot: '猎手射击', nomination: '提名触发',
   grimoire: '查看魔典', takeover: '接任恶魔', decision: '说书决策', passive: '被动能力',
-  survival: '首次免死', assassinate: '刺杀',
-  drink: '选择醉酒', intoxicate: '施加醉酒', gamble: '猜测角色', exorcism: '驱魔', resurrection: '复活', resurrect: '复活', regurgitate: '反刍', charge: '蓄力', gossip: '公开造谣', outsiders: '获知外来者', appearance: '表现死亡',
+  survival: '首次免死', surviveFirstDeath: '首次假死', assassinate: '刺杀',
+  drink: '共饮醉酒', inebriate: '施加醉酒', intoxicate: '施加醉酒', drunk: '遗恨醉酒', drunkenness: '全员醉酒',
+  gamble: '猜测角色', exorcise: '驱魔', exorcism: '驱魔', resurrection: '复活', resurrect: '复活',
+  regurgitate: '反刍复活', charge: '蓄力', gossip: '公开造谣', statement: '记录造谣',
+  outsiders: '获知外来者', appearance: '表现死亡', preventExecutionDeath: '处决免死',
+  death: '能力致死', deathDefault: '默认自选', deathKill: '月之子致死',
+  charm: '交换身份', exchange: '交换角色', transform: '改变角色', gainAbility: '获取能力',
+  chosen: '被选反应', curse: '施加诅咒', 'curse-death': '诅咒致死', madness: '疯狂判定',
 };
 const ruleNames: Record<string, string> = {
   redHerring: '设置占卜干扰项', outsiderDelta: '调整外来者数量', disguise: '设置认知角色',
   nominationInvalidated: '提名作废', ballotAdjusted: '修正票重', abilityConsumed: '消耗本局能力', immediateExecution: '立即处决',
   redirect: '转移死亡', 'saint-executed': '圣徒死于处决', 'mayor-three-alive': '镇长三人存活胜利',
+  'vortox-no-execution': '涡流在场且白天无人被处决', 'good-twin-executed': '善良双子被处决',
+  'klutz-evil-choice': '呆瓜公开选择了邪恶玩家', 'mastermind-execution': '主谋额外白天发生处决',
+  'mastermind-no-execution': '主谋额外白天无人被处决',
   confirm: '确认', choosePlayer: '选择玩家', chooseRole: '选择角色', chooseAlignment: '选择阵营', registerPlayer: '身份登记裁定', number: '数量裁定',
-  pairInformation: '组合信息裁定', information: '信息裁定', recognition: '互认确认', bluffs: '恶魔伪装',
-  freeform: '文字裁定', registration: '身份判定',
+  pairInformation: '组合信息裁定', information: '信息裁定', dreamerInformation: '筑梦师信息裁定',
+  savantInformation: '博学者信息裁定', artistInformation: '艺术家问答裁定', madness: '疯狂违背裁定',
+  booleanRuling: '是非裁定', recognition: '互认确认', bluffs: '恶魔伪装',
+  freeform: '说书裁定', registration: '身份判定',
   appearedDead: '表现为死亡',
 };
 const outcomes = { effective: '生效', ineffective: '未生效', noChange: '无变化', passed: '放弃', scheduled: '已安排后续结算' };
 const reasonNames: Record<string, string> = {
   impaired: '醉酒或中毒', simulated: '模拟能力', 'source-impaired': '来源玩家醉酒或中毒',
-  notDemon: '目标未被视为恶魔', notTownsfolk: '提名者未被视为镇民',
-  'all-demons-dead': '所有恶魔死亡', 'two-players-left': '只剩两名存活玩家',
-  'mastermind-execution': '主谋额外白天发生处决', 'mastermind-no-execution': '主谋额外白天无人被处决', notDead: '目标已非死亡状态',
+  vortox: '受涡流影响', abilityGained: '已获得所选角色能力', 'philosopher-inactive': '哲学家能力未生效',
+  notDemon: '目标未被视为恶魔', notTownsfolk: '未被视为镇民',
+  'all-demons-dead': '所有恶魔均已死亡', 'two-players-left': '存活玩家已不足三人',
+  'vortox-no-execution': '涡流在场且白天无人被处决', 'good-twin-executed': '镜像双子中的善良双子被处决',
+  'klutz-evil-choice': '呆瓜死亡后公开选择了邪恶玩家',
+  'mastermind-execution': '主谋额外白天发生处决', 'mastermind-no-execution': '主谋额外白天无人被处决',
+  notDead: '目标并非死亡状态',
 };
 const teamNames = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
@@ -75,7 +90,14 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'phase.changed': return event.stage === 'dawn' ? '天亮了，进入白天。' : event.stage === 'dusk' ? '夜幕降临。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
     case 'public.claim': {
       const claim = event.claim;
-      const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}` : claim.type === 'moonchild' ? `公开选择${name(claim.target)}` : claim.type === 'statement' ? claim.text : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}` : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
+      const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
+      const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}`
+        : claim.type === 'moonchild' ? `以月之子身份公开选择${name(claim.target)}`
+        : claim.type === 'statement' ? claim.text
+        : klutzSeat !== undefined ? `以呆瓜身份公开选择${name(klutzSeat)}`
+        : claim.type === 'custom' && claim.tag === 'gossip' ? `公开造谣${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
       return `${name(event.seat)}公开声明：${text}。`;
     }
     case 'nomination.made': return `${name(event.nominator)}提名${name(event.nominee)}。`;
@@ -93,13 +115,18 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
       return `${name(event.recipientSeat)}收到信息（${context}）：${renderInformation(event.actualMessage, name)}`;
     }
     case 'action.started': return `${ability(event)}开始（${event.mode === 'simulated' ? '模拟行动' : '实际行动'}${event.sourceRole ? `；来源角色：${journalRoleName(event.sourceRole)}` : ''}）${event.parentActionId ? `；父行动：${event.parentActionId}` : ''}。`;
-    case 'action.resolved': return `${ability(event)}：${outcomes[event.outcome]}${target(event)}${event.reason === undefined ? '' : `；原因：${reasonNames[event.reason] ?? event.reason}`}${event.consideredSeats ? `；判定座位：${event.consideredSeats.map(name).join('、') || '无'}` : ''}${event.referenceMessage ? `；机制参考：${renderInformation(event.referenceMessage, name)}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
+    case 'action.resolved': {
+      const reasonText = event.reason === 'notTownsfolk'
+        ? (event.role === 'virgin' ? '提名者未被视为镇民' : '目标未被视为镇民')
+        : event.reason === undefined ? undefined : (reasonNames[event.reason] ?? event.reason);
+      return `${ability(event)}：${outcomes[event.outcome]}${target(event)}${reasonText === undefined ? '' : `；原因：${reasonText}`}${event.consideredSeats ? `；判定座位：${event.consideredSeats.map(name).join('、') || '无'}` : ''}${event.referenceMessage ? `；机制参考：${renderInformation(event.referenceMessage, name)}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
+    }
     case 'death.resolved': return `${name(event.seat)}死亡结算：${event.outcome === 'killed' ? '死亡' : event.outcome === 'prevented' ? '被阻止' : '无变化'}；来源：${event.sourceSeat === null ? '无来源玩家' : name(event.sourceSeat)}${event.tags.length ? `；标签：${event.tags.join('、')}` : ''}${event.preventedBy?.length ? `；保护：${event.preventedBy.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.bypassedPreventions?.length ? `；穿透保护：${event.bypassedPreventions.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'life.changed': return `${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
     case 'life.announced': return `公告：${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
     case 'effect.changed': return `${name(event.sourceSeat)}的${journalRoleName(event.role)}使${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒' : '中毒'}效果${{ active: '生效', suspended: '暂停', ended: '结束' }[event.state]}（效果 ${event.effectId}${event.key ? `；${event.key}` : ''}）${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'status.changed': return `${name(event.seat)}：${statusText(event.before)} → ${statusText(event.after)}。`;
-    case 'privateState.changed': return `${name(event.ownerSeat)}的${journalRoleName(event.role)}${event.key === 'protection' ? '保护' : '主人'}状态${event.state === 'active' ? '生效' : '结束'}；目标：${name(event.targetSeat)}。`;
+    case 'privateState.changed': return `${name(event.ownerSeat)}的${journalRoleName(event.role)}${event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人'}状态${event.state === 'active' ? '生效' : '结束'}；目标：${name(event.targetSeat)}。`;
     case 'identity.changed': return `${name(event.seat)}的角色从${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
     case 'alignment.changed': return `${name(event.seat)}的阵营从${faction(event.before)}变为${faction(event.after)}。`;
     case 'ruling.made': {

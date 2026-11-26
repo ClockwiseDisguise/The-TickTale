@@ -56,7 +56,7 @@ function EventStream({ admin, game, onDenied, restart }: {
     <ReadState loading={!result.data && result.loading} error={result.error} retry={result.refresh} />
     {result.data && <>{result.data.clipped && <p className="records-note">当前显示最近加载的 600 条。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
       {!groups.length && <p className="records-note">暂无可见事件或公开聊天。</p>}
-      {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} />
+      {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
         : <article className="archive-chat" key={group.id}><header><strong>{group.entry.sender.displayName}</strong><small>公开发言 · {time(group.entry.at)}</small></header><p>{group.entry.body}</p></article>)}
       {result.data.nextCursor && <button className="button button--secondary" type="button" disabled={result.loading} onClick={result.refresh}>加载更多事件</button>}
     </>}

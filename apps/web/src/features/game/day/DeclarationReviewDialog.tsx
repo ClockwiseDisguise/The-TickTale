@@ -41,7 +41,12 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
           : claim?.type === 'moonchild' ? <><div className="public-declaration__role"><CharacterToken roleId="Moonchild" /><strong>月之子</strong></div><p>公开选择 <strong>{seatName(claim.target)}</strong>。</p></>
           : claim?.type === 'statement' ? <p className="game-callout public-declaration__text">{claim.text}</p>
           : claim?.type === 'roleGuess' ? <div>{claim.guesses.map((guess, index) => <p key={index}>{seatName(Number(guess.target))}：{snapshot.roles.find(role => role.id === guess.role)?.name ?? guess.role}</p>)}</div>
-          : claim?.type === 'custom' ? <p className="game-callout public-declaration__text">{claim.tag}{claim.text ? `：${claim.text}` : ''}</p> : null}
+          : claim?.type === 'custom' ? (() => {
+              const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
+              if (klutzSeat !== undefined) return <><div className="public-declaration__role"><CharacterToken roleId="Klutz" /><strong>呆瓜</strong></div><p>公开选择 <strong>{seatName(klutzSeat)}</strong>。</p></>;
+              if (claim.tag === 'gossip' && claim.text) return <><div className="public-declaration__role"><CharacterToken roleId="Gossip" /><strong>造谣者</strong></div><p className="game-callout public-declaration__text">{claim.text}</p></>;
+              return <p className="game-callout public-declaration__text">{claim.tag}{claim.text ? `：${claim.text}` : ''}</p>;
+            })() : null}
       </div>}
       <p role="status" className={outcome ? 'game-callout' : 'muted'}>{outcome
         ? outcome.allowed ? '本次声明已获说书人允许，已向全体公开。' : '本次声明已被说书人拦截，不会向其他玩家公开。'
