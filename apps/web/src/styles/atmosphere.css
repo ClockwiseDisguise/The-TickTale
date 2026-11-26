@@ -59,7 +59,7 @@ button, strong, b, .field__label, .script-role__identity strong { font-weight: 5
 }
 .button:active:not(:disabled), .icon-button:active:not(:disabled), .room-code:active,
 .script-choice:active:not(:disabled), .selection-slot:active:not(:disabled) { transition-duration: 70ms; }
-.button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.button:active:not(:disabled) { transform: translateY(1px); }
 .icon-button:active:not(:disabled), .selection-slot:active:not(:disabled) { transform: translateY(1px); }
 .text-button:hover, .back-link:hover { color: #fff0cd; }
 
@@ -79,11 +79,13 @@ button, strong, b, .field__label, .script-role__identity strong { font-weight: 5
   --text: var(--ink); --muted: var(--ink-muted); --subtle: #365364; --line: #b6ab91;
   --gold: #8e452b; --gold-bright: #8e452b; --danger: #a92f2c;
   --surface: #fff8e8; --surface-soft: #f6efdf; --surface-raised: #ded6c2;
-  --surface-recessed: var(--surface-soft); --shadow-input: inset 0 2px 4px rgba(53, 38, 18, 0.13);
+  --control-surface: #f6efdf; --control-surface-focus: #fff8e8;
+  --control-raised: #ded6c2; --control-hover: #ded6c2;
   --line-gold: #8e452b; --ring-focus: 0 0 0 3px rgba(142, 69, 43, 0.68);
   color-scheme: light; color: var(--text); background: var(--paper);
 }
 .auth-title { color: var(--ink); }
+.auth-content input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) { --control-border: #ada88f; }
 .auth-mode { color: var(--muted); border-color: var(--line); }
 .auth-mode svg { color: #8e452b; }
 .auth-content .text-button:hover { color: #602f1f; }
@@ -329,12 +331,26 @@ button, strong, b, .field__label, .script-role__identity strong { font-weight: 5
 .game-app .app-header button:focus-visible { outline-color: var(--accent); }
 
 /* One dialog palette keeps confirmations readable over every page and sky. */
-.modal { color-scheme: dark; scrollbar-color: var(--line) var(--surface-soft); }
+.modal {
+  --control-primary: #ffd071; --control-primary-hover: #ffe6a6;
+  --control-surface: #152334; --control-surface-focus: #1d2c3e;
+  --control-raised: #2b4157; --control-hover: #3b5670; --control-border: #52677d;
+  --control-focus-color: #ffe6a6;
+  color-scheme: dark; scrollbar-color: var(--line) var(--surface-soft);
+}
 .modal__heading { background: transparent; color: var(--text); border: 0; }
 .modal__heading h2 { color: var(--text); }
 .modal__heading .icon-button { color: var(--muted); }
 .modal__heading .icon-button:is(:hover, :focus-visible) { background: var(--surface-hover); color: #fff; }
 .modal__footer { background: transparent; border: 0; }
+.modal .button { border-radius: 6px; }
+.modal .button.button--primary { color: #1b2938; }
+.modal .button.button--ghost { border-color: var(--control-border); color: var(--muted); }
+.modal .button.button--danger { background: #873b41; border-color: #b56268; color: #fff6f2; }
+.modal .button--primary:not(:disabled):is(:hover, :focus-visible) { background: var(--control-primary-hover); color: #152332; }
+.modal .button--secondary:not(:disabled):is(:hover, :focus-visible) { background: var(--control-hover); border-color: var(--gold); color: #fff; }
+.modal .button--ghost:not(:disabled):is(:hover, :focus-visible) { background: var(--control-raised); border-color: var(--gold); color: var(--gold-bright); }
+.modal .button--danger:not(:disabled):is(:hover, :focus-visible) { background: #a0464c; border-color: #da9094; color: #fff6f2; }
 .modal :is(.button, .icon-button):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
 .modal[open] { animation: modal-arrive 220ms var(--ease-out) backwards; }
 .modal::backdrop { background: #070f1ab8; animation: modal-backdrop-arrive 220ms var(--ease-out) both; }

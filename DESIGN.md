@@ -9,8 +9,8 @@ colors:
   gold: "#ecc272"
   gold-bright: "#ffe3a3"
   gold-soft: "rgba(236, 198, 122, 0.42)"
-  accent: "#ab3729"
-  accent-hover: "linear-gradient(180deg, #cc4b3b 0%, #a83528 100%)"
+  accent: "#b64022"
+  accent-hover: "#ca4827"
   text: "#f7f1e5"
   muted: "#bfd0df"
   subtle: "#879fb5"
@@ -31,16 +31,21 @@ colors:
   line-strong: "rgba(158, 194, 218, 0.34)"
   line-gold-soft: "rgba(236, 198, 122, 0.42)"
   line-gold: "#f0cd84"
-  accent-gradient: "linear-gradient(180deg, #be4233 0%, #982e22 100%)"
-  danger-bg: "linear-gradient(180deg, #7d2c32 0%, #632126 100%)"
+  accent-gradient: "{colors.accent}"
+  danger-bg: "#792e29"
   outsider: "#98e6cc"
   ink: "#0d2638"
   ink-muted: "#2c4a5e"
+  control-surface: "#071f32"
+  control-surface-focus: "#103249"
+  control-raised: "#184b63"
+  control-hover: "#205c76"
+  control-border: "#8ca6ad"
 shadows:
   shadow-panel: "inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -8px rgba(3, 10, 18, 0.62)"
-  shadow-input: "inset 0 2px 4px rgba(2, 8, 15, 0.42)"
-  shadow-btn-primary: "inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 3px 10px rgba(152, 46, 34, 0.38)"
-  shadow-btn-secondary: "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 6px rgba(3, 10, 18, 0.28)"
+  shadow-input: "none"
+  shadow-btn-primary: "none"
+  shadow-btn-secondary: "none"
   shadow-seat: "inset 0 1px 2px rgba(255, 255, 255, 0.72), 0 5px 14px rgba(4, 12, 22, 0.46)"
   shadow-popover: "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(3, 9, 17, 0.76)"
   shadow-modal: "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 68px rgba(2, 7, 14, 0.82)"
@@ -63,8 +68,8 @@ typography:
     fontWeight: 500
 rounded:
   compact: "4px"
-  field: "6px"
-  button: "6px"
+  field: "4px"
+  button: "4px"
   entry: "8px"
   panel: "10px"
   modal: "14px"
@@ -76,14 +81,14 @@ spacing:
   panel: "28px"
 components:
   button-primary:
-    backgroundColor: "linear-gradient(180deg, #be4233 0%, #982e22 100%)"
-    textColor: "#fff7f5"
+    backgroundColor: "{colors.accent}"
+    textColor: "#fff"
     rounded: "{rounded.button}"
     padding: "8px 16px"
   button-primary-hover:
     backgroundColor: "{colors.accent-hover}"
   button-secondary:
-    backgroundColor: "{colors.surface-raised}"
+    backgroundColor: "{colors.control-raised}"
     textColor: "{colors.text}"
     rounded: "{rounded.button}"
     padding: "8px 16px"
@@ -94,11 +99,11 @@ components:
     padding: "8px 16px"
   button-danger:
     backgroundColor: "{colors.danger-bg}"
-    textColor: "#ffd6db"
+    textColor: "#fff2e9"
     rounded: "{rounded.button}"
     padding: "8px 16px"
   field:
-    backgroundColor: "rgba(6, 16, 28, 0.82)"
+    backgroundColor: "{colors.control-surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.field}"
     padding: ".65rem .8rem"
@@ -299,9 +304,9 @@ rem 换算基准保留 16px，正文基准改为 15px；现有文字相较上一
 
 ### 令牌与排版
 
-- 深墨蓝背景 `#081726`，标准表面 `#10263b`、抬升表面 `#183852`、悬停表面 `#204766`、凹入输入槽 `rgba(6,16,28,.82)`；面板使用顶缘微光与柔和投影，输入使用内阴影。
-- 旧金选择与焦点 `#f0cd84`，暖白正文 `#f7f1e5`，次要文字 `#bfd0df`；页面及弹窗主动作统一火漆暗红渐变 `#be4233 → #982e22`。宣纸表单使用深棕焦点，保证浅色背景上的键盘焦点对比。
-- 圆角按 `4 / 6 / 8 / 10 / 14px` 分别用于徽章、按钮输入、卡片、面板和弹窗。按钮桌面高40px；手机主触控高44px，小次按钮视觉高36px并扩展触控区域。
+- 深墨蓝背景 `#081726`，标准表面 `#10263b`、抬升表面 `#183852`、悬停表面 `#204766`；面板使用顶缘微光与柔和投影，输入框恢复纯色底面与清晰边框。
+- 旧金选择与焦点 `#f0cd84`，暖白正文 `#f7f1e5`，次要文字 `#bfd0df`；页面主动作恢复纯色砖红 `#b64022`（悬停 `#ca4827`），弹窗恢复金色确认与红色危险操作。宣纸表单使用深棕焦点，保证浅色背景上的键盘焦点对比。
+- 徽章、通用按钮及输入框圆角为4px，弹窗内按钮6px，卡片8px、面板10px、弹窗14px。按钮桌面高40px；手机主触控高44px，小次按钮视觉高36px并扩展触控区域。
 - 正文桌面15px、手机14px，行高1.75；按钮及页签14px/1.3；区块标题桌面16px、手机15px；页面标题桌面28px、手机21px。输入手机16px，计时与统计使用等宽数字。
 
 ### 动效与反馈
@@ -327,3 +332,10 @@ rem 换算基准保留 16px，正文基准改为 15px；现有文字相较上一
 - 圆桌内36px分段提供座位、剧本、成员。选人或选角色自动切至对应分段，保留发起操作面板；52px悬浮坞在数量和合法范围满足后允许完成返回，再从原操作卡确认提交。取消恢复原草稿和视图。
 - 自动座位显示阈值为13人：5–12人默认圆桌，13–15人默认列表；手动选择优先，选人阶段强制圆桌。手机状态栏外露圆桌/列表快捷开关。
 - `<=600px` 剧本卡为单列，图标40px、正文14px/1.65；`<=359px` 座位列表降为三列。大厅用136px横幅和紧凑横卡，认证插画112px，注册用户名/邮箱及密码/确认密码成对排布；好友搜索保持输入和按钮同排，后台及战绩列表收紧纵向留白。
+
+
+### 同日用户反馈：恢复通用控件外观
+
+按用户要求，以本轮改进前的控件样式为基准：主按钮恢复纯色砖红，次按钮及透明按钮恢复清晰描边；危险按钮恢复暗红。取消主按钮渐变、按钮浮雕投影、输入框内阴影和按压缩放。输入框、数字框、文本域与下拉框使用4px轻圆角、原有底色和键盘焦点轮廓；宣纸登录表单保留深棕焦点。弹窗确认恢复金色、危险操作恢复红色，按钮圆角6px。
+
+控件材质由 `--control-*` 按常规页面、对局、登录与弹窗上下文提供，工作台布局和触控尺寸继续沿用本轮实现。桌面1440px与手机390px已对照原提交计算样式，主按钮、房间输入框及弹窗确认按钮的底色、边框、圆角与无阴影状态一致。
