@@ -279,7 +279,7 @@ export function createRoomSpeechQueue(options: {
       const eventKey = JSON.stringify([input.playerId, input.opportunityId]);
       if (seenOpportunities.has(eventKey) || seenRequests.has(input.requestId)) return false;
       const request = { ...input, task: structuredClone(input.task), route: structuredClone(input.route) };
-      const channel = request.route.channel === 'public' ? publicChannel : directChannel(input.playerId, request.route.peerAccountId);
+      const channel = request.route.channel === 'direct' ? directChannel(input.playerId, request.route.peerAccountId) : request.route.channel;
       const notBefore = now() + sampleSpeechTime(speechDelaysMs[request.task.trigger], random);
       seenOpportunities.add(eventKey);
       seenRequests.add(request.requestId);
@@ -309,6 +309,7 @@ export function createRoomSpeechQueue(options: {
     noteHumanMessage(sender?: string, peer?: string) {
       pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.humanPauseMs, channelQuiet);
     },
+    noteEvilMessage() { pause('evil', timing.humanPauseMs, channelQuiet); },
     noteHumanTyping(sender?: string, peer?: string) {
       pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.typingPauseMs, typingQuiet);
     },

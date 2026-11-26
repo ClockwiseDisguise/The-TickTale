@@ -49,6 +49,7 @@ function projectEvent(event: AuthorizedSeatEvent, seat: number): ProjectedEvent 
   if (event.kind === 'chat') {
     const { id, day, phase, from, to } = event;
     return { log: { id, day, phase, kind: 'chat', from: projectSpeaker(from),
+      ...(event.channel ? { channel: event.channel } : {}),
       ...(to === undefined ? {} : { to: projectSpeaker(to) }), text: event.entry.body } };
   }
   if (event.kind === 'vote') {
@@ -100,7 +101,7 @@ export function createSeatFactsStore(binding: SeatBinding) {
     if (!projected) return;
     events.set(id, { ...structuredClone(projected), publishOrder: event.publishOrder });
     if (projected.ownDeathDay !== undefined) deathDay = Math.max(deathDay ?? -Infinity, projected.ownDeathDay);
-    if (projected.log && (projected.log.kind !== 'chat' || projected.log.to === undefined)
+    if (projected.log && (projected.log.kind !== 'chat' || (projected.log.to === undefined && !projected.log.channel))
       && (!lastPublic || event.publishOrder > lastPublic.order)) lastPublic = { order: event.publishOrder, id };
   }
 

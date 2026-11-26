@@ -19,7 +19,7 @@ export interface TurnReceipt {
   readonly playerId: string;
   readonly operationId: string;
   readonly accepted: true;
-  readonly channel?: 'direct' | 'public';
+  readonly channel?: SeatChatRoute['channel'];
   readonly peerAccountId?: string;
   readonly entryId?: string;
   readonly seq?: number;

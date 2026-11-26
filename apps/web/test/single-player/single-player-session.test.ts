@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SimulationOperation, SimulationResponse, SimulationState, SnapshotDto } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto } from '@ticktale/protocol';
 import { SimulationSession } from '../../src/features/single-player/session';
 
 function state(id = 'simulation-one', viewer = 'host', clockNow = 1_000): SimulationState {
@@ -14,7 +14,7 @@ describe('single-player identity transport', () => {
     const connection = session.connectionFactory('host')('123456', () => {}, () => {}, () => {});
     session.selectActor('player');
     const result = await connection.request({ type: 'session.journal', payload: { roomId: '123456', afterOffset: 0, epoch: 'truth' } });
-    expect(operations[0]).toMatchObject({ type: 'request', actorId: 'host', request: { kind: 'request', version: 8, requestId: expect.any(String), type: 'session.journal' } });
+    expect(operations[0]).toMatchObject({ type: 'request', actorId: 'host', request: { kind: 'request', version: PROTOCOL_VERSION, requestId: expect.any(String), type: 'session.journal' } });
     expect(result).toEqual({ entries: ['private journal'] });
     session.dispose();
   });

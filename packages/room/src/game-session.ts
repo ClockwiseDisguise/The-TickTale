@@ -37,6 +37,7 @@ export interface PublicDeclaration { readonly actor: number; readonly ability: '
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
+  readonly evilChat?: { readonly members: readonly ChatParticipant[] };
   readonly manualProgression?: true;
   readonly pendingDeclarationReview?: DeclarationReview;
   readonly declarationReviewResult?: DeclarationReviewResult;
@@ -92,6 +93,7 @@ export interface GameJournalPage {
 export type ChatSpeaker = number | { readonly kind: 'storyteller' | 'spectator'; readonly id: AccountId; readonly name: string };
 
 export interface PublishedChat {
+  readonly channel?: 'evil';
   readonly kind: 'chat';
   readonly id: string;
   readonly publishOrder: number;
@@ -161,6 +163,7 @@ export interface GameSessionDeps {
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */
 export interface GameSession {
+  readonly evilChatMembers: readonly ChatParticipant[] | undefined;
   getStorytellerContext(): StorytellerContextSnapshot;
   syncMembers(members: readonly { readonly accountId: AccountId; readonly seat: number | null }[]): void;
   grimoireOperation(operation: GrimoireOperation, id: string, viewer: GameViewer, actorId?: AccountId): void;
@@ -204,7 +207,7 @@ export interface GameSession {
   rememberIdentity(seat: number, identity: PlayerKnownIdentity): void;
   knownIdentity(seat: number): PlayerKnownIdentity | undefined;
   /** 将房间已提交的消息登记到本局授权历史，不触发 onChange。 */
-  recordChat(entry: ChatEntry): PublishedChat;
+  recordChat(entry: ChatEntry, recipients?: readonly AccountId[]): PublishedChat;
   close(): void;
 }
 
@@ -212,6 +215,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const now = deps.now ?? (() => 0);
   const delivery = createDeliveryClock(deps.deliveryDelay ?? DEFAULT_DELIVERY_DELAY, now, deps.deliveryRandom);
   let members = [...(deps.members ?? [])];
+  let evilChatMembers: ChatParticipant[] | undefined;
   const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
   let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
   const seatNames = members.flatMap(({ seat, displayName }) => seat !== null && displayName !== undefined ? [{ seat, name: displayName }] : []);
@@ -351,6 +355,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   /** 提交边界：新的基线快照 + 增量维护送达索引与公开生死。 */
   function commitBaseline(state: GameState): GameState {
     baseline = cloneBaseline(state);
+    if (evilChatMembers === undefined && state.phase === 'day' && state.dayNumber >= 1) {
+      const evilSeats = new Set(state.players.filter(player => player.alignment === 'evil').map(player => player.seat));
+      evilChatMembers = members.flatMap(member => member.seat !== null && evilSeats.has(member.seat)
+        ? [{ accountId: member.accountId, displayName: member.displayName ?? String(member.seat) }] : []);
+    }
     observeWorking(state);
     for (const player of baseline.players) {
       if (!seatStreams.has(player.seat)) seatStreams.set(player.seat, [...publicStream]);
@@ -1075,6 +1084,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
       const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
       return {
+        ...(evilChatMembers && (isStoryteller || evilChatMembers.some(member => member.accountId === actorId))
+          ? { evilChat: { members: evilChatMembers.map(member => ({ ...member })) } } : {}),
         ...(deps.manualProgression ? { manualProgression: true as const } : {}),
         ...(display ? { grimoire: display } : {}),
         ...(grimoire.completed(viewer, actorId) ? { grimoireCompleted: true as const } : {}),
@@ -1171,7 +1182,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     rememberIdentity(seat, identity) { rememberIdentity(seat, identity); },
     knownIdentity: seat => knowledge.get(seat),
-    recordChat(entry) {
+    get evilChatMembers() { return evilChatMembers?.map(member => ({ ...member })); },
+    recordChat(entry, recipients) {
       captureDeliveries();
       const speaker = (participant: ChatParticipant): ChatSpeaker => {
         const nonplayer = { id: participant.accountId, name: participant.displayName };
@@ -1182,9 +1194,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       };
       const day = baseline?.dayNumber ?? 0, phase = baseline?.phase ?? 'night';
       const publication: PublishedChat = { kind: 'chat', id: chatEntryId(deps.gameId, entry), publishOrder: ++publishOrder,
+        ...(entry.group ? { channel: entry.group } : {}),
         day, phase, from: speaker(entry.sender), ...(entry.recipient ? { to: speaker(entry.recipient) } : {}), entry: structuredClone(entry) };
-      if (entry.recipient) {
-        for (const { accountId } of [entry.sender, entry.recipient]) {
+      if (entry.recipient || entry.group) {
+        for (const accountId of entry.group ? recipients ?? [] : [entry.sender.accountId, entry.recipient!.accountId]) {
           const publications = directChats.get(accountId) ?? [];
           publications.push(publication);
           directChats.set(accountId, publications);

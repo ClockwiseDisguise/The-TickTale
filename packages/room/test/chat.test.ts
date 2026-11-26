@@ -52,6 +52,51 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('creates the evil group on the first day and keeps its messages private to its fixed members and storyteller', async () => {
+    const f = await setup();
+    const { manager, roomId } = f;
+    const channel = { kind: 'evil' } as const;
+    try {
+      await start(f);
+      expect((await manager.getGameSnapshot(roomId, player(4))).evilChat).toBeUndefined();
+      await expect(manager.chatSend(roomId, player(4), channel, '首夜不能发群聊'))
+        .rejects.toMatchObject({ code: 'forbidden' });
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      const members = [player(4), player(5)];
+      for (const actor of [...members, HOST]) {
+        expect((await manager.getGameSnapshot(roomId, actor)).evilChat?.members.map(member => member.accountId)).toEqual(members);
+      }
+      for (const actor of [player(1), SPECTATOR]) {
+        expect((await manager.getGameSnapshot(roomId, actor)).evilChat).toBeUndefined();
+        await expect(manager.getChatHistory(roomId, actor, channel, 0, CHAT_PAGE)).rejects.toMatchObject({ code: 'forbidden' });
+        await expect(manager.chatSend(roomId, actor, channel, '越权消息')).rejects.toMatchObject({ code: 'forbidden' });
+      }
+      await manager.chatSend(roomId, player(4), channel, '邪恶方计划');
+      expect(f.events.at(-1)).toMatchObject({ channel: 'evil', recipients: [HOST, ...members], entry: { group: 'evil', seq: 1 } });
+      const gameId = (await manager.getGameSnapshot(roomId, player(1))).gameId;
+      for (const actor of [...members, HOST]) {
+        const history = await manager.getChatHistory(roomId, actor, channel, 0, CHAT_PAGE);
+        expect(history.entries.map(entry => entry.body)).toEqual(['邪恶方计划']);
+        expect((await manager.getChatHistory(roomId, actor, { kind: 'public' }, 0, CHAT_PAGE)).entries).toEqual([]);
+      }
+      const evilHistory = await manager.getSeatHistory(roomId, player(5), gameId, 5);
+      expect(evilHistory.events.filter(event => event.kind === 'chat')).toMatchObject([{ channel: 'evil', entry: { body: '邪恶方计划' } }]);
+      expect((await manager.getSeatHistory(roomId, player(1), gameId, 1)).events.some(event => event.kind === 'chat')).toBe(false);
+      await manager.chatSend(roomId, HOST, channel, '说书人提醒');
+      expect((await manager.getChatHistory(roomId, player(4), channel, 0, CHAT_PAGE)).head).toBe(2);
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      expect((await manager.getGameSnapshot(roomId, player(4))).evilChat?.members.map(member => member.accountId)).toEqual(members);
+      expect((await manager.getChatHistory(roomId, player(4), channel, 0, CHAT_PAGE)).head).toBe(2);
+      await manager.dispatch(roomId, HOST, { type: 'storytellerKill', target: 4 }).completed;
+      await manager.chatSend(roomId, player(4), channel, '死亡后仍可群聊');
+      expect((await manager.getChatHistory(roomId, player(5), channel, 0, CHAT_PAGE)).entries.at(-1)?.body).toBe('死亡后仍可群聊');
+      await manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: '结算' }).completed;
+      await expect(manager.getChatHistory(roomId, player(1), channel, 0, CHAT_PAGE)).rejects.toMatchObject({ code: 'forbidden' });
+    } finally { manager.dispose(); }
+  });
+
   it('returns zero history rows on idle five-seat polls after 20,000 public messages', async () => {
     const f = await setup();
     const makeSession = gameSessions.createGameSession;

@@ -3,7 +3,7 @@ import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, Snapsho
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
 import { TIME_FIELDS, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
-import type { RoomChat } from '../chat/transport';
+import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
 import { SCRIPTS } from '../../../shared/roles/catalog';
@@ -37,8 +37,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const submitted = new Set<string>();
   const listeners = new Set<() => void>();
   const chatListeners = new Set<(event: ChatMessagePayloadDto) => void>();
-  const channelFor = (peer: string | null) => peer === null
-    ? { channel: 'public' as const } : { channel: 'direct' as const, peerAccountId: peer };
+  const channelFor = chatChannel;
   const nextTypingAt = new Map<string | null, number>();
   const chat: RoomChat = {
     noteTyping(peer) {

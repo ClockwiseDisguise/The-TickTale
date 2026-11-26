@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseSpeechAnswer } from '../src/player/chat.js';
+import { snapshotPlayerContext, snapshotPlayerTask } from '../src/player/context.js';
+import { context } from './player-fixtures.js';
+
+it('preserves evil-group routing when copying a speech task and its authorized model history', () => {
+  expect(snapshotPlayerTask({ kind: 'speech', channel: 'evil', trigger: 'reply' })).toEqual({ kind: 'speech', channel: 'evil', trigger: 'reply' });
+  const input = context();
+  const line = { id: 'evil-1', day: 1, phase: 'day', kind: 'chat', channel: 'evil', from: 3, text: '群内计划' } as const;
+  const snapshot = snapshotPlayerContext({ ...input, log: [line] });
+  expect(snapshot.log).toEqual([line]);
+});
 
 describe('parseSpeechAnswer', () => {
   it('keeps repeated, mechanically incorrect claims verbatim', () => {

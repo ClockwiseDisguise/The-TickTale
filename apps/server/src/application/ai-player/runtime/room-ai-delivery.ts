@@ -63,6 +63,9 @@ export function createRoomAiDelivery(options: {
   const publicTurns = new Map<string, PublicGroup>();
   const lateGroups = new Map<string, PublicGroup>();
   const directEvents: DirectEvent[] = [];
+  let evilEvent: { seq: number; phase: string; at: number; listeners: readonly string[] } | undefined;
+  let newestEvilSeq = 0;
+  const evilTurns = new Map<string, string>();
   let newestHumanSeq = 0;
   const newestDirectSeq = new Map<string, number>();
   const directTurns = new Map<string, string>();
@@ -157,16 +160,18 @@ export function createRoomAiDelivery(options: {
     const deadlineAt = Math.min(observedAt + timing.optionalTurnDeadlineMs, game.phaseDeadline ?? votingEndsAt ?? Infinity);
     const eligibleGame = (current: GameDto | null | undefined) => !!current && current.self?.seat === seatNumber &&
       phaseKey(current) === phase && now() < (current.phaseDeadline ?? Infinity) &&
-      (route.channel === 'direct' || publicWindow(current)) && (eligible?.(current) ?? true);
+      (route.channel !== 'public' || publicWindow(current)) && (eligible?.(current) ?? true);
+    const routeAvailable = (snapshot: SnapshotDto) => route.channel === 'direct'
+      ? snapshot.room.members.some(member => member.accountId === route.peerAccountId)
+      : route.channel === 'evil' ? !!snapshot.game?.evilChat?.members.some(member => member.accountId === playerId) : true;
     function valid() {
       const current = active(seat)?.snapshot;
-      return !!current && eligibleGame(current.game) && (route.channel === 'public' ||
-        current.room.members.some(member => member.accountId === route.peerAccountId));
+      return !!current && eligibleGame(current.game) && routeAvailable(current);
     }
     if (deadlineAt <= now() || !valid()) return false;
     const tailWindow = (current: GameDto | null | undefined) => !!current && current.id === gameId && current.lifecycle === 'running'
       && current.dayNumber === game.dayNumber && current.phase === game.phase && current.self?.seat === seatNumber
-      && (route.channel === 'direct' || publicWindow(current)) && (!courtTrigger(task.trigger) || !nominationKey(current) || nominationKey(current) === nominationKey(game));
+      && (route.channel !== 'public' || publicWindow(current)) && (!courtTrigger(task.trigger) || !nominationKey(current) || nominationKey(current) === nominationKey(game));
     const bindings = new Map<string, ReturnType<Application['bindSeatChat']>>();
     function chat(operationId: string) {
       const previous = bindings.get(operationId);
@@ -184,8 +189,7 @@ export function createRoomAiDelivery(options: {
         // A failed refresh clears this cache. The bound chat operation still checks
         // room, seat and recipient, and calls tailWindow with the live game before append.
         if (!snapshot) return true;
-        return !!active(seat, snapshot) && tailWindow(snapshot.game) && (route.channel === 'public' ||
-          snapshot.room.members.some(member => member.accountId === route.peerAccountId));
+        return !!active(seat, snapshot) && tailWindow(snapshot.game) && routeAvailable(snapshot);
       },
       revision: () => seat.revision(),
       generate(state, call) {
@@ -266,7 +270,15 @@ export function createRoomAiDelivery(options: {
     const senderMember = view?.room.members.find(member => member.accountId === sender.accountId);
     if (!view || !senderMember) return;
 
-    if (event.channel === 'direct') {
+    if (event.channel === 'evil') {
+      // AI messages already enter the authorized history. Only human messages wake
+      // group replies, so an accepted AI reply cannot create an endless chain.
+      if (senderMember.ai || seq <= newestEvilSeq) return;
+      newestEvilSeq = seq;
+      evilEvent = { seq, phase: phaseKey(view.game), at: now(),
+        listeners: listeners.filter(row => row.seat.actor.id !== sender.accountId).map(row => row.seat.actor.id) };
+      queue.noteEvilMessage();
+    } else if (event.channel === 'direct') {
       if (!recipientId || !listeners.some(row => row.seat.actor.id === recipientId)) return;
       const key = JSON.stringify([sender.accountId, recipientId]);
       if (seq <= (newestDirectSeq.get(key) ?? 0)) return;
@@ -296,6 +308,26 @@ export function createRoomAiDelivery(options: {
     }
   }
   const unsubscribe = application.subscribeChatEvents(observeChat);
+
+  function scheduleEvil() {
+    const event = evilEvent;
+    evilEvent = undefined;
+    if (!event) return;
+    for (const playerId of event.listeners) {
+      const entry = active(seats.get(playerId));
+      const group = entry?.snapshot.game.evilChat;
+      if (!entry || !group || phaseKey(entry.snapshot.game) !== event.phase) continue;
+      const opportunityId = JSON.stringify(['evil', event.seq]);
+      const id = schedule(entry, opportunityId, { kind: 'speech', channel: 'evil', trigger: 'reply',
+        prompt: `在邪恶方群组内回复最近的人类消息。首日固定成员：${group.members.map(member => member.displayName).join('、')}；说书人可查看。此频道的群内计划仅群成员可见，勿将其当作公开发言。` },
+      { channel: 'evil' }, 'human-private-chat', { observedAt: event.at });
+      if (id) {
+        const previous = evilTurns.get(playerId);
+        if (previous) queue.cancel(previous);
+        evilTurns.set(playerId, id);
+      }
+    }
+  }
 
   function chooseSpeaker(candidates: readonly ActiveSeat[]) {
     if (!candidates.length) return undefined;
@@ -451,6 +483,7 @@ export function createRoomAiDelivery(options: {
   return {
     tick() {
       if (disposed) return;
+      scheduleEvil();
       scheduleDirect(directEvents.splice(0));
       const entries = [...seats.values()].flatMap(seat => active(seat) ?? []);
       schedulePublic(entries);
@@ -465,6 +498,8 @@ export function createRoomAiDelivery(options: {
       const settled = queue.dispose();
       drained ??= settled.then(unsubscribe);
       directEvents.length = 0;
+      evilEvent = undefined;
+      evilTurns.clear();
       newestDirectSeq.clear();
       directTurns.clear();
       publicTurns.clear();

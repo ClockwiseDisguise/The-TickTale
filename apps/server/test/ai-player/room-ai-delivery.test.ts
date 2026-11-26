@@ -13,7 +13,7 @@ import type { SpeechCompletion, SpeechScheduled } from '../../src/application/ai
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
 const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
-type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview'>>;
+type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 0 }), members = defaultMembers) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
@@ -49,7 +49,8 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
           receipt = { gameId: operation.gameId, playerId: actor.id, operationId: operation.operationId, accepted: true,
             ...route, entryId: String(seq), seq: seq++ };
           sends.push({ body, receipt });
-          await afterAppend({ ...event(body, actor.id, peer, receipt.seq), receipt });
+          await afterAppend({ ...event(body, actor.id, peer, receipt.seq), receipt,
+            ...(route.channel === 'evil' ? { channel: 'evil', entry: { ...event(body, actor.id, undefined, receipt.seq).entry, group: 'evil' } } : {}) });
           return receipt;
         },
         lookup: async () => receipt,
@@ -90,6 +91,19 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
     nextDay: () => { day++; },
   };
 }
+
+it('replies to human evil-group messages in the same group without waking public speech or looping on AI replies', async () => {
+  const f = fixture('nominations');
+  f.setWindowFlags({ evilChat: { members: [{ accountId: 'human', displayName: 'human' }, { accountId: 'a', displayName: 'a' }] } });
+  const event: ChatEvent = { ...f.event('群内计划'), channel: 'evil', recipients: ['human', 'a', 'story'],
+    entry: { ...f.event('群内计划').entry, group: 'evil' } };
+  f.emit(event);
+  await f.at(2000); await f.at(4000); await f.at(20_000);
+  expect(f.sends.map(row => [row.receipt.playerId, row.receipt.channel])).toEqual([['a', 'evil']]);
+  expect(f.spoke.mock.calls[0]?.[1]).toMatchObject({ kind: 'speech', channel: 'evil', trigger: 'reply' });
+  expect(f.scheduled.every(row => row.task.channel === 'evil')).toBe(true);
+  await f.delivery.dispose();
+});
 
 it('debounces human lines, wakes named listeners in order and keeps routing metadata outside the model context', async () => {
   const f = fixture('nominations');

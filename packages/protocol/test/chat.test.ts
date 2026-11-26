@@ -22,6 +22,14 @@ function page(entries: readonly unknown[]) {
 }
 
 describe('chat request contracts', () => {
+  it('routes evil-group messages and history without allowing a forged recipient', () => {
+    expect(clientRequestSchema.safeParse(envelope('chat.send', { roomId: '123456', channel: 'evil', body: '群内计划' })).success).toBe(true);
+    expect(clientRequestSchema.safeParse(envelope('chat.history', { roomId: '123456', channel: 'evil', afterOffset: 0 })).success).toBe(true);
+    expect(clientRequestSchema.safeParse(envelope('chat.send', { roomId: '123456', channel: 'evil', peerAccountId: 'bob', body: '伪造收件人' })).success).toBe(false);
+    const groupPage = { channel: 'evil', entries: [{ ...entry(1), group: 'evil' }], head: 1, hasMore: false };
+    expect(chatViewSchema.parse(groupPage)).toEqual(groupPage);
+    expect(chatViewSchema.safeParse({ ...groupPage, channel: 'public' }).success).toBe(false);
+  });
   it('accepts public and direct send shapes without trusting extra fields', () => {
     const publicSend = { roomId: '123456', channel: 'public', body: 'hello' };
     const directSend = { roomId: '123456', channel: 'direct', peerAccountId: 'bob', body: 'hello' };

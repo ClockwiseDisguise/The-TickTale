@@ -38,6 +38,19 @@ function chat(publishOrder: number, seq: number, body: string, to?: AuthorizedSe
 
 type AuthorizedSeatEventChat = Extract<AuthorizedSeatEvent, { kind: 'chat' }>;
 
+it('keeps evil-group messages labeled as private without advancing the public speech cursor', async () => {
+  const publicLine = chat(1, 1, '公开发言');
+  const groupLine: AuthorizedSeatEventChat = { ...chat(2, 1, '群内计划'), id: 'evil-1', channel: 'evil',
+    entry: { ...chat(2, 1, '群内计划').entry, group: 'evil' } };
+  const fixture = historyBinding(seatHistory([publicLine, groupLine]));
+  const store = createSeatFactsStore(fixture.binding);
+  try {
+    await store.initialize();
+    expect(store.read().log.at(-1)).toMatchObject({ channel: 'evil', text: '群内计划' });
+    expect(store.publicCursor()).toBe(publicLine.id);
+  } finally { store.dispose(); }
+});
+
 function historyBinding(initial: AuthorizedSeatHistory) {
   let history = initial;
   let listener: Parameters<SeatBinding['subscribe']>[0] | undefined;

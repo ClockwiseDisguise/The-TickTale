@@ -28,6 +28,7 @@ type GrimoirePlayers = NonNullable<NonNullable<GameDto['grimoire']>['players']>;
 
 export type AuthorizedSeatEvent = { readonly publishOrder: number } & (
   | { readonly kind: 'chat'; readonly id: string; readonly day: number; readonly phase: GameDto['phase'];
+      readonly channel?: 'evil';
       readonly from: SeatChatSpeaker; readonly to?: SeatChatSpeaker; readonly entry: ChatEntryDto }
   | { readonly kind: 'journal'; readonly entry: JournalPageDto['entries'][number]; readonly grimoire?: readonly GrimoirePlayers[number][] }
   | { readonly kind: 'vote'; readonly id: string; readonly day: number; readonly nominator: number; readonly nominee: number;
@@ -62,13 +63,13 @@ export interface SeatBinding {
 export interface OperationFailure { readonly actorId: string; readonly roomId: string; readonly requestId: string; readonly error: ApiError }
 export interface AccountEvent { readonly accountId: string; readonly event: AccountEventDto }
 export interface SeatChatOperation { readonly gameId: string; readonly seat: number; readonly operationId: string }
-export type SeatChatRoute = { readonly channel: 'public' } | { readonly channel: 'direct'; readonly peerAccountId: string };
+export type SeatChatRoute = { readonly channel: 'public' | 'evil' } | { readonly channel: 'direct'; readonly peerAccountId: string };
 export interface SeatChatReceipt {
   readonly gameId: string;
   readonly playerId: string;
   readonly operationId: string;
   readonly accepted: true;
-  readonly channel: 'public' | 'direct';
+  readonly channel: 'public' | 'direct' | 'evil';
   readonly peerAccountId?: string;
   readonly entryId: string;
   readonly seq: number;
@@ -81,7 +82,7 @@ export interface ChatEvent {
   readonly roomId: string;
   /** 仅供 AI 运行时对齐对局；未开局时没有会话，聊天记录仍按房间继续。 */
   readonly gameId?: string;
-  readonly channel: 'public' | 'direct';
+  readonly channel: 'public' | 'direct' | 'evil';
   readonly recipients: readonly string[];
   readonly entry: ChatEntryDto;
 }

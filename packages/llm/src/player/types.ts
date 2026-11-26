@@ -47,7 +47,7 @@ export type PlayerChatSpeaker = number | {
   readonly name: string;
 };
 export type PlayerLogEntry = PlayerDeliveredText & (
-  | { readonly kind: 'chat'; readonly from: PlayerChatSpeaker; readonly to?: PlayerChatSpeaker }
+  | { readonly kind: 'chat'; readonly channel?: 'evil'; readonly from: PlayerChatSpeaker; readonly to?: PlayerChatSpeaker }
   | { readonly kind: 'public' | 'death' }
 );
 
@@ -163,7 +163,7 @@ export type PlayerSpeechTask = TaskInstruction & {
   readonly kind: 'speech';
   readonly trigger: PlayerSpeechTrigger;
 } & (
-  | { readonly channel: 'public'; readonly to?: never }
+  | { readonly channel: 'public' | 'evil'; readonly to?: never }
   | { readonly channel: 'direct'; readonly to: PlayerChatSpeaker }
 );
 

@@ -211,8 +211,8 @@ export function createApplication(services: AccountServices, cookieName: string,
     bindSeatChat(actor, roomId, operation, route) {
       const id = roomId as RoomId, aid = actor.id as AccountId;
       const bound = { ...operation };
-      const channel: ChatChannelInput = route.channel === 'public' ? { kind: 'public' }
-        : { kind: 'direct', peerAccountId: route.peerAccountId as AccountId };
+      const channel: ChatChannelInput = route.channel === 'direct'
+        ? { kind: 'direct', peerAccountId: route.peerAccountId as AccountId } : { kind: route.channel };
       return {
         async send(body, canDeliver) {
           const receipt = await manager.chatSend(id, aid, channel, body, bound, snapshot => canDeliver(mapGameSnapshot(snapshot)));
@@ -324,17 +324,15 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'vote.advance': await manager.advanceVote(id, aid, request.payload.voteId); return { accepted: true };
         case 'chat.send': {
           const payload = request.payload;
-          const channel: ChatChannelInput = payload.channel === 'public'
-            ? { kind: 'public' }
-            : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
+          const channel: ChatChannelInput = payload.channel === 'direct'
+            ? { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId } : { kind: payload.channel };
           await manager.chatSend(id, aid, channel, payload.body);
           return { accepted: true };
         }
         case 'chat.history': {
           const payload = request.payload;
-          const channel: ChatChannelInput = payload.channel === 'public'
-            ? { kind: 'public' }
-            : { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId };
+          const channel: ChatChannelInput = payload.channel === 'direct'
+            ? { kind: 'direct', peerAccountId: payload.peerAccountId as AccountId } : { kind: payload.channel };
           return mapChatPage(
             await manager.getChatHistory(id, aid, channel, payload.afterOffset, CHAT_PAGE_SIZE),
             payload,

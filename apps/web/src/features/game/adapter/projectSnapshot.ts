@@ -130,6 +130,7 @@ export function projectSnapshot({
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
     manualProgression: game?.manualProgression,
+    evilChat: game?.evilChat,
     deliveryDelay: latest?.setup.deliveryDelay ?? { minSeconds: 0, maxSeconds: 0 },
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,

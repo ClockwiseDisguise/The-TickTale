@@ -7,6 +7,7 @@ export function mapJournalPage(page: GameJournalPage): JournalPageDto {
 
 export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
   return {
+    ...(entry.group ? { group: entry.group } : {}),
     seq: entry.seq,
     at: entry.at,
     sender: { accountId: entry.sender.accountId, displayName: entry.sender.displayName },
@@ -19,12 +20,12 @@ export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
 
 export function mapChatPage(
   page: ChatPage,
-  request: { readonly channel: 'public' } | { readonly channel: 'direct'; readonly peerAccountId: string },
+  request: { readonly channel: 'public' | 'evil' } | { readonly channel: 'direct'; readonly peerAccountId: string },
 ): ChatViewDto {
   const common = { entries: page.entries.map(mapChatEntry), head: page.head, hasMore: page.hasMore };
-  return chatViewSchema.parse(request.channel === 'public'
-    ? { channel: 'public', ...common }
-    : { channel: 'direct', peerAccountId: request.peerAccountId, ...common });
+  return chatViewSchema.parse(request.channel === 'direct'
+    ? { channel: 'direct', peerAccountId: request.peerAccountId, ...common }
+    : { channel: request.channel, ...common });
 }
 
 /**
@@ -41,6 +42,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
+    ...(snapshot.evilChat ? { evilChat: snapshot.evilChat } : {}),
     manualProgression: snapshot.manualProgression,
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
     ...(snapshot.grimoireCompleted ? { grimoireCompleted: true } : {}),

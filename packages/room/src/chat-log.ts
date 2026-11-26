@@ -17,9 +17,11 @@ export interface ChatParticipant {
 
 export type ChatChannel =
   | { readonly kind: 'public' }
+  | { readonly kind: 'evil' }
   | { readonly kind: 'direct'; readonly peer: ChatParticipant };
 
 export interface ChatEntry {
+  readonly group?: 'evil';
   readonly seq: number;
   readonly at: number;
   readonly sender: ChatParticipant;
@@ -60,11 +62,11 @@ function directKey(left: AccountId, right: AccountId): string {
 }
 
 function channelKey(viewerId: AccountId, channel: ChatChannel): string {
-  return channel.kind === 'public' ? PUBLIC_KEY : directKey(viewerId, channel.peer.accountId);
+  return channel.kind === 'direct' ? directKey(viewerId, channel.peer.accountId) : channel.kind;
 }
 
 export function chatEntryId(gameId: GameId, entry: ChatEntry): string {
-  const channel = entry.recipient ? [entry.sender.accountId, entry.recipient.accountId].sort() : PUBLIC_KEY;
+  const channel = entry.group ?? (entry.recipient ? [entry.sender.accountId, entry.recipient.accountId].sort() : PUBLIC_KEY);
   return `chat:${JSON.stringify([gameId, channel, entry.seq])}`;
 }
 
@@ -80,6 +82,7 @@ function validateBody(value: string): string {
 
 function copyEntry(entry: ChatEntry): ChatEntry {
   return {
+    ...(entry.group ? { group: entry.group } : {}),
     seq: entry.seq,
     at: entry.at,
     sender: { ...entry.sender },
@@ -127,6 +130,7 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
       if (total >= maxEntries) throw new RoomError('rate-limited', 'chat budget is exhausted');
       const entries = entriesOf(channelKey(sender.accountId, channel));
       const entry: ChatEntry = {
+        ...(channel.kind === 'evil' ? { group: 'evil' as const } : {}),
         seq: entries.length + 1,
         at,
         sender: { accountId: sender.accountId, displayName: sender.displayName },

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_PAGE_SIZE, type ChatEntryDto, type ChatViewDto } from '@ticktale/protocol';
-import { chatPeer, type RoomChat } from './transport';
+import { chatPeer, EVIL_CHAT_PEER, type RoomChat } from './transport';
 
 /** Only the visible conversation owns a history reader. Late pages from a closed reader are discarded. */
 export function useChatHistory(chat: RoomChat, self: string, peer: string | null, connected: boolean) {
@@ -24,7 +24,7 @@ export function useChatHistory(chat: RoomChat, self: string, peer: string | null
       setEntries(previous => previous.length === ordered.length && previous.every((entry, index) => entry === ordered[index]) ? previous : ordered);
     };
     function merge(page: ChatViewDto) {
-      if ((page.channel === 'direct' ? page.peerAccountId : null) !== peer)
+      if ((page.channel === 'direct' ? page.peerAccountId : page.channel === 'evil' ? EVIL_CHAT_PEER : null) !== peer)
         throw new Error('频道已变更，请重新加载聊天记录');
       for (const entry of page.entries) {
         const partner = chatPeer({ channel: page.channel, entry }, self);

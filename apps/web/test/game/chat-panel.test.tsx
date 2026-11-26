@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ChatEntryDto, ChatMessagePayloadDto } from '@ticktale/protocol';
+import type { ChatEntryDto, ChatMessagePayloadDto, ChatViewDto } from '@ticktale/protocol';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { snapshotStore } from '../fixtures/snapshots';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
@@ -15,7 +15,7 @@ const entry = (seq: number, body: string): ChatEntryDto => ({ seq, at: 1000, sen
 function fixture() {
   const listeners = new Set<(event: ChatMessagePayloadDto) => void>();
   const chat = {
-    history: vi.fn(async (peer: string | null, _offset: number) => ({
+    history: vi.fn(async (peer: string | null, _offset: number): Promise<ChatViewDto> => ({
       ...(peer ? { channel: 'direct' as const, peerAccountId: peer } : { channel: 'public' as const }),
       entries: [] as ChatEntryDto[], head: 0, hasMore: false,
     })),
@@ -27,6 +27,30 @@ function fixture() {
   };
   return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
 }
+
+it('reveals the authorized evil group and isolates its messages and draft from public chat', async () => {
+  const { chat, push } = fixture();
+  const props = { room, snapshot, chat, now: 1000 };
+  const view = render(<ChatPanel {...props} />);
+  expect(screen.queryByRole('button', { name: /邪恶方群组/ })).toBeNull();
+  const evilChat = { members: [{ accountId: 'p1', displayName: '玩家1' }, { accountId: 'p2', displayName: '玩家2' }] };
+  view.rerender(<ChatPanel {...props} snapshot={{ ...snapshot, evilChat }} />);
+  const groupEntry: ChatEntryDto = { ...entry(1, '群内计划'), group: 'evil' };
+  push({ channel: 'evil', entry: groupEntry });
+  expect(screen.queryByText('群内计划')).toBeNull();
+  chat.history.mockResolvedValueOnce({ channel: 'evil', entries: [groupEntry], head: 1, hasMore: false });
+  fireEvent.click(screen.getByRole('button', { name: /邪恶方群组/ }));
+  expect(await screen.findByText('群内计划')).toBeTruthy();
+  expect(screen.getByText('仅首日群成员与说书人可见')).toBeTruthy();
+  const input = screen.getByRole('textbox', { name: '发给邪恶方群组' });
+  fireEvent.change(input, { target: { value: '群内回复' } });
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: '发送' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: '发送' }));
+  await waitFor(() => expect(chat.send).toHaveBeenCalledWith('@evil', '群内回复'));
+  fireEvent.click(screen.getByRole('button', { name: /大群聊/ }));
+  expect(screen.queryByText('群内计划')).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+});
 
 it.each([false, true])('silently synchronizes after sending without inserting a loading row (existing messages: %s)', async existing => {
   const { chat, push } = fixture();

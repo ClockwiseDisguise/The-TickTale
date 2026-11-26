@@ -52,6 +52,7 @@ function snapshotLog(row: PlayerLogEntry): PlayerLogEntry {
   const record = snapshotRecord(row);
   if (row.kind === 'chat') {
     return { ...record, kind: 'chat', from: snapshotSpeaker(row.from),
+      ...(row.channel === undefined ? {} : { channel: member(row.channel, ['evil'] as const) }),
       ...(row.to === undefined ? {} : { to: snapshotSpeaker(row.to) }) };
   }
   return { ...record, kind: member(row.kind, ['public', 'death'] as const) };
@@ -105,7 +106,7 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
     case 'speech': {
       const trigger = member(task.trigger, ['opening', 'proactive', 'prosecute', 'defense', 'reply'] as const);
       if (task.channel === 'direct') return { ...instruction, kind: task.kind, channel: 'direct', trigger, to: snapshotSpeaker(task.to) };
-      return { ...instruction, kind: task.kind, channel: member(task.channel, ['public'] as const), trigger };
+      return { ...instruction, kind: task.kind, channel: member(task.channel, ['public', 'evil'] as const), trigger };
     }
     case 'choosePlayers': {
       const min = integer(task.min, 0);

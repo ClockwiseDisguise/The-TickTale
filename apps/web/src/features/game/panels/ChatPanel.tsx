@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal } from 'lucide-react';
+import { ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal, UsersRound } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
 import { ChatAvatar } from '../chat/ChatAvatar';
 import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { useBubbleThemes } from '../../account/useBubbleThemes';
 import { bubbleThemeChatStyle } from '../../../shared/bubbleThemeStyle';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { chatPeer, type RoomChat } from '../chat/transport';
+import { chatChannel, chatPeer, EVIL_CHAT_PEER, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
 import { useChatProfiles } from '../chat/useChatProfiles';
 import type { PanelProps } from './types';
@@ -36,11 +36,11 @@ function RoomConversations(props: LiveProps) {
   const frames = useAvatarFrames();
   const themes = useBubbleThemes();
   const member = members.find(candidate => candidate.id === peer);
-  const title = peer === null ? '大群聊' : member?.name ?? known.get(peer) ?? '已离开的成员';
+  const title = peer === null ? '大群聊' : peer === EVIL_CHAT_PEER ? '邪恶方群组' : member?.name ?? known.get(peer) ?? '已离开的成员';
   useEffect(() => chat.subscribe(event => {
     const partner = chatPeer(event, room.profile.id);
     if (partner === undefined) return;
-    if (partner) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
+    if (partner && partner.accountId !== EVIL_CHAT_PEER) setKnown(previous => new Map(previous).set(partner.accountId, partner.displayName));
     const channel = partner?.accountId ?? null;
     if (channel !== peer && event.entry.sender.accountId !== room.profile.id) setUnread(previous => new Set(previous).add(channel));
   }), [chat, room.profile.id, peer]);
@@ -56,6 +56,11 @@ function RoomConversations(props: LiveProps) {
       <button type="button" className={peer === null ? 'is-active' : ''} aria-pressed={peer === null} onClick={() => open(null)}>
         <MessagesSquare size={18} /><span>大群聊</span>{marker(null)}
       </button>
+      {snapshot.evilChat && <button type="button" className={peer === EVIL_CHAT_PEER ? 'is-active' : ''}
+        aria-pressed={peer === EVIL_CHAT_PEER} title={snapshot.evilChat.members.map(member => member.displayName).join('、')}
+        onClick={() => open(EVIL_CHAT_PEER)}>
+        <UsersRound size={18} /><span className="chat-contact"><span>邪恶方群组</span><small>首日成员 · {snapshot.evilChat.members.length} 人</small></span>{marker(EVIL_CHAT_PEER)}
+      </button>}
       {members.map(person => <button key={person.id} type="button" title={person.name}
         className={peer === person.id ? 'is-active' : ''} aria-pressed={peer === person.id} onClick={() => open(person.id, person.name)}>
         <ChatAvatar size={26} {...person} frame={person.avatarFrameId ? frames?.get(person.avatarFrameId) : undefined} />
@@ -68,7 +73,7 @@ function RoomConversations(props: LiveProps) {
         </button>)}
     </nav>
     <Conversation key={peer === null ? 'public' : 'direct:' + peer} {...props} peer={peer} title={title} frames={frames} themes={themes}
-      departed={peer !== null && !member} draft={drafts.get(peer) ?? ''}
+      departed={peer !== null && peer !== EVIL_CHAT_PEER && !member} draft={drafts.get(peer) ?? ''}
       edit={value => setDrafts(previous => new Map(previous).set(peer, value))}
       sent={original => setDrafts(previous => {
         if (previous.get(peer) !== original) return previous;
@@ -82,6 +87,7 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
   frames?: Map<string, AvatarFrameDto>; themes?: Map<string, BubbleThemeDto>;
 }) {
   const connected = snapshot.network.connection === 'connected';
+  const evil = peer === EVIL_CHAT_PEER;
   const members = snapshot.roomMembers;
   const history = useChatHistory(chat, room.profile.id, peer, connected);
   const archived = useChatProfiles([...new Set(history.entries
@@ -95,7 +101,7 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
   const anchor = useRef<{ height: number; top: number; seq: number } | null>(null);
   const body = draft.trim().normalize('NFC');
   const length = [...body].length;
-  const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...(peer === null ? { channel: 'public' } : { channel: 'direct', peerAccountId: peer }), body }).success;
+  const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...chatChannel(peer), body }).success;
   const feedback = sendError || (!connected ? '连接已断开，重连后可发送'
     : length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '');
 
@@ -122,10 +128,10 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
     } finally { sendingRef.current = false; setSending(false); }
   }
   return <section className="chat-content" aria-label={destination + '聊天记录'}>
-    <header className="chat-heading">
-      <h3>{peer === null ? <MessagesSquare size={17} /> : <LockKeyhole size={16} />}{title}</h3>
+    <header className={'chat-heading' + (evil ? ' chat-heading--group' : '')}>
+      <h3>{peer === null ? <MessagesSquare size={17} /> : evil ? <UsersRound size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <div className="chat-heading-meta">
-        <small>{peer === null ? '全体房间成员可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
+        <small>{peer === null ? '全体房间成员可见' : evil ? '仅首日群成员与说书人可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
         {snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
       </div>
     </header>
@@ -138,7 +144,7 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
       {history.initialLoading && <p role="status" className="chat-status">正在读取消息…</p>}
       {history.error && <div role="alert" className="chat-status">{history.error} <button className="text-button" type="button" disabled={!connected} onClick={history.refresh}>重新加载</button></div>}
       {!history.entries.length && !history.initialLoading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
-        title={peer === null ? '还没有人发言' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : '在下方向对方发送消息。'} />}
+        title={peer === null ? '还没有人发言' : evil ? '暂无群聊记录' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : evil ? '在下方与群成员交流。' : '在下方向对方发送消息。'} />}
       <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
         const mine = entry.sender.accountId === room.profile.id;
         const member = members.find(person => person.id === entry.sender.accountId);
@@ -161,7 +167,7 @@ function Conversation({ room, snapshot, chat, now, peer, title, departed, draft,
       })}</div>
     </div>
     <form className="chat-compose" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : '发送私聊消息…'}
+      <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : evil ? '向邪恶方群组发言…' : '发送私聊消息…'}
         value={draft} disabled={departed} onChange={event => {
           edit(event.target.value);
           setSendError('');

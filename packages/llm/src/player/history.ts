@@ -3,7 +3,7 @@ import type { PlayerActionRecord, PlayerChatSpeaker, PlayerInformation, PlayerLo
 type Entry<T> = T extends PlayerInformation ? Omit<T, 'id' | 'day' | 'phase'> : never;
 export type PlayerPromptSpeaker = number | { readonly kind: 'storyteller' | 'spectator'; readonly name: string };
 type PromptLogEntry = PlayerInformation & (
-  | { readonly kind: 'chat'; readonly from: PlayerPromptSpeaker; readonly to?: PlayerPromptSpeaker }
+  | { readonly kind: 'chat'; readonly channel?: 'evil'; readonly from: PlayerPromptSpeaker; readonly to?: PlayerPromptSpeaker }
   | { readonly kind: 'public' | 'death' }
 );
 

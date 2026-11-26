@@ -81,9 +81,10 @@ export interface StartGameResult {
   readonly gameId: GameId;
 }
 
-/** 宿主传入的聊天频道：direct 只表达"我与某人"的线程。 */
+/** 固定公聊、首日邪恶方群组，以及只表达"我与某人"的一对一线程。 */
 export type ChatChannelInput =
   | { readonly kind: 'public' }
+  | { readonly kind: 'evil' }
   | { readonly kind: 'direct'; readonly peerAccountId: AccountId };
 
 export interface ChatOperation {
@@ -101,7 +102,7 @@ export interface ChatReceipt {
   readonly playerId: string;
   readonly operationId: string;
   readonly accepted: true;
-  readonly channel: 'public' | 'direct';
+  readonly channel: 'public' | 'direct' | 'evil';
   readonly peerAccountId?: string;
   readonly entryId: string;
   readonly seq: number;
@@ -118,7 +119,7 @@ export interface RoomChatEvent {
   readonly roomId: RoomId;
   /** 未开局时为 undefined；聊天记录本身按房间保存，跨开局连续。 */
   readonly gameId?: GameId;
-  readonly channel: 'public' | 'direct';
+  readonly channel: 'public' | 'direct' | 'evil';
   readonly recipients: readonly AccountId[];
   readonly entry: ChatEntry;
 }
@@ -234,7 +235,7 @@ export interface RoomManager {
   getGameJournal(roomId: RoomId, actorId: AccountId, afterOffset: number, epoch: string, limit: number): Promise<GameJournalPage>;
   /** Internal actor-authorized facts for a particular seat and game. */
   getSeatHistory(roomId: RoomId, actorId: AccountId, gameId: GameId, seat: number, knownHead?: number): Promise<RoomSeatHistory>;
-  /** 向公聊或与某位成员的私聊追加一条消息；鉴权与成员校验同快照。 */
+  /** 向已授权的公聊、邪恶方群组或一对一私聊追加消息。 */
   chatSend(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, body: string, operation?: ChatOperation, canDeliver?: (snapshot: GameSessionSnapshot) => boolean): Promise<ChatReceipt | undefined>;
   readChatReceipt(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, operation: ChatOperation): Promise<ChatReceipt | undefined>;
   /** 按频道游标拉取聊天页；私聊只允许查看自己参与的线程。 */
@@ -480,6 +481,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     requirePeer: boolean,
   ): ChatChannel => {
     if (input.kind === 'public') return { kind: 'public' };
+    if (input.kind === 'evil') {
+      const group = sessions.get(room.id)?.evilChatMembers;
+      if (!group || (!isHumanStoryteller(room, member.accountId) && !group.some(candidate => candidate.accountId === member.accountId))) {
+        throw new RoomError('forbidden', 'evil group is not available to this member');
+      }
+      return { kind: 'evil' };
+    }
     if (input.peerAccountId === member.accountId) {
       throw new RoomError('invalid-request', 'cannot message yourself');
     }
@@ -1249,7 +1257,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         resolved,
         body,
       );
-      const publication = session?.recordChat(entry);
+      const recipients = resolved.kind === 'public'
+        ? room.members.map(candidate => candidate.accountId)
+        : resolved.kind === 'evil'
+          ? room.members.filter(candidate => isHumanStoryteller(room, candidate.accountId)
+            || session?.evilChatMembers?.some(member => member.accountId === candidate.accountId)).map(candidate => candidate.accountId)
+          : [member.accountId, resolved.peer.accountId];
+      const publication = session?.recordChat(entry, recipients);
       const receipt = operation && session && publication && Object.freeze({
         gameId: session.gameId, playerId: actorId, operationId: operation.operationId, accepted: true as const,
         channel: resolved.kind, ...(resolved.kind === 'direct' ? { peerAccountId: resolved.peer.accountId } : {}),
@@ -1260,9 +1274,6 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         committed.set(record.key, receipt);
         deliveredOperations.set(session, committed);
       }
-      const recipients = resolved.kind === 'public'
-        ? room.members.map(candidate => candidate.accountId)
-        : [member.accountId, resolved.peer.accountId];
       const seatRecipients = room.members.flatMap(candidate => candidate.seat !== null && recipients.includes(candidate.accountId)
         && !isHumanStoryteller(room, candidate.accountId) ? [{ accountId: candidate.accountId, seat: candidate.seat }] : []);
       try {

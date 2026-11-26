@@ -22,6 +22,12 @@
 /* 主题气泡的几何走 inline，图案在 shared/bubbleArt.css；这里只负责窄屏下调窄图案宽，给正文让位。 */
 .chat-bubble { --bs-fit: 1; }
 @media (max-width: 600px) { .chat-bubble { --bs-fit: .8; } }
+@media (max-width: 600px) {
+  .room-chat .chat-heading--group { flex-wrap: wrap; gap: 8px; }
+  .room-chat .chat-heading--group h3 { flex-basis: 100%; }
+  .room-chat .chat-heading--group .chat-heading-meta { width: 100%; margin-left: 0; justify-content: space-between; }
+  .room-chat .chat-heading--group .chat-heading-meta small { white-space: normal; }
+}
 .room-chat .chat-avatar--seat { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .room-chat .chat-compose { display: block; }
 .chat-compose__row { display: flex; align-items: stretch; gap: 8px; }
