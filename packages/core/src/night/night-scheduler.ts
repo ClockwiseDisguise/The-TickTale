@@ -210,7 +210,7 @@ export function createNightScheduler(
     });
   };
 
-  const awaken = (target: PlayerRef): void => {
+  const awaken: NightControl['awaken'] = (target, options) => {
     if (closed) return;
     const player = findPlayer(state, target.seat);
     if (!player || !player.alive) return;
@@ -218,7 +218,17 @@ export function createNightScheduler(
     const pending = queue.some(
       (entry) => entry.action.kind === 'role' && entry.action.owner.seat === player.seat,
     );
+    for (const plan of options?.plans ?? []) {
+      const order = plan.onRevival === 'immediate' ? cursor + 0.5 : plan.order;
+      if (order <= cursor || queue.some(entry => entry.action.owner.seat === player.seat && entry.action.role === player.role && entry.action.order === order)) continue;
+      enqueue({ kind: 'inserted', order, owner: { seat: player.seat, alive: true }, role: player.role, run: plan.action });
+    }
     if (pending) return;
+    const plugin = registry.get(player.role);
+    if (options?.revived && !firstNight && !plugin?.hooks.onNight && plugin?.hooks.onFirstNight) {
+      enqueue({ kind: 'role', order: cursor + 0.5, owner: { seat: player.seat, alive: true }, role: player.role, run: plugin.hooks.onFirstNight });
+      return;
+    }
     enqueueRoleFor(player);
   };
 

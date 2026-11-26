@@ -62,7 +62,10 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
   const submitted = useRef(retry);
   const [roleId, setRoleId] = useState('');
   const [target, setTarget] = useState('');
-  const availableRoles = ['Slayer', ...(moonchildAvailable(snapshot) ? ['Moonchild'] : [])]
+  const [statement, setStatement] = useState('');
+  const gossipAvailable = snapshot.script?.roles.includes('Gossip')
+    && snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive === true;
+  const availableRoles = ['Slayer', ...(moonchildAvailable(snapshot) ? ['Moonchild'] : []), ...(gossipAvailable ? ['Gossip'] : [])]
     .filter(role => !usedToday(snapshot, role));
   const consumed = availableRoles.length === 0;
   const stageBlocked = roleId === 'Moonchild'
@@ -115,6 +118,16 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={() => claimTargets(snapshot, roleId)} selected={targetName ? [target] : []} label="月之子选择目标" disabled={blocked} onChange={ids => setTarget(ids[0] ?? '')} />
         {targetName && <p role="status">将公开选择 {targetName.number}号 {targetName.name}，等待说书人审核；若他善良，他将在当晚死亡。</p>}
         <button className="button button--primary" disabled={submitBlocked || !targetName} onClick={() => { if (targetName) submit({ type: 'moonchild', id: target, intentId: crypto.randomUUID(), day: snapshot.round }); }}>确认公开选择</button>
+      </>}
+      {roleId === 'Gossip' && <>
+        <label className="game-field"><span>造谣者声明</span>
+          <textarea aria-label="造谣者声明" rows={3} maxLength={2000} value={statement} disabled={submitBlocked} onChange={event => setStatement(event.target.value)} />
+        </label>
+        <p className="game-muted">每天可公开发表一条声明。说书人会裁定真假；正确声明可能在当晚造成一名玩家死亡。</p>
+        <button className="button button--primary" disabled={submitBlocked || !statement.trim()} onClick={() => {
+          const text = statement.trim();
+          if (text) submit({ type: 'statement', text, intentId: crypto.randomUUID(), day: snapshot.round });
+        }}>确认公开造谣</button>
       </>}
     </>}
   </div>;

@@ -79,6 +79,7 @@ export async function runNight(
   state: GameState,
   deps: NightPipelineDeps,
 ): Promise<void> {
+  state.nightAwakened = [];
   const scheduler: NightScheduler =
     deps.scheduler ?? createNightScheduler(state, deps.registry);
   const nightNumber = state.dayNumber + 1;

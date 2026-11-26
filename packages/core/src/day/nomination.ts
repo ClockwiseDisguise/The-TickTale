@@ -1,6 +1,7 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState, NominationRecord } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { DayBus } from './day-bus.js';
@@ -167,7 +168,7 @@ export function assertCanNominate(state: GameState, request: NominationRequest):
   if (!nominee) {
     throw new NominationError(`no player occupies seat ${request.nominee}`);
   }
-  if (!nominator.alive) {
+  if (!isAliveForRules(nominator)) {
     throw new NominationError(`seat ${nominator.seat} is dead and cannot nominate`);
   }
   // 处决一旦发生，白天即结束（被处决者是否死亡不影响）；只是收尾仍由

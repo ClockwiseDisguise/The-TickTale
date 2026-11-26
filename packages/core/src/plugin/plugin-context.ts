@@ -1,6 +1,7 @@
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathTag } from '../death/death-intent.js';
 import type { Alignment, Team } from '../domain/alignment.js';
+import type { Phase } from '../domain/phase.js';
 import type { GameInformation, JournalEvent } from '../journal/index.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { Role, RoleId } from '../domain/role.js';
@@ -13,6 +14,7 @@ import type { DeepReadonly, PluginState } from './plugin-state.js';
 import type { AbilityInstanceId, EffectReader, PluginUpdateDraft } from '../status/status-effects.js';
 /** Trusted code reads the owner's true identity and status, never player perception. */
 export type SelfPlayerRef = PlayerRef & {
+    readonly actualAlive?: boolean;
     readonly role: RoleId;
     readonly team: Team;
     readonly alignment: Alignment;
@@ -92,6 +94,17 @@ export interface ActionContext {
     }): void;
 }
 export interface PluginContext<S extends PluginState = PluginState> {
+    /** 被动自身能力确实唤醒本席时显式记账；外部告知不能调用。 */
+    awakenSelf(): void;
+    readonly publiclyAlive: readonly number[];
+    changeAlignment(target: PlayerRef, alignment: Alignment): Promise<void>;
+    appearDead(): Promise<void>;
+    readonly history: {
+      readonly deaths: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team; readonly tags: readonly DeathTag[] }[];
+      readonly claims: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly claim: DeepReadonly<Extract<JournalEvent, { type: 'public.claim' }>['claim']> }[];
+    };
+    readonly clock: { readonly phase: Phase; readonly dayNumber: number; readonly nightNumber: number };
+    readonly nightAwakened: readonly number[];
     readonly self: SelfPlayerRef;
     /** Fresh immutable truthful snapshots, including dead players, in seat order. */
     readonly players: readonly PluginPlayer[];

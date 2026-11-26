@@ -1,20 +1,40 @@
 import { pukka } from './demons/pukka.js';
+import { zombuul } from './demons/zombuul.js';
+import { shabaloth } from './demons/shabaloth.js';
+import { po } from './demons/po.js';
 import { assertCharacterContracts, type CharacterPlugin, type CharacterRegistry, type RoleId, type Team, } from '@ticktale/core';
 import { imp } from './demons/imp.js';
+import { assassin } from './minions/assassin.js';
+import { devilsAdvocate } from './minions/devils-advocate.js';
+import { godfather } from './minions/godfather.js';
+import { mastermind } from './minions/mastermind.js';
 import { baron } from './minions/baron.js';
 import { poisoner } from './minions/poisoner.js';
 import { scarletWoman } from './minions/scarlet-woman.js';
 import { spy } from './minions/spy.js';
 import { butler } from './outsiders/butler.js';
 import { drunk } from './outsiders/drunk.js';
+import { goon } from './outsiders/goon.js';
+import { lunatic } from './outsiders/lunatic.js';
 import { moonchild } from './outsiders/moonchild.js';
 import { recluse } from './outsiders/recluse.js';
 import { saint } from './outsiders/saint.js';
 import { tinker } from './outsiders/tinker.js';
 import { chef } from './townsfolk/chef.js';
+import { chambermaid } from './townsfolk/chambermaid.js';
+import { sailor } from './townsfolk/sailor.js';
+import { innkeeper } from './townsfolk/innkeeper.js';
+import { courtier } from './townsfolk/courtier.js';
+import { exorcist } from './townsfolk/exorcist.js';
+import { gambler } from './townsfolk/gambler.js';
+import { gossip } from './townsfolk/gossip.js';
+import { minstrel } from './townsfolk/minstrel.js';
+import { pacifist } from './townsfolk/pacifist.js';
+import { professor } from './townsfolk/professor.js';
 import { clockmaker } from './townsfolk/clockmaker.js';
 import { empath } from './townsfolk/empath.js';
 import { fortuneTeller } from './townsfolk/fortune-teller.js';
+import { fool } from './townsfolk/fool.js';
 import { grandmother } from './townsfolk/grandmother.js';
 import { investigator } from './townsfolk/investigator.js';
 import { librarian } from './townsfolk/librarian.js';
@@ -24,6 +44,7 @@ import { oracle } from './townsfolk/oracle.js';
 import { ravenkeeper } from './townsfolk/ravenkeeper.js';
 import { slayer } from './townsfolk/slayer.js';
 import { soldier } from './townsfolk/soldier.js';
+import { teaLady } from './townsfolk/tea-lady.js';
 import { undertaker } from './townsfolk/undertaker.js';
 import { virgin } from './townsfolk/virgin.js';
 import { washerwoman } from './townsfolk/washerwoman.js';
@@ -56,9 +77,20 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   librarian,
   investigator,
   chef,
+  chambermaid,
+  sailor,
+  innkeeper,
+  courtier,
+  exorcist,
+  gambler,
+  gossip,
+  minstrel,
+  pacifist,
+  professor,
   clockmaker,
   empath,
   fortuneTeller,
+  fool,
   grandmother,
   undertaker,
   monk,
@@ -67,19 +99,29 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   virgin,
   slayer,
   soldier,
+  teaLady,
   mayor,
   drunk,
+  goon,
+  lunatic,
   butler,
   recluse,
   saint,
   tinker,
   moonchild,
   baron,
+  assassin,
+  devilsAdvocate,
+  godfather,
+  mastermind,
   poisoner,
   spy,
   scarletWoman,
   imp,
   pukka,
+  zombuul,
+  shabaloth,
+  po,
 ]);
 /**
 * 官方角色注册表。官方集合是封闭清单，构造时整表过契约校验：

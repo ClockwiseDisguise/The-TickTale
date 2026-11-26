@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { baron, moonchild, spy, recluse, slayer } from '@ticktale/characters';
+import { baron, gossip, moonchild, spy, recluse, slayer } from '@ticktale/characters';
 import { createDecisionGateway, type DecisionGateway } from '@ticktale/core';
 import type { RoomId, AccountId, RoleId } from '@ticktale/core';
 import { createInMemoryRoomRepository, createInMemoryJoinThrottle, createRoomManager, type RoomManager } from '@ticktale/room';
@@ -204,5 +204,37 @@ it('opens a real Spy grant only for its owner, records one display, and finishes
     const theirs = await manager.getSeatHistory(rid, 'p2' as AccountId, gameId, 2);
     expect(own.events.filter(e => e.kind === 'journal' && e.grimoire)).toHaveLength(1);
     expect(theirs.events.filter(e => e.kind === 'journal' && e.grimoire)).toEqual([]);
+  } finally { manager.dispose(); }
+});
+
+it('admits an AI Gossip option as a real public declaration and stops planning after its daily quota is used', async () => {
+  const registry = createTestRegistry(); registry.register(gossip);
+  const manager = managerFor(registry);
+  try {
+    const gameId = await startRoom(manager, ['gossip', ...roles.slice(1)]);
+    await manager.dispatch(rid, host, { type: 'enterNight' }).completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    const read = async () => ({ room: { status: 'playing' }, setup: {}, game: mapGameSnapshot(await manager.getGameSnapshot(rid, actor)) }) as SnapshotDto;
+    const plan = planPlayerActions(await read(), false, 1000).find(plan => plan.ability === 'gossip');
+    expect(plan).toBeDefined();
+    const command = actionCommand(plan!, { kind: 'ability', optionId: 'seat-2-evil' }, 'ai-gossip');
+    const bound = createSeatActionBindings(manager).bind(actor, rid, gameId, 1);
+    const declaration = bound.execute('ai-gossip', command, () => true);
+    await declaration.accepted;
+    await expect.poll(async () => (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeTruthy();
+    const review = (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview!;
+    expect(review.claim).toEqual({ type: 'custom', tag: 'gossip', text: '2号是邪恶阵营。' });
+    await manager.dispatch(rid, host, { type: 'reviewDeclaration', id: review.id, actor: 1, day: review.day, allow: true }).completed;
+    const ruling = async () => (await manager.pendingDecisions(rid, host)).find(decision => decision.kind === 'storyteller');
+    await expect.poll(ruling).toBeDefined();
+    await manager.answerDecision(rid, host, (await ruling())!.id, true);
+    await declaration.completed;
+    const after = await read();
+    expect(after.game?.self?.usedDeclarationsToday).toContain('gossip');
+    expect(planPlayerActions(after, false, 1000).some(plan => plan.ability === 'gossip')).toBe(false);
+    const history = await manager.getSeatHistory(rid, actor, gameId, 1);
+    expect(history.events.some(event => event.kind === 'journal' && event.entry.event.type === 'public.claim'
+      && event.entry.event.claim.type === 'custom' && event.entry.event.claim.tag === 'gossip')).toBe(true);
+    expect(bound.execute('ai-gossip', command, () => true)).toBe(declaration);
   } finally { manager.dispose(); }
 });

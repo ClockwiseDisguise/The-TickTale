@@ -26,6 +26,9 @@ const identity = z.strictObject({
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({type:z.literal('identity'),role,alignment}),
+    z.strictObject({ type: z.literal('wokeCount'), count: z.number().int().min(0).max(2) }),
+    z.strictObject({ type: z.literal('outsiderRoles'), roles: boundedArray(role) }),
+    z.strictObject({ type: z.literal('lunaticChoice'), player: ref, targets: boundedArray(ref) }),
     z.strictObject({
         type: z.literal('evilNeighborPairs'), count: z.number().int().nonnegative()
     }),
@@ -201,6 +204,8 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     }),
     z.strictObject({
         type: z.literal('identity.changed'), seat, before: role, after: role
+    }), z.strictObject({
+        type: z.literal('alignment.changed'), seat, before: alignment, after: alignment
     }),
     z.strictObject({
         type: z.literal('ruling.made'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(), selectedRole: role.optional(), answer: z.union([
@@ -237,7 +242,7 @@ const categories: Record<JournalEvent['type'], JournalCategory> = {
     'game.started': 'process', 'game.ended': 'process', 'phase.changed': 'process',
     'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
     'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',
-    'life.changed': 'state', 'life.announced': 'state', 'effect.changed': 'state', 'status.changed': 'state', 'identity.changed': 'state', 'privateState.changed': 'state',
+    'life.changed': 'state', 'life.announced': 'state', 'effect.changed': 'state', 'status.changed': 'state', 'identity.changed': 'state', 'alignment.changed': 'state', 'privateState.changed': 'state',
     'ruling.made': 'ruling', 'registration.resolved': 'ruling', 'setup.applied': 'ruling', 'rule.applied': 'ruling',
 };
 export const JOURNAL_CATEGORIES = journalCategorySchema.options;

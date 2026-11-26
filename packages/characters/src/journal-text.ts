@@ -8,6 +8,8 @@ const abilityNames: Record<string, string> = {
   voteSettlement: '投票结算', winCondition: '胜负判定', poison: '投毒', recognition: '邪恶互认', kill: '夜间击杀',
   succession: '恶魔传位', settlePoison: '结算旧中毒', redirect: '转移死亡', shot: '猎手射击', nomination: '提名触发',
   grimoire: '查看魔典', takeover: '接任恶魔', decision: '说书决策', passive: '被动能力',
+  survival: '首次免死', assassinate: '刺杀',
+  drink: '选择醉酒', intoxicate: '施加醉酒', gamble: '猜测角色', exorcism: '驱魔', resurrection: '复活', resurrect: '复活', regurgitate: '反刍', charge: '蓄力', gossip: '公开造谣', outsiders: '获知外来者', appearance: '表现死亡',
 };
 const ruleNames: Record<string, string> = {
   redHerring: '设置占卜干扰项', outsiderDelta: '调整外来者数量', disguise: '设置认知角色',
@@ -16,12 +18,14 @@ const ruleNames: Record<string, string> = {
   confirm: '确认', choosePlayer: '选择玩家', chooseRole: '选择角色', chooseAlignment: '选择阵营', registerPlayer: '身份登记裁定', number: '数量裁定',
   pairInformation: '组合信息裁定', information: '信息裁定', recognition: '互认确认', bluffs: '恶魔伪装',
   freeform: '文字裁定', registration: '身份判定',
+  appearedDead: '表现为死亡',
 };
 const outcomes = { effective: '生效', ineffective: '未生效', noChange: '无变化', passed: '放弃', scheduled: '已安排后续结算' };
 const reasonNames: Record<string, string> = {
   impaired: '醉酒或中毒', simulated: '模拟能力', 'source-impaired': '来源玩家醉酒或中毒',
   notDemon: '目标未被视为恶魔', notTownsfolk: '提名者未被视为镇民',
   'all-demons-dead': '所有恶魔死亡', 'two-players-left': '只剩两名存活玩家',
+  'mastermind-execution': '主谋额外白天发生处决', 'mastermind-no-execution': '主谋额外白天无人被处决', notDead: '目标已非死亡状态',
 };
 const teamNames = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
@@ -97,6 +101,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'status.changed': return `${name(event.seat)}：${statusText(event.before)} → ${statusText(event.after)}。`;
     case 'privateState.changed': return `${name(event.ownerSeat)}的${journalRoleName(event.role)}${event.key === 'protection' ? '保护' : '主人'}状态${event.state === 'active' ? '生效' : '结束'}；目标：${name(event.targetSeat)}。`;
     case 'identity.changed': return `${name(event.seat)}的角色从${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
+    case 'alignment.changed': return `${name(event.seat)}的阵营从${faction(event.before)}变为${faction(event.after)}。`;
     case 'ruling.made': {
       const answer = event.rule === 'chooseRole' && typeof event.answer === 'string' ? journalRoleName(event.answer)
         : event.rule === 'chooseAlignment' && (event.answer === 'good' || event.answer === 'evil') ? faction(event.answer) : answerText(event.answer, name);

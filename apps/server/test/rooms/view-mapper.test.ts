@@ -154,14 +154,14 @@ it('maps declaration review and blocked results privately while keeping the auth
       expect(projected.pendingDeclarationReview).toEqual({ id: review.id, actor: 1, day: 1, claim });
       expect(projected.pendingDeclaration).toBeUndefined();
     }
-    expect(mapGameSnapshot(game.snapshot(author))!.self!.usedDeclarationsToday).toEqual(['statement']);
+    expect(mapGameSnapshot(game.snapshot(author))!.self!.usedDeclarationsToday).toEqual(['gossip']);
     for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }] as const) {
       expect(mapGameSnapshot(game.snapshot(viewer))!.pendingDeclarationReview).toBeUndefined();
     }
     await reviewDeclarationForTest(game, false);
     expect(await work).toMatchObject({ type: 'publicClaim', accepted: true, allowed: false });
     expect(mapGameSnapshot(game.snapshot(author))!.declarationReviewResult).toEqual({ id: review.id, actor: 1, day: 1, allowed: false });
-    expect(mapGameSnapshot(game.snapshot(author))!.self!.usedDeclarationsToday).toEqual(['statement']);
+    expect(mapGameSnapshot(game.snapshot(author))!.self!.usedDeclarationsToday).toEqual(['gossip']);
     for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }] as const) {
       expect(mapGameSnapshot(game.snapshot(viewer))!.declarationReviewResult).toBeUndefined();
     }

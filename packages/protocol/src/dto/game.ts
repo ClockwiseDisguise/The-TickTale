@@ -18,7 +18,7 @@ const informationBase = {
 export const informationFormSchema = z.discriminatedUnion('shape', [
   z.strictObject({ ...informationBase, shape: z.literal('number'), field: z.literal('count'), min: z.number().int().nonnegative(), max: z.number().int().nonnegative() }),
   z.strictObject({ ...informationBase, shape: z.literal('boolean'), field: z.literal('yes') }),
-  z.strictObject({ ...informationBase, shape: z.literal('role'), field: z.literal('role'), roles: z.array(identifierSchema).max(40) }),
+  z.strictObject({ ...informationBase, shape: z.literal('role'), field: z.literal('role'), roles: z.array(identifierSchema).max(100) }),
   z.strictObject({ ...informationBase, shape: z.literal('none') }),
 ]);
 export const grimoirePlayerSchema = z.strictObject({
@@ -26,7 +26,7 @@ export const grimoirePlayerSchema = z.strictObject({
   drunk: z.boolean(), poisoned: z.boolean(), perceivedRole: identifierSchema.nullable(), deadVoteAvailable: z.boolean(),
 });
 export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(),
-  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(40), perceivedRoles: z.array(identifierSchema).max(40) })
+  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(100), perceivedRoles: z.array(identifierSchema).max(100) })
   .refine(form => form.players.every(player => player.role === 'drunk'
     ? player.perceivedRole !== null && form.perceivedRoles.includes(player.perceivedRole)
     : player.perceivedRole === null), 'invalid grimoire perception');
@@ -44,7 +44,7 @@ export const decisionSchema = z.strictObject({
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
-  roles: z.array(identifierSchema).max(40), pairs: z.array(pairChoiceSchema).max(400),
+  roles: z.array(identifierSchema).max(100), pairs: z.array(pairChoiceSchema).max(400),
   information: informationFormSchema.optional(),
   grimoire: grimoireFormSchema.optional(),
   registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
@@ -86,7 +86,7 @@ export const votingSchema = z.strictObject({
 export const roleActionSchema = z.strictObject({
   id: z.string().max(200), night: z.number().int().positive(), actorSeat: seatSchema, roleId: identifierSchema,
   state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
-  targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(40), results: z.array(z.json()).optional(),
+  targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(100), results: z.array(z.json()).optional(),
 });
 const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['slayer', 'moonchild']), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
@@ -143,7 +143,7 @@ export const gameSchema = z.strictObject({
   }
 });
 export const snapshotSchema = z.strictObject({
-  room: roomViewSchema, setup: setupSchema, configuration: configurationSchema.optional(), roles: z.array(roleSchema).max(40), game: gameSchema.nullable(), serverTime: timestampSchema,
+  room: roomViewSchema, setup: setupSchema, configuration: configurationSchema.optional(), roles: z.array(roleSchema).max(100), game: gameSchema.nullable(), serverTime: timestampSchema,
 });
 export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('enterDay') }),

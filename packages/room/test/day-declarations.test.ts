@@ -23,6 +23,29 @@ async function review(game: ReturnType<typeof createGameSession>, allow = true) 
   return game.dispatch({ type: 'reviewDeclaration', id: pending.id, actor: pending.actor, day: pending.day, allow }, host);
 }
 
+it.each(['statement', 'custom'] as const)('造谣者的 %s 声明与另一种正式入口共用每日额度', async type => {
+  const { game } = await day();
+  try {
+    const firstClaim = type === 'statement' ? { type, text: '测试声明' } : { type, tag: 'gossip', text: '测试声明' };
+    const first = game.dispatch({ type: 'publicClaim', intentId: 'gossip-first', claim: firstClaim }, actor);
+    await review(game, false);
+    await first;
+    expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['gossip']);
+    const otherClaim = type === 'statement' ? { type: 'custom' as const, tag: 'gossip', text: '另一条声明' } : { type: 'statement' as const, text: '另一条声明' };
+    await expect(game.dispatch({ type: 'publicClaim', intentId: 'gossip-second', claim: otherClaim }, actor)).rejects.toThrow('每个角色类型');
+  } finally { game.close(); }
+});
+
+it('公开表现死亡者不能通过普通声明受理区分真实生死', async () => {
+  const { game } = await day();
+  try {
+    game.state.players[0]!.registeredDead = true;
+    game.state.players[0]!.votes = 1;
+    await expect(game.dispatch({ type: 'publicClaim', intentId: 'dead-gossip', claim: { type: 'custom', tag: 'gossip', text: '测试声明' } }, actor)).rejects.toThrow('死亡玩家');
+    expect(game.snapshot(host).pendingDeclarationReview).toBeUndefined();
+  } finally { game.close(); }
+});
+
 it('keeps a declaration private until the authenticated storyteller allows it', async () => {
   const { game } = await day();
   const work = game.dispatch(claim, actor);
@@ -92,7 +115,7 @@ it('holds declaration admission until a rejected review has finished its cleanup
     expect(game.snapshot(nextActor).usedDeclarationsToday).toEqual([]);
     const retry = game.dispatch(nextCommand, nextActor);
     await review(game, false); await retry;
-    expect(game.snapshot(nextActor)).toMatchObject({ usedDeclarationsToday: ['statement'], declarationReviewResult: { id: 'next-review', actor: 2, allowed: false } });
+    expect(game.snapshot(nextActor)).toMatchObject({ usedDeclarationsToday: ['gossip'], declarationReviewResult: { id: 'next-review', actor: 2, allowed: false } });
   } finally { game.close(); }
 });
 
@@ -122,7 +145,7 @@ it('blocks publication and ability use while consuming the daily chance even whe
   const statement = game.dispatch({ type: 'publicClaim', intentId: 'second', claim: { type: 'statement', text: '第二次声明' } }, actor);
   expect(game.snapshot(host).pendingDeclarationReview?.claim).toMatchObject({ type: 'statement' });
   await review(game, false); await statement;
-  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['slayer', 'statement']);
+  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['slayer', 'gossip']);
   game.close();
 });
 
@@ -169,7 +192,7 @@ it('lets distinct declaration roles use the default intent id on the same day', 
   const custom = game.dispatch({ type: 'publicClaim', claim: { type: 'custom', tag: 'goblin', text: '自定义声明' } }, actor);
   expect(game.snapshot(host).pendingDeclarationReview?.claim).toMatchObject({ type: 'custom', tag: 'goblin' });
   await review(game, false); await custom;
-  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['statement', 'roleGuess', 'custom']);
+  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['gossip', 'roleGuess', 'custom']);
   game.close();
 });
 
@@ -235,7 +258,7 @@ it('restores one chance on the next day without replaying yesterday\'s rejected 
   expect(game.snapshot(actor).usedDeclarationsToday).toEqual([]);
   const next = game.dispatch({ type: 'publicClaim', intentId: 'next-day', claim: { type: 'statement', text: '新的一天' } }, actor);
   await review(game); await next;
-  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['statement']);
+  expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['gossip']);
   game.close();
 });
 

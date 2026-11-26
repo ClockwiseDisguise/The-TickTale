@@ -32,6 +32,9 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   switch (message.type) {
     case 'identity': return `你的角色是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
+    case 'wokeCount': return `所选玩家中有${message.count}人当晚因自身能力醒来`;
+    case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '没有外来者在场';
+    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.targets.length ? `，本次选择${names(message.targets.map(player => player.seat))}` : ''}`;
     case 'evilNeighborPairs': return message.count ? `场上有${message.count}对相邻的邪恶玩家` : '场上没有相邻的邪恶玩家';
     case 'evilNeighborCount': return message.count ? `左右两侧的存活邻居中有${message.count}名邪恶玩家` : '左右两侧的存活邻居中没有邪恶玩家';
     case 'demonMinionDistance': return `恶魔与最近爪牙的距离是${message.count}`;
@@ -166,6 +169,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       ? `${subject(event.ownerSeat, 'monk', reader)}对${target}的保护${event.state === 'active' ? '已生效' : '已结束'}。`
       : `${target}${event.state === 'active' ? '成为' : '不再是'}${subject(event.ownerSeat, 'butler', reader)}的主人。`;
     case 'identity.changed': return `${name(event.seat)}由${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
+    case 'alignment.changed': return `${name(event.seat)}由${factionName(event.before)}转为${factionName(event.after)}。`;
     case 'registration.resolved': {
       const after = event.after;
       const value = event.reading === 'alignment' && 'alignment' in after ? factionName(after.alignment) : 'role' in after ? journalRoleName(after.role) : [after.drunk ? '醉酒' : '清醒', after.poisoned ? '中毒' : '未中毒'].join('、');

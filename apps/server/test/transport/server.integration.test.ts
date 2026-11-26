@@ -171,7 +171,8 @@ describe('minimal real HTTP + WebSocket game', () => {
       const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
       await once(socket, 'open');
       const peer = new BrowserPeer(socket); peers.push(peer);
-      expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+      const joined = await peer.request('session.get', { roomId });
+      expect(joined.ok, JSON.stringify(joined)).toBe(true);
       if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
       if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
     }
@@ -538,14 +539,14 @@ describe('minimal real HTTP + WebSocket game', () => {
     const blocked = await players[1]!.snapshot(snapshot => snapshot.game?.declarationReviewResult?.id === blockedId, 'blocked declaration result');
     expect(blocked.game!.declarationReviewResult).toEqual({ id: blockedId, actor: 2, day: 2, allowed: false });
     expect(blocked.game!.pendingDeclarationReview).toBeUndefined();
-    expect(blocked.game!.self!.usedDeclarationsToday).toEqual(['statement']);
+    expect(blocked.game!.self!.usedDeclarationsToday).toEqual(['gossip']);
     expect((await players[2]!.request('session.get', { roomId: room.id })).ok).toBe(true);
     expect(players[2]!.latest!.game!.pendingDeclarationReview).toBeUndefined();
     expect(players[2]!.latest!.game!.declarationReviewResult).toBeUndefined();
     expect(await players[2]!.logs(room.id)).toEqual(beforeBlocked);
     expect((await players[1]!.request('game.command', { roomId: room.id, command: { type: 'publicClaim', intentId: 'wire-after-block', claim: { type: 'statement', text: '同一角色类型的第二次声明' } } })).ok).toBe(false);
     players[1]!.close(); players[1] = await connect(2);
-    expect(players[1]!.latest!.game!.self!.usedDeclarationsToday).toEqual(['statement']);
+    expect(players[1]!.latest!.game!.self!.usedDeclarationsToday).toEqual(['gossip']);
     expect(players[1]!.latest!.game!.declarationReviewResult).toEqual(blocked.game!.declarationReviewResult);
     expect((await players[1]!.request('game.command', { roomId: room.id, command: blockedStatement })).ok).toBe(true);
     expect((await players[1]!.request('game.command', { roomId: room.id, command: { type: 'publicClaim', intentId: 'wire-after-reconnect', claim: { type: 'statement', text: '重新连接后再试' } } })).ok).toBe(false);
@@ -607,7 +608,8 @@ it('keeps an ended game finished when stats persistence fails', async () => {
     const socket = new WebSocket(wsUrl, { headers: { Cookie: cookie, Origin: origin } });
     await once(socket, 'open');
     const peer = new BrowserPeer(socket); peers.push(peer);
-    expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    const joined = await peer.request('session.get', { roomId });
+    expect(joined.ok, JSON.stringify(joined)).toBe(true);
     if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
     if (peers.length > 1) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }
@@ -677,7 +679,8 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
     roomId = (await response.json() as { id: string }).id;
     const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
     await once(socket, 'open'); const peer = new BrowserPeer(socket); peers.push(peer);
-    expect((await peer.request('session.get', { roomId })).ok).toBe(true);
+    const joined = await peer.request('session.get', { roomId });
+    expect(joined.ok, JSON.stringify(joined)).toBe(true);
     if (peers.length === 1) expect((await peer.request('room.chooseStoryteller', { roomId, kind: 'human' })).ok).toBe(true);
     if (peers.length > 1 && peers.length <= 6) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }

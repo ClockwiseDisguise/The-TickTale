@@ -75,7 +75,7 @@ export interface ActionPlan {
   task: PlayerActionTask;
   decisionId?: string;
   voteId?: string;
-  ability?: 'moonchild' | 'slayer';
+  ability?: 'moonchild' | 'slayer' | 'gossip';
   deadlineAt?: number;
 }
 
@@ -119,6 +119,16 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
     if (options.length) plans.push({ key: role + '-' + game.dayNumber, ability: role, deadlineAt: game.phaseDeadline,
       task: { kind: 'ability', options, allowSkip: true } });
   }
+  if (role === 'gossip' && own.alive && ['chat', 'nominations'].includes(game.dayStage ?? '')
+    && !self.usedDeclarationsToday?.includes('gossip')) {
+    // 两种阵营命题都只由公开座位生成；选择哪条交给模型根据公开线索判断。
+    const options = game.players.filter(player => player.seat !== self.seat).flatMap(player => [
+      { id: `seat-${player.seat}-evil`, description: `${player.seat}号是邪恶阵营。` },
+      { id: `seat-${player.seat}-good`, description: `${player.seat}号是善良阵营。` },
+    ]);
+    if (options.length) plans.push({ key: 'gossip-' + game.dayNumber, ability: 'gossip', deadlineAt: game.phaseDeadline,
+      task: { kind: 'ability', options, allowSkip: true } });
+  }
   if (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday && own.alive && !game.nominations.some(n => n.nominator === self.seat)) {
     const candidates = game.players.filter(p => !game.nominations.some(n => n.nominee === p.seat)).map(p => p.seat);
     if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber + '-' + game.nominations.length, deadlineAt: game.phaseDeadline,
@@ -134,7 +144,12 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
     case 'chooseAlignment': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.alignment };
     case 'nominate': return { type: 'nominate', nominee: answer.targetSeat };
     case 'vote': return { type: 'vote.set', voteId: plan.voteId!, raised: answer.raised, useDeadVote: answer.useDeadVote };
-    case 'ability': return { type: 'publicClaim', claim: { type: plan.ability!, target: Number(answer.optionId), intentId: operationId } };
+    case 'ability': {
+      const option = plan.task.kind === 'ability' ? plan.task.options.find(option => option.id === answer.optionId) : undefined;
+      if (!option || !plan.ability) throw new Error('Invalid ability option');
+      if (plan.ability === 'gossip') return { type: 'publicClaim', claim: { type: 'custom', tag: 'gossip', text: option.description }, intentId: operationId };
+      return { type: 'publicClaim', claim: { type: plan.ability, target: Number(option.id), intentId: operationId } };
+    }
     default: throw new Error('No player operation for this answer');
   }
 }

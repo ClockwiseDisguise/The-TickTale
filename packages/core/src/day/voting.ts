@@ -2,7 +2,7 @@ import type { DayBus } from './day-bus.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
-import { UNLIMITED_VOTES } from '../domain/player.js';
+import { UNLIMITED_VOTES, isAliveForRules } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -112,11 +112,11 @@ export async function runVoting(
     throw new VotingError(`no player occupies seat ${request.nominator}`);
   }
 
-  const livingCount = state.players.filter((player) => player.alive).length;
+  const livingCount = state.players.filter(isAliveForRules).length;
   const threshold = Math.ceil(livingCount / 2);
 
   const ordered = clockwiseFromNext(state.players, nominee.seat);
-  const voters = ordered.filter((player) => player.alive || player.votes > 0);
+  const voters = ordered.filter((player) => isAliveForRules(player) || player.votes > 0);
 
   const nominationSeq = state.dayState.nominations.length + 1;
   const opened: Array<{ readonly seat: number; readonly id: DecisionId; readonly settled: Promise<VoteAnswer>; readonly sealed: { voter?: PlayerRef; debit: boolean } }> =

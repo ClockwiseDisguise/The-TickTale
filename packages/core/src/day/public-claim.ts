@@ -1,4 +1,5 @@
 import { findPlayer } from '../domain/game-state.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayBus } from './day-bus.js';
@@ -42,7 +43,7 @@ export async function submitPublicClaim(
   if (!player) {
     throw new PublicClaimError(`no player occupies seat ${request.player}`);
   }
-  if (!player.alive && request.claim.type !== 'slayer' && request.claim.type !== 'moonchild') {
+  if (!isAliveForRules(player) && request.claim.type !== 'slayer' && request.claim.type !== 'moonchild') {
     throw new PublicClaimError(`seat ${player.seat} is dead and cannot make a public claim`);
   }
 

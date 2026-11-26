@@ -32,6 +32,7 @@ const cases: Array<[JournalEvent, string]> = [
   [{ type: 'status.changed', seat: 2, before: { drunk: false, poisoned: false, alive: true }, after: { drunk: true, poisoned: true, alive: false } }, '清醒、未中毒、存活 → 醉酒、中毒、死亡'],
   [{ type: 'privateState.changed', ownerSeat: 1, role: 'butler', key: 'master', targetSeat: 2, state: 'ended' }, '主人状态结束'],
   [{ type: 'identity.changed', seat: 1, before: 'scarlet-woman', after: 'imp' }, '从红唇女郎变为小恶魔'],
+  [{ type: 'alignment.changed', seat: 1, before: 'good', after: 'evil' }, '阵营从善良变为邪恶'],
   [{ type: 'ruling.made', role: 'spy', abilityKey: 'grimoire', rule: 'information', answer: false }, '答案：否'],
   [{ type: 'registration.resolved', seat: 2, askerSeat: 1, reading: 'role', before: { role: 'spy', team: 'minion', alignment: 'evil' }, after: { role: 'chef', team: 'townsfolk', alignment: 'good' } }, '间谍、爪牙、邪恶 → 厨师、镇民、善良'],
   [{ type: 'setup.applied', role: 'baron', abilityKey: 'setup', rule: 'outsiderDelta', countDelta: 2 }, '数量调整：+2'],
@@ -117,6 +118,9 @@ it.each([
 });
 const messages: Array<[GameInformation, string]> = [
   [{ type: 'identity', role: 'imp', alignment: 'evil' }, '小恶魔，阵营为邪恶'],
+  [{ type: 'wokeCount', count: 2 }, '2 人在当晚因自身能力被唤醒'],
+  [{ type: 'outsiderRoles', roles: ['tinker', 'goon'] }, '修补匠、莽夫'],
+  [{ type: 'lunaticChoice', player: { seat: 2 }, targets: [{ seat: 3 }, { seat: 4 }] }, '2号是疯子，本次选择：3号、4号'],
   [{ type: 'evilNeighborPairs', count: 0 }, '0 对'], [{ type: 'evilNeighborCount', count: 0 }, '0 名'],
   [{ type: 'demonMinionDistance', count: 0 }, '距离为 0'], [{ type: 'deadEvilCount', count: 0 }, '0 名邪恶玩家'],
   [{ type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 3 }], role: 'monk' }, '僧侣'],

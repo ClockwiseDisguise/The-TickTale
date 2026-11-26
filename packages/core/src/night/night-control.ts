@@ -1,5 +1,5 @@
 import type { PlayerRef } from '../domain/player-ref.js';
-import type { NightAction } from '../plugin/hooks.js';
+import type { NightAction, NightSchedulePlan } from '../plugin/hooks.js';
 
 export interface NightInsertOptions {
   /** 插进来的动作排在今晚哪个时段跑。 */
@@ -40,5 +40,5 @@ export interface NightControl {
    * 目标其实还死着、角色今晚没有动作，或者表里已经有一条该座位的
    * 待跑角色动作，都当没调用。
    */
-  awaken(target: PlayerRef): void;
+  awaken(target: PlayerRef, options?: { readonly revived?: boolean; readonly plans?: readonly NightSchedulePlan[] }): void;
 }

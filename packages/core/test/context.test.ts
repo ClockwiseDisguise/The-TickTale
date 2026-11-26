@@ -112,8 +112,8 @@ describe('context factory identity', () => {
       status: { alive: true, drunk: false, poisoned: false },
     });
     expect(context.players).toEqual([
-      context.self,
-      { seat: 2, alive: true, role: 'imp', team: 'demon', alignment: 'evil', status: { alive: true, drunk: false, poisoned: false } },
+      { ...context.self, actualAlive: true },
+      { seat: 2, alive: true, actualAlive: true, role: 'imp', team: 'demon', alignment: 'evil', status: { alive: true, drunk: false, poisoned: false } },
     ]);
   });
 
@@ -319,7 +319,7 @@ describe('context factory kill / revive', () => {
     await context.revive(ref(2, false));
 
     expect(state.players[1]!.alive).toBe(true);
-    expect(control.awaken).toHaveBeenCalledWith(ref(2));
+    expect(control.awaken).toHaveBeenCalledWith(ref(2), { revived: true });
     expect(state.journal.entries.some((entry) => entry.event.type === 'life.changed')).toBe(true);
   });
 });

@@ -9,6 +9,9 @@ const defaultName = (seat: number) => `${seat}号`;
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
     case 'identity': return `你的角色是${roleName(message.role)}，阵营为${faction(message.alignment)}。`;
+    case 'wokeCount': return `你选择的玩家中有 ${message.count} 人在当晚因自身能力被唤醒。`;
+    case 'outsiderRoles': return `在场外来者角色：${message.roles.map(roleName).join('、') || '无'}。`;
+    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.targets.length ? `，本次选择：${message.targets.map(player => name(player.seat)).join('、')}` : ''}。`;
     case 'evilNeighborPairs': return `相邻邪恶玩家有 ${message.count} 对。`;
     case 'evilNeighborCount': return `相邻存活玩家中有 ${message.count} 名邪恶玩家。`;
     case 'demonMinionDistance': return `恶魔与最近的爪牙距离为 ${message.count}。`;

@@ -11,6 +11,8 @@ import type { StatusState } from './status.js';
  */
 export const UNLIMITED_VOTES = 99999;
 
+export function isAliveForRules(player: Player): boolean { return player.alive && !player.registeredDead; }
+
 /**
  * 一个座位的完整记录，里面写的是真的，只有服务端能看到。
  *
@@ -25,6 +27,8 @@ export const UNLIMITED_VOTES = 99999;
  * 而它的每个字段在结构上刚好都能塞进那个接口。
  */
 export interface Player {
+  /** 规则与公开生死可表现死亡，但能力及胜负仍保留真实存活。 */
+  registeredDead?: boolean;
   /** 座位号，从 1 开始。这就是玩家在局内的身份。 */
   readonly seat: number;
 

@@ -1,4 +1,5 @@
 import type { Player } from './player.js';
+import { isAliveForRules } from './player.js';
 import type { RoleId } from './role.js';
 import type { StatusEffect } from '../status/status-effects.js';
 export type Malady = 'drunk' | 'poisoned';
@@ -13,5 +14,5 @@ export function hasMalady(player: Player, malady: Malady): boolean {
 }
 export function hasAnyMalady(player: Player): boolean { return hasMalady(player, 'drunk') || hasMalady(player, 'poisoned'); }
 export function statusOf(player: Player): PlayerStatus {
-  return { alive: player.alive, drunk: hasMalady(player, 'drunk'), poisoned: hasMalady(player, 'poisoned') };
+  return { alive: isAliveForRules(player), drunk: hasMalady(player, 'drunk'), poisoned: hasMalady(player, 'poisoned') };
 }

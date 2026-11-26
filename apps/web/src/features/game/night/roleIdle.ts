@@ -7,6 +7,13 @@ export function roleIdle(role: string, night: number, alive = true): string {
   const firstOnly: Record<string, string> = { Washerwoman: '洗衣妇', Librarian: '图书管理员', Investigator: '调查员', Chef: '厨师' };
   if (firstOnly[role]) return night === 1 ? `${firstOnly[role]}的首夜信息将在流程到达时送达。` : '你的首夜信息已处理，之后的夜晚无需再次行动，可回看收到的信息。';
   const passive: Record<string, string> = {
+    Fool: '首次免死自动结算，不会单独通知是否已经触发。',
+    Tealady: '邻座保护自动结算，无需夜间操作，也不会显示实际保护结果。',
+    Pacifist: '善良玩家的处决保护由说书人在结算时裁定，无需夜间操作。',
+    Minstrel: '爪牙死于处决后的醉酒效果自动结算，无需夜间操作。',
+    Mastermind: '额外白天与胜负由规则结算，无需夜间操作。',
+    Goon: '夜间被能力选择后的醉酒和阵营变化自动结算；你会收到自己的新阵营。',
+    Gossip: '请在白天通过「公开声明」选择造谣者，正式发表一条声明；夜间结果由说书人裁定。',
     Soldier: '你的士兵能力自动生效，无需主动操作；不会显示实际保护结果。',
     Saint: '你的圣徒能力在处决时由规则处理，无需夜间操作。',
     Baron: '你的男爵能力在配置时处理，无需夜间操作。',

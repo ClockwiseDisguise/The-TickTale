@@ -90,6 +90,8 @@ export interface DayState {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  /** 本夜因自身能力实际选择或获知信息的座位，仅可信插件读取。 */
+  nightAwakened?: number[];
   readonly gameId: GameId;
   /** 所有入座的玩家，按座位排好，死人也留在里面。 */
   readonly players: Player[];

@@ -13,6 +13,7 @@ import { collectPreventions } from './stages/collect-prevention.js';
 import { applyDeath } from './stages/apply-death.js';
 import { runDeathTriggers } from './stages/death-triggers.js';
 import { runWillDeath } from './stages/will-die.js';
+import { conditionalPrevention } from './stages/conditional-prevention.js';
 import { DeathPipelineError } from './death-errors.js';
 
 // 错误类住在独立叶子模块；这里继续转出，
@@ -90,7 +91,7 @@ export function createDeathResolver(
           // storyteller-visible only, so skipping it leaks nothing to players.
           const replacement = isPiercing(intent)
             ? null
-            : await runWillDeath(state, deps, intent, target);
+            : await conditionalPrevention(state, deps, intent) ?? await runWillDeath(state, deps, intent, target);
           if (replacement) {
             preventedBy = [replacement];
           } else if (applyDeath(target)) {

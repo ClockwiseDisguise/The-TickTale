@@ -92,6 +92,7 @@ export type SeatActionCommand =
   | { type: 'vote.set'; voteId: string; raised: boolean; useDeadVote: boolean }
   | { type: 'nominate'; nominee: number }
   | { type: 'publicClaim'; claim: { type: 'slayer' | 'moonchild'; target: number; intentId: string } }
+  | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: 'gossip'; text: string } }
   | { type: 'grimoire.open' | 'grimoire.finish'; grantId: string };
 
 export type SeatActionReceipt = Pick<SeatChatReceipt, 'gameId' | 'playerId' | 'operationId' | 'accepted'>;

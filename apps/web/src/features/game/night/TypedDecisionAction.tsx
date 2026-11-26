@@ -10,6 +10,8 @@ import type { NightAction } from '../model';
 import { RoundOptions } from './RoundOptions';
 import { ChoiceResultCard } from './NightInformation';
 import { RoleSelection } from '../selection/SelectionChoices';
+import { renderInformation } from '../journal/journalRendering';
+import type { GameInformation } from '@ticktale/core';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
@@ -70,7 +72,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
           <p className="muted">真实结果：{form.shape === 'boolean' ? form.value.yes ? '是' : '否' : form.shape === 'role' ? roleName(snapshot,String(form.value.role)) : String(form.value.count)}</p>
           <p className="game-callout">该玩家醉酒或中毒。请选择本次告知的结果，也可以保留真实结果。</p>
         </> : null}
-        {form.shape === 'none' ? <p className="game-callout">今天没有玩家死于处决。</p>
+        {form.shape === 'none' ? <p className="game-callout">{renderInformation(form.value as GameInformation, seat => seatName(snapshot, seat))}</p>
           : form.shape === 'role' && form.editable ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles}
             selected={typeof selected === 'string' ? [selected] : []} label="选择告知角色" decisionId={action.id}
             disabled={blocked} onChange={([role]) => setSelection(role)} />

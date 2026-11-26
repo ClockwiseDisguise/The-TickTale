@@ -1,4 +1,5 @@
 import { collectPreventions } from '../death/stages/collect-prevention.js';
+import { pluginHistory } from './plugin-history.js';
 import { arbitrateDeath } from '../death/stages/arbitrate.js';
 import type { EffectIntent } from '../status/status-effects.js';
 import type { AbilityRef, DeathTag } from '../death/death-intent.js';
@@ -271,6 +272,11 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       });
     }
     const self = snapshot(current);
+    const markWake = () => {
+      if (state.phase !== 'night') return;
+      const awakened = state.nightAwakened ??= [];
+      if (!awakened.includes(self.seat)) awakened.push(self.seat);
+    };
 
     function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
     function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
@@ -369,6 +375,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       const actualMessage = gameInformationSchema.parse(info);
       const actionId = activeAction?.id;
       if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, actualMessage, actionId);
+      if (channel === 'ability' && recipientSeat === self.seat) markWake();
       recordGameEvent(state, {
         audience: {kind: 'seat', seat: recipientSeat},
         ...(actionId ? {actionId} : {}),
@@ -384,6 +391,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     const choose = createChooseContext(
       {...self, role: ability.role}, gateway, () => nextPlayerChoiceId(self.seat),
       (choiceKind, selection) => {
+        markWake();
         const choice = {chooserSeat: self.seat, displayRole: ability.role, choiceKind};
         recordGameEvent(state, {
           audience: {kind: 'seat', seat: self.seat},
@@ -394,10 +402,37 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
             : {type: 'choice.passed', ...choice},
         });
       },
+      async targets => {
+        if (state.phase !== 'night') return;
+        for (const target of targets) {
+          const selected = findPlayer(state, target.seat);
+          const hook = selected && registry.get(selected.role)?.hooks.onChosen;
+          if (selected && hook) await hook(buildContext(selected), {
+            chooser: { seat: self.seat, alive: current.alive }, role: ability.role, mode: ability.mode,
+            targets, nightNumber: state.dayNumber + 1, phase: state.phase,
+          });
+        }
+      },
     );
     const revival = createRevivalActions(state, {
       getActionId,
-      onRevived: (seat) => night.awaken({ seat, alive: true }),
+      onRevived: (seat) => {
+        const memory = pluginStates.get(seat);
+        const restoreUses = (value: unknown): void => {
+          if (!value || typeof value !== 'object') return;
+          const object = value as Record<string, unknown>;
+          delete object.usesRemaining;
+          for (const nested of Object.values(object)) restoreUses(nested);
+        };
+        restoreUses(memory);
+        const player = findPlayer(state, seat)!;
+        const revived = buildContext(player);
+        const plans = registry.get(player.role)?.hooks.onNightSchedule?.({
+          self: revived.self, players: revived.players, state: revived.state, ability: revived.ability,
+          nightNumber: state.dayNumber + 1, revived: true,
+        });
+        night.awaken({ seat, alive: true }, { revived: true, ...(plans ? { plans } : {}) });
+      },
     });
 
     const source =
@@ -410,8 +445,32 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     };
 
     return {
+      awakenSelf: markWake,
+      get clock() { return Object.freeze({ phase: state.phase, dayNumber: state.dayNumber, nightNumber: state.dayNumber + 1 }); },
+      get history() { return pluginHistory(state, registry); },
+      get nightAwakened() { return Object.freeze([...(state.nightAwakened ?? [])]); },
       get self() { return snapshot(current); },
-      get players() { return Object.freeze(state.players.map(snapshot)); },
+      get players() { return Object.freeze(state.players.map(player => Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive: player.alive && !player.registeredDead }))); },
+      get publiclyAlive() {
+        const life = new Set(state.players.map(player => player.seat));
+        for (const entry of state.journal.entries) if (entry.audience.kind === 'public' && entry.event.type === 'life.announced') {
+          if (entry.event.alive) life.add(entry.event.seat); else life.delete(entry.event.seat);
+        }
+        return Object.freeze([...life]);
+      },
+      changeAlignment: async (target, alignment) => {
+        const player = findPlayer(state, target.seat);
+        if (!player) throw new EngineContextError(`no player occupies seat ${target.seat}`);
+        if (player.alignment === alignment) return;
+        const before = player.alignment;
+        player.alignment = alignment;
+        emitTruth({ type: 'alignment.changed', seat: player.seat, before, after: alignment });
+      },
+      appearDead: async () => {
+        current.registeredDead = true;
+        current.votes = 1;
+        emitTruth({ type: 'rule.applied', abilityKey: activeAction?.key ?? 'appearance', role: ability.role, rule: 'appearedDead', targetSeat: self.seat });
+      },
       ability,
       simulate: (simulatedRole, relativePath) => {
         const fullPath = [...statePath, ...relativePath];
@@ -550,6 +609,7 @@ function createChooseContext(
   gateway: DecisionGateway,
   nextDecisionId: () => DecisionId,
   record: (kind:'player'|'role',selection:{seats:number[]}|{role:string}|undefined)=>void,
+  selected: (targets: readonly PlayerRef[]) => Promise<void>,
 ): ChooseContext {
   async function openPlayerChoice(
     prompt: string,
@@ -571,6 +631,7 @@ function createChooseContext(
       parse: (answer) => parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count),
     });
     record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined);
+    await selected(picked);
     return picked;
   }
 

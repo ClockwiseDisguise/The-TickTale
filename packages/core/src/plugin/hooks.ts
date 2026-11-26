@@ -213,6 +213,7 @@ export type NightAction = (ctx: NightContext) => Promise<void>;
  * 补插行动仍归排期者；酒鬼以显式 simulated 模式转发伪装角色。
  */
 export interface NightScheduleView {
+  readonly revived?: boolean;
   readonly self: SelfPlayerRef;
   readonly players: readonly PluginPlayer[];
   readonly state: DeepReadonly<PluginState>;
@@ -222,6 +223,7 @@ export interface NightScheduleView {
 
 /** 排期钩子要求宿主补插的一条行动；运行上下文是排期者自己的身份。 */
 export interface NightSchedulePlan {
+  readonly onRevival?: 'immediate';
   readonly action: NightAction;
   readonly order: number;
 }
@@ -389,6 +391,9 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
+  /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */
+  readonly onPreventDeath?: (ctx: PluginContext, intent: DeathIntent, phase: Phase) => boolean | Promise<boolean>;
   readonly onStatusChanged?: StatusChangedTrigger;
   readonly onNightResolve?: NightResolveTrigger;
   /** 发牌时跑一次，在首夜调度之前；返回值就是该座位送达的认知身份。 */

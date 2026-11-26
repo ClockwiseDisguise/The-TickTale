@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createGameEngine, type CharacterPlugin, type GameId, type GameInformation, type NightAction, type NightContext, type NightScheduleView, type PlayerKnownIdentity, type RandomSource, type Role, type RoleId, type StartGameRequest, type Team, } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createCharacterRegistry, drunk, drunkDisguiseCandidates, empath, investigator, librarian, officialCharacters, } from '../src/index.js';
+const allTownIds = () => officialCharacters.filter(plugin => plugin.team === 'townsfolk').map(plugin => plugin.id).toSorted();
 const teamOf = (role: RoleId): Team => officialCharacters.find((plugin) => plugin.id === role)?.team ?? 'townsfolk';
 interface Harness {
   readonly ctx: NightContext;
@@ -165,22 +166,7 @@ describe('酒鬼', () => {
     });
     expect(harness.decided).toHaveLength(1);
     expect(harness.decided[0]?.type).toBe('chooseRole');
-    expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual([
-      'investigator',
-      'empath',
-      'fortuneteller',
-      'soldier',
-      'chef',
-      'undertaker',
-      'monk',
-      'ravenkeeper',
-      'virgin',
-      'slayer',
-      'mayor',
-      'clockmaker',
-      'grandmother',
-      'oracle',
-    ]);
+    expect(harness.decided[0]?.candidates?.map(role => role.id).toSorted()).toEqual(allTownIds().filter(id => !['washerwoman', 'librarian'].includes(id)));
     expect(harness.state.drunk).toMatchObject({
       disguise: 'investigator'
     });
@@ -282,71 +268,11 @@ describe('酒鬼', () => {
     expect(harness.state.drunk).toBeUndefined();
   });
   it('候选规则与声明一致：优先不在场镇民，全在场时退回全部', () => {
-    expect(drunkDisguiseCandidates({
-      seats: [{
-          seat: 1, role: 'drunk'
-        }, {
-          seat: 2, role: 'washerwoman'
-        }],
-      scriptRoles: officialCharacters.map((plugin) => plugin.id),
-    })).toEqual([
-      'librarian',
-      'investigator',
-      'empath',
-      'fortuneteller',
-      'soldier',
-      'chef',
-      'undertaker',
-      'monk',
-      'ravenkeeper',
-      'virgin',
-      'slayer',
-      'mayor',
-      'clockmaker',
-      'grandmother',
-      'oracle',
-    ]);
-    const allInPlay = [
-      'washerwoman',
-      'librarian',
-      'investigator',
-      'empath',
-      'fortuneteller',
-      'soldier',
-      'chef',
-      'undertaker',
-      'monk',
-      'ravenkeeper',
-      'virgin',
-      'slayer',
-      'mayor',
-      'clockmaker',
-      'grandmother',
-      'oracle',
-    ].map((role, index) => ({
-      seat: index + 2, role: role as RoleId
-    }));
-    expect(drunkDisguiseCandidates({
-      seats: allInPlay,
-      scriptRoles: officialCharacters.map((plugin) => plugin.id),
-    })).toEqual([
-      'washerwoman',
-      'librarian',
-      'investigator',
-      'empath',
-      'fortuneteller',
-      'soldier',
-      'chef',
-      'undertaker',
-      'monk',
-      'ravenkeeper',
-      'virgin',
-      'slayer',
-      'mayor',
-      'clockmaker',
-      'grandmother',
-      'oracle',
-    ]);
+    const scriptRoles = officialCharacters.map(plugin => plugin.id);
+    expect(drunkDisguiseCandidates({ seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }], scriptRoles }).toSorted())
+      .toEqual(allTownIds().filter(id => id !== 'washerwoman'));
+    const seats = allTownIds().map((role, index) => ({ seat: index + 2, role }));
+    expect(drunkDisguiseCandidates({ seats, scriptRoles }).toSorted()).toEqual(allTownIds());
   });
   it('首夜给自己施加醉酒，并按伪装角色的首夜行动值补插行动', async () => {
     const harness = makeHarness({
@@ -407,60 +333,14 @@ describe('酒鬼', () => {
     expect(harness.effects.status(1).drunk).toBe(true);
   });
   it('已实现的镇民全部在场时退回在场镇民，保证伪装仍可运行', async () => {
-    const harness = makeHarness({
-      selfSeat: 1,
-      roles: [
-        [1, 'drunk'],
-        [2, 'washerwoman'],
-        [3, 'librarian'],
-        [4, 'investigator'],
-        [5, 'empath'],
-        [6, 'fortuneteller'],
-        [7, 'poisoner'],
-        [8, 'imp'],
-        [9, 'soldier'],
-        [10, 'chef'],
-        [11, 'undertaker'],
-        [12, 'monk'],
-        [13, 'ravenkeeper'],
-        [14, 'virgin'],
-        [15, 'slayer'],
-        [16, 'mayor'],
-        [17, 'clockmaker'],
-        [18, 'grandmother'],
-        [19, 'oracle'],
-      ],
-      disguise: 'librarian',
-    });
+    const harness = makeHarness({ selfSeat: 1,
+      roles: [[1, 'drunk'], ...allTownIds().map((role, i) => [i + 2, role] as const)], disguise: 'librarian' });
     await drunk.hooks.onSetup!(harness.ctx);
     await drunk.hooks.onFirstNight!(harness.ctx);
     expect(harness.decided).toHaveLength(1);
-    expect(harness.decided[0]?.candidates?.map((role) => role.id)).toEqual([
-      'washerwoman',
-      'librarian',
-      'investigator',
-      'empath',
-      'fortuneteller',
-      'soldier',
-      'chef',
-      'undertaker',
-      'monk',
-      'ravenkeeper',
-      'virgin',
-      'slayer',
-      'mayor',
-      'clockmaker',
-      'grandmother',
-      'oracle',
-    ]);
-    expect(harness.state.drunk).toMatchObject({
-      disguise: 'librarian'
-    });
-    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([
-      {
-        action: expect.any(Function), order: librarian.firstNightOrder
-      },
-    ]);
+    expect(harness.decided[0]?.candidates?.map(role => role.id).toSorted()).toEqual(allTownIds());
+    expect(harness.state.drunk).toMatchObject({ disguise: 'librarian' });
+    expect(drunk.hooks.onNightSchedule!(scheduleView(harness, 1))).toEqual([{ action: expect.any(Function), order: librarian.firstNightOrder }]);
   });
   it('伪装共情者时按 248 补插共情者的首夜行动', async () => {
     const harness = makeHarness({

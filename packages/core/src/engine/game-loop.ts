@@ -13,6 +13,7 @@ import { acceptNomination as acceptDay, voteAcceptedNomination, nominate as nomi
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim } from '../day/public-claim.js';
 import { findPlayer } from '../domain/game-state.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
 import { recordGameEvent, revealJournal } from '../journal/index.js';
 import type { NightContextRequest } from '../night/night-pipeline.js';
@@ -358,9 +359,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       const ctx = contexts.buildContext(actor);
       await confirmDayAction(ctx, '确认本次声明并公布结果', { ability: 'slayer', actor: actor.seat, role: actor.role, alive: actor.alive,
         remaining: actor.role === 'slayer' ? ctx.state.usesRemaining?.slayer ?? 1 : 0, drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned, target: claim.target });
-      const wasAlive = findPlayer(state, claim.target)!.alive;
+      const wasAlive = isAliveForRules(findPlayer(state, claim.target)!);
       await submitPublicClaim(state, request, { bus });
-      const died = wasAlive && !findPlayer(state, claim.target)!.alive;
+      const died = wasAlive && !isAliveForRules(findPlayer(state, claim.target)!);
       recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'declaration.resolved', actor: request.player, ability: 'slayer', target: claim.target, intentId: claim.intentId, died } });
     } else if (claim.type === 'moonchild') {
       if (!findPlayer(state, claim.target) || typeof claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new GameLoopError('invalid Moonchild declaration');
@@ -431,9 +432,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
 
     for (const player of state.players) {
-      if (!player.alive && publiclyAlive.has(player.seat)) {
+      if (!isAliveForRules(player) && publiclyAlive.has(player.seat)) {
         recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:false}});
-      } else if (player.alive && !publiclyAlive.has(player.seat)) {
+      } else if (isAliveForRules(player) && !publiclyAlive.has(player.seat)) {
         recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:true}});
       }
     }

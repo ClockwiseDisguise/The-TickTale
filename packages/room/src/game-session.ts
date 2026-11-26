@@ -1,6 +1,6 @@
 import type { AutomatedDecision } from './storyteller-control.js';
 import {
-  statusOf, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
+  statusOf, isAliveForRules, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
   resolveJournalViewer,
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type JournalEntry,
@@ -510,8 +510,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
         if (!voting) {
-          const eligible = engine.state.players.filter(player => player.alive || player.votes > 0).sort((a, b) => a.seat - b.seat);
-          voting = { threshold: Math.ceil(engine.state.players.filter(player => player.alive).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
+          const eligible = engine.state.players.filter(player => isAliveForRules(player) || player.votes > 0).sort((a, b) => a.seat - b.seat);
+          voting = { threshold: Math.ceil(engine.state.players.filter(isAliveForRules).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
             order: [...eligible.filter(p => p.seat > nomination!.nominee), ...eligible.filter(p => p.seat <= nomination!.nominee)].map(p => p.seat),
             cursor: 0, deadline: now() + duration() };
           firstRaises.set(voting.id, new Set());
@@ -679,7 +679,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const hand = hands.get(seat);
     const player = engine.state.players.find(candidate => candidate.seat === seat)!;
     const policy = butlerVote(seat);
-    const counted = !!hand?.raised && (!policy || policy.unlocked) && (player.alive || (player.votes > 0 && hand.useDeadVote));
+    const counted = !!hand?.raised && (!policy || policy.unlocked) && (isAliveForRules(player) || (player.votes > 0 && hand.useDeadVote));
     hands.set(seat, { raised: !!hand?.raised, useDeadVote: !!hand?.useDeadVote, counted });
     current.cursor += 1;
     current.deadline = now() + duration();
@@ -743,6 +743,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
   /** 每种声明角色各占一个每日额度；所有自定义声明共用一个额度。 */
   function declarationKey(claim: PublicClaim): string {
+    if (claim.type === 'statement' || (claim.type === 'custom' && claim.tag === 'gossip')) return 'gossip';
     return claim.type;
   }
   /** 默认声明标识按内容细分；自定义声明带上 tag，避免不同声明共用标识。 */
@@ -763,7 +764,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (stageBlocked) throw new RoomError('wrong-phase', '当前阶段不能提交声明');
     const id = declarationId(command, actor);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new RoomError('invalid-game', '声明标识无效');
-    if (command.claim.type !== 'slayer' && command.claim.type !== 'moonchild' && !engine.state.players.find(player => player.seat === actor.seat)?.alive) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
+    const claimant = engine.state.players.find(player => player.seat === actor.seat);
+    if (command.claim.type !== 'slayer' && command.claim.type !== 'moonchild' && (!claimant || !isAliveForRules(claimant))) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
     normalizedClaim(command.claim);
   }
   function declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined {
@@ -988,7 +990,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         settleCurrent(voteId); throw new RoomError('stale-vote', '本座位计票时间已到');
       }
       const player = engine.state.players.find(candidate => candidate.seat === seat)!;
-      if (raised && !player.alive && (!useDeadVote || player.votes < 1)) throw new RoomError('invalid-game', '请确认使用尚未消耗的死亡票');
+      if (raised && !isAliveForRules(player) && (!useDeadVote || player.votes < 1)) throw new RoomError('invalid-game', '请确认使用尚未消耗的死亡票');
       if (raised && butlerVote(seat)?.unlocked === false) throw new RoomError('invalid-game', '请等待宿主在本轮首次有效举手');
       if (raised) firstRaises.get(current.id)!.add(seat);
       hands.set(seat, { raised, useDeadVote });

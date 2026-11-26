@@ -106,7 +106,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   }
 
   // Keep every independent consequence. Start/confirmation/reference details live in the disclosure.
-  const consequences = entries.filter(entry => ['death.resolved', 'effect.changed', 'status.changed', 'privateState.changed', 'identity.changed', 'setup.applied', 'rule.applied'].includes(entry.event.type));
+  const consequences = entries.filter(entry => ['death.resolved', 'effect.changed', 'status.changed', 'privateState.changed', 'identity.changed', 'alignment.changed', 'setup.applied', 'rule.applied'].includes(entry.event.type));
   for (const entry of consequences) {
     if (entry.event.type === 'rule.applied' && entry.event.rule === 'abilityConsumed' && result) continue;
     parts.push(compactEntry(entry, reader));

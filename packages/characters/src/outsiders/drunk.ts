@@ -1,9 +1,20 @@
 import type { DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
+import { chambermaid } from '../townsfolk/chambermaid.js';
+import { sailor } from '../townsfolk/sailor.js';
+import { innkeeper } from '../townsfolk/innkeeper.js';
+import { courtier } from '../townsfolk/courtier.js';
+import { exorcist } from '../townsfolk/exorcist.js';
+import { gambler } from '../townsfolk/gambler.js';
+import { gossip } from '../townsfolk/gossip.js';
+import { minstrel } from '../townsfolk/minstrel.js';
+import { pacifist } from '../townsfolk/pacifist.js';
+import { professor } from '../townsfolk/professor.js';
 import { clockmaker } from '../townsfolk/clockmaker.js';
 import { empath } from '../townsfolk/empath.js';
 import { fortuneTeller } from '../townsfolk/fortune-teller.js';
+import { fool } from '../townsfolk/fool.js';
 import { grandmother } from '../townsfolk/grandmother.js';
 import { investigator } from '../townsfolk/investigator.js';
 import { librarian } from '../townsfolk/librarian.js';
@@ -13,6 +24,7 @@ import { oracle } from '../townsfolk/oracle.js';
 import { ravenkeeper } from '../townsfolk/ravenkeeper.js';
 import { slayer } from '../townsfolk/slayer.js';
 import { soldier } from '../townsfolk/soldier.js';
+import { teaLady } from '../townsfolk/tea-lady.js';
 import { undertaker } from '../townsfolk/undertaker.js';
 import { virgin } from '../townsfolk/virgin.js';
 import { washerwoman } from '../townsfolk/washerwoman.js';
@@ -48,6 +60,18 @@ const TOWNSFOLK = [
   clockmaker,
   grandmother,
   oracle,
+  fool,
+  teaLady,
+  chambermaid,
+  sailor,
+  innkeeper,
+  courtier,
+  exorcist,
+  gambler,
+  gossip,
+  minstrel,
+  pacifist,
+  professor,
 ] as const;
 /**
 * 酒鬼能冒充的镇民 id。大厅候选与发牌时复查共用同一份规则：先限定在剧本内
@@ -113,11 +137,13 @@ function scheduleDisguise(view: NightScheduleView): readonly NightSchedulePlan[]
   const disguise = disguisePlugin(record);
   if (!disguise)
     return [];
-  const firstNight = view.nightNumber === 1;
+  const revivalFirst = !!view.revived && !disguise.hooks.onNight && !!disguise.hooks.onFirstNight;
+  const firstNight = view.nightNumber === 1 || revivalFirst;
   const action = firstNight ? disguise.hooks.onFirstNight : disguise.hooks.onNight;
   const order = firstNight ? disguise.firstNightOrder : disguise.order;
   const instanceId = view.ability.instanceId;
   return [{
+      ...(revivalFirst ? { onRevival: 'immediate' as const } : {}),
       order: order ?? 0, action: async (ctx) => {
         const current = drunkRecord(ctx);
         if (!current || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId)

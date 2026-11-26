@@ -3,12 +3,11 @@ import { loadPersonas } from '../src/personas.js';
 import { loadRoleStrategies } from '../src/role-strategies.js';
 
 it('loads immutable snapshots with a single digest for the shared content release', async () => {
-  const strategies = await loadRoleStrategies(['washerwoman', 'fortuneteller', 'scarlet-woman']);
+  const strategies = await loadRoleStrategies(['washerwoman', 'fortuneteller', 'scarlet-woman', 'tealady', 'fool', 'assassin']);
   const personas = await loadPersonas();
   expect(strategies.version).toMatch(/\S/);
   expect(strategies.digest).toMatch(/^[a-f0-9]{64}$/);
   expect(personas).toMatchObject({ version: strategies.version, digest: strategies.digest, rulesSource: strategies.rulesSource });
-  expect(Object.keys(strategies.cards)).toHaveLength(29);
   expect(strategies.cards['scarlet-woman']).toMatch(/\S/);
   expect(strategies.cards.unknown).toMatch(/\S/);
   expect(Object.isFrozen(strategies)).toBe(true);

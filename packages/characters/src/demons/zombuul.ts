@@ -1,0 +1,49 @@
+import type { DeathEvent, NightContext, PluginContext } from '@ticktale/core';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { defineCharacter } from '../define-character.js';
+import { learnDemonSetup } from './first-night.js';
+
+async function surviveFirstDeath(ctx: PluginContext, _event: DeathEvent): Promise<void> {
+  if (impaired(ctx) || ctx.self.role !== ctx.ability.role || (ctx.state.usesRemaining?.zombuul ?? 1) <= 0) return;
+  return ctx.action.run('surviveFirstDeath', async () => {
+    // 死亡已经发生，因此穿透也触发。宿主复活会重置限次能力，必须随后记为已用。
+    await ctx.revive(playerRef(ctx.self));
+    await ctx.update(draft => {
+      draft.state.usesRemaining = { ...draft.state.usesRemaining, zombuul: 0 };
+    });
+    await ctx.appearDead();
+    ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
+    ctx.action.resolve({ outcome: 'effective', targetSeat: ctx.self.seat });
+  });
+}
+
+async function killWhenNoDayDeath(ctx: NightContext): Promise<void> {
+  // 回溯真实历史，即使刚换成僵怖也读取同一白天；首次假死也有死亡事件。
+  if (ctx.history.deaths.some(death => death.phase === 'day' && death.day === ctx.clock.dayNumber)) return;
+  return ctx.action.run('kill', async () => {
+    const target = await ctx.choose.player({
+      prompt: '僵怖：今天白天没有人死亡，选择一名玩家使其死亡',
+      candidates: ctx.players.map(playerRef),
+    });
+    await confirmAction(ctx, {
+      action: 'kill', targets: [target.seat], impaired: impaired(ctx),
+      ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only',
+    });
+    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+      ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
+      return;
+    }
+    const result = await ctx.kill(target, { tags: ['demon-ability'] });
+    ctx.action.resolve({ outcome: result.actuallyDied.some(player => player.seat === target.seat) ? 'effective' : 'noChange', targetSeat: target.seat });
+  });
+}
+
+export const zombuul = defineCharacter('zombuul', '僵怖', {
+  team: 'demon',
+  order: 156,
+  hooks: {
+    onNightSchedule: view => view.nightNumber === 1 ? [{ order: 14, action: learnDemonSetup }] : [],
+    onNight: killWhenNoDayDeath,
+    onDeath: surviveFirstDeath,
+  },
+});
