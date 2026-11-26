@@ -25,7 +25,7 @@ async function poison(ctx: NightContext): Promise<void> {
       candidates: ctx.players.map(playerRef),
     });
     await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.ability.active) {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat
       });
@@ -56,19 +56,20 @@ export const poisoner = defineCharacter('poisoner', '投毒者', {
     onNight: poison,
     onDusk: releasePoison,
     onAbilityLost: releasePoison,
-    onStatusChanged: async (ctx, event) => {
+    onStatusChanged: async ctx => {
       const record = poisonRecord(ctx);
       // Self-poison is an anchor: suspending it would cause recovery/poison oscillation.
-      if (!record || event.player.seat !== ctx.self.seat || record.target === ctx.self.seat)
+      if (!record)
         return;
       const effect = ctx.effects.get(record.effectId);
       if (!effect || effect.state === 'ended')
         return;
       const suspended = effect.suspensions.some(reason => reason.by === ctx.ability.instanceId && reason.reason === 'source-impaired');
-      if (impaired(ctx) === suspended)
+      const disabled = !ctx.ability.active || (record.target !== ctx.self.seat && impaired(ctx));
+      if (disabled === suspended)
         return;
       await ctx.update(draft => {
-        if (impaired(ctx))
+        if (disabled)
           draft.effects.suspend(record.effectId, {
             reason: 'source-impaired'
           });

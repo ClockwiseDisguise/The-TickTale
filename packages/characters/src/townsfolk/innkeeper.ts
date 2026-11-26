@@ -31,7 +31,7 @@ async function protect(ctx: NightContext): Promise<void> {
     });
     const target = await chooseBmrDrunk(ctx, chosen, '旅店老板：指定所选两名玩家之一醉酒');
     await confirmAction(ctx, { action: 'protect', targets: chosen.map(player => player.seat), drunkSeat: target.seat, impaired: impaired(ctx), ...ctx.preview.effect(target, 'drunk') });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' });
       return;
     }

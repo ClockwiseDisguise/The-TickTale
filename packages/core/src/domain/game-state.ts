@@ -90,6 +90,10 @@ export interface DayState {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  ruleState?: Record<string, import('./json.js').JsonValue>;
+  retainedAbilities?: { source: number; sourceRole: string; sourceInstance: string; target: number; teams: readonly import('./alignment.js').Team[]; persistAfterSourceDeath?: boolean }[];
+  arbitraryDeathNight?: number;
+  arbitraryDeathSource?: { seat: number; role: string; instanceId: string };
   /** 本夜因自身能力实际选择或获知信息的座位，仅可信插件读取。 */
   nightAwakened?: number[];
   readonly gameId: GameId;

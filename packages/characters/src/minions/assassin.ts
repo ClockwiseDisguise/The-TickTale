@@ -7,7 +7,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
   order: 204,
   hooks: {
     onNight: async ctx => {
-      if (!ctx.self.alive || (ctx.state.usesRemaining?.assassin ?? 1) <= 0) return;
+      if (!ctx.ability.active || (ctx.state.usesRemaining?.assassin ?? 1) <= 0) return;
       return ctx.action.run('assassinate', async () => {
         const impairedBeforeChoice = impaired(ctx);
         const target = await ctx.choose.player({
@@ -31,7 +31,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
         });
         ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
         if (impairedBeforeChoice || ctx.ability.mode === 'simulated' || ctx.self.status.poisoned
-          || (ctx.self.status.drunk && !goonDrunkenness) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+          || (ctx.self.status.drunk && !goonDrunkenness) || !ctx.ability.active) {
           ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', targetSeat: target.seat });
           return;
         }

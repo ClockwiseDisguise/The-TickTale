@@ -34,7 +34,7 @@ async function chooseWard(ctx: NightContext): Promise<void> {
       ctx.action.state({
         key: 'protection', targetSeat: previous.target.seat, state: 'ended'
       });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat
       });

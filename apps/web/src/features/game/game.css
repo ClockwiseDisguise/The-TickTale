@@ -1,19 +1,19 @@
 .game-app{
-  background:#111827;
+  background:var(--bg);
   color:var(--text);
-  --game-good-text:#a6d5ff;
-  --game-evil-text:#ffb0bd;
-  --game-secondary-text:#b8c9d9
+  --game-good-text:var(--blue);
+  --game-evil-text:var(--danger);
+  --game-secondary-text:var(--muted)
 }
-.game-text--good{color:var(--game-good-text,#a6d5ff)}
-.game-text--evil{color:var(--game-evil-text,#ffb0bd)}
+.game-text--good{color:var(--game-good-text,var(--blue))}
+.game-text--evil{color:var(--game-evil-text,var(--danger))}
 .game-text--seat,.game-text--quantity{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
 .game-text--warning{color:var(--warning)}
-.game-text--poisoned{color:var(--game-evil-text,#ffb0bd)}
-.game-text--drunk,.game-text--madness{color:var(--game-good-text,#a6d5ff)}
+.game-text--poisoned{color:var(--game-evil-text,var(--danger))}
+.game-text--drunk,.game-text--madness{color:var(--game-good-text,var(--blue))}
 .dawn-no-deaths{margin:1.5rem 0;padding:1rem 0;text-align:center;font-size:1.5rem;line-height:1.6;font-weight:500}
 .game-text--positive{color:var(--success)}
-.game-text--muted{color:var(--game-secondary-text,#b8c9d9)}
+.game-text--muted{color:var(--game-secondary-text,var(--muted))}
 .room-status{
   display:inline-flex;
   align-items:center;
@@ -39,7 +39,7 @@
   background:color-mix(in srgb, var(--warning) 8%, transparent)
 }
 .room-heading h1{
-  font-family:var(--font-display)
+  line-height:1.25
 }
 .game-app .eyebrow{
   font-weight:600;
@@ -47,26 +47,28 @@
 }
 .room-code{
   background:transparent;
-  border:1px solid #354053;
+  border:1px solid var(--line);
   color:var(--muted);
-  border-radius:5px;
+  border-radius:var(--radius-sm);
   font-variant-numeric:tabular-nums
 }
 .identity-badge,.pill{
-  border:1px solid #4b4336;
+  border:1px solid var(--line-gold-soft);
   color:var(--gold);
   background:#c7a56a0b;
-  border-radius:4px
+  border-radius:var(--radius-xs);
+  font-weight:500;
+  line-height:1.2
 }
 .pill{
   display:inline-flex;
   align-items:center;
   gap:7px;
   padding:6px 10px;
-  font-size:0.8125rem
+  font-size:0.75rem
 }
 .identity-badge--player{
-  border-color:#3b4a61;
+  border-color:var(--line-strong);
   color:var(--blue)
 }
 .dawn-banner{
@@ -75,14 +77,10 @@
   gap:14px;
   padding:14px 18px;
   margin-bottom:20px;
-  border:1px solid #9d3f5080;
-  background:#9d3f501c;
-  border-radius:5px;
-  font-size:0.9375rem
-}
-.dawn-banner{
-  border-color:#c7a56a55;
-  background:#c7a56a10;
+  border:1px solid var(--line-gold-soft);
+  background:color-mix(in srgb, var(--gold) 6%, var(--surface-soft));
+  border-radius:var(--radius-sm);
+  font-size:0.9375rem;
   justify-content:space-between
 }
 .game-box{
@@ -97,24 +95,24 @@
 }
 .game-tabs>button.is-active{
   color:var(--gold);
-  background:#1c2638;
-  border-color:#394253
+  background:var(--surface-raised);
+  border-color:var(--line)
 }
 .game-tabs>button.is-active:after{
   content:'';
-  background:#1c2638
+  background:var(--surface-raised)
 }
 .game-box__content{
-  background:#1c2638;
-  border:1px solid #394253;
+  background:var(--surface-elevated);
+  border:1px solid var(--line);
   border-radius:7px
 }
 .game-box--static .game-box__content{
   border-top-left-radius:7px
 }
 .game-box--selecting .game-box__content{
-  border-color:#c7a56a;
-  box-shadow:0 0 0 2px #c7a56a18
+  border-color:var(--line-gold);
+  box-shadow:var(--ring-focus)
 }
 .member-roster__heading{
   flex-wrap:wrap;
@@ -183,10 +181,6 @@
 .member-roster__actions .button{
   white-space:nowrap
 }
-.game-app h2,.game-app h3,.game-app h4{
-  font-family:var(--font-display);
-  font-weight:500
-}
 .game-app .muted{
   color:var(--muted)
 }
@@ -209,7 +203,7 @@
   margin:0
 }
 .game-section{
-  border-top:1px solid #4d53604f
+  border-top:1px solid var(--line-subtle)
 }
 .game-section>summary{
   cursor:pointer;
@@ -237,8 +231,8 @@
   color:var(--danger)
 }
 .table-metrics{
-  border-top:1px solid #8a96aa21;
-  border-bottom:1px solid #8a96aa21;
+  border-top:1px solid var(--line-subtle);
+  border-bottom:1px solid var(--line-subtle);
   color:var(--muted)
 }
 .table-metrics b{
@@ -249,23 +243,23 @@
   transition:left .25s,top .25s
 }
 .game-seat{
-  background:linear-gradient(145deg,#2b374c,#182337);
-  border:1px solid #596175;
+  background:var(--token-surface);
+  border:1px solid var(--line-gold-soft);
   border-radius:50%;
-  box-shadow:0 4px 15px #0003;
-  color:var(--text);
-  transition:transform .18s,border-color .18s,box-shadow .18s,background-color .18s
+  box-shadow:var(--shadow-seat);
+  color:var(--ink);
+  transition:transform var(--duration-fast) var(--ease-press),border-color var(--duration-fast),box-shadow var(--duration-fast),background-color var(--duration-fast)
 }
 .game-seat:hover:not(:disabled){
-  border-color:#c7a56a
+  border-color:var(--line-gold)
 }
 .game-seat>img{
   border-radius:50%
 }
 .game-seat--empty{
   border-style:dashed;
-  background:#19233490;
-  border-color:#536076;
+  background:var(--surface-soft);
+  border-color:var(--line-strong);
   box-shadow:none
 }
 .seat-empty-number{
@@ -336,10 +330,10 @@
   color:var(--muted)
 }
 .table-config__popover{
-  background:#253248;
-  border:1px solid #48556c;
+  background:var(--surface-elevated);
+  border:1px solid var(--line);
   border-radius:5px;
-  box-shadow:0 5px 20px #0006
+  box-shadow:var(--shadow-popover)
 }
 .table-legend{
   color:var(--muted)
@@ -354,10 +348,10 @@
   background:#666c78
 }
 .table-view--night{
-  background:radial-gradient(ellipse at 50% 50%,#202b43 0,#1c2638 65%)
+  background:var(--surface)
 }
 .table-view--day{
-  background:radial-gradient(ellipse at 50% 50%,#2b3040 0,#1c2638 65%)
+  background:var(--surface)
 }
 .selection-banner{
   position:absolute;
@@ -829,7 +823,7 @@
   border:1px solid #bba275;
   border-radius:50%;
   margin-top:5px;
-  background:#1c2638
+  background:var(--surface)
 }
 .log-meta{
   display:flex;
@@ -1180,10 +1174,6 @@
   border-top:1px solid #44516466
 }
 .chat-compose textarea{
-  background:#111c2e;
-  border:1px solid #40516a;
-  border-radius:5px;
-  color:var(--text);
   resize:vertical
 }
 .tab-count{

@@ -1,4 +1,4 @@
-import { alivePlayers } from '../../domain/game-state.js';
+import { abilityPresent } from '../../plugin/ability-presence.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { PreventedDeath } from '../death-outcome.js';
@@ -14,7 +14,7 @@ import type { DeathResolverDeps } from '../death-resolver.js';
  * the target is in the set it recorded in `ctx.state` during tonight's action:
  * protection has no central table and no stored expiry — the plugin that set
  * it owns its lifetime and clears it in `onDawn` / `onDusk` /
- * `onAbilityLost`. Dead players are never consulted.
+ * `onAbilityLost`. Dead players with an explicitly retained ability are consulted too.
  *
  * The audience is snapshotted: players alive when collection begins are asked
  * even if a chain death takes them before their turn (records stay live, so a
@@ -36,7 +36,7 @@ export async function collectPreventions(
   intent: DeathIntent,
 ): Promise<readonly PreventedDeath[]> {
   const preventions: PreventedDeath[] = [];
-  const audience = alivePlayers(state);
+  const audience = state.players.filter(player => abilityPresent(state, deps.registry, player));
 
   for (const player of audience) {
     const immunity = deps.registry.get(player.role)?.hooks.passive?.deathImmunity;

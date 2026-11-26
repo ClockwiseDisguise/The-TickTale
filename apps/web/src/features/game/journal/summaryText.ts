@@ -31,6 +31,16 @@ export function informationText(message: GameInformation, recipient?: number, re
   const name = (seat: number) => seatName(seat, reader);
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   switch (message.type) {
+    case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
+    case 'abilityMalfunctionCount': return `自上个黎明到现在有${message.count}名玩家的能力因其他角色而未正常生效`;
+    case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
+    case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名`;
+    case 'sameAlignment': return `${names(message.players.map(player => player.seat))}${message.yes ? '属于同一阵营' : '属于不同阵营'}`;
+    case 'artistAnswer': return `问题「${message.question}」的答案是「${{ yes: '是', no: '否', unknown: '我不知道' }[message.answer]}」`;
+    case 'savantStatements': return `第一条「${message.statements[0]}」，第二条「${message.statements[1]}」`;
+    case 'jugglerCount': return `公开猜测中有${message.count}次正确`;
+    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是杀死你的恶魔`;
+    case 'madness': return `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `你的角色是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
     case 'wokeCount': return `所选玩家中有${message.count}人当晚因自身能力醒来`;
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '没有外来者在场';

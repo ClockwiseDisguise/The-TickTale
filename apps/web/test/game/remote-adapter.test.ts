@@ -23,6 +23,23 @@ import { createRemoteAdapter } from '../../src/features/game/adapter/createRemot
 import { GameRoom } from '../../src/features/game/GameRoom';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it.each([
+  [{type:'privateVisit',key:'artist',text:'2号是恶魔吗？',intentId:'visit-a'},{type:'privateVisit',request:{type:'artist',question:'2号是恶魔吗？'},intentId:'visit-a'}],
+  [{type:'privateVisit',key:'savant',intentId:'visit-s'},{type:'privateVisit',request:{type:'savant'},intentId:'visit-s'}],
+  [{type:'klutzClaim',id:'2',intentId:'klutz-a'},{type:'publicClaim',claim:{type:'custom',tag:'klutz',text:'2'},intentId:'klutz-a'}],
+  [{type:'jugglerClaim',ids:['2','3'],roleIds:['Imp','Poisoner'],intentId:'juggle-a'},{type:'publicClaim',claim:{type:'roleGuess',guesses:[{target:2,role:'imp'},{target:3,role:'poisoner'}]},intentId:'juggle-a'}],
+] as const)('maps Sects player action through the authenticated game command: %j',async(command,expected)=>{
+  const adapter=start(true);const data=live([],true);data.game!.phase='day';data.game!.busy=false;transport.receive(data);
+  await adapter.dispatch({...command,ids:'ids'in command?[...command.ids]:undefined,roleIds:'roleIds'in command?[...command.roleIds]:undefined});
+  expect(transport.request).toHaveBeenCalledWith({type:'game.command',payload:{roomId:room.id,command:expected}});
+  adapter.dispose?.();
+});
+
+it('maps No Dashii to the local Noddashii catalogue icon when the remote catalogue lacks a row',()=>{
+  const adapter=start(true);const data=live([],true);data.game!.self!.role='no-dashii';transport.receive(data);
+  expect(adapter.getSnapshot().myRole?.roleId).toBe('Nodashii');adapter.dispose?.();
+});
+
 const room: RoomEntry = { id:'remote-room',title:'真实房间',viewer:'storyteller',mode:'created',profile:{id:'host',username:'host',displayName:'说书人',email:'',createdAt:1} };
 const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id=>({id,name:id,icon:id[0]!.toUpperCase()+id.slice(1),team:id==='imp'?'demon':id==='poisoner'?'minion':'townsfolk',enabled:true}));
 function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotDto {

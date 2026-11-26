@@ -1,4 +1,4 @@
-import { alivePlayers } from '../../domain/game-state.js';
+import { abilityPresent, hasRetainedAbility } from '../../plugin/ability-presence.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { AbilityLostEvent, DeathEvent } from '../../plugin/hooks.js';
@@ -43,7 +43,7 @@ export async function runDeathTriggers(
     await own.onDeath(await deps.buildContext(target), event);
   }
 
-  if (own?.onAbilityLost) {
+  if (own?.onAbilityLost && !hasRetainedAbility(state, deps.registry, target)) {
     const lost: AbilityLostEvent = { reason: 'death' };
     await own.onAbilityLost(
       await deps.buildContext(target),
@@ -51,7 +51,7 @@ export async function runDeathTriggers(
     );
   }
 
-  const audience = alivePlayers(state).filter((player) => player.seat !== target.seat);
+  const audience = state.players.filter(player => player.seat !== target.seat && abilityPresent(state, deps.registry, player));
   for (const other of audience) {
     const listener = deps.registry.get(other.role)?.hooks.onOtherDeath;
     if (!listener) {

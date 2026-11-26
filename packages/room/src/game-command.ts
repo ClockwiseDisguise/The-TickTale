@@ -9,7 +9,10 @@ import { RoomError } from './errors.js';
  * 操作者由房间层按已认证账号与房间职务构造（说书人 / 入座玩家），
  * 与 core `Command` 的分工一致。载荷只保留客户端真正应提供的内容。
  */
+export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] };
 export type RoomGameCommand =
+  | { readonly type: 'privateVisit'; readonly request: { readonly type: 'savant' } | { readonly type: 'artist'; readonly question: string }; readonly intentId: string }
+  | { readonly type: 'judgeMadness'; readonly target: number; readonly evidence: string; readonly intentId: string }
   | { readonly type: 'execute' }
   | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' }
   | { readonly type: 'enterDay' }
@@ -17,12 +20,13 @@ export type RoomGameCommand =
   | { readonly type: 'enterNight' }
   | { readonly type: 'nominate'; readonly nominee: number }
   | { readonly type: 'endNominations' }
-  | { readonly type: 'publicClaim'; readonly claim: PublicClaim; readonly intentId?: string }
+  | { readonly type: 'publicClaim'; readonly claim: RoomPublicClaim; readonly intentId?: string }
   | { readonly type: 'reviewDeclaration'; readonly id: string; readonly actor: number; readonly day: number; readonly allow: boolean }
   | { readonly type: 'storytellerKill'; readonly target: number }
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 
 const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
+  'judgeMadness',
   'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd', 'reviewDeclaration',
 ]);
 
@@ -47,6 +51,10 @@ function playerActor(actor: CommandActor): PlayerActor {
 /** 把已认证操作者绑定进 core 命令；未知类型按不可信输入直接拒绝。 */
 export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): Command {
   switch (action.type) {
+    case 'privateVisit':
+      return { ...action, actor: playerActor(actor) };
+    case 'judgeMadness':
+      return { ...action, actor: storytellerActor(actor) };
     case 'execute':
       return { type: 'execute', actor: storytellerActor(actor) };
     case 'enterDay':
@@ -76,7 +84,7 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
       return {
         type: 'publicClaim',
         actor: playerActor(actor),
-        claim: action.claim,
+        claim: action.claim.type==='roleGuess' ? {...action.claim,guesses:action.claim.guesses.map(guess=>({...guess,target:typeof guess.target==='number'?{seat:guess.target,alive:true}:guess.target}))} : action.claim,
       };
     default: {
       const type = (action as { type?: unknown }).type;

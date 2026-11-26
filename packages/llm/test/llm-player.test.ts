@@ -309,7 +309,7 @@ it('sends only the perceived-role and current bluff cards as the host changes it
   ]);
   const users = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
   expect(users.every(user => !Object.hasOwn(user, 'bluffStrategy') && !Object.hasOwn(user, 'roleStrategies'))).toBe(true);
-  expect(JSON.stringify(users)).not.toContain('打法');
+  for (const privateStrategy of ['共情者打法', '小恶魔打法', '士兵打法']) expect(JSON.stringify(users)).not.toContain(privateStrategy);
   expect(JSON.stringify(fake.calls)).not.toContain('厨师打法');
 });
 

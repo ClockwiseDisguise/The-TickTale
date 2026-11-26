@@ -1,4 +1,4 @@
-import { alivePlayers } from '../domain/game-state.js';
+import { hasRetainedAbility } from '../plugin/ability-presence.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -82,7 +82,7 @@ export interface DayBus {
    * 总线只分发、不裁断：提名是否合法、处决要不要走死亡结算，都归宿主
    * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
    */
-  emit(event: DayEvent, facts?: {executionDied: boolean}): Promise<DayEmitResult>;
+  emit(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): Promise<DayEmitResult>;
 
   /**
    * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
@@ -102,20 +102,20 @@ export interface DayBus {
  * 任何一晚独有的状态，受众每次分发现读，跨整个白天复用同一个实例。
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
-  const emit = async (event: DayEvent, facts?: {executionDied: boolean}): Promise<DayEmitResult> => {
+  const emit = async (event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): Promise<DayEmitResult> => {
     const entry = journalInputFor(event, facts);
     if (entry) {
       recordGameEvent(state, entry);
     }
 
-    // 受众在循环开始时一次取齐（alivePlayers 返回新数组）：分发中途的
+    // 受众在循环开始时一次取齐：分发中途的
     // 生死变化不再改变这次的受众。`dawn` / `dusk` / `publicClaim` 另外覆盖
     // 声明了 `actsWhileDead` 的死者 —— 月之子在死后第一个白天公开选择，
     // 这条公开声明必须送回它自己才能落定。
     const audience = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim'
       ? state.players.filter(player => player.alive
-        || deps.registry.get(player.role)?.actsWhileDead === true)
-      : alivePlayers(state);
+        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbility(state, deps.registry, player))
+      : state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player));
     for (const player of audience) {
       const hooks = deps.registry.get(player.role)?.hooks;
       if (!hooks) {
@@ -186,7 +186,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
 
   const settleVotes = async (draft: VoteDraft): Promise<boolean> => {
     let invalidated = false;
-    for (const player of alivePlayers(state)) {
+    for (const player of state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player))) {
       const rule = deps.registry.get(player.role)?.hooks.passive?.voteSettlement;
       if (!rule) {
         continue;
@@ -232,7 +232,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
  * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
  * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
  */
-function journalInputFor(event: DayEvent, facts?: {executionDied: boolean}): JournalInput | undefined {
+function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): JournalInput | undefined {
   const audience = {kind: 'public'} as const;
   switch (event.type) {
     case 'nomination':
@@ -241,7 +241,7 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean}): Jou
       }};
     case 'execution':
       if (!facts) throw new Error('execution requires an actual death outcome');
-      return {audience, event: {
+      return {audience: facts.executionPrivate ? {kind:'truth'} : audience, event: {
         type: 'execution.resolved', seat: event.player.seat, died: facts.executionDied,
       }};
     case 'voteResult':

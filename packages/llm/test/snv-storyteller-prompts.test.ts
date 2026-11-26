@@ -1,0 +1,57 @@
+import { expect, it } from 'vitest';
+import type { FreeformQuestion, QuestionForm } from '@ticktale/core';
+import { projectQuestion, renderAnswerContract } from '../src/storyteller/prompts/index.js';
+
+const question = (form: QuestionForm): FreeformQuestion<unknown> => ({ type: 'freeform', prompt: '私密说书裁定', actorSeat: 1, roleId: 'artist', form, schema: { parse: value => value } });
+const answer = (form: QuestionForm) => JSON.parse(renderAnswerContract(question(form)).example).answer;
+
+it('Dreamer contract selects a permitted pair for the exact target and excludes unknown private fields', () => {
+  const form = { type: 'dreamerInformation', targetSeat: 2, goodRoles: ['monk'], evilRoles: ['imp'], pairs: [{ goodRole: 'monk', evilRole: 'imp', internalTruth: 'private-marker' }], privateCache: 'private-marker' } as unknown as QuestionForm;
+  expect(answer(form)).toEqual({ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' });
+  expect(projectQuestion(question(form)).question.form).toEqual({ type: 'dreamerInformation', targetSeat: 2, goodRoles: ['monk'], evilRoles: ['imp'], pairs: [{ goodRole: 'monk', evilRole: 'imp' }] });
+  expect(JSON.stringify(projectQuestion(question(form)))).not.toMatch(/private-marker|schema/);
+});
+
+it.each(['oneTrue', 'bothFalse', 'unrestricted'] as const)('Savant contract preserves %s and separates private truth annotations from statement text', truthPolicy => {
+  const form: QuestionForm = { type: 'savantInformation', truthPolicy };
+  const contract = renderAnswerContract(question(form)); const example = JSON.parse(contract.example).answer;
+  expect(example.type).toBe('savantStatements'); expect(example.statements).toHaveLength(2);
+  expect(example.truths).toEqual(truthPolicy === 'bothFalse' ? [false, false] : [true, false]);
+  expect(contract.instructions).toContain('truths');
+  expect(contract.instructions).toContain('不');
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('Artist contract obeys the permitted answer list and keeps the private question exact', () => {
+  const form: QuestionForm = { type: 'artistInformation', question: '恶魔是3号吗？', answers: ['no'] };
+  expect(answer(form)).toEqual({ type: 'artistAnswer', question: '恶魔是3号吗？', answer: 'no' });
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('Madness projection exposes the selected seat and evidence without serializing a trusted player snapshot', () => {
+  const form = { type: 'madness', player: { seat: 2, alive: true, role: 'imp', status: { privateSecret: 'private-marker' } }, evidence: '公开声明了另一个角色', role: 'monk', privateCache: 'private-marker' } as QuestionForm;
+  expect(answer(form)).toEqual({ execute: false });
+  expect(projectQuestion(question(form)).question.form).toEqual({ type: 'madness', player: { seat: 2, alive: true }, evidence: '公开声明了另一个角色', role: 'monk' });
+  expect(JSON.stringify(projectQuestion(question(form)))).not.toContain('private-marker');
+});
+
+it('Boolean ruling contract returns a literal boolean and preserves both labels', () => {
+  const form: QuestionForm = { type: 'booleanRuling', yesLabel: '允许原恶魔击杀', noLabel: '阻止原恶魔击杀' };
+  expect(answer(form)).toBe(false); expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('information choice projects only authorized canonical alternatives and its example selects an alternative', () => {
+  const form = { type: 'information', shape: 'choice', editable: true, targets: [2], value: { type: 'playerRole', player: { seat: 2, actualRole: 'private-marker' }, role: 'monk', privateCache: 'private-marker' },
+    choices: [{ type: 'playerRole', player: { seat: 2, actualRole: 'private-marker' }, role: 'imp', privateCache: 'private-marker' }] } as unknown as QuestionForm;
+  const expected = { type: 'playerRole', player: { seat: 2 }, role: 'imp' };
+  expect(answer(form)).toEqual(expected);
+  const projected = projectQuestion(question(form));
+  expect(projected.question.form).toMatchObject({ shape: 'choice', choices: [expected] });
+  expect(JSON.stringify(projected)).not.toContain('private-marker');
+});
+
+it('rejects form contracts that have no legal answer instead of inventing an out-of-contract example', () => {
+  expect(() => answer({ type: 'dreamerInformation', targetSeat: 2, goodRoles: ['monk'], evilRoles: ['imp'], pairs: [] })).toThrow();
+  expect(() => answer({ type: 'artistInformation', question: '问题', answers: [] })).toThrow();
+  expect(() => answer({ type: 'information', shape: 'choice', editable: true, targets: [], value: { type: 'demonVoted', yes: true }, choices: [] })).toThrow();
+});

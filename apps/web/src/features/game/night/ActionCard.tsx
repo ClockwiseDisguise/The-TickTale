@@ -71,6 +71,7 @@ export function ActionCard(props: Props) {
     <ChoiceResultCard playerIds={props.action.targets} roleIds={props.action.roleTargets} seats={props.snapshot.seats} />
   </section>;
   const decision = props.action.decision;
+  if (decision && (['dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling'].includes(decision.type) || decision.information?.shape === 'choice')) return <SectsDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'bluffs' && decision.canAnswer && props.action.canAnswer === false && props.action.roleTargets.length === decision.max) return <section className="action-card game-stack"><h3>{nightActionName(props.action)}</h3><DemonBluffsCard roleIds={props.action.roleTargets} /><p role="status">正在发送伪装角色，等待服务器确认…</p></section>;
   if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} begin={props.begin} />;
   if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
@@ -80,3 +81,4 @@ export function ActionCard(props: Props) {
   return <ChoiceCard key={`${props.action.id}:${props.action.stage}`} {...props} />;
 }
 import { GrimoirePreparation } from '../panels/GrimoirePanel';
+import { SectsDecisionAction } from './SectsDecisionAction';

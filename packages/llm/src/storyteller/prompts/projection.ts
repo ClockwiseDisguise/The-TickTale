@@ -14,6 +14,7 @@ import type {
   StorytellerQuestion,
 } from '@ticktale/core';
 import { projectPromptContext, type StorytellerPromptContext } from './context.js';
+import { projectInformationMessage } from './information.js';
 
 type RecognitionForm = Extract<QuestionForm, { type: 'recognition' }>;
 
@@ -60,7 +61,7 @@ function projectInformation(form: InformationForm): Record<string, unknown> {
     type: 'information',
     editable: form.editable,
     targets: [...form.targets],
-    value: cloneJson(form.value),
+    value: form.shape === 'choice' ? projectInformationMessage(form.value) : cloneJson(form.value),
   };
   switch (form.shape) {
     case 'number':
@@ -69,6 +70,8 @@ function projectInformation(form: InformationForm): Record<string, unknown> {
       return { ...base, shape: 'boolean', field: form.field };
     case 'role':
       return { ...base, shape: 'role', field: form.field, roles: [...form.roles] };
+    case 'choice':
+      return { ...base, shape: 'choice', choices: form.choices.map(projectInformationMessage) };
     case 'none':
       return { ...base, shape: 'none' };
   }
@@ -128,6 +131,16 @@ function projectForm(form: QuestionForm): Record<string, unknown> {
       return projectConfirmation(form);
     case 'grimoire':
       return projectGrimoire(form);
+    case 'dreamerInformation':
+      return { type: form.type, targetSeat: form.targetSeat, goodRoles: [...form.goodRoles], evilRoles: [...form.evilRoles], pairs: form.pairs.map(pair => ({ goodRole: pair.goodRole, evilRole: pair.evilRole })) };
+    case 'savantInformation':
+      return { type: form.type, truthPolicy: form.truthPolicy };
+    case 'artistInformation':
+      return { type: form.type, question: form.question, answers: [...form.answers] };
+    case 'madness':
+      return { type: form.type, player: projectPlayer(form.player), evidence: form.evidence, ...(form.role === undefined ? {} : { role: form.role }) };
+    case 'booleanRuling':
+      return { type: form.type, yesLabel: form.yesLabel, noLabel: form.noLabel };
     default:
       return assertNever(form);
   }

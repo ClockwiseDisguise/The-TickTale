@@ -246,6 +246,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     let nomination: NominationResolution | undefined;
 
     switch (command.type) {
+      case 'privateVisit':
+        result = await started.loop.privateVisit(command.actor.seat, command.request, command.intentId);
+        break;
+      case 'judgeMadness':
+        result = await started.loop.judgeMadness(command.target, command.evidence, command.intentId);
+        break;
       case 'enterDay':
         result = await started.loop.enterDay();
         break;

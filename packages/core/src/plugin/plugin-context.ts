@@ -23,6 +23,7 @@ export type SelfPlayerRef = PlayerRef & {
 /** Immutable truthful snapshot for trusted character code, never a player DTO. */
 export type PluginPlayer = SelfPlayerRef;
 export interface PluginAbility {
+    readonly active: boolean;
     readonly instanceId: AbilityInstanceId;
     readonly role: RoleId;
     readonly mode: 'actual' | 'simulated';
@@ -59,6 +60,7 @@ export interface ChooseContext {
     role(options: ChooseRoleOptions): Promise<Role>;
 }
 export interface KillOptions {
+    readonly replaceLethal?: () => Promise<void>;
     /**
      * 额外的死亡标签。是谁动的手，宿主默认标成提交者自己。
      * 比如处决致死，就这样请求：`kill(target, { tags: ['execution'] })`。
@@ -94,17 +96,29 @@ export interface ActionContext {
     }): void;
 }
 export interface PluginContext<S extends PluginState = PluginState> {
+    borrow(role: RoleId, statePath: readonly string[]): PluginContext;
+    chooseFor(target: PlayerRef): ChooseContext;
+    retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {persistAfterSourceDeath?:boolean}): Promise<void>;
+    releaseRetainedAbility(target: PlayerRef): Promise<void>;
+    readonly gameFlags: { get(key: string): import('../domain/json.js').JsonValue | undefined; set(key: string, value: import('../domain/json.js').JsonValue): Promise<void> };
+    readonly nightDeathPolicy: { activate(): Promise<void>; resolve(): Promise<void> };
+    readonly informationPolicy: { readonly falseTownsfolk: boolean };
     /** 被动自身能力确实唤醒本席时显式记账；外部告知不能调用。 */
     awakenSelf(): void;
     readonly publiclyAlive: readonly number[];
     changeAlignment(target: PlayerRef, alignment: Alignment): Promise<void>;
     appearDead(): Promise<void>;
     readonly history: {
+      readonly nominations: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team }[];
+      readonly votes: readonly { readonly day: number; readonly phase: Phase; readonly seats: readonly number[]; readonly roles: readonly RoleId[]; readonly teams: readonly Team[] }[];
+      readonly executions: readonly { readonly day: number; readonly phase: Phase; readonly seat: number }[];
+      readonly resolutions: readonly { readonly day: number; readonly phase: Phase; readonly actor: number; readonly role: RoleId; readonly mode: 'actual'|'simulated'; readonly outcome: string; readonly reason?: string; readonly referenceMessage?: DeepReadonly<GameInformation>; readonly actualMessage?: DeepReadonly<GameInformation> }[];
       readonly deaths: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team; readonly tags: readonly DeathTag[] }[];
       readonly claims: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly claim: DeepReadonly<Extract<JournalEvent, { type: 'public.claim' }>['claim']> }[];
     };
     readonly clock: { readonly phase: Phase; readonly dayNumber: number; readonly nightNumber: number };
     readonly nightAwakened: readonly number[];
+    readonly nightExpectedAwakened: readonly number[];
     readonly self: SelfPlayerRef;
     /** Fresh immutable truthful snapshots, including dead players, in seat order. */
     readonly players: readonly PluginPlayer[];
@@ -165,5 +179,5 @@ export interface PluginContext<S extends PluginState = PluginState> {
      * 谁有资格换、换成什么由调用方插件自己判断（信任模型与 `kill` 一致）。
      * 空座位与未注册的角色照常抛 `RoleChangeError`；插件自己判断能力是否生效。
      */
-    changeRole(target: PlayerRef, role: RoleId): Promise<void>;
+    changeRole(target: PlayerRef, role: RoleId): Promise<{role:RoleId;alignment:Alignment} | void>;
 }

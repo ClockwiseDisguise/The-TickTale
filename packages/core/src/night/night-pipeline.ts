@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { abilityPresent, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
@@ -92,7 +93,7 @@ export async function runNight(
     for (const player of state.players) {
       const plugin = deps.registry.get(player.role);
       if (!plugin) continue;
-      if (!player.alive && plugin.actsWhileDead !== true) continue;
+      if (!abilityPresent(state, deps.registry, player) && !hasRetainedAbilityLink(state, deps.registry, player)) continue;
       const planner = plugin.hooks.onNightSchedule;
       if (!planner) continue;
 
@@ -127,7 +128,7 @@ export async function runNight(
       const player = findPlayer(state, entry.owner.seat);
       if (
         player && player.role === entry.role &&
-        (player.alive || deps.registry.get(entry.role)?.actsWhileDead === true)
+        abilityPresent(state, deps.registry, player)
       ) {
         // 座位定了就不会变，所以一定能找到人；这个分支只是让"万一找不到"
         // 的兜底路径别把指针跳过。
@@ -140,13 +141,14 @@ export async function runNight(
             nightNumber,
             night: control,
           });
-          await entry.run(context);
+          if (deps.registry.get(entry.role)?.team === 'demon') await context.nightDeathPolicy.resolve();
+          if (abilityPresent(state, deps.registry, player) && player.role === entry.role) await entry.run(context);
         }
         if (entry.kind === 'role' && entry.resolve) {
           const current = findPlayer(state, entry.owner.seat);
           if (
             current && current.role === entry.role &&
-            (current.alive || deps.registry.get(entry.role)?.actsWhileDead === true) &&
+            abilityPresent(state, deps.registry, current) &&
             abilityIdentityFor(current, entry.role).instanceId === instanceId
           ) {
             const context = await deps.buildContext({
@@ -161,6 +163,10 @@ export async function runNight(
             });
           }
         }
+      }
+      if(deps.registry.get(entry.role)?.team==='demon'&&state.arbitraryDeathNight===nightNumber){
+        const owner=findPlayer(state,entry.owner.seat);
+        if(owner)await(await deps.buildContext({owner,role:owner.role,nightNumber,night:scheduler.controlFor(owner.seat,owner.role)})).nightDeathPolicy.resolve();
       }
       entry = scheduler.takeNext();
     }

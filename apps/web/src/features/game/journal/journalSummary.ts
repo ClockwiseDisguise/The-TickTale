@@ -59,7 +59,9 @@ function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry
   }
   const actual = informationText(message, owner, reader);
   const sameTargets = selectedMessageTargets(matchingChoice, message);
-  const learned = message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
+  const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
+    : message.type === 'dreamerRoles' && sameTargets ? `对方是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`
+    : message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
     : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}` : actual;
   let normal = `${prefix}${matchingChoice ? '，' : ''}得知，${learned}。`;
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {

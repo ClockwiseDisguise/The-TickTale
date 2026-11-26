@@ -30,7 +30,7 @@ export function effectFixture(seats: readonly {
   const identity = abilityIdentityFor(players.find(player => player.seat === self.seat)!, self.role);
   return {
     players, runtime, ability: {
-      instanceId: identity.instanceId, role: identity.role, mode: 'actual'
+      instanceId: identity.instanceId, role: identity.role, mode: 'actual', active: true
     } satisfies PluginAbility, effects: {
       get: runtime.get
     }, update: (edit: Parameters<typeof runtime.update>[2]) => runtime.update(identity, memory, edit), status: (seat: number) => statusOf(players.find(player => player.seat === seat)!)
@@ -59,7 +59,7 @@ export function memoryUpdate(memory: PluginState) {
 }
 export function fixtureAbility(role: RoleId, mode: PluginAbility['mode'] = 'actual'): PluginAbility {
   return {
-    instanceId: 'fixture-ability' as AbilityInstanceId, role, mode
+    instanceId: 'fixture-ability' as AbilityInstanceId, role, mode, active: true
   };
 }
 export function fixturePlayer(spec: Pick<PluginPlayer, 'seat'> & Partial<PluginPlayer>): PluginPlayer {

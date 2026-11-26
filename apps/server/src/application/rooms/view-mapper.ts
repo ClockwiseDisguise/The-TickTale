@@ -73,7 +73,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
           ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
       };
     }),
-    ...(view.kind === 'player' ? { self: { usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' ? { self: { dayAbilities:snapshot.dayAbilities?.map(ability=>({...ability})), usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
     ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),
@@ -96,7 +96,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const storyteller = decision.kind === 'storyteller';
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
-  const type = form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+  const type = form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
@@ -113,6 +113,11 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,
     ...(type === 'information' ? { information: form } : {}),
+    ...(type === 'dreamerInformation' ? { dreamerInformation: form } : {}),
+    ...(type === 'savantInformation' ? { savantInformation: form } : {}),
+    ...(type === 'artistInformation' ? { artistInformation: form } : {}),
+    ...(type === 'madness' ? { madness: form } : {}),
+    ...(type === 'booleanRuling' ? { booleanRuling: form } : {}),
     ...(type === 'grimoire' ? { grimoire: form } : {}),
     ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
     allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),

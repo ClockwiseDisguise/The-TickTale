@@ -22,6 +22,8 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
   const journal = fixtureJournal({ seat: selfSeat, role: 'undertaker', mode: 'actual' });
   const ctx = {
     ...journal,
+    clock: {phase:'night',dayNumber:1,nightNumber:2},
+    history: {deaths:[],claims:[],nominations:[],votes:[],executions:[],resolutions:[]},
     ability: fixtureAbility('undertaker'),
     self: fixturePlayer({
       status: {

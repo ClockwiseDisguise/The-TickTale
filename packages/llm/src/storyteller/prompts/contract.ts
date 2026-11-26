@@ -10,6 +10,7 @@ import type {
   RegistrationOption,
   StorytellerQuestion,
 } from '@ticktale/core';
+import { projectInformationMessage } from './information.js';
 
 type RecognitionForm = Extract<QuestionForm, { type: 'recognition' }>;
 
@@ -80,6 +81,11 @@ function registrationContract(question: Extract<StorytellerQuestion, { type: 're
 }
 
 function informationContract(form: InformationForm): AnswerContract {
+  if (form.shape === 'choice') {
+    const choice = form.choices[0];
+    if (!choice) throw new Error('information choice question has no legal answer');
+    return { instructions: 'answer 必须完整返回 form.choices 中某一个合法信息对象，所有字段与该选项完全一致。不得改写目标、角色、真假值或增加字段；form.value 是机制参考，不是可自由修改的答案模板。', example: envelope(projectInformationMessage(choice)) };
+  }
   const value = cloneJson(form.value);
   if (!form.editable || form.shape === 'none') {
     return {
@@ -210,6 +216,27 @@ function formContract(form: QuestionForm): AnswerContract {
       return confirmationContract(form);
     case 'grimoire':
       return grimoireContract(form);
+    case 'dreamerInformation': {
+      const pair = form.pairs.find(pair => form.goodRoles.includes(pair.goodRole) && form.evilRoles.includes(pair.evilRole));
+      if (!pair) throw new Error('dreamerInformation question has no legal role pair');
+      return { instructions: 'answer 必须是 {"type":"dreamerRoles","player":{"seat":目标座位},"goodRole":"善良角色id","evilRole":"邪恶角色id"}。player.seat 必须等于 form.targetSeat，两个角色必须组成 form.pairs 的一对；不能自行拼接两个独立候选或加入其他字段。',
+        example: envelope({ type: 'dreamerRoles', player: { seat: form.targetSeat }, goodRole: pair.goodRole, evilRole: pair.evilRole }) };
+    }
+    case 'savantInformation': {
+      const policy = form.truthPolicy === 'oneTrue' ? '两条命题必须恰好一真一假，truths 中恰好一个 true。'
+        : form.truthPolicy === 'bothFalse' ? '两条命题都必须错误，truths 必须是 [false,false]。' : '两条命题真假组合不限，truths 仍须如实标注。';
+      return { instructions: `answer 必须是 {"type":"savantStatements","statements":["第一条命题","第二条命题"],"truths":[布尔值,布尔值]}。两条 statements 均须非空且依据说书上下文构造。${policy} truths 仅供服务端私密校验，绝不能把真假标签或说明写入发给玩家的 statements。不要向玩家揭示哪条为真。`,
+        example: envelope({ type: 'savantStatements', statements: ['第一条命题', '第二条命题'], truths: form.truthPolicy === 'bothFalse' ? [false, false] : [true, false] }) };
+    }
+    case 'artistInformation': {
+      const selected = form.answers[0];
+      if (!selected) throw new Error('artistInformation question has no legal answer');
+      return { instructions: 'answer 必须是 {"type":"artistAnswer","question":"原问题","answer":"yes/no/unknown之一"}。question 必须逐字等于 form.question，answer 必须来自 form.answers；不要改写问题或增加解释、其他字段。', example: envelope({ type: 'artistAnswer', question: form.question, answer: selected }) };
+    }
+    case 'madness':
+      return { instructions: 'answer 必须是 {"execute":true} 或 {"execute":false}，仅裁定是否因本次疯狂证据处决指定玩家。不能包含其他字段，也不要向玩家转述说书人的私密证据、角色或裁定理由。', example: envelope({ execute: false }) };
+    case 'booleanRuling':
+      return { instructions: 'answer 必须是字面量 true 或 false，分别对应 form.yesLabel 与 form.noLabel。不要返回对象、标签文字或额外解释。', example: envelope(false) };
     default:
       return assertNever(form);
   }

@@ -117,6 +117,16 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔'],
+  [{ type: 'abilityMalfunctionCount', count: 2 }, '2 名玩家的能力'],
+  [{ type: 'demonVoted', yes: true }, '有恶魔投过票'],
+  [{ type: 'minionNominated', yes: false }, '没有爪牙发起过提名'],
+  [{ type: 'sameAlignment', players: [{ seat: 2 }, { seat: 3 }], yes: false }, '属于不同阵营'],
+  [{ type: 'artistAnswer', question: '3号是恶魔吗？', answer: 'unknown' }, '我不知道'],
+  [{ type: 'savantStatements', statements: ['2号是善良的', '3号是善良的'] }, '第一条：2号是善良的'],
+  [{ type: 'jugglerCount', count: 5 }, '5 次正确'],
+  [{ type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 3 }] }, '杀死你的恶魔'],
+  [{ type: 'madness', source: 'cerenovus', role: 'monk', untilDawn: 2 }, '疯狂地证明自己是僧侣'],
   [{ type: 'identity', role: 'imp', alignment: 'evil' }, '小恶魔，阵营为邪恶'],
   [{ type: 'wokeCount', count: 2 }, '2 人在当晚因自身能力被唤醒'],
   [{ type: 'outsiderRoles', roles: ['tinker', 'goon'] }, '修补匠、莽夫'],

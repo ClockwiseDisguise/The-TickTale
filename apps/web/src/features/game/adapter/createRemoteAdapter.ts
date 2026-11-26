@@ -82,7 +82,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const uiRole = (id: string | undefined): string => {
     if (!id) return '';
     return latest?.roles.find(role => role.id === id)?.icon
-      ?? ({ 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman' } as Record<string, string>)[id]
+      ?? ({ 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman', 'no-dashii':'Nodashii' } as Record<string, string>)[id]
       ?? id.charAt(0).toUpperCase() + id.slice(1);
   };
   const backendRole = (id: string): string => {
@@ -209,6 +209,17 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
       case 'moonchildClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
+      case 'privateVisit': {
+        if (command.key !== 'artist' && command.key !== 'savant') throw new Error('请选择私访能力');
+        return gameCommand({ type: 'privateVisit', intentId: command.intentId!, request: command.key === 'artist' ? { type: 'artist', question: command.text?.trim() ?? '' } : { type: 'savant' } });
+      }
+      case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
+      case 'klutzClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'custom', tag: 'klutz', text: String(numberSeat(command.id)) } });
+      case 'jugglerClaim': {
+        const ids = command.ids ?? [], roleIds = command.roleIds ?? [];
+        if (!ids.length || ids.length > 5 || ids.length !== roleIds.length) throw new Error('请完成一到五次角色猜测');
+        return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'roleGuess', guesses: ids.map((id, index) => ({ target: numberSeat(id), role: backendRole(roleIds[index]!) })) } });
+      }
       case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
       case 'storytellerKill': requireStoryteller(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });

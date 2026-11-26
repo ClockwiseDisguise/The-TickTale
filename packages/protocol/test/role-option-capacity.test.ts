@@ -1,8 +1,16 @@
 import { expect, it } from 'vitest';
 import { snapshotSchema, decisionSchema, grimoireFormSchema, informationFormSchema } from '../src/index.js';
+import { createOfficialRegistry } from '../../characters/src/registry.js';
 
 const ids = Array.from({ length: 49 }, (_, index) => index === 0 ? 'drunk' : `role${index}`);
 const catalogue = ids.map(id => ({ id, name: id, enabled: true, team: 'townsfolk' as const, icon: id }));
+
+it('72角色目录中的39个镇民可同时作为成对信息的合法候选',()=>{
+  const registry=createOfficialRegistry(),expanded=registry.all(),townsfolk=registry.byTeam('townsfolk').map(role=>role.id);
+  expect(townsfolk.length).toBeGreaterThan(30);
+  expect(snapshotSchema.shape.roles.safeParse(expanded.map(role=>({id:role.id,name:role.id,enabled:true,team:role.team,icon:role.id}))).success).toBe(true);
+  expect(decisionSchema.safeParse({id:'wide-pair',kind:'storyteller',type:'pairInformation',prompt:'角色信息',canAnswer:true,candidates:[1,2],min:1,max:1,roles:townsfolk,pairs:[{first:1,second:2,roles:townsfolk}],allowNone:false}).success).toBe(true);
+});
 
 it('快照承载扩展后的49个可用角色，同时保留列表大小边界', () => {
   expect(snapshotSchema.shape.roles.safeParse(catalogue).success).toBe(true);

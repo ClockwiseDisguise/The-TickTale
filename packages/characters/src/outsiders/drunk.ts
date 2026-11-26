@@ -1,6 +1,17 @@
-import type { DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
+import type { CharacterHooks, DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
+import { dreamer } from '../townsfolk/dreamer.js';
+import { mathematician } from '../townsfolk/mathematician.js';
+import { flowergirl } from '../townsfolk/flower-girl.js';
+import { towncrier } from '../townsfolk/town-crier.js';
+import { savant } from '../townsfolk/savant.js';
+import { seamstress } from '../townsfolk/seamstress.js';
+import { artist } from '../townsfolk/artist.js';
+import { juggler } from '../townsfolk/juggler.js';
+import { sage } from '../townsfolk/sage.js';
+import { snakeCharmer } from '../townsfolk/snake-charmer.js';
+import { philosopher } from '../townsfolk/philosopher.js';
 import { chambermaid } from '../townsfolk/chambermaid.js';
 import { sailor } from '../townsfolk/sailor.js';
 import { innkeeper } from '../townsfolk/innkeeper.js';
@@ -44,6 +55,17 @@ interface DrunkRecord {
 * 否则说书人无法把他当作「不在场镇民」的伪装。实际候选还要再按剧本过滤。
 */
 const TOWNSFOLK = [
+  dreamer,
+  mathematician,
+  flowergirl,
+  towncrier,
+  savant,
+  seamstress,
+  artist,
+  juggler,
+  sage,
+  snakeCharmer,
+  philosopher,
   washerwoman,
   librarian,
   investigator,
@@ -137,6 +159,7 @@ function scheduleDisguise(view: NightScheduleView): readonly NightSchedulePlan[]
   const disguise = disguisePlugin(record);
   if (!disguise)
     return [];
+  if (!view.self.alive && !disguise.actsWhileDead) return [];
   const revivalFirst = !!view.revived && !disguise.hooks.onNight && !!disguise.hooks.onFirstNight;
   const firstNight = view.nightNumber === 1 || revivalFirst;
   const action = firstNight ? disguise.hooks.onFirstNight : disguise.hooks.onNight;
@@ -146,17 +169,30 @@ function scheduleDisguise(view: NightScheduleView): readonly NightSchedulePlan[]
       ...(revivalFirst ? { onRevival: 'immediate' as const } : {}),
       order: order ?? 0, action: async (ctx) => {
         const current = drunkRecord(ctx);
-        if (!current || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId)
+        const active = () => ctx.ability.role === 'drunk' && ctx.ability.active !== false && (ctx.self.alive || disguise.actsWhileDead === true) && ctx.ability.instanceId === instanceId;
+        if (!current || !active())
           return;
         await ensureDrunkenness(ctx);
-        if (!action || ctx.self.role !== 'drunk' || !ctx.self.alive || ctx.ability.instanceId !== instanceId)
+        if (!active())
           return;
         const simulated = ctx.simulate(current.disguise, ['drunk', 'simulatedState']);
-        await action(Object.assign(simulated, {
+        const plans = disguise.hooks.onNightSchedule?.({ self: simulated.self, players: simulated.players, state: simulated.state, ability: simulated.ability, nightNumber: ctx.nightNumber });
+        for (const plan of plans ?? []) ctx.night.insert(async () => {
+          if (ctx.ability.active === false || (!ctx.self.alive && !disguise.actsWhileDead)) return;
+          await plan.action(Object.assign(ctx.simulate(current.disguise, ['drunk', 'simulatedState']), { nightNumber: ctx.nightNumber }) as NightContext);
+        }, { order: plan.order });
+        if (action) await action(Object.assign(simulated, {
           nightNumber: ctx.nightNumber
         }) as NightContext);
       }
     }];
+}
+/** Forward observations through an explicitly simulated binding; no passive verdict is borrowed. */
+async function forwardDisguised(ctx: PluginContext, key: keyof CharacterHooks, event?: unknown): Promise<void> {
+  const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
+  if (!record || !plugin || (!ctx.self.alive && !plugin.actsWhileDead)) return;
+  const hook = plugin.hooks[key];
+  if (typeof hook === 'function') await (hook as (context: PluginContext, event: unknown) => unknown)(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
 }
 async function disguisedDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
   const record = drunkRecord(ctx);
@@ -170,6 +206,7 @@ async function disguisedOtherDeath(ctx: PluginContext, event: DeathEvent): Promi
 }
 export const drunk = defineCharacter('drunk', '酒鬼', {
   team: 'outsider',
+  actsWhileDead: true,
   firstNightOrder: 0,
   setup: {
     requirements: [
@@ -244,6 +281,22 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
     onDeath: disguisedDeath,
     onOtherDeath: disguisedOtherDeath,
     onFirstNight: ensureDrunkenness,
+    onPrivateVisit: (ctx, event) => forwardDisguised(ctx, 'onPrivateVisit', event),
+    onPublicClaim: (ctx, event) => forwardDisguised(ctx, 'onPublicClaim', event),
+    onNomination: (ctx, event) => forwardDisguised(ctx, 'onNomination', event),
+    onExecution: (ctx, event) => forwardDisguised(ctx, 'onExecution', event),
+    onVoteResult: (ctx, event) => forwardDisguised(ctx, 'onVoteResult', event),
+    onDawn: (ctx, event) => forwardDisguised(ctx, 'onDawn', event),
+    onDusk: (ctx, event) => forwardDisguised(ctx, 'onDusk', event),
+    onStatusChanged: (ctx, event) => forwardDisguised(ctx, 'onStatusChanged', event),
+    onRoleChanged: (ctx, event) => forwardDisguised(ctx, 'onRoleChanged', event),
+    onAlignmentChanged: (ctx, event) => forwardDisguised(ctx, 'onAlignmentChanged', event),
+    onChosen: (ctx, event) => forwardDisguised(ctx, 'onChosen', event),
+    onRevived: async ctx => { await forwardDisguised(ctx, 'onRevived'); await ensureDrunkenness(ctx); },
+    passive: { expectedNightWake: ctx => {
+      const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
+      return !!record && !!plugin?.hooks.passive?.expectedNightWake?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']));
+    } },
     onAbilityLost: async (ctx, event) => {
       // 死亡不解除醉酒：酒鬼永远醉，换掉角色才不再是酒鬼。
       const record = drunkRecord(ctx);

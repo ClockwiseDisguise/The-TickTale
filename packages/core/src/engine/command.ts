@@ -27,6 +27,7 @@ export interface PlayerActor {
 }
 
 export type CommandActor = StorytellerActor | PlayerActor;
+export type PrivateVisitRequest = { readonly type: 'savant' } | { readonly type: 'artist'; readonly question: string };
 
 /**
  * 夜晚结束、进入白天。
@@ -132,6 +133,8 @@ export interface ForceEndCommand {
 
 /** 首批命令面的完整联合；`type` 是判别符。 */
 export type Command =
+  | { readonly type: 'privateVisit'; readonly actor: PlayerActor; readonly request: PrivateVisitRequest; readonly intentId: string }
+  | { readonly type: 'judgeMadness'; readonly actor: StorytellerActor; readonly target: number; readonly evidence: string; readonly intentId: string }
   | { readonly type: 'startVote'; readonly actor: StorytellerActor; readonly token: string }
   | EnterDayCommand
   | EndDayCommand
@@ -174,6 +177,8 @@ const COMMAND_RULES: Readonly<Record<CommandType, CommandRule>> = {
   startVote: { actor: 'storyteller', dayOnly: true },
   endNominations: { actor: 'storyteller', dayOnly: true },
   publicClaim: { actor: 'player', dayOnly: true },
+  privateVisit: { actor: 'player', dayOnly: true },
+  judgeMadness: { actor: 'storyteller', dayOnly: false },
   storytellerKill: { actor: 'storyteller', dayOnly: false },
   forceEnd: { actor: 'storyteller', dayOnly: false },
 };
@@ -222,6 +227,16 @@ export function assertCommand(state: GameState, command: Command): void {
   }
 
   switch (command.type) {
+    case 'privateVisit':
+      if (!findPlayer(state, command.actor.seat)?.alive) throw new CommandError('only living players can visit privately');
+      if (command.request?.type !== 'savant' && command.request?.type !== 'artist') throw new CommandError('invalid private visit request');
+      if (command.request.type === 'artist' && (typeof command.request.question !== 'string' || !command.request.question.trim() || command.request.question.length > 4096)) throw new CommandError('artist requires a question');
+      if (typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('a stable intentId is required');
+      return;
+    case 'judgeMadness':
+      assertSeat(state, command.target, 'target');
+      if (typeof command.evidence !== 'string' || !command.evidence.trim() || command.evidence.length > 4096 || typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('madness requires evidence and a stable intentId');
+      return;
     case 'nominate':
       assertSeat(state, command.nominee, 'nominee');
       return;

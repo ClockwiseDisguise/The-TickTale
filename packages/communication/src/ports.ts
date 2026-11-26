@@ -92,8 +92,10 @@ export type SeatActionCommand =
   | { type: 'decision.answer'; decisionId: string; answer: readonly number[] | string | null }
   | { type: 'vote.set'; voteId: string; raised: boolean; useDeadVote: boolean }
   | { type: 'nominate'; nominee: number }
+  | { type: 'privateVisit'; intentId: string; request: { type: 'artist'; question: string } | { type: 'savant' } }
   | { type: 'publicClaim'; claim: { type: 'slayer' | 'moonchild'; target: number; intentId: string } }
-  | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: 'gossip'; text: string } }
+  | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: 'gossip' | 'klutz'; text: string } }
+  | { type: 'publicClaim'; intentId: string; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
   | { type: 'grimoire.open' | 'grimoire.finish'; grantId: string };
 
 export type SeatActionReceipt = Pick<SeatChatReceipt, 'gameId' | 'playerId' | 'operationId' | 'accepted'>;

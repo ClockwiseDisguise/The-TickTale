@@ -3,11 +3,14 @@ import type { PanelProps } from '../panels/types';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { declarationOwner } from './useDeclarationReview';
+import { PrivateVisit } from './PrivateVisit';
 
-type Retry = { intentId: string; day?: number } & ({ type?: 'slayer' | 'moonchild'; id: string } | { type: 'statement'; text: string });
+type Retry = { intentId: string; day?: number } & ({ type?: 'slayer' | 'moonchild' | 'klutz'; id: string } | { type: 'statement'; text: string } | { type: 'juggler'; guesses: {id:string;roleId:string}[] });
 /** 每种声明角色在每天各有一次机会；服务端按角色类型记录用量。 */
 function usedToday(snapshot: RoomSnapshot, roleId: string) {
-  const key = roleId.toLowerCase();
+  const meta = snapshot.dayAbilities?.find(ability=>ability.role===roleId.toLowerCase());
+  if (meta) return meta.remaining <= 0;
+  const key = roleId === 'Juggler' ? 'roleGuess' : roleId === 'Klutz' ? 'custom' : roleId.toLowerCase();
   return (snapshot.usedDeclarationsToday ?? []).includes(key)
     || [snapshot.pendingDeclarationReview, snapshot.declarationReviewResult]
       .some(item => item && item.day === snapshot.round && declarationOwner(snapshot, item.actor) && 'claim' in item && item.claim.type === key);
@@ -32,10 +35,16 @@ function moonchildAvailable(snapshot: RoomSnapshot) {
   if (seat?.alive !== false || !diedToday(snapshot, seat.number)) return false;
   return !['accepting', 'debate', 'vote'].includes(snapshot.dayStage);
 }
+function klutzAvailable(snapshot: RoomSnapshot) {
+  const meta=snapshot.dayAbilities?.find(ability=>ability.role==='klutz');
+  if (!meta) return moonchildAvailable(snapshot);
+  return snapshot.phase==='day' && snapshot.viewer==='player' && snapshot.seats.find(seat=>seat.id===snapshot.selfSeatId)?.alive===false
+    && meta.publiclyDead===true && meta.remaining>0 && !['accepting','debate','vote'].includes(snapshot.dayStage);
+}
 
 function claimTargets(snapshot: RoomSnapshot, roleId: string) {
   if (!roleId || snapshot.phase !== 'day' || snapshot.viewer !== 'player' || !snapshot.selfSeatId || snapshot.pendingDeclaration || usedToday(snapshot, roleId)) return [];
-  if (roleId === 'Moonchild') return snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => seat.id);
+  if (roleId === 'Moonchild' || roleId === 'Klutz') return snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => seat.id);
   if (['accepting', 'execution', 'complete'].includes(snapshot.dayStage)) return [];
   return snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
 }
@@ -46,7 +55,8 @@ function readRetry(key: string, day: number): Retry | null {
     if (!value || typeof value.intentId !== 'string') return null;
     if (value.day !== undefined && value.day !== day) { sessionStorage.removeItem(key); return null; }
     if (value.type === 'statement' && typeof value.text === 'string') return value;
-    return (value.type === undefined || value.type === 'slayer' || value.type === 'moonchild') && typeof value.id === 'string' ? value : null;
+    if (value.type === 'juggler' && Array.isArray(value.guesses) && value.guesses.length > 0 && value.guesses.length <= 5 && value.guesses.every((guess:{id?:unknown;roleId?:unknown}) => typeof guess.id === 'string' && typeof guess.roleId === 'string')) return value;
+    return (value.type === undefined || value.type === 'slayer' || value.type === 'moonchild' || value.type === 'klutz') && typeof value.id === 'string' ? value : null;
   } catch { return null; }
 }
 
@@ -54,7 +64,7 @@ function readRetry(key: string, day: number): Retry | null {
 export function DeclarationPanel(props: PanelProps) {
   const { snapshot } = props;
   const key = `declaration:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.selfSeatId}`;
-  return <DeclarationForm key={`${key}:${snapshot.round}`} {...props} storageKey={key} />;
+  return <><DeclarationForm key={`${key}:${snapshot.round}`} {...props} storageKey={key} /><PrivateVisit key={`private:${key}:${snapshot.round}:${snapshot.myRole?.roleId}:${snapshot.dayAbilities?.[0]?.epoch}`} snapshot={snapshot} send={props.send} /></>;
 }
 
 function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps & { storageKey: string }) {
@@ -63,12 +73,14 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
   const [roleId, setRoleId] = useState('');
   const [target, setTarget] = useState('');
   const [statement, setStatement] = useState('');
+  const [guesses, setGuesses] = useState([{id:'',roleId:''}]);
+  const guessLimit = snapshot.dayAbilities?.find(ability=>ability.role==='juggler')?.remaining ?? 5;
   const gossipAvailable = snapshot.script?.roles.includes('Gossip')
     && snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive === true;
-  const availableRoles = ['Slayer', ...(moonchildAvailable(snapshot) ? ['Moonchild'] : []), ...(gossipAvailable ? ['Gossip'] : [])]
+  const availableRoles = ['Slayer', ...(moonchildAvailable(snapshot) ? ['Moonchild'] : []), ...(gossipAvailable ? ['Gossip'] : []), ...(snapshot.script?.roles.includes('Juggler') && snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive ? ['Juggler'] : []), ...(snapshot.script?.roles.includes('Klutz') && klutzAvailable(snapshot) ? ['Klutz'] : [])]
     .filter(role => !usedToday(snapshot, role));
   const consumed = availableRoles.length === 0;
-  const stageBlocked = roleId === 'Moonchild'
+  const stageBlocked = roleId === 'Moonchild' || roleId === 'Klutz'
     ? ['accepting', 'debate', 'vote'].includes(snapshot.dayStage)
     : ['accepting', 'execution', 'complete'].includes(snapshot.dayStage);
   const inert = snapshot.phase !== 'day' || snapshot.viewer !== 'player' || !snapshot.selfSeatId || remoteWriteBlocked(snapshot) || !!snapshot.pendingDeclaration || !!snapshot.pendingDeclarationReview;
@@ -78,7 +90,7 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
   // 角色选择器只随面板整体状态禁用：若跟随所选角色的阶段限制，处决/收尾阶段选中猎手后会无法改选或清空。
   const rolePickerBlocked = inert || consumed;
   const eligible = claimTargets(snapshot, roleId);
-  const targetName = (roleId === 'Slayer' || roleId === 'Moonchild') && eligible.includes(target) ? snapshot.seats.find(seat => seat.id === target) : undefined;
+  const targetName = (roleId === 'Slayer' || roleId === 'Moonchild' || roleId === 'Klutz') && eligible.includes(target) ? snapshot.seats.find(seat => seat.id === target) : undefined;
   useEffect(() => { if (target && !targetName) setTarget(current => current === target ? '' : current); }, [target, targetName]);
   useEffect(() => {
     if (!retry) return;
@@ -95,11 +107,13 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
     if (intent ? submitBlocked : baseBlocked) return;
     const value = intent ?? submitted.current;
     if (!value || (submitted.current && value.intentId !== submitted.current.intentId)) return;
-    if (value.type !== 'statement' && !value.id) return;
+    if (value.type !== 'statement' && value.type !== 'juggler' && !value.id) return;
     submitted.current = value;
     try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Retry remains available for this mounted view. */ }
     setRetry(value);
-    send(value.type === 'statement'
+    send(value.type === 'juggler' ? { type: 'jugglerClaim', ids: value.guesses.map(guess=>guess.id), roleIds:value.guesses.map(guess=>guess.roleId),intentId:value.intentId }
+      : value.type === 'klutz' ? { type:'klutzClaim',id:value.id,intentId:value.intentId }
+      : value.type === 'statement'
       ? { type: 'publicClaim', text: value.text, intentId: value.intentId }
       : value.type === 'moonchild' ? { type: 'moonchildClaim', id: value.id, intentId: value.intentId }
       : { type: 'slayerClaim', id: value.id, intentId: value.intentId });
@@ -128,6 +142,21 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
           const text = statement.trim();
           if (text) submit({ type: 'statement', text, intentId: crypto.randomUUID(), day: snapshot.round });
         }}>确认公开造谣</button>
+      </>}
+      {roleId === 'Klutz' && <>
+        <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={targetName ? [target] : []} label="呆瓜选择目标" disabled={blocked} onChange={([id])=>setTarget(id??'')} />
+        <p className="muted">公开选择一名存活玩家；若他是邪恶的，你的阵营落败。</p>
+        <button className="button button--primary" disabled={submitBlocked || !targetName} onClick={()=>targetName && submit({type:'klutz',id:target,intentId:crypto.randomUUID(),day:snapshot.round})}>确认呆瓜选择</button>
+      </>}
+      {roleId === 'Juggler' && <>
+        <p className="muted">公开猜测至多五次玩家角色。只有你作为杂耍艺人的首个白天才会产生真实信息。</p>
+        {guesses.map((guess,index)=><div className="game-section game-stack" key={index}>
+          <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={guess.id?[guess.id]:[]} label={`第${index+1}次猜测玩家`} disabled={blocked} onChange={([id])=>setGuesses(current=>current.map((value,i)=>i===index?{...value,id:id??''}:value))} />
+          <RoleSelection snapshot={snapshot} begin={begin} eligible={snapshot.script?.roles??[]} selected={guess.roleId?[guess.roleId]:[]} label={`第${index+1}次猜测角色`} disabled={blocked} onChange={([id])=>setGuesses(current=>current.map((value,i)=>i===index?{...value,roleId:id??''}:value))} />
+          {guesses.length>1&&<button className="button button--ghost" disabled={blocked} onClick={()=>setGuesses(current=>current.filter((_,i)=>i!==index))}>移除第{index+1}次猜测</button>}
+        </div>)}
+        <button className="button button--secondary" disabled={blocked || guesses.length>=guessLimit} onClick={()=>setGuesses(current=>[...current,{id:'',roleId:''}])}>增加一次猜测</button>
+        <button className="button button--primary" disabled={submitBlocked || guesses.length>guessLimit || guesses.some(guess=>!eligible.includes(guess.id)||!snapshot.script?.roles.includes(guess.roleId))} onClick={()=>submit({type:'juggler',guesses,intentId:crypto.randomUUID(),day:snapshot.round})}>确认公开猜测</button>
       </>}
     </>}
   </div>;

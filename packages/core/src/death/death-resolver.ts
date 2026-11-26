@@ -94,6 +94,12 @@ export function createDeathResolver(
             : await conditionalPrevention(state, deps, intent) ?? await runWillDeath(state, deps, intent, target);
           if (replacement) {
             preventedBy = [replacement];
+          } else if (state.phase === 'night' && state.arbitraryDeathNight === state.dayNumber + 1 && intent.tags.includes('demon-ability')
+            && !await (await deps.buildContext(target)).storyteller.decide({ type:'freeform', prompt:'新恶魔诞生的任意死亡之夜：是否允许这次原恶魔击杀生效？允许时保留原恶魔来源',
+              form:{type:'booleanRuling',yesLabel:'允许原恶魔击杀',noLabel:'阻止本次击杀'}, schema:{parse(value:unknown){if(typeof value !== 'boolean') throw new Error('requires boolean'); return value;}} })) {
+            preventedBy = [{ player: intent.target, plugin: state.arbitraryDeathSource?.role ?? 'arbitrary-deaths' }];
+          } else if (intent.replaceLethal) {
+            await intent.replaceLethal();
           } else if (applyDeath(target)) {
             // Stage 3. The snapshot reads alive: false — hooks observe the
             // death, not the dying.

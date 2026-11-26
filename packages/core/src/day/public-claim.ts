@@ -43,7 +43,8 @@ export async function submitPublicClaim(
   if (!player) {
     throw new PublicClaimError(`no player occupies seat ${request.player}`);
   }
-  if (!isAliveForRules(player) && request.claim.type !== 'slayer' && request.claim.type !== 'moonchild') {
+  if (!isAliveForRules(player) && request.claim.type !== 'slayer' && request.claim.type !== 'moonchild'
+    && !(request.claim.type === 'custom' && request.claim.tag === 'klutz')) {
     throw new PublicClaimError(`seat ${player.seat} is dead and cannot make a public claim`);
   }
 

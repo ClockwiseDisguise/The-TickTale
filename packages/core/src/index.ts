@@ -62,6 +62,7 @@ export type {
   BluffsForm,
   QuestionForm,
   InformationForm,
+  DreamerInformationForm, SavantInformationForm, ArtistInformationForm, MadnessForm,
   ConfirmationForm,
   QuestionSource,
   PlayerCountRange,

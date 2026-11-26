@@ -2,7 +2,7 @@ import type { RoleDto } from '@ticktale/protocol';
 import type { CharacterRegistry } from '@ticktale/core';
 import type { RoomScript } from '@ticktale/room';
 import { characterName, troubleBrewingCatalogue } from '@ticktale/characters';
-const ICONS: Record<string, string> = { 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman' };
+const ICONS: Record<string, string> = { 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman', 'no-dashii': 'Nodashii' };
 export function roleCatalogue(registry: CharacterRegistry): RoleDto[] {
   const roles = new Map(troubleBrewingCatalogue.map(role => [role.id, role]));
   for (const role of registry.all()) {

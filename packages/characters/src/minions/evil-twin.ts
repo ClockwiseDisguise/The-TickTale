@@ -1,0 +1,70 @@
+import type { PluginContext } from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+import { impaired, playerRef } from '../ability/ability.js';
+interface TwinRecord {
+    seat: number;
+    executed?: boolean;
+    announced?: boolean;
+    started?: boolean;
+    partnerRole?: string;
+}
+const record = (ctx: PluginContext) => ctx.state.evilTwin as TwinRecord | undefined;
+async function pair(ctx: PluginContext): Promise<void> {
+    const previous = record(ctx);
+    const buddy = ctx.players.find(p => p.seat === previous?.seat);
+    if (previous && buddy?.alignment !== ctx.self.alignment)
+        return;
+    if (!ctx.ability.active || impaired(ctx))
+        return;
+    const candidates = ctx.players.filter(p => p.seat !== ctx.self.seat && p.alignment !== ctx.self.alignment);
+    if (!candidates.length) {
+        await ctx.update(d => { delete d.state.evilTwin; });
+        return;
+    }
+    const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '镜像双子：选择一名对立阵营玩家成为对立双子', candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
+    await ctx.update(d => { d.state.evilTwin = { seat: target!.seat, ...(previous?.started || ctx.state.evilTwinStarted===true ? {started:true}: {}) } satisfies TwinRecord; });
+}
+async function recognize(ctx: PluginContext): Promise<void> {
+    await pair(ctx);
+    const r = record(ctx);
+    if (!r || !ctx.ability.active || impaired(ctx))
+        return;
+    const buddy = ctx.players.find(p => p.seat === r.seat)!;
+    if(r.announced && r.partnerRole===buddy.role)return;
+    ctx.awakenSelf();
+    await ctx.informPlayer(playerRef(ctx.self), { type: 'playerRole', player: { seat: buddy.seat }, role: buddy.role });
+    await ctx.informPlayer(playerRef(buddy), { type: 'playerRole', player: { seat: ctx.self.seat }, role: ctx.self.role });
+    await ctx.update(d => { const current=d.state.evilTwin as TwinRecord;current.announced=true;current.partnerRole=buddy.role; });
+}
+export const evilTwin = defineCharacter('eviltwin', '镜像双子', {
+    team: 'minion', firstNightOrder: 98,
+    hooks: {
+        onSetup: pair, onFirstNight: async ctx=>{await ctx.update(d=>{d.state.evilTwinStarted=true;});await pair(ctx);if(record(ctx))await ctx.update(d=>{(d.state.evilTwin as TwinRecord).started=true;});await recognize(ctx);},
+        onDeath: async (ctx, event) => { if (event.tags.includes('execution') && ctx.self.alignment === 'good' && !impaired(ctx) && record(ctx))
+            await ctx.update(d => { (d.state.evilTwin as TwinRecord).executed = true; }); },
+        onStatusChanged: async (ctx) => { if (!impaired(ctx)){await pair(ctx);if(record(ctx)?.started)await recognize(ctx);} },
+        onRoleChanged: async (ctx) => { await pair(ctx); if(record(ctx)?.started)await recognize(ctx); },
+        onAlignmentChanged: async (ctx) => { await pair(ctx); if(record(ctx)?.started)await recognize(ctx); },
+        onExecution: async (ctx, event) => {
+            if (!ctx.ability.active || impaired(ctx))
+                return;
+            const r = record(ctx);
+            if (!r)
+                return;
+            const executed = ctx.players.find(p => p.seat === event.player.seat);
+            if ((event.player.seat === ctx.self.seat || event.player.seat === r.seat) && executed?.alignment === 'good')
+                await ctx.update(d => { (d.state.evilTwin as TwinRecord).executed = true; });
+        },
+        winCondition: (ctx, event) => {
+            const r = record(ctx);
+            if (r?.executed)
+                return { winner: 'evil', reason: 'good-twin-executed' };
+            if (!r || !ctx.ability.active || impaired(ctx))
+                return null;
+            const buddy = ctx.players.find(p => p.seat === r.seat);
+            return event.current?.winner === 'good' && ctx.self.alive && buddy?.alive ? 'defer' : null;
+        },
+        onAbilityLost: async (ctx, e) => { if (e.reason === 'roleChange')
+            await ctx.update(d => { delete d.state.evilTwin;delete d.state.evilTwinStarted; }); },
+    },
+});

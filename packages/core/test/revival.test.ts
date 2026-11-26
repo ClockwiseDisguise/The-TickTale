@@ -26,7 +26,7 @@ describe('revival', () => {
     const state = testState('night', 0, [testPlayer(1)]);
     const revived: number[] = [];
     const actions = createRevivalActions(state, {
-      onRevived: (seat) => revived.push(seat),
+      onRevived: (seat) => { revived.push(seat); },
     });
 
     // The ref's snapshot is stale on purpose: the record decides.
@@ -58,7 +58,7 @@ describe('revival', () => {
     const state = testState('night', 0, [testPlayer(1, { alive: false })]);
     const revived: number[] = [];
     const actions = createRevivalActions(state, {
-      onRevived: (seat) => revived.push(seat),
+      onRevived: (seat) => { revived.push(seat); },
     });
 
     await actions.revive(ref(1, false));

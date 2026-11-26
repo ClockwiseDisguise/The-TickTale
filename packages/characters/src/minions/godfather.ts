@@ -48,14 +48,14 @@ async function outsiderDiedToday(ctx: PluginContext): Promise<boolean> {
 }
 
 async function revenge(ctx: NightContext): Promise<void> {
-  if (!ctx.self.alive || (ctx.ability.mode === 'actual' && ctx.self.role !== ctx.ability.role)) return;
+  if (!ctx.ability.active) return;
   if ((ctx.state.godfather as GodfatherRecord | undefined)?.resolvedDay === ctx.clock.dayNumber) return;
   if (!await outsiderDiedToday(ctx)) return;
   await ctx.action.run('kill', async () => {
     await ctx.update(draft => { draft.state.godfather = { resolvedDay: ctx.clock.dayNumber } satisfies GodfatherRecord; });
     const target = await ctx.choose.player({ prompt: '教父：今天有外来者死亡，选择一名玩家，他死亡', candidates: ctx.players.map(playerRef) });
     await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target) });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.ability.active) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;
     }

@@ -45,7 +45,7 @@ interface Host {
   actions: BoundSeatActions;
   opportunities: Map<string, Opportunity>;
 }
-const forced = (task: PlayerActionTask) => task.kind !== 'ability' && task.kind !== 'nominate';
+const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate';
 const paused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
 
 export function createRoomAiPlayers(options: RoomAiPlayersOptions) {

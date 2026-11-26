@@ -1,4 +1,27 @@
 import { pukka } from './demons/pukka.js';
+import { dreamer } from './townsfolk/dreamer.js';
+import { mathematician } from './townsfolk/mathematician.js';
+import { flowergirl } from './townsfolk/flower-girl.js';
+import { towncrier } from './townsfolk/town-crier.js';
+import { savant } from './townsfolk/savant.js';
+import { seamstress } from './townsfolk/seamstress.js';
+import { artist } from './townsfolk/artist.js';
+import { juggler } from './townsfolk/juggler.js';
+import { sage } from './townsfolk/sage.js';
+import { snakeCharmer } from './townsfolk/snake-charmer.js';
+import { philosopher } from './townsfolk/philosopher.js';
+import { mutant } from './outsiders/mutant.js';
+import { sweetheart } from './outsiders/sweetheart.js';
+import { barber } from './outsiders/barber.js';
+import { klutz } from './outsiders/klutz.js';
+import { evilTwin } from './minions/evil-twin.js';
+import { witch } from './minions/witch.js';
+import { cerenovus } from './minions/cerenovus.js';
+import { pitHag } from './minions/pit-hag.js';
+import { fangGu } from './demons/fang-gu.js';
+import { vigormortis } from './demons/vigormortis.js';
+import { noDashii } from './demons/no-dashii.js';
+import { vortox } from './demons/vortox.js';
 import { zombuul } from './demons/zombuul.js';
 import { shabaloth } from './demons/shabaloth.js';
 import { po } from './demons/po.js';
@@ -73,6 +96,29 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  dreamer,
+  mathematician,
+  flowergirl,
+  towncrier,
+  savant,
+  seamstress,
+  artist,
+  juggler,
+  sage,
+  snakeCharmer,
+  philosopher,
+  mutant,
+  sweetheart,
+  barber,
+  klutz,
+  evilTwin,
+  witch,
+  cerenovus,
+  pitHag,
+  fangGu,
+  vigormortis,
+  noDashii,
+  vortox,
   washerwoman,
   librarian,
   investigator,

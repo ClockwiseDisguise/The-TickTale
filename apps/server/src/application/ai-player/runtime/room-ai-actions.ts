@@ -39,6 +39,7 @@ function bindSeatActions(manager: RoomManager, playerId: AccountId, roomId: Room
       let admission: Promise<unknown>, settlement: Promise<unknown>;
       switch (command.type) {
         case 'publicClaim':
+        case 'privateVisit':
         case 'nominate': {
           const job = manager.dispatch(roomId, playerId, command, guard);
           admission = job.accepted;
@@ -75,8 +76,62 @@ export interface ActionPlan {
   task: PlayerActionTask;
   decisionId?: string;
   voteId?: string;
-  ability?: 'moonchild' | 'slayer' | 'gossip';
+  ability?: 'moonchild' | 'slayer' | 'gossip' | 'artist' | 'savant' | 'juggler' | 'klutz';
+  optionCommands?: Readonly<Record<string, PlannedAbilityCommand>>;
   deadlineAt?: number;
+}
+
+type PlannedAbilityCommand =
+  | { type: 'privateVisit'; request: { type: 'artist'; question: string } | { type: 'savant' } }
+  | { type: 'publicClaim'; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
+  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz'; text: string } };
+
+/** Every choice comes from public seats/script roles and the owner's delivered ability metadata. */
+function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDto['game']> & { self: NonNullable<NonNullable<SnapshotDto['game']>['self']> } }, alive: boolean): ActionPlan[] {
+  const { game } = snapshot;
+  const ordinaryStage = ['chat', 'nominations'].includes(game.dayStage ?? '');
+  const plans: ActionPlan[] = [];
+  for (const ability of game.self.dayAbilities ?? []) {
+    if (ability.remaining <= 0 || ability.usedToday) continue;
+    const key = JSON.stringify(['day-ability', ability.role, ability.epoch, game.dayNumber, ability.remaining]);
+    const options: { id: string; description: string }[] = [];
+    const commands: Record<string, PlannedAbilityCommand> = Object.create(null);
+    let prompt: string | undefined;
+    if (ability.role === 'artist' && alive && ordinaryStage) {
+      prompt = '艺术家：本席拥有此能力，可以私下提出一个是非问题。本次可选择公开座位的阵营问题，或保留能力。';
+      for (const player of game.players) for (const alignment of ['good', 'evil'] as const) {
+        const id = `seat-${player.seat}-${alignment}`;
+        const question = `${player.seat}号玩家是${alignment === 'good' ? '善良' : '邪恶'}阵营吗？`;
+        options.push({ id, description: question });
+        commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
+      }
+    } else if (ability.role === 'savant' && alive && ordinaryStage) {
+      prompt = '博学者：本席拥有此能力，每个白天可私下拜访说书人一次，获得两条信息。';
+      options.push({ id: 'visit', description: '私下拜访说书人，获得今天的两条信息' });
+      commands.visit = { type: 'privateVisit', request: { type: 'savant' } };
+    } else if (ability.role === 'juggler' && alive && ordinaryStage && ability.firstDay === game.dayNumber) {
+      const roles = [...new Set(snapshot.setup.script?.roles ?? [])].sort();
+      const names = new Map(snapshot.roles?.map(role => [role.id, role.name]) ?? []);
+      // A compact role legend avoids repeating long role names up to twenty times;
+      // all script roles remain available, including the final role in a large script.
+      prompt = `杂耍艺人：公开提交一次角色猜测，本次最多还可猜${ability.remaining}次。选项“座位·R编号”表示该座位是对应角色。角色索引：${roles.map((role, index) => `R${index}=${names.get(role) ?? role}`).join('；')}。`;
+      for (const player of game.players) for (const [index, role] of roles.entries()) {
+        const id = `g${player.seat}r${index}`;
+        options.push({ id, description: `${player.seat}号·R${index}` });
+        commands[id] = { type: 'publicClaim', claim: { type: 'roleGuess', guesses: [{ target: player.seat, role }] } };
+      }
+    } else if (ability.role === 'klutz' && !alive && ability.publiclyDead === true && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) {
+      prompt = '呆瓜：你已公开获知自己的死亡，必须公开选择一名存活玩家；优先选择你认为善良的玩家。';
+      for (const player of game.players.filter(player => player.alive)) {
+        const id = String(player.seat);
+        options.push({ id, description: `呆瓜：公开选择${player.seat}号存活玩家` });
+        commands[id] = { type: 'publicClaim', claim: { type: 'custom', tag: 'klutz', text: id } };
+      }
+    }
+    if (options.length) plans.push({ key, ability: ability.role, optionCommands: commands, deadlineAt: game.phaseDeadline,
+      task: { kind: 'ability', options, allowSkip: ability.role !== 'klutz', ...(prompt ? { prompt } : {}) } });
+  }
+  return plans;
 }
 
 export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathToday: boolean, now: number): ActionPlan[] {
@@ -110,6 +165,7 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
     }
   }
   if (!optionalWindow(game)) return plans;
+  plans.push(...planDayAbilities(snapshot, own.alive));
   const role = self.role;
   const slayer = role === 'slayer' && own.alive && self.remaining === 1 && ['chat', 'nominations'].includes(game.dayStage ?? '');
   const moonchild = role === 'moonchild' && !own.alive && (ownDeathToday || (game.dawn?.day === game.dayNumber && game.dawn.deaths.includes(self.seat)))
@@ -147,8 +203,14 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
     case 'ability': {
       const option = plan.task.kind === 'ability' ? plan.task.options.find(option => option.id === answer.optionId) : undefined;
       if (!option || !plan.ability) throw new Error('Invalid ability option');
+      if (plan.optionCommands) {
+        const command = plan.optionCommands[option.id];
+        if (!command) throw new Error('Invalid ability command');
+        return { ...structuredClone(command), intentId: operationId };
+      }
       if (plan.ability === 'gossip') return { type: 'publicClaim', claim: { type: 'custom', tag: 'gossip', text: option.description }, intentId: operationId };
-      return { type: 'publicClaim', claim: { type: plan.ability, target: Number(option.id), intentId: operationId } };
+      if (plan.ability === 'slayer' || plan.ability === 'moonchild') return { type: 'publicClaim', claim: { type: plan.ability, target: Number(option.id), intentId: operationId } };
+      throw new Error('Missing formal ability command');
     }
     default: throw new Error('No player operation for this answer');
   }
@@ -156,6 +218,7 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
 
 export function defaultAnswer(task: PlayerActionTask): PlayerActionAnswer | undefined {
   switch (task.kind) {
+    case 'ability': return task.allowSkip === false && task.options[0] ? { kind: 'ability', optionId: task.options[0].id } : undefined;
     case 'vote': return { kind: 'vote', raised: false, useDeadVote: false };
     case 'choosePlayers': return task.candidates.length >= task.min ? { kind: 'choosePlayers', seats: task.candidates.slice(0, task.min) } : undefined;
     case 'chooseRole': return task.allowSkip ? { kind: 'chooseRole', roleId: null } : task.candidates.length ? { kind: 'chooseRole', roleId: task.candidates[0]! } : undefined;

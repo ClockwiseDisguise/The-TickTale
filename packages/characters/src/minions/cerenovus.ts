@@ -1,0 +1,35 @@
+import type { NightContext, PluginContext } from '@ticktale/core';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { adjudicateMadness, sourceActive } from '../ability/snv-conditions.js';
+import { characterName, defineCharacter } from '../define-character.js';
+
+interface MadnessRecord { readonly target: number; readonly role: string; readonly startsDay: number; readonly untilDawn: number }
+const records = (ctx: PluginContext) => (ctx.state.cerenovus as readonly MadnessRecord[] | undefined) ?? [];
+
+async function brainwash(ctx: NightContext): Promise<void> {
+  if (!sourceActive(ctx)) return;
+  await ctx.action.run('madness', async () => {
+    const target = await ctx.choose.player({ prompt: '洗脑师：选择一名玩家', candidates: ctx.players.map(playerRef) });
+    const role = await ctx.choose.role({ prompt: '洗脑师：选择他需要疯狂证明的镇民或外来者角色', candidates: ctx.scriptRoles.filter(role => role.team === 'townsfolk' || role.team === 'outsider').map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
+    await confirmAction(ctx, { action: 'madness', targets: [target.seat], role: role.id, impaired: impaired(ctx) });
+    if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
+    const untilDawn = ctx.nightNumber + 1;
+    await ctx.update(draft => { draft.state.cerenovus = [...records(ctx), { target: target.seat, role: role.id, startsDay: ctx.nightNumber, untilDawn } satisfies MadnessRecord]; });
+    await ctx.informPlayer(target, { type: 'madness', source: 'cerenovus', role: role.id, untilDawn });
+    ctx.action.resolve({ outcome: 'effective', targetSeat: target.seat });
+  });
+}
+
+export const cerenovus = defineCharacter('cerenovus', '洗脑师', {
+  team: 'minion', firstNightOrder: 102, order: 102,
+  hooks: {
+    onFirstNight: brainwash, onNight: brainwash,
+    onDawn: async ctx => { await ctx.update(draft => { draft.state.cerenovus = records(ctx).filter(record => record.untilDawn > ctx.clock.dayNumber); }); },
+    onAbilityLost: async ctx => { await ctx.update(draft => { delete draft.state.cerenovus; }); },
+    onMadness: async (ctx, event) => {
+      const marked = records(ctx).find(record => record.target === event.player.seat && record.startsDay <= ctx.clock.dayNumber && record.untilDawn >= ctx.clock.nightNumber);
+      if (!marked) return;
+      return adjudicateMadness(ctx, event.player, event.evidence, marked.role);
+    },
+  },
+});

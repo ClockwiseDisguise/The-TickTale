@@ -35,7 +35,7 @@ async function chooseCharacter(ctx: NightContext): Promise<void> {
     await confirmAction(ctx, { action: 'inebriate', role: role.id, targets: target ? [target.seat] : [], impaired: impaired(ctx), ...(target ? ctx.preview.effect(target, 'drunk') : {}) });
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, courtier: 0 }; });
     ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' });
       return;
     }

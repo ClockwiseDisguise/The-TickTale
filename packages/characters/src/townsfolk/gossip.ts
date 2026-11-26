@@ -52,7 +52,7 @@ async function acceptStatement(ctx: PluginContext, event: PublicClaimEvent): Pro
 }
 
 async function resolveStatement(ctx: NightContext): Promise<void> {
-  if (!ctx.self.alive || (ctx.ability.mode === 'actual' && ctx.self.role !== ctx.ability.role)) return;
+  if (!ctx.self.alive || (ctx.ability.mode === 'actual' && !Boolean(ctx.ability.active ?? true))) return;
   let current = record(ctx);
   if (current?.resolved) return;
   const text = current?.text ?? firstStatement(ctx);
@@ -66,7 +66,7 @@ async function resolveStatement(ctx: NightContext): Promise<void> {
       type: 'choosePlayer', prompt: '造谣者：声明正确，请选择一名玩家死亡（建议选择能够死亡的玩家）',
       candidates: ctx.players.map(playerRef), count: { min: 1, max: 1 },
     });
-    if (!target || impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) return;
+    if (!target || impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) return;
     const result = await ctx.kill(target);
     ctx.action.resolve({ outcome: result.actuallyDied.some(player => player.seat === target.seat) ? 'effective' : 'noChange', targetSeat: target.seat });
   });

@@ -25,6 +25,16 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('dreamerRoles'), player: ref, goodRole: role, evilRole: role }),
+    z.strictObject({ type: z.literal('abilityMalfunctionCount'), count: z.number().int().nonnegative() }),
+    z.strictObject({ type: z.literal('demonVoted'), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('minionNominated'), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('sameAlignment'), players: z.tuple([ref, ref]), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('artistAnswer'), question: z.string().min(1).max(4096), answer: z.enum(['yes', 'no', 'unknown']) }),
+    z.strictObject({ type: z.literal('savantStatements'), statements: z.tuple([z.string().min(1).max(4096), z.string().min(1).max(4096)]) }),
+    z.strictObject({ type: z.literal('jugglerCount'), count: z.number().int().min(0).max(5) }),
+    z.strictObject({ type: z.literal('demonKillerAmongTwo'), players: z.tuple([ref, ref]) }),
+    z.strictObject({ type: z.literal('madness'), source: z.literal('cerenovus'), role, untilDawn: z.number().int().nonnegative() }),
     z.strictObject({type:z.literal('identity'),role,alignment}),
     z.strictObject({ type: z.literal('wokeCount'), count: z.number().int().min(0).max(2) }),
     z.strictObject({ type: z.literal('outsiderRoles'), roles: boundedArray(role) }),
@@ -267,7 +277,7 @@ export const journalEntrySchema = z.strictObject({
         });
     const event = entry.event;
     if (publicTypes.has(event.type)) {
-        if (entry.audience.kind !== 'public')
+        if (entry.audience.kind !== 'public' && !(event.type === 'execution.resolved' && entry.phase === 'night' && entry.audience.kind === 'truth'))
             ctx.addIssue({
                 code: 'custom', message: 'public fact requires public audience'
             });

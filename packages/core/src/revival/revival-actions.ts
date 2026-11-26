@@ -20,7 +20,7 @@ export interface RevivalActionOptions {
    * 夜晚里宿主把它接到 `NightControl.awaken`，让复活的玩家还能赶上
    * 今晚尚未到达的行动时段 —— 已经过去的时段不补，从下一晚起正常行动。
    */
-  readonly onRevived?: (seat: number) => void;
+  readonly onRevived?: (seat: number) => void | Promise<void>;
 }
 
 /**
@@ -57,7 +57,7 @@ export function createRevivalActions(
       }
       const actionId = options.getActionId?.();
       recordGameEvent(state, { ...(actionId ? {actionId} : {}), audience: {kind:'truth'}, event: {type:'life.changed',seat:player.seat,alive:true} });
-      options.onRevived?.(player.seat);
+      await options.onRevived?.(player.seat);
     },
   };
 }

@@ -73,6 +73,16 @@ it('holds a paused ballot and defaults a failed initial vote without a state pat
   await f.controller.dispose();
 });
 
+it('completes a mandatory Klutz choice with a listed living target when generation fails', async () => {
+  const f = fixture(async () => { throw Error('offline'); });
+  Object.assign(f.game, { dayStage: 'chat', voting: null });
+  Object.assign(f.game.self!, { role: 'klutz', dayAbilities: [{ role: 'klutz', epoch: 'announced-death', remaining: 1, publiclyDead: true }] });
+  await f.tick();
+  expect(f.commands).toEqual([{ type: 'publicClaim', intentId: expect.any(String), claim: { type: 'custom', tag: 'klutz', text: '2' } }]);
+  expect(f.seat.turns.read().revision).toBe(0);
+  await f.controller.dispose();
+});
+
 
 it('expires an unresponsive forced choice on the host clock and uses current formal candidate order', async () => {
   const f = fixture(() => new Promise(() => {}));

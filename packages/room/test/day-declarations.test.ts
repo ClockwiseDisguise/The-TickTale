@@ -162,7 +162,7 @@ it.each([
   { type: 'statement', text: '我是洗衣妇' },
   { type: 'custom', tag: 'goblin', text: '公开声明' },
   { type: 'roleGuess', guesses: [{ target: { seat: 5, alive: true }, role: 'imp' }] },
-] as const)('reviews each declaration role once per day while leaving other roles available for $type', async claim => {
+] as const)('reviews each declaration within its daily quota while leaving other roles available for $type', async claim => {
   const { game } = await day();
   const command = { type: 'publicClaim', intentId: 'ordinary', claim } as const;
   const work = game.dispatch(command, actor);
@@ -172,7 +172,10 @@ it.each([
   expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
   await game.dispatch(command, actor);
   expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
-  await expect(game.dispatch({ type: 'publicClaim', intentId: 'duplicate', claim }, actor)).rejects.toThrow('每个白天只能提交一次声明');
+  if (claim.type === 'roleGuess') {
+    for (let index=0;index<4;index++) { const more=game.dispatch({type:'publicClaim',intentId:`guess-${index}`,claim},actor);await review(game);await more; }
+    await expect(game.dispatch({type:'publicClaim',intentId:'guess-six',claim},actor)).rejects.toThrow('最多公开五次角色猜测');
+  } else await expect(game.dispatch({ type: 'publicClaim', intentId: 'duplicate', claim }, actor)).rejects.toThrow('每个白天只能提交一次声明');
   // 猎手是另一种声明角色，不共享该玩家的普通声明额度。
   const slayer = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'shot' } }, actor);
   expect(game.snapshot(host).pendingDeclarationReview?.claim).toMatchObject({ type: 'slayer' });

@@ -34,6 +34,14 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
   const { actualMessage: message, displayRole, channel } = entry.event;
   const base: NightInformation = { id: `${epoch}:${entry.id}`, channel, messageType: message.type, sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '当时角色未知', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
   switch (message.type) {
+    case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
+    case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
+    case 'demonVoted': case 'minionNominated': return { ...base, value: message.yes };
+    case 'sameAlignment': return { ...base, playerIds: message.players.map(player => String(player.seat)), value: message.yes };
+    case 'demonKillerAmongTwo': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
+    case 'artistAnswer': return { ...base, value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
+    case 'savantStatements': return base;
+    case 'madness': return { ...base, roleId: journalRoleId(message.role) };
     case 'identity': return { ...base, roleId: journalRoleId(message.role) };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
     case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };

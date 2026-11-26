@@ -1,0 +1,24 @@
+import type { NightContext, NominationEvent, PluginContext } from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+import { learnInformation } from '../ability/ability.js';
+
+interface TowncrierRecord { day: number; minionNominated: boolean }
+async function reset(ctx: PluginContext): Promise<void> {
+  await ctx.update(draft => { draft.state.towncrier = { day: ctx.clock.dayNumber, minionNominated: false } satisfies TowncrierRecord; });
+}
+async function nominate(ctx: PluginContext, event: NominationEvent): Promise<void> {
+  if ((ctx.state.towncrier as TowncrierRecord | undefined)?.day !== ctx.clock.dayNumber) await reset(ctx);
+  if ((await ctx.registration.identity(event.nominator, 'role')).team !== 'minion') return;
+  await ctx.update(draft => { draft.state.towncrier = { day: ctx.clock.dayNumber, minionNominated: true } satisfies TowncrierRecord; });
+}
+async function learn(ctx: NightContext): Promise<void> {
+  return ctx.action.run('information', async () => {
+    const record = ctx.state.towncrier as TowncrierRecord | undefined;
+    const historical = ctx.history.nominations.some(nomination => nomination.day === ctx.clock.dayNumber && nomination.team === 'minion');
+    await learnInformation(ctx, { type: 'minionNominated', yes: record?.day === ctx.clock.dayNumber ? record.minionNominated : historical });
+  });
+}
+export const towncrier = defineCharacter('towncrier', '城镇公告员', { team: 'townsfolk', order: 262, hooks: {
+  onDawn: reset, onNomination: nominate, onNight: learn,
+  onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.towncrier; }); },
+} });

@@ -22,13 +22,13 @@ export const professor = defineCharacter('professor', '教授', {
         await confirmAction(ctx, { action: 'resurrect', targets: [target.seat], impaired: impaired(ctx) });
         await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, professor: 0 }; });
         ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
-        if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+        if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
           ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', targetSeat: target.seat });
           return;
         }
         const identity = await ctx.registration.identity(target, 'role', 'selectedRole');
         // 登记本身可等待说书人，执行前仍须现读来源和目标。
-        if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+        if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
           ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
           return;
         }

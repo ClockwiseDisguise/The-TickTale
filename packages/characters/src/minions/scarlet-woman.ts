@@ -22,7 +22,7 @@ export function canInheritDemon(ctx: PluginContext, candidate: PlayerRef, dead: 
   if (!candidate.alive)
     return false;
   const truth = ctx.players.find(player => player.seat === dead.seat);
-  if (truth?.team !== 'demon' || !enoughSurvivors(ctx))
+  if (truth?.team !== 'demon' || !enoughSurvivors(ctx) || ctx.players.some(player => player.seat !== dead.seat && player.alive && player.team === 'demon'))
     return false;
   const status = ctx.players.find(player => player.seat === candidate.seat)!.status;
   return !status.drunk && !status.poisoned;
@@ -34,7 +34,7 @@ async function inheritDemon(ctx: PluginContext, event: DeathEvent): Promise<void
   if (!ctx.self.alive || impaired(ctx))
     return;
   const dead = ctx.players.find(player => player.seat === event.player.seat);
-  if (dead?.team !== 'demon' || !enoughSurvivors(ctx))
+  if (dead?.team !== 'demon' || !enoughSurvivors(ctx) || ctx.players.some(player => player.seat !== dead.seat && player.alive && player.team === 'demon'))
     return;
   await ctx.action.run('takeover', async () => {
     await ctx.changeRole(ctx.self, dead.role);

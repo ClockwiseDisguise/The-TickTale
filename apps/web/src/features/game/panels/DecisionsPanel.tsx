@@ -43,6 +43,34 @@ function DeathRuling({ snapshot, begin, send, confirm }: PanelProps & { confirm:
   </Disclosure>;
 }
 
+function MadnessRuling({ snapshot, begin, send }: PanelProps) {
+  const key = `madness-ruling:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.phase}:${snapshot.round}`;
+  const [target, setTarget] = useState('');
+  const [evidence, setEvidence] = useState('');
+  const [retry, setRetry] = useState<{id:string;text:string;intentId:string} | undefined>(() => {
+    try { const value=JSON.parse(sessionStorage.getItem(key)??'null'); return typeof value?.id==='string' && typeof value?.text==='string' && typeof value?.intentId==='string' ? value : undefined; } catch { return undefined; }
+  });
+  const eligible = livingTargets(snapshot);
+  const blocked = remoteWriteBlocked(snapshot) || (snapshot.phase==='day' && (snapshot.executedToday===true || snapshot.dayStage==='complete'));
+  const submit = () => {
+    if (blocked) return;
+    const value = retry ?? {id:target,text:evidence.trim(),intentId:crypto.randomUUID()};
+    if (!value.id || !value.text) return;
+    try { sessionStorage.setItem(key,JSON.stringify(value)); } catch { /* The mounted form retains its intent. */ }
+    setRetry(value); send({type:'judgeMadness',...value});
+  };
+  return <Disclosure title="疯狂判定" className="game-section"><div className="game-stack">
+    <p className="muted">记录玩家的公开行为，由相应角色能力决定是否提出处决裁定。</p>
+    {retry ? <><p role="status">已提交{snapshot.seats.find(seat=>seat.id===retry.id)?.number ?? retry.id}号的疯狂证据。可重试同一操作，或在处理完成后记录新的证据。</p>
+      <button className="button button--secondary" disabled={blocked} onClick={submit}>重试同一判定</button>
+      <button className="button button--ghost" disabled={blocked} onClick={()=>{setRetry(undefined);setTarget('');setEvidence('');try{sessionStorage.removeItem(key);}catch{/* Local state is already cleared. */}}}>记录新证据</button></> : <>
+      <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={eligible.includes(target)?[target]:[]} label="选择疯狂裁定对象" disabled={blocked} onChange={([id])=>setTarget(id??'')} />
+      <label className="game-field"><span>疯狂行为证据</span><textarea rows={3} maxLength={4096} disabled={blocked} value={evidence} onChange={event=>setEvidence(event.target.value)} /></label>
+      <button className="button button--primary" disabled={blocked || !eligible.includes(target) || !evidence.trim()} onClick={submit}>提交疯狂判定</button>
+    </>}
+  </div></Disclosure>;
+}
+
 export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const { snapshot, send, begin, now, confirm } = props;
   if (!isStoryteller(snapshot)) return null;
@@ -54,7 +82,7 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
       <VotingPanel {...props} decisionCard={action && <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />} />
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
     </>}
-    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <DeathRuling key={`${snapshot.phase}:${snapshot.round}`} {...props} />}
+    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <><MadnessRuling key={`madness:${snapshot.phase}:${snapshot.round}`} {...props} /><DeathRuling key={`${snapshot.phase}:${snapshot.round}`} {...props} /></>}
     {snapshot.storytellerControl && <section className="game-section"><h3>说书人控制</h3><p>{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {snapshot.storytellerControl.status}</p><button className="button button--secondary" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button></section>}
 
   </div>;

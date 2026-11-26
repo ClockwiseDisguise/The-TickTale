@@ -12,7 +12,7 @@ function record(ctx: PluginContext): MastermindRecord | undefined {
 }
 
 function enabled(ctx: PluginContext): boolean {
-  return ctx.self.alive && ctx.self.role === ctx.ability.role && !impaired(ctx);
+  return ctx.ability.active && !impaired(ctx);
 }
 
 async function clear(ctx: PluginContext): Promise<void> {

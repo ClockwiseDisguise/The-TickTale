@@ -631,7 +631,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       }
       return { kind: 'storyteller' };
     }
-    if (type !== 'nominate' && type !== 'publicClaim') {
+    if (type !== 'nominate' && type !== 'publicClaim' && type !== 'privateVisit') {
       throw new RoomError('invalid-game-command', `unknown game command: ${String(type)}`);
     }
     if (isHumanStoryteller(room, actorId) || member.seat === null) {
@@ -1168,7 +1168,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       });
     },
     dispatch(id, actorId, command, guard) {
-      if (command.type !== 'publicClaim' && command.type !== 'reviewDeclaration') return dispatchOwned(id, actorId, command, guard);
+      if (command.type !== 'publicClaim' && command.type !== 'reviewDeclaration' && command.type !== 'privateVisit' && command.type !== 'judgeMadness') return dispatchOwned(id, actorId, command, guard);
       // Authentication and mailbox admission do not acquire a second engine writer.
       // The active ballot operation owns execution, persistence and terminal cleanup.
       let accept!: (value: { gameId: GameId }) => void;
@@ -1191,7 +1191,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const replay = session.declarationReplay(command, actor);
         if (replay) { accept({ gameId: session.gameId }); return replay; }
         assertRoomAction(room, 'game');
-        if (command.claim.type === 'slayer' && session.canInterruptDeclaration) {
+        if (command.type === 'publicClaim' && command.claim.type === 'slayer' && session.canInterruptDeclaration) {
           const result = session.interruptDeclaration(command, actor);
           accept({ gameId: session.gameId });
           return result;

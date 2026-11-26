@@ -49,7 +49,7 @@ async function setup(ctx: PluginContext) {
 }
 
 async function informDemons(ctx: PluginContext): Promise<void> {
-  if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'lunatic') return;
+  if (impaired(ctx) || !ctx.self.alive || ctx.ability.role !== 'lunatic') return;
   const current = record(ctx);
   if (!current) return;
   const targets = current?.nightNumber === ctx.clock.nightNumber && ctx.clock.phase === 'night'
@@ -103,7 +103,7 @@ async function learnFalseSetup(ctx: NightContext): Promise<void> {
 
 /** 选择仍经过真实choose端口，能力与私密记忆则显式绑定为simulated。 */
 async function simulateChoice(ctx: NightContext, firstNight: boolean): Promise<void> {
-  if (!ctx.self.alive || ctx.self.role !== 'lunatic') return;
+  if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
   await ensureDisguise(ctx);
   const current = record(ctx);
   if (!current) return;
@@ -130,7 +130,7 @@ async function simulateChoice(ctx: NightContext, firstNight: boolean): Promise<v
     nightNumber: ctx.nightNumber, choose: { player: choosePlayer, players: choosePlayers, role: simulated.choose.role },
   });
   if (action) await action(wrapped);
-  if (!ctx.self.alive || ctx.self.role !== 'lunatic') return;
+  if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
   await ctx.update(draft => {
     draft.state.lunatic = { ...(draft.state.lunatic as LunaticRecord), nightNumber: ctx.nightNumber, targets, informedDemons: [] };
   });
@@ -152,7 +152,7 @@ export const lunatic = defineCharacter('lunatic', '疯子', {
   hooks: {
     onSetup: setup,
     onFirstNight: async ctx => {
-      if (!ctx.self.alive || ctx.self.role !== 'lunatic') return;
+      if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
       await ensureDisguise(ctx);
       await learnFalseSetup(ctx);
       await simulateChoice(ctx, true);

@@ -89,7 +89,7 @@ export async function executeSeat(
     tags: ['execution'],
   });
   // 处决已经发生：即使被处决者活下来，今天也不再接受提名。
-  state.dayState.executedToday = true;
+  if (state.phase === 'day') state.dayState.executedToday = true;
 
   const after = findPlayer(state, seat);
   if (!after) {
@@ -98,9 +98,9 @@ export async function executeSeat(
   await deps.bus.emit({
     type: 'execution',
     player: { seat: after.seat, alive: after.alive },
-  }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat)});
+  }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat), executionPrivate: state.phase === 'night'});
 
-  for (const death of outcome.actuallyDied) {
+  for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {
     recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false} });
   }
 

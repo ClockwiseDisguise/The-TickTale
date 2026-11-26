@@ -4,6 +4,7 @@ import type { JsonValue } from '../domain/json.js';
 export type { JsonValue } from '../domain/json.js';
 import type { RegistrationOption, RegistrationQuery } from '../registration/registration-context.js';
 import type { PlayerRef } from '../domain/player-ref.js';
+import type { GameInformation } from '../journal/index.js';
 
 export interface QuestionSchema<TResult> { // 自定义问题的答案校验器：只要有 parse(value) 返回 TResult 就行（Zod 也符合）
   parse(value: unknown): TResult;
@@ -85,8 +86,31 @@ export type InformationForm = {
   | { readonly shape: 'number'; readonly field: 'count'; readonly min: number; readonly max: number }
   | { readonly shape: 'boolean'; readonly field: 'yes' }
   | { readonly shape: 'role'; readonly field: 'role'; readonly roles: readonly string[] }
+  | { readonly shape: 'choice'; readonly choices: readonly GameInformation[] }
   | { readonly shape: 'none' }
 );
+export interface DreamerInformationForm {
+  readonly type: 'dreamerInformation';
+  readonly targetSeat: number;
+  readonly goodRoles: readonly string[];
+  readonly evilRoles: readonly string[];
+  readonly pairs: readonly { readonly goodRole: string; readonly evilRole: string }[];
+}
+export interface SavantInformationForm {
+  readonly type: 'savantInformation';
+  readonly truthPolicy: 'oneTrue' | 'bothFalse' | 'unrestricted';
+}
+export interface ArtistInformationForm {
+  readonly type: 'artistInformation';
+  readonly question: string;
+  readonly answers: readonly ('yes' | 'no' | 'unknown')[];
+}
+export interface MadnessForm {
+  readonly type: 'madness';
+  readonly player: PlayerRef;
+  readonly role?: RoleId;
+  readonly evidence: string;
+}
 export interface GrimoireSeat {
   readonly seat: number;
   readonly role: string;
@@ -105,7 +129,9 @@ export interface GrimoireForm {
   readonly perceivedRoles: readonly string[];
 }
 export interface ConfirmationForm { readonly type: 'confirmation' }
-export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm;
+export interface BooleanRulingForm { readonly type: 'booleanRuling'; readonly yesLabel: string; readonly noLabel: string }
+export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
+  | DreamerInformationForm | SavantInformationForm | ArtistInformationForm | MadnessForm | BooleanRulingForm;
 
 export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';

@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { abilityPresent, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
 import { findPlayer, isFirstNight } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
@@ -167,12 +168,12 @@ export function createNightScheduler(
   };
 
   /** 玩家此刻该不该在夜晚管线里：活着，或者角色声明了"即使已死亡"仍行动。 */
-  const mayAct = (player: Player, plugin: CharacterPlugin | undefined): boolean =>
-    player.alive || plugin?.actsWhileDead === true;
+  const mayAct = (player: Player, _plugin: CharacterPlugin | undefined): boolean =>
+    abilityPresent(state, registry, player);
 
   for (const player of state.players) {
     const plugin = registry.get(player.role);
-    if (!plugin || !mayAct(player, plugin)) continue;
+    if (!plugin || (!mayAct(player, plugin) && !hasRetainedAbilityLink(state, registry, player))) continue;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
     const resolve = plugin.hooks.onNightResolve;
@@ -194,7 +195,7 @@ export function createNightScheduler(
    */
   const enqueueRoleFor = (player: Player): void => {
     const plugin = registry.get(player.role);
-    if (!plugin || !mayAct(player, plugin)) return;
+    if (!plugin || (!mayAct(player, plugin) && !hasRetainedAbilityLink(state, registry, player))) return;
     const order = firstNight ? plugin.firstNightOrder : plugin.order;
     if (order === undefined || order <= cursor) return;
     const run = firstNight ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
@@ -213,7 +214,7 @@ export function createNightScheduler(
   const awaken: NightControl['awaken'] = (target, options) => {
     if (closed) return;
     const player = findPlayer(state, target.seat);
-    if (!player || !player.alive) return;
+    if (!player || (!abilityPresent(state, registry, player) && !hasRetainedAbilityLink(state, registry, player))) return;
     // 一个座位今晚最多只该有一条待跑的角色条目；已经排着就别再补。
     const pending = queue.some(
       (entry) => entry.action.kind === 'role' && entry.action.owner.seat === player.seat,
@@ -221,7 +222,7 @@ export function createNightScheduler(
     for (const plan of options?.plans ?? []) {
       const order = plan.onRevival === 'immediate' ? cursor + 0.5 : plan.order;
       if (order <= cursor || queue.some(entry => entry.action.owner.seat === player.seat && entry.action.role === player.role && entry.action.order === order)) continue;
-      enqueue({ kind: 'inserted', order, owner: { seat: player.seat, alive: true }, role: player.role, run: plan.action });
+      enqueue({ kind: 'inserted', order, owner: { seat: player.seat, alive: player.alive }, role: player.role, run: plan.action });
     }
     if (pending) return;
     const plugin = registry.get(player.role);

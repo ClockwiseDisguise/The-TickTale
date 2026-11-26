@@ -5,7 +5,7 @@ import { drunkDisguiseCandidates } from '../outsiders/drunk.js';
 
 /** The host owns this temporary display. No grimoire is delivered through learn. */
 async function openGrimoire(ctx: NightContext): Promise<void> {
-  if (!ctx.self.alive) return;
+  if (!ctx.ability.active) return;
   return ctx.action.run('grimoire', async () => {
   const editable = ctx.self.status.drunk || ctx.self.status.poisoned;
   // The room host replaces these seed rows with its authoritative seat projection

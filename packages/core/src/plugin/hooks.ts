@@ -353,6 +353,8 @@ export type WinConditionEvaluator = (
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
 export interface PassiveModifier {
+  expectedNightWake?(ctx: PluginContext): boolean;
+  informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
   /** Synchronous, side-effect-free protection against non-death harmful effects. */
   effectImmunity?(ctx: PluginContext, intent: EffectIntent): boolean;
 
@@ -391,6 +393,11 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  readonly onRevived?: (ctx: PluginContext) => Promise<void>;
+  readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
+  readonly onRoleChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: RoleId; readonly after: RoleId }) => Promise<void>;
+  readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string }) => Promise<NominationResponse | void>;
+  readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: { readonly type: 'artist'; readonly question: string } | { readonly type: 'savant' } }) => Promise<void>;
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
   /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */
   readonly onPreventDeath?: (ctx: PluginContext, intent: DeathIntent, phase: Phase) => boolean | Promise<boolean>;

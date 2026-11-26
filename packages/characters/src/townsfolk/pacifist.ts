@@ -3,11 +3,11 @@ import { impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 async function preventExecutionDeath(ctx: PluginContext, intent: DeathIntent): Promise<boolean> {
-  if (!ctx.self.alive || ctx.self.role !== ctx.ability.role || impaired(ctx) || !intent.tags.includes('execution')) return false;
+  if (!ctx.self.alive || !Boolean(ctx.ability.active ?? true) || impaired(ctx) || !intent.tags.includes('execution')) return false;
   const target = ctx.players.find(player => player.seat === intent.target.seat);
   if (!target?.alive) return false;
   const identity = await ctx.registration.identity(target, 'alignment');
-  if (identity.alignment !== 'good' || impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) return false;
+  if (identity.alignment !== 'good' || impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) return false;
   return ctx.action.run('preventExecutionDeath', async () => {
     const selected = await ctx.storyteller.decide({
       type: 'choosePlayer',
@@ -15,7 +15,7 @@ async function preventExecutionDeath(ctx: PluginContext, intent: DeathIntent): P
       candidates: [playerRef(target)],
       count: { min: 0, max: 1 },
     });
-    const protectedTarget = selected.length === 1 && !impaired(ctx) && ctx.self.alive && ctx.self.role === ctx.ability.role;
+    const protectedTarget = selected.length === 1 && !impaired(ctx) && ctx.self.alive && Boolean(ctx.ability.active ?? true);
     ctx.action.resolve({ outcome: protectedTarget ? 'effective' : 'noChange', targetSeat: target.seat });
     return protectedTarget;
   });

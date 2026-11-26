@@ -28,7 +28,7 @@ async function chooseMaster(ctx: NightContext): Promise<void> {
       ctx.action.state({
         key: 'master', targetSeat: previous.master.seat, state: 'ended'
       });
-    if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
+    if (impaired(ctx) || !ctx.self.alive || ctx.ability.active === false) {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: master.seat
       });

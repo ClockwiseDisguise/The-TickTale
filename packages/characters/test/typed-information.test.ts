@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDecisionGateway, type FreeformQuestion, type GameInformation, type PluginContext } from '@ticktale/core';
-import { learnInformation, confirmAction } from '../src/ability/ability.js';
+import { learnInformation, confirmAction, forcedFalseInformation } from '../src/ability/ability.js';
 import { fixtureAbility, fixturePlayer, fixtureJournal } from './effect-fixture.js';
 
 function harness(drunk = false) {
@@ -17,6 +17,28 @@ function harness(drunk = false) {
   return { ctx, gateway, learned, question: () => gateway.pending()[0]!.question as FreeformQuestion<GameInformation> };
 }
 describe('typed information and confirmations', () => {
+  it('Vortox follows the player true Townsfolk type, including an acquired Outsider ability', () => {
+    const h = harness();
+    const acquired = { ...h.ctx, informationPolicy: { falseTownsfolk: true }, ability: fixtureAbility('lunatic'), scriptRoles: [{ id: 'lunatic', team: 'outsider' }] } as PluginContext;
+    expect(forcedFalseInformation(acquired)).toBe(true);
+    expect(forcedFalseInformation({ ...acquired, self: fixturePlayer({ seat: 1, role: 'drunk', team: 'outsider' }), ability: fixtureAbility('empath', 'simulated') })).toBe(false);
+  });
+  it('Vortox forces a false boolean even for a poisoned Townsfolk', async () => {
+    const h = harness(true); const truth: GameInformation = { type: 'demonAmongTwo', players: [{ seat: 1 }, { seat: 2 }], yes: false };
+    const running = learnInformation({ ...h.ctx, informationPolicy: { falseTownsfolk: true } } as PluginContext, truth);
+    expect(() => h.question().schema.parse(truth)).toThrow();
+    h.gateway.answer('typed' as never, { ...truth, yes: true }); await running;
+    expect(h.learned).toEqual([{ ...truth, yes: true }]);
+  });
+  it('Vortox offers false absence alternatives instead of confirming true absence', async () => {
+    const h = harness(); const truth: GameInformation = { type: 'noExecutionToday' };
+    const running = learnInformation({ ...h.ctx, informationPolicy: { falseTownsfolk: true } } as PluginContext, truth);
+    expect(h.question().form).toMatchObject({ type: 'information', shape: 'choice' });
+    expect(() => h.question().schema.parse(truth)).toThrow();
+    const lie = { type: 'executedRole', player: { seat: 2 }, role: 'empath' };
+    h.gateway.answer('typed' as never, lie); await running;
+    expect(h.learned).toEqual([lie]);
+  });
   it.each<GameInformation>([{ type: 'evilNeighborCount', count: 0 }, { type: 'demonAmongTwo', players: [{ seat: 1 }, { seat: 2 }], yes: false }])('healthy $type awaits an exact storyteller answer', async truth => {
     const h = harness(); const running = learnInformation(h.ctx, truth);
     expect(h.learned).toEqual([]);

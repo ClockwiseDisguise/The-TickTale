@@ -25,6 +25,8 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import { baseWinVerdict, evaluateWinCondition } from '../rules/win-condition.js';
 import type { ContextFactory } from './context.js';
+import type { PrivateVisitRequest } from './command.js';
+import { abilityPresent } from '../plugin/ability-presence.js';
 import {
   assertCanEnterDay,
   assertCanEnterNight,
@@ -136,6 +138,8 @@ export interface GameLoop {
   nominate(request: NominationRequest): Promise<NominationCommandResult>;
   endNominations(): Promise<GameLoopResult>;
   publicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
+  privateVisit(seat: number, request: PrivateVisitRequest, intentId: string): Promise<GameLoopResult>;
+  judgeMadness(target: number, evidence: string, intentId: string): Promise<GameLoopResult>;
   storytellerKill(target: number): Promise<GameLoopResult>;
   forceEnd(verdict: GameVerdict): GameLoopResult;
 }
@@ -379,6 +383,47 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result(checkpoints);
   };
 
+  function completedIntent(key: string, signature: string): boolean {
+    const previous = state.ruleState?.[key];
+    if (previous !== undefined && previous !== signature) throw new GameLoopError('intentId already used for different content');
+    return previous === signature;
+  }
+  function completeIntent(key: string, signature: string): void {
+    state.ruleState ??= {};
+    state.ruleState[key] = signature;
+  }
+  const privateVisit = async (seat: number, request: PrivateVisitRequest, intentId: string): Promise<GameLoopResult> => {
+    assertRunningDay('privateVisit');
+    const actor = findPlayer(state, seat);
+    if (!actor || !isAliveForRules(actor) || state.dayState.dayEnded) throw new GameLoopError('only a living player may visit during the day');
+    const key = `privateVisit:${seat}:${intentId}`;
+    const signature = JSON.stringify({ day: state.dayNumber, request });
+    if (completedIntent(key, signature)) return result();
+    await registry.get(actor.role)?.hooks.onPrivateVisit?.(contexts.buildContext(actor), { player: { seat, alive: true }, request });
+    completeIntent(key, signature);
+    return result([await checkpoint('ability')]);
+  };
+  const judgeMadness = async (target: number, evidence: string, intentId: string): Promise<GameLoopResult> => {
+    assertRunning('judgeMadness');
+    const player = findPlayer(state, target);
+    if (!player) throw new GameLoopError('unknown madness target');
+    const key = `judgeMadness:${intentId}`;
+    const signature = JSON.stringify({ day: state.dayNumber, phase: state.phase, target, evidence });
+    if (completedIntent(key, signature)) return result();
+    if (state.phase === 'day' && (state.dayState.executedToday || state.dayState.dayEnded)) throw new GameLoopError('cannot judge madness after today has ended or an execution has occurred');
+    for (const source of state.players) {
+      if (!abilityPresent(state, registry, source)) continue;
+      const response = await registry.get(source.role)?.hooks.onMadness?.(contexts.buildContext(source), { player: { seat: target, alive: player.alive }, evidence });
+      if (!response?.immediateExecution) continue;
+      await executeSeat(state, response.immediateExecution.seat, { bus, deathResolver });
+      if (state.phase === 'day') state.dayState.pendingExecution = null;
+      completeIntent(key, signature);
+      return result([await checkpoint('execution')]);
+    }
+    completeIntent(key, signature);
+    return result();
+  };
+
   const storytellerKill = async (target: number): Promise<GameLoopResult> => {
     assertRunning('storytellerKill');
     const player = findPlayer(state, target);
@@ -453,6 +498,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     startVote,
     endNominations,
     publicClaim,
+    privateVisit,
+    judgeMadness,
     storytellerKill,
     forceEnd,
   };

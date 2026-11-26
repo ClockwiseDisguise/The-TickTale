@@ -93,3 +93,5 @@ export const ROLE_CATALOGUE_VERSION = 'roles-2026-11-21.3';
 const byId = new Map(publicRoleDescriptions.map(row => [row.id.toLowerCase(), row]));
 /** The engine and illustrated catalogue use different casing and hyphenation. */
 export const publicRoleDescription = (id: string) => byId.get(id.replaceAll('-', '').toLowerCase());
+/** Accepted local rule names; keep the versioned source catalogue unchanged. */
+export const publicRoleNameAliases = (id: string): readonly string[] => ({ eviltwin: ['镜像双子'], nodashii: ['诺 - 达鲺'] } as Readonly<Record<string, readonly string[]>>)[id.replaceAll('-', '').toLowerCase()] ?? [];

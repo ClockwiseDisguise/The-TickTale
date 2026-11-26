@@ -17,7 +17,7 @@ const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来�
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
 function seatName(snapshot: RoomSnapshot, seat: number) { return playerName(seat, snapshot.seats.find(player => player.number === seat)?.name); }
 
-type InformationForm = NonNullable<DecisionDto['information']>;
+type InformationForm = Exclude<NonNullable<DecisionDto['information']>, { shape: 'choice' }>;
 
 function informationValues(form: InformationForm): (number | boolean | string)[] {
   switch (form.shape) {
@@ -44,7 +44,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked;
   const submit = (answer: Command['answer']) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
-  const form = decision.information;
+  const form = decision.information?.shape === 'choice' ? undefined : decision.information;
   const values = form ? informationValues(form) : [];
   const allowed = action.canAnswer !== false && decision.canAnswer !== false;
   const valid = allowed && selection !== undefined && values.includes(selection);

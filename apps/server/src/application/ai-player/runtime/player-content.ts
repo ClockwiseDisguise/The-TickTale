@@ -3,7 +3,7 @@ import type { PlayerTiming } from './player-timing.js';
 import { characterName } from '@ticktale/characters';
 import { loadPersonas } from '@ticktale/content/personas';
 import { loadRoleStrategies } from '@ticktale/content/role-strategies';
-import { publicRoleDescription } from '@ticktale/content/roles';
+import { publicRoleDescription, publicRoleNameAliases } from '@ticktale/content/roles';
 import type { PlayerContent, PublicRoleCard } from '@ticktale/llm/player';
 import { loadPlayerPromptText } from '@ticktale/llm/player-content';
 
@@ -21,7 +21,7 @@ export async function loadRoomPlayerContent(registeredRoleIds: readonly string[]
     if (id === 'unknown') continue;
     if (!registeredIds.has(id)) throw Error('Unregistered role strategy: role-strategies/' + id + '.md');
     const role = publicRoleDescription(id);
-    if (!role || role.name !== characterName(id)) throw Error('@ticktale/content/roles has a missing or mismatched role name for ' + id);
+    if (!role || ![role.name,...publicRoleNameAliases(id)].includes(characterName(id)??'')) throw Error('@ticktale/content/roles has a missing or mismatched role name for ' + id);
   }
   return Object.freeze({ prompts, strategies, personas, rulesSource });
 }

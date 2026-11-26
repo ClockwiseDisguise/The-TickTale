@@ -29,7 +29,7 @@ async function protect(ctx: NightContext): Promise<void> {
     });
     await confirmAction(ctx, { action: 'protect-execution', targets: [target.seat], impaired: impaired(ctx) });
     await endProtection(ctx);
-    const effective = !impaired(ctx) && ctx.self.alive && ctx.self.role === ctx.ability.role;
+    const effective = !impaired(ctx) && ctx.ability.active;
     // 醉毒下仍记住所选玩家，但不建立恢复后才突然出现的真实保护。
     await ctx.update(draft => {
       draft.state.devilsAdvocate = {
@@ -54,7 +54,7 @@ export const devilsAdvocate = defineCharacter('devilsadvocate', '魔鬼代言人
       await ctx.update(draft => { delete draft.state.devilsAdvocate; });
     },
     passive: {
-      deathImmunity: (ctx, intent) => ctx.self.alive && ctx.self.role === ctx.ability.role && !impaired(ctx)
+      deathImmunity: (ctx, intent) => ctx.ability.active && !impaired(ctx)
         && record(ctx)?.protectedTarget === intent.target.seat && intent.tags.includes('execution'),
     },
   },

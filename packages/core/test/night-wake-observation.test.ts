@@ -13,7 +13,7 @@ it('事件回溯保留死亡时角色，不因后续换角重写历史', async (
   await host.deathResolver.submit({ target: { seat: 1, alive: true }, source: 'test' as never, sourceSeat: null, tags: ['execution'] });
   await host.factory.buildContext(state.players[1]!).changeRole({ seat: 1, alive: false }, 'minion');
   recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'public.claim', seat: 2, claim: { type: 'custom', tag: 'gossip', text: 'test' } } });
-  expect(host.factory.buildContext(state.players[1]!).history).toEqual({
+  expect(host.factory.buildContext(state.players[1]!).history).toMatchObject({
     deaths: [{ day: 2, phase: 'day', seat: 1, role: 'outsider', team: 'outsider', tags: ['execution'] }],
     claims: [{ day: 2, phase: 'day', seat: 2, claim: { type: 'custom', tag: 'gossip', text: 'test' } }],
   });

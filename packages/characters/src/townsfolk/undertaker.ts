@@ -34,7 +34,8 @@ async function recordExecution(ctx: PluginContext, event: DeathEvent): Promise<v
 */
 async function learnExecutedRole(ctx: NightContext): Promise<void> {
   return ctx.action.run('executionInformation', async () => {
-    const record = undertakerRecord(ctx);
+    const historical=ctx.history.deaths.filter(death=>death.day===ctx.clock.dayNumber&&death.phase==='day'&&death.tags.includes('execution')).at(-1);
+    const record = undertakerRecord(ctx) ?? (historical ? {seat:historical.seat} : undefined);
     if (!record) {
       await learnInformation(ctx, {
         type: 'noExecutionToday'
@@ -47,7 +48,7 @@ async function learnExecutedRole(ctx: NightContext): Promise<void> {
     }
     const seen = await ctx.registration.identity(player, 'role', 'executedRole');
     await learnInformation(ctx, {
-      type: 'executedRole', player: informationRef(player), role: seen.role
+      type: 'executedRole', player: informationRef(player), role: historical?.seat===player.seat&&historical.role!==player.role?historical.role:seen.role
     }, {
       consideredSeats: [player.seat]
     });
