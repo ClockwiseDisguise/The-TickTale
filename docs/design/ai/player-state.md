@@ -28,11 +28,11 @@ interface PlayerBluff {
   why: 'magnet' | 'bait' | 'cover' | 'stall' | 'blend' | 'pollute' | 'frame';
   stage: 'planned' | 'claimed' | 'covering' | 'dropped';
   reading?: string;
-  exit: { when: string; line: string; how?: 'jam' | 'counter' | 'pass' };
+  exit?: { when?: string; line?: string; how?: 'jam' | 'counter' | 'pass' };
 }
 ~~~
 
-`roleId` 是假跳的注册角色 ID，`why` 是动机，`reading` 可保存编过的读数。`exit` 记收场时机、接话和可选的接法。声明进展由 stage、reading 和策略笔记表达，不记录消息编号。阶段、动机与接法的语言指导见 [策略与表达](strategy-model.md)。
+`roleId` 是假跳的注册角色 ID，`why` 是动机，`reading` 可保存编过的读数。`exit` 可按需记录收场时机、接话和接法，各子字段均可省略。声明进展由 stage、reading 和策略笔记表达，不记录消息编号。阶段、动机与接法的语言指导见 [策略与表达](strategy-model.md)。
 
 ### 初始化
 
@@ -54,11 +54,11 @@ interface PlayerBluff {
 | `memory.links` | 整个数组替换，`[]` 清空。 |
 | `strategy.stance`、`disclose`、`note` | 给出哪个就替换哪个。 |
 | `strategy.push` | 给出完整 `{ target }` 替换。显式 `null` 清空。 |
-| `strategy.bluff` | 显式 `null` 清空。已有同一角色时可省略 `roleId` 或写同一 ID，并局部更新已定义字段。新建或换 `roleId` 时提交完整新对象，包含 `roleId`、`why`、`stage` 和带 `when`、`line` 的 `exit`，旧对象所有字段一起替换。 |
+| `strategy.bluff` | 显式 `null` 清空。已有同一角色时可省略 `roleId` 或写同一 ID，并局部更新已定义字段。新建或换 `roleId` 时只必填 `roleId`、`why`、`stage`，`reading` 与 `exit` 可省略；旧对象所有字段一起替换。 |
 | `strategy.bluff.exit` | 同一角色可按 `when`、`line`、`how` 局部更新。 |
 | `persona` | 只接受 `mood` 的 `kind`、`intensity`。卡面和卡片选择均由宿主维护。 |
 
-`null` 在 patch 中仅用于清空 `strategy.bluff` 或 `strategy.push`。换假跳角色时如果省略 `reading` 或 `exit.how`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
+`null` 用于清空 `strategy.bluff` 或 `strategy.push`。`bluff.reading` 与 `bluff.exit` 也兼容 `null`，解析时按省略处理；同角色保留已有资料，新建或换角色时不继承旧资料。换角色时如果省略 `reading` 或 `exit`，新对象就没有这些可选字段。旧身份与换牌理由可由模型自己记在 `strategy.note`。
 
 ### 标签与结构校验
 
