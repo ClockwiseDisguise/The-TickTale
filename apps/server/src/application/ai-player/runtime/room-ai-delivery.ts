@@ -71,6 +71,7 @@ export function createRoomAiDelivery(options: {
   const directTurns = new Map<string, string>();
   const lastSpeech = new Map<string, number>();
   const lastAttempt = new Map<string, number>();
+  const spokenToday = new Set<string>();
   let publicAttempt = 0;
   let ambientDay: number | undefined;
   let ambientSpoken = 0;
@@ -124,7 +125,10 @@ export function createRoomAiDelivery(options: {
     if (group && event.kind === 'speech-ready' && !disposed) {
       lastCompletedPublicSeq = Math.max(lastCompletedPublicSeq, event.lastSeq);
       lastSpeech.set(event.playerId, now());
-      if (group.counted && group.day === ambientDay) ambientSpoken++;
+      if (group.day === ambientDay) {
+        spokenToday.add(event.playerId);
+        if (group.counted) ambientSpoken++;
+      }
       deferAmbient();
       if (event.lastSeq > newestHumanSeq && ++chainDepth >= 2) {
         breatheUntil = nextAmbientAt;
@@ -331,9 +335,11 @@ export function createRoomAiDelivery(options: {
 
   function chooseSpeaker(candidates: readonly ActiveSeat[]) {
     if (!candidates.length) return undefined;
+    const unspoken = candidates.filter(entry => !spokenToday.has(entry.seat.actor.id));
+    const pool = unspoken.length ? unspoken : candidates;
     const lastTurn = (entry: ActiveSeat) => lastAttempt.get(entry.seat.actor.id) ?? 0;
-    const oldest = Math.min(...candidates.map(lastTurn));
-    const tied = candidates.filter(entry => lastTurn(entry) === oldest);
+    const oldest = Math.min(...pool.map(lastTurn));
+    const tied = pool.filter(entry => lastTurn(entry) === oldest);
     return tied[randomIndex(tied.length, random)];
   }
 
@@ -456,6 +462,7 @@ export function createRoomAiDelivery(options: {
     }
     if (day !== undefined && day !== ambientDay) {
       ambientDay = day;
+      spokenToday.clear();
       ambientSpoken = ambientSequence = chainDepth = 0;
       nextAmbientAt = now();
       breatheUntil = 0;

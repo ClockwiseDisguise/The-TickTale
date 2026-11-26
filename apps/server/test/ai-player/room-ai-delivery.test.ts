@@ -98,7 +98,7 @@ it('replies to human evil-group messages in the same group without waking public
   const event: ChatEvent = { ...f.event('群内计划'), channel: 'evil', recipients: ['human', 'a', 'story'],
     entry: { ...f.event('群内计划').entry, group: 'evil' } };
   f.emit(event);
-  await f.at(2000); await f.at(4000); await f.at(20_000);
+  await f.at(2000); await f.at(4000); await f.at(28_000);
   expect(f.sends.map(row => [row.receipt.playerId, row.receipt.channel])).toEqual([['a', 'evil']]);
   expect(f.spoke.mock.calls[0]?.[1]).toMatchObject({ kind: 'speech', channel: 'evil', trigger: 'reply' });
   expect(f.scheduled.every(row => row.task.channel === 'evil')).toBe(true);
@@ -210,7 +210,7 @@ it.each(['immediate', 'late', 'late after phase change'] as const)('routes one w
   expect(f.scheduled).toHaveLength(2);
   expect(f.scheduled[1]).toMatchObject({
     opportunityId: JSON.stringify(['public', 22]), playerId: 'b',
-    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + 20_000,
+    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + 28_000,
   });
   await f.delivery.dispose();
 });
@@ -233,11 +233,11 @@ it('routes a delayed tail on recovery when only the sender snapshot was missing 
   missing.mockRestore();
   await f.at(5192);
   expect(f.scheduled).toHaveLength(2);
-  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 25_190, playerId: 'b' });
+  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 33_190, playerId: 'b' });
   await f.delivery.dispose();
 });
 
-it.each(['same phase', 'different phase', 'expired', 'no authorized listener'] as const)(
+it.each(['same phase', 'different phase', 'just before expiry', 'expired', 'no authorized listener'] as const)(
   'handles a tail subscription received once during a complete snapshot outage (%s)', async recovery => {
     const f = fixture('nominations');
     let tail!: ChatEvent;
@@ -259,13 +259,14 @@ it.each(['same phase', 'different phase', 'expired', 'no authorized listener'] a
     expect(f.scheduled).toHaveLength(1);
     missing[1]!.mockRestore();
     if (recovery === 'different phase') f.setStage('accepting');
-    await f.at(recovery === 'expired' ? 25_200 : 5300);
+    const restoredAt = recovery === 'expired' ? 33_200 : recovery === 'just before expiry' ? 33_199 : 5300;
+    await f.at(restoredAt);
     f.setStage('nominations');
-    await f.at(recovery === 'expired' ? 25_201 : 5301);
+    await f.at(restoredAt + 1);
 
-    if (recovery === 'same phase') {
+    if (recovery === 'same phase' || recovery === 'just before expiry') {
       expect(f.scheduled.slice(1)).toMatchObject([{
-        opportunityId: JSON.stringify(['public', 22]), deadlineAt: 25_200, playerId: 'b',
+        opportunityId: JSON.stringify(['public', 22]), deadlineAt: 33_200, playerId: 'b',
       }]);
     } else expect(f.scheduled).toHaveLength(1);
     await f.delivery.dispose();
@@ -320,6 +321,19 @@ it.each([false, true])('suppresses an immediate return wake until the phase chan
   }
   await f.at(1802);
   expect(f.scheduled.map(row => row.playerId)).toEqual(changePhase ? ['b', 'a'] : ['b']);
+  await f.delivery.dispose();
+});
+
+it('excludes the reverse AI wake even when the reply anchors the previous speaker’s role', async () => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)]);
+  const a = f.seats.get('a')!;
+  const facts = a.facts();
+  vi.spyOn(a, 'facts').mockReturnValue({ ...facts, self: { ...facts.self, role: 'empath' } });
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['共情者怎么看？'] }, update: {} }));
+  f.emit(f.event('开始', 'a', undefined, 20));
+  for (const t of [0, 1800, 1801]) await f.at(t);
+  expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([['b', 'speech-ready']]);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['b']);
   await f.delivery.dispose();
 });
 
@@ -518,17 +532,95 @@ it('does not spend an ambient opportunity while human public typing remains acti
   await f.at(4999);
   expect(f.scheduled).toEqual([]);
   await f.at(5000);
-  expect(f.scheduled).toMatchObject([{ seat: 2, task: { trigger: 'opening' }, deadlineAt: 25_000 }]);
+  expect(f.scheduled).toMatchObject([{ seat: 2, task: { trigger: 'opening' }, deadlineAt: 33_000 }]);
   f.delivery.dispose();
 });
 
-it('rotates to the next ambient candidate immediately after silence and spends quota on actual speech', async () => {
+it('keeps rotating ambient opportunities when every candidate stays silent', async () => {
   const f = fixture();
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
   for (let t = 0; t < 18; t++) await f.at(t);
   expect(f.scheduled.map(row => row.seat)).toEqual(Array.from({ length: 18 }, (_, i) => i % 2 ? 3 : 2));
   expect(new Set(f.scheduled.map(row => row.requestId)).size).toBe(18);
   expect(f.completed.every(row => row.kind === 'silent')).toBe(true);
+  await f.delivery.dispose();
+});
+
+it.each(['silent', 'failed'] as const)('rotates seats still waiting to speak when the opener is %s', async outcome => {
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
+  // Drive ambient selection without introducing wakes from the completed group.
+  f.setAfterAppend(async () => {});
+  f.spoke.mockImplementation(async (_, __, call) => {
+    if (call.playerId === 'a' && outcome === 'failed') throw Error('offline');
+    return { ...call, answer: call.playerId === 'b' ? { say: ['公开结论。'] } : { silent: true }, update: {} };
+  });
+  const [gap] = playerTiming.ambientGapMs;
+  const returnAt = 2 * gap + 1801;
+  for (const t of [0, gap, gap + 1800, returnAt - 1, returnAt, returnAt + (outcome === 'failed' ? gap : 1)]) await f.at(t);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c', 'a', 'c']);
+  expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([
+    ['a', outcome], ['b', 'speech-ready'], ['c', 'silent'], ['a', outcome], ['c', 'silent'],
+  ]);
+  await f.delivery.dispose();
+});
+
+it('clears the spoken seats on the next day while keeping the public attempt order', async () => {
+  const f = fixture();
+  f.setAfterAppend(async () => {});
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['公开结论。'] }, update: {} }));
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+  const [gap] = playerTiming.ambientGapMs;
+  for (const t of [0, 1, 1801, 1801 + gap]) await f.at(t);
+  expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([
+    ['a', 'silent'], ['b', 'speech-ready'], ['a', 'silent'],
+  ]);
+  f.nextDay();
+  await f.at(1802 + gap);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a', 'b']);
+  await f.delivery.dispose();
+});
+
+it('keeps a seat eligible on the next day after its old public write completes late', async () => {
+  const f = fixture();
+  let acknowledge!: () => void;
+  f.setAfterAppend(() => new Promise(resolve => { acknowledge = resolve; }));
+  await f.at(0);
+  await f.at(1500);
+  expect(f.sends).toHaveLength(1);
+  expect(f.completed).toEqual([]);
+
+  f.nextDay();
+  f.setStage('nominations');
+  await f.at(1501);
+  acknowledge();
+  await flush();
+  expect(f.completed).toMatchObject([{ playerId: 'a', kind: 'speech-ready' }]);
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+  f.emit(f.event('3号请先说。'));
+  await f.at(3251);
+  expect(f.completed.at(-1)).toMatchObject({ playerId: 'b', kind: 'silent' });
+
+  f.setStage('chat');
+  await f.at(1501 + playerTiming.ambientGapMs[0]);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a']);
+  await f.delivery.dispose();
+});
+
+it.each(['direct', 'evil'] as const)('keeps a %s reply speaker eligible for the public opener', async channel => {
+  const f = fixture('nominations');
+  if (channel === 'direct') f.emit(f.event('私下说。', 'human', 'a'));
+  else {
+    f.setWindowFlags({ evilChat: { members: [{ accountId: 'human', displayName: 'human' }, { accountId: 'a', displayName: 'a' }] } });
+    const event = f.event('群内计划。');
+    f.emit({ ...event, channel: 'evil', recipients: ['human', 'a', 'story'], entry: { ...event.entry, group: 'evil' } });
+  }
+  await f.at(2000);
+  await f.at(4000);
+  expect(f.completed).toMatchObject([{ playerId: 'a', kind: 'speech-ready', task: { channel } }]);
+  f.setStage('chat');
+  await f.at(4001);
+  expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'a', task: { channel: 'public', trigger: 'opening' } });
   await f.delivery.dispose();
 });
 
