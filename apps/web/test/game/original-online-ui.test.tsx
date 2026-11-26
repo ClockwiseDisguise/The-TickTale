@@ -10,9 +10,8 @@ import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '
 import type { RoomEntry } from '../../src/shared/types';
 import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
 
-const mocks = vi.hoisted(() => ({ network: vi.fn(), notify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ network: vi.fn() }));
 vi.mock('../../src/features/game/adapter/createRemoteAdapter', () => ({ createRemoteAdapter: mocks.network }));
-vi.mock('../../src/shared/ui/useToast', async importOriginal => ({ ...await importOriginal<typeof import('../../src/shared/ui/useToast')>(), useToast: () => ({ notify: mocks.notify, toast: null }) }));
 
 const room: RoomEntry = { id: '654321', title: '原工作台联机', viewer: 'storyteller', mode: 'created', profile: { id: 'online-host', username: 'traveler', displayName: '旅人', email: '', createdAt: 1 } };
 const network = { connection: 'connected' as const, busy: false, enabledRoleIds: ['Washerwoman', 'Librarian', 'Investigator', 'Poisoner', 'Imp'] };
@@ -23,7 +22,7 @@ function information(): NightAction {
   return { id: 'server-information', actorId: 's1', roleId: 'Washerwoman', mode: 'M1', stage: 'decision', status: 'active', canAnswer: true, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], decision: { ...pairAction().decision!, id: 'server-information' }, informationChoice: { players: ['s2', 's4'], roleId: 'Librarian', eligiblePlayers: [['s2'], ['s4']], eligiblePairs: [['s2', 's4']], eligibleRoles: ['Librarian'], ready: true } };
 }
 beforeEach(() => {
-  sessionStorage.clear(); mocks.network.mockReset(); mocks.notify.mockReset();
+  sessionStorage.clear(); mocks.network.mockReset();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
@@ -116,9 +115,9 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   expect(within(submitted).getAllByRole('listitem')).toHaveLength(3);
   expect(within(submitted).getByText('图书管理员')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '发送信息' })).toBeNull();
-  expect(mocks.notify).not.toHaveBeenCalledWith('信息已发送', 'success');
+  expect(screen.queryByText('信息已发送')).toBeNull();
   await act(async () => { resolve!(); });
-  expect(mocks.notify).toHaveBeenCalledWith('信息已发送', 'success');
+  expect(screen.queryByText('信息已发送')).toBeNull();
   expect(screen.queryByText(/演示：/)).toBeNull();
 });
 

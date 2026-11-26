@@ -37,7 +37,7 @@ it('selects both players from one authorized pair and sends the information afte
   const ready = { ...action, informationChoice: { ...action.informationChoice!, players: ['s2', 's4'] as [string, string], roleId: 'Monk', ready: true } };
   rerender(<ActionCard action={ready} snapshot={snapshot} host begin={() => {}} send={send} now={Date.now()} />);
   fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
-  expect(send).toHaveBeenLastCalledWith({ type: 'resolve', actionId: action.id }, '信息已发送');
+  expect(send).toHaveBeenLastCalledWith({ type: 'resolve', actionId: action.id });
 });
 
 it('keeps a compatible first player and offers newly authorized partners while the picker is open', () => {

@@ -49,7 +49,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       if (registering) { notify('账号已创建，请使用新的验证码登录', 'success'); onNavigate('login'); } else onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
-      setError(message); notify(message, 'error'); void refreshCaptcha();
+      setError(message); void refreshCaptcha();
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }

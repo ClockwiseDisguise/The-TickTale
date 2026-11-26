@@ -203,15 +203,13 @@ select { cursor: pointer; }
 .toast-viewport::backdrop { background: transparent; pointer-events: none; }
 .toast-item {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: auto;
-  padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--gold);
-  border-radius: var(--radius-md); background: rgba(16, 38, 59, 0.95); color: var(--text);
-  font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; box-shadow: var(--shadow-popover);
-  animation: toast-arrive 200ms cubic-bezier(.16,1,.3,1) both;
+  padding: 10px 12px; border: 1px solid var(--line-strong);
+  border-radius: 6px; background: var(--surface); color: var(--text);
+  font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 4px 12px rgba(3, 10, 18, .2);
+  animation: toast-arrive 160ms ease-out both;
 }
-.toast-item--success { border-left-color: var(--success); }
-.toast-item--error { border-left-color: var(--danger); }
 .toast-item__dismiss { flex: none; min-width: 28px; min-height: 28px; padding: 4px; }
-@keyframes toast-arrive { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-arrive { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 600px) {
   .toast-viewport { top: calc(54px + env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; }

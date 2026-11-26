@@ -5,7 +5,6 @@ import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
 import { bubbleThemePreviewStyle } from '../../shared/bubbleThemeStyle';
 import type { UserProfile } from '../../shared/types';
-import type { Notify } from '../../shared/ui/useToast';
 import type { ProfileTransport } from './ProfilePage';
 
 /** 预览只露一行短句，避免长文本把选项撑成多行高。 */
@@ -18,9 +17,9 @@ function saveErrorText(error: unknown) {
   return '气泡主题更换失败，请稍后重试。';
 }
 
-export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry, transport, onUpdated, onClose, notify }: {
+export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry, transport, onUpdated, onClose }: {
   profile: UserProfile; themes: BubbleThemeDto[] | null; loading: boolean; loadError: string; onRetry(): void;
-  transport: ProfileTransport; onUpdated(profile: UserProfile): void; onClose(): void; notify: Notify;
+  transport: ProfileTransport; onUpdated(profile: UserProfile): void; onClose(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -36,7 +35,6 @@ export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry
     try {
       const updated = await transport.updateProfile(profile, { bubbleThemeId: next });
       onUpdated(updated);
-      notify(next ? '气泡主题已更换' : '已恢复原生气泡', 'success');
       onClose();
     } catch (failure) {
       setSaveError(saveErrorText(failure));

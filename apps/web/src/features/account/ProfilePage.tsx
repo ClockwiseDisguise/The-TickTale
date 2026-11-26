@@ -76,7 +76,7 @@ export function ProfilePage({ profile, transport, onUpdate, onHome, activeRoom, 
   async function saveName() {
     const error = validateDisplayName(nickname); setNameError(error); if (error || busy) return;
     setBusy(true);
-    try { onUpdate(await transport.updateProfile(profile, { displayName: nickname })); setEditing(false); notify('昵称修改成功', 'success'); }
+    try { onUpdate(await transport.updateProfile(profile, { displayName: nickname })); setEditing(false); }
     catch (failure) { notify(failure instanceof Error ? failure.message : '昵称修改失败，请稍后重试', 'error'); }
     finally { setBusy(false); }
   }
@@ -88,13 +88,13 @@ export function ProfilePage({ profile, transport, onUpdate, onHome, activeRoom, 
         {tab === 'history' ? <GameArchive key={profile.id} /> : <GameStats accountId={profile.id} />}
       </>}
     </section>
-    {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); notify('头像更换成功', 'success'); }} notify={notify} />}
+    {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); }} notify={notify} />}
     {framePickerOpen && <AvatarFramePicker profile={profile} frames={frames} loading={frames === null} loadError={framesError}
       onRetry={() => setCatalogRevision(value => value + 1)} transport={transport} onUpdated={onUpdate}
-      onClose={() => setFramePickerOpen(false)} notify={notify} />}
+      onClose={() => setFramePickerOpen(false)} />}
     {themePickerOpen && <BubbleThemePicker profile={profile} themes={themes} loading={themes === null} loadError={themesError}
       onRetry={() => setCatalogRevision(value => value + 1)} transport={transport} onUpdated={onUpdate}
-      onClose={() => setThemePickerOpen(false)} notify={notify} />}
+      onClose={() => setThemePickerOpen(false)} />}
   </main>;
 }
 

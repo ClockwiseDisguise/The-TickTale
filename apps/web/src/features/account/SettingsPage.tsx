@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowLeft, ArrowRight, Award, KeyRound, Sparkles } from 'lucide-react';
+import { ArrowLeft, Award, KeyRound, Sparkles } from 'lucide-react';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import { useMotionMode, type MotionMode } from '../../shared/motionMode';
 import { MotionModeOptions } from '../../shared/ui/MotionModeOptions';
@@ -16,11 +16,6 @@ const VISIBILITY_DESCRIPTION: Record<RecordsVisibility, string> = {
   public: '所有玩家都能查看你的胜率统计。',
   friends: '只有你的好友能查看你的胜率统计。',
   private: '胜率统计只有你自己能看到。',
-};
-const VISIBILITY_NOTICE: Record<RecordsVisibility, string> = {
-  public: '胜率统计已对所有人可见',
-  friends: '胜率统计仅好友可见',
-  private: '胜率统计仅自己可见',
 };
 const MOTION_DESCRIPTION: Record<MotionMode, string> = {
   subtle: '克制灵动：保留干脆的按压、滑块与折叠反馈，长对局专注耐看',
@@ -45,7 +40,7 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify }: {
         <MotionModeOptions labelId={motionLabelId} mode={motion} onChange={setMotion} />
       </div>
       <AiSettings />
-      <div className="profile-security"><span><KeyRound size={16} />账号安全</span><button className="text-button" type="button" onClick={() => notify('修改密码功能开发中')}>修改密码<ArrowRight size={14} /></button></div>
+      <div className="profile-security"><span><KeyRound size={16} />账号安全</span><button className="text-button" type="button" disabled>修改密码（暂未开放）</button></div>
     </section>
   </main>;
 }
@@ -61,7 +56,6 @@ function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
     try {
       const updated = await transport.updateProfile(profile, { recordsVisibility: next });
       onUpdate(updated);
-      notify(VISIBILITY_NOTICE[next], 'success');
     } catch (failure) {
       notify(failure instanceof Error ? failure.message : '隐私设置保存失败，请稍后重试', 'error');
     } finally { setBusy(false); }

@@ -66,7 +66,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     history[replace ? 'replaceState' : 'pushState']({ accountPage: target }, '', `#${target}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = intendedPage.current; setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current)); notify('登录成功', 'success'); }
+  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = intendedPage.current; setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current)); }
   function updateProfile(next: UserProfile) { saveSession(next); setProfile(next); if (activeRoom) { const updated = { ...activeRoom, profile: next }; setActiveRoom(updated); browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(updated)); } }
   function enterRoom(room: RoomEntry) { browserStorage()?.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room)); setActiveRoom(room); onEnterRoom(room); }
   function rememberActiveRoom(room: RoomEntry | null) {

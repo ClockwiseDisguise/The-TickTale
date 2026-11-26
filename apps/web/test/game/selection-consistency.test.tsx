@@ -61,7 +61,7 @@ it('replaces a revoked confirmed draft with the new sole candidate and waits for
   expect(screen.getByRole('button', { name: '选择一名玩家' }).textContent).toContain('2号 玩家2');
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '提交选择' }));
-  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s2'], roleIds: [] }, '选择已提交');
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s2'], roleIds: [] });
 });
 
 it('shows the required pair and drafts the only compatible role without sending information', () => {

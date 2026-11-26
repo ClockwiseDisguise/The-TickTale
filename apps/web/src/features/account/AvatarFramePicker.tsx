@@ -5,7 +5,6 @@ import { Avatar } from '../../shared/ui/Avatar';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
-import type { Notify } from '../../shared/ui/useToast';
 import { FramedAvatar } from './FramedAvatar';
 import type { ProfileTransport } from './ProfilePage';
 
@@ -16,9 +15,9 @@ function saveErrorText(error: unknown) {
   return '头像框更换失败，请稍后重试。';
 }
 
-export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry, transport, onUpdated, onClose, notify }: {
+export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry, transport, onUpdated, onClose }: {
   profile: UserProfile; frames: AvatarFrameDto[] | null; loading: boolean; loadError: string; onRetry(): void;
-  transport: ProfileTransport; onUpdated(profile: UserProfile): void; onClose(): void; notify: Notify;
+  transport: ProfileTransport; onUpdated(profile: UserProfile): void; onClose(): void;
 }) {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -34,7 +33,6 @@ export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry
     try {
       const updated = await transport.updateProfile(profile, { avatarFrameId: next });
       onUpdated(updated);
-      notify(next ? '头像框已更换' : '已取消头像框', 'success');
       onClose();
     } catch (failure) {
       setSaveError(saveErrorText(failure));

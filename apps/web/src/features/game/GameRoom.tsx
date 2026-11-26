@@ -203,7 +203,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       setCopiedRoom(room.id);
       window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopiedRoom(null), 1400);
-      notify('房间号已复制', 'success');
     } catch {
       if (request === copyRequest.current) notify(`房间号：${room.id}`, 'info');
     }
@@ -248,7 +247,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [commandError, setCommandError] = useState('');
   const pendingWrite = useRef(false);
   const localCommands = new Set(['selectInformation', 'tick']);
-  function send(command: Command, message?: string, onSuccess?: () => void) { try {
+  function send(command: Command, onSuccess?: () => void) { try {
     if (!localCommands.has(command.type) && (remoteWriteBlocked(snapshot) || pendingWrite.current)) throw new Error('请等待服务器连接或上一项操作完成。');
     setCommandError('');
     const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
@@ -257,10 +256,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (selection && ['submitAction', 'answer', 'resolve', 'nominate', 'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim', 'judgeMadness', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat'].includes(command.type)) finishSelection();
     if (result && typeof result.then === 'function') {
       pendingWrite.current = true;
-      void result.then(() => { onSuccess?.(); if (message) notify(message, 'success'); if (command.type === 'distribute') setDistributionOpen(false); })
+      void result.then(() => { onSuccess?.(); if (command.type === 'distribute') setDistributionOpen(false); })
         .catch(error => { const text = error instanceof Error ? error.message : '操作失败，请重试'; setCommandError(text); notify(text, 'error'); })
         .finally(() => { pendingWrite.current = false; });
-    } else { onSuccess?.(); if (message) notify(message, 'success'); }
+    } else { onSuccess?.(); }
     return true;
   } catch (error) { const text = error instanceof Error ? error.message : '操作失败，请重试'; setCommandError(text); notify(text, 'error'); return false; } }
   function confirm(title: string, body: string, action: () => void) { setConfirmation({ title, body, action }); }
@@ -406,28 +405,28 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   }
   function unseatMember(member: RoomMember) {
     if (member.seat === null) return;
-    confirm('移出座位', `确认将 ${member.name} 移出 ${member.seat} 号座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: String(member.seat) }, `${member.name} 已移出座位`));
+    confirm('移出座位', `确认将 ${member.name} 移出 ${member.seat} 号座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: String(member.seat) }));
   }
   function kickMember(member: RoomMember) {
     if (member.aiControlled) {
       confirm('移除 AI 玩家', `移除后，${member.seat} 号座位可重新入座。`, () => send({ type: 'kick', id: member.id }));
       return;
     }
-    confirm('移出成员', `确认将 ${member.name} 移出房间？`, () => send({ type: 'kick', id: member.id }, `${member.name} 已移出房间`));
+    confirm('移出成员', `确认将 ${member.name} 移出房间？`, () => send({ type: 'kick', id: member.id }));
   }
   function disbandRoom() {
     confirm('解散房间', '解散后所有成员将回到大厅，房间不再可用。', () => send({ type: 'close' }));
   }
   function transferStoryteller(member: RoomMember) {
     const seatNote = member.seat === null ? '' : `TA 当前在 ${member.seat} 号座位，接任后将让出该座位。`;
-    confirm('转让说书人', `确认将说书人身份交给「${member.name}」？${seatNote}`, () => send({ type: 'transferStoryteller', id: member.id }, `已将说书人身份交给 ${member.name}`));
+    confirm('转让说书人', `确认将说书人身份交给「${member.name}」？${seatNote}`, () => send({ type: 'transferStoryteller', id: member.id }));
   }
   function takeStoryteller() {
     const body = snapshot.storytellerKind === 'ai' ? '收回后由你主持本局，AI 主持将停止。是否继续？' : '收回后由你主持本局，当前说书人将不再主持。是否继续？';
-    confirm('收回说书人', body, () => send({ type: 'chooseStoryteller', key: 'human' }, '你已收回说书人身份'));
+    confirm('收回说书人', body, () => send({ type: 'chooseStoryteller', key: 'human' }));
   }
   function useAiStoryteller() {
-    confirm('交给 AI 说书人', 'AI 将使用你的账号模型配置主持本局。是否继续？', () => send({ type: 'chooseStoryteller', key: 'ai' }, '已交给 AI 说书人'));
+    confirm('交给 AI 说书人', 'AI 将使用你的账号模型配置主持本局。是否继续？', () => send({ type: 'chooseStoryteller', key: 'ai' }));
   }
   function leaveMembership() {
     confirm('离开房间', '离开后你不再是房间成员，房间内其他成员会继续留在房间。', () => {
@@ -471,7 +470,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       staticPanel.current?.focus({ preventScroll: true });
     });
   }
-  function seatClick(seat: Seat) { if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }, '你已落座'); } else if (snapshot.phase === 'finished') reviewSeat(seat); }
+  function seatClick(seat: Seat) { if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); }
   useEffect(() => () => cancelAnimationFrame(navigationFrame.current ?? 0), []);
   useLayoutEffect(() => {
     if (selection && !selectionSourceAvailable(snapshot)) finishSelection();
@@ -615,7 +614,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
             <h3>{review.title}</h3><p>{review.value}</p>
             <div className="button-row">
               <button className="button button--secondary" disabled={remoteWriteBlocked(snapshot)} onClick={() => setSetupDraft(null)}>撤销</button>
-              <button className="button button--primary" data-selection-submit disabled={remoteWriteBlocked(snapshot)} onClick={() => send(review.command, '选择已提交', () => setSetupDraft(current => current === setupDraft ? null : current))}>提交</button>
+              <button className="button button--primary" data-selection-submit disabled={remoteWriteBlocked(snapshot)} onClick={() => send(review.command, () => setSetupDraft(current => current === setupDraft ? null : current))}>提交</button>
             </div>
           </section>}
           {snapshot.storytellerKind === 'ai'
@@ -725,9 +724,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     }} />}
     {dawnNotice.visible && <DawnDialog deathIds={snapshot.dawn?.deathIds ?? []} seats={snapshot.seats} onClose={dawnNotice.acknowledge} />}
     {active && !publicDeclarationOpen && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
-    {active && !publicDeclarationOpen && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }, '分发请求已提交'); }}>确认分发</button></>}><p>核对角色预设。分发后座位结构将锁定，玩家只会收到自己的认知角色。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
+    {active && !publicDeclarationOpen && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }); }}>确认分发</button></>}><p>核对角色预设。分发后座位结构将锁定，玩家只会收到自己的认知角色。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
     {active && !publicDeclarationOpen && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}
-    {active && !publicDeclarationOpen && managedSeat && <Modal title={playerName(managedSeat.number, managedSeat.name ?? '空座位')} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }, `已将 ${member.name} 安排到 ${managedSeat.number} 号座位`); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedMember?.aiControlled && canManageAiSeats && <button className="button button--secondary" onClick={() => { setManagedSeat(null); kickMember(managedMember); }}>移除 AI 玩家</button>}{managedSeat.playerId && !managedMember?.aiControlled && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}<button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？仅清除该座位的预设，其余预设随编号调整并保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button></> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
+    {active && !publicDeclarationOpen && managedSeat && <Modal title={playerName(managedSeat.number, managedSeat.name ?? '空座位')} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedMember?.aiControlled && canManageAiSeats && <button className="button button--secondary" onClick={() => { setManagedSeat(null); kickMember(managedMember); }}>移除 AI 玩家</button>}{managedSeat.playerId && !managedMember?.aiControlled && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}<button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？仅清除该座位的预设，其余预设随编号调整并保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button></> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
     {resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
     {active && !publicDeclaration && (declarationReview.review || declarationReview.outcome) && <DeclarationReviewDialog

@@ -48,12 +48,11 @@ export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume,
     setBusy(true); setGlobalError('');
     try {
       const room = creating ? await createRemoteRoom(profile, values.title, values.key) : await joinRemoteRoom(profile, values.code, values.key);
-      notify(creating ? '房间创建成功！' : '加入房间成功！', 'success');
       setValues(current => ({ ...current, key: '' }));
       if (creating) { setCreated(room); setRedirectAt(Date.now() + 5000); } else onEnterRoom(room);
     } catch (error) {
       const failure = error instanceof HttpFailure ? error : new HttpFailure(error instanceof Error ? error.message : '网络异常，请检查网络后重试', 0, 'network');
-      setGlobalError(failure.message); notify(failure.message, 'error');
+      setGlobalError(failure.message);
       if (!creating) { const next = joinFailureState(failure.code ?? 'network', values); setValues(current => ({ ...current, code: next.code, key: next.key })); if (next.focus) requestAnimationFrame(() => document.getElementById(`room-${next.focus}`)?.focus()); }
       if ((failure.code === 'join-cooldown' || failure.code === 'room-key-cooldown')) setCooldown({ code: values.code, until: Date.now() + (failure.retryAfterMs ?? 60_000) });
       if (failure.code === 'active-room') { setHasActive(true); await onRefreshActiveRoom?.(); }
@@ -65,6 +64,6 @@ export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume,
     {globalError && <p className="inline-error" role="alert">{globalError}</p>}{hasActive && <p className="room-form-note">{activeRoom && <span>{activeRoom.title} · 房间 {activeRoom.id}</span>}<button type="button" className="text-button" onClick={onResume}>前往已有房间<ArrowRight size={15} /></button></p>}
     <button type="submit" className="button button--primary button--wide" disabled={!valid || busy || remaining > 0}>{busy ? <LoaderCircle className="spin" size={17} /> : <KeyRound size={17} />}{remaining ? `${remaining} 秒后重试` : busy ? (creating ? '正在创建…' : '正在加入…') : creating ? '创建房间' : '加入房间'}{!busy && !remaining && <ArrowRight size={17} />}</button></form>
     <p className="room-form-note"><ShieldCheck size={15} />{'请将房间 ID 与密钥分享给同伴。'}</p></section></div>
-    {created && <Modal title="房间创建成功！" onClose={() => { setRedirectAt(0); onEnterRoom(created); }} dismissible={false} footer={<button type="button" className="button button--primary" onClick={() => { setRedirectAt(0); onEnterRoom(created); }}>进入房间<ArrowRight size={16} /></button>}><p className="muted">{'把房间 ID 和你设置的密钥分享给同伴。'}</p><div className="created-room-code"><span>房间 ID</span><strong>{created.id}</strong><button className="button button--secondary" type="button" onClick={async () => { try { await navigator.clipboard.writeText(created.id); setCopied(true); notify('已复制', 'success'); } catch { notify('复制失败，请手动选择房间 ID 复制', 'error'); } }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? '已复制' : '复制房间 ID'}</button></div><p className="muted">{redirectAt ? `${redirectRemaining} 秒后自动进入房间。` : '进入房间后即可开始准备，也可以把主持交给 AI。'}</p></Modal>}
+    {created && <Modal title="房间创建成功！" onClose={() => { setRedirectAt(0); onEnterRoom(created); }} dismissible={false} footer={<button type="button" className="button button--primary" onClick={() => { setRedirectAt(0); onEnterRoom(created); }}>进入房间<ArrowRight size={16} /></button>}><p className="muted">{'把房间 ID 和你设置的密钥分享给同伴。'}</p><div className="created-room-code"><span>房间 ID</span><strong>{created.id}</strong><button className="button button--secondary" type="button" onClick={async () => { try { await navigator.clipboard.writeText(created.id); setCopied(true); } catch { notify('复制失败，请手动选择房间 ID 复制', 'error'); } }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? '已复制' : '复制房间 ID'}</button></div><p className="muted">{redirectAt ? `${redirectRemaining} 秒后自动进入房间。` : '进入房间后即可开始准备，也可以把主持交给 AI。'}</p></Modal>}
   </main>;
 }

@@ -74,7 +74,7 @@ function ToastViewport({ queue }: { queue: readonly Toast[] }) {
 
   return createPortal(<div ref={ref} className="toast-viewport" popover={inTopLayer ? 'manual' : undefined}
     role={queue.length ? 'status' : undefined} aria-live="polite" aria-atomic="false">
-    {queue.map(item => <div key={item.id} className={`toast-item toast-item--${item.tone}`}>
+    {queue.map(item => <div key={item.id} className="toast-item">
       <span>{item.message}</span>
       <button type="button" className="icon-button toast-item__dismiss" aria-label={`关闭提示：${item.message}`}
         onClick={() => replaceQueue(snapshot.queue.filter(other => other.id !== item.id))}>

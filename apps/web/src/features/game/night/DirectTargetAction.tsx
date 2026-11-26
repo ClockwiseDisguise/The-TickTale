@@ -25,7 +25,7 @@ export function DirectTargetAction({ action, snapshot, begin, send, host, now }:
       <div className="information-tokens information-tokens--single"><div className="information-slot">
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers} selected={draft.picks} label="选择一名玩家" title={`为${role?.name}选择一名玩家`} decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
       </div></div>
-      <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || draft.picks.length !== 1} onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ids: draft.picks, roleIds: [] }, '选择已提交'))}><Check size={16} />提交选择</button>
+      <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || draft.picks.length !== 1} onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ids: draft.picks, roleIds: [] }))}><Check size={16} />提交选择</button>
     </> : <div className="game-waiting"><Moon size={24} /><p>{action.status === 'delegated' ? '行动已超时，由说书人托管选择。' : action.stage === 'choose' ? `等待${actor?.name ?? '玩家'}选择一名玩家…` : '选择已记录。'}</p></div>}
   </section>;
 }

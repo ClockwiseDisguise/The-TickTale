@@ -41,7 +41,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
           </div>
         </div>
         {choice.allowNone && <button className="button button--secondary night-empty-option" disabled={blocked} aria-pressed={!!choice.noneSelected} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'none', yes: !choice.noneSelected })}>{noneLabel}</button>}
-        <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }, '信息已发送'))}><Send size={16} />发送信息</button>
+        <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />发送信息</button>
       </> : <p role="status" className="muted">正在等待可选范围…</p>}
     </> : <div className="game-waiting"><Moon size={24} /><p>等待说书人发送信息…</p></div>}
   </section>;
