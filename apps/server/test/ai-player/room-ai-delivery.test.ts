@@ -12,9 +12,9 @@ import type { SpeechCompletion, SpeechScheduled } from '../../src/application/ai
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
-const members = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
+const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
 type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview'>>;
-function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 0 })) {
+function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 0 }), members = defaultMembers) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
   let windowFlags: WindowFlags = {}, appendFlags: Partial<GameDto> = {};
@@ -70,7 +70,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
       },
       facts: () => ({ revision: 'facts', self, information: [], actions: [], log: [] }),
       refresh: async () => {}, speak: spoke,
-      turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: [1, 2, 3], roleIds: ['imp'] },
+      turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: self.table.map(row => row.seat), roleIds: ['imp'] },
         now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
   const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget,
@@ -100,11 +100,11 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
   expect(f.scheduled).toEqual([]);
   await f.at(2750);
   expect(f.scheduled.map(row => row.seat)).toEqual([3]);
-  await f.at(3500); await f.at(3501); await f.at(5000);
+  await f.at(4550); await f.at(4551); await f.at(7750);
   expect(f.scheduled.map(row => row.seat)).toEqual([3, 2]);
   expect(f.sends.map(row => row.body)).toEqual(['我退水，还是刚才那句话。', '我退水，还是刚才那句话。']);
   const [context, task] = f.spoke.mock.calls[0]!;
-  expect(task).toEqual({ kind: 'speech', channel: 'public', trigger: 'reply' });
+  expect(task).toEqual({ kind: 'speech', channel: 'public', trigger: 'proactive' });
   expect(Object.keys(context).sort()).toEqual(['actions', 'information', 'log', 'memory', 'persona', 'self', 'strategy']);
   await f.delivery.dispose();
 });
@@ -112,15 +112,15 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
 it('honors audience and bypasses a named seat cooldown and continuous typing at the burst cap', async () => {
   const f = fixture('nominations');
   f.emit(f.event('3号', 'human', undefined, 20));
-  await f.at(2000); await f.at(2500);
+  await f.at(2000); await f.at(3800);
   expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
   f.emit({ ...f.event('2、3号', 'human', undefined, 22), recipients: ['b'] });
   f.delivery.noteHumanTyping('human');
-  await f.at(6000);
+  await f.at(7300);
   f.delivery.noteHumanTyping('human');
-  await f.at(6999);
+  await f.at(8299);
   expect(f.spoke).toHaveBeenCalledTimes(1);
-  await f.at(7000); await f.at(7500);
+  await f.at(8300); await f.at(10100);
   expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b', 'b']);
   await f.delivery.dispose();
 });
@@ -128,12 +128,12 @@ it('honors audience and bypasses a named seat cooldown and continuous typing at 
 it('starts both hot and cold generations before either provider resolves', async () => {
   const f = fixture('nominations');
   f.emit(f.event('3号', 'human', undefined, 20));
-  await f.at(2000); await f.at(2500);
+  await f.at(2000); await f.at(3800);
   const resumes: (() => void)[] = [];
   f.spoke.mockImplementation((_, __, call) => new Promise(resolve => resumes.push(() => resolve({
     ...call, answer: { silent: true }, update: {} }))));
   f.emit(f.event('还想听听大家的想法', 'human', undefined, 22));
-  await f.at(4500);
+  await f.at(5550);
   expect(f.spoke.mock.calls.slice(1).map(call => call[2].playerId)).toEqual(['b', 'a']);
   resumes.forEach(resume => resume());
   await flush(); await f.delivery.dispose();
@@ -149,18 +149,114 @@ it.each(['speech', 'silent', 'failure'])('schedules prosecution then defense onc
   await f.delivery.dispose();
 });
 
-it('relays once per accepted multi-bubble group using model mentions and breathes after three groups', async () => {
-  const f = fixture('nominations');
+it('suppresses the reverse AI wake, keeps the other mention and breathes after two complete groups', async () => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)]);
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
-    answer: { say: ['原话一', '原话二'], mentions: [call.playerId === 'a' ? 3 : 2] } }));
+    answer: { say: ['原话一', '原话二'], mentions: call.playerId === 'a' ? [3] : [2, 4] } }));
   f.emit(f.event('2号', 'human', undefined, 20));
-  for (const t of [2000, 2500, 3000, 3001, 4200, 4700, 4701, 5900, 6400, 6401, 10_399]) await f.at(t);
-  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a']);
-  expect(f.sends.map(row => row.body)).toEqual(['原话一', '原话二', '原话一', '原话二', '原话一', '原话二']);
-  await f.at(10_400);
-  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a', 'b']);
+  for (const t of [2000, 3800, 5235, 5236, 8435, 9870, 9871, 21_869]) await f.at(t);
+  expect(f.scheduled.map(row => [row.playerId, row.task.trigger])).toEqual([['a', 'proactive'], ['b', 'proactive']]);
+  expect(f.sends.map(row => row.body)).toEqual(['原话一', '原话二', '原话一', '原话二']);
+  await f.at(21_870);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c']);
+  await f.at(23_670); await f.at(25_105); await f.at(25_106);
+  expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 24])).map(row => row.playerId)).toEqual(['c']);
   await f.delivery.dispose();
 });
+
+it.each(['immediate', 'late', 'late after phase change'] as const)('routes one wake with the final seq and time for %s tail metadata', async mode => {
+  const f = fixture('nominations');
+  const events: ChatEvent[] = [];
+  f.setAfterAppend(async row => {
+    events.push(row);
+    if (mode === 'immediate' || events.length === 1) f.emit(row);
+  });
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({
+    ...call, answer: { say: ['首泡', '尾泡'], mentions: [3] }, update: {} }));
+  f.emit(f.event('2号', 'human', undefined, 20));
+  await f.at(2000); await f.at(3800); await f.at(5190);
+  if (mode !== 'immediate') {
+    f.emit(events[0]!);
+    const missing = mode === 'late'
+      ? [...f.seats.values()].map(seat => vi.spyOn(seat, 'snapshot').mockReturnValue(undefined)) : [];
+    if (mode === 'late after phase change') f.setStage('accepting');
+    await f.at(5191);
+    expect(f.scheduled).toHaveLength(1);
+    missing.forEach(cache => cache.mockRestore());
+    f.setStage('nominations');
+    f.emit(events[1]!);
+  }
+  f.emit(events[1]!); f.emit(events[0]!);
+  await f.at(5192);
+  if (mode === 'late after phase change') {
+    expect(f.scheduled).toHaveLength(1);
+    await f.delivery.dispose();
+    return;
+  }
+  expect(f.scheduled).toHaveLength(2);
+  expect(f.scheduled[1]).toMatchObject({
+    opportunityId: JSON.stringify(['public', 22]), playerId: 'b',
+    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + 20_000,
+  });
+  await f.delivery.dispose();
+});
+
+it('routes a delayed tail on recovery when only the sender snapshot was missing during observation', async () => {
+  const f = fixture('nominations');
+  let tail!: ChatEvent;
+  f.setAfterAppend(async row => {
+    if (row.receipt!.operationId.endsWith('.2')) tail = row;
+    else f.emit(row);
+  });
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({
+    ...call, answer: { say: ['首泡', '尾泡'], mentions: [3] }, update: {} }));
+  f.emit(f.event('2号', 'human', undefined, 20));
+  await f.at(2000); await f.at(3800); await f.at(5190);
+  const missing = vi.spyOn(f.seats.get('a')!, 'snapshot').mockReturnValue(undefined);
+  f.emit(tail);
+  await f.at(5191);
+  expect(f.scheduled).toHaveLength(1);
+  missing.mockRestore();
+  await f.at(5192);
+  expect(f.scheduled).toHaveLength(2);
+  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 25_190, playerId: 'b' });
+  await f.delivery.dispose();
+});
+
+it.each(['same phase', 'different phase', 'expired', 'no authorized listener'] as const)(
+  'handles a tail subscription received once during a complete snapshot outage (%s)', async recovery => {
+    const f = fixture('nominations');
+    let tail!: ChatEvent;
+    f.setAfterAppend(async row => {
+      if (row.receipt!.operationId.endsWith('.2')) tail = row;
+      else f.emit(row);
+    });
+    f.spoke.mockImplementationOnce(async (_, __, call) => ({
+      ...call, answer: { say: ['首泡', '尾泡'], mentions: [3] }, update: {} }));
+    f.emit(f.event('2号', 'human', undefined, 20));
+    await f.at(2000); await f.at(3800); await f.at(5190);
+    expect(f.completed).toMatchObject([{ lastSeq: 22 }]);
+
+    const missing = [...f.seats.values()].map(seat => vi.spyOn(seat, 'snapshot').mockReturnValue(undefined));
+    await f.at(5200);
+    f.emit({ ...tail, recipients: recovery === 'no authorized listener' ? ['a'] : ['b'] });
+    missing[0]!.mockRestore();
+    await f.at(5201);
+    expect(f.scheduled).toHaveLength(1);
+    missing[1]!.mockRestore();
+    if (recovery === 'different phase') f.setStage('accepting');
+    await f.at(recovery === 'expired' ? 25_200 : 5300);
+    f.setStage('nominations');
+    await f.at(recovery === 'expired' ? 25_201 : 5301);
+
+    if (recovery === 'same phase') {
+      expect(f.scheduled.slice(1)).toMatchObject([{
+        opportunityId: JSON.stringify(['public', 22]), deadlineAt: 25_200, playerId: 'b',
+      }]);
+    } else expect(f.scheduled).toHaveLength(1);
+    await f.delivery.dispose();
+  },
+);
 
 it('routes late first-bubble metadata once after acknowledgement when the public phase still matches', async () => {
   const f = fixture('nominations');
@@ -169,24 +265,101 @@ it('routes late first-bubble metadata once after acknowledgement when the public
   f.spoke.mockImplementationOnce(async (_, __, call) => ({
     ...call, answer: { say: ['没有座号的原话'], mentions: [3] }, update: {} }));
   f.emit(f.event('2号', 'human', undefined, 20));
-  await f.at(2000); await f.at(2500);
+  await f.at(2000); await f.at(3800);
   expect(f.completed).toHaveLength(1);
   f.emit(published); f.emit(published);
-  await f.at(2501);
+  await f.at(3801);
   expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b']);
   await f.delivery.dispose();
 });
 
-it('lets a fresh human question interrupt the breathing window after three AI groups', async () => {
+it('lets a fresh human question interrupt the breathing window and resets the previous AI wake pair', async () => {
   const f = fixture('nominations');
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
     answer: { say: ['说完了'], mentions: [call.playerId === 'a' ? 3 : 2] } }));
   f.emit(f.event('2号', 'human', undefined, 20));
-  for (const t of [2000, 2500, 2501, 3700, 3701, 4900]) await f.at(t);
-  expect(f.sends).toHaveLength(3);
+  for (const t of [2000, 3800, 3801, 7000]) await f.at(t);
+  expect(f.sends).toHaveLength(2);
   f.emit(f.event('3号请再说说', 'human', undefined, 25));
-  await f.at(6650); await f.at(7150);
-  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'a', 'b']);
+  await f.at(8750); await f.at(10_550); await f.at(10_551);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'b']);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'b', 'a']);
+  await f.at(19_799);
+  expect(f.sends).toHaveLength(3);
+  await f.at(19_800);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'b', 'a']);
+  await f.delivery.dispose();
+});
+
+it.each([false, true])('suppresses an immediate return wake until the phase changes (change=%s)', async changePhase => {
+  const f = fixture('nominations');
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
+    answer: { say: ['请继续'], mentions: [2] } }));
+  f.emit(f.event('开始', 'a', undefined, 20));
+  await f.at(0); await f.at(1800);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+  if (changePhase) {
+    f.setStage('accepting');
+    await f.at(1801);
+    f.setStage('nominations');
+    f.emit(f.event('继续', 'b', undefined, 22));
+  }
+  await f.at(1802);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(changePhase ? ['b', 'a'] : ['b']);
+  await f.delivery.dispose();
+});
+
+it.each([1, 2])('keeps both AI wake pairs when an earlier completed group mentioning seat %i arrives late', async earlierTarget => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)]);
+  let delayed!: ChatEvent;
+  f.setAfterAppend(async row => {
+    if (row.entry.sender.accountId === 'b') delayed = row;
+    else f.emit(row);
+  });
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
+    answer: { say: ['请继续'], mentions: call.playerId === 'a' ? [3, 4] : [call.playerId === 'b' ? earlierTarget : 2] } }));
+  f.emit(f.event('2号', 'human', undefined, 20));
+  for (const t of [1750, 3550, 3551, 6750, 18750]) await f.at(t);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c']);
+  expect(delayed.entry.seq).toBe(22);
+  f.emit(delayed);
+  for (const t of [18751, 20550, 20551]) await f.at(t);
+  expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([['a', 'speech-ready'], ['b', 'speech-ready'], ['c', 'speech-ready']]);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c']);
+  await f.delivery.dispose();
+});
+
+it.each([false, true])('keeps the AI pair when an earlier human event arrives late (replay=%s)', async replay => {
+  const f = fixture('nominations');
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {}, answer: { say: ['轮到你'], mentions: [2] } }));
+  f.emit(f.event('开始', 'a', undefined, 20));
+  await f.at(0);
+  if (replay) f.emit(f.event('1号', 'human', undefined, 19));
+  for (const t of [1750, 2000, 2001]) await f.at(t);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['b']);
+  await f.delivery.dispose();
+});
+
+it('routes a late human mention while retaining the breathing window from a newer AI group', async () => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)]);
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
+    answer: { say: ['请继续'], mentions: call.playerId === 'a' ? [3] : [4] } }));
+  f.emit(f.event('2号', 'human', undefined, 16));
+  await f.at(1750); await f.at(3550); await f.at(3551);
+  // The public journal can also contain events outside this AI's audience.
+  f.emit({ ...f.event('记入日志', 'guest', undefined, 19), recipients: [] });
+  await f.at(6750);
+  expect(f.sends.map(row => row.receipt.seq)).toEqual([17, 20]);
+  f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } }));
+  f.emit(f.event('2号', 'human', undefined, 18));
+  await f.at(6751);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b']);
+  await f.at(8500); await f.at(18749);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a']);
+  await f.at(18750); await f.at(20550); await f.at(20551);
+  expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 18])).map(row => row.playerId)).toEqual(['a']);
+  expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 20])).map(row => row.playerId)).toEqual(['c']);
   await f.delivery.dispose();
 });
 
@@ -205,14 +378,14 @@ it('starts a debounced wake at the cap even when the human just added another sh
 it('retries a definitively throttled tail using its original operation ID and no second state update', async () => {
   const f = fixture();
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['一', '二'] }, update: {} }));
-  await f.at(0); await f.at(800);
+  await f.at(0); await f.at(1500);
   let firstTry = true;
   f.setBeforeAppend(async () => {
     if (firstTry) { firstTry = false; throw new RoomError('rate-limited', 'chat is too frequent'); }
   });
-  await f.at(1300);
+  await f.at(2845);
   expect(f.sends.map(row => row.body)).toEqual(['一']);
-  await f.at(1800);
+  await f.at(4190);
   expect(f.sends.map(row => row.body)).toEqual(['一', '二']);
   expect(f.seats.get('a')!.turns.read().revision).toBe(1);
   await f.delivery.dispose();
@@ -221,10 +394,10 @@ it('retries a definitively throttled tail using its original operation ID and no
 it.each(['closure', 'day'])('stops a suspended tail at the actual append boundary after %s', async reason => {
   const f = fixture();
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['一', '二'] }, update: {} }));
-  await f.at(0); await f.at(800);
+  await f.at(0); await f.at(1500);
   let resume!: () => void;
   f.setBeforeAppend(() => new Promise(resolve => { resume = resolve; }));
-  await f.at(1300);
+  await f.at(2845);
   if (reason === 'closure') f.closeRoom();
   else f.nextDay();
   resume();
@@ -241,7 +414,7 @@ it('closes the direct burst when its recipient leaves between bubbles', async ()
   f.emit(f.event('私下说', 'human', 'a'));
   await f.at(0); await f.at(2000);
   f.leave('human');
-  await f.at(2500);
+  await f.at(3435);
   expect(f.sends.map(row => [row.body, row.receipt.peerAccountId])).toEqual([['私聊一', 'human']]);
   expect(f.seats.get('a')!.turns.read().revision).toBe(1);
   await f.delivery.dispose();
@@ -250,7 +423,7 @@ it('closes the direct burst when its recipient leaves between bubbles', async ()
 it.each(['day', 'night'] as const)('checks the live %s window before appending a tail after a cache miss', async phase => {
   const f = fixture();
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['首泡', '尾泡'] }, update: {} }));
-  await f.at(0); await f.at(800);
+  await f.at(0); await f.at(1500);
   const seat = f.seats.get('a')!;
   const live = seat.snapshot;
   let missing = true;
@@ -258,9 +431,9 @@ it.each(['day', 'night'] as const)('checks the live %s window before appending a
   // Room membership and phase at the append boundary are still authoritative.
   f.setBeforeAppend(async () => { missing = false; });
   f.setAppendFlags({ phase });
-  await f.at(1300);
+  await f.at(2890);
   missing = false;
-  await f.at(1800);
+  await f.at(2891);
   expect(f.sends.map(row => row.body)).toEqual(phase === 'day' ? ['首泡', '尾泡'] : ['首泡']);
   expect(new Set(f.sends.map(row => row.receipt.operationId)).size).toBe(f.sends.length);
   expect(seat.turns.read().revision).toBe(1);
@@ -272,9 +445,9 @@ it('finishes an accepted court group across the same nomination entering its pub
   const f = fixture('debate');
   f.setNomination(3, 2);
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['理由一', '理由二'] }, update: {} }));
-  await f.at(0); await f.at(500);
+  await f.at(0); await f.at(1000);
   f.setStage('vote');
-  await f.at(1000);
+  await f.at(2435);
   expect(f.sends.map(row => row.body)).toEqual(['理由一', '理由二']);
   expect(f.seats.get('a')!.turns.read().revision).toBe(1);
   await f.delivery.dispose();
@@ -283,33 +456,34 @@ it('finishes an accepted court group across the same nomination entering its pub
 it('gives a repeated same-pair nomination a fresh prosecution and defense', async () => {
   const f = fixture('debate');
   f.setNomination(3, 2);
-  for (const t of [0, 500, 501, 2000]) await f.at(t);
+  for (const t of [0, 1000, 1001, 4200]) await f.at(t);
   f.finishNomination();
   f.setNomination(3, 2);
-  for (const t of [3000, 3500, 3501, 5000]) await f.at(t);
+  for (const t of [4201, 7400, 7401, 10600]) await f.at(t);
   expect(f.scheduled.map(row => row.task.trigger)).toEqual(['prosecute', 'defense', 'prosecute', 'defense']);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'a', 'b']);
   expect(new Set(f.scheduled.map(row => row.requestId)).size).toBe(4);
   await f.delivery.dispose();
 });
 
-it('caps autonomous speech at sixteen accepted groups per day and reopens on the next day', async () => {
+it('caps autonomous speech at eight accepted groups per day and reopens on the next day', async () => {
   const f = fixture();
   for (let t = 0; t <= 140_000; t += 500) await f.at(t);
-  expect(f.sends).toHaveLength(16);
+  expect(f.sends).toHaveLength(8);
   f.nextDay();
   for (let t = 141_000; t <= 145_000; t += 500) await f.at(t);
-  expect(f.sends.length).toBeGreaterThan(16);
+  expect(f.sends).toHaveLength(9);
   await f.delivery.dispose();
 });
 
 it('answers a new human seat mention after the two court beats have finished', async () => {
   const f = fixture('debate');
   f.setNomination(3, 2);
-  for (const t of [0, 500, 501, 2000]) await f.at(t);
+  for (const t of [0, 1000, 1001, 4200]) await f.at(t);
   f.emit(f.event('2号能再讲一句吗？', 'human', undefined, 10));
-  await f.at(3750); await f.at(4250);
+  await f.at(5950); await f.at(7750);
   expect(f.scheduled.map(row => [row.task.trigger, row.playerId])).toEqual([
-    ['prosecute', 'a'], ['defense', 'b'], ['reply', 'a'],
+    ['prosecute', 'a'], ['defense', 'b'], ['proactive', 'a'],
   ]);
   await f.delivery.dispose();
 });

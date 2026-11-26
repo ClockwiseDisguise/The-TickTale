@@ -3,7 +3,8 @@ import type { PlayerSpeechTrigger } from '@ticktale/llm/player';
 type TimeRange = readonly [number, number];
 
 export const speechDelaysMs: Readonly<Record<PlayerSpeechTrigger, TimeRange>> = {
-  opening: [800, 2200], proactive: [800, 2200], reply: [500, 1500], prosecute: [500, 1500], defense: [500, 1500],
+  opening: [1500, 3200], proactive: [1800, 3800], reply: [900, 2000],
+  prosecute: [1000, 2200], defense: [1000, 2200],
 };
 
 export const speechOrder: Readonly<Record<PlayerSpeechTrigger, number>> = {

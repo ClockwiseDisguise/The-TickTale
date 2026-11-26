@@ -104,7 +104,7 @@ it('requires a valid bubble limit and nonempty persona text lists', () => fixtur
     await writeFile(path, JSON.stringify({ ...card, ...patch }));
     await expect(loadContentCards(root)).rejects.toThrow(error);
   };
-  for (const maxBubbles of [0, 4, 1.5, '2']) await rejects({ maxBubbles }, /persona maxBubbles/);
+  for (const maxBubbles of [0, 3, 4, 1.5, '2']) await rejects({ maxBubbles }, /persona maxBubbles/);
   await rejects({ summary: ' ' }, /persona summary/);
   await rejects({ stress: 2 }, /persona stress/);
   await rejects({ traits: [] }, /persona traits/);

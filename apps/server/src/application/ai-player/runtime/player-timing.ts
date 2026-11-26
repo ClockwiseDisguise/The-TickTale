@@ -1,7 +1,7 @@
 import timing from '../config/timing.json' with { type: 'json' };
 
 const fields = [
-  'publicGapMs', 'publicCooldownMs', 'directCooldownMs', 'ambientGapMs', 'humanPauseMs', 'typingPauseMs', 'optionalTurnDeadlineMs',
+  'bubbleGapMs', 'bubbleCharMs', 'bubbleMaxDelayMs', 'publicGapMs', 'publicCooldownMs', 'directCooldownMs', 'ambientGapMs', 'humanPauseMs', 'typingPauseMs', 'optionalTurnDeadlineMs',
   'ambientTurnsPerDay', 'directConversationsPerDay', 'directRequestsPerConversation', 'maxConcurrentRequests',
   'optionalConcurrentRequests', 'optionalRequestsPerDay', 'optionalTokensPerDay',
 ] as const;
@@ -30,6 +30,9 @@ export function parsePlayerTiming(value: unknown) {
   }
   const maxConcurrentRequests = integer(raw.maxConcurrentRequests, 'maxConcurrentRequests', 1);
   return Object.freeze({
+    bubbleGapMs: range('bubbleGapMs', 120000),
+    bubbleCharMs: integer(raw.bubbleCharMs, 'bubbleCharMs'),
+    bubbleMaxDelayMs: integer(raw.bubbleMaxDelayMs, 'bubbleMaxDelayMs'),
     publicGapMs: range('publicGapMs', 120000),
     publicCooldownMs: range('publicCooldownMs', 300000),
     directCooldownMs: range('directCooldownMs', 120000),

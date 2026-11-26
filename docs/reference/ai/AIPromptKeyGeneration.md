@@ -15,7 +15,7 @@
 
 [权限投影](../../../apps/server/src/application/ai-player/runtime/room-ai-context.ts)基于正式快照和送达历史。每席的 [协调器](../../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)维护状态版本并处理排队、提交和回执。固定与动态消息在 [prompts.ts](../../../packages/llm/src/player/prompts.ts)组装。频道、输入暂停、冷却、截止和额度均使用结构化元数据或时钟。
 
-当前玩家协议是 `player-turn-v4`。发言答案为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，操作答案按任务区分。`say` 为 1 至人设 `maxBubbles` 条单行文本，公聊 `mentions` 至多包含两个合法在场座号。每次物理请求保留两条消息，格式重试的说明进入同一 `user.task`。设置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 时，超出完整两条消息 UTF-16 长度的请求在发送前以容量错误结束。默认发送完整输入，输出预算为 4096 tokens。
+当前玩家协议是 `player-turn-v4`。发言答案为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，操作答案按任务区分。`say` 为 1 至人设 `maxBubbles` 条单行文本，最多 2 条，公聊 `mentions` 至多包含两个合法在场座号。每次物理请求保留两条消息，格式重试的说明进入同一 `user.task`。设置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 时，超出完整两条消息 UTF-16 长度的请求在发送前以容量错误结束。默认发送完整输入，输出预算为 4096 tokens。
 
 ## 说书人
 

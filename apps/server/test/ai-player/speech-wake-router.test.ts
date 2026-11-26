@@ -56,7 +56,7 @@ it('orders direct names before own/bluff roles before strong opposed or push rel
 it('uses AI mentions rather than AI text and never selects the sender twice', () => {
   const plan = planSpeechWake(event('2号和共情者都来。', { ai: true, senderId: 'a', mentions: [5, 3, 5, 99] }), candidates, roster);
   expect(plan.wakes.map(wake => wake.playerId)).toEqual(['c', 'b']);
-  expect(plan.wakes.every(wake => wake.reason === 'seat')).toBe(true);
+  expect(plan.wakes.map(wake => [wake.reason, wake.bypassCooldown])).toEqual([['seat', false], ['seat', false]]);
   const relay = planSpeechWake(event('随意聊聊', { ai: true, senderId: 'b' }), candidates, roster);
   expect(relay.parallel).toBe(false);
   expect(relay.wakes.map(wake => wake.playerId)).toEqual(['c']);

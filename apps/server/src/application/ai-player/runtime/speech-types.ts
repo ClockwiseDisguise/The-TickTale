@@ -30,7 +30,7 @@ export interface SpeechScheduled extends SpeechIdentity {
 }
 
 export type SpeechCompletion = SpeechIdentity & (
-  | { readonly kind: 'speech-ready'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { say: readonly string[] }>>; readonly receipt: TurnReceipt }
+  | { readonly kind: 'speech-ready'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { say: readonly string[] }>>; readonly receipt: TurnReceipt; readonly lastSeq: number }
   | { readonly kind: 'silent'; readonly result: PlayerTurnResult<Extract<SpeechAnswer, { silent: true }>> }
   | { readonly kind: 'cancelled' | 'expired' | 'failed' }
 );

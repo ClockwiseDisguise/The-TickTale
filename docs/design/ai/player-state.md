@@ -38,7 +38,7 @@ interface PlayerBluff {
 
 - `memory.ownInfoTrust` 为 `中等`。每个其他座位的 `suspicion` 为 `中立`，`realRole` 为 `{ candidates: [], note: "" }`。`links` 为 `[]`。
 - `strategy` 为 `{ bluff: null, stance: "watch", disclose: "others-only", push: null, note: "" }`。
-- 初始 `persona.cardId` 取所选人设卡的 `id`。人设卡含 `id`、`name`、`maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`。`id` 和 `name` 用于内容管理，`maxBubbles` 取 `1`、`2` 或 `3`。`rewrites` 的每项为 `{ plain, say }`，`say` 含 1 至 `maxBubbles` 条单行 NFC 气泡，每条最多 300 码点，并省略固定数字座号。加载器校验全卡并冻结各数组与改写项。`state.ts` 初始化 `mood` 为 `{ kind: "calm", intensity: 1 }`。
+- 初始 `persona.cardId` 取所选人设卡的 `id`。人设卡含 `id`、`name`、`maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`。`id` 和 `name` 用于内容管理，`maxBubbles` 取 `1` 或 `2`。`rewrites` 的每项为 `{ plain, say }`，`say` 含 1 至 `maxBubbles` 条单行 NFC 气泡，每条最多 300 码点，并省略固定数字座号。加载器校验全卡并冻结各数组与改写项。`state.ts` 初始化 `mood` 为 `{ kind: "calm", intensity: 1 }`。
 
 初始化函数接收其他授权座位号。后续更新按完整授权座位范围校验，允许模型在需要时补入当前还没有记录的桌面座位。内容包保存通用卡片，局内回写只进入本席运行时状态。
 

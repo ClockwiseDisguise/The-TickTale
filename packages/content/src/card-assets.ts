@@ -20,7 +20,7 @@ export interface PersonaRewrite {
 export interface PersonaCard {
   readonly id: string;
   readonly name: string;
-  readonly maxBubbles: 1 | 2 | 3;
+  readonly maxBubbles: 1 | 2;
   readonly summary: string;
   readonly traits: readonly string[];
   readonly style: readonly string[];
@@ -101,7 +101,7 @@ function readPersona(text: string, id: string, path: string): PersonaCard {
   requireFields(value, personaFields, path);
   const { id: actual, name, maxBubbles } = value;
   if (actual !== id || !isText(name)) throw Error('Invalid persona card: ' + path);
-  if (maxBubbles !== 1 && maxBubbles !== 2 && maxBubbles !== 3) throw Error('Invalid persona maxBubbles: ' + path);
+  if (maxBubbles !== 1 && maxBubbles !== 2) throw Error('Invalid persona maxBubbles: ' + path);
   return Object.freeze({
     id, name, maxBubbles,
     summary: personaText(value.summary, 'summary', path),

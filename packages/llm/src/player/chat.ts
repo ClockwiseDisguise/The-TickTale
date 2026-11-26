@@ -1,7 +1,7 @@
 import type { SpeechAnswer, StateScope } from './types.js';
 import { array, integer, keys, member, object, text, unique } from './validation.js';
 
-export const maxSpeechBubbles = 3;
+export const maxSpeechBubbles = 2;
 export const maxSpeechCodePoints = 300;
 export const visibleSpeechPattern = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
 

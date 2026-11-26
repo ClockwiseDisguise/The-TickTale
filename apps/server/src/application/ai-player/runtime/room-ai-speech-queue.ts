@@ -17,6 +17,7 @@ type Job = {
   draft?: PlayerTurnResult<SpeechAnswer>;
   failure?: Failure;
   first?: TurnReceipt;
+  lastSeq?: number;
   bubble: number;
   timer?: ReturnType<typeof setTimeout>;
 };
@@ -67,12 +68,12 @@ export function createRoomSpeechQueue(options: {
     if (kind !== 'accepted') event = { ...identity, kind };
     else if (draft && 'silent' in draft.answer) {
       event = { ...identity, kind: 'silent', result: { ...draft, answer: draft.answer } };
-    } else if (draft && 'say' in draft.answer && receipt) {
+    } else if (draft && 'say' in draft.answer && receipt && job.lastSeq !== undefined) {
       if (job.channel === publicChannel) {
         publicReadyAt = now() + sampleSpeechTime(timing.publicGapMs, random);
         cooldown.set(playerId, now() + sampleSpeechTime(timing.publicCooldownMs, random));
       } else cooldown.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
-      event = { ...identity, kind: 'speech-ready', result: { ...draft, answer: draft.answer }, receipt };
+      event = { ...identity, kind: 'speech-ready', result: { ...draft, answer: draft.answer }, receipt, lastSeq: job.lastSeq };
     } else event = { ...identity, kind: 'failed' };
     try { onComplete?.(structuredClone(event)); } catch { /* Observers cannot change scheduling. */ }
     finishDrain();
@@ -146,7 +147,7 @@ export function createRoomSpeechQueue(options: {
   }
 
   function endBurst(job: Job) {
-    complete(job, 'accepted', job.first);
+    if (job.first && job.request.turns.observe(job.first)) complete(job, 'accepted', job.first);
   }
 
   function advance(job: Job) {
@@ -161,7 +162,10 @@ export function createRoomSpeechQueue(options: {
   function waitForTail(job: Job) {
     if (disposed) return endBurst(job);
     job.phase = 'tail';
-    const delay = sampleSpeechTime([500, 900], random);
+    const answer = job.draft!.answer;
+    if (!('say' in answer)) return;
+    const nextText = answer.say[job.bubble]!;
+    const delay = Math.min(timing.bubbleMaxDelayMs, sampleSpeechTime(timing.bubbleGapMs, random) + [...nextText].length * timing.bubbleCharMs);
     job.notBefore = now() + delay;
     job.timer = setTimeout(() => sendTail(job), delay);
     job.timer.unref();
@@ -170,14 +174,15 @@ export function createRoomSpeechQueue(options: {
   function observe(job: Job, receipt: TurnReceipt) {
     if (receipts.get(receipt.operationId) !== job) return false;
     if (!job.first) {
-      if (!job.request.turns.observe(receipt)) return false;
-      job.first = receipt;
+      if (!job.request.turns.holdReceipt(receipt)) return false;
+      job.first = structuredClone(receipt);
     } else {
       const first = job.first;
       if (receipt.accepted !== true || receipt.gameId !== first.gameId || receipt.playerId !== first.playerId
         || receipt.channel !== first.channel || receipt.peerAccountId !== first.peerAccountId
         || !receipt.entryId || !Number.isSafeInteger(receipt.seq) || receipt.seq! < 1) return false;
     }
+    job.lastSeq = receipt.seq!;
     receipts.delete(receipt.operationId);
     advance(job);
     return true;
@@ -221,6 +226,13 @@ export function createRoomSpeechQueue(options: {
     await lookupTail(job, id);
   }
 
+  function firstEffect(job: Job, effect: Awaited<ReturnType<SpeechRequest['write']>>) {
+    if (typeof effect === 'string') return effect === 'retry' ? 'rejected' : effect;
+    observe(job, effect);
+    // The queue submits the verified first receipt to the coordinator when the burst ends.
+    return 'unknown' as const;
+  }
+
   function start(job: Job) {
     const { request } = job;
     job.phase = 'running';
@@ -249,13 +261,10 @@ export function createRoomSpeechQueue(options: {
         job.phase = 'committing';
         receipts.set(request.requestId, job);
         const effect = await request.write(answer.say[0]!, () => canPublish() && canSend(job), request.requestId);
-        if (typeof effect !== 'string') observe(job, effect);
-        return effect === 'retry' ? 'rejected' : effect;
+        return firstEffect(job, effect);
       },
       async lookup() {
-        const effect = await request.lookup(request.requestId);
-        if (typeof effect !== 'string') observe(job, effect);
-        return effect;
+        return firstEffect(job, await request.lookup(request.requestId));
       },
     }).then(outcome => settle(job, outcome));
   }
@@ -316,7 +325,7 @@ export function createRoomSpeechQueue(options: {
       if (job.first) return lookupTail(job, requestId);
       const outcome = await job.request.turns.reconcile(requestId);
       settle(job, outcome);
-      return outcome;
+      return job.first ? 'accepted' : outcome;
     },
     dispose() {
       if (disposed) return drained;

@@ -1,6 +1,6 @@
 {
   "protocolVersion": "player-turn-v4",
-  "contentVersion": "player-2026-11-25.11",
+  "contentVersion": "player-2026-11-26.1",
   "common": "common.md",
   "output": "output.md",
   "repair": "repair.md",

@@ -27,6 +27,7 @@ export interface SpeechWakeEvent extends SpeechWakeInput {
   readonly phase: string;
   readonly listeners: readonly string[];
   readonly at: number;
+  readonly excludedSeat?: number;
 }
 
 const roleKey = (id: string) => id.replaceAll('-', '').toLowerCase();
@@ -88,7 +89,7 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
   const anchored = found.seats.length > 0 || found.roles.size > 0;
   const wakes: SpeechWake[] = [];
   const selected = new Set<string>();
-  const add = (row: SpeechWakeCandidate | undefined, priority: SpeechWake['priority'], reason: SpeechWake['reason'], bypassCooldown = true) => {
+  const add = (row: SpeechWakeCandidate | undefined, priority: SpeechWake['priority'], reason: SpeechWake['reason'], bypassCooldown = !input.ai) => {
     if (!row || selected.has(row.playerId)) return;
     selected.add(row.playerId);
     wakes.push({ playerId: row.playerId, priority, bypassCooldown, reason });

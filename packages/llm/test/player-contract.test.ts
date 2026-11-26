@@ -40,10 +40,11 @@ describe('parseTurnOutput', () => {
     expect(validated.answer).toEqual({ say: ['请听这一点。', '还有一个问题。'], mentions: [4, 2] });
   });
 
-  it('enforces the supplied card limit and defaults to an absolute cap of three bubbles', () => {
-    const raw = { update: {}, answer: { say: ['甲', '乙', '丙'] } };
+  it('enforces the supplied card limit and defaults to an absolute cap of two bubbles', () => {
+    const raw = { update: {}, answer: { say: ['甲', '乙'] } };
     expect(parseTurnOutput(raw, speech, initial(), scope)).toEqual(raw);
-    expect(() => parseTurnOutput(raw, speech, initial(), { ...scope, maxBubbles: 2 })).toThrow();
+    expect(() => parseTurnOutput(raw, speech, initial(), { ...scope, maxBubbles: 1 })).toThrow();
+    expect(() => parseTurnOutput({ ...raw, answer: { say: ['甲', '乙', '丙'] } }, speech, initial(), scope)).toThrow();
   });
 
   it.each([[], [2, 2], [3], [1.5], ['2'], [1, 2, 4]].map(mentions => ({ mentions })))(
@@ -115,7 +116,7 @@ describe('buildTurnContract', () => {
         } },
         answer: { oneOf: [
           { type: 'object', additionalProperties: false, required: ['say'], properties: {
-            say: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', minLength: 1, maxLength: 300 } },
+            say: { type: 'array', minItems: 1, maxItems: 2, items: { type: 'string', minLength: 1, maxLength: 300 } },
           } },
           { type: 'object', additionalProperties: false, required: ['silent'], properties: { silent: { const: true } } },
         ] },

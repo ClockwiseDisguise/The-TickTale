@@ -54,7 +54,7 @@ export interface SeatEffect extends Pick<SeatTurn, 'requestId' | 'priority' | 'd
 interface Job {
   turn: SeatTurn | SeatEffect;
   controller: AbortController;
-  phase: 'queued' | 'draft' | 'committing' | 'unknown' | 'done';
+  phase: 'queued' | 'draft' | 'committing' | 'unknown' | 'delivering' | 'done';
   patch?: PlayerStatePatch;
   revision: number;
   settle(outcome: Outcome): void;
@@ -109,27 +109,38 @@ export function createSeatTurns(options: {
     job.controller.abort();
     if (job.phase === 'draft' || job.phase === 'queued') finish(job, 'cancelled');
   }
-  function observe(receipt: TurnReceipt): boolean {
-    const job = owner;
-    if (disposed || !job || (job.phase !== 'committing' && job.phase !== 'unknown') || !receipt || receipt.accepted !== true
+  function matchesReceipt(job: Job, receipt: TurnReceipt): boolean {
+    if (disposed || !receipt || receipt.accepted !== true
       || receipt.gameId !== gameId || receipt.playerId !== playerId || receipt.operationId !== job.turn.requestId) return false;
     const route = 'task' in job.turn && job.turn.task.kind === 'speech' ? job.turn.chat : undefined;
     if (receipt.channel !== route?.channel
       || receipt.peerAccountId !== (route?.channel === 'direct' ? route.peerAccountId : undefined)) return false;
     if (route && (!receipt.entryId || !Number.isSafeInteger(receipt.seq) || receipt.seq! < 1)) return false;
-    finish(job, 'accepted', 'accepted', receipt);
+    return true;
+  }
+  function holdReceipt(receipt: TurnReceipt) {
+    if (!owner || (owner.phase !== 'committing' && owner.phase !== 'unknown') || !matchesReceipt(owner, receipt)) return false;
+    owner.phase = 'delivering';
+    return true;
+  }
+  function observe(receipt: TurnReceipt): boolean {
+    if (!owner || !['committing', 'unknown', 'delivering'].includes(owner.phase) || !matchesReceipt(owner, receipt)) return false;
+    finish(owner, 'accepted', 'accepted', receipt);
     return true;
   }
   function applyEffect(job: Job, effect: Effect) {
-    if (owner !== job) return;
+    if (owner !== job || job.phase === 'delivering') return;
     if (effect === 'rejected') finish(job, 'discarded', 'rejected');
     else if (effect !== 'unknown') observe(effect);
   }
   async function lookup(job: Job): Promise<Outcome> {
-    let result: Effect = 'unknown';
-    try { result = await job.turn.lookup(); } catch { /* Observation can also be unavailable. */ }
-    applyEffect(job, result);
+    if (job.phase !== 'delivering') {
+      let result: Effect = 'unknown';
+      try { result = await job.turn.lookup(); } catch { /* Observation can also be unavailable. */ }
+      applyEffect(job, result);
+    }
     if (owner !== job) return results.get(job.turn.requestId)?.observed ?? 'discarded';
+    if (job.phase === 'delivering') return 'unknown';
     job.phase = 'unknown';
     job.settle('unknown');
     return 'unknown';
@@ -211,9 +222,11 @@ export function createSeatTurns(options: {
     settlement(requestId: string): Promise<Settlement> {
       return results.get(requestId)?.final ?? Promise.resolve('discarded');
     },
+    /** A verified speech receipt keeps this seat until the final bubble is settled. */
+    holdReceipt,
     observe,
     async reconcile(requestId: string): Promise<Outcome> {
-      if (owner?.turn.requestId === requestId && (owner.phase === 'committing' || owner.phase === 'unknown'))
+      if (owner?.turn.requestId === requestId && ['committing', 'unknown', 'delivering'].includes(owner.phase))
         return lookup(owner);
       return results.get(requestId)?.observed ?? 'discarded';
     },

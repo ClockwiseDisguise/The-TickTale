@@ -27,7 +27,7 @@ describe('parseSpeechAnswer', () => {
     { silent: false },
     {},
     { say: [] },
-    { say: ['甲', '乙', '丙', '丁'] },
+    { say: ['甲', '乙', '丙'] },
     { say: [1] },
     { say: [''] },
     { say: [' '] },

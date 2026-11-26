@@ -25,8 +25,9 @@ export interface RoomSpeechSeat {
 type ActiveGame = GameDto & { self: NonNullable<GameDto['self']> };
 type ActiveSeat = { seat: RoomSpeechSeat; snapshot: SnapshotDto & { game: ActiveGame } };
 type WakeBatch = { event: SpeechWakeEvent; wakes: SpeechWake[]; parallel: boolean };
+type GroupObservation = Pick<SpeechWakeEvent, 'seq' | 'senderId' | 'text' | 'listeners' | 'at'>;
 type PublicGroup = { phase: string; day: number; counted: boolean; trigger: PlayerSpeechTask['trigger'];
-  observed?: SpeechWakeEvent; accepted?: Extract<SpeechCompletion, { kind: 'speech-ready' }> };
+  excludedSeat?: number; observed?: GroupObservation; accepted?: Extract<SpeechCompletion, { kind: 'speech-ready' }> };
 const courtTrigger = (trigger: PlayerSpeechTask['trigger']) => trigger === 'prosecute' || trigger === 'defense';
 type DirectEvent = { seq: number; senderId: string; recipientId: string; from: PlayerChatSpeaker; ai: boolean; phase: string; at: number };
 type OpportunityWindow = { requiredPublic?: boolean; counted?: boolean; bypassCooldown?: boolean; debouncedHumanWake?: boolean; observedAt?: number; eligible?: (game: GameDto) => boolean };
@@ -74,6 +75,8 @@ export function createRoomAiDelivery(options: {
   let nextAmbientAt = 0;
   let whisperTurn = 0;
   let chainDepth = 0;
+  let lastCompletedPublicSeq = 0;
+  let lastAiWakePair: { phase: string; afterSeq: number; fromSeat: number; toSeat: number; requestId: string } | undefined;
   let breatheUntil = 0;
   let courtSequence = 0;
   let court: { key: string; voteId?: string; sequence: number; offered: Set<PlayerSpeechTask['trigger']> } | undefined;
@@ -81,28 +84,52 @@ export function createRoomAiDelivery(options: {
 
   function routeGroup(group: PublicGroup) {
     const { accepted, observed } = group;
-    if (!accepted || !observed) return;
+    if (!accepted || observed?.seq !== accepted.lastSeq) return;
+    if (now() >= observed.at + timing.optionalTurnDeadlineMs) {
+      lateGroups.delete(accepted.requestId);
+      return;
+    }
+    const sender = seats.get(accepted.playerId);
+    const snapshot = sender?.snapshot();
+    if (sender && !snapshot) return;
+    const live = active(sender, snapshot);
+    if (live && observed.senderId === accepted.playerId && phaseKey(live.snapshot.game) === group.phase &&
+      observed.seq > newestHumanSeq && !courtTrigger(group.trigger)) {
+      const audience = live.snapshot.room.members.flatMap(member => {
+        const seat = seats.get(member.accountId);
+        return seat && member.ai && member.seat !== null && member.accountId !== accepted.playerId &&
+          observed.listeners.includes(member.accountId) ? [seat] : [];
+      });
+      if (audience.length && audience.every(seat => !seat.snapshot())) return;
+      router.observe({ ...observed, ai: true, phase: group.phase, senderSeat: live.snapshot.game.self.seat,
+        listeners: audience.map(seat => seat.actor.id),
+        text: accepted.lastSeq === accepted.receipt.seq ? observed.text : accepted.result.answer.say.join('\n'),
+        mentions: accepted.result.answer.mentions, excludedSeat: group.excludedSeat });
+    }
     lateGroups.delete(accepted.requestId);
-    const live = active(seats.get(accepted.playerId));
-    if (live && phaseKey(live.snapshot.game) === group.phase && observed.phase === group.phase &&
-      observed.seq > newestHumanSeq && !courtTrigger(group.trigger))
-      router.observe({ ...observed, mentions: accepted.result.answer.mentions });
   }
 
   const queue = createRoomSpeechQueue({ now, random, timing, onComplete(event) {
     const group = publicTurns.get(event.requestId);
     publicTurns.delete(event.requestId);
+    if (lastAiWakePair?.requestId === event.requestId) {
+      // Keep the return-edge decision with its receipt, even if another wake
+      // gets scheduled before this group's subscription metadata arrives.
+      if (group && event.kind === 'speech-ready') group.excludedSeat = lastAiWakePair.fromSeat;
+      lastAiWakePair = undefined;
+    }
     if (group && event.kind === 'speech-ready' && !disposed) {
+      lastCompletedPublicSeq = Math.max(lastCompletedPublicSeq, event.lastSeq);
       lastSpeech.set(event.playerId, now());
       if (group.counted && group.day === ambientDay) ambientSpoken++;
       deferAmbient();
-      if ((event.receipt.seq ?? 0) > newestHumanSeq && ++chainDepth >= 3) {
+      if (event.lastSeq > newestHumanSeq && ++chainDepth >= 2) {
         breatheUntil = nextAmbientAt;
         chainDepth = 0;
       }
       group.accepted = event;
-      if (group.observed) routeGroup(group);
-      else lateGroups.set(event.requestId, group);
+      lateGroups.set(event.requestId, group);
+      routeGroup(group);
     } else if (group?.counted && event.kind === 'failed') deferAmbient();
     options.onComplete?.(event);
   } });
@@ -196,7 +223,7 @@ export function createRoomAiDelivery(options: {
     }
     try { options.onSchedule?.(structuredClone({ requestId: id, playerId, seat: seatNumber, opportunityId, task, requestTask, deadlineAt })); }
     catch { /* Observers cannot change scheduling. */ }
-    return true;
+    return id;
   }
 
   function speaker(snapshot: SnapshotDto, accountId: string, displayName: string): PlayerChatSpeaker {
@@ -213,6 +240,21 @@ export function createRoomAiDelivery(options: {
     if (event.receipt) queue.observe(event.receipt);
     if (disposed) return;
     const { sender, recipient, seq } = event.entry;
+    if (event.channel === 'public' && event.receipt) {
+      const receipt = event.receipt;
+      const baseId = receipt.operationId.split('.')[0]!;
+      const group = publicTurns.get(baseId) ?? lateGroups.get(baseId);
+      if (group) {
+        if (receipt.channel === 'public' && receipt.gameId === gameId && receipt.playerId === sender.accountId &&
+          receipt.seq === seq && (!event.position || (event.position.day === group.day && event.position.phase === 'day')) &&
+          (!group.observed || seq > group.observed.seq)) {
+          // The subscription fires once, even if no seat currently has a readable snapshot.
+          group.observed = { seq, senderId: sender.accountId, text: event.entry.body, listeners: [...event.recipients], at: now() };
+          routeGroup(group);
+        }
+        return;
+      }
+    }
     const recipientId = recipient?.accountId;
     const listeners = event.recipients.flatMap(id => {
       const entry = active(seats.get(id));
@@ -236,14 +278,19 @@ export function createRoomAiDelivery(options: {
       const phase = phaseKey(view.game);
       const wake = { seq, phase, senderId: sender.accountId, senderSeat: senderMember.seat ?? undefined,
         ai: !!senderMember.ai, text: event.entry.body, listeners: listeners.map(row => row.seat.actor.id), at: now() };
-      if (wake.ai && event.receipt) {
-        const group = publicTurns.get(event.receipt.operationId) ?? lateGroups.get(event.receipt.operationId);
-        if (group) { group.observed = wake; routeGroup(group); }
-      } else if (wake.ai) router.observe(wake);
-      else if (seq > newestHumanSeq && router.observe(wake)) {
+      if (wake.ai) {
+        if (event.receipt) return;
+        const pair = lastAiWakePair;
+        const followsPair = pair?.phase === phase && seq > pair.afterSeq;
+        const excludedSeat = followsPair && pair.toSeat === wake.senderSeat ? pair.fromSeat : undefined;
+        if (router.observe({ ...wake, excludedSeat }) && followsPair) lastAiWakePair = undefined;
+      } else if (seq > newestHumanSeq && router.observe(wake)) {
         newestHumanSeq = seq;
-        chainDepth = 0;
-        breatheUntil = 0;
+        if (lastAiWakePair && seq > lastAiWakePair.afterSeq) lastAiWakePair = undefined;
+        if (seq > lastCompletedPublicSeq) {
+          chainDepth = 0;
+          breatheUntil = 0;
+        }
         queue.noteHumanMessage(sender.accountId);
       }
     }
@@ -336,8 +383,13 @@ export function createRoomAiDelivery(options: {
       });
       const roster = audience[0]!.snapshot.room.members.flatMap(member =>
         member.seat === null ? [] : [{ seat: member.seat, name: member.displayName }]);
-      const { wakes, parallel } = planSpeechWake(event, candidates, roster);
-      if (wakes.length) batches.push({ event, wakes, parallel });
+      const { wakes, parallel } = planSpeechWake(event, candidates.filter(row => row.seat !== event.excludedSeat), roster);
+      if (wakes.length) {
+        const batch = { event, wakes, parallel };
+        const later = batches.findIndex(other => other.event.seq > event.seq);
+        if (later < 0) batches.push(batch);
+        else batches.splice(later, 0, batch);
+      }
     }
   }
 
@@ -352,9 +404,14 @@ export function createRoomAiDelivery(options: {
       if (!batch.wakes.length) batches.shift();
       for (const wake of wakes) {
         const entry = entries.find(row => row.seat.actor.id === wake.playerId && phaseKey(row.snapshot.game) === event.phase);
-        if (entry) schedule(entry, JSON.stringify(['public', event.seq]), { kind: 'speech', channel: 'public', trigger: 'reply' },
+        if (!entry) continue;
+        const id = schedule(entry, JSON.stringify(['public', event.seq]), { kind: 'speech', channel: 'public', trigger: 'proactive' },
           { channel: 'public' }, 'public-chat', { requiredPublic: !event.ai, counted: event.ai,
             observedAt: event.at, bypassCooldown: wake.bypassCooldown, debouncedHumanWake: !event.ai });
+        if (id && event.ai && event.senderSeat !== undefined) {
+          lastAiWakePair = { phase: event.phase, afterSeq: Math.max(event.seq, lastCompletedPublicSeq),
+            fromSeat: event.senderSeat, toSeat: entry.snapshot.game.self.seat, requestId: id };
+        }
       }
       if (publicTurns.size) return;
     }
@@ -362,6 +419,9 @@ export function createRoomAiDelivery(options: {
 
   function schedulePublic(entries: readonly ActiveSeat[]) {
     const day = entries[0]?.snapshot.game.dayNumber;
+    if (lastAiWakePair && entries.length && !entries.some(row => phaseKey(row.snapshot.game) === lastAiWakePair?.phase)) {
+      lastAiWakePair = undefined;
+    }
     if (day !== undefined && day !== ambientDay) {
       ambientDay = day;
       ambientSpoken = ambientSequence = chainDepth = 0;
@@ -369,7 +429,8 @@ export function createRoomAiDelivery(options: {
       breatheUntil = 0;
     }
     for (const [id, group] of lateGroups) {
-      if (!entries.some(row => phaseKey(row.snapshot.game) === group.phase)) lateGroups.delete(id);
+      if (entries.length && !entries.some(row => phaseKey(row.snapshot.game) === group.phase)) lateGroups.delete(id);
+      else routeGroup(group);
     }
     if (scheduleCourt(entries)) return;
     collectWakes(entries);
