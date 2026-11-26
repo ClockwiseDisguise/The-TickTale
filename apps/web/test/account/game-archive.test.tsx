@@ -137,7 +137,11 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
   const current = { ...trace, executionStatus: 'expired' };
   const exported = { ...body, ...current, responseText: '附件专用内容', parsedResult: { full: ['保留完整结果'] } };
   const create = vi.fn(() => 'blob:test');
-  vi.stubGlobal('URL', class extends URL { static override createObjectURL = create; });
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static override createObjectURL = create;
+    static override revokeObjectURL = revoke;
+  });
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
@@ -168,6 +172,7 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
     const contents = await new Promise<string>(done => { const reader = new FileReader(); reader.onload = () => done(String(reader.result)); reader.readAsText(blob); });
     expect(JSON.parse(contents)).toEqual(exported);
     expect(click).toHaveBeenCalledOnce();
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:test'), { timeout: 2500 });
   } finally { click.mockRestore(); }
 });
 it('hides the displayed body immediately when list metadata expires before a pending detail read', async () => {
