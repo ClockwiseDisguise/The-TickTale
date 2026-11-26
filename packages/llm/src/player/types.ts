@@ -94,9 +94,9 @@ export interface PlayerBluff {
   readonly why: typeof bluffReasons[number];
   readonly stage: typeof bluffStages[number];
   readonly reading?: string;
-  readonly exit: {
-    readonly when: string;
-    readonly line: string;
+  readonly exit?: {
+    readonly when?: string;
+    readonly line?: string;
     readonly how?: typeof bluffExitMethods[number];
   };
 }
@@ -134,16 +134,12 @@ export interface PlayerContext extends PlayerState {
   readonly log: readonly PlayerLogEntry[];
 }
 
-type PlayerBluffPatch = Partial<Omit<PlayerBluff, 'exit'>> & {
-  readonly exit?: Partial<PlayerBluff['exit']>;
-};
-
 export interface PlayerStatePatch {
   readonly memory?: Partial<Omit<PlayerMemory, 'realRole'>> & {
     readonly realRole?: Readonly<Partial<Record<number, Partial<PlayerRoleHypothesis>>>>;
   };
   readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
-    readonly bluff?: PlayerBluffPatch | null;
+    readonly bluff?: Partial<PlayerBluff> | null;
   };
   readonly persona?: { readonly mood?: Partial<PlayerPersona['mood']> };
 }

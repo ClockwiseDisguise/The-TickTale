@@ -8,6 +8,7 @@ const initial = () => createInitialPlayerState([2, 4], { cardId: 'pink-elf' });
 const speech: PlayerSpeechTask = { kind: 'speech', channel: 'direct', to: 4, trigger: 'reply' };
 const publicSpeech: PlayerSpeechTask = { kind: 'speech', channel: 'public', trigger: 'opening' };
 const vote: PlayerActionTask = { kind: 'vote', nominator: 2, nominee: 4, canRaise: true, isDead: true, deadVoteAvailable: true };
+const planned = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
 
 describe('parseTurnOutput', () => {
   it('returns a detached draft without advancing any state', () => {
@@ -55,6 +56,41 @@ describe('parseTurnOutput', () => {
 
   it('rejects mentions in direct speech even for otherwise authorized seats', () => {
     expect(() => parseTurnOutput({ update: {}, answer: { say: ['甲'], mentions: [4] } }, speech, initial(), scope)).toThrow();
+  });
+
+  it.each([
+    { before: null, fields: planned, normalized: planned, result: planned },
+    { before: null, fields: { ...planned, exit: { when: '对跳时' } },
+      normalized: { ...planned, exit: { when: '对跳时' } }, result: { ...planned, exit: { when: '对跳时' } } },
+    { before: null, fields: { ...planned, reading: null, exit: null }, normalized: planned, result: planned },
+    { before: { ...planned, reading: '一名邪恶', exit: { line: '退水' } },
+      fields: { stage: 'claimed', reading: null, exit: null }, normalized: { stage: 'claimed' },
+      result: { ...planned, stage: 'claimed', reading: '一名邪恶', exit: { line: '退水' } } },
+    { before: { ...planned, reading: '一名邪恶', exit: { line: '退水' } },
+      fields: { ...planned, roleId: 'imp', reading: null, exit: null }, normalized: { ...planned, roleId: 'imp' },
+      result: { ...planned, roleId: 'imp' } },
+  ] as const)('parses optional bluff metadata and treats explicit null as omission %#', ({ before, fields, normalized, result }) => {
+    const previous = applyStatePatch(initial(), { strategy: { bluff: before } }, scope);
+    const draft = parseTurnOutput({ update: { strategy: { bluff: fields } }, answer: { silent: true } }, speech, previous, scope);
+    expect(draft.update.strategy?.bluff).toStrictEqual(normalized);
+    expect(applyStatePatch(previous, draft.update, scope).strategy.bluff).toStrictEqual(result);
+  });
+
+  it.each([
+    { why: 'blend', stage: 'planned' },
+    { roleId: 'empath', stage: 'planned' },
+    { roleId: 'empath', why: 'blend' },
+    { ...planned, roleId: 'unknown' },
+    { ...planned, why: 'unknown' },
+    { ...planned, stage: 'unknown' },
+    { ...planned, reading: 1 },
+    { ...planned, exit: { when: null } },
+    { ...planned, exit: { line: 1 } },
+    { ...planned, exit: { how: 'unknown' } },
+    { ...planned, exit: { extra: '未授权' } },
+    { ...planned, exit: [] },
+  ])('rejects invalid required or supplied optional bluff fields %#', bluff => {
+    expect(() => parseTurnOutput({ update: { strategy: { bluff } }, answer: { silent: true } }, speech, initial(), scope)).toThrow();
   });
 
   it.each([
@@ -159,10 +195,29 @@ describe('buildTurnContract', () => {
       { type: 'null' },
       { properties: { roleId: { const: 'empath' } } },
       {
-        required: ['roleId', 'why', 'stage', 'exit'],
+        required: ['roleId', 'why', 'stage'],
         properties: { roleId: { $ref: '#/$defs/roleId', not: { const: 'empath' } } },
       },
     ] });
+  });
+
+  it('advertises the same optional, nullable metadata for new, existing and replaced bluffs', () => {
+    const before = applyStatePatch(initial(), { strategy: { bluff: planned } }, scope);
+    const empty = buildTurnContract(speech, initial(), scope).properties.update.properties.strategy.properties.bluff;
+    const current = buildTurnContract(speech, before, scope).properties.update.properties.strategy.properties.bluff;
+    const reading = { oneOf: [{ type: 'null' }, { type: 'string' }] };
+    const exit = { oneOf: [{ type: 'null' }, {
+      type: 'object', additionalProperties: false,
+      properties: { when: { type: 'string' }, line: { type: 'string' }, how: { enum: ['jam', 'counter', 'pass'] } },
+    }] };
+    for (const [schema, branch, required] of [
+      [empty, 1, ['roleId', 'why', 'stage']], [current, 1, undefined], [current, 2, ['roleId', 'why', 'stage']],
+    ] as const) {
+      expect(schema).toHaveProperty(`oneOf.${branch}.properties.reading`, reading);
+      expect(schema).toHaveProperty(`oneOf.${branch}.properties.exit`, exit);
+      if (required === undefined) expect(schema).not.toHaveProperty(`oneOf.${branch}.required`);
+      else expect(schema).toHaveProperty(`oneOf.${branch}.required`, required);
+    }
   });
 
   it('advertises only lawful shapes for dead votes, skips and empty selections', () => {

@@ -102,11 +102,27 @@ describe('player state', () => {
     });
   });
 
+  it('creates a bluff with only its role, reason and stage', () => {
+    const bluff = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
+    expect(applyStatePatch(initial(), { strategy: { bluff } }, scope).strategy.bluff).toStrictEqual(bluff);
+  });
+
   it('requires complete new bluff identity and discards prior optional fields on replacement', () => {
     const before = applyStatePatch(initial(), { strategy: { bluff: claimed } }, scope);
     expect(() => applyStatePatch(before, { strategy: { bluff: { roleId: 'chef' } } }, scope)).toThrow();
-    const replacement = { roleId: 'chef', why: 'bait', stage: 'dropped', exit: { when: '', line: '是我编的。' } } as const;
-    expect(applyStatePatch(before, { strategy: { bluff: replacement } }, scope).strategy.bluff).toEqual(replacement);
+    const replacement = { roleId: 'chef', why: 'bait', stage: 'planned' } as const;
+    expect(applyStatePatch(before, { strategy: { bluff: replacement } }, scope).strategy.bluff).toStrictEqual(replacement);
+  });
+
+  it('adds partial exit metadata to an existing bluff only when supplied', () => {
+    const bluff = { roleId: 'empath', why: 'magnet', stage: 'planned' } as const;
+    const before = applyStatePatch(initial(), { strategy: { bluff } }, scope);
+    const claimed = applyStatePatch(before, { strategy: { bluff: { stage: 'claimed' } } }, scope);
+    expect(claimed.strategy.bluff).toStrictEqual({ ...bluff, stage: 'claimed' });
+    const covering = applyStatePatch(claimed, { strategy: { bluff: { stage: 'covering', exit: { how: 'jam' } } } }, scope);
+    expect(covering.strategy.bluff).toStrictEqual({ ...bluff, stage: 'covering', exit: { how: 'jam' } });
+    const after = applyStatePatch(covering, { strategy: { bluff: { exit: { line: '对跳前我说的是零。' } } } }, scope);
+    expect(after.strategy.bluff).toStrictEqual({ ...bluff, stage: 'covering', exit: { how: 'jam', line: '对跳前我说的是零。' } });
   });
 
   it('rejects retired claim message references instead of accepting a legacy patch', () => {

@@ -69,16 +69,16 @@ function patchSchema(state: PlayerState, roleIds: readonly string[]) {
   });
 
   const priorRole = state.strategy.bluff?.roleId;
-  const exit = { when: stringSchema, line: stringSchema, how: choice(bluffExitMethods) };
   const bluffFields = {
-    why: choice(bluffReasons), stage: choice(bluffStages), reading: stringSchema,
+    why: choice(bluffReasons), stage: choice(bluffStages), reading: alternatives(nullSchema, stringSchema),
+    exit: alternatives(nullSchema, shape({ when: stringSchema, line: stringSchema, how: choice(bluffExitMethods) })),
   };
   const replacementRole = priorRole === undefined ? roleIdSchema : { ...roleIdSchema, not: { const: priorRole } };
   const replacement = roleIds.some(role => role !== priorRole) ? shape({
-    roleId: replacementRole, ...bluffFields, exit: shape(exit, ['when', 'line']),
-  }, ['roleId', 'why', 'stage', 'exit']) : false;
+    roleId: replacementRole, ...bluffFields,
+  }, ['roleId', 'why', 'stage']) : false;
   const sameRole = priorRole === undefined ? false : shape({
-    roleId: roleIds.includes(priorRole) ? { const: priorRole } : false, ...bluffFields, exit: shape(exit),
+    roleId: roleIds.includes(priorRole) ? { const: priorRole } : false, ...bluffFields,
   });
 
   const strategy = shape({

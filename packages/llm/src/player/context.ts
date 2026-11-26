@@ -63,7 +63,11 @@ function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
   return {
     roleId: text(bluff.roleId), why: member(bluff.why, bluffReasons), stage: member(bluff.stage, bluffStages),
     ...(bluff.reading === undefined ? {} : { reading: text(bluff.reading) }),
-    exit: { when: text(exit.when), line: text(exit.line), ...(exit.how === undefined ? {} : { how: member(exit.how, bluffExitMethods) }) },
+    ...(exit === undefined ? {} : { exit: {
+      ...(exit.when === undefined ? {} : { when: text(exit.when) }),
+      ...(exit.line === undefined ? {} : { line: text(exit.line) }),
+      ...(exit.how === undefined ? {} : { how: member(exit.how, bluffExitMethods) }),
+    } }),
   };
 }
 

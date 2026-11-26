@@ -75,9 +75,8 @@ function sameBluffRole(before: PlayerBluff | null, patch: BluffPatch): before is
 }
 
 function requireCompleteBluff(patch: BluffPatch): asserts patch is PlayerBluff {
-  if (patch.roleId === undefined || patch.why === undefined || patch.stage === undefined
-    || patch.exit?.when === undefined || patch.exit.line === undefined) {
-    throw new Error('新假跳需提供 roleId、why、stage、exit.when 和 exit.line');
+  if (patch.roleId === undefined || patch.why === undefined || patch.stage === undefined) {
+    throw new Error('新假跳需提供 roleId、why、stage');
   }
 }
 
@@ -89,15 +88,15 @@ function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScop
     ...optional(row, 'roleId', role => member(role, scope.roleIds)),
     ...optional(row, 'why', why => member(why, bluffReasons)),
     ...optional(row, 'stage', stage => member(stage, bluffStages)),
-    ...optional(row, 'reading', text),
-    ...optional(row, 'exit', value => {
+    ...(row.reading === null ? {} : optional(row, 'reading', text)),
+    ...(row.exit === null ? {} : optional(row, 'exit', value => {
       const exit = object(value);
       keys(exit, ['when', 'line', 'how']);
       return {
         ...optional(exit, 'when', text), ...optional(exit, 'line', text),
         ...optional(exit, 'how', method => member(method, bluffExitMethods)),
       };
-    }),
+    })),
   };
 
   if (!sameBluffRole(before, patch)) requireCompleteBluff(patch);
@@ -171,7 +170,10 @@ function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerSta
 function mergeBluff(before: PlayerBluff | null, patch: BluffPatch | null | undefined): PlayerBluff | null {
   if (patch === undefined) return before;
   if (patch === null) return null;
-  if (sameBluffRole(before, patch)) return { ...before, ...patch, exit: { ...before.exit, ...patch.exit } };
+  if (sameBluffRole(before, patch)) return {
+    ...before, ...patch,
+    ...(patch.exit === undefined ? {} : { exit: { ...before.exit, ...patch.exit } }),
+  };
 
   requireCompleteBluff(patch);
   return patch;

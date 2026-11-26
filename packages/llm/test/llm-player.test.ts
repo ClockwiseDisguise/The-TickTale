@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createLlmPlayer, type ChatFetch, type ChatHttpResponse, type LlmPlayerCallMetrics, type LlmPlayerOptions,
   type PlayerActionTask, type PlayerContent, type PlayerSpeechTask, type RequestReceipt } from '../src/index.js';
 import { loadPlayerPromptText } from '../src/player/content.js';
+import { applyStatePatch } from '../src/player/state.js';
 import { completion, context, credentials, expandHistory, model, personaCard, scriptRoleIds, scriptRoles, withoutRecordIds } from './player-fixtures.js';
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
@@ -159,7 +160,7 @@ it('reports configured capacity before sending any truncated request', async () 
 it('retries a contract failure with the missing bluff field diagnostic and the original prompt', async () => {
   const secret = 'storyteller-private-secret';
   const fake = model({ ...silent, update: { strategy: { bluff: {
-    roleId: 'imp', why: 'cover', stage: 'planned', exit: { when: secret },
+    roleId: 'imp', stage: 'planned', exit: { when: secret },
   } } } }, silent);
   const input = context();
   await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
@@ -170,8 +171,25 @@ it('retries a contract failure with the missing bluff field diagnostic and the o
   const original = JSON.parse(first!.messages[1]!.content);
   const corrected = JSON.parse(retry!.messages[1]!.content);
   expect(corrected).toEqual({ ...original, task: { ...original.task,
-    repair: `${content.prompts.repair}\n校验错误：新假跳需提供 roleId、why、stage、exit.when 和 exit.line` } });
+    repair: `${content.prompts.repair}\n校验错误：新假跳需提供 roleId、why、stage` } });
   expect(retry!.messages[1]!.content).not.toContain(secret);
+});
+
+it.each([{}, { exit: { how: 'jam' } }] as const)('accepts a bluff without a complete exit on the first attempt and sends it on the next turn %#', async metadata => {
+  const bluff = { roleId: 'imp', why: 'blend', stage: 'planned', ...metadata } as const;
+  const output = { ...silent, update: { strategy: { bluff } } };
+  const fake = model(output, silent);
+  const provider = player({ fetch: fake.fetch });
+  const input = context();
+  const draft = await provider.speak(input, speech, speechCall);
+  expect(draft).toStrictEqual({ ...output, ...binding });
+  expect(fake.calls).toHaveLength(1);
+
+  const state = applyStatePatch(input, draft.update, { seats: [1, 2, 3, 4, 5], roleIds: scriptRoleIds });
+  const nextCall = { ...speechCall, requestId: 'host-2' };
+  await provider.speak({ ...input, ...state }, speech, nextCall);
+  expect(fake.calls).toHaveLength(2);
+  expect(JSON.parse(fake.calls[1]!.messages[1]!.content).strategy.bluff).toStrictEqual(bluff);
 });
 
 it.each([
