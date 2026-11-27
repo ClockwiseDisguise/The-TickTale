@@ -8,10 +8,10 @@ import { speechDelaysMs } from '../../src/application/ai-player/runtime/speech-t
 
 it('validates and freezes current numeric time and quota settings', () => {
   expect(playerTiming).toEqual(timing);
-  expect(playerTiming.publicGapMs).toEqual([3200, 5500]);
-  expect(playerTiming.publicCooldownMs).toEqual([16000, 26000]);
-  expect(playerTiming.ambientGapMs).toEqual([12000, 20000]);
-  expect(playerTiming.ambientTurnsPerDay).toBe(8);
+  expect(playerTiming.publicGapMs).toEqual([2600, 4500]);
+  expect(playerTiming.openingGapMs).toEqual([1800, 3000]);
+  expect(playerTiming.ambientGapMs).toEqual([6500, 11000]);
+  expect(playerTiming.ambientTurnsPerDay).toBe(18);
   expect(speechDelaysMs).toEqual({
     opening: [1500, 3200], proactive: [1800, 3800], reply: [900, 2000],
     prosecute: [1000, 2200], defense: [1000, 2200],
@@ -19,7 +19,9 @@ it('validates and freezes current numeric time and quota settings', () => {
   expect(playerTiming.bubbleGapMs).toEqual([1300, 2200]);
   expect(playerTiming.bubbleCharMs).toBe(45);
   expect(playerTiming.bubbleMaxDelayMs).toBe(4200);
-  expect(playerTiming.optionalRequestsPerDay).toBe(30);
+  expect(playerTiming.optionalRequestsPerDay).toBe(50);
+  expect(playerTiming.optionalTokensPerDay).toBe(280000);
+  expect(playerTiming.directConversationsPerDay).toBe(3);
   expect(playerTiming.directRequestsPerConversation).toBe(2);
   expect(Object.isFrozen(playerTiming)).toBe(true);
   expect(Object.isFrozen(playerTiming.publicGapMs)).toBe(true);
@@ -28,7 +30,7 @@ it('validates and freezes current numeric time and quota settings', () => {
 it('rejects content, strategy fields and invalid timing or quotas with file-specific errors', () => {
   for (const [field, value] of [
     ['instructions', '发言提示'], ['shareEarly', .5], ['publicGapMs', [10, 1]], ['humanPauseMs', '2000'],
-    ['bubbleGapMs', [2200, 1300]], ['bubbleCharMs', -1], ['bubbleMaxDelayMs', 1.5],
+    ['openingGapMs', [3000, 1000]], ['publicCooldownMs', [16000, 26000]], ['bubbleGapMs', [2200, 1300]], ['bubbleCharMs', -1], ['bubbleMaxDelayMs', 1.5],
     ['optionalRequestsPerDay', 1.5], ['optionalConcurrentRequests', 7],
   ] as const) expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(new RegExp(`timing\\.json.*${field}`));
 });

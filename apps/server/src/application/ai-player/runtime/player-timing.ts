@@ -1,7 +1,7 @@
 import timing from '../config/timing.json' with { type: 'json' };
 
 const fields = [
-  'bubbleGapMs', 'bubbleCharMs', 'bubbleMaxDelayMs', 'publicGapMs', 'publicCooldownMs', 'directCooldownMs', 'ambientGapMs', 'humanPauseMs', 'typingPauseMs', 'optionalTurnDeadlineMs',
+  'bubbleGapMs', 'bubbleCharMs', 'bubbleMaxDelayMs', 'publicGapMs', 'openingGapMs', 'directCooldownMs', 'ambientGapMs', 'humanPauseMs', 'typingPauseMs', 'optionalTurnDeadlineMs',
   'ambientTurnsPerDay', 'directConversationsPerDay', 'directRequestsPerConversation', 'maxConcurrentRequests',
   'optionalConcurrentRequests', 'optionalRequestsPerDay', 'optionalTokensPerDay',
 ] as const;
@@ -34,7 +34,7 @@ export function parsePlayerTiming(value: unknown) {
     bubbleCharMs: integer(raw.bubbleCharMs, 'bubbleCharMs'),
     bubbleMaxDelayMs: integer(raw.bubbleMaxDelayMs, 'bubbleMaxDelayMs'),
     publicGapMs: range('publicGapMs', 120000),
-    publicCooldownMs: range('publicCooldownMs', 300000),
+    openingGapMs: range('openingGapMs', 120000),
     directCooldownMs: range('directCooldownMs', 120000),
     ambientGapMs: range('ambientGapMs', 600000),
     humanPauseMs: integer(raw.humanPauseMs, 'humanPauseMs', 0, 30000),

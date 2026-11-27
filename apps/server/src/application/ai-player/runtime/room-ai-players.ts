@@ -9,6 +9,7 @@ import type { SeatEffect } from './room-ai-turns.js';
 
 export interface RoomActionSeat extends RoomSpeechSeat {
   readonly seat: number;
+  revision(): string;
   readonly decide: LlmPlayer['decide'];
   poll(): Promise<void>;
   publicCursor(): string | undefined;

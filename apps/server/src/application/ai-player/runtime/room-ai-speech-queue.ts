@@ -11,7 +11,6 @@ type Job = {
   notBefore: number;
   controller: AbortController;
   phase: 'waiting' | 'running' | 'committing' | 'tail';
-  revision?: string;
   signal?: PlayerCallOptions['signal'];
   unblock?: () => void;
   draft?: PlayerTurnResult<SpeechAnswer>;
@@ -38,7 +37,7 @@ export function createRoomSpeechQueue(options: {
   const seenRequests = new Set<string>();
   const channelQuiet = new Map<string, number>();
   const typingQuiet = new Map<string, number>();
-  const cooldown = new Map<string, number>();
+  const privateReadyAt = new Map<string, number>();
   const publishing = new Map<string, Job>();
   let publicReadyAt = 0;
   let disposed = false;
@@ -51,7 +50,7 @@ export function createRoomSpeechQueue(options: {
     seenRequests.clear();
     channelQuiet.clear();
     typingQuiet.clear();
-    cooldown.clear();
+    privateReadyAt.clear();
     resolveDrain();
   }
 
@@ -70,9 +69,9 @@ export function createRoomSpeechQueue(options: {
       event = { ...identity, kind: 'silent', result: { ...draft, answer: draft.answer } };
     } else if (draft && 'say' in draft.answer && receipt && job.lastSeq !== undefined) {
       if (job.channel === publicChannel) {
-        publicReadyAt = now() + sampleSpeechTime(timing.publicGapMs, random);
-        cooldown.set(playerId, now() + sampleSpeechTime(timing.publicCooldownMs, random));
-      } else cooldown.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
+        const gap = task.trigger === 'opening' ? timing.openingGapMs : timing.publicGapMs;
+        publicReadyAt = now() + sampleSpeechTime(gap, random);
+      } else privateReadyAt.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
       event = { ...identity, kind: 'speech-ready', result: { ...draft, answer: draft.answer }, receipt, lastSeq: job.lastSeq };
     } else event = { ...identity, kind: 'failed' };
     try { onComplete?.(structuredClone(event)); } catch { /* Observers cannot change scheduling. */ }
@@ -93,7 +92,7 @@ export function createRoomSpeechQueue(options: {
       job.failure ??= 'expired';
       return false;
     }
-    if (!job.request.valid() || (job.revision !== undefined && job.revision !== job.request.revision())) {
+    if (!job.request.valid()) {
       job.failure ??= 'cancelled';
       return false;
     }
@@ -110,8 +109,8 @@ export function createRoomSpeechQueue(options: {
     const at = now();
     if (at < job.notBefore || paused(job, at)) return false;
     return job.channel === publicChannel
-      ? at >= publicReadyAt && (job.request.bypassCooldown || at >= (cooldown.get(job.request.playerId) ?? 0))
-      : at >= (cooldown.get(job.channel) ?? 0);
+      ? at >= publicReadyAt
+      : at >= (privateReadyAt.get(job.channel) ?? 0);
   }
 
   function release(job: Job) {
@@ -248,7 +247,6 @@ export function createRoomSpeechQueue(options: {
       valid: () => valid(job),
       async generate(snapshot, call) {
         job.signal = call.signal;
-        job.revision = request.revision();
         const draft = structuredClone(await request.generate(snapshot, call));
         if (!job.controller.signal.aborted && !call.signal?.aborted) job.draft = draft;
         return draft;

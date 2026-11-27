@@ -26,7 +26,7 @@ it.each([
   const plan = planSpeechWake(event(text), candidates, roster);
   expect(plan.anchored).toBe(true);
   expect(plan.wakes.map(wake => wake.playerId)).toEqual(expected);
-  expect(plan.wakes.every(wake => wake.priority === 0 && wake.bypassCooldown)).toBe(true);
+  expect(plan.wakes.every(wake => wake.priority === 0)).toBe(true);
 });
 
 it.each(['你怎么看？', '我有2、5条线索。', '有2、5个可能。', '有2、5张票。', '等2、5分钟。',
@@ -36,8 +36,8 @@ it.each(['你怎么看？', '我有2、5条线索。', '有2、5个可能。', '
     expect(plan.anchored).toBe(false);
     expect(plan.parallel).toBe(true);
     expect(plan.wakes).toEqual([
-      { playerId: 'b', priority: 0, bypassCooldown: true, reason: 'hot' },
-      { playerId: 'c', priority: 2, bypassCooldown: false, reason: 'cold' },
+      { playerId: 'b', priority: 0, reason: 'hot' },
+      { playerId: 'c', priority: 2, reason: 'cold' },
     ]);
   },
 );
@@ -56,17 +56,17 @@ it('orders direct names before own/bluff roles before strong opposed or push rel
 it('wakes own and bluff roles from AI text without structured mentions', () => {
   const plan = planSpeechWake(event('共情者和占卜怎么看？5号和十一席呢？', { ai: true }), candidates, roster);
   expect(plan).toEqual({ anchored: true, parallel: false, wakes: [
-    { playerId: 'a', priority: 1, bypassCooldown: false, reason: 'role' },
-    { playerId: 'b', priority: 1, bypassCooldown: false, reason: 'role' },
+    { playerId: 'a', priority: 1, reason: 'role' },
+    { playerId: 'b', priority: 1, reason: 'role' },
   ] });
 });
 
 it('deduplicates AI mentions in order before role wakes and excludes the sender', () => {
   const plan = planSpeechWake(event('共情者和占卜都来。', { ai: true, senderId: 'd', mentions: [5, 3, 5, 99, 11] }), candidates, roster);
   expect(plan.wakes).toEqual([
-    { playerId: 'c', priority: 0, bypassCooldown: false, reason: 'seat' },
-    { playerId: 'b', priority: 0, bypassCooldown: false, reason: 'seat' },
-    { playerId: 'a', priority: 1, bypassCooldown: false, reason: 'role' },
+    { playerId: 'c', priority: 0, reason: 'seat' },
+    { playerId: 'b', priority: 0, reason: 'seat' },
+    { playerId: 'a', priority: 1, reason: 'role' },
   ]);
 });
 
@@ -75,15 +75,15 @@ it.each([false, true])('routes registered local role aliases to own and bluff ca
     : row.playerId === 'b' ? { ...row, bluffRoleId: 'nodashii' } : row);
   const plan = planSpeechWake(event('镜像双子和诺 - 达鲺的说法需要核对。', { ai }), seats, roster);
   expect(plan).toEqual({ anchored: true, parallel: false, wakes: [
-    { playerId: 'a', priority: 1, bypassCooldown: !ai, reason: 'role' },
-    { playerId: 'b', priority: 1, bypassCooldown: !ai, reason: 'role' },
+    { playerId: 'a', priority: 1, reason: 'role' },
+    { playerId: 'b', priority: 1, reason: 'role' },
   ] });
 });
 
 it('uses cold fallback for AI text with only literal seats and nicknames', () => {
   const plan = planSpeechWake(event('2号和Bob都来。', { ai: true }), candidates, roster);
   expect(plan).toEqual({ anchored: false, parallel: false, wakes: [
-    { playerId: 'c', priority: 2, bypassCooldown: false, reason: 'cold' },
+    { playerId: 'c', priority: 2, reason: 'cold' },
   ] });
   expect(planSpeechWake(event('你怎么看'), [candidates[1]!], roster).wakes).toHaveLength(1);
 });

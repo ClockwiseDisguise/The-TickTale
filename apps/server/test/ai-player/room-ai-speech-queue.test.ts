@@ -12,7 +12,7 @@ function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: ['线索�
     update: { strategy: { note: call.requestId }, persona: { mood: { kind: 'eager' as const } } } };
 }
 function fixture() {
-  let now = 0, revision = 'first', eligible = true;
+  let now = 0, eligible = true;
   const queueTime = () => now;
   const completed: SpeechCompletion[] = [];
   const queue = createRoomSpeechQueue({ now: queueTime, random: () => 0, onComplete: item => completed.push(item) });
@@ -22,7 +22,7 @@ function fixture() {
   const request = (id: string, playerId = 'a', overrides: Partial<SpeechRequest> = {}): SpeechRequest => ({
     opportunityId: id, requestId: id, playerId, deadlineAt: 30_000, requestTask: 'public-chat', turns: turns.get(playerId)!,
     task: { kind: 'speech', trigger: 'opening', channel: 'public' }, route: { channel: 'public' },
-    refresh: async () => {}, valid: () => eligible, tailValid: () => eligible, revision: () => revision,
+    refresh: async () => {}, valid: () => eligible, tailValid: () => eligible,
     generate: async (_, call) => output(call),
     write: async (say, canPublish, operationId) => {
       if (!canPublish()) return 'rejected';
@@ -34,7 +34,7 @@ function fixture() {
     lookup: async () => 'unknown', ...overrides,
   });
   const at = async (time: number) => { now = time; queue.tick(); await flush(); };
-  return { queue, at, request, completed, sends, turns, changeFacts: () => { revision = 'second'; }, changePhase: () => { eligible = false; } };
+  return { queue, at, request, completed, sends, turns, changePhase: () => { eligible = false; } };
 }
 
 it('prepares a full detached draft early and commits it once after the opening delay', async () => {
@@ -55,7 +55,7 @@ it('prepares a full detached draft early and commits it once after the opening d
   expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } });
 });
 
-it('enforces public spacing and same-seat cooldown while allowing a silent update without cooldown', async () => {
+it('enforces opening and ordinary public spacing without a personal cooldown while allowing a silent update without cooldown', async () => {
   const f = fixture();
   f.queue.schedule(f.request('silent', 'a', { generate: async (_, call) => output(call, { silent: true }) }));
   await f.at(0);
@@ -63,20 +63,20 @@ it('enforces public spacing and same-seat cooldown while allowing a silent updat
   expect(f.turns.get('a')!.read().revision).toBe(1);
   expect(f.sends).toEqual([]);
   f.queue.schedule(f.request('first'));
-  f.queue.schedule(f.request('other', 'b'));
+  f.queue.schedule(f.request('other', 'b', { task: { kind: 'speech', trigger: 'proactive', channel: 'public' } }));
   await f.at(0);
   await f.at(3000);
   expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000]]);
-  f.queue.schedule(f.request('again'));
+  f.queue.schedule(f.request('again', 'a', { task: { kind: 'speech', trigger: 'proactive', channel: 'public' } }));
   await f.at(3000);
-  await f.at(6199);
+  await f.at(4799);
   expect(f.sends).toHaveLength(1);
-  await f.at(6200);
-  expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000], ['other', 6200]]);
-  await f.at(18_999);
+  await f.at(4800);
+  expect(f.sends.map(row => [row.id, row.at])).toEqual([['first', 3000], ['other', 4800]]);
+  await f.at(7399);
   expect(f.sends).toHaveLength(2);
-  await f.at(19_000);
-  expect(f.sends.at(-1)).toMatchObject({ id: 'again', at: 19_000 });
+  await f.at(7400);
+  expect(f.sends.at(-1)).toMatchObject({ id: 'again', at: 7400 });
 });
 
 it('pauses only the human typing pair and enforces its own private cooldown', async () => {
@@ -103,14 +103,13 @@ it('pauses only the human typing pair and enforces its own private cooldown', as
   expect(f.sends.at(-1)).toMatchObject({ id: 'return', at: 6000 });
 });
 
-it.each(['facts', 'phase', 'expiry', 'cancel', 'dispose'] as const)('discards an uncooperative draft after %s', async reason => {
+it.each(['phase', 'expiry', 'cancel', 'dispose'] as const)('discards an uncooperative draft after %s', async reason => {
   const f = fixture();
   let finish!: () => void;
   f.queue.schedule(f.request('old', 'a', { deadlineAt: 10_000, generate: (_, call) => new Promise(resolve => {
     finish = () => resolve(output(call));
   }) }));
   await f.at(0);
-  if (reason === 'facts') f.changeFacts();
   if (reason === 'phase') f.changePhase();
   if (reason === 'cancel') f.queue.cancel('old');
   if (reason === 'dispose') f.queue.dispose();
@@ -231,7 +230,6 @@ it('holds the public channel and commits the patch after the tail typing delay',
   expect(f.turns.get('a')!.read().revision).toBe(0);
   expect(f.sends.map(s => s.say)).toEqual(['第一句']);
   expect(f.completed).toEqual([]);
-  f.changeFacts();
   f.queue.noteHumanTyping();
   f.queue.noteHumanMessage();
   await f.at(2934);

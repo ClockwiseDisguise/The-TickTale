@@ -19,7 +19,6 @@ export interface SpeechWakeInput {
 export interface SpeechWake {
   readonly playerId: string;
   readonly priority: 0 | 1 | 2;
-  readonly bypassCooldown: boolean;
   readonly reason: 'seat' | 'role' | 'relation' | 'hot' | 'cold';
 }
 export interface SpeechWakeEvent extends SpeechWakeInput {
@@ -27,7 +26,6 @@ export interface SpeechWakeEvent extends SpeechWakeInput {
   readonly phase: string;
   readonly listeners: readonly string[];
   readonly at: number;
-  readonly excludedSeat?: number;
 }
 
 const roleKey = (id: string) => id.replaceAll('-', '').toLowerCase();
@@ -81,7 +79,7 @@ function anchors(text: string, roster: readonly { readonly seat: number; readonl
 
 /** Routes objective references using each candidate's own authorized projections only. */
 export function planSpeechWake(input: SpeechWakeInput, candidates: readonly SpeechWakeCandidate[],
-  roster: readonly { readonly seat: number; readonly name: string }[]) {
+  roster: readonly { readonly seat: number; readonly name: string }[], recentSpeakers: readonly string[] = []) {
   const available = candidates.filter(row => row.playerId !== input.senderId);
   const knownSeats = new Set(roster.map(row => row.seat));
   const found = input.ai
@@ -90,10 +88,10 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
   const anchored = found.seats.length > 0 || found.roles.size > 0;
   const wakes: SpeechWake[] = [];
   const selected = new Set<string>();
-  const add = (row: SpeechWakeCandidate | undefined, priority: SpeechWake['priority'], reason: SpeechWake['reason'], bypassCooldown = !input.ai) => {
+  const add = (row: SpeechWakeCandidate | undefined, priority: SpeechWake['priority'], reason: SpeechWake['reason']) => {
     if (!row || selected.has(row.playerId)) return;
     selected.add(row.playerId);
-    wakes.push({ playerId: row.playerId, priority, bypassCooldown, reason });
+    wakes.push({ playerId: row.playerId, priority, reason });
   };
   if (anchored) {
     for (const seat of found.seats) add(available.find(row => row.seat === seat), 0, 'seat');
@@ -106,12 +104,14 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
     }
     return { anchored, parallel: false, wakes };
   }
-  const oldest = [...available].sort((a, b) => (a.lastSpokeAt ?? -Infinity) - (b.lastSpokeAt ?? -Infinity) || a.seat - b.seat);
+  const coldCandidates = available.filter(row => !input.ai || row.playerId !== recentSpeakers.at(-1));
+  const fresh = input.ai ? coldCandidates.filter(row => !recentSpeakers.includes(row.playerId)) : [];
+  const oldest = [...(fresh.length ? fresh : coldCandidates)].sort((a, b) => (a.lastSpokeAt ?? -Infinity) - (b.lastSpokeAt ?? -Infinity) || a.seat - b.seat);
   if (!input.ai) {
     const hot = [...available].filter(row => row.lastSpokeAt !== undefined).sort((a, b) => b.lastSpokeAt! - a.lastSpokeAt! || a.seat - b.seat)[0];
     add(hot, 0, 'hot');
   }
-  add(oldest.find(row => !selected.has(row.playerId)), 2, 'cold', false);
+  add(oldest.find(row => !selected.has(row.playerId)), 2, 'cold');
   return { anchored, parallel: !input.ai, wakes };
 }
 
