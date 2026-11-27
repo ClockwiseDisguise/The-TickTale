@@ -26,7 +26,7 @@ type ActiveGame = GameDto & { self: NonNullable<GameDto['self']> };
 type ActiveSeat = { seat: RoomSpeechSeat; snapshot: SnapshotDto & { game: ActiveGame } };
 type WakeBatch = { event: SpeechWakeEvent; plan?: { wakes: SpeechWake[]; parallel: boolean } };
 type GroupObservation = Pick<SpeechWakeEvent, 'seq' | 'senderId' | 'text' | 'listeners' | 'at'>;
-type OpeningAttempt = { playerId: string; interrupted?: boolean };
+type OpeningAttempt = { playerId: string; interrupted?: boolean; retryOnExpiry?: boolean };
 type PublicGroup = { phase: string; day: number; counted: boolean; trigger: PlayerSpeechTask['trigger'];
   opening?: OpeningAttempt;
   observed?: GroupObservation; accepted?: Extract<SpeechCompletion, { kind: 'speech-ready' }> };
@@ -80,6 +80,7 @@ export function createRoomAiDelivery(options: {
   let ambientDay: number | undefined;
   // Includes in-flight seats until completion. An empty round stays closed on reentry.
   let openingQueue: string[] | undefined;
+  const missingOpeningDeadlines = new Map<string, number>();
   let openingAttempt = 0;
   let ambientSpoken = 0;
   let ambientSequence = 0;
@@ -95,9 +96,22 @@ export function createRoomAiDelivery(options: {
   const deferAmbient = () => { nextAmbientAt = now() + sampleSpeechTime(timing.ambientGapMs, random); };
 
   function finishOpeningSeat(playerId: string) {
+    missingOpeningDeadlines.delete(playerId);
     if (!openingQueue?.length) return;
     const index = openingQueue.indexOf(playerId);
     if (index >= 0) openingQueue.splice(index, 1);
+  }
+
+  function waitForOpeningSnapshot(playerId: string) {
+    const until = missingOpeningDeadlines.get(playerId) ?? now() + timing.optionalTurnDeadlineMs;
+    missingOpeningDeadlines.set(playerId, until);
+    return now() < until;
+  }
+
+  function noteOpeningDelay() {
+    for (const group of publicTurns.values()) {
+      if (group.opening) group.opening.retryOnExpiry = true;
+    }
   }
 
   const otherPublicTurnPending = () => [...publicTurns.values()].some(group => !group.opening);
@@ -151,8 +165,13 @@ export function createRoomAiDelivery(options: {
     const group = publicTurns.get(event.requestId);
     publicTurns.delete(event.requestId);
     if (group && group.day === ambientDay) {
-      const yielded = group.opening?.interrupted || (event.kind === 'expired' && (openingPaused() || queue.publicTyping()));
-      if (event.kind === 'speech-ready' || (group.opening && !yielded)) finishOpeningSeat(event.playerId);
+      const opener = group.opening;
+      if (event.kind === 'speech-ready') finishOpeningSeat(event.playerId);
+      else if (opener) {
+        const lostSnapshot = (event.kind === 'cancelled' || event.kind === 'failed') && !seats.get(event.playerId)?.snapshot();
+        const yielded = event.kind === 'expired' && (opener.retryOnExpiry || openingPaused() || queue.publicTyping());
+        if (!opener.interrupted && !yielded && !(lostSnapshot && waitForOpeningSnapshot(event.playerId))) finishOpeningSeat(event.playerId);
+      }
     }
     if (group && event.kind === 'speech-ready' && !disposed) {
       notePublicTurn(group.day, event.lastSeq, event.playerId);
@@ -340,6 +359,8 @@ export function createRoomAiDelivery(options: {
         router.observe(wake);
       } else if (seq > newestHumanSeq && router.observe(wake)) {
         newestHumanSeq = seq;
+        // The reply's reading gap can extend beyond an existing opener's deadline.
+        noteOpeningDelay();
         if (seq > lastCompletedPublicSeq) {
           chainDepth = 0;
           breatheUntil = 0;
@@ -509,6 +530,7 @@ export function createRoomAiDelivery(options: {
     const chat = first.game.dayNumber === 1 && first.game.phase === 'day' && first.game.dayStage === 'chat';
     if (!chat && openingQueue?.length) {
       openingQueue.length = 0;
+      missingOpeningDeadlines.clear();
       for (const [id, group] of publicTurns) if (group.opening) queue.cancel(id);
     }
     if (!chat || openingQueue) return;
@@ -521,10 +543,20 @@ export function createRoomAiDelivery(options: {
   function scheduleOpening(entries: readonly ActiveSeat[]) {
     if (!entries.length || !openingQueue || openingPaused() || queue.publicTyping()) return;
     for (const playerId of openingQueue.slice(0, 2)) {
-      if (publicTurns.size >= 2) return;
-      if ([...publicTurns.values()].some(group => group.opening?.playerId === playerId)) continue;
+      const pending = [...publicTurns.values()].some(group => group.opening?.playerId === playerId);
       const entry = entries.find(row => row.seat.actor.id === playerId);
-      if (!entry) { finishOpeningSeat(playerId); continue; }
+      if (!entry) {
+        const seated = entries[0]!.snapshot.room.members.some(member => member.accountId === playerId && member.ai && member.seat !== null);
+        if (seated && !seats.get(playerId)?.snapshot() && waitForOpeningSnapshot(playerId)) {
+          if (playerId === openingQueue[0]) noteOpeningDelay();
+          return;
+        }
+        if (pending) return;
+        finishOpeningSeat(playerId);
+        continue;
+      }
+      if (pending) continue;
+      if (publicTurns.size >= 2) return;
       if (!chatDiscussionWindow(entry.snapshot.game)) continue;
       if (!schedule(entry, JSON.stringify(['opening', ++openingAttempt]), { kind: 'speech', channel: 'public', trigger: 'opening' },
         { channel: 'public' }, 'public-chat', { opening: { playerId }, eligible: chatDiscussionWindow })) finishOpeningSeat(playerId);

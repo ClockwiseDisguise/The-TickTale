@@ -177,7 +177,7 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('restores prepared seats whose publication deadline passes while another seat responds to a human', async () => {
+  it.each([26100, 28001])('restores prepared seats when a human reply at %i or its reading gap crosses their deadline', async replyAt => {
     const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
     let finishReply!: () => void;
     f.spoke.mockImplementation(async (_, task, call) => {
@@ -186,13 +186,43 @@ describe('elastic opening round', () => {
     });
     await f.at(0); await f.at(1400);
     f.emit(f.event('5号请回答'));
-    await f.at(3150); await f.at(28001);
+    await f.at(3150); await f.at(replyAt);
     expect(f.sends).toEqual([]);
     finishReply(); await flush();
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['c']);
+    await f.at(28001);
     await clockThrough(f, 28100, 40000);
     expect(f.sends.map(row => [row.receipt.playerId, row.body])).toEqual([
       ['c', 'proactive'], ['a', 'opening'], ['b', 'opening'], ['d', 'opening'],
     ]);
+    await f.delivery.dispose();
+  });
+
+  it.each(['recovers', 'leaves', 'times out'] as const)('preserves the clockwise place of an unreadable first seat until it %s', async outcome => {
+    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    const missing = vi.spyOn(f.seats.get('a')!, 'snapshot').mockReturnValue(undefined);
+    await f.at(0);
+    if (outcome === 'recovers') missing.mockRestore();
+    if (outcome === 'leaves') f.leave('a');
+    if (outcome === 'times out') {
+      await f.at(27999);
+      expect(f.sends).toEqual([]);
+      await clockThrough(f, 28000, 40000);
+    } else await clockThrough(f, 100, 12000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(outcome === 'recovers' ? ['a', 'b', 'c', 'd'] : ['b', 'c', 'd']);
+    if (outcome !== 'recovers') missing.mockRestore();
+    await f.delivery.dispose();
+  });
+
+  it.each(['recovers', 'times out'] as const)('retains the next draft when the prepared head loses its snapshot and %s', async outcome => {
+    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    await f.at(0);
+    const missing = vi.spyOn(f.seats.get('a')!, 'snapshot').mockReturnValue(undefined);
+    await f.at(100); await f.at(200);
+    if (outcome === 'recovers') missing.mockRestore();
+    await clockThrough(f, 300, outcome === 'recovers' ? 12000 : 40000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(outcome === 'recovers' ? ['a', 'b', 'c', 'd'] : ['b', 'c', 'd']);
+    if (outcome === 'times out') missing.mockRestore();
     await f.delivery.dispose();
   });
 
