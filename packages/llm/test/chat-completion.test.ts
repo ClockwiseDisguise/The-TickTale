@@ -113,6 +113,33 @@ describe('OpenAI-compatible chat completion client', () => {
     }
   });
 
+  it('raises the output budget only when thinking is enabled', async () => {
+    const enabled = recorder(content('{"answer":true}'));
+    await requestChatCompletion({
+      baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
+      maxTokens: 64, thinking: 'enabled', fetch: enabled.fetch,
+    });
+    expect(JSON.parse(enabled.calls[0]!.init.body)).toMatchObject({
+      thinking: { type: 'enabled' }, max_tokens: 4096,
+    });
+
+    const roomy = recorder(content('{"answer":true}'));
+    await requestChatCompletion({
+      baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
+      maxTokens: 8_192, thinking: 'enabled', fetch: roomy.fetch,
+    });
+    expect(JSON.parse(roomy.calls[0]!.init.body)).toMatchObject({ max_tokens: 8_192 });
+
+    const disabled = recorder(content('{"answer":true}'));
+    await requestChatCompletion({
+      baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
+      maxTokens: 64, thinking: 'disabled', fetch: disabled.fetch,
+    });
+    expect(JSON.parse(disabled.calls[0]!.init.body)).toMatchObject({
+      thinking: { type: 'disabled' }, max_tokens: 64,
+    });
+  });
+
   it('reports HTTP failures without exposing the upstream body', async () => {
     const { fetch } = recorder({
       ok: false,

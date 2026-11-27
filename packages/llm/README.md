@@ -54,7 +54,7 @@ const provider = createLlmStoryteller({
 });
 ```
 
-- 请求直接发往预设中的完整接口地址（例如 `POST https://api.deepseek.com/chat/completions`），请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2），`max_tokens` 默认 1024。`thinking` 是供应商扩展字段，未知端点默认不发送；官方 `https://api.deepseek.com` 的 `deepseek-flash`、`deepseek-v4-flash` 和 `deepseek-v4-pro` 默认发送 `thinking: { type: 'disabled' }`，避免思考内容耗尽短裁决输出预算后返回空答案。显式传入 `thinking: 'enabled' | 'disabled'` 优先于默认值；启用思考时应相应增加 `maxTokens`。行为依据 [DeepSeek 思考模式文档](https://api-docs.deepseek.com/guides/thinking_mode/)。
+- 请求直接发往预设中的完整接口地址（例如 `POST https://api.deepseek.com/chat/completions`），请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2），`max_tokens` 默认 1024。`thinking` 是供应商扩展字段，未知端点默认不发送；官方 `https://api.deepseek.com` 的 `deepseek-flash`、`deepseek-v4-flash` 和 `deepseek-v4-pro` 默认发送 `thinking: { type: 'disabled' }`，避免思考内容耗尽短裁决输出预算后返回空答案。凭据可带 `thinking: 'enabled' | 'disabled'`，优先于端点默认值；provider 级选项又优先于凭据值。`thinking: 'enabled'` 时 `max_tokens` 自动抬到至少 `MIN_MAX_TOKENS_WITH_THINKING`（4096），无需调用方自行调整。行为依据 [DeepSeek 思考模式文档](https://api-docs.deepseek.com/guides/thinking_mode/)。
 - 大剧本的魔典类问题可能超过默认 `max_tokens`，会以 invalid-json 触发纠错并最终失败；按剧本规模调高 `maxTokens`。
 - 按凭据顺序回退。单条请求默认 15 秒超时，单次裁决总预算默认 30 秒；网络错误、超时与 HTTP 非 2xx 换下一条，外部取消立即终止。
 - 模型输出无法解析或不符合问题形状时，同一条目只纠错一次；仍失败再换下一条。凭据读取失败抛 `reason: 'unavailable'`，全部条目失败抛 `'failed'` 或 `'timeout'`，外部取消抛 `'cancelled'`，无可用条目抛 `'no-credentials'`；`LlmStorytellerError` 同时带 `attempts`（尝试的条目数）与 `requests`（实际出站请求数，含纠错）。由控制面按失败暂停自动主持。

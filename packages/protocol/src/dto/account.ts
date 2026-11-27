@@ -1,7 +1,7 @@
 import {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH,
-  MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
-  MAX_BUBBLE_THEME_NAME_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH,
+  MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
+  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH,
 } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
@@ -115,9 +115,9 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 
 /** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
 export {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH,
-  MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AVATAR_FRAME_NAME_LENGTH,
-  MAX_BUBBLE_THEME_NAME_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH,
+  MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
+  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH,
 };
 
 /** 管理员预设的公开投影；不含任何凭据。 */
@@ -140,6 +140,7 @@ export const aiModelEntrySummarySchema = z.strictObject({
   hasKey: z.boolean(),
   /** 仅表示该条引用的预设是否可用；整份配置仍可正常读取。 */
   available: z.boolean(),
+  thinking: z.enum(AI_THINKING_MODES),
 });
 export const aiSettingsResponseSchema = z.strictObject({
   entries: z.array(aiModelEntrySummarySchema).max(MAX_AI_MODEL_ENTRIES),

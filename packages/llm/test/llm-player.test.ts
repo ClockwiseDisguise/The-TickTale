@@ -150,6 +150,19 @@ it('gives speech, votes and confirmations the 4096-token update and answer budge
   expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 4096, 4096]);
 });
 
+it('sends the credential thinking mode and lets the provider option override it', async () => {
+  const enabledCredential = async () => [{ baseUrl: 'https://model.example/chat/completions',
+    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const }];
+  const fromCredential = model(silent);
+  await player({ fetch: fromCredential.fetch, loadCredentials: enabledCredential }).speak(context(), speech, speechCall);
+  expect(fromCredential.calls[0]!.thinking).toEqual({ type: 'enabled' });
+
+  const overridden = model(silent);
+  await player({ fetch: overridden.fetch, loadCredentials: enabledCredential, thinking: 'disabled' })
+    .speak(context(), speech, speechCall);
+  expect(overridden.calls[0]!.thinking).toEqual({ type: 'disabled' });
+});
+
 it('reports configured capacity before sending any truncated request', async () => {
   const fake = model(silent);
   await expect(player({ fetch: fake.fetch, inputCapacityChars: 16 }).speak(context(), speech, speechCall))

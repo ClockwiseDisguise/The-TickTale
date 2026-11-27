@@ -16,6 +16,14 @@ interface TestResult {
   readonly message: string;
 }
 
+type AiThinkingMode = AiModelEntrySummaryDto['thinking'];
+
+const THINKING_OPTIONS: readonly { readonly value: AiThinkingMode; readonly label: string }[] = [
+  { value: 'auto', label: '跟随默认' },
+  { value: 'enabled', label: '开启' },
+  { value: 'disabled', label: '关闭' },
+];
+
 interface DraftEntry {
   readonly localKey: string;
   readonly id?: string;
@@ -26,12 +34,14 @@ interface DraftEntry {
   readonly baseUrl: string | null;
   readonly hasKey: boolean;
   readonly available: boolean;
+  readonly thinking: AiThinkingMode;
 }
 
 function fromSummary(entry: AiModelEntrySummaryDto, localKey: string): DraftEntry {
   return {
     localKey, id: entry.id, presetId: entry.presetId, savedPresetId: entry.presetId,
     model: entry.model, apiKey: '', baseUrl: entry.baseUrl, hasKey: entry.hasKey, available: entry.available,
+    thinking: entry.thinking,
   };
 }
 
@@ -156,7 +166,7 @@ export function AiSettings() {
     const preset = presets[0]!;
     setEntries([...entries, {
       localKey: nextLocalKey(), presetId: preset.id, model: '', apiKey: '', baseUrl: preset.baseUrl,
-      hasKey: false, available: true,
+      hasKey: false, available: true, thinking: 'auto',
     }]);
     setSaveError('');
     setNotice('');
@@ -199,6 +209,7 @@ export function AiSettings() {
         presetId: entry.presetId,
         model: entry.model.trim(),
         apiKey: entry.apiKey.trim(),
+        thinking: entry.thinking,
       });
       if (token !== testSequence.current) return;
       result(response.ok
@@ -233,6 +244,7 @@ export function AiSettings() {
         presetId: entry.presetId,
         model: entry.model.trim(),
         apiKey: entry.apiKey.trim(),
+        thinking: entry.thinking,
       })) });
       setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
       setTestResults({});
@@ -269,7 +281,7 @@ export function AiSettings() {
 
   return <section className="ai-settings" aria-labelledby="ai-settings-title">
     <div className="section-heading">
-      <div><h2 id="ai-settings-title"><Bot size={20} />AI 说书人</h2><p>按顺序配置模型，调用失败时会尝试下一条。</p></div>
+      <div><h2 id="ai-settings-title"><Bot size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 由服务端加密保存，页面不会回显。</p>
@@ -305,6 +317,11 @@ export function AiSettings() {
               <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
               <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-flash，最多 100 个字符。">
                 <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
+              </Field>
+              <Field label="思考模式" hint="开启会增加延迟与 token 消耗；仅对支持 thinking 参数的模型有效。">
+                <select value={entry.thinking} disabled={busy} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
+                  {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />

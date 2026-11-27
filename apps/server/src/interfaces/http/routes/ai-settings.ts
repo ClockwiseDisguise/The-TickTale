@@ -73,12 +73,19 @@ async function testConnection(
   const preset = (await deps.aiPresets.listAvailable())
     .find(candidate => candidate.id === input.presetId);
   if (!preset) throw new AccountError('invalid-ai-settings', 'AI preset is unavailable');
-  const apiKey = input.apiKey?.trim() || await savedApiKey(deps, accountId, input);
+  const saved = await savedEntry(deps, accountId, input);
+  const apiKey = input.apiKey?.trim() || saved?.apiKey || '';
   if (!apiKey) throw new AccountError('invalid-ai-settings', 'API key is required for testing');
 
   const startedAt = Date.now();
+  const thinking = input.thinking === undefined
+    ? saved?.thinking
+    : input.thinking === 'auto' ? undefined : input.thinking;
   try {
-    await testModelConnection({ baseUrl: preset.baseUrl, apiKey, model: input.model.trim() });
+    await testModelConnection({
+      baseUrl: preset.baseUrl, apiKey, model: input.model.trim(),
+      ...(thinking === undefined ? {} : { thinking }),
+    });
     return { ok: true, latencyMs: Date.now() - startedAt };
   } catch (error) {
     if (!(error instanceof ChatCompletionError) || error.reason === 'budget') throw error;
@@ -90,14 +97,9 @@ async function testConnection(
   }
 }
 
-/** 草稿未填新 key 时，只沿用同一 id 且预设未变的已保存 key，与保存规则一致。 */
-async function savedApiKey(
-  deps: HttpDependencies,
-  accountId: AccountId,
-  input: TestAiSettingsRequest,
-): Promise<string> {
-  if (!input.id) return '';
-  const entry = (await deps.aiSettings.credentials(accountId))
+/** 草稿未填新 key 或 thinking 时，只沿用同一 id 且预设未变的已保存条目，与保存规则一致。 */
+async function savedEntry(deps: HttpDependencies, accountId: AccountId, input: TestAiSettingsRequest) {
+  if (!input.id) return undefined;
+  return (await deps.aiSettings.credentials(accountId))
     .find(candidate => candidate.id === input.id && candidate.presetId === input.presetId);
-  return entry?.apiKey ?? '';
 }

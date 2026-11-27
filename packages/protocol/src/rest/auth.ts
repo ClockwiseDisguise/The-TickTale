@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
+import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
 import { identifierSchema, timestampSchema } from '../schemas/common.js';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
@@ -49,6 +49,7 @@ export const updateAiSettingsRequestSchema = z.strictObject({
     presetId: aiPresetIdInput,
     model: aiModelInput,
     apiKey: aiApiKeyInput,
+    thinking: z.enum(AI_THINKING_MODES).optional(),
   })).min(1).max(MAX_AI_MODEL_ENTRIES).refine((entries) => {
     const ids = entries.flatMap((entry) => (entry.id === undefined ? [] : [entry.id]));
     return new Set(ids).size === ids.length;
@@ -62,6 +63,7 @@ export const testAiSettingsRequestSchema = z.strictObject({
   presetId: aiPresetIdInput,
   model: aiModelInput,
   apiKey: aiApiKeyInput,
+  thinking: z.enum(AI_THINKING_MODES).optional(),
 });
 export const aiSettingsTestFailureSchema = z.enum([
   'invalid-request', 'timeout', 'network', 'http', 'invalid-response',

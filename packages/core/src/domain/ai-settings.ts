@@ -12,3 +12,6 @@ export const AI_ENTRY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAX_AI_PRESETS = 50;
 export const MAX_AI_PRESET_NAME_LENGTH = 60;
 export const AI_PRESET_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/** 账号条目的思考模式；auto 表示沿用端点默认行为。 */
+export const AI_THINKING_MODES = ['auto', 'enabled', 'disabled'] as const;
+export type AiThinkingMode = (typeof AI_THINKING_MODES)[number];

@@ -65,6 +65,9 @@ export type ChatCompletionFailure =
 /** 供应商扩展字段；仅部分 OpenAI 兼容服务支持。 */
 export type ChatThinkingMode = 'enabled' | 'disabled';
 
+/** 开启思考后思考内容会挤占输出预算；短裁决至少保留这么多 token。 */
+export const MIN_MAX_TOKENS_WITH_THINKING = 4_096;
+
 export class ChatCompletionError extends Error {
   readonly reason: ChatCompletionFailure;
   readonly status?: number;
@@ -82,6 +85,8 @@ export interface LlmModelCredential {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
+  /** 账号条目上的显式选择；省略时由端点默认规则决定。 */
+  readonly thinking?: ChatThinkingMode;
 }
 
 export interface ModelAttemptWeight { readonly estimatedInputTokens: number; readonly maxOutputTokens: number }
@@ -138,10 +143,13 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       && ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'].includes(request.model.trim())
       ? 'disabled' : undefined
   );
-  const maxTokens = request.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
-  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+  const requestedMaxTokens = request.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
+  if (!Number.isSafeInteger(requestedMaxTokens) || requestedMaxTokens < 1) {
     throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
   }
+  const maxTokens = thinking === 'enabled'
+    ? Math.max(requestedMaxTokens, MIN_MAX_TOKENS_WITH_THINKING)
+    : requestedMaxTokens;
   const temperature = request.temperature ?? DEFAULT_CHAT_TEMPERATURE;
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
     throw new ChatCompletionError('invalid-request', 'temperature 必须在 0 到 2 之间');

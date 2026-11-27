@@ -143,10 +143,16 @@ describe('account AI settings HTTP API', () => {
     expect(put.status).toBe(200);
     const savedText = await put.text();
     expect(savedText).not.toContain('sk-secret');
-    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean; available: boolean }[]; updatedAt: number };
+    const saved = JSON.parse(savedText) as { entries: { id: string; presetId: string; baseUrl: string; model: string; hasKey: boolean; available: boolean; thinking: string }[]; updatedAt: number };
     expect(saved.entries).toEqual([
-      { id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, available: true },
-      { id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b', hasKey: true, available: true },
+      {
+        id: 'primary', presetId: primary.id, baseUrl: 'https://api.example.com/v1', model: 'model-a',
+        hasKey: true, available: true, thinking: 'auto',
+      },
+      {
+        id: 'backup', presetId: backup.id, baseUrl: 'https://backup.example.com/v1', model: 'model-b',
+        hasKey: true, available: true, thinking: 'auto',
+      },
     ]);
     expect(saved.updatedAt).toBeGreaterThan(0);
 
@@ -190,6 +196,35 @@ describe('account AI settings HTTP API', () => {
     expect(deleted.status).toBe(200);
     expect(await deleted.json()).toEqual({ ok: true });
     expect(await (await request(base, cookie, 'GET')).json()).toEqual({ entries: [], updatedAt: null });
+  });
+
+  it('stores the per-entry thinking mode, inherits it when omitted, and resets only on explicit auto', async () => {
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie, id } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Primary', 'https://api.example.com/v1');
+
+    const saved = await request(base, cookie, 'PUT', {
+      entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: 'sk-secret', thinking: 'enabled' }],
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ entries: [{ id: 'primary', thinking: 'enabled' }] });
+    expect(await server.services.aiSettings.credentials(id as AccountId)).toMatchObject([{ thinking: 'enabled' }]);
+
+    const kept = await request(base, cookie, 'PUT', {
+      entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '' }],
+    });
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toMatchObject({ entries: [{ id: 'primary', thinking: 'enabled' }] });
+    expect(await server.services.aiSettings.credentials(id as AccountId)).toMatchObject([{ thinking: 'enabled' }]);
+
+    const reset = await request(base, cookie, 'PUT', {
+      entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '', thinking: 'auto' }],
+    });
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toMatchObject({ entries: [{ id: 'primary', thinking: 'auto' }] });
+    expect((await server.services.aiSettings.credentials(id as AccountId))[0])
+      .not.toHaveProperty('thinking');
   });
 
   it('accepts maximum-size entries within the dedicated body limit', async () => {
@@ -357,6 +392,49 @@ describe('account AI settings HTTP API', () => {
     expect(upstream.requests).toHaveLength(1);
     expect(upstream.requests[0]!.authorization).toBe('Bearer sk-saved');
     expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({ model: 'model-a', max_tokens: 256 });
+  });
+
+  it('forwards the thinking choice to the connection test and raises the output budget', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+
+    const response = await request(base, cookie, 'POST', {
+      presetId: preset.id, model: 'model-b', apiKey: 'sk-draft', thinking: 'enabled',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true });
+    expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({
+      model: 'model-b', thinking: { type: 'enabled' }, max_tokens: 4096,
+    });
+  });
+
+  it('tests a saved entry with its stored thinking mode unless the caller overrides it', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+    await request(base, cookie, 'PUT', {
+      entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: 'sk-saved', thinking: 'enabled' }],
+    });
+
+    const inherited = await request(base, cookie, 'POST', {
+      id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(inherited.status).toBe(200);
+    expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({
+      thinking: { type: 'enabled' }, max_tokens: 4096,
+    });
+
+    const overridden = await request(base, cookie, 'POST', {
+      id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '', thinking: 'auto',
+    }, '/api/accounts/me/ai-settings/test');
+    expect(overridden.status).toBe(200);
+    expect(JSON.parse(upstream.requests[1]!.body)).not.toHaveProperty('thinking');
+    expect(JSON.parse(upstream.requests[1]!.body)).toMatchObject({ max_tokens: 256 });
   });
 
   it('tests an unsaved draft with its new key and leaves settings untouched', async () => {

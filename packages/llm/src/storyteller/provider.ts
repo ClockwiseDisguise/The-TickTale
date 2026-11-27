@@ -38,7 +38,7 @@ export interface LlmStorytellerOptions {
   /** 可选的对局上下文；传函数时每次裁决重新求值，便于跟随阶段变化。 */
   readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion) =>
     StorytellerPromptContext | undefined | Promise<StorytellerPromptContext | undefined>);
-  /** 供应商扩展字段；省略时不发送，避免端点拒绝未知参数。 */
+  /** 供应商扩展字段；省略时依次回退到凭据条目的选择与端点默认，未知端点不发送。 */
   readonly thinking?: ChatThinkingMode;
   readonly signal?: AbortSignalLike;
   /** 测试或宿主可注入受出站策略约束的实现。 */
@@ -189,6 +189,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           baseUrl: credential.baseUrl.trim(),
           model: credential.model.trim(),
           apiKey: credential.apiKey.trim(),
+          ...(credential.thinking === undefined ? {} : { thinking: credential.thinking }),
         }))
         .filter((credential) => credential.baseUrl.length > 0
           && credential.model.length > 0 && credential.apiKey.length > 0);
@@ -224,7 +225,8 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           inputChars += current.messages.reduce((sum, message) => sum + message.content.length, 0);
           previousText = await requestChatCompletion({ ...credential, trace,
             ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt }, context?.day === undefined ? undefined : { day: context.day }),
-            messages: current.messages, maxTokens, temperature: options.temperature, thinking: options.thinking,
+            messages: current.messages, maxTokens, temperature: options.temperature,
+            thinking: options.thinking ?? credential.thinking,
             timeoutMs: Math.max(1, Math.min(timeoutMs, available)), signal: options.signal, fetch: options.fetch });
         } catch (error) {
           if (isCancelled(error)) throw cancelled();

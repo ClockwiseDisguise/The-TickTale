@@ -217,6 +217,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       try {
         credentials = (await waitUntil(deadline, loadCredentials)).map(row => ({
           baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim(),
+          ...(row.thinking === undefined ? {} : { thinking: row.thinking }),
         })).filter(row => row.baseUrl && row.apiKey && row.model);
       } catch (failure) {
         if (failure instanceof LlmPlayerError) throw failure;
@@ -268,7 +269,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         try {
           raw = await waitUntil(attemptDeadline, activeSignal => requestChatCompletion({
             trace, beforeDispatch: signal => ensureActive(attemptDeadline, signal),
-            ...credential, messages, maxTokens, temperature, thinking, fetch: guardedFetch, reserveAttempt: reserve,
+            ...credential, messages, maxTokens, temperature, thinking: thinking ?? credential.thinking,
+            fetch: guardedFetch, reserveAttempt: reserve,
             timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,
             onRequestFinished: observer.onRequestFinished,
           }));

@@ -10,6 +10,7 @@ export async function testModelConnection(options: LlmModelCredential & { readon
     ],
     maxTokens: 256,
     temperature: 0,
-    timeoutMs: 10_000,
+    // 思考模式在短请求上也可能耗时明显高于普通回复。
+    timeoutMs: options.thinking === 'enabled' ? 30_000 : 10_000,
   });
 }

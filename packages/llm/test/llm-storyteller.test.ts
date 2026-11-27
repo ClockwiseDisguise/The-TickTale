@@ -12,6 +12,7 @@ interface Call {
   readonly model: string;
   readonly messages: readonly { readonly role: string; readonly content: string }[];
   readonly thinking?: { readonly type: string };
+  readonly max_tokens?: number;
 }
 
 function completion(value: string): ChatHttpResponse {
@@ -94,6 +95,26 @@ describe('LLM storyteller provider', () => {
     await expect(provider.decide(alignment)).resolves.toBe('evil');
     expect(calls[0]!.messages[1]!.content).toContain('"phase": "night"');
     expect(calls[0]!.thinking).toEqual({ type: 'disabled' });
+  });
+
+  it('uses the credential thinking mode and lets the provider option override it', async () => {
+    const perCredential = [
+      { ...credentials[0]!, thinking: 'enabled' as const },
+      credentials[1]!,
+    ];
+
+    const fromCredential = recorder(completion('{"answer":"evil"}'));
+    await createLlmStoryteller({ loadCredentials: async () => perCredential, fetch: fromCredential.fetch })
+      .decide(alignment);
+    expect(fromCredential.calls[0]!.thinking).toEqual({ type: 'enabled' });
+    expect(fromCredential.calls[0]!.max_tokens).toBe(4_096);
+
+    const overridden = recorder(completion('{"answer":"evil"}'));
+    await createLlmStoryteller({
+      loadCredentials: async () => perCredential, fetch: overridden.fetch, thinking: 'disabled',
+    }).decide(alignment);
+    expect(overridden.calls[0]!.thinking).toEqual({ type: 'disabled' });
+    expect(overridden.calls[0]!.max_tokens).toBe(1_024);
   });
 
   it('awaits prompt context before loading credentials or requesting the model', async () => {

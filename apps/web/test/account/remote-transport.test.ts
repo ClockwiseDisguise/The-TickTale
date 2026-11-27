@@ -132,7 +132,7 @@ it('loads another player profile and toggles the visibility of your own', async 
 
 it('reads, updates and clears account AI settings through their dedicated endpoints', async () => {
   const preset = { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions' };
-  const settings = { entries: [{ id: 'entry_one', presetId: preset.id, baseUrl: preset.baseUrl, model: 'deepseek-chat', hasKey: true, available: true }], updatedAt: 1000 };
+  const settings = { entries: [{ id: 'entry_one', presetId: preset.id, baseUrl: preset.baseUrl, model: 'deepseek-chat', hasKey: true, available: true, thinking: 'auto' }], updatedAt: 1000 };
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/ai-presets') return Response.json({ presets: [preset] });
     if (path === '/api/accounts/me/ai-settings' && init?.method === 'PUT') {

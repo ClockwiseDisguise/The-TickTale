@@ -122,7 +122,8 @@ describe('AI settings service', () => {
     }]);
     expect(saved).toEqual({
       entries: [{
-        id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true, available: true,
+        id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a',
+        hasKey: true, available: true, thinking: 'auto',
       }],
       updatedAt: 2_000,
     });
@@ -133,6 +134,71 @@ describe('AI settings service', () => {
     expect(stored.payload).not.toContain('api.example.com');
     expect(await service.credentials(alice)).toEqual([{
       id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: key,
+    }]);
+  });
+
+  it('stores explicit thinking modes per entry and keeps auto out of the payload', async () => {
+    const { repository, rows } = createRepository();
+    const { service } = createService(repository);
+    await service.update(alice, [
+      { id: 'one', presetId: 'primary', model: 'a', apiKey: 'k', thinking: 'enabled' },
+      { id: 'two', presetId: 'backup', model: 'b', apiKey: 'k2', thinking: 'auto' },
+      { id: 'three', presetId: 'local', model: 'c', apiKey: 'k3', thinking: 'disabled' },
+    ]);
+
+    expect((await service.get(alice)).entries.map(entry => entry.thinking))
+      .toEqual(['enabled', 'auto', 'disabled']);
+    expect(await service.credentials(alice)).toEqual([
+      {
+        id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k', thinking: 'enabled',
+      },
+      { id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2' },
+      {
+        id: 'three', presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', model: 'c', apiKey: 'k3', thinking: 'disabled',
+      },
+    ]);
+
+    const payload = cipher.decrypt(alice, rows.get(alice)!.payload);
+    expect(payload).toContain('"thinking":"enabled"');
+    expect(payload).not.toContain('"thinking":"auto"');
+  });
+
+  it('inherits the previous thinking mode when omitted and resets it on explicit auto', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    await service.update(alice, [
+      { id: 'one', presetId: 'primary', model: 'a', apiKey: 'k', thinking: 'enabled' },
+    ]);
+
+    const kept = await service.update(alice, [
+      { id: 'one', presetId: 'primary', model: 'a', apiKey: '' },
+    ]);
+    expect(kept.entries[0]?.thinking).toBe('enabled');
+    expect((await service.credentials(alice))[0]).toMatchObject({ thinking: 'enabled' });
+
+    const reset = await service.update(alice, [
+      { id: 'one', presetId: 'primary', model: 'a', apiKey: '', thinking: 'auto' },
+    ]);
+    expect(reset.entries[0]?.thinking).toBe('auto');
+    expect((await service.credentials(alice))[0]).not.toHaveProperty('thinking');
+  });
+
+  it('reads payloads without thinking as auto and omits it from credentials', async () => {
+    const { repository } = createRepository();
+    await repository.upsert({
+      accountId: alice,
+      payload: cipher.encrypt(alice, JSON.stringify([{
+        id: 'one', presetId: 'primary', presetRevision: 1, model: 'a', apiKey: 'k',
+      }])),
+      updatedAt: 1,
+    });
+    const { service } = createService(repository);
+    expect((await service.get(alice)).entries).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a',
+      hasKey: true, available: true, thinking: 'auto',
+    }]);
+    expect(await service.credentials(alice)).toEqual([{
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k',
     }]);
   });
 
@@ -151,7 +217,8 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'b',
     }]);
     expect(invalidated.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: false, available: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b',
+      hasKey: false, available: true, thinking: 'auto',
     }]);
     expect(await service.credentials(alice)).toEqual([{
       id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: '',
@@ -182,7 +249,8 @@ describe('AI settings service', () => {
     // 沿用旧条目但显式填写新 key 后恢复。
     const refreshed = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'a', apiKey: 'new-key' }]);
     expect(refreshed.entries).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', hasKey: true, available: true,
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a',
+      hasKey: true, available: true, thinking: 'auto',
     }]);
     expect((await service.credentials(alice))[0]?.apiKey).toBe('new-key');
   });
@@ -217,8 +285,11 @@ describe('AI settings service', () => {
 
     // 禁用只影响引用该预设的条目：配置整体照常可读，其他条目仍可用。
     expect((await service.get(alice)).entries).toEqual([
-      { id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false },
-      { id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true, available: true },
+      { id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false, thinking: 'auto' },
+      {
+        id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b',
+        hasKey: true, available: true, thinking: 'auto',
+      },
     ]);
     expect(await service.credentials(alice)).toEqual([{
       id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2',
@@ -239,7 +310,8 @@ describe('AI settings service', () => {
     });
     const kept = await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm2', apiKey: '' }]);
     expect(kept.entries).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'm2', hasKey: true, available: true,
+      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'm2',
+      hasKey: true, available: true, thinking: 'auto',
     }]);
   });
 
@@ -254,7 +326,7 @@ describe('AI settings service', () => {
 
     // 条目保留并标记不可用，整份配置不再因此报错；provider 也不会拿到该条目。
     expect((await service.get(alice)).entries).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false,
+      id: 'one', presetId: 'primary', baseUrl: null, model: 'm', hasKey: true, available: false, thinking: 'auto',
     }]);
     expect(await service.credentials(alice)).toEqual([]);
     // 即使重新填写 key，也不允许继续引用已删除的预设。
@@ -267,7 +339,8 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'm', apiKey: 'new-key',
     }]);
     expect(recovered.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'm', hasKey: true, available: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'm',
+      hasKey: true, available: true, thinking: 'auto',
     }]);
   });
 
@@ -290,7 +363,7 @@ describe('AI settings service', () => {
       updatedAt: 1,
     });
     expect((await service.get(alice)).entries).toEqual([{
-      id: 'one', presetId: 'unsafe', baseUrl: null, model: 'm', hasKey: true, available: false,
+      id: 'one', presetId: 'unsafe', baseUrl: null, model: 'm', hasKey: true, available: false, thinking: 'auto',
     }]);
 
     await repository.upsert({
@@ -301,7 +374,7 @@ describe('AI settings service', () => {
       updatedAt: 1,
     });
     expect((await service.get(alice)).entries).toEqual([{
-      id: 'one', presetId: 'gone', baseUrl: null, model: 'm', hasKey: true, available: false,
+      id: 'one', presetId: 'gone', baseUrl: null, model: 'm', hasKey: true, available: false, thinking: 'auto',
     }]);
     expect(await service.credentials(alice)).toEqual([]);
   });
@@ -356,6 +429,8 @@ describe('AI settings service', () => {
       entries({ presetId: 'bad id' }),
       entries({ presetRevision: 0 }),
       entries({ presetRevision: 1.5 }),
+      entries({ thinking: 'auto' }),
+      entries({ thinking: 'sometimes' }),
     ]) {
       const { repository } = createRepository();
       await repository.upsert({
@@ -409,7 +484,8 @@ describe('AI settings service', () => {
       id: 'one', presetId: 'backup', model: 'b', apiKey: 'new-key',
     }]);
     expect(recovered.entries).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', hasKey: true, available: true,
+      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b',
+      hasKey: true, available: true, thinking: 'auto',
     }]);
     expect(await rotated.credentials(alice)).toEqual([{
       id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'new-key',

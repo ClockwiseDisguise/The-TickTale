@@ -67,7 +67,9 @@ pnpm dev
 
 ### AI 模型配置
 
-每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。
+每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`、`thinking`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。
+
+`thinking` 是该条目的思考模式三态，作用于该账号凭据触发的说书人与 AI 玩家请求：`auto`（跟随默认，旧配置等价于此）沿用客户端默认——未知端点不发送该字段，官方 DeepSeek 型号默认发送 `disabled`，避免思考内容耗尽短裁决输出预算；`enabled` 发送 `thinking: { type: 'enabled' }` 并把 `max_tokens` 抬到至少 4096；`disabled` 发送 `thinking: { type: 'disabled' }`。只有显式 `enabled` / `disabled` 才持久化，`auto` 不写入载荷，因此不需要数据库迁移。`thinking` 是供应商扩展字段，对不支持它的第三方端点，`enabled` / `disabled` 可能返回 400；保存前可用「测试连接」按真实模式验证。测试连接在 `enabled` 时超时放宽到 30 秒；对局内请求不随该设置放宽（说书人单请求默认 15 秒、总预算 30 秒，AI 玩家按送达截止时间），慢速推理模型可能触发超时并回退到下一条。
 
 接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
 
@@ -88,7 +90,7 @@ API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasK
 
 预设地址可指向本机或内网模型（如本地 Ollama），但必须是不含凭据、查询串或片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名（如单标签主机名或 `.local`/`.internal`/`.lan`/`.home.arpa`/`.corp`），公网主机必须使用 `https`。云元数据与链路本地地址始终拒绝。预设名称为 1–60 个可见字符，活跃预设最多 50 条，超限返回 `409 ai-preset-limit-reached`。禁用预设不再出现在账号可选列表中，引用它的既有条目保留但标记为 `available=false`（`baseUrl=null`）且不参与 provider 调用；已保存的 key 保留，地址未变更时重新启用后即可恢复。删除是物理删除，预设记录与地址从数据库移除，引用它的条目因预设缺失而标记为不可用，且不可恢复。同账号其他条目与整份配置的读取不受影响。禁用期间把预设用于新条目返回 `400 invalid-ai-settings`。禁用预设仍可由管理员修改名称或地址，修改不会解除禁用标记。每个预设带一个从 1 开始的地址修订号 `revision`：地址实际变化时递增，账号条目保存时记录当时的值；修订号不一致时，既有条目保留但读取到的 `hasKey=false`，旧 key 不再返回，避免把它发给新的模型提供商。需要在不改地址的情况下强制账号重新填写凭据时，管理员可调用 `POST /api/admin/ai-presets/:id/cleanup`，预设保持可选用、地址不变，仅递增修订号。需要暂时下线单个预设时，管理员可调用 `POST /api/admin/ai-presets/:id/disable`：预设记录 `disabledAt`，引用它的条目标记为不可用，配置本身仍可读取；再调用 `POST /api/admin/ai-presets/:id/enable` 清除标记后，修订号未变即可恢复。需要永久删除时使用 `DELETE /api/admin/ai-presets/:id`：记录被物理删除，引用它的条目不可用且不可恢复，重复删除返回 404。
 
-账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。预设被禁用、删除或地址失效时，只有该条 `available=false` 且 `baseUrl=null`（`hasKey` 仍表示已保存 key），其余条目与整份配置仍正常返回；`ai-settings-unreadable` 只用于密文无法解密或载荷损坏。管理员清理凭据（`cleanup`）采用相同机制。
+账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。`thinking` 省略时沿用同 id 的旧值（与 `apiKey` 一致），传 `auto` 恢复跟随默认，显式 `enabled` / `disabled` 覆盖保存；响应中该字段总是有值。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。预设被禁用、删除或地址失效时，只有该条 `available=false` 且 `baseUrl=null`（`hasKey` 仍表示已保存 key），其余条目与整份配置仍正常返回；`ai-settings-unreadable` 只用于密文无法解密或载荷损坏。管理员清理凭据（`cleanup`）采用相同机制。
 
 ## 账号与房间
 

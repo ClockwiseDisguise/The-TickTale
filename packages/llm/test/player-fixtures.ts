@@ -55,6 +55,7 @@ export interface ModelBody {
   readonly model: string;
   readonly messages: readonly PromptMessage[];
   readonly max_tokens: number;
+  readonly thinking?: { readonly type: string };
 }
 
 export function model(...outputs: readonly unknown[]) {

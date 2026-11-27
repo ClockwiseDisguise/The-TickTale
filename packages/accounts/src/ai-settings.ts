@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
-  type AccountId,
+  type AccountId, type AiThinkingMode,
 } from '@ticktale/core';
 import type { AiPreset } from './ai-presets.js';
 import { normalizeBaseUrl } from './ai/base-url.js';
@@ -9,6 +9,9 @@ import { AccountError } from './errors.js';
 import type { AiPresetRepository, AiSettingsRecord, AiSettingsRepository, CredentialCipher } from './ports.js';
 
 export { MAX_AI_MODEL_ENTRIES };
+
+/** auto 不落盘也不同步给 provider；只有显式开关才带值。 */
+type ExplicitThinkingMode = Exclude<AiThinkingMode, 'auto'>;
 
 /** 完整条目只留在服务端；对外的投影不包含 apiKey。 */
 export interface AiModelEntry {
@@ -18,12 +21,15 @@ export interface AiModelEntry {
   readonly baseUrl: string;
   readonly model: string;
   readonly apiKey: string;
+  readonly thinking?: ExplicitThinkingMode;
 }
 
 export interface AiModelEntryInput {
   readonly id?: string;
   readonly presetId: string;
   readonly model: string;
+  /** 省略时沿用同 id 旧条目的值；auto 表示跟随默认；enabled / disabled 显式覆盖。 */
+  readonly thinking?: AiThinkingMode;
   /**
    * 省略或空白表示沿用同 id 的旧 key，但仅限 presetId 未变时；
    * 更换预设后旧 key 自动失效，新条目必须提供 key。
@@ -41,6 +47,7 @@ export interface AiModelEntrySummary {
   readonly hasKey: boolean;
   /** 仅标记本条目引用的预设是否可用，不影响整份配置读取。 */
   readonly available: boolean;
+  readonly thinking: AiThinkingMode;
 }
 
 export interface AiSettingsView {
@@ -75,6 +82,7 @@ interface StoredEntry {
   readonly presetRevision: number;
   readonly model: string;
   readonly apiKey: string;
+  readonly thinking?: ExplicitThinkingMode;
 }
 
 interface ResolvedEntry extends StoredEntry {
@@ -171,12 +179,15 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
         } else if (previous?.presetId === presetId) {
           resolvedKey = previous.apiKey;
         }
+        // 省略沿用同 id 条目的旧值（与 apiKey 一致）；显式 auto 才恢复跟随默认。
+        const thinking = input.thinking === undefined ? previous?.thinking : normalizeThinking(input.thinking);
         entries.push({
           id,
           presetId,
           presetRevision: preset.revision,
           model: normalizeModel(input.model),
           apiKey: resolvedKey,
+          ...(thinking === undefined ? {} : { thinking }),
         });
       }
 
@@ -207,6 +218,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
             baseUrl: entry.baseUrl,
             model: entry.model,
             apiKey: entry.apiKey,
+            ...(entry.thinking === undefined ? {} : { thinking: entry.thinking }),
           }]
           : []);
     },
@@ -251,6 +263,7 @@ function summarize(entries: readonly ResolvedEntry[]): readonly AiModelEntrySumm
     model: entry.model,
     hasKey: entry.apiKey.length > 0,
     available: entry.available,
+    thinking: entry.thinking ?? 'auto',
   }));
 }
 
@@ -276,6 +289,10 @@ function parsePayload(payload: string): readonly StoredEntry[] {
       throw new Error('stored AI settings are invalid');
     }
     if (seen.has(candidate.id)) throw new Error('stored AI settings contain duplicate ids');
+    if (candidate.thinking !== undefined
+      && candidate.thinking !== 'enabled' && candidate.thinking !== 'disabled') {
+      throw new Error('stored AI settings are invalid');
+    }
     seen.add(candidate.id);
     return {
       id: candidate.id,
@@ -283,6 +300,7 @@ function parsePayload(payload: string): readonly StoredEntry[] {
       presetRevision: candidate.presetRevision,
       model: normalizeModel(candidate.model),
       apiKey: normalizeStoredApiKey(candidate.apiKey),
+      ...(candidate.thinking === undefined ? {} : { thinking: candidate.thinking }),
     };
   });
 }
@@ -315,6 +333,11 @@ function normalizeApiKey(value: string): string {
     throw invalidSettings();
   }
   return value;
+}
+
+/** auto 不写入载荷；只有显式开关才持久化。 */
+function normalizeThinking(value: AiThinkingMode): ExplicitThinkingMode | undefined {
+  return value === 'auto' ? undefined : value;
 }
 
 /** 存量 key 允许为空：端点更换后凭据已失效，保留条目以便用户重新填写。 */

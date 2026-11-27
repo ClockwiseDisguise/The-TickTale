@@ -10,7 +10,7 @@ const presets = [
 ];
 const savedEntry: AiModelEntrySummaryDto = {
   id: 'entry_existing', presetId: 'preset_one', baseUrl: presets[0]!.baseUrl,
-  model: 'deepseek-chat', hasKey: true, available: true,
+  model: 'deepseek-chat', hasKey: true, available: true, thinking: 'auto',
 };
 
 beforeEach(() => {
@@ -38,7 +38,7 @@ function apiFetcher({ initial = [savedEntry], update, test }: {
         entries: input.entries.map((entry, index) => ({
           id: entry.id ?? `entry_${index}`, presetId: entry.presetId,
           baseUrl: presets.find(preset => preset.id === entry.presetId)?.baseUrl ?? null,
-          model: entry.model, hasKey: true, available: true,
+          model: entry.model, hasKey: true, available: true, thinking: entry.thinking ?? 'auto',
         })),
         updatedAt: 2000,
       });
@@ -80,11 +80,28 @@ it('adds and reorders models, submits only preset ids, and clears plaintext keys
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest & { entries: Record<string, unknown>[] };
   expect(body.entries).toHaveLength(2);
-  expect(body.entries[0]).toEqual({ presetId: 'preset_two', model: 'qwen-local', apiKey: 'new-secret' });
-  expect(body.entries[1]).toEqual({ id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '' });
+  expect(body.entries[0]).toEqual({ presetId: 'preset_two', model: 'qwen-local', apiKey: 'new-secret', thinking: 'auto' });
+  expect(body.entries[1]).toEqual({ id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '', thinking: 'auto' });
   expect(body.entries.every(entry => !('baseUrl' in entry))).toBe(true);
   expect(screen.getAllByLabelText(/^API Key/).every(input => (input as HTMLInputElement).value === '')).toBe(true);
   expect(screen.getAllByLabelText(/^模型名/).map(input => (input as HTMLInputElement).value)).toEqual(['qwen-local', 'deepseek-chat']);
+});
+
+it('submits the selected thinking mode for both saving and connection testing', async () => {
+  const request = apiFetcher();
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^思考模式/), { target: { value: 'enabled' } });
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+
+  const testCall = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(testCall?.[1]?.body)).thinking).toBe('enabled');
+
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
+  const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest;
+  expect(body.entries[0]?.thinking).toBe('enabled');
 });
 
 it('requires a new key after changing presets but allows a blank key for the original preset', async () => {
@@ -128,7 +145,7 @@ it('tests a saved entry with the stored key and reports round-trip latency', asy
 
   const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({
-    id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '',
+    id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '', thinking: 'auto',
   });
 
   fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'deepseek-v3' } });
@@ -150,7 +167,7 @@ it('tests an unsaved draft with a newly entered key before saving', async () => 
 
   const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({
-    presetId: 'preset_one', model: 'qwen-local', apiKey: 'draft-secret',
+    presetId: 'preset_one', model: 'qwen-local', apiKey: 'draft-secret', thinking: 'auto',
   });
 });
 
