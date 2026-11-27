@@ -75,14 +75,14 @@ it('returns to voting when a compact nomination picker loses its source form', (
   expect(store.commands.filter(command => command.type !== 'tick').map(command => command.type)).toEqual(['vote']);
 });
 
-it('keeps the storyteller on the decisions tab when dawn opens public chat', () => {
+it('returns the desktop storyteller to settings when dawn opens public chat', () => {
   const initial = hostSnapshot({ phase: 'night' });
   const store = snapshotStore(initial);
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   act(() => store.replace({ ...initial, phase: 'day', dayStage: 'chat' }));
-  expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: '进入提名' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: '对局设置' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('button', { name: '结束公聊，进入提名' })).toBeTruthy();
 });
 
 it('keeps the sole required player synchronized between the picker and the auto-filled draft', () => {

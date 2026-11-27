@@ -54,9 +54,21 @@
   .friend-row__actions .button { min-height: 44px; }
 }
 @media (max-width: 600px) {
-  .friends-heading { margin: 10px 0 14px; }
+  .friends-heading { margin: 10px 0 14px; gap: 12px; }
+  .friends-content h2 { font-size: 1.125rem; }
+  .friends-toolbar { gap: 12px; margin-bottom: 12px; }
   .friends-search { flex-wrap: nowrap; gap: 8px; margin-block: 16px; }
   .friends-search .field { flex: 1; min-width: 0; }
-  .friends-search > button { width: auto; }
-  .friend-row { padding-block: 12px; }
+  .friends-search > button { align-self: flex-end; width: auto; min-height: 36px; gap: 6px; padding: 6px 10px; font-size: .8125rem; }
+  .friend-row { padding-block: 12px; gap: 8px; }
+  .friend-person { gap: 10px; }
+  .friend-person__text > span, .friend-row__detail > span, .friend-row__detail > p + span { font-size: .75rem; }
+  .friend-row__actions { gap: 8px; }
+  .friend-row__actions .button { min-height: 36px; padding-inline: 10px; font-size: .8125rem; }
+  .friend-row:has(.friend-row__detail > span:only-child) .friend-row__detail { flex-basis: 0; }
+  .friend-row:has(.friend-row__detail > span:only-child) .friend-row__actions { width: auto; }
+  .friend-row:not(:has(.friend-row__detail)) .friend-person { flex-basis: 0; }
+  .friend-row:not(:has(.friend-row__detail)) .friend-row__actions { width: auto; max-width: 100%; }
+  .friends-content .friends-section-title { margin-top: 20px; padding-top: 16px; }
+  .friends-footnote { margin-top: 16px; font-size: .8125rem; }
 }

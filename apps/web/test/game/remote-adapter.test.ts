@@ -157,8 +157,7 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '4号，空座位' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: 4 } });
   expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '玩家2更多操作' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: /移除 AI.*玩家2/ }));
+  fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
   await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.kick', payload: { roomId: room.id, targetId: 'p2' } });
   next.room.storyteller = { kind: 'ai' }; next.configuration = undefined;

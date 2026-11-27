@@ -52,6 +52,13 @@
 
 html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-app {
+  /* Compact surfaces reuse the original shared theme tokens. */
+  --line-subtle: var(--line);
+  --line-gold: var(--gold-bright);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-lg: var(--radius);
+  --shadow-popover: 0 18px 45px #06172270;
   --mobile-room-nav-height: calc(56px + env(safe-area-inset-bottom));
   --mobile-room-dock-height: 52px;
   position: relative;
@@ -76,6 +83,8 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 }
 .game-columns { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .game-box { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.game-app :is(.game-workspace, .game-columns, .game-box, .game-box__heading, .game-tabs),
+.game-app .game-tabs > :is(button, .tab-indicator) { border-top-left-radius: 0; border-top-right-radius: 0; }
 .game-columns > .game-box--mobile-active { display: flex; flex: 1; min-height: 0; }
 .game-columns > .game-box--mobile-hidden { display: none; }
 .game-columns > .game-box > .game-box__content {
@@ -99,7 +108,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   min-height: 36px;
   padding: 3px 8px;
   border-radius: 0;
-  font-size: .8125rem;
+  font-size: .75rem;
   white-space: nowrap;
 }
 .game-tabs--table > button:after { display: none; }
@@ -114,7 +123,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   flex: none;
   align-items: center;
   gap: 6px;
-  height: calc(48px + env(safe-area-inset-top));
+  height: calc(46px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line-subtle);
   background: rgba(10, 26, 43, .92);
@@ -297,7 +306,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 }
 .mobile-selection-dock__picks { display: grid; flex: 1; min-width: 0; gap: 2px; font-size: .75rem; line-height: 1.2; }
 .mobile-selection-dock__picks small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.mobile-selection-dock .button { flex: none; min-height: 44px; padding: 5px 10px; font-size: .875rem; }
+.mobile-selection-dock .button { flex: none; min-height: 40px; padding: 5px 10px; font-size: .8125rem; }
 .game-app .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + 6px); }
 .game-app:has(.mobile-selection-dock) .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + var(--mobile-room-dock-height) + 6px); }
 html:has(.game-app) .toast-viewport { top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); }
@@ -314,9 +323,35 @@ html:has(.mobile-selection-dock) .toast-viewport { bottom: calc(114px + env(safe
 .settings-panel > .game-section:first-of-type { padding-top: 0; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
 .game-app .field { gap: 5px; }
-.game-app .field :is(input, textarea, select) { min-height: 42px; padding: 8px 10px; }
-.game-app .field textarea { min-height: 80px; }
+.game-app .game-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.game-app :is(.field, .game-field) :is(textarea, select),
+.game-app :is(.field, .game-field) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.game-app :is(.field, .game-field) textarea { min-height: 80px; }
 .game-app .button--wide { width: 100%; justify-content: center; }
+.game-app .voting-action-controls .button { min-height: 40px; height: 40px; font-size: .8125rem; }
+
+.game-app .room-members-panel { font-size: .8125rem; line-height: 1.6; }
+.room-members-panel > .game-stack { gap: 12px; }
+.room-members-panel .game-section { padding-top: 12px; }
+.room-members-panel .game-section:first-child { padding-top: 0; }
+.game-app .room-members-panel h3 { margin: 0 0 6px; font-size: .875rem; }
+.room-members-panel .game-section p { margin: 0 0 8px; font-size: .75rem; line-height: 1.6; }
+.room-members-panel .button-row, .member-roster__actions { gap: 6px; }
+.game-app .room-members-panel .button { min-height: 34px; padding: 5px 8px; font-size: .75rem; line-height: 1.4; }
+.member-roster > li { gap: 6px; padding-block: 8px; }
+.member-roster__identity { gap: 2px; }
+.member-roster__name { font-size: .8125rem; line-height: 1.5; }
+.member-roster__name em { font-size: .75rem; }
+.member-roster__badges { gap: 4px 8px; }
+.member-roster__badges .muted, .member-roster__profile { font-size: .75rem; }
+.game-app .member-roster__profile { display: inline-flex; align-items: center; min-height: 32px; font-size: .75rem; }
+.member-roster__actions { flex-basis: 100%; justify-content: flex-start; margin-left: 0; }
+.member-roster__actions .button { min-height: 34px; padding-inline: 8px; font-size: .75rem; }
 
 .room-entry-copy > .eyebrow { display: none; }
 .script-info { padding: 22px 24px; }
@@ -380,31 +415,101 @@ html:has(.mobile-selection-dock) .toast-viewport { bottom: calc(114px + env(safe
   .game-app .field :is(input, textarea, select), .game-app .chat-compose textarea { font-size: 1rem; }
   .game-stack { gap: 12px; }
   .game-section { padding-top: 12px; }
+  .settings-panel { gap: 8px; }
+  .settings-panel > .game-section { padding-top: 8px; }
   .settings-panel > .game-section + .game-section { margin-top: 0; }
   .game-section > .section-heading { margin-bottom: 8px; }
+  .game-app .field__label, .game-field > span { font-size: .875rem; }
+  .game-app .time-fields { gap: 8px 10px; }
   .game-empty { min-height: 180px; padding: 24px 16px; }
   .script-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .script-choice { padding: 8px 4px; gap: 3px; }
   .script-choice img { width: 38px; height: 38px; }
+  .script-choice strong { font-size: .875rem; }
+  .script-choice small { font-size: .75rem; }
   .script-info__heading { gap: 10px; margin-bottom: 10px; }
   .script-info__heading > img, .script-info__icon { width: 44px; height: 44px; flex-shrink: 0; }
   .script-info__heading h2 { font-size: 1.125rem; }
   .script-info__heading p { font-size: .75rem; margin-top: 2px; }
-  .role-group { margin: 0 0 12px; }
+  .role-group { margin: 0 0 16px; }
   .role-group:last-child { margin-bottom: 0; }
+  .role-group__title { min-height: 36px; font-size: .8125rem; }
   .role-group__roles { grid-template-columns: 1fr; gap: 8px; }
-  .role-group__roles .script-role { grid-template-columns: 40px minmax(0, 1fr); gap: 6px 12px; padding: 12px; }
+  .role-group__roles .script-role { grid-template-columns: 40px minmax(0, 1fr); gap: 6px 12px; padding: 10px; }
   .role-group__roles .script-role > .role-icon { width: 40px !important; height: 40px !important; }
   .role-group__roles .script-role__identity { padding-right: 0; gap: 1px; }
-  .script-role__identity strong { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .script-role__identity strong { font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
   .script-role__identity small { display: block; font-size: .75rem; }
   .role-group__roles .script-role__text { font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
   .role-group__roles .script-role > svg { top: 4px; right: 4px; width: 14px; height: 14px; }
   .role-group__roles .script-role--selected .script-role__identity { padding-right: 10px; }
   .game-panel-body h2 { font-size: 1.125rem; }
+
+  /* Keep the role and its action readable without oversized nested frames. */
+  .my-role-heading { gap: 12px; margin-bottom: 12px; }
+  .my-role-heading .role-icon { width: 64px !important; height: 64px !important; }
+  .game-app .my-role-heading h2 { margin-bottom: 4px; font-size: 1.125rem; }
+  .faction-label { padding: 3px 6px; font-size: .75rem; }
+  .game-waiting { padding: 12px 8px; }
+  .game-waiting p { font-size: .875rem; letter-spacing: normal; }
+  .action-card { padding: 12px; }
+  .action-card.game-stack { gap: 10px; }
+  .game-app .action-card .game-stack { gap: 10px; padding-top: 8px; }
+  .game-app .action-card > h3, .game-app .action-card .section-heading h3 { margin-top: 0; font-size: 1rem; }
+  .action-card .section-heading { gap: 8px; }
+  .game-app .information-card { margin-block: 12px; padding: 16px 12px; }
+  .game-app .action-card.game-stack > .information-card,
+  .game-app .game-panel-body.game-stack > .information-card,
+  .game-app .action-card .game-stack > .information-card,
+  .game-app .information-slot .selection-choice { margin-block: 0; }
+  .game-app .information-card__items { gap: 12px; }
+  .game-app .information-card__description { font-size: .875rem; line-height: 1.65; }
+  .information-card__items + .information-card__description { margin-top: 12px; }
+  .game-app .information-card:not(.selection-choice):not(.round-options--compact) .information-token { --information-token-size: min(64px, calc((100cqi - 24px) / 3)); }
+  .game-app .information-card .information-token--value { font-size: 1.5rem; }
+  .information-tokens { margin-block: 12px; }
+  .game-app .pair-information-action .selection-choice { margin-block: 0; padding: 12px 6px; }
+  .game-app .round-options--compact { margin: 8px auto 0; padding: 8px; }
+  .game-app .round-options--compact .round-option.information-token { font-size: 1.125rem; }
+  .night-information__receipt + .night-information__receipt { padding-top: 16px; margin-top: 16px; }
+  .night-queue > .section-heading { margin-bottom: 8px; }
+  .night-queue > ol { margin: 10px 0 0; }
+  .queue-item { gap: 8px; padding: 8px 6px; }
+  .queue-item > span:nth-last-child(2) { gap: 3px; min-width: 0; }
+  .queue-item strong { line-height: 1.5; overflow-wrap: anywhere; }
+  .queue-item small { line-height: 1.4; }
+  .dawn-review, .special-decision { padding: 12px; }
+  .dawn-review > h3 { margin-top: 8px; }
+  .evil-knowledge { margin-block: 16px; padding: 12px; }
+
+  /* Voting rows grow with their content instead of reserving empty action space. */
+  .game-app .voting-heading h2 { font-size: 1.125rem; }
+  .voting-heading .game-clock > strong { font-size: 1.125rem; }
+  .voting-session { grid-template-rows: repeat(3, minmax(48px, auto)) 4px auto auto; }
+  .voting-metrics output { font-size: 1.25rem; }
+  .voting-metrics strong { font-size: 1.125rem; }
+  .voting-notice { gap: 6px; padding: 12px; }
+  .voting-notice strong { font-size: .875rem; }
+  .voting-candidate { height: auto; min-height: 56px; }
+  .game-app .voting-action-controls .information-card.selection-choice { padding: 12px; }
+  .voting-history-scroll { height: auto; overflow: visible; scrollbar-gutter: auto; }
+  .game-app .voting-history-empty { min-height: 64px; }
+
+  .log-filters { gap: 6px 8px; margin: 0 0 12px; }
+  .log-filters button { min-height: 32px; padding: 4px 8px; font-size: .75rem; line-height: 1.4; }
+  .journal-row { gap: 8px; }
+  .game-app .journal-phase { margin: 16px 0 8px; }
+  .game-disclosure__heading.journal-phase { margin: 0; }
+
+  .settlement-review .settlement-heading h2 { font-size: 1.25rem; }
+  .game-app .settlement-toolbar select { font-size: 1rem; }
+  .settlement-history__heading h3, .settlement-player h3 { font-size: 1rem; }
+  .game-app .identity-notice { gap: 12px; padding-block: 12px; }
+  .game-app .identity-notice > .role-icon { width: 64px !important; height: 64px !important; }
+  .game-app .identity-notice > strong { font-size: 1.125rem; }
 }
 @media (max-width: 359px) {
-  .mobile-room-header { padding-inline: 6px; gap: 3px; }
+  .mobile-room-header { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); gap: 3px; }
   .mobile-room-header__identity { gap: 2px; }
   .mobile-room-header__phase { padding-inline: 4px; gap: 4px; }
   .mobile-room-header__info h1 { font-size: .875rem; }

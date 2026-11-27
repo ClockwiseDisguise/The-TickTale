@@ -11,8 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('keeps the room number visible and gives a 1400 ms confirmation only after copying succeeds', async () => {
-  vi.useFakeTimers();
+it('copies the visible room number without adding a confirmation or floating notice', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const writeText = vi.fn(async (_value: string) => {});
@@ -24,10 +23,6 @@ it('keeps the room number visible and gives a 1400 ms confirmation only after co
   await act(async () => { fireEvent.click(button); });
   expect(writeText).toHaveBeenCalledWith(room.id);
   expect(button.textContent).toContain(`#${room.id}`);
-  expect(button.textContent).toContain('已复制');
-  expect(screen.queryByText('房间号已复制')).toBeNull();
-  act(() => vi.advanceTimersByTime(1399));
-  expect(button.textContent).toContain('已复制');
-  act(() => vi.advanceTimersByTime(1));
   expect(button.textContent).not.toContain('已复制');
+  expect(screen.queryByText('房间号已复制')).toBeNull();
 });

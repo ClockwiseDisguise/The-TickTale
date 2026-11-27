@@ -63,8 +63,9 @@ it('retains earlier choices under their original source when the known role chan
 it('retains a legacy choice without inventing a night number when its round is missing', () => {
  const history = { ...targetAction('Monk'), stage: 'complete' as const, status: 'done' as const, targets: ['s2'] };
  render(<MyRolePanel room={{ ...room, viewer: 'player' }} snapshot={playerSnapshot({ actionHistory: [history] })} send={() => true} begin={() => {}} now={0} />);
- const unknown = screen.getByRole('heading', { name: '时间未记录' }).closest('details')!;
- expect(within(unknown).getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家2');
+ const historySection = screen.getByRole('heading', { name: '已提交选择' }).parentElement!;
+ expect(within(historySection).getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家2');
+ expect(historySection.textContent).not.toContain('undefined');
 });
 it('acknowledges received first-night information instead of promising another turn',()=>{
  render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myRole:{roleId:'Chef',faction:'good'},nightInformation:[{id:'chef-zero',channel:'ability',messageType:'evilNeighborPairs',round:1,sourceRoleId:'Chef',value:0,playerIds:[],text:'0'}]})} send={()=>true} begin={()=>{}} now={0}/>);

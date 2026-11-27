@@ -46,13 +46,20 @@
 .player-records .record-identity time { flex-basis: 100%; }
 .player-records .profile-tabs { margin-bottom: 14px; }
 @media (max-width: 600px) {
-  .records-history, .records-stats { padding: 14px; }
-  .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; padding-bottom: 16px; }
-  .records-totals dd { font-size: 1.5rem; }
+  .records-history, .records-stats { padding: 12px; }
+  .records-toolbar { gap: 8px 12px; }
+  .records-switch { width: 100%; gap: 8px; }
+  .records-switch button { flex: 1; justify-content: center; min-height: 36px; padding: 6px 8px; font-size: .8125rem; line-height: 1.4; }
+  .records-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; padding-bottom: 16px; }
+  .records-totals dd { font-size: 1.375rem; }
   .record-list > li { gap: 12px; padding-block: 12px; }
   .record-open { gap: 12px; }
   .record-identity { gap: 4px 8px; }
   .record-identity time { flex-basis: 100%; }
+  .records-role-table { font-size: .8125rem; }
+  .records-role-table th, .records-role-table td { padding: 10px 6px; }
+  .records-role-table th:first-child { overflow-wrap: anywhere; }
+  .records-toolbar .text-button, .archive-list-tools .text-button, .archive-filter-actions .text-button { min-height: 36px; font-size: .8125rem; }
   .player-records .records-history, .player-records .records-stats { padding: 10px; }
 }
 .archive-workspace { min-width: 0; overflow-wrap: anywhere; }
@@ -86,10 +93,16 @@
   color: var(--text); background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius); font-size: .875rem; line-height: 1.6; }
 .archive-workspace :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 @media (max-width: 600px) {
-  .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
   .trace-date { grid-column: 1 / -1; }
-  .archive-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .archive-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .archive-facts dd { font-size: .8125rem; }
   .archive-workspace .record-detail-table { min-width: 420px; }
+  .record-detail-table { font-size: .8125rem; }
+  .record-detail-table th, .record-detail-table td { padding: 10px 6px; }
   .archive-workspace .records-toolbar { align-items: flex-start; }
   .archive-pager { justify-content: space-between; gap: 4px; }
+  .archive-workspace > h3, .trace-body h3 { margin-top: 20px; }
+  .trace-body { margin-block: 16px; }
+  .trace-body pre { padding: 12px; font-size: .8125rem; }
 }

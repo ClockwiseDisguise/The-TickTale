@@ -106,6 +106,15 @@
 @media (max-width: 767px) {
   .lobby-page { width: calc(100% - 36px); }
 }
+@media (min-width: 601px) and (max-width: 900px) {
+  .lobby-hero { min-height: 180px; }
+  .lobby-hero__copy { padding: 20px; }
+  .lobby-hero h1 { margin-block: 8px 12px; font-size: 1.5rem; }
+  .lobby-cards { gap: 12px; }
+  .entry-card { min-height: 150px; padding-top: 18px; }
+  .entry-card p { padding-bottom: 12px; font-size: .875rem; }
+  .entry-card__footer { padding-block: 10px; }
+}
 @media (max-width: 600px) {
   .lobby-page { width: calc(100% - 24px); padding-top: 10px; }
   .lobby-hero { min-height: 136px; border-radius: 10px; }
@@ -133,14 +142,15 @@
   .identity-page { padding: 12px 0 24px; }
   .center-heading { padding: 10px 0 16px; }
   .center-heading h1 { font-size: 1.3125rem; margin: 8px 0; }
+  .center-heading p { font-size: .8125rem; line-height: 1.65; }
   .identity-cards { gap: 12px; }
-  .identity-card { border-radius: 28px 28px 10px 10px; padding: 16px 18px 0; }
-  .identity-card__art { height: 56px; }
-  .identity-card__art > svg { width: 42px; height: 42px; }
-  .identity-orbit { width: 62px; height: 62px; }
-  .identity-card h2 { font-size: 1.25rem; }
+  .identity-card { border-radius: 28px 28px 10px 10px; padding: 12px 14px 0; }
+  .identity-card__art { height: 44px; }
+  .identity-card__art > svg { width: 36px; height: 36px; }
+  .identity-orbit { width: 50px; height: 50px; }
+  .identity-card h2 { font-size: 1.125rem; }
   .identity-card > p { margin-top: 6px; font-size: .8125rem; }
-  .identity-card ul { margin: 10px 0 14px; gap: 4px; }
-  .identity-card__action { padding: 12px 0; }
+  .identity-card ul { margin: 8px 0 12px; gap: 4px; font-size: .8125rem; line-height: 1.6; }
+  .identity-card__action { min-height: 44px; padding: 8px 0; font-size: .875rem; }
   .identity-note { margin-top: 16px; }
 }

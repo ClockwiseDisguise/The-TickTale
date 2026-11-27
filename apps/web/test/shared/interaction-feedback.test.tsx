@@ -101,22 +101,3 @@ it('keeps the panel surface opaque and animates only its contents when switching
     delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
   }
 });
-
-it('adds vertical motion to tab content only in dramatic mode', () => {
-  const animate = vi.fn(() => ({ cancel: vi.fn() }));
-  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
-  try {
-    render(<Harness />);
-    fireEvent.click(screen.getByRole('tab', { name: 'two' }));
-    expect(animate).toHaveBeenLastCalledWith([{ opacity: .65 }, { opacity: 1 }], expect.objectContaining({ duration: 180 }));
-    document.documentElement.dataset.motion = 'dramatic';
-    fireEvent.click(screen.getByRole('tab', { name: 'three' }));
-    expect(animate).toHaveBeenLastCalledWith([
-      { opacity: .65, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' },
-    ], expect.objectContaining({ duration: 240 }));
-  } finally {
-    cleanup();
-    delete document.documentElement.dataset.motion;
-    delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
-  }
-});

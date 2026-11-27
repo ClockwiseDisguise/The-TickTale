@@ -273,4 +273,53 @@
 @media (max-width: 600px) {
   .profile-heading { margin: 10px 0 14px; }
   .profile-heading > .button { margin-top: 12px; }
+  .account-main .section-heading { margin-bottom: 12px; gap: 12px; }
+  .profile-body { margin-top: 16px; }
+  .profile-avatar-card h2 { margin-top: 4px; font-size: 1.125rem; overflow-wrap: anywhere; }
+  .profile-avatar-actions { margin-top: 12px; }
+  .profile-avatar-card > p.profile-avatar-frame { margin-top: 4px; }
+  .profile-details .section-heading p { font-size: .8125rem; }
+  .profile-data > div { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+  .profile-data dd, .nickname-view { min-width: 0; overflow-wrap: anywhere; }
+  .nickname-view { gap: 8px; }
+  .nickname-view .icon-button { flex: none; min-width: 36px; min-height: 36px; }
+  .settings-panel { padding: 12px; }
+  .profile-privacy { gap: 12px; }
+  .profile-visibility-options { display: flex; width: 100%; }
+  .profile-visibility-options button { flex: 1; min-height: 36px; padding: 6px 8px; font-size: .75rem; line-height: 1.4; }
+  .settings-panel .ai-settings { margin-top: 16px; padding-top: 16px; }
+  .settings-panel .ai-settings .section-heading { margin-bottom: 12px; gap: 8px 12px; }
+  .ai-settings__privacy { margin-block: 12px; padding: 10px 12px; }
+  .ai-settings__form, .ai-model-list { gap: 12px; }
+  .ai-model-entry { padding: 12px; }
+  .ai-model-entry__heading { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .ai-model-entry__actions { gap: 2px; }
+  .ai-model-entry__actions .icon-button { min-width: 36px; min-height: 36px; }
+  .ai-model-entry__fields { gap: 12px; }
+  .ai-base-url code { min-height: 0; padding: 8px 10px; }
+  .ai-model-entry__test { margin-top: 12px; gap: 8px; }
+  .ai-settings__footer { gap: 12px; }
+  .ai-settings__footer .button-row { gap: 8px; }
+  .profile-security { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 16px; }
+  .profile-security .text-button { min-height: 36px; font-size: .8125rem; }
+  .avatar-frame-options { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+  .avatar-frame-option, .bubble-theme-option { padding: 10px 8px; gap: 6px; }
+  .avatar-frame-option__badge, .bubble-theme-option__badge { font-size: .75rem; }
+  .bubble-theme-options { gap: 8px; margin-top: 12px; }
+  .avatar-crop-canvas { width: min(240px, 100%); margin: 12px auto; }
+  .crop-controls > .field { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; min-height: 44px; }
+  .crop-controls input[type='range'] { min-width: 0; min-height: 44px; }
+  .player-profile h3 { font-size: 1.125rem; overflow-wrap: anywhere; }
+  .player-profile .avatar { max-width: 72px; max-height: 72px; }
+  .player-profile__joined { margin-top: 4px; }
+  .player-records { margin-top: 16px; }
+  .room-entry-page .room-entry-form { padding: 16px 12px; }
+  .room-entry-page .room-entry-form__header { gap: 8px; }
+  .room-entry-page .room-entry-form__header h2 { font-size: 1.125rem; }
+  .room-entry-page .room-entry-form__header p { font-size: .8125rem; }
+  .room-form-note { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .room-form-note > span { min-width: 0; overflow-wrap: anywhere; }
+  .room-form-note .text-button { min-height: 36px; font-size: .8125rem; }
+  .created-room-code { padding-block: 16px; gap: 10px; }
+  .created-room-code > strong { font-size: 2rem; }
 }

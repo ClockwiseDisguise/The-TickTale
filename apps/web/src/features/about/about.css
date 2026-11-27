@@ -38,13 +38,34 @@
   .about-steps li + li { border-top: 1px solid #3e495946; }
   .about-steps li:last-child { padding-bottom: 4px; }
 }
+@media (min-width: 601px) and (max-width: 900px) {
+  .about-hero { min-height: 220px; }
+  .about-hero__copy { padding: 24px 26px 36px; }
+  .about-hero h1 { font-size: 1.5rem; margin-block: 8px 12px; }
+  .about-hero__lead { font-size: .9375rem; line-height: 1.7; }
+}
 @media (max-width: 600px) {
   .about-page { padding-bottom: 34px; }
-  .about-hero { min-height: 280px; }
-  .about-hero__copy { padding: 26px 20px 40px; }
-  .about-hero h1 { font-size: 1.875rem; }
+  .about-hero { min-height: 190px; }
+  .about-hero__copy { padding: 18px 16px 36px; }
+  .about-hero h1 { margin: 8px 0 12px; font-size: 1.3125rem; }
+  .about-hero__lead { font-size: .875rem; line-height: 1.7; }
+  .about-hero__note { margin-top: 12px; font-size: .8125rem; letter-spacing: .06em; }
   .about-hero__version { right: 18px; bottom: 16px; }
-  .about-section { margin-top: 30px; }
-  .about-feature { padding: 18px; }
-  .about-principles { padding: 22px 18px; }
+  .about-section { margin-top: 24px; }
+  .about-section__heading h2 { margin-top: 4px; font-size: 1.125rem; }
+  .about-intro p:first-child { font-size: .9375rem; letter-spacing: .025em; }
+  .about-features { gap: 12px; margin-top: 16px; }
+  .about-feature { padding: 14px; gap: 12px; }
+  .about-feature__icon { width: 36px; height: 36px; }
+  .about-feature__icon > svg { width: 20px; height: 20px; }
+  .about-feature h3, .about-steps h3 { font-size: 1rem; }
+  .about-feature p, .about-steps p { margin-top: 4px; font-size: .8125rem; line-height: 1.7; }
+  .about-steps { margin-top: 16px; }
+  .about-steps li { padding-block: 12px 16px; }
+  .about-steps li::before { margin-bottom: 8px; }
+  .about-principles { padding: 16px 14px; }
+  .about-principles ul { gap: 12px; margin-top: 12px; }
+  .about-principles li { gap: 8px; font-size: .8125rem; }
+  .about-credits { gap: 6px; margin-top: 24px; padding-top: 16px; font-size: .75rem; line-height: 1.8; }
 }

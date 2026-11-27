@@ -1,14 +1,15 @@
 import { Disclosure } from '../../../shared/ui/Disclosure';
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, Dices } from 'lucide-react';
+import { TIME_FIELDS } from '@ticktale/protocol';
+import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
 import { SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { Field } from '../../../shared/ui/Field';
 import { isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
-import type { AskConfirm, PanelProps } from '../panels/types';
+import type { AskConfirm, PanelProps, SendCommand } from '../panels/types';
 import { RoleSelection } from '../selection/SelectionChoices';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
-import { SeatCountField } from './SeatCountField';
-import { TimeSettings } from './TimeSettings';
+import { DeliveryDelayField } from './DeliveryDelayField';
 import { playerName } from '../text/playerName';
 
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
@@ -25,6 +26,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
       disabled={blocked || !value || value === choice.value} onClick={() => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: value })}>保存设置选项</button>
   </div>;
 }
+
 export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: PanelProps & { confirm: AskConfirm; distribute(): void }) {
   const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   const [delayDirty, setDelayDirty] = useState(false);
@@ -47,14 +49,44 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
       <AllocationCounts snapshot={snapshot} />
       {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}:${choice.value ?? ''}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
-    <TimeSettings snapshot={snapshot} send={send} hint={locked ? '自动保存' : '分发时生效'}
-      delayDisabled={writeBlocked || locked} delayDirty={delayDirty} onDelayDirty={setDelayDirty}
-      disabled={key => writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && key !== 'night' && !(snapshot.phase === 'day' && (
-        key === 'chat' && snapshot.dayStage === 'chat' || key === 'vote' && snapshot.dayStage !== 'vote' ||
-        (key === 'nomination' || key === 'debate') && snapshot.dayStage === 'chat'
-      )))} />
+    <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">{locked ? '自动保存' : '分发时生效'}</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
+      const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (
+        field.key === 'chat' && snapshot.dayStage === 'chat' || field.key === 'vote' && snapshot.dayStage !== 'vote' ||
+        (field.key === 'nomination' || field.key === 'debate') && snapshot.dayStage === 'chat'
+      )));
+      return <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled} send={send} />;
+    })}</div></section>
+    <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
     {!locked && <section className="setup-readiness"><h3>开场检查</h3><SetupIssues snapshot={snapshot} /><ul>{snapshot.checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul><button className="button button--primary button--wide" disabled={writeBlocked || delayDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button><p className="muted">确认后私密分发角色，入夜时机由说书人决定。</p></section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
-    {locked && !ended && <Disclosure title="异常结束对局" className="game-section"><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></Disclosure>}
+    {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>结束公聊，进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => confirm('结束提名', '确认结束今日全部提名并进入处决裁定？', () => send({ type: 'endNominations' }))}>结束提名阶段</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
+        {locked && !ended && <Disclosure title="异常结束对局" className="game-section"><p className="muted">选择裁定胜方后结束；由服务器记录本局结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></Disclosure>}
   </div>;
+}
+
+function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS[number]; value: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(value));
+  const [error, setError] = useState('');
+  useEffect(() => { setDraft(String(value)); setError(''); }, [value]);
+  const commit = () => {
+    if (disabled) return;
+    const next = Number(draft);
+    if (!Number.isInteger(next) || next < field.min || next > field.max) { setError(`请输入 ${field.min}–${field.max} 之间的整数`); return; }
+    setError('');
+    if (next !== value) send({ type: 'time', key: field.key, value: next });
+    setDraft(String(value));
+  };
+  return <Field label={field.label} error={error} hint={`${field.min}–${field.max} 秒`}><input aria-label={field.label} type="number" min={field.min} max={field.max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /></Field>;
+}
+
+/** 人数编辑保留在本地，只有确认或回车才提交。 */
+function SeatCountField({ count, min, max, disabled, send }: { count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
+  const [draft, setDraft] = useState(String(count));
+  useEffect(() => setDraft(String(count)), [count]);
+  const next = Number(draft);
+  const canCommit = !disabled && Number.isInteger(next) && next !== count && next >= min && next <= max;
+  const commit = () => {
+    if (canCommit) send({ type: 'setSeatCount', value: next });
+  };
+  return <div className="seat-count-control"><label className="field seat-count-field"><span>座位人数</span><input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} /></label><button type="button" className="button button--secondary" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button></div>;
 }

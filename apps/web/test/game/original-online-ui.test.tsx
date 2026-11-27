@@ -178,8 +178,7 @@ it('lets the storyteller arrange and unseat members from the room members tab', 
   fireEvent.click(within(screen.getByRole('region', { name: '角色与对局操作' })).getByRole('button', { name: '提交' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 3 });
   expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: '玩家2更多操作' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: '将玩家2移出座位' }));
+  fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));
   fireEvent.click(screen.getByRole('button', { name: '确认' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'removePlayer', id: '2' });
 });
@@ -215,9 +214,8 @@ it('lets a non-storyteller room host kick a member but not manage seats', () => 
   ]), 'player');
   fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
   expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '玩家2更多操作' }));
-  expect(screen.queryByRole('menuitem', { name: '将玩家2移出座位' })).toBeNull();
-  fireEvent.click(screen.getByRole('menuitem', { name: '将玩家2移出房间' }));
+  expect(screen.queryByRole('button', { name: '将玩家2移出座位' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '将玩家2移出房间' }));
   fireEvent.click(screen.getByRole('button', { name: '确认' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'kick', id: 'p2' });
 });

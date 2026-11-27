@@ -94,11 +94,16 @@
 .status-network-traffic { display: flex; gap: 14px; color: var(--subtle); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .status-network-errors { color: var(--danger); }
 @media (max-width: 600px) {
-  .status-toolbar { flex-direction: column; align-items: stretch; }
+  .status-toolbar { flex-direction: column; align-items: stretch; gap: 12px; }
   .status-toolbar > .button { align-self: flex-start; }
-  .status-grid { grid-template-columns: minmax(0, 1fr); }
+  .status-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 16px; }
+  .status-card { padding: 12px; }
+  .status-card dl { gap: 8px; margin-top: 12px; }
+  .status-card dl > div { gap: 12px; }
+  .status-card dd { min-width: 0; text-align: right; }
   .status-card--wide dl { grid-template-columns: minmax(0, 1fr); }
   .status-network-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .status-network-identity { flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
   .status-network-traffic { flex-wrap: wrap; }
   .admin-body { padding: 12px; }
   .admin-filters { flex-wrap: wrap; gap: 8px; }
@@ -106,19 +111,31 @@
   .admin-filters > .field { flex: 1; min-width: 0; }
   .admin-search { min-width: 0; }
   .admin-search > input { min-width: 0; width: 100%; }
-  .admin-search > .button { flex: none; }
+  .admin-search > .button { flex: none; align-self: center; }
+  .admin-list { margin-top: 12px; }
   .admin-list > li { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
   .avatar-frame-thumb { width: 52px; height: 52px; }
   .avatar-frame-preview { width: min(180px, 100%); }
   .bubble-theme-thumb { width: 72px; height: 48px; }
   .bubble-theme-slices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-row-actions { width: 100%; justify-content: flex-end; }
+  .bubble-theme-preview { padding: 10px; gap: 12px; }
+  .bubble-theme-preview__head { flex-wrap: wrap; gap: 4px 8px; }
+  .bubble-theme-preview__stage { gap: 12px; }
+  .admin-row-actions { width: 100%; justify-content: flex-end; gap: 6px; }
+  .admin-row-actions .button { padding-inline: 10px; font-size: .8125rem; }
   .admin-list > li > .button { margin-left: auto; }
   .admin-page .pagination { flex-wrap: wrap; gap: 12px; }
   .admin-page .pagination > div { gap: 8px; }
   .invitation-toolbar, .invitation-copy { flex-direction: column; align-items: stretch; gap: 12px; }
   .invitation-toolbar > .button { align-self: flex-start; }
+  .invitation-toolbar p, .status-toolbar p { margin-top: 4px; font-size: .8125rem; }
+  .invitation-create-form { margin-top: 16px; }
+  .invitation-kinds { gap: 8px 16px; margin-bottom: 16px; }
+  .invitation-kinds legend { margin-bottom: 8px; }
+  .invitation-kinds label { min-height: 44px; font-size: .8125rem; }
+  .invitation-created { margin-top: 16px; padding-block: 16px; }
   .invitation-created-heading { gap: 8px; flex-wrap: wrap; }
+  .invitation-list-heading { gap: 12px; margin-top: 20px; }
   .invitation-config { grid-template-columns: minmax(0, 1fr); }
   .invitation-config > .button { grid-column: 1; grid-row: 4; justify-self: start; margin-top: 8px; }
   .invitation-config--permanent > .button { grid-row: 2; }

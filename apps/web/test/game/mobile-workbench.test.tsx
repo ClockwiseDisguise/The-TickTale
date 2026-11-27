@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import type { RoomSnapshot } from '../../src/features/game/model';
-import { initializeMotionMode } from '../../src/shared/motionMode';
 import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
 
 let compact = true;
@@ -14,7 +13,6 @@ beforeEach(() => {
   mediaListeners.clear();
   sessionStorage.clear();
   localStorage.clear();
-  initializeMotionMode();
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() { return query === '(max-width: 900px)' && compact; },
     media: query,
@@ -55,6 +53,7 @@ it('offers five player destinations and keeps phase/countdown visible while chan
   expect(screen.getByRole('tab', { name: '剧本' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: '成员' })).toBeTruthy();
   navigate('聊天');
+  fireEvent.click(within(screen.getByRole('navigation', { name: '对话列表' })).getByRole('button', { name: '进入对话：大群聊' }));
   expect(await screen.findByRole('textbox', { name: '发给大群聊' })).toBeTruthy();
   expect(header.textContent).toContain('00:42');
   expect(view.container.querySelectorAll('.game-box--mobile-active')).toHaveLength(1);
@@ -144,6 +143,7 @@ it.each([
 it('preserves an unsent chat draft through navigation and the desktop breakpoint', async () => {
   mount();
   navigate('聊天');
+  fireEvent.click(within(screen.getByRole('navigation', { name: '对话列表' })).getByRole('button', { name: '进入对话：大群聊' }));
   const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' });
   fireEvent.change(input, { target: { value: '尚未发送的线索' } });
   navigate('圆桌');
@@ -153,14 +153,4 @@ it('preserves an unsent chat draft through navigation and the desktop breakpoint
   expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' }).value).toBe('尚未发送的线索');
   act(() => { compact = true; mediaListeners.forEach(listener => listener()); });
   expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' }).value).toBe('尚未发送的线索');
-});
-
-it('changes and persists motion mode from the compact header display settings', () => {
-  mount();
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
-  fireEvent.click(screen.getByRole('radio', { name: '戏剧' }));
-  expect(document.documentElement.dataset.motion).toBe('dramatic');
-  expect(localStorage.getItem('ticktale.motion-mode')).toBe('dramatic');
-  fireEvent.click(screen.getByRole('radio', { name: '克制' }));
-  expect(document.documentElement.dataset.motion).toBe('subtle');
 });

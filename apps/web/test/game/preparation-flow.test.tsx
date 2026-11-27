@@ -67,14 +67,10 @@ it('shows local composition and actionable setup errors alongside editable, vali
   const view = render(<SettingsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
   expect(screen.getByLabelText('角色配比').textContent).toContain('镇民4 / 3');
   expect(screen.getByText('爪牙需要 1 名，当前 0 名')).toBeTruthy();
-  const summary = screen.getByText('时间与播报延迟').closest('summary')!;
-  fireEvent.click(summary);
   const input = screen.getByRole('spinbutton', { name: '白天公聊' }) as HTMLInputElement;
   fireEvent.change(input, { target: { value: '10' } }); fireEvent.blur(input);
   expect(send).not.toHaveBeenCalled();
   expect(screen.getByText(/请输入 60–600/)).toBeTruthy();
-  fireEvent.click(summary);
-  expect(summary.getAttribute('aria-expanded')).toBe('true');
   fireEvent.change(input, { target: { value: '120' } }); fireEvent.blur(input);
   expect(send).toHaveBeenCalledWith({ type: 'time', key: 'chat', value: 120 });
   view.rerender(<SettingsPanel snapshot={{ ...snapshot, times: { ...snapshot.times, chat: 180 } }} room={room} send={send} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
@@ -127,16 +123,16 @@ it('keeps a generic deal-time decision actionable without offering first night e
   expect(screen.queryByRole('button', { name: /进入首夜/ })).toBeNull();
 });
 
-it('shows night progress and the current actionable choice before the full queue', () => {
+it('shows night progress in the full queue before the current actionable choice', () => {
   const active = pairAction();
   const snapshot = hostSnapshot({ queue: [{ ...active, id: 'already-done', status: 'done' }, active] });
   render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  const progress = screen.getByRole<HTMLProgressElement>('progressbar', { name: '夜晚行动进度' });
+  const progress = screen.getByRole<HTMLProgressElement>('progressbar');
   const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
   const queue = screen.getByRole('heading', { name: '夜晚行动队列' });
   expect([progress.value, progress.max]).toEqual([1, 2]);
   expect(progress.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(choice.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(queue.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each(['waiting', 'active', 'delegated'] as const)('waits for a %s action without exposing dawn settlement', status => {

@@ -8,3 +8,4 @@
 @import './mobile/lobby.css' (width <= 900px);
 @import './mobile/room.css' (width <= 900px);
 @import './mobile/seats.css' (width <= 900px);
+@import './mobile/chat.css' (width <= 900px);

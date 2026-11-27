@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAT_PAGE_SIZE, type ChatEntryDto, type ChatViewDto } from '@ticktale/protocol';
 import { chatPeer, EVIL_CHAT_PEER, type RoomChat } from './transport';
 
-/** Only the visible conversation owns a history reader. Late pages from a closed reader are discarded. */
+/** Each mounted conversation owns its reader; late pages after removal are discarded. */
 export function useChatHistory(chat: RoomChat, self: string, peer: string | null, connected: boolean) {
   const [entries, setEntries] = useState<ChatEntryDto[]>([]);
   const [loading, setLoading] = useState(false);

@@ -4,7 +4,7 @@ import { GameSky, useSkyPhase } from './room/GameSky';
 import { grimoireTable } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Check, Copy, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
@@ -187,28 +187,13 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const navigationFrame = useRef<number | undefined>(undefined);
   const selectionOrigin = useRef<SelectionOrigin | null>(null);
   const { notify, toast } = useToast();
-  const [copiedRoom, setCopiedRoom] = useState<string | null>(null);
-  const copyTimer = useRef<number | undefined>(undefined);
-  const copyRequest = useRef(0);
-  useEffect(() => {
-    setCopiedRoom(null);
-    return () => { copyRequest.current++; window.clearTimeout(copyTimer.current); };
-  }, [room.id]);
-
   async function copyRoomCode() {
-    const request = ++copyRequest.current;
     try {
       await navigator.clipboard.writeText(room.id);
-      if (request !== copyRequest.current) return;
-      setCopiedRoom(room.id);
-      window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopiedRoom(null), 1400);
     } catch {
-      if (request === copyRequest.current) notify(`房间号：${room.id}`, 'info');
+      notify(`房间号：${room.id}`, 'info');
     }
   }
-
-  const copied = copiedRoom === room.id;
   const host = isStoryteller(snapshot);
   const tabs: { id: RoomTab; name: string }[] = host ? [{ id: 'settings', name: '对局设置' }, { id: 'decisions', name: '能力决策' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }] : [{ id: 'role', name: '我的角色' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }, { id: 'declaration', name: '公开声明' }, { id: 'vote', name: '提名投票' }];
   if (snapshot.storytellerKind === 'ai' && !host) tabs.unshift({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
@@ -530,7 +515,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       if (snapshot.phase === 'finished') { viewSettlement(); setStaticTab('status'); setAvatars(false); }
       else if (!preserveChat) {
         if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role');
-        if (snapshot.phase === 'day') setDynamicTab(host ? 'decisions' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
+        if (snapshot.phase === 'day') setDynamicTab(host ? isCompactViewport ? 'decisions' : 'settings' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
         if (snapshot.phase === 'setup') setDynamicTab(host || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost) ? 'settings' : 'role');
       }
     }
@@ -582,8 +567,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     {snapshot.network.connection === 'connected' ? '已连接服务器' : snapshot.network.connection === 'connecting' ? '连接服务器中' : '连接中断，正在重连'}
   </span>;
   const roomMeta = <>
-    <button type="button" className="room-code" title="复制房间号" aria-label={`${copied ? '已复制房间号' : '复制房间号'} ${room.id}`} onClick={() => void copyRoomCode()}>
-      #{room.id}{copied ? <span className="room-code__copied"><Check size={13} aria-hidden="true" />已复制</span> : <Copy size={13} aria-hidden="true" />}
+    <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
+      #{room.id}<Copy size={13} aria-hidden="true" />
     </button>
     <span className={`identity-badge identity-badge--${viewRoom.viewer}`}>
       {host ? <Shield size={14} /> : viewRoom.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}

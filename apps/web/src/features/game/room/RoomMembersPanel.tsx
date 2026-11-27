@@ -1,6 +1,5 @@
 import { UserPlus, UserRound } from 'lucide-react';
 import type { RoomMember, RoomSnapshot } from '../model';
-import { MemberActionsMenu, type MemberAction } from './MemberActionsMenu';
 
 export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
   aiSeats?: { pick(): void; fill(): void; clear(): void };
@@ -20,7 +19,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
   const inviteButton = onInvite && <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>;
   const heading = onInvite && !inviteMember ? <div className="section-heading member-roster__heading">{inviteButton}</div> : null;
   if (!members.length) return <div className="game-panel-body"><div className="game-stack">{heading}<div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div></div></div>;
-  return <div className="game-panel-body"><div className="game-stack">
+  return <div className="game-panel-body room-members-panel"><div className="game-stack">
     {heading}
     {aiSeats && <section className="game-section">
       <h3>AI 玩家</h3>
@@ -40,18 +39,6 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
         const canTransfer = canTransferStoryteller && !member.self && !member.storyteller && !member.aiControlled;
         const transferHost = !member.self && !member.aiControlled ? onTransferHost : undefined;
         const showInvite = onInvite && inviteMember?.id === member.id;
-        const arrange = canSeat && member.seat === null;
-        const actions: MemberAction[] = [];
-        if (!member.self && !member.aiControlled && onViewProfile) actions.push({ label: '个人主页', run: () => onViewProfile(member) });
-        if (transferHost) actions.push({ label: '转让房主', disabled: busy, run: () => transferHost(member) });
-        if (canTransfer && onTransferStoryteller) actions.push({ label: '转让说书人', disabled: busy, run: () => onTransferStoryteller(member) });
-        if (arrange && showInvite) actions.push({ label: '安排入座', accessibleLabel: `安排${member.name}入座`, disabled: busy, run: () => onArrange(member) });
-        if (canSeat && member.seat !== null) actions.push({ label: '移出座位', accessibleLabel: `将${member.name}移出座位`, disabled: busy, run: () => onUnseat(member) });
-        if (canRemove) actions.push({
-          label: member.aiControlled ? '移除 AI' : '移出房间',
-          accessibleLabel: member.aiControlled ? `移除 AI 玩家 ${member.name}` : `将${member.name}移出房间`,
-          disabled: busy, danger: true, run: () => onKick(member),
-        });
         return <li key={member.id} className={member.self ? 'member-roster__row--self' : undefined}>
           <div className="member-roster__identity">
             <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
@@ -60,11 +47,17 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
               {member.host && <span className="pill">房主</span>}
               {member.storyteller && <span className="pill">说书人</span>}
               <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
+              {!member.self && !member.aiControlled && onViewProfile && <button type="button" className="text-button member-roster__profile" onClick={() => onViewProfile(member)}>个人主页</button>}
             </span>
           </div>
-          {(arrange || showInvite || actions.length > 0) && <div className="member-roster__actions">
-            {showInvite ? inviteButton : arrange && <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>}
-            {actions.length > 0 && <MemberActionsMenu name={member.name} actions={actions} />}
+          {(canSeat || canRemove || showInvite || canTransfer || transferHost) && <div className="member-roster__actions">
+            {transferHost && <button type="button" className="button button--secondary" disabled={busy} onClick={() => transferHost(member)}>转让房主</button>}
+            {showInvite && inviteButton}
+            {canTransfer && <button type="button" className="button button--secondary" disabled={busy} onClick={() => onTransferStoryteller?.(member)}>转让说书人</button>}
+            {canSeat && (member.seat === null
+              ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>
+              : <button type="button" className="button button--secondary" aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>移出座位</button>)}
+            {canRemove && <button type="button" className="button button--danger" aria-label={member.aiControlled ? `移除 AI 玩家 ${member.name}` : `将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>{member.aiControlled ? '移除 AI' : '移出房间'}</button>}
           </div>}
         </li>;
       })}
@@ -77,9 +70,15 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
         {canUseAiStoryteller && <button type="button" className="button button--secondary" disabled={busy} onClick={onUseAiStoryteller}>交给 AI 说书人</button>}
       </div>}
     </section>}
-    {(canLeave || canDisband) && <footer className="member-room-footer">
-      {canLeave && <button type="button" className="button button--secondary" disabled={busy} onClick={onLeaveRoom}>离开房间</button>}
-      {canDisband && <button type="button" className="button button--danger" disabled={busy} onClick={onDisband}>解散房间</button>}
-    </footer>}
+    {canLeave && <section className="game-section">
+      <h3>离开房间</h3>
+      <p className="muted">离开后你不再是房间成员，房间内其他成员会继续留在房间。</p>
+      <button type="button" className="button button--secondary" disabled={busy} onClick={onLeaveRoom}>离开房间</button>
+    </section>}
+    {canDisband && <section className="game-section">
+      <h3>解散房间</h3>
+      <p className="muted">解散后所有成员将回到大厅，房间不再可用。</p>
+      <button type="button" className="button button--danger" disabled={busy} onClick={onDisband}>解散房间</button>
+    </section>}
   </div></div>;
 }

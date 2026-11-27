@@ -99,8 +99,8 @@
 .table-view--mobile-list .seat-ring .seat-position { --seat-size: clamp(56px, 17vw, 68px); position: relative; display: flex; align-items: center; flex-direction: column; width: 100%; height: auto; min-height: 0; left: auto !important; top: auto !important; transform: none; padding: 2px 0; }
 .table-view--mobile-list .seat-ring .game-seat { width: var(--seat-size); height: var(--seat-size); }
 .table-view--mobile-list .seat-ring .seat-labels { position: static; justify-content: flex-start; width: 100%; height: auto; margin-top: 2px; }
-.table-view--mobile-list .seat-ring .seat-name { font-size: 11px; line-height: 16px; }
-.table-view--mobile-list .seat-ring .seat-role { font-size: 11px; line-height: 15px; }
+.table-view--mobile-list .seat-ring .seat-name { font-size: 12px; line-height: 16px; }
+.table-view--mobile-list .seat-ring .seat-role { font-size: 12px; line-height: 16px; }
 .table-view--mobile-list .seat-ring .seat-status-tags { right: 0; top: 0; }
 .table-view--mobile-list .seat-drunk-role { right: 0; left: auto; top: 24px; transform: none; }
 .table-view--mobile-list .seat-drunk-role .game-seat { width: 24px; height: 24px; }

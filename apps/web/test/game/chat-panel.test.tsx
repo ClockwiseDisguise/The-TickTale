@@ -47,15 +47,15 @@ it('tracks unread channels while the panel is hidden and clears only the channel
   expect(onUnreadChange).toHaveBeenLastCalledWith(false);
 });
 
-it('shows the character count only near the limit and blocks oversized messages', async () => {
+it('shows the character count and blocks oversized messages', async () => {
   const { chat } = fixture();
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
   await screen.findByRole('heading', { name: '还没有人发言' });
   const input = screen.getByRole('textbox', { name: '发给大群聊' });
   const threshold = Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * 0.8);
-  expect(screen.queryByText(`0 / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeNull();
+  expect(screen.getByText(`0 / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeTruthy();
   fireEvent.change(input, { target: { value: '钟'.repeat(threshold - 1) } });
-  expect(screen.queryByText(`${threshold - 1} / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeNull();
+  expect(screen.getByText(`${threshold - 1} / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeTruthy();
   fireEvent.change(input, { target: { value: '钟'.repeat(threshold) } });
   expect(screen.getByText(`${threshold} / ${CHAT_MESSAGE_MAX_CODE_POINTS}`)).toBeTruthy();
   fireEvent.change(input, { target: { value: '钟'.repeat(CHAT_MESSAGE_MAX_CODE_POINTS + 1) } });
