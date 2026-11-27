@@ -13,6 +13,8 @@ export interface SpeechRequest {
   readonly deadlineAt: number;
   readonly turns: ReturnType<typeof createSeatTurns>;
   readonly debouncedHumanWake?: boolean;
+  /** A prepared draft may wait for an earlier seat or a human response. */
+  readyToPublish?(): boolean;
   tailValid(): boolean;
   refresh(): Promise<void>;
   valid(): boolean;

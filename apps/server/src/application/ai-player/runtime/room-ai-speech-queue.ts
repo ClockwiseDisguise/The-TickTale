@@ -107,7 +107,7 @@ export function createRoomSpeechQueue(options: {
 
   function canSend(job: Job) {
     const at = now();
-    if (at < job.notBefore || paused(job, at)) return false;
+    if (at < job.notBefore || paused(job, at) || job.request.readyToPublish?.() === false) return false;
     return job.channel === publicChannel
       ? at >= publicReadyAt
       : at >= (privateReadyAt.get(job.channel) ?? 0);
