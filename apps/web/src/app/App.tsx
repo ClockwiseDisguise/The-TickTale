@@ -9,6 +9,7 @@ import { setAuthNotice } from '../shared/authNotice';
 import { Modal } from '../shared/ui/Modal';
 import { useToast } from '../shared/ui/useToast';
 import { remoteLogout } from '../features/account/remoteTransport';
+import { MascotLayer } from '../features/live2d/MascotLayer';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { SimulationMode, RemovalReason } from '@ticktale/protocol';
@@ -212,6 +213,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer(mode); history.pushState({ surface: 'single-player' }, '', mode === 'ai-storyteller' ? '#single-player/ai-storyteller' : '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}
+    <MascotLayer inGame={Boolean(room || singlePlayer)} />
     {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}
       footer={<button className="button button--primary" onClick={() => setRemovalNotice(null)}>知道了</button>}>
       <p>{removalNotice === 'kicked'

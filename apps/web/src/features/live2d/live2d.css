@@ -1,0 +1,74 @@
+.live2d-dock {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 30;
+  width: 240px;
+  height: auto;
+  aspect-ratio: var(--live2d-aspect, 6 / 5);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 240ms var(--ease-out);
+}
+.live2d-dock[data-live2d-ready='true'] {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.live2d-dock[data-dragging='true'] { cursor: grabbing; }
+.live2d-dock__canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+.live2d-dock__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+  border-radius: 0 0 10px 0;
+  background: radial-gradient(circle at 100% 100%, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0) 72%);
+  transition: opacity 160ms var(--ease-out);
+}
+.live2d-dock[data-live2d-ready='true'] .live2d-dock__resize { opacity: 0.75; }
+.live2d-dock:hover .live2d-dock__resize { opacity: 1; }
+.live2d-dock__resize::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid rgba(255, 255, 255, 0.85);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.45));
+}
+
+body:has(.auth-scene) .live2d-dock { bottom: 64px; }
+
+.settings-panel .mascot-settings {
+  margin-top: 18px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line);
+}
+.profile-privacy .mascot-settings__note { margin-top: 3px; color: var(--subtle); font-size: 0.75rem; }
+.mascot-settings__controls { display: grid; gap: 10px; }
+.mascot-settings__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 10px; }
+.mascot-settings__row > span { color: var(--muted); font-size: 0.8125rem; }
+/* 行内容器会被 1fr 列拉伸，按钮需分摊多余宽度，否则末段底色停在圆角之前 */
+.mascot-settings__row .profile-visibility-options button { flex-grow: 1; }
+
+@media (max-width: 900px) {
+  .live2d-dock { left: 8px; bottom: 8px; width: 150px; }
+  .mascot-settings__controls { width: 100%; }
+  body:has(.auth-scene) .live2d-dock { bottom: 8px; }
+  body:has(.game-app) .live2d-dock { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live2d-dock,
+  .live2d-dock__resize { transition: none; }
+}

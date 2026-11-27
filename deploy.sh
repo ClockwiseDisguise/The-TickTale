@@ -133,7 +133,14 @@ rsync -a --delete \
   --exclude='artifacts/' \
   --exclude='logs/' \
   --exclude='.run/' \
-  --exclude='public/live2d/' \
+  --include='public/live2d/' \
+  --include='public/live2d/1/' \
+  --include='public/live2d/1/***' \
+  --include='public/live2d/2/' \
+  --include='public/live2d/2/***' \
+  --include='public/live2d/3/' \
+  --include='public/live2d/3/***' \
+  --exclude='public/live2d/*' \
   --exclude='resources/' \
   --exclude='examples/' \
   --exclude='docs/superpowers/' \

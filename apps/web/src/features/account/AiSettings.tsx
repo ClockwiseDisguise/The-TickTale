@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bot, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
   MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
   type AiModelEntrySummaryDto, type AiPresetDto, type AiSettingsTestFailure,
@@ -281,7 +281,7 @@ export function AiSettings() {
 
   return <section className="ai-settings" aria-labelledby="ai-settings-title">
     <div className="section-heading">
-      <div><h2 id="ai-settings-title"><Bot size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
+      <div><h2 id="ai-settings-title"><WandSparkles size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 由服务端加密保存，页面不会回显。</p>

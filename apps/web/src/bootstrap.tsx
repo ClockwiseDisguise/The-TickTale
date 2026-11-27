@@ -14,6 +14,7 @@ import './shared/bubbleArt.css';
 import './features/friends/friends.css';
 import './styles/mobile.css';
 import './styles/layouts/index.css';
+import './features/live2d/live2d.css';
 
 export function mountApp(props: AppProps = {}) {
   const root = document.getElementById('root');

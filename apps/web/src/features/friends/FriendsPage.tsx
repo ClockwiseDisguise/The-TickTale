@@ -2,7 +2,7 @@ import { isHumanStoryteller } from '../../shared/roomIdentity';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AvatarFrameDto, FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
-import { ArrowLeft, Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
@@ -120,7 +120,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
     { id: 'friends', label: '我的好友', icon: <Users size={17} />, count: data?.list.total },
     { id: 'requests', label: '好友申请', icon: <Inbox size={17} />, count: incoming.length },
     { id: 'search', label: '添加好友', icon: <UserPlus size={17} /> },
-    { id: 'invitations', label: '对局邀请', icon: <DoorOpen size={17} />, count: invitations.length },
+    { id: 'invitations', label: '对局邀请', icon: <Bell size={17} />, count: invitations.length },
   ];
   const visibleFriends = data?.list.friends.filter(friend => `${friend.profile.displayName} ${friend.profile.username}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) ?? [];
   const disabled = busy || loading || !!loadError;

@@ -11,6 +11,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:server": "pnpm --filter @ticktale/server dev",
     "content:check": "pnpm --filter @ticktale/content wiki:verify && pnpm --filter @ticktale/server content:check",
+    "check:live2d": "node scripts/live2d/validate-models.mjs",
     "build": "pnpm --filter @ticktale/content wiki:verify && pnpm --filter @ticktale/web build",
     "test:web": "pnpm --filter @ticktale/web test",
     "test:server": "pnpm --filter @ticktale/server test",

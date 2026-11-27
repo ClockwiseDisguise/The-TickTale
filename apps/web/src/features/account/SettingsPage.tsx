@@ -3,6 +3,7 @@ import { ArrowLeft, Award, KeyRound } from 'lucide-react';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AiSettings } from './AiSettings';
+import { MascotSettings } from './MascotSettings';
 import type { ProfileTransport } from './ProfilePage';
 
 const VISIBILITY_OPTIONS = [
@@ -21,9 +22,10 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify }: {
 }) {
   return <main className="account-main profile-page settings-page">
     <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>设置</h1><p className="muted">管理统计隐私、AI 说书人与账号安全。</p></div></div>
+    <div className="profile-heading"><div><h1>设置</h1><p className="muted">管理统计隐私、看板娘、AI 说书人与账号安全。</p></div></div>
     <section className="panel settings-panel">
       <ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
+      <MascotSettings />
       <AiSettings />
       <div className="profile-security"><span><KeyRound size={16} />账号安全</span><button className="text-button" type="button" disabled>修改密码（暂未开放）</button></div>
     </section>

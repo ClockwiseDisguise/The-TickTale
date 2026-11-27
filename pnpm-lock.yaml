@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  l2d@2.1.1:
+    hash: 620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1
+    path: patches/l2d@2.1.1.patch
+
 importers:
 
   .: {}
@@ -71,6 +76,9 @@ importers:
       '@ticktale/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      l2d:
+        specifier: 2.1.1
+        version: 2.1.1(patch_hash=620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1)
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@19.3.1)
@@ -1394,6 +1402,9 @@ packages:
       canvas:
         optional: true
 
+  l2d@2.1.1:
+    resolution: {integrity: sha512-Q9Rp3uDPiZyS4SJZ/RJ+tuR1YQ75gKhGeS2gZNCO6KvydDB6okPQJk+zsKt8KyJ6Y5g0okVMtj3Sisjxr35ptA==}
+
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
 
@@ -2525,6 +2536,8 @@ snapshots:
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  l2d@2.1.1(patch_hash=620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1): {}
 
   loupe@3.2.1: {}
 

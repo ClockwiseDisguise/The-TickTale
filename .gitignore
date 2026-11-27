@@ -59,7 +59,13 @@ docs/learning/core-map/
 docs/records/plans/local/
 
 # 其他
-public/live2d/
+public/live2d/*
+!public/live2d/1/
+!public/live2d/1/**
+!public/live2d/2/
+!public/live2d/2/**
+!public/live2d/3/
+!public/live2d/3/**
 resources/
 examples/
 
