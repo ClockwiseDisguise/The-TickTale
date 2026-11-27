@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Application, ChatEvent, SeatChatReceipt } from '@ticktale/communication';
 import { requestChatCompletion, type ChatFetch } from '@ticktale/llm';
 import { createInitialPlayerState, type LlmPlayer, type PlayerSelf } from '@ticktale/llm/player';
@@ -185,6 +185,42 @@ it('counts a two-bubble group once and rests only after four public turns', asyn
   await f.delivery.dispose();
 });
 
+it.each(['fresh', 'late'] as const)('handles a %s human question during the four-group breathing window', async order => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true), member('d', 5, true)]);
+  const next = { a: 3, b: 4, c: 5, d: 2 };
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
+    answer: { say: ['请继续'], mentions: [next[call.playerId as keyof typeof next]] } }));
+  f.emit(f.event('2号怎么看', 'human', undefined, 10));
+  let endedAt = 0;
+  for (; endedAt <= 20_000; endedAt += 100) {
+    await f.at(endedAt);
+    if (f.sends.length === 3 && f.scheduled.length === 3) {
+      // Leave a sequence number free for the human observation delivered after group four.
+      f.emit(f.event('旁观者之间的私聊', 'story', 'guest', 100));
+    }
+    if (f.sends.length === 4) break;
+  }
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'c', 'd']);
+  expect(f.sends.at(-1)?.receipt.seq).toBe(101);
+  if (order === 'late') f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } }));
+  const questionSeq = order === 'fresh' ? 102 : 99;
+  f.emit(f.event('3号请解释', 'human', undefined, questionSeq));
+  await f.at(endedAt + 1749);
+  expect(f.scheduled).toHaveLength(4);
+  await f.at(endedAt + 1750);
+  expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'b', opportunityId: JSON.stringify(['public', questionSeq]) });
+  if (order === 'fresh') {
+    await f.at(endedAt + 3550); await f.at(endedAt + 3551);
+    expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'c', opportunityId: JSON.stringify(['public', 103]) });
+  } else {
+    await f.at(endedAt + 6499);
+    expect(f.scheduled).toHaveLength(5);
+    await f.at(endedAt + 6500);
+    expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'a', opportunityId: JSON.stringify(['public', 101]) });
+  }
+  await f.delivery.dispose();
+});
+
 it.each(['immediate', 'late', 'late after phase change'] as const)('routes one wake with the final seq and time for %s tail metadata', async mode => {
   const f = fixture('nominations');
   const events: ChatEvent[] = [];
@@ -247,7 +283,6 @@ it('routes a delayed tail on recovery when only the sender snapshot was missing 
 it.each(['same phase', 'different phase', 'just before expiry', 'expired', 'no authorized listener'] as const)(
   'handles a tail subscription received once during a complete snapshot outage (%s)', async recovery => {
     const f = fixture('nominations');
-    f.setWindowFlags({ executionResolved: true });
     let tail!: ChatEvent;
     f.setAfterAppend(async row => {
       if (row.receipt!.operationId.endsWith('.2')) tail = row;
@@ -276,7 +311,7 @@ it.each(['same phase', 'different phase', 'just before expiry', 'expired', 'no a
       expect(f.scheduled.slice(1)).toMatchObject([{
         opportunityId: JSON.stringify(['public', 22]), deadlineAt: 33_200, playerId: 'b',
       }]);
-    } else expect(f.scheduled).toHaveLength(1);
+    } else expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 22]))).toEqual([]);
     await f.delivery.dispose();
   },
 );
@@ -507,6 +542,48 @@ it('uses structured nomination for defense with no message', async () => {
   expect(f.scheduled.map(({ seat, task }) => [seat, task.trigger])).toEqual([[3, 'defense']]);
   expect(f.sends).toHaveLength(1);
   f.delivery.dispose();
+});
+
+describe.each([
+  ['busy', { busy: true }],
+  ['declaration', { pendingDeclaration: { actor: 1, ability: 'slayer', target: 2, intentId: 'intent' } }],
+  ['review', { pendingDeclarationReview: { id: 'review', actor: 1, day: 1, claim: { type: 'slayer', target: 2, intentId: 'intent' } } }],
+  ['resolved', { executionResolved: true }],
+  ['executed', { executedToday: true }],
+] as const)('AI relay while nominations are %s', (_, flags) => {
+  it.each(['schedule', 'generation', 'append'] as const)('checks the optional discussion window at %s', async boundary => {
+    const f = fixture('nominations');
+    let finish!: () => void;
+    f.spoke.mockImplementationOnce((_, __, call) => new Promise(resolve => {
+      finish = () => resolve({ ...call, update: {}, answer: { say: ['回应'] } });
+    }));
+    if (boundary === 'schedule') f.setWindowFlags(flags);
+    f.emit(f.event('大家怎么看', 'b', undefined, 20));
+    await f.at(0);
+    if (boundary === 'schedule') {
+      expect(f.scheduled).toEqual([]);
+      expect(f.spoke).not.toHaveBeenCalled();
+    } else {
+      expect(f.scheduled).toMatchObject([{ playerId: 'a', opportunityId: JSON.stringify(['public', 20]) }]);
+      expect(f.spoke).toHaveBeenCalledTimes(1);
+      if (boundary === 'generation') f.setWindowFlags(flags);
+      else f.setAppendFlags(flags);
+      finish();
+      await f.at(1800);
+      expect(f.completed).toMatchObject([{ kind: boundary === 'append' ? 'failed' : 'cancelled', playerId: 'a' }]);
+    }
+    expect(f.sends).toEqual([]);
+    await f.delivery.dispose();
+  });
+});
+
+it('keeps a human-directed reply available during nomination review', async () => {
+  const f = fixture('nominations');
+  f.setWindowFlags({ busy: true });
+  f.emit(f.event('2号怎么看', 'human', undefined, 20));
+  await f.at(1750); await f.at(3550);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+  await f.delivery.dispose();
 });
 
 it('opens nominations for public discussion only while awaiting a nomination and before execution', async () => {

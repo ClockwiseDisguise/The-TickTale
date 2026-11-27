@@ -460,7 +460,7 @@ export function createRoomAiDelivery(options: {
         if (!entry) continue;
         schedule(entry, JSON.stringify(['public', event.seq]), { kind: 'speech', channel: 'public', trigger: 'proactive' },
           { channel: 'public' }, 'public-chat', { requiredPublic: !event.ai, counted: event.ai,
-            observedAt: event.at, debouncedHumanWake: !event.ai });
+            eligible: event.ai ? optionalPublicWindow : undefined, observedAt: event.at, debouncedHumanWake: !event.ai });
       }
       if (publicTurns.size) return;
     }
