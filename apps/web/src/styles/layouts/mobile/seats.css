@@ -26,7 +26,7 @@
 .table-metrics b { margin-left: 5px; }
 
 .mobile-room-header .table-config { position: static; display: flex; flex: none; }
-.mobile-room-header .table-config > .icon-button { width: 40px; min-height: 44px; padding: 0; }
+.mobile-room-header .table-config > .icon-button { width: 36px; min-height: 36px; padding: 0; }
 .mobile-room-header .table-config__popover {
   position: absolute;
   top: calc(100% + 5px);

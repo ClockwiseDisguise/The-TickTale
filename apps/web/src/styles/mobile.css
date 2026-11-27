@@ -1,5 +1,17 @@
 /* Shared compact controls. Page geometry belongs to layouts/mobile/*.css. */
 @media (max-width: 900px) {
+  :root { --mobile-header-height: 40px; }
+  .app-header {
+    flex: none; height: calc(var(--mobile-header-height) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    gap: 8px; line-height: 1.4;
+  }
+  .app-header .brand { gap: 6px; min-height: 36px; line-height: 1.25; }
+  .app-header .brand img { width: 24px; height: 24px; }
+  .app-header .brand__wordmark { font-size: 1.25rem; }
+  .app-header__right { gap: 6px; }
+  .app-header .account-menu__trigger { min-height: 36px; gap: 3px; }
+  .app-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
   .table-view { border-radius: inherit; }
   .auth-scene .button, .account-main .button, .game-app .button,
   .single-player-app .button, .modal .button {
@@ -14,13 +26,6 @@
 @media (max-width: 600px) {
   :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { min-width: 0; font-size: .875rem; line-height: 1.75; }
-  .app-header { height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
-  .brand { gap: 6px; min-height: 44px; }
-  .brand img { width: 24px; height: 24px; }
-  .brand__wordmark { font-size: 1.25rem; }
-  .app-header__right { gap: 6px; }
-  .account-menu__trigger { min-height: 44px; gap: 3px; }
-  .account-menu__trigger .avatar { max-width: 28px; max-height: 28px; }
   .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .button { min-height: 36px; padding: 6px 10px; font-size: .8125rem; line-height: 1.4; }
   .button--small { position: relative; min-height: 36px; padding: 4px 10px; }
