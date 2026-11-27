@@ -177,6 +177,54 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
+  it.each([27000, 90000])('publishes a prepared follower once after the late head is acknowledged at %i and its reading gap ends', async acknowledgedAt => {
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    let finishHead!: () => void, headReceipt!: ChatEvent;
+    f.spoke.mockImplementation(async (_, __, call) => {
+      if (call.playerId === 'a') await new Promise<void>(resolve => { finishHead = resolve; });
+      return { ...call, answer: { say: [call.requestId] }, update: {} };
+    });
+    f.disableLookup();
+    f.setAfterAppend(async event => {
+      if (acknowledgedAt > 27000 && event.receipt!.playerId === 'a') {
+        headReceipt = event;
+        throw Error('lost acknowledgement');
+      }
+      f.emit(event);
+    });
+    await f.at(0);
+    const firstFollower = f.scheduled.find(row => row.playerId === 'b')!;
+    await f.at(27000);
+    finishHead(); await flush();
+    await clockThrough(f, 27100, acknowledgedAt);
+    expect(f.spoke.mock.calls.map(call => call[2].playerId)).toEqual(['a', 'b']);
+    if (acknowledgedAt > 27000) { f.emit(headReceipt); f.emit(headReceipt); }
+    await clockThrough(f, acknowledgedAt + 100, acknowledgedAt + 1700);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+    await clockThrough(f, acknowledgedAt + 1800, acknowledgedAt + 10000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+    expect(f.sends[1]!.receipt.operationId).not.toBe(firstFollower.requestId);
+    expect(f.sends[1]!.body).toBe(f.sends[1]!.receipt.operationId);
+    expect(f.seats.get('b')!.turns.read().revision).toBe(1);
+    await f.delivery.dispose();
+  });
+
+  it('advances past a head whose own model times out while the follower waits', async () => {
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    let finishHead!: () => void;
+    f.spoke.mockImplementation(async (_, __, call) => {
+      if (call.playerId === 'a') await new Promise<void>(resolve => { finishHead = resolve; });
+      return { ...call, answer: { say: ['轮到我了'] }, update: {} };
+    });
+    await f.at(0);
+    await f.at(28000);
+    finishHead(); await flush();
+    await clockThrough(f, 28100, 60000);
+    expect(f.spoke.mock.calls.filter(call => call[2].playerId === 'a')).toHaveLength(1);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+    await f.delivery.dispose();
+  });
+
   it.each([26100, 28001])('restores prepared seats when a human reply at %i or its reading gap crosses their deadline', async replyAt => {
     const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
     let finishReply!: () => void;

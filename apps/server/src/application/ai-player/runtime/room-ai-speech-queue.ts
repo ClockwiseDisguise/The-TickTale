@@ -10,7 +10,7 @@ type Job = {
   channel: string;
   notBefore: number;
   controller: AbortController;
-  phase: 'waiting' | 'running' | 'committing' | 'tail';
+  phase: 'waiting' | 'running' | 'prepared' | 'committing' | 'tail';
   signal?: PlayerCallOptions['signal'];
   unblock?: () => void;
   draft?: PlayerTurnResult<SpeechAnswer>;
@@ -64,7 +64,8 @@ export function createRoomSpeechQueue(options: {
     const identity = { playerId, opportunityId, requestId, task, requestTask, deadlineAt };
     const draft = job.draft;
     let event: SpeechCompletion;
-    if (kind !== 'accepted') event = { ...identity, kind };
+    if (kind === 'expired') event = { ...identity, kind, waitingForChannel: job.phase === 'waiting' || job.phase === 'prepared' };
+    else if (kind !== 'accepted') event = { ...identity, kind };
     else if (draft && 'silent' in draft.answer) {
       event = { ...identity, kind: 'silent', result: { ...draft, answer: draft.answer } };
     } else if (draft && 'say' in draft.answer && receipt && job.lastSeq !== undefined) {
@@ -116,10 +117,12 @@ export function createRoomSpeechQueue(options: {
   function release(job: Job) {
     if (!job.unblock || publishing.has(job.channel) || !canSend(job)) return;
     publishing.set(job.channel, job);
+    job.phase = 'running';
     job.unblock();
   }
 
   function prepare(job: Job, signal: AbortSignal): Promise<void> {
+    job.phase = 'prepared';
     return new Promise(resolve => {
       const wake = () => {
         signal.removeEventListener('abort', wake);
