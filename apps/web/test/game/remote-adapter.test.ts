@@ -45,7 +45,7 @@ const roles = ['washerwoman','librarian','investigator','poisoner','imp'].map(id
 function live(decisions: Partial<DecisionDto>[] = [], player = false): SnapshotDto {
   return {
     room:{id:room.id,title:room.title,status:'playing',hostId:'host',storyteller: { kind: 'human', accountId: 'host' },seatCount:5,memberLimit:12,version:1,createdAt:1,updatedAt:1,spectatorVisibility:'public',members:[{accountId:'host',displayName:'说书人',seat:null,joinedAt:1},...roles.map((_role,i)=>({accountId:`p${i+1}`,displayName:`玩家${i+1}`,seat:i+1,joinedAt:1}))]},
-    roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},
+    roles,serverTime:1000,setup,configuration:{...setup,rolePresets:[],pendingChoices:[]},personas:[],
     game:{actions:[],id:'game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:roles.map((role,i)=>({seat:i+1,alive:true,...(!player?{role:role.id,alignment:i<3?'good':'evil'}:{})})),...(player?{self:{seat:1,role:'washerwoman',alignment:'good'}}:{}),journalHead:0,journalEpoch:player?'game:seat1':'game:truth',decisions:decisions.map(decision=>({id:'d1',kind:'storyteller',type:'pairInformation',prompt:'组合信息',canAnswer:true,candidates:[2,3,4],roles:['librarian','investigator'],min:1,max:1,pairs:[{first:2,second:4,roles:['librarian']},{first:3,second:4,roles:['investigator']}],allowNone:false,actorSeat:1,roleId:'washerwoman',...decision})),voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null},
   } as SnapshotDto;
 }
@@ -74,11 +74,14 @@ it('projects server-marked AI membership independently of seat, nickname or disc
   next.room.members[1]!.displayName = 'AI 玩家1';
   next.room.members[2]!.displayName = '普通昵称';
   next.room.members[2]!.ai = true;
+  next.room.members[2]!.personaId = 'pink-elf';
   const adapter = start(true);
   transport.receive(next);
   transport.status('disconnected');
   expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).not.toBe(true);
   expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.aiControlled).toBe(true);
+  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.avatar).toBe('/persona-avatar/pink-elf.webp');
+  expect(adapter.getSnapshot().seats.find(seat => seat.number === 2)?.avatar).toBe('/persona-avatar/pink-elf.webp');
   adapter.dispose?.();
 });
 
@@ -156,6 +159,8 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   fireEvent.click(screen.getByRole('button', { name: '选择空座位添加 AI' }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '4号，空座位' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: 4 } });
+  await act(async () => { await adapter.dispatch({ type: 'setAiPersona', id: 'p2', text: 'pink-elf' }); });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setAiPersona', payload: { roomId: room.id, memberId: 'p2', personaId: 'pink-elf' } });
   expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
   await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));

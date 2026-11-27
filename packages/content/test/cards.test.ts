@@ -17,7 +17,7 @@ it('loads immutable snapshots with a single digest for the shared content releas
   expect(Object.isFrozen(personas)).toBe(true);
   expect(Object.isFrozen(personas.cards)).toBe(true);
   for (const card of Object.values(personas.cards)) {
-    expect(Object.keys(card).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'rewrites', 'stress', 'style', 'summary', 'traits']);
+    expect(Object.keys(card).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'nickname', 'rewrites', 'stress', 'style', 'summary', 'traits']);
     expect(Object.isFrozen(card)).toBe(true);
     for (const array of [card.traits, card.style, card.rewrites, card.avoid]) expect(Object.isFrozen(array)).toBe(true);
     for (const rewrite of card.rewrites) {

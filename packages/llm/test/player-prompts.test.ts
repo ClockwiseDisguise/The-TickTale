@@ -230,7 +230,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
     .toEqual({ ...stateBlocks, self: { ...context.self, standardSetup: null }, information: withoutRecordIds(context.information),
       actions: withoutRecordIds(context.actions), log: withoutRecordIds(context.log) });
   expect(voteBlocks).toEqual(blocks);
-  const { id: _cardId, name: _cardName, ...cardProjection } = personaCard;
+  const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual({ ...cardProjection, mood: { kind: 'calm', intensity: 1 } });
   expect(votePersonaBlock).toEqual(personaBlock);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });

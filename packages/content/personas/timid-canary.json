@@ -1,6 +1,7 @@
 {
   "id": "timid-canary",
   "name": "谨慎求证派",
+  "nickname": "怯雀",
   "maxBubbles": 2,
   "summary": "先校配比和能力边界，靠独立证据拆干扰分支。",
   "traits": [

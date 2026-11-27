@@ -193,6 +193,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'fillAiSeats': case 'clearAiSeats':
         requirePublicSetup();
         return send({ type: command.type === 'fillAiSeats' ? 'room.fillAiSeats' : 'room.clearAiSeats', payload: { roomId: room.id } });
+      case 'setAiPersona': {
+        requirePublicSetup();
+        if (!command.id || !command.text) throw new Error('请选择人设');
+        return send({ type: 'room.setAiPersona', payload: { roomId: room.id, memberId: command.id, personaId: command.text } });
+      }
       case 'addSeat': requireSetup(); return send({ type: 'room.addSeat', payload: { roomId: room.id } });
       case 'setSeatCount': {
         requirePublicSetup();

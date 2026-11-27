@@ -1,6 +1,7 @@
 {
   "id": "cold-recorder",
   "name": "极简算账派",
+  "nickname": "冷面书记",
   "maxBubbles": 1,
   "summary": "先算配比、生死和时序，直接报差额与提名。",
   "traits": [

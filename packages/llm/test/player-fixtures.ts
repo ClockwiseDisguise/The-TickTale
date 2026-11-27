@@ -16,7 +16,7 @@ export const scriptRoles: readonly PublicRoleCard[] = [
 ];
 export const scriptRoleIds = [...scriptRoles.map(role => role.id), 'custom-role'];
 export const personaCard = Object.freeze({
-  id: 'pink-elf', name: '粉色妖精小姐', maxBubbles: 2,
+  id: 'pink-elf', name: '粉色妖精小姐', nickname: '粉精灵', maxBubbles: 2,
   summary: '爱着「人」本身，连人的矛盾也一起爱。',
   traits: Object.freeze(['好奇', '热情']),
   style: Object.freeze(['轻快，句尾常带「呀」「呢」「～」。']),

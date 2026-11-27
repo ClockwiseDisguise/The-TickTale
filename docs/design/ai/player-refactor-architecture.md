@@ -127,7 +127,7 @@ LlmPlayer 的 speak / decide 两个职责入口可以保留，二者使用同一
 
 memory 使用 ownInfoTrust、suspicion、realRole、links；strategy 使用 bluff、stance、disclose、push、note；persona 使用 cardId、mood。删除 trustClaim、considerRoleId、reconsiderOn、preferences、disclosedToAudience、marks、viewpoint、position、heat、iClaimed、iSharedInfo 等旧字段。
 
-运行时状态按本席授权的其他座位初始化。ownInfoTrust 为中等，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、maxBubbles、summary、traits、style、stress、rewrites、avoid 九字段。
+运行时状态按本席授权的其他座位初始化。ownInfoTrust 为中等，其他座位 suspicion 为中立、realRole 的候选与笔记为空，links 为空，bluff/push 为 null，stance 为 watch，disclose 为 others-only，note 为空。persona.cardId 记录所选人设卡的 ID，卡面文本在组装提示时按 ID 从内容包读取；persona.mood 由 state.ts 的状态初始化函数设为 calm/1，随后由模型更新。人设卡含 id、name、nickname、maxBubbles、summary、traits、style、stress、rewrites、avoid 十字段。
 
 ### 5.2 合并规则
 
@@ -241,7 +241,7 @@ packages/
 │  │  ├─ imp.md
 │  │  └─ unknown.md
 │  ├─ personas/
-│  │  ├─ cold-recorder.json       # 九字段卡面；不含 mood
+│  │  ├─ cold-recorder.json       # 十字段卡面；不含 mood
 │  │  ├─ pink-elf.json
 │  │  └─ smiling-fox.json
 │  ├─ knowledge/
@@ -273,6 +273,7 @@ packages/
 {
   "id": "cold-recorder",
   "name": "极简算账派",
+  "nickname": "冷面书记",
   "maxBubbles": 1,
   "summary": "用简明结论和依据交流。",
   "traits": [
@@ -296,7 +297,7 @@ packages/
 }
 ~~~
 
-id/name 是内容管理元数据。summary、traits、style、stress 和 avoid 描述性格、句法与压力反应，rewrites 提供受 maxBubbles 限制的分泡示范。加载器校验结构和逐泡传输边界并深度冻结内容。运行时状态只保存 cardId 与 mood，模型只更新局内情绪。
+id/name 是内容管理元数据，nickname 是玩家列表与聊天里的显示名（不进入提示词）。summary、traits、style、stress 和 avoid 描述性格、句法与压力反应，rewrites 提供受 maxBubbles 限制的分泡示范。加载器校验结构和逐泡传输边界并深度冻结内容。运行时状态只保存 cardId 与 mood，模型只更新局内情绪。
 
 ### 8.2 内容、代码和规则的边界
 

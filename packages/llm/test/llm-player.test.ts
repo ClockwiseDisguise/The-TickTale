@@ -69,7 +69,7 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
     .toEqual({ ...stateBlocks, self: { ...input.self, standardSetup: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },
       information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
-  const { id: _cardId, name: _cardName, ...cardProjection } = personaCard;
+  const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual({ ...cardProjection, mood: input.persona.mood });
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);

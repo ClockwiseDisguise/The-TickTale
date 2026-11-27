@@ -24,6 +24,26 @@ const base = {
   onArrange: () => {}, onUnseat: () => {}, onKick: () => {}, onDisband: () => {}, onLeaveRoom: () => {}, onViewProfile: () => {},
 };
 
+it('lets the preparation controller switch an AI persona from the member roster', () => {
+  const onSetPersona = vi.fn();
+  const bot: RoomMember = { id: 'bot', name: '冷面书记', avatar: '/persona-avatar/cold-recorder.webp', seat: 3,
+    aiControlled: true, personaId: 'cold-recorder', host: false, storyteller: false, self: false };
+  render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', roomMembers: [...members, bot] })} onSetPersona={onSetPersona} />);
+  const picker = screen.getByRole('combobox', { name: '冷面书记的人设' });
+  const row = picker.closest('li')!;
+  expect(row.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/cold-recorder.webp');
+  expect((picker as HTMLSelectElement).value).toBe('cold-recorder');
+  fireEvent.change(picker, { target: { value: 'pink-elf' } });
+  expect(onSetPersona).toHaveBeenCalledWith(expect.objectContaining({ id: 'bot' }), 'pink-elf');
+});
+
+it('hides the persona picker from members who cannot manage AI seats', () => {
+  const bot: RoomMember = { id: 'bot', name: '冷面书记', seat: 3, aiControlled: true, personaId: 'cold-recorder',
+    host: false, storyteller: false, self: false };
+  render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', roomMembers: [...members, bot] })} />);
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
 it('offers member transfer and AI hosting controls during preparation', () => {
   const onTransfer = vi.fn();
   const onAi = vi.fn();

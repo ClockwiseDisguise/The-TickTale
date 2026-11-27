@@ -32,6 +32,76 @@ async function lobby(options: { seats?: number; limit?: number; hosting?: 'ai' |
   return manager;
 }
 
+const personas = [
+  { id: 'cold-recorder', nickname: '冷面书记' }, { id: 'haughty-miss', nickname: '傲娇小姐' },
+  { id: 'lazy-slacker', nickname: '摸鱼懒鬼' }, { id: 'old-letter', nickname: '旧信使' },
+  { id: 'pink-elf', nickname: '粉精灵' }, { id: 'smiling-fox', nickname: '笑面狐' },
+  { id: 'timid-canary', nickname: '怯雀' },
+];
+
+it('assigns each filled AI seat a distinct persona and nickname', async () => {
+  const manager = await lobby({ deps: { personas } });
+  const view = await manager.fillAiSeats(id, owner.accountId);
+  const bots = view.members.filter(member => member.ai);
+  expect(bots).toHaveLength(5);
+  expect(new Set(bots.map(bot => bot.personaId)).size).toBe(5);
+  for (const bot of bots) {
+    expect(personas.find(persona => persona.id === bot.personaId)?.nickname).toBe(bot.displayName);
+  }
+});
+
+it('reuses personas with a numeric suffix once the catalogue is exhausted', async () => {
+  const manager = await lobby({ seats: 10, limit: 20, deps: { personas } });
+  const view = await manager.fillAiSeats(id, owner.accountId);
+  const names = view.members.filter(member => member.ai).map(member => member.displayName);
+  expect(names).toHaveLength(10);
+  expect(new Set(names).size).toBe(10);
+  expect(names.filter(name => name.includes('·')).length).toBe(3);
+});
+
+it('lets the preparation controller switch an AI persona and keeps names unique', async () => {
+  const manager = await lobby({ deps: { personas } });
+  await manager.joinByInvitation(id, guest);
+  const filled = await manager.fillAiSeats(id, owner.accountId);
+  const bots = filled.members.filter(member => member.ai);
+  const [first, second] = bots;
+  const held = new Set(bots.map(member => member.personaId));
+  const replacement = personas.find(persona => !held.has(persona.id))!;
+
+  await expect(manager.setAiPersona(id, stranger, first!.accountId, replacement.id))
+    .rejects.toMatchObject({ code: 'not-member' });
+  await expect(manager.setAiPersona(id, guest.accountId, first!.accountId, replacement.id))
+    .rejects.toMatchObject({ code: 'forbidden' });
+  await expect(manager.setAiPersona(id, owner.accountId, guest.accountId, replacement.id))
+    .rejects.toMatchObject({ code: 'invalid-configuration' });
+  await expect(manager.setAiPersona(id, owner.accountId, first!.accountId, 'missing-persona'))
+    .rejects.toMatchObject({ code: 'invalid-configuration' });
+
+  expect(await manager.setAiPersona(id, owner.accountId, first!.accountId, first!.personaId!)).toEqual(filled);
+
+  const clash = await manager.setAiPersona(id, owner.accountId, first!.accountId, second!.personaId!);
+  const duplicated = clash.members.find(member => member.accountId === first!.accountId)!;
+  expect(duplicated.personaId).toBe(second!.personaId);
+  expect(duplicated.displayName).toBe(`${second!.displayName}·2`);
+
+  const changed = await manager.setAiPersona(id, owner.accountId, first!.accountId, replacement.id);
+  const updated = changed.members.find(member => member.accountId === first!.accountId)!;
+  expect(updated.personaId).toBe(replacement.id);
+  expect(updated.displayName).toBe(replacement.nickname);
+  expect(changed.version).toBe(filled.version + 2);
+});
+
+it('rejects AI persona changes after the game starts', async () => {
+  const manager = await lobby({ deps: { personas } });
+  await manager.joinByInvitation(id, guest);
+  await manager.sit(id, guest.accountId, 2);
+  const filled = await manager.fillAiSeats(id, owner.accountId);
+  const bot = filled.members.find(member => member.ai)!;
+  await manager.startGame(id, owner.accountId, configuration).completed;
+  await expect(manager.setAiPersona(id, owner.accountId, bot.accountId, 'pink-elf'))
+    .rejects.toMatchObject({ code: 'room-started' });
+});
+
 it('fills and clears atomically and leaves seated humans and their version stable on a duplicate request', async () => {
   const changed = vi.fn();
   const manager = await lobby({ hosting: 'ai', deps: { onChange: changed } });

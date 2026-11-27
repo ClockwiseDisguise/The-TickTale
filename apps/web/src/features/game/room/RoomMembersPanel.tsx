@@ -1,13 +1,15 @@
 import { UserPlus, UserRound } from 'lucide-react';
+import { FramedAvatar } from '../../account/FramedAvatar';
 import type { RoomMember, RoomSnapshot } from '../model';
 
-export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
+export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onSetPersona }: {
   aiSeats?: { pick(): void; fill(): void; clear(): void };
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
   onViewProfile?(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
   canTransferStoryteller?: boolean; canTakeStoryteller?: boolean; canUseAiStoryteller?: boolean;
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
+  onSetPersona?(member: RoomMember, personaId: string): void;
 }) {
   const members = [...snapshot.roomMembers].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   const emptySeats = snapshot.seats.filter(seat => !seat.playerId).length;
@@ -41,9 +43,15 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
         const showInvite = onInvite && inviteMember?.id === member.id;
         return <li key={member.id} className={member.self ? 'member-roster__row--self' : undefined}>
           <div className="member-roster__identity">
-            <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
+            <div className="member-roster__head">
+              {member.aiControlled && member.avatar && <FramedAvatar profile={{ displayName: member.name, avatar: member.avatar }} size={24} />}
+              <span className="member-roster__name">{member.name}{member.self && <em>（我）</em>}</span>
+            </div>
             <span className="member-roster__badges">
               {member.aiControlled && <span className="pill">AI</span>}
+              {onSetPersona && member.aiControlled && snapshot.personas.length > 0 && <select className="member-roster__persona" aria-label={`${member.name}的人设`} value={member.personaId ?? ''} disabled={busy} onChange={event => onSetPersona(member, event.target.value)}>
+                {snapshot.personas.map(persona => <option key={persona.id} value={persona.id}>{persona.nickname}</option>)}
+              </select>}
               {member.host && <span className="pill">房主</span>}
               {member.storyteller && <span className="pill">说书人</span>}
               <span className="muted">{member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>

@@ -1,6 +1,7 @@
 {
   "id": "smiling-fox",
   "name": "温和拆招派",
+  "nickname": "笑面狐",
   "maxBubbles": 2,
   "summary": "顺着对方原话往下问，用公开事实指出断点。",
   "traits": [

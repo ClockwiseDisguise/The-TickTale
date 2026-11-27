@@ -164,7 +164,10 @@ export const gameSchema = z.strictObject({
   }
 });
 export const snapshotSchema = z.strictObject({
-  room: roomViewSchema, setup: setupSchema, configuration: configurationSchema.optional(), roles: z.array(roleSchema).max(100), game: gameSchema.nullable(), serverTime: timestampSchema,
+  room: roomViewSchema, setup: setupSchema, configuration: configurationSchema.optional(), roles: z.array(roleSchema).max(100),
+  /** AI 人设清单；成员上的 personaId 在此已登记，昵称供准备期选择器展示。 */
+  personas: z.array(z.strictObject({ id: identifierSchema, nickname: visibleTextSchema(24) })).max(64),
+  game: gameSchema.nullable(), serverTime: timestampSchema,
 });
 export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.discriminatedUnion('type', [z.strictObject({type:z.literal('savant')}), z.strictObject({type:z.literal('artist'),question:visibleTextSchema(4096)})]) }),

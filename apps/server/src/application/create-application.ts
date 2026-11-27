@@ -97,6 +97,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     for (const listener of chatEvents) { try { void Promise.resolve(listener(event)).catch(() => {}); } catch {} }
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
+  const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     manualProgression: options.manualProgression,
     roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
@@ -104,6 +105,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
+    personas,
     archive: archive.observer, flushArchive: archive.flush,
     beforeGameStarted: async (room, gameId) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
@@ -203,7 +205,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         try { game = mapGameSnapshot(await manager.getGameSnapshot(rid, aid)); }
         catch (error) { if (publicError(error).code !== 'game-not-started') throw error; }
       }
-      return snapshotSchema.parse({ room, roles: roleCatalogue(registry), game, setup, ...(configuration ? { configuration } : {}), serverTime: now() });
+      return snapshotSchema.parse({ room, roles: roleCatalogue(registry), personas, game, setup, ...(configuration ? { configuration } : {}), serverTime: now() });
     },
     bindSeatActions(actor, roomId, gameId, seat) {
       return seatActions.bind(actor.id as AccountId, roomId as RoomId, gameId, seat);
@@ -295,6 +297,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.fillAiSeats': result = await manager.fillAiSeats(id, aid); break;
         case 'room.clearAiSeats': result = await manager.clearAiSeats(id, aid); break;
         case 'room.addAiAtSeat': result = await manager.addAiAtSeat(id, aid, request.payload.seat); break;
+        case 'room.setAiPersona': result = await manager.setAiPersona(id, aid, request.payload.memberId as AccountId, request.payload.personaId); break;
         case 'chat.typing': {
           const room = await manager.get(id, aid);
           const member = room.members.find(candidate => candidate.accountId === aid);

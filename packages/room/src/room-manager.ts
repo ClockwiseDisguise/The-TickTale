@@ -21,9 +21,10 @@ import { createChatLog, type ChatChannel, type ChatEntry, type ChatLog, type Cha
 import {
   actorSnapshot, assertGeneratedGameId, assertGeneratedRoomCode, assertIdentifier, assertRoomCode, isRoomKey, leaveSeat,
   normalizeRoomKey, normalizeTitle, readRoomTime, isHumanStoryteller, requirePreparationController, requireHost, requireMember, requireRemovable, requireStoryteller,
-  takeSeat, vacantAiSeats, addAiMembers, isReturningHuman, requireHumanMember,
+  takeSeat, vacantAiSeats, addAiMembers, isReturningHuman, requireHumanMember, uniqueMemberName,
 } from './lobby.js';
 import type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';
+import type { AiSeatProfile } from './lobby.js';
 import {
   normalizeScript, randomRolePresets, roomConfigurationView,
   roomSetupView, sameScript, startSeats,
@@ -158,6 +159,8 @@ export interface RoomManagerDeps {
   readonly onChat?: (event: RoomChatEvent) => void;
   /** Supplies a globally unique virtual identity without creating an account. */
   readonly aiMemberId?: () => AccountId;
+  /** 内容包的人设清单；补位时逐席分配，房主也可在准备期改选。 */
+  readonly personas?: readonly { readonly id: string; readonly nickname: string }[];
   readonly archive?: import('./game-session.js').RoomArchiveObserver;
   readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
@@ -217,6 +220,8 @@ export interface RoomManager {
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   addAiAtSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
+  /** 准备期为某个 AI 座位换人设；显示名同步改为新人设昵称。 */
+  setAiPersona(roomId: RoomId, actorId: AccountId, targetId: AccountId, personaId: string): Promise<RoomView>;
   fillAiSeats(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   clearAiSeats(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   removeSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
@@ -413,6 +418,19 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   };
   const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean | 'discard' | Promise<boolean>): Promise<RoomView> =>
     changeIn(loadLobby, id, mutate);
+  /** 未用过的人设优先随机；座位多于人设时允许重复，重名由房间层加后缀。 */
+  const seatProfiles = (room: Room, seats: readonly number[]): AiSeatProfile[] | undefined => {
+    const personas = deps.personas;
+    if (!personas?.length) return undefined;
+    const used = new Set(room.members.flatMap(member => member.personaId ? [member.personaId] : []));
+    const fresh = personas.filter(persona => !used.has(persona.id));
+    return seats.map(() => {
+      const picked = deps.random.pick(fresh.length ? fresh : personas);
+      const index = fresh.indexOf(picked);
+      if (index >= 0) fresh.splice(index, 1);
+      return { personaId: picked.id, nickname: picked.nickname };
+    });
+  };
   const fillVacancies = (id: RoomId, actorId: AccountId, seat?: number) => change(id, async (room, now) => {
     requirePreparationController(room, actorId);
     const newId = deps.aiMemberId;
@@ -420,7 +438,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     const seats = vacantAiSeats(room, seat);
     if (!seats.length) return false;
     if (!await deps.aiAvailable?.(room.hostId)) throw new RoomError('ai-model-unavailable', '房主尚未配置可用的玩家模型');
-    addAiMembers(room, seats, now, newId);
+    addAiMembers(room, seats, now, newId, seatProfiles(room, seats));
     return true;
   });
   const loadSession = async (
@@ -1011,6 +1029,23 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     }),
     fillAiSeats: (id, actorId) => fillVacancies(id, actorId),
     addAiAtSeat: (id, actorId, seat) => fillVacancies(id, actorId, seat),
+    setAiPersona: (id, actorId, targetId, personaId) => change(id, room => {
+      requirePreparationController(room, actorId);
+      const persona = deps.personas?.find(candidate => candidate.id === personaId);
+      if (!persona) throw new RoomError('invalid-configuration', 'unknown AI persona');
+      const index = room.members.findIndex(member => member.accountId === targetId);
+      if (index < 0 || room.members[index]!.ai !== true) {
+        throw new RoomError('invalid-configuration', 'target is not an AI player');
+      }
+      if (room.members[index]!.personaId === personaId) return false;
+      const others = room.members.filter((_, candidate) => candidate !== index);
+      room.members[index] = {
+        ...room.members[index]!,
+        personaId,
+        displayName: uniqueMemberName(others, persona.nickname),
+      };
+      return true;
+    }),
     clearAiSeats: (id, actorId) => change(id, room => {
       requirePreparationController(room, actorId);
       // 隔离运行时没有 AI 生成器，但读取到的 AI 座位仍需可清理。

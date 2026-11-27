@@ -15,12 +15,19 @@ export const roles: RoleDto[] = [
   { id: 'imp', name: '小恶魔', icon: 'Imp', team: 'demon', enabled: true },
 ];
 export const setup = { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, script: { id: 'tb', name: '暗流涌动', roles: roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 }, seatCount: 7, readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } };
-export function networkSnapshot(): SnapshotDto { return { room: { id: room.id, title: room.title, status: 'lobby', hostId: 'host', storyteller: { kind: 'human', accountId: 'host' }, seatCount: 7, memberLimit: 20, version: 1, createdAt: 1, updatedAt: 1, spectatorVisibility: 'public', members: [{ accountId: 'host', displayName: profile.displayName, seat: null, joinedAt: 1 }, ...Array.from({ length: 7 }, (_, i) => ({ accountId: `p${i+1}`, displayName: `玩家${i+1}`, seat: i+1, joinedAt: 1 }))] }, roles, serverTime: 1000, game: null, setup, configuration: { ...setup, rolePresets: [], pendingChoices: [] } }; }
+export const personas = [
+  { id: 'cold-recorder', nickname: '冷面书记' }, { id: 'haughty-miss', nickname: '傲娇小姐' },
+  { id: 'lazy-slacker', nickname: '摸鱼懒鬼' }, { id: 'old-letter', nickname: '旧信使' },
+  { id: 'pink-elf', nickname: '粉精灵' }, { id: 'smiling-fox', nickname: '笑面狐' },
+  { id: 'timid-canary', nickname: '怯雀' },
+];
+export function networkSnapshot(): SnapshotDto { return { room: { id: room.id, title: room.title, status: 'lobby', hostId: 'host', storyteller: { kind: 'human', accountId: 'host' }, seatCount: 7, memberLimit: 20, version: 1, createdAt: 1, updatedAt: 1, spectatorVisibility: 'public', members: [{ accountId: 'host', displayName: profile.displayName, seat: null, joinedAt: 1 }, ...Array.from({ length: 7 }, (_, i) => ({ accountId: `p${i+1}`, displayName: `玩家${i+1}`, seat: i+1, joinedAt: 1 }))] }, roles, personas, serverTime: 1000, game: null, setup, configuration: { ...setup, rolePresets: [], pendingChoices: [] } }; }
 export function hostSnapshot(patch: Partial<StorytellerSnapshot> = {}): StorytellerSnapshot {
  const seats: StorytellerSnapshot['seats'] = Array.from({ length: 7 }, (_, i) => ({ id: `s${i+1}`, number: i+1, playerId: `p${i+1}`, name: `玩家${i+1}`, online: true, alive: true, deadVoteUsed: false }));
  return { storytellerKind: 'human', deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, viewer: 'storyteller', phase: 'night', dayStage: 'chat', round: 1, scriptId: 'tb', script: { ...setup.script, roles: roles.map(role => role.icon) }, roles, setupChoices: [],
  seats,
  roomMembers: seats.map(seat => ({ id: seat.playerId!, name: seat.name ?? '', seat: seat.number, host: false, storyteller: false, self: false })),
+ personas,
  secretSeats: ['Washerwoman','Librarian','Investigator','Empath','Butler','Poisoner','Imp'].map((role, i) => ({ id: `s${i+1}`, trueRole: role, perceivedRole: role, trueFaction: i<5?'good':'evil', drunk: false, poisoned: false })),
  times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 3 }, paused: false, startedAt: 1, checklist: [{ text: '服务器已允许开场', done: true }],
  journal: [],  voteResults: [], nominated: [], nominators: [], candidateId: null,  queue: [],

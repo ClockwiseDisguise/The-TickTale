@@ -20,6 +20,8 @@ export interface PersonaRewrite {
 export interface PersonaCard {
   readonly id: string;
   readonly name: string;
+  /** 玩家列表与聊天中显示的人设昵称；风格名 `name` 不进入界面。 */
+  readonly nickname: string;
   readonly maxBubbles: 1 | 2;
   readonly summary: string;
   readonly traits: readonly string[];
@@ -29,7 +31,7 @@ export interface PersonaCard {
   readonly avoid: readonly string[];
 }
 
-const personaFields = ['id', 'name', 'maxBubbles', 'summary', 'traits', 'style', 'stress', 'rewrites', 'avoid'] as const;
+const personaFields = ['id', 'name', 'nickname', 'maxBubbles', 'summary', 'traits', 'style', 'stress', 'rewrites', 'avoid'] as const;
 const visibleLine = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
 
 const sha256 = /^[a-f0-9]{64}$/;
@@ -96,6 +98,15 @@ function readPersonaRewrites(value: unknown, maxBubbles: PersonaCard['maxBubbles
   }));
 }
 
+function readPersonaNickname(value: unknown, path: string): string {
+  const nickname = personaText(value, 'nickname', path);
+  if (nickname !== nickname.trim() || nickname !== nickname.normalize('NFC')
+    || [...nickname].length > 12 || !visibleLine.test(nickname)) {
+    throw Error('Invalid persona nickname: ' + path);
+  }
+  return nickname;
+}
+
 function readPersona(text: string, id: string, path: string): PersonaCard {
   const value = record(parseJSON(text, path), path);
   requireFields(value, personaFields, path);
@@ -103,7 +114,7 @@ function readPersona(text: string, id: string, path: string): PersonaCard {
   if (actual !== id || !isText(name)) throw Error('Invalid persona card: ' + path);
   if (maxBubbles !== 1 && maxBubbles !== 2) throw Error('Invalid persona maxBubbles: ' + path);
   return Object.freeze({
-    id, name, maxBubbles,
+    id, name, nickname: readPersonaNickname(value.nickname, path), maxBubbles,
     summary: personaText(value.summary, 'summary', path),
     traits: personaTextList(value.traits, 'traits', path),
     style: personaTextList(value.style, 'style', path),

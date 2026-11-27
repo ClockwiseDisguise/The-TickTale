@@ -40,7 +40,7 @@ it('loads one frozen snapshot with exactly the registered role strategies and th
   expect(content).toEqual(reordered);
   expect(content!.strategies.digest).toBe(content!.personas.digest);
   expect(content!.rulesSource).toEqual(content!.strategies.rulesSource);
-  expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'rewrites', 'stress', 'style', 'summary', 'traits']);
+  expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'nickname', 'rewrites', 'stress', 'style', 'summary', 'traits']);
   for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards, content!.personas,
     content!.personas.cards, content!.personas.cards['pink-elf']]) expect(Object.isFrozen(item)).toBe(true);
 });

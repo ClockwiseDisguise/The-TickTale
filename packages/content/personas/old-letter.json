@@ -1,6 +1,7 @@
 {
   "id": "old-letter",
   "name": "沉稳复盘派",
+  "nickname": "旧信使",
   "maxBubbles": 2,
   "summary": "把配比、死亡时序和证词串起来，按剩余轮次排优先级。",
   "traits": [

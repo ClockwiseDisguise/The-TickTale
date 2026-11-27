@@ -38,6 +38,24 @@ it('projects AI seats and rejects AI members that are unseated or own the room',
   expect(roomViewSchema.safeParse({ ...aiRoom, members: [...room.members, { ...ai, ai: false }] }).success).toBe(false);
 });
 
+it('keeps persona ids on AI seats and rejects them on human members', () => {
+  const ai = { accountId: 'ai_0123456789ab', displayName: '冷面书记', seat: 2, joinedAt: 0, ai: true, personaId: 'cold-recorder' };
+  expect(roomViewSchema.safeParse({ ...room, members: [...room.members, ai] }).success).toBe(true);
+  expect(roomViewSchema.safeParse({
+    ...room, members: [...room.members, { ...room.members[0], personaId: 'cold-recorder' }],
+  }).success).toBe(false);
+});
+
+it('accepts only a member id and a persona id when switching an AI persona', () => {
+  const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'persona', type: 'room.setAiPersona' };
+  expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: room.id, memberId: 'ai_bot', personaId: 'cold-recorder' } }).success).toBe(true);
+  for (const payload of [
+    { roomId: room.id, personaId: 'cold-recorder' },
+    { roomId: room.id, memberId: 'ai_bot' },
+    { roomId: room.id, memberId: 'ai_bot', personaId: 'cold-recorder', nickname: '改名' },
+  ]) expect(clientRequestSchema.safeParse({ ...request, payload }).success).toBe(false);
+});
+
 it('accepts the AI seat commands and the public typing signal with only a room id', () => {
   const request = (type: string, payload: unknown) => ({ version: PROTOCOL_VERSION, kind: 'request', requestId: 'req-ai', type, payload });
   for (const type of ['room.fillAiSeats', 'room.clearAiSeats', 'chat.typing']) {

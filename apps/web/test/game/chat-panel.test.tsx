@@ -265,7 +265,7 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
   const humanAvatar = '/api/avatars/p1/0123456789abcdef.png';
   const members = [
     { id: 'p1', name: 'AI 玩家1', avatar: humanAvatar, seat: 1, aiControlled: false, host: false, storyteller: false, self: false },
-    { id: 'p10', name: '钟楼旅人', avatar: '/api/avatars/p10/0123456789abcdef.png', seat: 10, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: 'p10', name: '钟楼旅人', seat: 10, aiControlled: true, host: false, storyteller: false, self: false },
   ];
   chat.history.mockResolvedValue({ channel: 'public', entries: [
     { ...entry(1, '真人消息'), sender: { accountId: 'p1', displayName: 'AI 玩家1' } },
@@ -277,6 +277,23 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
   expect(botMessage.querySelector('img')).toBeNull();
   expect(screen.getByRole('button', { name: /钟楼旅人/ }).querySelector('.avatar')?.textContent).toBe('10');
   expect(screen.getByText('真人消息').closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(humanAvatar);
+});
+
+it('prefers a persona avatar for AI seats and keeps the seat badge when none is mapped', async () => {
+  const { chat } = fixture();
+  const members = [
+    { id: 'bot', name: '粉精灵', avatar: '/persona-avatar/pink-elf.webp', seat: 3, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: 'bot2', name: '旧信使', seat: 4, aiControlled: true, host: false, storyteller: false, self: false },
+  ];
+  chat.history.mockResolvedValue({ channel: 'public', entries: [
+    { ...entry(1, '人设头像'), sender: { accountId: 'bot', displayName: '粉精灵' } },
+    { ...entry(2, '无头像'), sender: { accountId: 'bot2', displayName: '旧信使' } },
+  ], head: 2, hasMore: false });
+  render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
+  expect((await screen.findByText('人设头像')).closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/pink-elf.webp');
+  const fallback = (await screen.findByText('无头像')).closest('.chat-message')!;
+  expect(fallback.querySelector('img')).toBeNull();
+  expect(fallback.querySelector('.avatar')?.textContent).toBe('4');
 });
 
 it('reads a departed sender avatar from the public profile and falls back to initials when it fails', async () => {

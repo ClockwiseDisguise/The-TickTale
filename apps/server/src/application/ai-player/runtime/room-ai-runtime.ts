@@ -42,6 +42,16 @@ export interface RoomAiRuntimeOptions {
   timing?: Partial<PlayerTiming>;
 }
 
+/** 入座时已锁定的人设优先；缺省或未知 id 回退到随机一张，保证旧房间也能开局。 */
+export function seatPersona(
+  cards: PlayerContent['personas']['cards'], personaId: string | undefined, random: () => number,
+) {
+  const pinned = personaId ? cards[personaId] : undefined;
+  if (pinned) return pinned;
+  const all = Object.values(cards);
+  return all[randomIndex(all.length, random)]!;
+}
+
 export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
   const active = new Map<string, ActiveRoom>();
   const draining = new Map<string, { room: ActiveRoom; done: Promise<void> }>();
@@ -87,12 +97,11 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const scriptRoleIds = Object.freeze([...scriptRoles]);
       const cards = Object.freeze(playerPublicRoleCards(scriptRoleIds).map(card => Object.freeze(card)));
       const table = view.members.flatMap(member => member.seat === null ? [] : [member.seat]);
-      const personas = Object.values(content.personas.cards);
       const seats = new Map<string, RoomActionSeat>();
       for (const member of bots) {
         const seat = member.seat!;
         const actor = { id: member.accountId, displayName: member.displayName };
-        const persona = personas[randomIndex(personas.length, options.random ?? Math.random)]!;
+        const persona = seatPersona(content.personas.cards, member.personaId, options.random ?? Math.random);
         const trace = options.traces?.bind({ gameId, roomId: view.id, actorId: actor.id, actorKind: 'player', seat });
         const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds, maxBubbles: persona.maxBubbles },
           initialState: createInitialPlayerState(table.filter(number => number !== seat), { cardId: persona.id }) });

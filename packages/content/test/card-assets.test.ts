@@ -113,6 +113,20 @@ it('requires a valid bubble limit and nonempty persona text lists', () => fixtur
   await rejects({ avoid: undefined }, /Unexpected JSON fields/);
 }));
 
+it('requires a nonempty, single-line nickname of at most 12 characters', () => fixture(async root => {
+  const path = new URL('personas/pink-elf.json', root);
+  const card = JSON.parse(await readFile(path, 'utf8'));
+  const rejects = async (nickname: unknown, error: RegExp) => {
+    await writeFile(path, JSON.stringify({ ...card, nickname }));
+    await expect(loadContentCards(root)).rejects.toThrow(error);
+  };
+  await rejects(undefined, /Unexpected JSON fields/);
+  for (const nickname of ['', ' ', 3, ' 粉精灵', '粉精灵 ', '粉\n精灵', 'e\u0301']) await rejects(nickname, /persona nickname/);
+  await rejects('𠮷'.repeat(13), /persona nickname/);
+  await writeFile(path, JSON.stringify({ ...card, nickname: '𠮷'.repeat(12) }));
+  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': { nickname: '𠮷'.repeat(12) } } });
+}));
+
 it('requires a rewrite with bounded, single-line NFC bubbles', () => fixture(async root => {
   const path = new URL('personas/cold-recorder.json', root);
   const card = JSON.parse(await readFile(path, 'utf8'));

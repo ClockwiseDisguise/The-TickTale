@@ -669,7 +669,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
               onViewProfile={roomManagement ? member => setViewedMember(member) : undefined} onInvite={roomManagement && preparing ? goToFriends : undefined}
               canTransferStoryteller={roomManagement && canManageStoryteller} canTakeStoryteller={roomManagement && canTakeStoryteller}
               canUseAiStoryteller={roomManagement && canUseAiStoryteller}
-              onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />}
+              onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller}
+              onSetPersona={canManageAiSeats ? (member, personaId) => send({ type: 'setAiPersona', id: member.id, text: personaId }) : undefined} />}
             {staticTab === 'script' && <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups}
               onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
           </div>

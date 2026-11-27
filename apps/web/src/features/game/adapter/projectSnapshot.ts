@@ -1,5 +1,6 @@
 import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
+import { personaAvatar } from '../../../shared/personas';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
@@ -30,7 +31,8 @@ export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: member.displayName, avatar: member.avatar, avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
+    id: member.accountId, name: member.displayName, avatar: member.avatar ?? personaAvatar(member.personaId), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
+    ...(member.personaId ? { personaId: member.personaId } : {}),
     ...(member.ai ? { aiControlled: true } : {}),
     host: member.accountId === latest!.room.hostId,
     storyteller: isHumanStoryteller(latest!.room, member.accountId),
@@ -83,7 +85,7 @@ export function projectSnapshot({
     const number = index + 1;
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
-    return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, avatar: member?.avatar, online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
@@ -174,6 +176,7 @@ export function projectSnapshot({
       'mastermind-no-execution': '主谋的额外白天无人被处决，善良阵营获胜',
     } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
     roomMembers, memberLimit: latest?.room.memberLimit,
+    personas: latest?.personas ?? [],
     storytellerKind: latest?.room.storyteller.kind,
     isRoomHost: latest?.room.hostId === room.profile.id,
     canStartGame: latest?.setup.readiness.canStart,

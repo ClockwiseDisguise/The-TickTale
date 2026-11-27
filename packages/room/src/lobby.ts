@@ -67,15 +67,42 @@ export function vacantAiSeats(room: Room, requestedSeat?: number): number[] {
   return seats;
 }
 
-export function addAiMembers(room: Room, seats: readonly number[], joinedAt: number, newId: () => AccountId): void {
+/** AI 补位时由内容包投影出的逐席人设；昵称直接成为成员显示名。 */
+export interface AiSeatProfile {
+  readonly personaId: string;
+  readonly nickname: string;
+}
+
+/** 同一人设被多次补位时追加 `·2`、`·3`，让聊天行仍可区分。 */
+export function uniqueMemberName(members: readonly Pick<RoomMember, 'displayName'>[], base: string): string {
+  const used = new Set(members.map(member => member.displayName));
+  if (!used.has(base)) return base;
+  for (let index = 2; ; index += 1) {
+    const name = `${base}·${index}`;
+    if (!used.has(name)) return name;
+  }
+}
+
+export function addAiMembers(
+  room: Room, seats: readonly number[], joinedAt: number, newId: () => AccountId, profiles?: readonly AiSeatProfile[],
+): void {
+  if (profiles && profiles.length !== seats.length) {
+    throw new RoomError('invalid-configuration', 'AI seat profiles must match the seats being filled');
+  }
   const usedIds = new Set([...room.bannedAccountIds, ...room.members.map(member => member.accountId)]);
-  for (const seat of seats) {
+  seats.forEach((seat, index) => {
     const accountId = newId();
     assertIdentifier(accountId);
     if (usedIds.has(accountId)) throw new RoomError('invalid-configuration', 'generated player identifier already in use');
     usedIds.add(accountId);
-    room.members.push({ accountId, displayName: `AI 玩家 ${seat}号`, joinedAt, seat, ai: true });
-  }
+    const profile = profiles?.[index];
+    room.members.push({
+      accountId,
+      displayName: profile ? uniqueMemberName(room.members, profile.nickname) : `AI 玩家 ${seat}号`,
+      joinedAt, seat, ai: true,
+      ...(profile ? { personaId: profile.personaId } : {}),
+    });
+  });
 }
 
 export function leaveSeat(room: Room, id: AccountId): boolean {

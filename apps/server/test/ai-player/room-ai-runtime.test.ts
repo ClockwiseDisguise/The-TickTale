@@ -8,7 +8,7 @@ import { playerTiming } from '../../src/application/ai-player/runtime/player-tim
 import { readServerConfig } from '../../src/infrastructure/env.js';
 import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import type { RoomView } from '@ticktale/room';
-import { createRoomAiRuntime, type RoomPlayerBinding } from '../../src/application/ai-player/runtime/room-ai-runtime.js';
+import { createRoomAiRuntime, seatPersona, type RoomPlayerBinding } from '../../src/application/ai-player/runtime/room-ai-runtime.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import type { AccountId } from '@ticktale/core';
 
@@ -35,6 +35,14 @@ it('produces the same bundle fingerprint from loaded content and the release art
   expect(() => readServerConfig({ TICKTALE_PLAYER_INPUT_CAPACITY_CHARS: '0' })).toThrow();
 });
 
+it('pins a seat to its stored persona and falls back to a random one for unknown ids', () => {
+  const cards = content.personas.cards;
+  expect(seatPersona(cards, 'timid-canary', () => 0)).toBe(cards['timid-canary']);
+  const fallback = seatPersona(cards, 'retired-persona', () => 0);
+  expect(Object.values(cards)).toContain(fallback);
+  expect(seatPersona(cards, undefined, () => 0)).toBe(Object.values(cards)[0]);
+});
+
 it('drives only explicitly bound ordinary room seats with the starting host, and closes each room once', async () => {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
@@ -59,6 +67,9 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const filled = await send('room.fillAiSeats', { roomId }) as RoomViewDto;
   const bots = filled.members.filter(member => member.ai);
   expect(bots.map(member => member.seat).sort()).toEqual([1, 2, 4, 5]);
+  const listed = await send('session.get', { roomId }) as { personas: { id: string; nickname: string }[] };
+  expect(listed.personas).toHaveLength(7);
+  for (const bot of bots) expect(listed.personas.some(persona => persona.id === bot.personaId)).toBe(true);
   expect(createRoomPlayer).not.toHaveBeenCalled();
   await send('game.start', { roomId });
   await vi.waitFor(() => expect(createRoomPlayer).toHaveBeenCalledTimes(4));

@@ -105,6 +105,8 @@ export interface RoomActor {
 export interface RoomMember extends RoomActor {
   /** 服务端补位的 AI 座位：仅补位接口新增；clearAiSeats、kick、removeSeat、缩座与最后真人离开时删除。 */
   readonly ai?: true;
+  /** AI 座位锁定的人设卡 id；昵称由人设卡提供，入座时写入 displayName。 */
+  personaId?: string;
   /** null 表示未占玩家座位；说书人必须保持 null。 */
   seat: number | null;
   readonly joinedAt: number;
@@ -202,6 +204,7 @@ export function roomView(room: Room): RoomView {
       ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}),
       ...(member.bubbleThemeId ? { bubbleThemeId: member.bubbleThemeId } : {}),
       ...(member.ai === true ? { ai: true as const } : {}),
+      ...(member.personaId ? { personaId: member.personaId } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };
