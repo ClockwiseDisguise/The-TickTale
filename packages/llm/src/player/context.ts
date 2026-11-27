@@ -1,5 +1,5 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, confidenceLabels, disclosureModes, linkKinds, moodIntensities, moodKinds, strategyStances, suspicionLabels,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, strategyStances,
   type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
   type PlayerTask,
 } from './types.js';
@@ -73,14 +73,7 @@ function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
 
 function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState {
   return {
-    memory: {
-      ownInfoTrust: member(memory.ownInfoTrust, confidenceLabels),
-      suspicion: Object.fromEntries(Object.entries(memory.suspicion).map(([seat, label]) => [integer(Number(seat)), member(label, suspicionLabels)])),
-      realRole: Object.fromEntries(Object.entries(memory.realRole).map(([seat, hypothesis]) => [integer(Number(seat)), {
-        candidates: hypothesis!.candidates.map(candidate => ({ role: text(candidate.role), sure: member(candidate.sure, confidenceLabels) })), note: text(hypothesis!.note),
-      }])),
-      links: memory.links.map(link => ({ a: integer(link.a), b: integer(link.b), kind: member(link.kind, linkKinds), strength: member(link.strength, confidenceLabels) })),
-    },
+    memory: { notebook: text(memory.notebook) },
     strategy: {
       bluff: strategy.bluff === null ? null : snapshotBluff(strategy.bluff),
       stance: member(strategy.stance, strategyStances), disclose: member(strategy.disclose, disclosureModes),

@@ -11,13 +11,10 @@ const claimed = {
 } as const;
 
 describe('player state', () => {
-  it('initializes other seats and keeps persona text out of runtime state', () => {
+  it('initializes empty notebook and keeps persona text out of runtime state', () => {
     const before = createInitialPlayerState([2, 4], persona);
     expect(before).toEqual({
-      memory: {
-        ownInfoTrust: '中等', suspicion: { 2: '中立', 4: '中立' },
-        realRole: { 2: { candidates: [], note: '' }, 4: { candidates: [], note: '' } }, links: [],
-      },
+      memory: { notebook: '' },
       strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
       persona: { cardId: 'pink-elf', mood: { kind: 'calm', intensity: 1 } },
     });
@@ -36,59 +33,27 @@ describe('player state', () => {
     expect(applyStatePatch(before, {}, scope)).toEqual(before);
   });
 
-  it('merges per-seat maps and applies partial role and mood updates', () => {
+  it('replaces notebook verbatim and applies partial mood updates without mutating prior state', () => {
     const before = applyStatePatch(initial(), {
-      memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }], note: '原笔记' } } },
+      memory: { notebook: '[D1公聊] 4号认领厨师' },
       persona: { mood: { intensity: 3 } },
     }, scope);
     const after = applyStatePatch(before, {
-      memory: { suspicion: { 2: '高度怀疑', 4: '高度信任', 5: '比较信任' }, realRole: { 4: { note: '新笔记' }, 5: {} } },
+      memory: { notebook: '[D1公聊] 4号认领厨师\n[推演] 世界A：4号真则2号假' },
       persona: { mood: { kind: 'eager' } },
     }, scope);
-    expect(after.memory.suspicion).toEqual({ 2: '高度怀疑', 4: '高度信任', 5: '比较信任' });
-    expect(after.memory.realRole).toEqual({
-      2: { candidates: [], note: '' }, 4: { candidates: [{ role: 'imp', sure: '极低' }], note: '新笔记' },
-      5: { candidates: [], note: '' },
-    });
+    expect(after.memory).toEqual({ notebook: '[D1公聊] 4号认领厨师\n[推演] 世界A：4号真则2号假' });
     expect(after.persona).toEqual({ ...persona, mood: { kind: 'eager', intensity: 3 } });
-    expect(before.memory.suspicion).toEqual({ 2: '中立', 4: '中立' });
-    expect(before.memory.realRole[4]?.note).toBe('原笔记');
+    expect(before.memory.notebook).toBe('[D1公聊] 4号认领厨师');
   });
 
-  it.each(['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] as const)(
-    'uses the exact suspicion label %s',
-    label => {
-      const before = applyStatePatch(initial(), { memory: { suspicion: { 2: '高度信任' } } }, scope);
-      expect(applyStatePatch(before, { memory: { suspicion: { 2: label } } }, scope).memory.suspicion[2]).toBe(label);
-    },
-  );
-
-  it.each(['极低', '较低', '中等', '较高', '极高'] as const)('keeps the exact confidence label %s across all state fields', label => {
-    const after = applyStatePatch(initial(), { memory: {
-      ownInfoTrust: label,
-      links: [{ a: 2, b: 4, kind: 'ally', strength: label }],
-      realRole: { 4: { candidates: [{ role: 'imp', sure: label }] } },
-    } }, scope);
-    expect(after.memory.ownInfoTrust).toBe(label);
-    expect(after.memory.links[0]?.strength).toBe(label);
-    expect(after.memory.realRole[4]?.candidates).toEqual([{ role: 'imp', sure: label }]);
-  });
-
-  it.each([0, 0.5, 1, '0.5', '高', null])('rejects numeric or unknown confidence values %s', value => {
-    for (const memory of [
-      { ownInfoTrust: value },
-      { links: [{ a: 2, b: 4, kind: 'ally', strength: value }] },
-      { realRole: { 4: { candidates: [{ role: 'imp', sure: value }] } } },
-    ]) expect(() => applyStatePatch(initial(), { memory } as PlayerStatePatch, scope)).toThrow();
-  });
-
-  it('clears links, bluff and push using their explicit empty values', () => {
+  it('clears notebook, bluff and push using their explicit empty values', () => {
     const before = applyStatePatch(initial(), {
-      memory: { links: [{ a: 2, b: 4, kind: 'ally', strength: '中等' }] },
+      memory: { notebook: '旧笔记' },
       strategy: { bluff: claimed, push: { target: 5 } },
     }, scope);
-    const after = applyStatePatch(before, { memory: { links: [] }, strategy: { bluff: null, push: null } }, scope);
-    expect(after.memory.links).toEqual([]);
+    const after = applyStatePatch(before, { memory: { notebook: '' }, strategy: { bluff: null, push: null } }, scope);
+    expect(after.memory.notebook).toBe('');
     expect(after.strategy).toEqual({ bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' });
   });
 
@@ -131,44 +96,14 @@ describe('player state', () => {
     } } } as PlayerStatePatch, scope)).toThrow();
   });
 
-  it('clears candidates immediately without changing the retained note or prior state', () => {
-    const before = applyStatePatch(initial(), { memory: { realRole: { 4: {
-      note: '原笔记', candidates: [{ role: 'poisoner', sure: '较高' }, { role: 'empath', sure: '较低' }],
-    } } } }, scope);
-    const patch = { memory: { realRole: { 4: { candidates: [] } } } };
-    const first = applyStatePatch(before, patch, scope);
-    expect(first.memory.realRole[4]).toEqual({ note: '原笔记', candidates: [] });
-    expect(applyStatePatch(first, patch, scope)).toEqual(first);
-    expect(before.memory.realRole[4]?.candidates[0]?.sure).toBe('较高');
-  });
-
-  it('replaces only the specified seat candidates and preserves model order and independent labels', () => {
-    const before = applyStatePatch(initial(), { memory: { realRole: { 4: {
-      candidates: [{ role: 'imp', sure: '较高' }, { role: 'empath', sure: '中等' }],
-    } } } }, scope);
-    const patch = { memory: { realRole: { 4: { candidates: [
-      { role: 'empath', sure: '极高' }, { role: 'poisoner', sure: '极低' }, { role: 'chef', sure: '极高' },
-    ] } } } } as const;
-    const first = applyStatePatch(before, patch, scope);
-    expect(first.memory.realRole[4]?.candidates).toEqual(patch.memory.realRole[4].candidates);
-    expect(first.memory.realRole[2]).toEqual(before.memory.realRole[2]);
-    expect(applyStatePatch(first, patch, scope)).toEqual(first);
-  });
-
   it.each([
-    { memory: { ownInfoTrust: NaN } },
-    { memory: { ownInfoTrust: Infinity } },
-    { memory: { links: [{ a: 2, b: 4, kind: 'ally', strength: -Infinity }] } },
-    { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: NaN }] } } } },
-    { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }, { role: 'imp', sure: '极高' }] } } } },
-    { memory: { realRole: { 4: { candidates: [{ role: 'EMPATH', sure: '极高' }] } } } },
-    { memory: { realRole: { 3: {} } } },
-    { memory: { suspicion: { 2: 0.5 } } },
-    { memory: { suspicion: { 2: '怀疑' } } },
-    { memory: { suspicion: { '02': '中立' } } },
-    { memory: { suspicion: { 3: '中立' } } },
-    { memory: { links: [{ a: 2, b: 3, kind: 'ally', strength: '极低' }] } },
-    { memory: { links: null } },
+    { memory: { notebook: null } },
+    { memory: { notebook: 123 } },
+    { memory: { notebook: undefined } },
+    { memory: { ownInfoTrust: '中等' } },
+    { memory: { suspicion: { 2: '中立' } } },
+    { memory: { realRole: { 4: { note: '旧字段' } } } },
+    { memory: { links: [] } },
     { strategy: { push: { target: 3 } } },
     { strategy: { push: { target: 2, note: '' } } },
     { strategy: { bluff: { ...claimed, roleId: 'unknown' } } },

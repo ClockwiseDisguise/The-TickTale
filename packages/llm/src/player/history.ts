@@ -19,8 +19,32 @@ export interface PlayerPromptHistory {
   readonly log: readonly PlayerHistoryGroup<PromptLogEntry>[];
 }
 
+export interface PlayerOwnStatement {
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly channel: 'public' | 'direct' | 'evil';
+  readonly to?: PlayerPromptSpeaker;
+  readonly text: string;
+}
+
 export function promptSpeaker(speaker: PlayerChatSpeaker): PlayerPromptSpeaker {
   return typeof speaker === 'number' ? speaker : { kind: speaker.kind, name: speaker.name };
+}
+
+export function extractOwnStatements(records: readonly PlayerLogEntry[], selfSeat: number): readonly PlayerOwnStatement[] {
+  const statements: PlayerOwnStatement[] = [];
+  for (const row of records) {
+    if (row.kind !== 'chat' || row.from !== selfSeat) continue;
+    const channel = row.channel === 'evil' ? 'evil' : row.to !== undefined ? 'direct' : 'public';
+    statements.push({
+      day: row.day,
+      phase: row.phase,
+      channel,
+      ...(row.to === undefined ? {} : { to: promptSpeaker(row.to) }),
+      text: row.text,
+    });
+  }
+  return statements;
 }
 
 export function groupPlayerLog(records: readonly PlayerLogEntry[]): PlayerPromptHistory['log'] {

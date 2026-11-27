@@ -36,10 +36,9 @@ it('copies only authorized model fields when an upstream row has hidden data', (
   expect(first.self.butlerVote).toEqual({ master: 2, unlocked: true });
 });
 
-it('copies all original history and leaves accepted model state and candidate weights intact', () => {
+it('copies all original history and leaves accepted model state intact', () => {
   const base = modelInput();
-  const candidates = [{ role: 'imp', sure: '较高' }] as const;
-  const state = { ...base.memory, realRole: { 2: { candidates, note: '保留\n原文' } } };
+  const state = { notebook: '保留\n原文' };
   const body = '「他说：“我是圣徒。”」'.repeat(38);
   const log = Array.from({ length: 80 }, (_, offset) => ({ id: `chat${offset}`, kind: 'chat' as const, day: 1,
     phase: 'day' as const, from: { kind: 'spectator' as const, id: 'spec', name: '观众' }, text: body }));
@@ -50,5 +49,5 @@ it('copies all original history and leaves accepted model state and candidate we
   expect(result.log[0]).not.toBe(log[0]);
   expect(result.log[0]).toMatchObject({ text: body, from: { kind: 'spectator', id: 'spec', name: '观众' } });
   expect(result.memory).toEqual(state);
-  expect(result.memory.realRole[2]?.candidates).not.toBe(candidates);
+  expect(result.memory).not.toBe(state);
 });

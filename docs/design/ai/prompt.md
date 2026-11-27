@@ -1,10 +1,10 @@
 # AI 玩家提示与回合协议
 
-每次发言或游戏操作使用 `player-turn-v4`。模型收到两条消息，一条 `system`，一条 `user`。
+每次发言或游戏操作使用 `player-turn-v5`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
 system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
-user   = self + information + actions + log + memory + strategy + persona + task + contract
+user   = persona + standardSetup + information + actions + log + myPastStatements + self + memory + strategy + mood + task + contract
 ~~~
 
 本页定义消息与操作契约。[玩家状态](player-state.md) 定义三个可回写状态块及其更新规则，[策略与表达](strategy-model.md) 说明模型如何使用它们。
@@ -47,17 +47,20 @@ user   = self + information + actions + log + memory + strategy + persona + task
 
 | 字段 | 来源与含义 |
 | --- | --- |
-| `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
+| `persona` | 静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`（不含易变 `mood`，置于 `user` 最前端以利于前缀缓存）。 |
+| `standardSetup` | 按公开 `table` 总席位数（含死亡席位）查得的标准初始配比（5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其余返回 `null`）。 |
 | `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ text }] }`。 |
 | `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。待发送草稿不会进入。 |
 | `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `kind`、`text`，不带记录 ID，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
-| `memory` | 模型跨轮保留的读数可信度、对席位的怀疑与身份假设，以及关系判断。 |
+| `myPastStatements` | 从 `log` 中按 `kind === 'chat' && from === self.seat` 纯机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径一致性，零语义解析。 |
+| `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
+| `memory` | 模型跨轮保留的自由文本推理笔记 `{ notebook }`。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
-| `persona` | 所选人设的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid` 和此刻的 `mood`。 |
+| `mood` | 此刻情绪状态 `{ kind, intensity }`（置于易变尾部，避免破坏前缀缓存）。 |
 
 `self` 还包含从本席授权快照读取的 `day`、`phase`、可用时的 `dayStage`，以及公开 `table` 名册，每项仅含 `{ seat, name, alive }`。有公开提名或表决时，投影 `pendingNomination?: { nominator, nominee }` 和 `voting?: { nominator, nominee, threshold?, ballots? }`。`ballots` 原样投影本席已可见的当前 `{ seat, raised, counted? }`，保留尚未结算的公开举手状态。本席自己的 `deadVoteAvailable?: boolean`、当前剩余技能次数 `remaining?: 0 | 1` 和 `butlerVote?: { master: number | null, unlocked: boolean }` 仅在授权快照提供时投影。`dayStage` 沿用正式快照值。所有字段采用明确的白名单，实际操作仍以当前任务资格为准。
 
-出站 `self.standardSetup` 按公开 `table` 的总席位数（含死亡席位）查标准初始配比。5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其他人数返回 `null`。配比是按人数固定的公开规则基准，角色能力导致的配比变化仍须结合公开信息推理。
+顶层 `standardSetup` 按公开 `table` 的总席位数（含死亡席位）查标准初始配比。5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其他人数返回 `null`。配比是按人数固定的公开规则基准，角色能力导致的配比变化仍须结合公开信息推理。
 
 `phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。记录 ID 和内部排序计数仅由宿主管理。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
 
@@ -74,9 +77,7 @@ user   = self + information + actions + log + memory + strategy + persona + task
 ]
 ~~~
 
-`memory.ownInfoTrust`、`realRole[].candidates[].sure`、`links[].strength` 均使用 `极低`、`较低`、`中等`、`较高`、`极高`，输入与回写不接受数字，也不映射回数值。`contract.$defs.confidence` 只声明一次五档枚举，三个字段引用同一定义。技能剩余次数、候选数量和情绪 1–3 档保留各自的计数或档位含义。
-
-`contract.$defs` 还统一声明 `seat`、`seatKey` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围。身份候选数组保留角色数上限；候选角色去重由运行时解析器校验。
+`contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；`memory` 仅含自由文本字符串字段 `notebook`。
 
 房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
 
@@ -113,8 +114,7 @@ type SpeechAnswer = { readonly say: readonly string[]; readonly mentions?: reado
 {
   "update": {
     "memory": {
-      "suspicion": { "4": "有些怀疑" },
-      "realRole": { "4": { "note": "追问我前还没有说明自己的读数。" } }
+      "notebook": "[D1公聊] 4号尚未报读数却催我交底；[推演] 2/5中至少1名登记投毒者"
     },
     "strategy": { "stance": "defend", "disclose": "full", "push": { "target": 4 } },
     "persona": { "mood": { "kind": "pressed", "intensity": 2 } }

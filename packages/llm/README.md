@@ -6,9 +6,9 @@
 
 `createLlmPlayer(options)` 接收本局已加载的 `PlayerContent`、公开剧本角色 ID 和角色卡，从其绑定的账号加载模型凭据。普通房间使用 [createRoomPlayerModel](../../apps/server/src/application/ai-player/runtime/room-player-model.ts) 创建每席 provider。请求由 `speak(context, task, call)` 或 `decide(context, task, call)` 发出，返回带 `gameId`、`playerId`、`requestId` 的 `PlayerTurnResult`。
 
-- 每次请求两条消息。固定 `system` 包含共用提示、认知阵营说明、输出约束、公开剧本角色表，末尾为只读 `roleStrategies: { own, bluff }`，统一提供本席认知角色和当前不同伪装角色的打法卡。最多两张，无不同伪装时 `bluff` 为 `null`。认知角色、阵营或不同伪装角色变化时重建前缀；聊天、笔记和情绪变化不重建。动态 `user` 包含 `self`、`information`、`actions`、`log`、`memory`、`strategy`、`persona`、`task` 和 `contract`。本席可见的原始记录完整发送。
-- 当前协议 `player-turn-v4` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
-- 模型维护三个状态块。怀疑沿用五档标签，读数可信度、角色把握和关系强度统一使用极低、较低、中等、较高、极高。状态解析校验结构、枚举与注册范围，再按约定局部合并；不映射数值或归一化。
+- 每次请求两条消息。固定 `system` 包含共用提示、认知阵营说明、输出约束、公开剧本角色表，末尾为只读 `roleStrategies: { own, bluff }`，统一提供本席认知角色和当前不同伪装角色的打法卡。最多两张，无不同伪装时 `bluff` 为 `null`。认知角色、阵营或不同伪装角色变化时重建前缀；聊天、笔记和情绪变化不重建。动态 `user` 按前缀缓存友好顺序排布：静态段（`persona`、`standardSetup`）→ 仅追加段（`information`、`actions`、`log`、`myPastStatements`）→ 每轮易变段（`self`、`memory`、`strategy`、`mood`、`task`、`contract`）。本席可见的原始记录完整发送。
+- 当前协议 `player-turn-v5` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
+- 模型维护三个状态块：`memory` 精简为自由文本推理笔记本 `notebook: string`，保留 `strategy` 与 `persona.mood`。状态解析校验结构、枚举与注册范围，再按约定局部合并；不映射数值或归一化。
 - 每泡聊天正文通过单行可见传输校验后原样交付。单次最多两泡；首泡接受后保留同席锁，尾泡在合法频道窗口内发完或结束后统一提交状态，并从结束时刻计算间隔与冷却。服务端根据公开座号、昵称、静态角色词和模型的 `mentions` 路由唤醒，语义与战术判断由模型完成。
 - 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。格式错误最多重试一次，保持两条消息，重试说明置于 `user.task`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
 

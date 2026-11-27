@@ -479,11 +479,9 @@ export function createRoomAiDelivery(options: {
     if (!audience.length) return { wakes: [], parallel: false };
     const candidates = audience.map(({ seat }) => {
       const { self } = seat.facts();
-      const { memory, strategy } = seat.turns.read().state;
+      const { strategy } = seat.turns.read().state;
       return { playerId: seat.actor.id, seat: self.seat, roleId: self.role, bluffRoleId: strategy.bluff?.roleId ?? null,
-        pushTarget: strategy.push?.target ?? null, lastSpokeAt: lastSpeech.get(seat.actor.id),
-        opposed: memory.links.flatMap(link => link.kind === 'opposed' && (link.a === self.seat || link.b === self.seat)
-          ? [{ seat: link.a === self.seat ? link.b : link.a, strength: link.strength }] : []) };
+        pushTarget: strategy.push?.target ?? null, lastSpokeAt: lastSpeech.get(seat.actor.id) };
     });
     const roster = audience[0]!.snapshot.room.members.flatMap(member =>
       member.seat === null ? [] : [{ seat: member.seat, name: member.displayName }]);

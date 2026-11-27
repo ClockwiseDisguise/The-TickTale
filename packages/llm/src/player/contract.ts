@@ -2,9 +2,9 @@ import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeech
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
 import {
-  bluffExitMethods, bluffReasons, bluffStages, confidenceLabels, disclosureModes, linkKinds, moodIntensities, moodKinds,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
-  type StateScope, strategyStances, suspicionLabels, type TurnOutput,
+  type StateScope, strategyStances, type TurnOutput,
 } from './types.js';
 import { keys, object } from './validation.js';
 
@@ -43,30 +43,12 @@ function alternatives(...variants: readonly JsonSchema[]): JsonSchema {
 }
 
 const stringSchema = { type: 'string' } as const;
-const confidenceSchema = { $ref: '#/$defs/confidence' } as const;
 const seatSchema = { $ref: '#/$defs/seat' } as const;
-const seatKeySchema = { $ref: '#/$defs/seatKey' } as const;
 const roleIdSchema = { $ref: '#/$defs/roleId' } as const;
 const nullSchema = { type: 'null' } as const;
 
 function patchSchema(state: PlayerState, roleIds: readonly string[]) {
-  const seatMap = (entry: JsonSchema) => ({
-    type: 'object', propertyNames: seatKeySchema, additionalProperties: entry,
-  });
-  const candidate = shape({ role: roleIdSchema, sure: confidenceSchema }, ['role', 'sure']);
-  const candidates = {
-    type: 'array',
-    items: candidate,
-    maxItems: roleIds.length,
-  };
-  const hypothesis = shape({ candidates, note: stringSchema });
-  const link = shape({
-    a: seatSchema, b: seatSchema, kind: choice(linkKinds), strength: confidenceSchema,
-  }, ['a', 'b', 'kind', 'strength']);
-  const memory = shape({
-    ownInfoTrust: confidenceSchema, suspicion: seatMap(choice(suspicionLabels)),
-    realRole: seatMap(hypothesis), links: { type: 'array', items: link },
-  });
+  const memory = shape({ notebook: stringSchema });
 
   const priorRole = state.strategy.bluff?.roleId;
   const bluffFields = {
@@ -143,8 +125,7 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     $defs: {
-      confidence: choice(confidenceLabels), seat: choice(scope.seats),
-      seatKey: choice(scope.seats.map(String)), roleId: choice(roleIds),
+      seat: choice(scope.seats), roleId: choice(roleIds),
     },
     ...shape({ update: patchSchema(state, roleIds), answer }, ['update', 'answer']),
   };

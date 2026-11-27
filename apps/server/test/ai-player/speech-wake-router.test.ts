@@ -6,10 +6,10 @@ const roster = [
   { seat: 11, name: '十一席' },
 ];
 const candidates: readonly SpeechWakeCandidate[] = [
-  { playerId: 'a', seat: 2, roleId: 'empath', bluffRoleId: null, pushTarget: null, opposed: [], lastSpokeAt: 20 },
-  { playerId: 'b', seat: 3, roleId: 'imp', bluffRoleId: 'fortune-teller', pushTarget: null, opposed: [], lastSpokeAt: 100 },
-  { playerId: 'c', seat: 5, roleId: null, bluffRoleId: null, pushTarget: null, opposed: [] },
-  { playerId: 'd', seat: 11, roleId: 'poisoner', bluffRoleId: null, pushTarget: null, opposed: [], lastSpokeAt: 40 },
+  { playerId: 'a', seat: 2, roleId: 'empath', bluffRoleId: null, pushTarget: null, lastSpokeAt: 20 },
+  { playerId: 'b', seat: 3, roleId: 'imp', bluffRoleId: 'fortune-teller', pushTarget: null, lastSpokeAt: 100 },
+  { playerId: 'c', seat: 5, roleId: null, bluffRoleId: null, pushTarget: null },
+  { playerId: 'd', seat: 11, roleId: 'poisoner', bluffRoleId: null, pushTarget: null, lastSpokeAt: 40 },
 ];
 const event = (text: string, patch = {}) => ({ senderId: 'human', senderSeat: 1, text, ai: false, ...patch });
 
@@ -42,15 +42,12 @@ it.each(['你怎么看？', '我有2、5条线索。', '有2、5个可能。', '
   },
 );
 
-it('orders direct names before own/bluff roles before strong opposed or push relations', () => {
+it('orders direct names before own/bluff roles before push relations', () => {
   const seats = candidates.map(row => row.playerId === 'd' ? { ...row, pushTarget: 1 } : row);
   const plan = planSpeechWake(event('5号，你怎么看共情者和占卜？'), seats, roster);
   expect(plan.wakes.map(wake => [wake.playerId, wake.priority, wake.reason])).toEqual([
     ['c', 0, 'seat'], ['a', 1, 'role'], ['b', 1, 'role'], ['d', 2, 'relation'],
   ]);
-  const opposed = [{ ...candidates[0]!, opposed: [{ seat: 1, strength: '较高' as const }] }];
-  expect(planSpeechWake(event('3号先说'), opposed, roster).wakes[0]?.reason).toBe('relation');
-  expect(planSpeechWake(event('3号先说'), [{ ...opposed[0]!, opposed: [{ seat: 1, strength: '中等' }] }], roster).wakes).toEqual([]);
 });
 
 it('wakes own and bluff roles from AI text without structured mentions', () => {

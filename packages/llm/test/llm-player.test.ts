@@ -64,25 +64,24 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, persona: personaBlock, ...blocks } = JSON.parse(messages[1]!.content);
+  const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, ...stateBlocks } = input;
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
-    .toEqual({ ...stateBlocks, self: { ...input.self, standardSetup: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },
-      information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
+    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
+  expect(standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
+  expect(myPastStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
-  expect(personaBlock).toEqual({ ...cardProjection, mood: input.persona.mood });
+  expect(personaBlock).toEqual(cardProjection);
+  expect(moodBlock).toEqual(input.persona.mood);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
-  expect(contract.properties.update.properties.memory.properties.suspicion.additionalProperties.enum)
-    .toEqual(['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任']);
+  expect(contract.properties.update.properties.memory.properties.notebook).toEqual({ type: 'string' });
 });
 
-it('accepts repeated and contradictory speech and preserves requested patch labels', async () => {
+it('accepts repeated and contradictory speech and preserves requested notebook text', async () => {
   const say = ['我是共情者，查到三名恶魔。', '我不是共情者，查到三名恶魔。查到三名恶魔。'];
-  const output = { update: { memory: { ownInfoTrust: '极高', suspicion: { 3: '高度怀疑' },
-    realRole: { 3: { candidates: [{ role: 'empath', sure: '极高' }, { role: 'custom-role', sure: '较高' }], note: '相互矛盾' } } } },
-  answer: { say } };
+  const output = { update: { memory: { notebook: '[D1公聊] 3号发言相互矛盾' } }, answer: { say } };
   const fake = model(output);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
   expect(fake.calls).toHaveLength(1);
@@ -258,7 +257,7 @@ it('retries a transport failure with the next credential using the original prot
 
 it('snapshots caller context, task, binding and script cards before same-tick mutations', async () => {
   const waiting = deferred<void>();
-  const fake = model({ update: { memory: { realRole: { 3: { candidates: [{ role: 'custom-role', sure: '极高' }], note: '' } } } },
+  const fake = model({ update: { memory: { notebook: '[推演] 3号可能是自定义角色' } },
     answer: { kind: 'ability', optionId: 'allowed' } });
   const roles = scriptRoles.map(role => ({ ...role, category: role.id === 'imp' ? 'demon' as const : 'townsfolk' as const }));
   const expectedRoles = structuredClone(roles);

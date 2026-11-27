@@ -14,18 +14,16 @@ describe('parseTurnOutput', () => {
   it('returns a detached draft without advancing any state', () => {
     const before = initial();
     const raw = {
-      update: { memory: { suspicion: { 4: '高度怀疑' }, realRole: { 4: { candidates: [{ role: 'imp', sure: '较高' }] } } } },
+      update: { memory: { notebook: '[D1公聊] 4号认领小恶魔' } },
       answer: { silent: true },
     };
     const draft = parseTurnOutput(raw, speech, before, scope);
     expect(draft).toEqual(raw);
-    raw.update.memory.realRole[4].candidates[0]!.sure = '极低';
-    raw.update.memory.suspicion[4] = '高度信任';
+    raw.update.memory.notebook = '已篡改';
     expect(before).toEqual(initial());
     const committed = applyStatePatch(before, draft.update, scope);
-    expect(committed.memory.suspicion[4]).toBe('高度怀疑');
-    expect(committed.memory.realRole[4]?.candidates).toEqual([{ role: 'imp', sure: '较高' }]);
-    expect(draft.update.memory?.realRole?.[4]?.candidates).toEqual([{ role: 'imp', sure: '较高' }]);
+    expect(committed.memory.notebook).toBe('[D1公聊] 4号认领小恶魔');
+    expect(draft.update.memory?.notebook).toBe('[D1公聊] 4号认领小恶魔');
   });
 
   it('accepts the full wrapper for a qualified action', () => {
@@ -99,11 +97,8 @@ describe('parseTurnOutput', () => {
     { update: null, answer: { silent: true } },
     { update: [], answer: { silent: true } },
     { update: { memory: { focusEvidenceIds: [] } }, answer: { silent: true } },
-    { update: { memory: { suspicion: { 3: '高度怀疑' } } }, answer: { silent: true } },
-    {
-      update: { memory: { realRole: { 4: { candidates: [{ role: 'imp', sure: '极低' }, { role: 'imp', sure: '极高' }] } } } },
-      answer: { silent: true },
-    },
+    { update: { memory: { suspicion: { 4: '高度怀疑' } } }, answer: { silent: true } },
+    { update: { memory: { notebook: null } }, answer: { silent: true } },
     { update: { strategy: { bluff: { roleId: 'empath', stage: 'planned' } } }, answer: { silent: true } },
     { update: {}, answer: { silent: true }, requestId: 'host-only' },
     { update: {}, answer: { say: '甲', followUps: ['乙'] } },
@@ -116,7 +111,7 @@ describe('parseTurnOutput', () => {
   it('rejects an unauthorized action even when its patch would be valid', () => {
     const before = initial();
     expect(() => parseTurnOutput({
-      update: { memory: { suspicion: { 4: '高度怀疑' } } },
+      update: { memory: { notebook: '4号有矛盾' } },
       answer: { kind: 'vote', raised: true, useDeadVote: false },
     }, vote, before, scope)).toThrow();
     expect(before).toEqual(initial());
@@ -124,26 +119,17 @@ describe('parseTurnOutput', () => {
 });
 
 describe('buildTurnContract', () => {
-  it('advertises a strict JSON Schema with the two mandatory blocks and exact suspicion labels', () => {
+  it('advertises a strict JSON Schema with the two mandatory blocks and free-text notebook memory', () => {
     const schema = buildTurnContract(speech, initial(), scope);
     expect(JSON.parse(JSON.stringify(schema))).toMatchObject({
       type: 'object', additionalProperties: false, required: ['update', 'answer'],
       $defs: {
-        confidence: { enum: ['极低', '较低', '中等', '较高', '极高'] },
-        seat: { enum: [1, 2, 4] }, seatKey: { enum: ['1', '2', '4'] }, roleId: { enum: ['empath', 'imp'] },
+        seat: { enum: [1, 2, 4] }, roleId: { enum: ['empath', 'imp'] },
       },
       properties: {
         update: { properties: {
-          memory: { properties: {
-            ownInfoTrust: { $ref: '#/$defs/confidence' },
-            realRole: { propertyNames: { $ref: '#/$defs/seatKey' } },
-            links: { items: { properties: {
-              a: { $ref: '#/$defs/seat' }, b: { $ref: '#/$defs/seat' }, strength: { $ref: '#/$defs/confidence' },
-            } } },
-            suspicion: {
-              propertyNames: { $ref: '#/$defs/seatKey' },
-              additionalProperties: { enum: ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] },
-            },
+          memory: { type: 'object', additionalProperties: false, properties: {
+            notebook: { type: 'string' },
           } },
           strategy: { properties: {
             bluff: { oneOf: [{ type: 'null' }, { properties: { roleId: { $ref: '#/$defs/roleId' } } }] },
@@ -174,15 +160,11 @@ describe('buildTurnContract', () => {
     ] });
   });
 
-  it('advertises a bounded candidate list with shared role and confidence definitions', () => {
+  it('exposes only seat and roleId definitions in the contract', () => {
     const schema = buildTurnContract(speech, initial(), scope);
-    const { realRole } = schema.properties.update.properties.memory.properties;
-    expect(realRole.additionalProperties).toHaveProperty('properties.candidates', {
-      type: 'array', maxItems: 2,
-      items: {
-        type: 'object', additionalProperties: false, required: ['role', 'sure'],
-        properties: { role: { $ref: '#/$defs/roleId' }, sure: { $ref: '#/$defs/confidence' } },
-      },
+    expect(Object.keys(schema.$defs)).toEqual(['seat', 'roleId']);
+    expect(schema.properties.update.properties.memory).toEqual({
+      type: 'object', additionalProperties: false, properties: { notebook: { type: 'string' } },
     });
   });
 

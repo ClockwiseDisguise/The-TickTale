@@ -5,7 +5,7 @@ import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js'
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type PlayerAlignment = 'good' | 'evil';
-export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v4';
+export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v5';
 
 export interface PublicRoleCard {
   readonly id: string;
@@ -51,9 +51,6 @@ export type PlayerLogEntry = PlayerDeliveredText & (
   | { readonly kind: 'public' | 'death' }
 );
 
-export const suspicionLabels = ['高度怀疑', '有些怀疑', '中立', '比较信任', '高度信任'] as const;
-export const confidenceLabels = ['极低', '较低', '中等', '较高', '极高'] as const;
-export const linkKinds = ['ally', 'opposed'] as const;
 export const bluffReasons = ['magnet', 'bait', 'cover', 'stall', 'blend', 'pollute', 'frame'] as const;
 export const bluffStages = ['planned', 'claimed', 'covering', 'dropped'] as const;
 export const bluffExitMethods = ['jam', 'counter', 'pass'] as const;
@@ -62,31 +59,8 @@ export const disclosureModes = ['full', 'half', 'fake', 'others-only'] as const;
 export const moodKinds = ['calm', 'pressed', 'angry', 'eager', 'uneasy'] as const;
 export const moodIntensities = [1, 2, 3] as const;
 
-export type PlayerSuspicion = typeof suspicionLabels[number];
-export type PlayerConfidence = typeof confidenceLabels[number];
-
-export interface PlayerRoleCandidate {
-  readonly role: string;
-  readonly sure: PlayerConfidence;
-}
-
-export interface PlayerRoleHypothesis {
-  readonly candidates: readonly PlayerRoleCandidate[];
-  readonly note: string;
-}
-
-export interface PlayerLink {
-  readonly a: number;
-  readonly b: number;
-  readonly kind: typeof linkKinds[number];
-  readonly strength: PlayerConfidence;
-}
-
 export interface PlayerMemory {
-  readonly ownInfoTrust: PlayerConfidence;
-  readonly suspicion: Readonly<Partial<Record<number, PlayerSuspicion>>>;
-  readonly realRole: Readonly<Partial<Record<number, PlayerRoleHypothesis>>>;
-  readonly links: readonly PlayerLink[];
+  readonly notebook: string;
 }
 
 export interface PlayerBluff {
@@ -135,9 +109,7 @@ export interface PlayerContext extends PlayerState {
 }
 
 export interface PlayerStatePatch {
-  readonly memory?: Partial<Omit<PlayerMemory, 'realRole'>> & {
-    readonly realRole?: Readonly<Partial<Record<number, Partial<PlayerRoleHypothesis>>>>;
-  };
+  readonly memory?: Partial<PlayerMemory>;
   readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
     readonly bluff?: Partial<PlayerBluff> | null;
   };

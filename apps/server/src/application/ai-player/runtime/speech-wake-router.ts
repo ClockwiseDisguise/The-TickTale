@@ -6,7 +6,6 @@ export interface SpeechWakeCandidate {
   readonly roleId: string | null;
   readonly bluffRoleId: string | null;
   readonly pushTarget: number | null;
-  readonly opposed: readonly { readonly seat: number; readonly strength: string }[];
   readonly lastSpokeAt?: number;
 }
 export interface SpeechWakeInput {
@@ -99,8 +98,7 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
       if ([row.roleId, row.bluffRoleId].some(id => id !== null && found.roles.has(roleKey(id)))) add(row, 1, 'role');
     }
     for (const row of available) {
-      if (input.senderSeat !== undefined && (row.pushTarget === input.senderSeat
-        || row.opposed.some(link => link.seat === input.senderSeat && ['较高', '极高'].includes(link.strength)))) add(row, 2, 'relation');
+      if (input.senderSeat !== undefined && row.pushTarget === input.senderSeat) add(row, 2, 'relation');
     }
     return { anchored, parallel: false, wakes };
   }

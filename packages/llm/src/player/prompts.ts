@@ -2,7 +2,7 @@ import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
 import { buildTurnContract } from './contract.js';
-import { groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
+import { extractOwnStatements, groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
 import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -94,10 +94,14 @@ export function buildPlayerMessages(
   const repair = repairReason ? `${content.prompts.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : content.prompts.repair;
   return [
     { role: 'system', content: fixed.system },
-    { role: 'user', content: JSON.stringify({ self: { ...self, standardSetup: baseSetupComposition(self.table.length) },
-      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log), memory, strategy,
+    { role: 'user', content: JSON.stringify({
       persona: { maxBubbles: card.maxBubbles, summary: card.summary, traits: card.traits, style: card.style,
-        stress: card.stress, rewrites: card.rewrites, avoid: card.avoid, mood: persona.mood },
-      task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract }) },
+        stress: card.stress, rewrites: card.rewrites, avoid: card.avoid },
+      standardSetup: baseSetupComposition(self.table.length),
+      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log),
+      myPastStatements: extractOwnStatements(log, self.seat),
+      self, memory, strategy, mood: persona.mood,
+      task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract,
+    }) },
   ];
 }

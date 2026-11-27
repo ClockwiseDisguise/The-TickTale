@@ -1,73 +1,23 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, confidenceLabels, disclosureModes, linkKinds, moodIntensities, moodKinds,
-  type PersonaSelection, type PlayerBluff, type PlayerLink, type PlayerRoleHypothesis,
-  type PlayerState, type PlayerStatePatch, type StateScope, strategyStances, suspicionLabels,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds,
+  type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type StateScope, strategyStances,
 } from './types.js';
-import { array, keys, member, object, optional, text, unique } from './validation.js';
+import { keys, member, object, optional, text } from './validation.js';
 
 type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']>;
 
-export function createInitialPlayerState(otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
+export function createInitialPlayerState(_otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
   return {
-    memory: {
-      ownInfoTrust: '中等',
-      suspicion: Object.fromEntries(otherSeats.map(seat => [seat, '中立'])),
-      realRole: Object.fromEntries(otherSeats.map(seat => [seat, { candidates: [], note: '' }])),
-      links: [],
-    },
+    memory: { notebook: '' },
     strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
     persona: { cardId: persona.cardId, mood: { kind: 'calm', intensity: 1 } },
   };
 }
 
-function seatMap<T>(value: unknown, scope: StateScope, parse: (entry: unknown) => T): Partial<Record<number, T>> {
+function parseMemory(value: unknown): NonNullable<PlayerStatePatch['memory']> {
   const row = object(value);
-  const output: Partial<Record<number, T>> = {};
-  for (const key of Reflect.ownKeys(row)) {
-    if (typeof key !== 'string' || String(Number(key)) !== key) throw new Error('座位键不符合格式');
-    const seat = member(Number(key), scope.seats);
-    output[seat] = parse(row[key]);
-  }
-  return output;
-}
-
-function parseHypothesis(value: unknown, scope: StateScope): Partial<PlayerRoleHypothesis> {
-  const row = object(value);
-  keys(row, ['note', 'candidates']);
-  return {
-    ...optional(row, 'note', text),
-    ...optional(row, 'candidates', value => {
-      const entries = array(value, item => {
-        const candidate = object(item);
-        keys(candidate, ['role', 'sure']);
-        return { role: member(candidate.role, scope.roleIds), sure: member(candidate.sure, confidenceLabels) };
-      });
-      unique(entries.map(candidate => candidate.role));
-      return entries;
-    }),
-  };
-}
-
-function parseLink(value: unknown, scope: StateScope): PlayerLink {
-  const row = object(value);
-  keys(row, ['a', 'b', 'kind', 'strength']);
-  return {
-    a: member(row.a, scope.seats),
-    b: member(row.b, scope.seats),
-    kind: member(row.kind, linkKinds),
-    strength: member(row.strength, confidenceLabels),
-  };
-}
-
-function parseMemory(value: unknown, scope: StateScope): NonNullable<PlayerStatePatch['memory']> {
-  const row = object(value);
-  keys(row, ['ownInfoTrust', 'suspicion', 'realRole', 'links']);
-  return {
-    ...optional(row, 'ownInfoTrust', value => member(value, confidenceLabels)),
-    ...optional(row, 'suspicion', value => seatMap(value, scope, label => member(label, suspicionLabels))),
-    ...optional(row, 'realRole', value => seatMap(value, scope, entry => parseHypothesis(entry, scope))),
-    ...optional(row, 'links', value => array(value, link => parseLink(link, scope))),
-  };
+  keys(row, ['notebook']);
+  return { ...optional(row, 'notebook', text) };
 }
 
 function sameBluffRole(before: PlayerBluff | null, patch: BluffPatch): before is PlayerBluff {
@@ -140,31 +90,14 @@ export function parseStatePatch(value: unknown, before: PlayerState, scope: Stat
   const row = object(value);
   keys(row, ['memory', 'strategy', 'persona']);
   return {
-    ...optional(row, 'memory', value => parseMemory(value, scope)),
+    ...optional(row, 'memory', parseMemory),
     ...optional(row, 'strategy', value => parseStrategy(value, before, scope)),
     ...optional(row, 'persona', parsePersona),
   };
 }
 
 function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerStatePatch['memory']>): PlayerState['memory'] {
-  const realRole = { ...before.realRole };
-  for (const [seat, hypothesis] of Object.entries(patch.realRole ?? {})) {
-    if (hypothesis === undefined) continue;
-    const seatNumber = Number(seat);
-    const prior = before.realRole[seatNumber];
-    const candidates = prior?.candidates ?? [];
-    realRole[seatNumber] = {
-      note: hypothesis.note ?? prior?.note ?? '',
-      candidates: hypothesis.candidates ?? candidates,
-    };
-  }
-
-  return {
-    ownInfoTrust: patch.ownInfoTrust ?? before.ownInfoTrust,
-    suspicion: { ...before.suspicion, ...patch.suspicion },
-    realRole,
-    links: patch.links ?? before.links,
-  };
+  return { notebook: patch.notebook ?? before.notebook };
 }
 
 function mergeBluff(before: PlayerBluff | null, patch: BluffPatch | null | undefined): PlayerBluff | null {

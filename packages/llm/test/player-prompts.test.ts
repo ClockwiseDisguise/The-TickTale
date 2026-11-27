@@ -142,7 +142,9 @@ it('groups only the perceived and current bluff strategies at the end of the sys
       expect(system.roleStrategies.bluff).toBeNull();
       expect(fixed.key).toBe(base.key);
     }
-    expect(Object.keys(user)).toEqual(['self', 'information', 'actions', 'log', 'memory', 'strategy', 'persona', 'task', 'contract']);
+    expect(Object.keys(user)).toEqual([
+      'persona', 'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'task', 'contract',
+    ]);
     expect(messages.map(message => message.content).join('\n')).not.toContain('厨师打法');
     if (roleId !== 'imp') expect(messages[0].content).not.toContain('小恶魔打法');
     if (roleId !== 'empath') expect(messages[0].content).not.toContain('共情者打法');
@@ -221,21 +223,30 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(messages[0].content).not.toContain(content.prompts.tasks.speech);
   const user = JSON.parse(messages[1].content);
   const voteUser = JSON.parse(voteMessages[1].content);
-  expect(Object.keys(user)).toEqual(['self', 'information', 'actions', 'log', 'memory', 'strategy', 'persona', 'task', 'contract']);
+  expect(Object.keys(user)).toEqual([
+    'persona', 'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'task', 'contract',
+  ]);
   expect(Object.keys(voteUser)).toEqual(Object.keys(user));
-  const { task, contract, persona: personaBlock, ...blocks } = user;
-  const { task: voteTask, contract: voteContract, persona: votePersonaBlock, ...voteBlocks } = voteUser;
+  const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements, ...blocks } = user;
+  const { task: voteTask, contract: voteContract, persona: votePersonaBlock, mood: voteMoodBlock, standardSetup: voteSetup,
+    myPastStatements: voteStatements, ...voteBlocks } = voteUser;
   const { persona: _statePersona, ...stateBlocks } = context;
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
-    .toEqual({ ...stateBlocks, self: { ...context.self, standardSetup: null }, information: withoutRecordIds(context.information),
+    .toEqual({ ...stateBlocks, information: withoutRecordIds(context.information),
       actions: withoutRecordIds(context.actions), log: withoutRecordIds(context.log) });
+  expect(standardSetup).toBeNull();
+  expect(myPastStatements).toEqual([]);
   expect(voteBlocks).toEqual(blocks);
+  expect(voteSetup).toBeNull();
+  expect(voteStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
-  expect(personaBlock).toEqual({ ...cardProjection, mood: { kind: 'calm', intensity: 1 } });
+  expect(personaBlock).toEqual(cardProjection);
+  expect(moodBlock).toEqual({ kind: 'calm', intensity: 1 });
   expect(votePersonaBlock).toEqual(personaBlock);
+  expect(voteMoodBlock).toEqual(moodBlock);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(voteTask).toEqual({ ...vote, instruction: content.prompts.tasks.vote });
-  expect(fixed.version).toBe('player-turn-v4');
+  expect(fixed.version).toBe('player-turn-v5');
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(2);
   expect(voteContract.properties.update).toEqual(contract.properties.update);
@@ -285,7 +296,9 @@ it.each([
   const input = { ...context, self };
   const before = structuredClone(input);
   const messages = buildPlayerMessages(content, buildFixedPrompt(content, seat), input, speech);
-  expect(JSON.parse(messages[1].content).self).toEqual({ ...self, standardSetup: expected });
+  const user = JSON.parse(messages[1].content);
+  expect(user.standardSetup).toEqual(expected);
+  expect(user.self).toEqual(self);
   expect(input).toEqual(before);
 });
 
@@ -308,6 +321,9 @@ it('groups consecutive history without record IDs while preserving delivery orde
     { day: 1, phase: 'night', entries: [{ kind: 'public', text: '迟到的夜间记录' }] },
     { day: 2, phase: 'day', entries: [{ kind: 'death', text: '再次出现的 ID 也不删' }] },
   ]);
+  expect(user.myPastStatements).toEqual([
+    { day: 2, phase: 'day', channel: 'direct', to: 2, text: '私聊' },
+  ]);
   expect(user.information).toEqual([{ day: 1, phase: 'night', entries: [{ text: '正式送达的信息' }] }]);
   expect(user.actions).toEqual([{ day: 1, phase: 'night', entries: [{ text: '实际已接受的操作' }] }]);
   expect(input).toEqual(before);
@@ -329,10 +345,34 @@ it('includes every authorized script ID in the state contract when a public abil
   expect(systemData.scriptRoleIds).toEqual(['soldier', 'imp', 'custom-role']);
   expect(systemData.scriptRoles).toEqual(scriptRoles);
   const { contract } = JSON.parse(messages[1].content);
-  const candidates = contract.properties.update.properties.memory.properties.realRole.additionalProperties.properties.candidates;
-  expect(candidates.items.properties.role).toEqual({ $ref: '#/$defs/roleId' });
+  expect(contract.properties.update.properties.strategy.properties.bluff.oneOf[1].properties.roleId).toEqual({ $ref: '#/$defs/roleId' });
   expect(contract.$defs.roleId.enum).toEqual(systemData.scriptRoleIds);
   expect(() => buildFixedPrompt(content, { ...seat, scriptRoleIds: ['soldier'] })).toThrow(/outside the script.*imp/);
+});
+
+it('extracts myPastStatements mechanically across channels and keeps the static/append-only prefix byte-stable', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const log: PlayerContext['log'] = [
+    { id: 'c1', day: 1, phase: 'day', kind: 'chat', from: 2, text: '别人发言' },
+    { id: 'c2', day: 1, phase: 'day', kind: 'chat', from: 1, text: '我公聊说我是士兵。' },
+    { id: 'c3', day: 1, phase: 'day', kind: 'chat', from: 1, to: { kind: 'storyteller', id: 'secret-host', name: '说书人' }, text: '私聊说书人' },
+    { id: 'c4', day: 2, phase: 'night', kind: 'chat', channel: 'evil', from: 1, text: '邪恶阵营密聊' },
+  ];
+  const turn1 = buildPlayerMessages(content, fixed, { ...context, log }, speech)[1].content;
+  const turn2 = buildPlayerMessages(content, fixed, {
+    ...context, log,
+    memory: { notebook: '更新后的笔记' },
+    strategy: { ...context.strategy, stance: 'push', push: { target: 2 } },
+    persona: { ...context.persona, mood: { kind: 'pressed', intensity: 2 } },
+  }, vote)[1].content;
+  expect(JSON.parse(turn1).myPastStatements).toEqual([
+    { day: 1, phase: 'day', channel: 'public', text: '我公聊说我是士兵。' },
+    { day: 1, phase: 'day', channel: 'direct', to: { kind: 'storyteller', name: '说书人' }, text: '私聊说书人' },
+    { day: 2, phase: 'night', channel: 'evil', text: '邪恶阵营密聊' },
+  ]);
+  const volatileMarker = ',"self":';
+  expect(turn1.slice(0, turn1.indexOf(volatileMarker))).toBe(turn2.slice(0, turn2.indexOf(volatileMarker)));
 });
 
 it('uses the neutral prefix only for formally unknown recognition and diagnoses missing known role cards', async () => {
