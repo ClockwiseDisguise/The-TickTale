@@ -2,7 +2,7 @@ import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
-import { TIME_FIELDS, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
+import { TIME_FIELDS, aiSpeechConfigSchema, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
 import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
@@ -163,6 +163,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (minSeconds === undefined || maxSeconds === undefined || minSeconds < 0 || minSeconds > maxSeconds
           || ![minSeconds, maxSeconds].every(value => Number.isSafeInteger(value) && Number.isSafeInteger(value * 1000))) throw new Error('请输入合法的随机延迟范围');
         return send({ type: 'room.setDeliveryDelay', payload: { roomId: room.id, minSeconds, maxSeconds } });
+      }
+      case 'aiSpeech': {
+        if (!roomHost()) throw new Error('仅房主可以设置 AI 发言节奏');
+        if (latest?.room.status !== 'lobby' || latest.game) throw new Error('仅可在开局准备时设置 AI 发言节奏');
+        const config = aiSpeechConfigSchema.safeParse(command.aiSpeech);
+        if (!config.success) throw new Error('请输入合法的 AI 发言节奏设置');
+        return send({ type: 'room.setAiSpeech', payload: { roomId: room.id, ...config.data } });
       }
       case 'grimoireOpen': case 'grimoireClose': case 'grimoireFinish': case 'grimoireWait': {
         if (!command.id || command.id !== latest?.game?.grimoire?.id) throw new Error('魔典授权已失效');

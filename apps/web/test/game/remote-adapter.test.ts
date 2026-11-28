@@ -325,6 +325,50 @@ it('persists delivery delay through the public command and retains it outside pr
   adapter.dispose?.();
 });
 
+it('sends speech configuration as a flattened request and projects the server value over the local storyteller draft', async () => {
+  const adapter = start();
+  const lobby = networkSnapshot();
+  transport.receive(lobby);
+  await adapter.dispatch({ type: 'time', key: 'chat', value: 120 });
+  await adapter.dispatch({ type: 'aiSpeech', aiSpeech: { preset: 'relaxed', publicGap: { minSeconds: 0.5, maxSeconds: 8 } } });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setAiSpeech',
+    payload: { roomId: room.id, preset: 'relaxed', publicGap: { minSeconds: 0.5, maxSeconds: 8 } } });
+  expect(adapter.getSnapshot().aiSpeech).toEqual({ preset: 'balanced' });
+  transport.receive({ ...lobby, setup: { ...lobby.setup, aiSpeech: { preset: 'relaxed', publicGap: { minSeconds: 0.5, maxSeconds: 8 } } } });
+  expect(adapter.getSnapshot().aiSpeech).toEqual({ preset: 'relaxed', publicGap: { minSeconds: 0.5, maxSeconds: 8 } });
+  expect(adapter.getSnapshot().times.chat).toBe(120);
+  expect(() => adapter.dispatch({ type: 'aiSpeech', aiSpeech: { preset: 'brisk', ambientGap: { minSeconds: 12, maxSeconds: 5 } } })).toThrow('发言节奏');
+  transport.receive(live());
+  expect(() => adapter.dispatch({ type: 'aiSpeech', aiSpeech: { preset: 'brisk' } })).toThrow('开局准备');
+  adapter.dispose?.();
+});
+
+it('lets a human-hosted lobby’s non-storyteller room host edit speech rhythm through the workspace', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const lobby = networkSnapshot();
+  lobby.room.storyteller = { kind: 'human', accountId: 'p1' };
+  lobby.configuration = undefined;
+  const adapter = start();
+  transport.receive(lobby);
+  render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {}, active: false }));
+  fireEvent.click(screen.getByRole('tab', { name: '对局设置' }));
+  expect(screen.queryByRole('heading', { name: '座位与角色' })).toBeNull();
+  const settings = within(screen.getByRole('region', { name: 'AI 发言节奏' }));
+  fireEvent.click(settings.getByRole('radio', { name: '紧凑' }));
+  fireEvent.click(settings.getByRole('button', { name: '保存发言节奏' }));
+  await vi.waitFor(() => expect(transport.request).toHaveBeenCalledWith({ type: 'room.setAiSpeech', payload: { roomId: room.id, preset: 'brisk' } }));
+});
+
+it('rejects changing speech even for a storyteller who is not the room host', () => {
+  const adapter = start();
+  const lobby = networkSnapshot();
+  lobby.room.hostId = 'p1';
+  transport.receive(lobby);
+  expect(() => adapter.dispatch({ type: 'aiSpeech', aiSpeech: { preset: 'brisk' } })).toThrow('房主');
+  expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'room.setAiSpeech' }));
+  adapter.dispose?.();
+});
+
 it('retries a failed AI host with one dedicated request while keeping its owner a player', async () => {
   const adapter = start();
   const data = live([], true);

@@ -1,0 +1,57 @@
+.ai-speech-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ai-speech-presets > .button {
+  position: relative;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ai-speech-presets > .button:has(:checked) {
+  border-color: var(--gold);
+  background: var(--surface-raised);
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.ai-speech-presets > .button:has(:focus-visible) {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+.ai-speech-presets > .button:has(:disabled) {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.ai-speech-advanced {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-speech-gap > .section-heading {
+  margin-bottom: 4px;
+}
+
+.ai-speech-gap h5 {
+  margin: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+
+.ai-speech-gap .text-button {
+  min-height: 44px;
+}
+
+.ai-speech-gap input[aria-invalid='true'] {
+  border-color: var(--danger);
+}

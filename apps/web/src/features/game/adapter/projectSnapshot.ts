@@ -134,6 +134,7 @@ export function projectSnapshot({
     manualProgression: game?.manualProgression,
     evilChat: game?.evilChat,
     deliveryDelay: latest?.setup.deliveryDelay ?? { minSeconds: 0, maxSeconds: 0 },
+    aiSpeech: structuredClone(latest?.setup.aiSpeech ?? { preset: 'balanced' }),
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,
     grimoireCompleted: connectionState === 'connected' ? game?.grimoireCompleted : undefined,
     gameId: game?.id, completedDeclarationIntents: game?.self?.completedDeclarationIntents, pendingDeclaration: game?.pendingDeclaration, declarationResult: game?.declarationResult,

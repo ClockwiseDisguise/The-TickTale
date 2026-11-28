@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CircleEllipsis, ClipboardList, Gavel, Hand, MessagesSquare, ScrollText, Settings2, UserRound, Users, X } from 'lucide-react';
-import { isStoryteller, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, isStoryteller, type RoomSnapshot } from '../model';
 
 export type RoomTab = 'role' | 'decisions' | 'settings' | 'vote' | 'chat' | 'declaration' | 'logs' | 'settlement';
 type Destination = RoomTab | 'table';
@@ -17,7 +17,7 @@ function mobileRoomDestinations(snapshot: RoomSnapshot): { main: Destination[]; 
   if (snapshot.viewer === 'spectator') return { main: ['table', 'vote', 'chat', 'logs'] };
   if (snapshot.phase === 'finished') return { main: ['table', 'settlement', host ? 'settings' : 'role', 'chat', 'logs'] };
   if (host) return { main: ['table', 'decisions', 'settings', 'chat', 'logs'] };
-  if (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost && snapshot.phase === 'setup') {
+  if (canEditAiSpeech(snapshot) || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost && snapshot.phase === 'setup')) {
     return { main: ['table', 'settings', 'role', 'chat'], more: ['vote', 'declaration', 'logs'] };
   }
   return { main: ['table', 'role', 'vote', 'chat'], more: ['declaration', 'logs', ...(snapshot.storytellerKind === 'ai' ? ['settings' as const] : [])] };

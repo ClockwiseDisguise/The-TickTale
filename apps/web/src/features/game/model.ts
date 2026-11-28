@@ -2,7 +2,7 @@ import type { RoomEntry } from '../../shared/types';
 import type { RoomChat } from './chat/transport';
 import type { InformationChoice, NightInformation } from './night/types';
 export type { Category } from '../../shared/roles/catalog';
-import type { ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto } from '@ticktale/protocol';
+import type { AiSpeechConfigDto, ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
 type Mode = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M7';
 export type Phase = 'setup' | 'night' | 'day' | 'finished';
@@ -19,6 +19,7 @@ export interface GameSnapshot {
   evilChat?: GameDto['evilChat'];
   manualProgression?: true;
   deliveryDelay: { minSeconds: number; maxSeconds: number };
+  aiSpeech: AiSpeechConfigDto;
   storytellerKind?: 'human' | 'ai';
   isRoomHost?: boolean;
   canStartGame?: boolean;
@@ -59,6 +60,7 @@ export interface GameSnapshot {
 export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
-export interface Command { minSeconds?: number; maxSeconds?: number; intentId?: string; type: 'privateVisit' | 'judgeMadness' | 'jugglerClaim' | 'klutzClaim' | 'transferHost' | 'chooseStoryteller' | 'transferStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'moonchildClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'deliveryDelay' | 'script' | 'preset' | 'roleChoice' | 'randomize' | 'addSeat' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
+export const canEditAiSpeech = (snapshot: RoomSnapshot) => snapshot.isRoomHost === true && snapshot.phase === 'setup' && !snapshot.rolesDealt;
+export interface Command { aiSpeech?: AiSpeechConfigDto; minSeconds?: number; maxSeconds?: number; intentId?: string; type: 'privateVisit' | 'judgeMadness' | 'jugglerClaim' | 'klutzClaim' | 'transferHost' | 'chooseStoryteller' | 'transferStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'moonchildClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'deliveryDelay' | 'aiSpeech' | 'script' | 'preset' | 'roleChoice' | 'randomize' | 'addSeat' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
 export interface GameAdapter { chat?: RoomChat; getSnapshot(): RoomSnapshot; dispatch(command: Command): void | Promise<void>; subscribe(listener: () => void): () => void; clear(): void; dispose?(): void }
 export const remoteWriteBlocked = (snapshot: RoomSnapshot) => (snapshot.network.connection !== 'connected' || snapshot.network.busy);

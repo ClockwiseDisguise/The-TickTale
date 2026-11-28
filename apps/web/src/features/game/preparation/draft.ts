@@ -34,7 +34,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
   const inspect = () => ({
     ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry),
     deliveryDelay: latest.setup.deliveryDelay,
-    aiSpeech: latest.setup.aiSpeech,
+    aiSpeech: structuredClone(latest.setup.aiSpeech),
   });
   function sync(next: SnapshotDto) {
     latest = next; registry = preparationRegistry(next.roles);

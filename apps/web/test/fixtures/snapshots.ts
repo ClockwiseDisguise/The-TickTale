@@ -24,7 +24,7 @@ export const personas = [
 export function networkSnapshot(): SnapshotDto { return { room: { id: room.id, title: room.title, status: 'lobby', hostId: 'host', storyteller: { kind: 'human', accountId: 'host' }, seatCount: 7, memberLimit: 20, version: 1, createdAt: 1, updatedAt: 1, spectatorVisibility: 'public', members: [{ accountId: 'host', displayName: profile.displayName, seat: null, joinedAt: 1 }, ...Array.from({ length: 7 }, (_, i) => ({ accountId: `p${i+1}`, displayName: `玩家${i+1}`, seat: i+1, joinedAt: 1 }))] }, roles, personas, serverTime: 1000, game: null, setup, configuration: { ...setup, rolePresets: [], pendingChoices: [] } }; }
 export function hostSnapshot(patch: Partial<StorytellerSnapshot> = {}): StorytellerSnapshot {
  const seats: StorytellerSnapshot['seats'] = Array.from({ length: 7 }, (_, i) => ({ id: `s${i+1}`, number: i+1, playerId: `p${i+1}`, name: `玩家${i+1}`, online: true, alive: true, deadVoteUsed: false }));
- return { storytellerKind: 'human', deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, viewer: 'storyteller', phase: 'night', dayStage: 'chat', round: 1, scriptId: 'tb', script: { ...setup.script, roles: roles.map(role => role.icon) }, roles, setupChoices: [],
+ return { storytellerKind: 'human', deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' }, viewer: 'storyteller', phase: 'night', dayStage: 'chat', round: 1, scriptId: 'tb', script: { ...setup.script, roles: roles.map(role => role.icon) }, roles, setupChoices: [],
  seats,
  roomMembers: seats.map(seat => ({ id: seat.playerId!, name: seat.name ?? '', seat: seat.number, host: false, storyteller: false, self: false })),
  personas,
