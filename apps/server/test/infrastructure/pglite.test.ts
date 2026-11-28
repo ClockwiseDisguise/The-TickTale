@@ -135,6 +135,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       aiSettings: container.aiSettings,
       avatarFrames: container.avatarFrames,
       bubbleThemes: container.bubbleThemes,
+      cardBacks: container.cardBacks,
       captcha,
       logger: silentLogger,
     }));

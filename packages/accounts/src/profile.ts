@@ -14,6 +14,8 @@ export interface AccountProfile {
   readonly avatarFrameId: string | null;
   /** 选中的聊天气泡主题 id；null 表示保留原生气泡。 */
   readonly bubbleThemeId: string | null;
+  /** 选中的牌背素材 id；null 表示使用内置牌背。 */
+  readonly cardBackId: string | null;
   readonly createdAt: number;
   readonly recordsVisibility: RecordsVisibility;
   readonly tutorialSeen: boolean;
@@ -62,6 +64,7 @@ export function accountProfile(account: Account): AccountProfile {
     avatar: avatarPath(account),
     avatarFrameId: account.avatarFrameId,
     bubbleThemeId: account.bubbleThemeId,
+    cardBackId: account.cardBackId,
     createdAt: account.createdAt,
     recordsVisibility: account.recordsVisibility,
     tutorialSeen: account.tutorialSeen,

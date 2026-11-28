@@ -5,7 +5,7 @@ import { createInMemoryAccountRepository, createInMemoryFriendRepository, create
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 
 describe('in-memory account repository', () => {
@@ -29,6 +29,18 @@ describe('in-memory account repository', () => {
     await repository.clearBubbleThemeReferences('warm');
     expect((await repository.findById(alice.id))?.bubbleThemeId).toBeNull();
     expect((await repository.findById('account-2' as AccountId))?.bubbleThemeId).toBeNull();
+  });
+
+  it('updates the card back reference and clears it for all accounts', async () => {
+    const repository = createInMemoryAccountRepository();
+    await repository.insert(alice);
+    await repository.insert({ ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com' });
+    expect((await repository.updateCardBack(alice.id, 'dusk'))?.cardBackId).toBe('dusk');
+    await repository.disable(alice.id);
+    expect(await repository.updateCardBack(alice.id, null)).toBeUndefined();
+    await repository.clearCardBackReferences('dusk');
+    expect((await repository.findById(alice.id))?.cardBackId).toBeNull();
+    expect((await repository.findById('account-2' as AccountId))?.cardBackId).toBeNull();
   });
 
   it('keeps one winner when two inserts share a username', async () => {

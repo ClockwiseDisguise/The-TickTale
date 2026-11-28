@@ -95,6 +95,18 @@ export function createInMemoryAccountRepository(): AccountRepository {
         if (account.bubbleThemeId === bubbleThemeId) byId.set(id, { ...account, bubbleThemeId: null });
       }
     },
+    async updateCardBack(id, cardBackId) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, cardBackId };
+      byId.set(id, updated);
+      return { ...updated };
+    },
+    async clearCardBackReferences(cardBackId) {
+      for (const [id, account] of byId) {
+        if (account.cardBackId === cardBackId) byId.set(id, { ...account, cardBackId: null });
+      }
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;

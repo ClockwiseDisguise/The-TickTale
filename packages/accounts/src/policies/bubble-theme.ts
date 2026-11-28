@@ -2,6 +2,7 @@ import { BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from '@ticktale/c
 import { AccountError } from '../errors.js';
 import { decodeImageDataUrl } from './avatar.js';
 import type { AvatarMime } from './avatar.js';
+import { pngImageSize, webpImageSize } from './image-size.js';
 
 /** `border-image-slice` 四条切线，源图坐标，不是裁掉透明边。 */
 export interface BubbleThemeSlice {
@@ -48,7 +49,7 @@ export function normalizeBubbleThemeName(value: string): string {
 export function normalizeBubbleThemeImage(value: string): NormalizedBubbleThemeImage {
   const decoded = decodeImageDataUrl(value, invalidBubbleTheme);
   if (!supportedMimes.has(decoded.mime)) throw invalidBubbleTheme();
-  const size = decoded.mime === 'image/png' ? pngSize(decoded.bytes) : webpSize(decoded.bytes);
+  const size = decoded.mime === 'image/png' ? pngImageSize(decoded.bytes) : webpImageSize(decoded.bytes);
   if (!size || !isPositiveInt4(size.width) || !isPositiveInt4(size.height)) throw invalidBubbleTheme();
   return { image: `data:${decoded.mime};base64,${decoded.encoded}`, width: size.width, height: size.height };
 }
@@ -70,34 +71,6 @@ export function normalizeBubbleThemeLayout(
   const textColor = typeof input.textColor === 'string' ? input.textColor.trim().toLowerCase() : '';
   if (!canonicalColorPattern.test(textColor)) throw invalidBubbleTheme();
   return { slice, scaleBp: input.scaleBp, textColor };
-}
-
-function pngSize(bytes: Buffer): { width: number; height: number } | undefined {
-  if (bytes.length < 24 || bytes.toString('latin1', 12, 16) !== 'IHDR') return undefined;
-  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-}
-
-/** WebP 三种帧头的尺寸位置不同；动画 WebP 的 border-image 不会播放，直接拒绝。 */
-function webpSize(bytes: Buffer): { width: number; height: number } | undefined {
-  if (bytes.length < 21) return undefined;
-  const fourcc = bytes.toString('latin1', 12, 16);
-  if (fourcc === 'VP8 ') {
-    if (bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return undefined;
-    return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
-  }
-  if (fourcc === 'VP8L') {
-    if (bytes.length < 25 || bytes[20] !== 0x2f) return undefined;
-    const bits = bytes.readUInt32LE(21);
-    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-  }
-  if (fourcc === 'VP8X') {
-    if (bytes.length < 30 || (bytes[20]! & 0x02) !== 0) return undefined;
-    return {
-      width: (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) + 1,
-      height: (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16)) + 1,
-    };
-  }
-  return undefined;
 }
 
 function nonNegativeInteger(value: number): number {

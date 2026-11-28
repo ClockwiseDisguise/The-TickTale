@@ -6,7 +6,7 @@ import type { ApplicationActor, AuthorizedSeatEvent } from '@ticktale/communicat
 import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, type RoomViewDto } from '@ticktale/protocol';
@@ -118,7 +118,7 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
       sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(),
-      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
     });
   let now = 1000;
   const runtime = createApplication(services, 'session', { manualClock: true, recordGame: false, now: () => now });

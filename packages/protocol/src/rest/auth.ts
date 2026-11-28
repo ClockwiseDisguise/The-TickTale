@@ -25,6 +25,8 @@ export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlS
 export const updateMyAvatarFrameRequestSchema = z.strictObject({ avatarFrameId: identifierSchema.nullable() });
 /** 气泡主题同理；null 表示回到原生气泡。 */
 export const updateMyBubbleThemeRequestSchema = z.strictObject({ bubbleThemeId: identifierSchema.nullable() });
+/** 牌背只引用管理员素材；null 表示使用内置牌背。 */
+export const updateMyCardBackRequestSchema = z.strictObject({ cardBackId: identifierSchema.nullable() });
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
@@ -96,6 +98,7 @@ export type UpdateDisplayNameRequest = z.infer<typeof updateDisplayNameRequestSc
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateMyAvatarFrameRequest = z.infer<typeof updateMyAvatarFrameRequestSchema>;
 export type UpdateMyBubbleThemeRequest = z.infer<typeof updateMyBubbleThemeRequestSchema>;
+export type UpdateMyCardBackRequest = z.infer<typeof updateMyCardBackRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
 export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;

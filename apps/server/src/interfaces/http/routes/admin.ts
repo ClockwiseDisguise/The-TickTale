@@ -1,28 +1,34 @@
 import type {
   AccountAdministrationService, AccountService, AiPresetService, AvatarFrameService, BubbleThemeService,
-  InvitationCodeService,
+  CardBackService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
+  adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema,
-  aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema,
+  aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
   createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
+  createCardBackRequestSchema,
   createInvitationCodeRequestSchema,
   deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, deleteBubbleThemeResponseSchema,
+  deleteCardBackResponseSchema,
   invitationCodeListRequestSchema, invitationCodeListResponseSchema,
   invitationCodeResponseSchema, replaceAvatarFrameImageRequestSchema, replaceBubbleThemeImageRequestSchema,
+  replaceCardBackImageRequestSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
   updateAiPresetRequestSchema, updateAvatarFrameRequestSchema, updateBubbleThemeRequestSchema,
+  updateCardBackRequestSchema,
 } from '@ticktale/protocol';
 import type {
   AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest,
-  CreateBubbleThemeRequest, CreateInvitationCodeRequest, InvitationCodeListRequest, ReplaceAvatarFrameImageRequest,
-  ReplaceBubbleThemeImageRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
-  UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest,
+  CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, InvitationCodeListRequest,
+  ReplaceAvatarFrameImageRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest,
+  ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest, UpdateCardBackRequest,
 } from '@ticktale/protocol';
 import { consoleLogger, type Logger } from '../../../infrastructure/logger.js';
 import { readJsonBody } from '../body.js';
@@ -40,6 +46,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly aiPresets: AiPresetService;
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
+  readonly cardBacks: CardBackService;
   readonly roomAdministration?: RoomAdministration;
   readonly bodyLimitBytes: number;
   readonly avatarBodyLimitBytes: number;
@@ -59,6 +66,8 @@ const AVATAR_FRAME_IMAGE = /^\/api\/admin\/avatar-frames\/([^/]+)\/image$/;
 const AVATAR_FRAME_ACTION = /^\/api\/admin\/avatar-frames\/([^/]+)$/;
 const BUBBLE_THEME_IMAGE = /^\/api\/admin\/bubble-themes\/([^/]+)\/image$/;
 const BUBBLE_THEME_ACTION = /^\/api\/admin\/bubble-themes\/([^/]+)$/;
+const CARD_BACK_IMAGE = /^\/api\/admin\/card-backs\/([^/]+)\/image$/;
+const CARD_BACK_ACTION = /^\/api\/admin\/card-backs\/([^/]+)$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(
@@ -336,6 +345,63 @@ export async function handleAdminRoutes(
     const theme = await deps.bubbleThemes.delete(pathIdentifier(bubbleThemeMatch[1]!));
     logAction(deps.logger, actor.id, 'bubble-theme.delete', theme.id);
     sendJson(res, 200, deleteBubbleThemeResponseSchema.parse({ ok: true }));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/admin/card-backs') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    sendJson(res, 200, adminCardBackListResponseSchema.parse({ cardBacks: await deps.cardBacks.listAdmin() }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/admin/card-backs') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<CreateCardBackRequest>(
+      createCardBackRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const cardBack = await deps.cardBacks.create(input);
+    logAction(deps.logger, actor.id, 'card-back.create', cardBack.id);
+    sendJson(res, 201, cardBackResponseSchema.parse({ cardBack }));
+    return true;
+  }
+
+  const cardBackImageMatch = CARD_BACK_IMAGE.exec(path);
+  if (cardBackImageMatch && method === 'PUT') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<ReplaceCardBackImageRequest>(
+      replaceCardBackImageRequestSchema,
+      await readJsonBody(req, deps.avatarBodyLimitBytes),
+    );
+    const cardBack = await deps.cardBacks.replaceImage(pathIdentifier(cardBackImageMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'card-back.image', cardBack.id);
+    sendJson(res, 200, cardBackResponseSchema.parse({ cardBack }));
+    return true;
+  }
+
+  const cardBackMatch = CARD_BACK_ACTION.exec(path);
+  if (cardBackMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const input = parseBody<UpdateCardBackRequest>(
+      updateCardBackRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const cardBack = await deps.cardBacks.update(pathIdentifier(cardBackMatch[1]!), input);
+    logAction(deps.logger, actor.id, 'card-back.update', cardBack.id);
+    sendJson(res, 200, cardBackResponseSchema.parse({ cardBack }));
+    return true;
+  }
+
+  if (cardBackMatch && method === 'DELETE') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const cardBack = await deps.cardBacks.delete(pathIdentifier(cardBackMatch[1]!));
+    logAction(deps.logger, actor.id, 'card-back.delete', cardBack.id);
+    sendJson(res, 200, deleteCardBackResponseSchema.parse({ ok: true }));
     return true;
   }
 

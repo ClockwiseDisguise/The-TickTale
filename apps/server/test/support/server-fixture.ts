@@ -2,7 +2,7 @@ import { createMemoryRecordRepositories } from '../../src/infrastructure/record-
 import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -30,7 +30,7 @@ export async function createTestServer(
       sessionTtlMs: config.sessionTtlMs,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
-      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
+      avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
       aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );

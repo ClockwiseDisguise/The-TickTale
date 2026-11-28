@@ -4,6 +4,7 @@ import type { AvatarFrameService } from './avatar-frames.js';
 import { avatarImage, avatarVersion } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import type { BubbleThemeService } from './bubble-themes.js';
+import type { CardBackService } from './card-backs.js';
 import { AccountError } from './errors.js';
 import type { InvitationCodeService } from './invitations/invitation-code-service.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
@@ -40,6 +41,7 @@ export interface AccountServiceDeps {
   readonly invitationCodes: InvitationCodeService;
   readonly frames: AvatarFrameService;
   readonly themes: BubbleThemeService;
+  readonly cardBacks: CardBackService;
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
@@ -74,6 +76,11 @@ export interface AccountService {
    * 这里仍按不存在处理，避免留下悬空引用。
    */
   updateBubbleTheme(id: AccountId, bubbleThemeId: string | null): Promise<AccountProfile>;
+  /**
+   * 只接受启用中的牌背 id，null 表示使用内置牌背。素材删除后引用已由删除流程清空；
+   * 这里仍按不存在处理，避免留下悬空引用。
+   */
+  updateCardBack(id: AccountId, cardBackId: string | null): Promise<AccountProfile>;
   /** 可见范围只影响他人查看主页，不影响房间内的昵称与头像投影。 */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
   /** 标记新手教程已完成；重复调用保持幂等。 */
@@ -105,6 +112,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         avatarVersion: null,
         avatarFrameId: null,
         bubbleThemeId: null,
+        cardBackId: null,
         recordsVisibility: 'public',
         tutorialSeen: false,
         passwordHash,
@@ -216,6 +224,23 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
         if (bubbleThemeId !== null && !(await deps.themes.find(bubbleThemeId))) {
           throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
+        }
+        throw new AccountError('account-unavailable', 'account is unavailable');
+      }
+      return accountProfile(account);
+    },
+
+    async updateCardBack(id, cardBackId) {
+      if (cardBackId !== null) {
+        const cardBack = await deps.cardBacks.find(cardBackId);
+        if (!cardBack) throw new AccountError('card-back-not-found', 'card back not found');
+        if (cardBack.disabled) throw new AccountError('card-back-disabled', 'card back is disabled');
+      }
+      const account = await deps.repository.updateCardBack(id, cardBackId);
+      if (!account) {
+        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
+        if (cardBackId !== null && !(await deps.cardBacks.find(cardBackId))) {
+          throw new AccountError('card-back-not-found', 'card back not found');
         }
         throw new AccountError('account-unavailable', 'account is unavailable');
       }

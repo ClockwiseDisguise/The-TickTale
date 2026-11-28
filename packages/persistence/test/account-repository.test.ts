@@ -6,7 +6,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -19,6 +19,7 @@ describe('PostgreSQL account repository', () => {
   beforeEach(async () => {
     await database.client.exec('TRUNCATE TABLE account_ai_settings, accounts');
     await database.client.exec('DELETE FROM bubble_themes');
+    await database.client.exec('DELETE FROM card_backs');
   });
   afterAll(async () => { await database?.client.close(); });
 
@@ -287,6 +288,23 @@ describe('PostgreSQL account repository', () => {
 
     await repository.clearBubbleThemeReferences('warm');
     expect((await repository.findById(alice.id))?.bubbleThemeId).toBeNull();
+  });
+
+  it('updates the card back reference only for active accounts and clears it on delete', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await database.client.exec(`
+      INSERT INTO card_backs (id, name, image, version, width, height, created_at, updated_at, disabled_at)
+        VALUES ('dusk', '暮色', '${avatar}', '0123456789abcdef', 300, 420, 1000, 1000, NULL);
+    `);
+    await repository.insert(alice);
+
+    expect((await repository.updateCardBack(alice.id, 'dusk'))?.cardBackId).toBe('dusk');
+    expect(await repository.updateCardBack(alice.id, 'missing')).toBeUndefined();
+    await repository.disable(alice.id);
+    expect(await repository.updateCardBack(alice.id, null)).toBeUndefined();
+
+    await repository.clearCardBackReferences('dusk');
+    expect((await repository.findById(alice.id))?.cardBackId).toBeNull();
   });
 
   it('propagates a closed database instead of returning a missing account', async () => {

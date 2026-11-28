@@ -28,7 +28,8 @@ export type {
 export type {
   AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
   AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AvatarFrameRecord,
-  AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CredentialCipher, PasswordHasher, SessionStore, SessionTokens,
+  AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CardBackRecord, CardBackRepository,
+  CredentialCipher, PasswordHasher, SessionStore, SessionTokens,
 } from './ports.js';
 export {
   createAiPresetService, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
@@ -46,6 +47,11 @@ export type {
   AdminBubbleTheme, BubbleTheme, BubbleThemeImageInput, BubbleThemeInput, BubbleThemeService,
   BubbleThemeServiceDeps, BubbleThemeUpdateInput,
 } from './bubble-themes.js';
+export { createCardBackService } from './card-backs.js';
+export type {
+  AdminCardBack, CardBack, CardBackImageInput, CardBackInput, CardBackService,
+  CardBackServiceDeps, CardBackUpdateInput,
+} from './card-backs.js';
 export type { BubbleThemeSlice } from './policies/bubble-theme.js';
 export { createAiSettingsService, MAX_AI_MODEL_ENTRIES } from './ai-settings.js';
 export type {

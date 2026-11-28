@@ -24,6 +24,8 @@ export interface Account {
   readonly avatarFrameId: string | null;
   /** 选中的聊天气泡主题 id；null 表示保留原生气泡。素材本体由管理员维护。 */
   readonly bubbleThemeId: string | null;
+  /** 选中的牌背素材 id；null 表示使用内置牌背。素材本体由管理员维护。 */
+  readonly cardBackId: string | null;
   /** 汇总统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
   /** 是否已完成首次新手教程；false 时登录后自动进入欢迎页。 */

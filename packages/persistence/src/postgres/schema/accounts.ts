@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 import { avatarFrames } from './avatar-frames.js';
 import { bubbleThemes } from './bubble-themes.js';
+import { cardBacks } from './card-backs.js';
 
 /** 账号 id 是跨包词汇，不强绑 UUID 格式；唯一性仍由主键守住。 */
 export const accounts = pgTable('accounts', {
@@ -17,6 +18,8 @@ export const accounts = pgTable('accounts', {
   avatarFrameId: text('avatar_frame_id').references(() => avatarFrames.id, { onDelete: 'set null' }),
   /** 选中的聊天气泡主题；素材删除时由外键置空，服务层另会显式清理。 */
   bubbleThemeId: text('bubble_theme_id').references(() => bubbleThemes.id, { onDelete: 'set null' }),
+  /** 选中的牌背素材；素材删除时由外键置空，服务层另会显式清理。 */
+  cardBackId: text('card_back_id').references(() => cardBacks.id, { onDelete: 'set null' }),
   recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
   /** 是否已完成首次新手教程；false 时登录后自动进入 #welcome。 */
   tutorialSeen: boolean('tutorial_seen').notNull().default(false),
@@ -34,6 +37,7 @@ export const accounts = pgTable('accounts', {
   check('accounts_avatar_version_format', sql`(${table.avatar} is null and ${table.avatarVersion} is null) or (${table.avatar} is not null and ${table.avatarVersion} is not null and ${table.avatarVersion} ~ '^[0-9a-f]{16}$')`),
   check('accounts_avatar_frame_id_format', sql`${table.avatarFrameId} is null or ${table.avatarFrameId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
   check('accounts_bubble_theme_id_format', sql`${table.bubbleThemeId} is null or ${table.bubbleThemeId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
+  check('accounts_card_back_id_format', sql`${table.cardBackId} is null or ${table.cardBackId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),

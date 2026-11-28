@@ -46,6 +46,9 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-bubble-theme': '聊天气泡主题格式或尺寸无效',
   'bubble-theme-not-found': '聊天气泡主题不存在或已删除',
   'bubble-theme-disabled': '该聊天气泡主题已停用，请选择其他主题',
+  'invalid-card-back': '牌背素材格式或尺寸无效',
+  'card-back-not-found': '牌背素材不存在或已删除',
+  'card-back-disabled': '该牌背已停用，请选择其他牌背',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

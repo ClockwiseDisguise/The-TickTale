@@ -19,6 +19,8 @@ export const roomMemberSchema = z.strictObject({
   avatarFrameId: identifierSchema.optional(),
   /** 入房时冻结的聊天气泡主题 id；前端经素材目录换算成样式，未设置时不出现。 */
   bubbleThemeId: identifierSchema.optional(),
+  /** 入房时冻结的牌背素材 id；前端经素材目录换算成图片，未设置时使用内置牌背。 */
+  cardBackId: identifierSchema.optional(),
   /** 服务端补位的 AI 座位；只在为 true 时出现，普通成员不带该字段。 */
   ai: z.literal(true).optional(),
   /** AI 座位锁定的人设卡 id；头像由前端按 id 映射，昵称已写进 displayName。 */

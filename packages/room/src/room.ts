@@ -100,6 +100,8 @@ export interface RoomActor {
   readonly avatarFrameId?: string;
   /** 入房时冻结的聊天气泡主题 id；素材本身由账号侧目录换算，未设置时不出现。 */
   readonly bubbleThemeId?: string;
+  /** 入房时冻结的牌背素材 id；素材本身由账号侧目录换算，未设置表示内置牌背。 */
+  readonly cardBackId?: string;
 }
 
 export interface RoomMember extends RoomActor {
@@ -203,6 +205,7 @@ export function roomView(room: Room): RoomView {
       ...(member.avatar ? { avatar: member.avatar } : {}),
       ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}),
       ...(member.bubbleThemeId ? { bubbleThemeId: member.bubbleThemeId } : {}),
+      ...(member.cardBackId ? { cardBackId: member.cardBackId } : {}),
       ...(member.ai === true ? { ai: true as const } : {}),
       ...(member.personaId ? { personaId: member.personaId } : {}),
     })),

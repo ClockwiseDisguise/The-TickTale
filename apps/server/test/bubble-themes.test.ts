@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryFriendRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
   for (const role of ['admin', 'user'] as const) {
     await repository.insert({
       id: `${role}-1` as AccountId, username: role, email: `${role}@qq.com`,
-      displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null,
+      displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
       recordsVisibility: 'public', tutorialSeen: false, passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(),
     });
   }
@@ -51,7 +51,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(),
-      bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
+      bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
       now,
     },
   );

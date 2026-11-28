@@ -1,7 +1,8 @@
 import {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
+  MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
-  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH,
+  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
 } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
@@ -69,6 +70,27 @@ export const bubbleThemeListResponseSchema = z.strictObject({
   themes: z.array(bubbleThemeSchema),
 });
 
+/** 牌背与气泡主题共享图片格式约束：PNG / WebP，尺寸由 accounts 解析文件头。 */
+export const cardBackDataUrlSchema = bubbleThemeDataUrlSchema;
+
+/** 牌背素材：目录只引用版本化图片，宽高供客户端等比自适应。 */
+export const cardBackUrlSchema = z.string().max(192)
+  .regex(new RegExp(`^/api/card-backs/${identifierSource}/[0-9a-f]{16}\\.(?:png|webp)$`));
+
+export const cardBackSchema = z.strictObject({
+  id: identifierSchema,
+  name: visibleTextSchema(MAX_CARD_BACK_NAME_LENGTH),
+  url: cardBackUrlSchema,
+  /** 源图像素尺寸；发牌动画据此等比显示。 */
+  width: z.number().int().positive().max(CARD_BACK_INT4_MAX),
+  height: z.number().int().positive().max(CARD_BACK_INT4_MAX),
+  disabled: z.boolean(),
+});
+
+export const cardBackListResponseSchema = z.strictObject({
+  cardBacks: z.array(cardBackSchema),
+});
+
 /** 严格白名单：误把 Account 直接交给网络层时，密码摘要等额外字段会使校验失败。 */
 export const accountRoleSchema = z.enum(['user', 'admin']);
 export const accountStatusSchema = z.enum(['active', 'disabled']);
@@ -84,6 +106,8 @@ export const accountProfileSchema = z.strictObject({
   avatarFrameId: identifierSchema.nullable().default(null),
   /** 选中的聊天气泡主题 id；null 表示原生气泡。服务端总是输出该键。 */
   bubbleThemeId: identifierSchema.nullable().default(null),
+  /** 选中的牌背素材 id；null 表示使用内置牌背。服务端总是输出该键。 */
+  cardBackId: identifierSchema.nullable().default(null),
   createdAt: timestampSchema,
   recordsVisibility: recordsVisibilitySchema,
   /** 是否已完成首次新手教程；false 时客户端会自动进入欢迎页。 */
@@ -117,9 +141,10 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 
 /** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
 export {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
+  MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
-  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH,
+  MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
 };
 
 /** 管理员预设的公开投影；不含任何凭据。 */
@@ -164,4 +189,6 @@ export type AvatarFrameDto = z.infer<typeof avatarFrameSchema>;
 export type AvatarFrameListResponseDto = z.infer<typeof avatarFrameListResponseSchema>;
 export type BubbleThemeDto = z.infer<typeof bubbleThemeSchema>;
 export type BubbleThemeListResponseDto = z.infer<typeof bubbleThemeListResponseSchema>;
+export type CardBackDto = z.infer<typeof cardBackSchema>;
+export type CardBackListResponseDto = z.infer<typeof cardBackListResponseSchema>;
 export type BubbleThemeSliceDto = z.infer<typeof bubbleThemeSliceSchema>;

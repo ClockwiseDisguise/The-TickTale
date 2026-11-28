@@ -111,6 +111,20 @@ describe('room lobby', () => {
     expect(roomViewSchema.parse(joined)).toEqual(joined);
   });
 
+  it('freezes the card back id at join and omits it when unselected', async () => {
+    const { manager } = kit();
+    const room = await createHumanRoom(manager, { ...host, cardBackId: 'back-host' }, { title: '牌背房间', roomKey: KEY });
+    expect(room.members[0]).toMatchObject({ accountId: 'host', cardBackId: 'back-host' });
+    const joined = await manager.join(room.id, bob, KEY);
+    expect(joined.members[1]).not.toHaveProperty('cardBackId');
+    // 重连/改选不覆盖已冻结的成员快照。
+    expect(await manager.join(room.id, { ...bob, cardBackId: 'back-other' }, KEY))
+      .toMatchObject({ members: [expect.objectContaining({ cardBackId: 'back-host' }), expect.objectContaining({ accountId: 'bob' })] });
+    expect(roomViewSchema.parse(joined)).toEqual(joined);
+    await expect(manager.join(room.id, { ...bob, cardBackId: 'bad id' }, KEY))
+      .rejects.toMatchObject({ code: 'invalid-room' });
+  });
+
   it.each([
     { title: '  ', roomKey: KEY }, { title: 'x\n', roomKey: KEY }, { title: '铃'.repeat(65), roomKey: KEY },
     { title: '房间', seatCount: 0, roomKey: KEY }, { title: '房间', seatCount: 21, roomKey: KEY },

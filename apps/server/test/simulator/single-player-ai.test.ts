@@ -4,7 +4,7 @@ import { createCredentialCipher } from '@ticktale/accounts';
 import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -14,7 +14,7 @@ import { createApplication } from '../../src/application/create-application.js';
 import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 
-const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '用户', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 0, recordsVisibility: 'private', tutorialSeen: true, role: 'user' };
+const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '用户', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: 0, recordsVisibility: 'private', tutorialSeen: true, role: 'user' };
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispose())); vi.unstubAllGlobals(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };
@@ -22,7 +22,7 @@ async function fixture(configured = true, wallNow?: () => number) {
   const services = createAccountServices(
     createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
-    { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) },
+    { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)) },
   );
   if (configured) {
     const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });

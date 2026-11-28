@@ -176,6 +176,13 @@
       "when": 1795840245074,
       "tag": "0024_luxuriant_the_renegades",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795867198583,
+      "tag": "0025_reflective_lucky_pierre",
+      "breakpoints": true
     }
   ]
 }

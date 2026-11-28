@@ -3,11 +3,13 @@ import type { AccountId, GameId } from '@ticktale/core';
 import {
   accountProfileSchema, accountStatsSchema, avatarFrameListResponseSchema,
   bubbleThemeListResponseSchema,
+  cardBackListResponseSchema,
   gameFavoriteResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
-  updateMyAvatarFrameRequestSchema, updateMyBubbleThemeRequestSchema, updateRecordsVisibilityRequestSchema,
+  updateMyAvatarFrameRequestSchema, updateMyBubbleThemeRequestSchema, updateMyCardBackRequestSchema,
+  updateRecordsVisibilityRequestSchema,
   type UpdateAvatarRequest, type UpdateDisplayNameRequest, type UpdateMyAvatarFrameRequest,
-  type UpdateMyBubbleThemeRequest, type UpdateRecordsVisibilityRequest,
+  type UpdateMyBubbleThemeRequest, type UpdateMyCardBackRequest, type UpdateRecordsVisibilityRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import {
@@ -60,6 +62,21 @@ export async function handleAccountsRoutes(
   if (method === 'GET' && path === '/api/bubble-themes') {
     await authenticate(req, deps);
     sendJson(res, 200, bubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.list() }));
+    return true;
+  }
+
+  const cardBackImageMatch = /^\/api\/card-backs\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/.exec(path);
+  if (method === 'GET' && cardBackImageMatch) {
+    await authenticate(req, deps);
+    const image = await deps.cardBacks.getImage(pathIdentifier(cardBackImageMatch[1]!));
+    sendVersionedImage(req, res, image, cardBackImageMatch[2]!, cardBackImageMatch[3]!,
+      new HttpError(404, 'card-back-not-found', 'card back not found'));
+    return true;
+  }
+
+  if (method === 'GET' && path === '/api/card-backs') {
+    await authenticate(req, deps);
+    sendJson(res, 200, cardBackListResponseSchema.parse({ cardBacks: await deps.cardBacks.list() }));
     return true;
   }
 
@@ -134,6 +151,18 @@ export async function handleAccountsRoutes(
       await readJsonBody(req, deps.bodyLimitBytes),
     );
     const updated = await deps.accounts.updateBubbleTheme(profile.id, input.bubbleThemeId);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  }
+
+  if (method === 'PATCH' && path === '/api/accounts/me/card-back') {
+    const profile = await authenticate(req, deps);
+    guardRateLimit(limiter, req, path);
+    const input = parseBody<UpdateMyCardBackRequest>(
+      updateMyCardBackRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    const updated = await deps.accounts.updateCardBack(profile.id, input.cardBackId);
     sendJson(res, 200, accountProfileSchema.parse(updated));
     return true;
   }

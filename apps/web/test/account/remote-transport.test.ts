@@ -6,8 +6,8 @@ import { validProfile } from '../../src/shared/types';
 import type { RoomEntry } from '../../src/shared/types';
 
 afterEach(() => vi.unstubAllGlobals());
-const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public' as const, tutorialSeen: true as const, role: 'user' as const };
-const localProfile = { ...profile, avatar: undefined, avatarFrameId: undefined, bubbleThemeId: undefined };
+const profile = { id: 'demo-traveler', username: 'traveler', email: 'traveler@demo.invalid', displayName: '旅人', avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: 1, recordsVisibility: 'public' as const, tutorialSeen: true as const, role: 'user' as const };
+const localProfile = { ...profile, avatar: undefined, avatarFrameId: undefined, bubbleThemeId: undefined, cardBackId: undefined };
 const room = { id: '123456', title: '今夜', status: 'lobby', hostId: profile.id, storyteller: { kind: 'human', accountId: profile.id }, seatCount: 5, memberLimit: 12,
   spectatorVisibility: 'public', version: 0, createdAt: 1, updatedAt: 1, members: [{ accountId: profile.id, displayName: profile.displayName, seat: null, joinedAt: 1 }] };
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';

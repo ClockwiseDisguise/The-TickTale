@@ -5,11 +5,13 @@ import { createAvatarFrameService } from '../src/avatar-frames.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
 import { createBubbleThemeService } from '../src/bubble-themes.js';
+import { createCardBackService } from '../src/card-backs.js';
 import { createInvitationCodeService } from '../src/invitations/invitation-code-service.js';
 import type { InvitationCode } from '../src/invitations/invitation-code.js';
 import type { InvitationCodeRepository } from '../src/invitations/ports.js';
 import type {
-  AccountRepository, AvatarFrameRecord, AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, SessionStore,
+  AccountRepository, AvatarFrameRecord, AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository,
+  CardBackRecord, CardBackRepository, SessionStore,
 } from '../src/ports.js';
 import { createSessionService } from '../src/session/session-service.js';
 import type { SessionRecord } from '../src/session/session.js';
@@ -101,6 +103,18 @@ export function createAccountTestKit() {
     async clearBubbleThemeReferences(bubbleThemeId) {
       for (const [id, record] of accountRows) {
         if (record.bubbleThemeId === bubbleThemeId) accountRows.set(id, { ...record, bubbleThemeId: null });
+      }
+    },
+    async updateCardBack(id, cardBackId) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, cardBackId };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
+    async clearCardBackReferences(cardBackId) {
+      for (const [id, record] of accountRows) {
+        if (record.cardBackId === cardBackId) accountRows.set(id, { ...record, cardBackId: null });
       }
     },
     async updateRecordsVisibility(id, visibility) {
@@ -283,6 +297,35 @@ export function createAccountTestKit() {
     now: () => clock.time,
     themeId: () => `theme-${++sequence}`,
   });
+  const cardBackRows = new Map<string, CardBackRecord>();
+  const cardBackRepository: CardBackRepository = {
+    async list(includeDisabled) {
+      return [...cardBackRows.values()]
+        .filter((record) => includeDisabled || record.disabledAt === null)
+        .map((record) => ({ ...record }));
+    },
+    async find(id) {
+      const record = cardBackRows.get(id);
+      return record && { ...record };
+    },
+    async insert(cardBack) {
+      if (cardBackRows.has(cardBack.id)) throw new Error('card back already exists');
+      cardBackRows.set(cardBack.id, { ...cardBack });
+    },
+    async update(cardBack) {
+      if (!cardBackRows.has(cardBack.id)) throw new Error('card back does not exist');
+      cardBackRows.set(cardBack.id, { ...cardBack });
+    },
+    async delete(id) {
+      cardBackRows.delete(id);
+    },
+  };
+  const cardBacks = createCardBackService({
+    repository: cardBackRepository,
+    accounts: repository,
+    now: () => clock.time,
+    cardBackId: () => `card-back-${++sequence}`,
+  });
   const accountDeps = {
     repository,
     passwords,
@@ -290,6 +333,7 @@ export function createAccountTestKit() {
     invitationCodes,
     frames: avatarFrames,
     themes: bubbleThemes,
+    cardBacks,
     now: () => clock.time,
     accountId: () => `account-${++sequence}` as AccountId,
   };
@@ -300,6 +344,7 @@ export function createAccountTestKit() {
     invitationCodes, invitationRepository, invitationRows,
     avatarFrames, avatarFrameRepository, frameRows,
     bubbleThemes, bubbleThemeRepository, themeRows,
+    cardBacks, cardBackRepository, cardBackRows,
     accountRows, sessionRows, accountDeps, sessionDeps,
     /** 会话测试不验证密码；认证测试经真实 register 建号，不用此桩摘要。 */
     seedAccount(overrides: Partial<Account> = {}) {
@@ -312,6 +357,7 @@ export function createAccountTestKit() {
         avatarVersion: null,
         avatarFrameId: null,
         bubbleThemeId: null,
+        cardBackId: null,
         recordsVisibility: 'public',
         tutorialSeen: false,
         passwordHash: 'unused-by-session-tests',

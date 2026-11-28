@@ -175,12 +175,14 @@ export function actorSnapshot(actor: RoomActor): RoomActor {
   }
   if (actor.avatarFrameId !== undefined) assertIdentifier(actor.avatarFrameId);
   if (actor.bubbleThemeId !== undefined) assertIdentifier(actor.bubbleThemeId);
+  if (actor.cardBackId !== undefined) assertIdentifier(actor.cardBackId);
   return {
     accountId: actor.accountId,
     displayName: name,
     ...(actor.avatar ? { avatar: actor.avatar } : {}),
     ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
     ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),
+    ...(actor.cardBackId ? { cardBackId: actor.cardBackId } : {}),
   };
 }
 

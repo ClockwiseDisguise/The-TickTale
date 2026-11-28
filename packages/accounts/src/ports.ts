@@ -77,6 +77,13 @@ export interface AccountRepository {
   /** 物理删除气泡主题后的引用清理：把仍指向该 id 的账号字段置空。幂等。 */
   clearBubbleThemeReferences(themeId: string): Promise<void>;
   /**
+   * 原子地只更新 active 账号选中的牌背素材 id；null 表示使用内置牌背。
+   * 存在性与启用状态由用例层裁定；素材在写入前被并发删除时返回 undefined。
+   */
+  updateCardBack(id: AccountId, cardBackId: string | null): Promise<Account | undefined>;
+  /** 物理删除牌背后的引用清理：把仍指向该 id 的账号字段置空。幂等。 */
+  clearCardBackReferences(cardBackId: string): Promise<void>;
+  /**
    * 原子地只更新 active 账号的战绩可见范围；语义与 updateDisplayName 相同。
    */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<Account | undefined>;
@@ -153,6 +160,28 @@ export interface BubbleThemeRepository {
   find(id: string): Promise<BubbleThemeRecord | undefined>;
   insert(record: BubbleThemeRecord): Promise<void>;
   update(record: BubbleThemeRecord): Promise<void>;
+  /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
+  delete(id: string): Promise<void>;
+}
+
+/** 管理员维护的牌背素材；宽高由服务端解析文件头得到，仅收 PNG / WebP。 */
+export interface CardBackRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly image: string;
+  readonly version: string;
+  readonly width: number;
+  readonly height: number;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly disabledAt: number | null;
+}
+
+export interface CardBackRepository {
+  list(includeDisabled: boolean): Promise<readonly CardBackRecord[]>;
+  find(id: string): Promise<CardBackRecord | undefined>;
+  insert(record: CardBackRecord): Promise<void>;
+  update(record: CardBackRecord): Promise<void>;
   /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
   delete(id: string): Promise<void>;
 }

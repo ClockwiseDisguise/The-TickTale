@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user', tutorialSeen: false,
+  avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user', tutorialSeen: false,
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storyteller: { kind: 'human', accountId: 'account-1' },

@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { storytellerSchema } from '../dto/room.js';
 import {
   accountProfileSchema, accountStatusSchema, aiPresetSchema, avatarDataUrlSchema, avatarFrameSchema,
-  bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema,
+  bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema, cardBackDataUrlSchema, cardBackSchema,
   BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
-  MAX_BUBBLE_THEME_NAME_LENGTH,
+  MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
   publicAccountProfileSchema,
 } from '../dto/account.js';
 import {
@@ -163,6 +163,36 @@ export const replaceBubbleThemeImageRequestSchema = z.strictObject({
 export const bubbleThemeResponseSchema = z.strictObject({ theme: adminBubbleThemeSchema });
 
 export const deleteBubbleThemeResponseSchema = z.strictObject({ ok: z.literal(true) });
+
+/** 管理端牌背投影：尺寸与停用状态都在目录基础上补齐。 */
+export const adminCardBackSchema = cardBackSchema.extend({
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
+  disabledAt: timestampSchema.nullable(),
+});
+
+export const adminCardBackListResponseSchema = z.strictObject({
+  cardBacks: z.array(adminCardBackSchema),
+});
+
+const cardBackNameInput = z.string().min(1).max(MAX_CARD_BACK_NAME_LENGTH * 2);
+
+export const createCardBackRequestSchema = z.strictObject({
+  name: cardBackNameInput,
+  image: cardBackDataUrlSchema,
+});
+
+export const updateCardBackRequestSchema = z.strictObject({
+  name: cardBackNameInput.optional(),
+  disabled: z.boolean().optional(),
+}).refine((input) => input.name !== undefined || input.disabled !== undefined, 'at least one field is required');
+
+export const replaceCardBackImageRequestSchema = z.strictObject({ image: cardBackDataUrlSchema });
+
+export const cardBackResponseSchema = z.strictObject({ cardBack: adminCardBackSchema });
+
+export const deleteCardBackResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
@@ -332,3 +362,9 @@ export type CreateBubbleThemeRequest = z.infer<typeof createBubbleThemeRequestSc
 export type UpdateBubbleThemeRequest = z.infer<typeof updateBubbleThemeRequestSchema>;
 export type ReplaceBubbleThemeImageRequest = z.infer<typeof replaceBubbleThemeImageRequestSchema>;
 export type BubbleThemeResponse = z.infer<typeof bubbleThemeResponseSchema>;
+export type AdminCardBackDto = z.infer<typeof adminCardBackSchema>;
+export type AdminCardBackListResponse = z.infer<typeof adminCardBackListResponseSchema>;
+export type CreateCardBackRequest = z.infer<typeof createCardBackRequestSchema>;
+export type UpdateCardBackRequest = z.infer<typeof updateCardBackRequestSchema>;
+export type ReplaceCardBackImageRequest = z.infer<typeof replaceCardBackImageRequestSchema>;
+export type CardBackResponse = z.infer<typeof cardBackResponseSchema>;
