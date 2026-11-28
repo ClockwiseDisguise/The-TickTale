@@ -27,11 +27,15 @@ export function assertAiSpeechConfig(config: AiSpeechConfig): void {
   }
 }
 
+function copyGap({ minSeconds, maxSeconds }: AiSpeechGapRange): AiSpeechGapRange {
+  return { minSeconds, maxSeconds };
+}
+
 export function copyAiSpeechConfig(config: AiSpeechConfig = DEFAULT_AI_SPEECH_CONFIG): AiSpeechConfig {
   return {
     preset: config.preset,
-    ...(config.publicGap ? { publicGap: { ...config.publicGap } } : {}),
-    ...(config.ambientGap ? { ambientGap: { ...config.ambientGap } } : {}),
+    ...(config.publicGap ? { publicGap: copyGap(config.publicGap) } : {}),
+    ...(config.ambientGap ? { ambientGap: copyGap(config.ambientGap) } : {}),
   };
 }
 

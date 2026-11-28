@@ -106,6 +106,25 @@ describe('AI speech preparation', () => {
     } finally { manager.dispose(); }
   });
 
+  it('stores and projects only the speech gap bounds from typed callers', async () => {
+    const { manager, host, id, repository } = await setup();
+    try {
+      const publicGap = { minSeconds: 0.5, maxSeconds: 4.5, label: 'public chat' };
+      const ambientGap = { minSeconds: 8, maxSeconds: 12, label: 'ambient chat' };
+      await manager.setAiSpeech(id, host, { preset: 'brisk', publicGap, ambientGap });
+      publicGap.minSeconds = 2;
+      ambientGap.maxSeconds = 20;
+
+      const expected = {
+        preset: 'brisk',
+        publicGap: { minSeconds: 0.5, maxSeconds: 4.5 },
+        ambientGap: { minSeconds: 8, maxSeconds: 12 },
+      };
+      expect((await manager.getSetup(id, host)).aiSpeech).toStrictEqual(expected);
+      expect((await repository.find(id))?.aiSpeech).toStrictEqual(expected);
+    } finally { manager.dispose(); }
+  });
+
   it('saves an independent copy of the selected speech settings and freezes it at game start', async () => {
     const { manager, host, id } = await setup();
     try {
