@@ -1,6 +1,6 @@
 import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
 import {
-  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, observeModelRequest, requestChatCompletion,
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
   type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
 } from '../client/chat-completion.js';
@@ -100,9 +100,9 @@ function jsonSyntaxRepairReason(message: string): string {
 /** The host owns accepted state and supplies the authorized context for every turn. */
 export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
-    timeoutMs = DEFAULT_CHAT_TIMEOUT_MS, totalBudgetMs = 30_000, maxTokens = DEFAULT_PLAYER_MAX_TOKENS, now = Date.now } = options;
-  assertPositiveInteger('timeoutMs', timeoutMs);
-  assertPositiveInteger('totalBudgetMs', totalBudgetMs);
+    timeoutMs: explicitTimeoutMs, totalBudgetMs: explicitTotalBudgetMs, maxTokens = DEFAULT_PLAYER_MAX_TOKENS, now = Date.now } = options;
+  if (explicitTimeoutMs !== undefined) assertPositiveInteger('timeoutMs', explicitTimeoutMs);
+  if (explicitTotalBudgetMs !== undefined) assertPositiveInteger('totalBudgetMs', explicitTotalBudgetMs);
   assertPositiveInteger('maxTokens', maxTokens);
   if (inputCapacityChars !== undefined) assertPositiveInteger('inputCapacityChars', inputCapacityChars);
   if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
@@ -192,8 +192,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const { gameId, playerId, requestId, requestTask, deadlineAt } = call;
       if ([gameId, playerId, requestId].some(id => typeof id !== 'string' || !id.length)
         || (deadlineAt !== undefined && !Number.isFinite(deadlineAt))) throw error('invalid-request');
-      const deadline = Math.min(started + totalBudgetMs, deadlineAt ?? Infinity);
-      ensureActive(deadline);
+      const defaultBudgetMs = thinking === 'enabled' ? 60_000 : 30_000;
+      const initialDeadline = Math.min(started + (explicitTotalBudgetMs ?? defaultBudgetMs), deadlineAt ?? Infinity);
+      ensureActive(initialDeadline);
 
       let context: PlayerContext, task: PlayerTask, fixed: FixedPrompt, initialMessages: readonly PromptMessage[];
       try {
@@ -205,7 +206,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         fixed = fixedPrompt(context);
         initialMessages = buildPlayerMessages(content, fixed, context, task);
       } catch { throw error('invalid-request'); }
-      ensureActive(deadline);
+      ensureActive(initialDeadline);
       const initialSize = checkCapacity(initialMessages);
       const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds,
         maxBubbles: content.personas.cards[context.persona.cardId]!.maxBubbles };
@@ -215,7 +216,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         promptDigest: content.prompts.digest, contentDigest: content.strategies.digest };
       let credentials: readonly LlmModelCredential[];
       try {
-        credentials = (await waitUntil(deadline, loadCredentials)).map(row => ({
+        credentials = (await waitUntil(initialDeadline, loadCredentials)).map(row => ({
           baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim(),
           ...(row.thinking === undefined ? {} : { thinking: row.thinking }),
         })).filter(row => row.baseUrl && row.apiKey && row.model);
@@ -223,20 +224,26 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         if (failure instanceof LlmPlayerError) throw failure;
         throw error('unavailable');
       }
-      ensureActive(deadline);
+      ensureActive(initialDeadline);
       if (!credentials.length) throw error('no-credentials');
 
       let attempt: RequestAttempt = 'initial';
       let repairReason: string | undefined;
       let credential = credentials[0]!;
       let lastStartedCredential: LlmModelCredential | undefined;
+      const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
+        Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled' ? 60_000 : 30_000)), deadlineAt ?? Infinity);
+      let deadline = turnDeadlineFor(thinking ?? credential.thinking);
       for (let turn = 0; turn < 2; turn++) {
+        const effectiveThinking = thinking ?? credential.thinking;
+        deadline = turnDeadlineFor(effectiveThinking);
         ensureActive(deadline);
         const isRepair = attempt === 'repair';
         const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
-        const attemptDeadline = Math.min(now() + timeoutMs, deadline);
+        const attemptTimeoutMs = explicitTimeoutMs ?? (effectiveThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
+        const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
           const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);
           try {

@@ -162,6 +162,19 @@ it('sends the credential thinking mode and lets the provider option override it'
   expect(overridden.calls[0]!.thinking).toEqual({ type: 'disabled' });
 });
 
+it('extends the default attempt timeout and budget when thinking mode is enabled', async () => {
+  vi.useFakeTimers();
+  const enabledCredential = async () => [{ baseUrl: 'https://model.example/chat/completions',
+    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const }];
+  const slowFetch: ChatFetch = (_url, init) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(completion(silent)), 20_000);
+    init.signal.addEventListener?.('abort', () => { clearTimeout(timer); reject(new Error('aborted')); }, { once: true });
+  });
+  const pending = player({ fetch: slowFetch, loadCredentials: enabledCredential }).speak(context(), speech, speechCall);
+  await vi.advanceTimersByTimeAsync(20_000);
+  await expect(pending).resolves.toEqual({ ...silent, ...binding });
+});
+
 it('reports configured capacity before sending any truncated request', async () => {
   const fake = model(silent);
   await expect(player({ fetch: fake.fetch, inputCapacityChars: 16 }).speak(context(), speech, speechCall))

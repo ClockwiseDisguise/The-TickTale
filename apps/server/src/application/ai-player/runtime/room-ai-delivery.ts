@@ -423,7 +423,7 @@ export function createRoomAiDelivery(options: {
   }
 
   function scheduleWhisper(available: readonly ActiveSeat[], day: number) {
-    if (!budget.canOpenWhisper(day)) return;
+    if (!budget.canOpenWhisper(day) || budget.availableOptionalSlots() <= 0) return;
     const pairs = available.slice(1).flatMap((_, offset) => available.flatMap((from, index) => {
       const to = available[(index + offset + 1) % available.length]!;
       const legal = phaseKey(from.snapshot.game) === phaseKey(to.snapshot.game) &&
@@ -539,6 +539,7 @@ export function createRoomAiDelivery(options: {
 
   function scheduleOpening(entries: readonly ActiveSeat[]) {
     if (!entries.length || !openingQueue || openingPaused() || queue.publicTyping()) return;
+    let freeSlots = budget.availableOptionalSlots();
     for (const playerId of openingQueue.slice(0, 2)) {
       const pending = [...publicTurns.values()].some(group => group.opening?.playerId === playerId);
       const entry = entries.find(row => row.seat.actor.id === playerId);
@@ -550,10 +551,11 @@ export function createRoomAiDelivery(options: {
         continue;
       }
       if (pending || (retryAtOpeningHead.has(playerId) && playerId !== openingQueue[0])) continue;
-      if (publicTurns.size >= 2) return;
+      if (publicTurns.size >= 2 || freeSlots <= 0) return;
       if (!chatDiscussionWindow(entry.snapshot.game)) continue;
       if (!schedule(entry, JSON.stringify(['opening', ++openingAttempt]), { kind: 'speech', channel: 'public', trigger: 'opening' },
         { channel: 'public' }, 'public-chat', { opening: { playerId }, eligible: chatDiscussionWindow })) finishOpeningSeat(playerId);
+      else freeSlots--;
     }
   }
 
@@ -575,16 +577,17 @@ export function createRoomAiDelivery(options: {
     if (scheduleCourt(entries)) return;
     collectWakes();
     const today = entries.filter(row => optionalPublicWindow(row.snapshot.game) && row.snapshot.game.dayNumber === day);
-    if (day !== undefined) scheduleWhisper(today.filter(row => row.snapshot.game.dayStage === 'chat'), day);
     if (openingQueue?.length) {
       if (!otherPublicTurnPending()) scheduleWakes(entries, true);
       scheduleOpening(entries);
       return;
     }
+    if (day !== undefined) scheduleWhisper(today.filter(row => row.snapshot.game.dayStage === 'chat'), day);
     if (publicTurns.size) return;
     scheduleWakes(entries);
     if (publicTurns.size || batches.length || router.hasPending() || queue.publicTyping() ||
-      now() < Math.max(nextAmbientAt, breatheUntil) || ambientSpoken >= timing.ambientTurnsPerDay) return;
+      now() < Math.max(nextAmbientAt, breatheUntil) || ambientSpoken >= timing.ambientTurnsPerDay ||
+      budget.availableOptionalSlots() <= 0) return;
     const entry = chooseSpeaker(today);
     if (!entry) return;
     const deadOpener = day !== undefined && day >= 2 && !spokenToday.has(entry.seat.actor.id) && entry.seat.diedToday?.();

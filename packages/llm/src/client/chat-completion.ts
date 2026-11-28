@@ -67,6 +67,8 @@ export type ChatThinkingMode = 'enabled' | 'disabled';
 
 /** 开启思考后思考内容会挤占输出预算；短裁决至少保留这么多 token。 */
 export const MIN_MAX_TOKENS_WITH_THINKING = 4_096;
+/** 开启思考后单次推理耗时明显拉长，未显式指定超时时至少给予 45 秒。 */
+export const MIN_TIMEOUT_MS_WITH_THINKING = 45_000;
 
 export class ChatCompletionError extends Error {
   readonly reason: ChatCompletionFailure;
@@ -154,7 +156,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
     throw new ChatCompletionError('invalid-request', 'temperature 必须在 0 到 2 之间');
   }
-  const timeoutMs = request.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  const timeoutMs = request.timeoutMs ?? (thinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
     throw new ChatCompletionError('invalid-request', 'timeoutMs 必须是正数');
   }

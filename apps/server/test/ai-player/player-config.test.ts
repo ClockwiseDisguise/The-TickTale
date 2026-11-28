@@ -19,8 +19,9 @@ it('validates and freezes current numeric time and quota settings', () => {
   expect(playerTiming.bubbleGapMs).toEqual([1300, 2200]);
   expect(playerTiming.bubbleCharMs).toBe(45);
   expect(playerTiming.bubbleMaxDelayMs).toBe(4200);
+  expect(playerTiming.optionalTurnDeadlineMs).toBe(60000);
   expect(playerTiming.optionalRequestsPerDay).toBe(50);
-  expect(playerTiming.optionalTokensPerDay).toBe(280000);
+  expect(playerTiming.optionalTokensPerDay).toBe(1000000);
   expect(playerTiming.directConversationsPerDay).toBe(3);
   expect(playerTiming.directRequestsPerConversation).toBe(2);
   expect(Object.isFrozen(playerTiming)).toBe(true);

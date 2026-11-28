@@ -8,12 +8,12 @@
   "ambientGapMs": [6500, 11000],
   "humanPauseMs": 2000,
   "typingPauseMs": 5000,
-  "optionalTurnDeadlineMs": 28000,
+  "optionalTurnDeadlineMs": 60000,
   "ambientTurnsPerDay": 18,
   "directConversationsPerDay": 3,
   "directRequestsPerConversation": 2,
   "maxConcurrentRequests": 6,
   "optionalConcurrentRequests": 2,
   "optionalRequestsPerDay": 50,
-  "optionalTokensPerDay": 280000
+  "optionalTokensPerDay": 1000000
 }

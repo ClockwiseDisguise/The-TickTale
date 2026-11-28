@@ -68,9 +68,14 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     return (conversations.get(day)?.length ?? 0) < timing.directConversationsPerDay;
   }
 
+  function availableOptionalSlots() {
+    return Math.max(0, Math.min(timing.optionalConcurrentRequests - optionalInFlight, timing.maxConcurrentRequests - inFlight));
+  }
+
   return {
     reserve,
     canOpenWhisper,
+    availableOptionalSlots,
     registerRequiredPublic(actor: string, day: number, requestId: string) {
       requiredPublic.set(publicKey(actor, requestId), day);
     },
