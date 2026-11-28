@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminAiPresetDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -221,7 +222,7 @@ export function AiPresets() {
     </div>
     {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
     {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
-    {!presets && !loadError && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取 AI 预设…</p>}
+    {!presets && !loadError && <LoadingDots label="正在读取 AI 预设…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {presets && (presets.length === 0
       ? <EmptyState title="还没有 AI 预设" description="新增一个命名预设，供账号配置模型时使用。" />

@@ -9,6 +9,7 @@
 .friends-tabs > button[aria-selected='true'] { color: var(--gold-bright); }
 .friends-tabs > button:hover { color: var(--text); }
 .friends-content { min-height: 420px; padding: 28px; }
+.friends-content:has(> .loading-state) { display: flex; flex-direction: column; }
 .friends-content h2 { margin: 0 0 8px; font-size: 1.1875rem; }
 .friends-content h2 > span { margin-left: 8px; font-size: .875rem; font-weight: 400; }
 .friends-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 16px; }

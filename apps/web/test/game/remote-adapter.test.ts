@@ -243,12 +243,13 @@ it('opens settlement after 30 seconds despite repeated snapshots for the same ga
   }
 });
 
-it('keeps the room workspace hidden until the first snapshot, then shows the human-hosted lobby', () => {
+it('keeps the room workspace hidden until the first snapshot, then shows the human-hosted lobby', async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const adapter = createRemoteAdapter({ ...room, viewer: 'spectator' });
   render(createElement(GameRoom, { room: { ...room, viewer: 'spectator' }, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('正在同步房间状态');
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(await screen.findByRole('status', { name: '正在同步房间状态' })).toBeTruthy();
   act(() => transport.status('connected'));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   const snapshot = live();
@@ -258,13 +259,13 @@ it('keeps the room workspace hidden until the first snapshot, then shows the hum
   expect(screen.getByRole('region', { name: '对局静态展示' })).toBeTruthy();
 });
 
-it('keeps an initial disconnected room in recovery instead of showing a fake workspace', () => {
+it('keeps an initial disconnected room in recovery instead of showing a fake workspace', async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const adapter = createRemoteAdapter(room);
   render(createElement(GameRoom, { room, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
   act(() => transport.status('disconnected'));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('正在重新连接');
+  expect(await screen.findByRole('status', { name: '正在重新连接' })).toBeTruthy();
 });
 
 it('lets the host choose AI hosting and start as a player without submitting a role configuration', async () => {

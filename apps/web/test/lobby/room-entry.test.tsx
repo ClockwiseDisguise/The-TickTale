@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
 import { profile, room, networkSnapshot } from '../fixtures/snapshots';
 import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
@@ -38,7 +38,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   expect(location.hash).toBe('#lobby');
   expect(screen.queryByText('正在前往钟楼…')).toBeNull();
   await act(async () => { roomModule.release(); await vi.dynamicImportSettled(); });
-  await waitFor(() => expect(screen.getByRole('heading', { name: '正在同步房间状态' })).toBeTruthy());
+  expect(await screen.findByRole('status', { name: '正在同步房间状态' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   expect(location.hash).toBe('#room/731204');
   expect(screen.queryByText('正在进入房间…')).toBeNull();
@@ -68,6 +68,6 @@ it.each(['browser', 'lobby'] as const)('does not pull the user into a room after
   }
   act(() => { commit(); });
   expect(location.hash).toBe(navigation === 'browser' ? '#profile' : '#lobby');
-  expect(screen.queryByRole('heading', { name: '正在同步房间状态' })).toBeNull();
+  expect(screen.queryByRole('status', { name: '正在同步房间状态' })).toBeNull();
   expect(screen.queryByRole('heading', { name: '鸦影镇 · 今夜无眠' })).toBeNull();
 });

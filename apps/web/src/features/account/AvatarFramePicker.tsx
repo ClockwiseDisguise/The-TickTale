@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { AvatarFrameDto } from '@ticktale/protocol';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
@@ -38,7 +38,7 @@ export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry
     {loadError && frames === null
       ? <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={onRetry}>重新加载</button></div>
       : loading || !frames
-        ? <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取头像框…</p>
+        ? <LoadingDots label="正在读取头像框…" />
         : <AvatarFrameOptions profile={profile} frames={frames} selected={selected} busy={busy} onChoose={next => void choose(next)} />}
     {busy && <p className="records-message" role="status">正在保存…</p>}
     {saveError && <p className="form-error" role="alert">{saveError}</p>}

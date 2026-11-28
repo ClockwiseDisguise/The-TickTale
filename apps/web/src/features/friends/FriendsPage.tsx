@@ -5,6 +5,7 @@ import type { AvatarFrameDto, FriendSearchResultDto, PublicAccountProfileDto } f
 import { Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { MotionTabs } from '../../shared/motion';
@@ -135,7 +136,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
         {notice && <p className="friends-notice" role="status"><Check size={18} />{notice}</p>}
         {error && !confirm && <p className="inline-error" role="alert">{error}</p>}
         {loadError && <div className="friends-load-error" role="alert"><p>{loadError}</p><button className="button button--secondary" type="button" onClick={() => void refresh()} disabled={loading || busy}>重新加载</button></div>}
-        {loading && !data && <p className="friends-loading" role="status"><LoaderCircle size={18} className="spin" />正在更新好友信息…</p>}
+        {loading && !data && <LoadingDots label="正在更新好友信息…" fill />}
         {data && <>
           {tab === 'friends' && <>
             <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入好友昵称或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
@@ -158,7 +159,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
             <h2>找到下一位同伴</h2><p className="muted">按用户名前缀或昵称搜索，最多显示 20 位玩家。</p>
             <form className="friends-search" onSubmit={event => { event.preventDefault(); void search(); }}><Field label="用户名或昵称"><input type="search" maxLength={32} value={query} placeholder="输入用户名或昵称" onChange={event => { searchSequence.current++; setSearching(false); setQuery(event.target.value); setResults(undefined); setSearchError(''); }} /></Field><button className="button button--primary" type="submit" disabled={disabled || searching || !query.trim()}>{searching ? <LoaderCircle size={17} className="spin" /> : <Search size={17} />}搜索玩家</button></form>
             {searchError && <p role="alert" className="inline-error">{searchError}</p>}
-            {searching && !results && <p role="status">正在寻找玩家…</p>}
+            {searching && !results && <LoadingDots label="正在寻找玩家…" />}
             {results && <p className="friends-footnote" role="status">“{searchedQuery}” 的搜索结果 · {results.length} 位玩家</p>}
             {results?.length === 0 && <EmptyState title="没有找到这位玩家" description="检查拼写，或换一个昵称再试。" />}
             {!results && !searching && !searchError && <EmptyState icon={<Search size={32} />} title="从一个熟悉的名字开始" description="找到玩家后，可先查看主页，再发送申请。" />}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminBubbleThemeDto } from '@ticktale/protocol';
 import { bubbleThemeGeometry, bubbleThemePreviewStyle } from '../../shared/bubbleThemeStyle';
@@ -412,7 +413,7 @@ export function BubbleThemes() {
     </div>
     {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
     {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
-    {!themes && !loadError && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取气泡主题素材…</p>}
+    {!themes && !loadError && <LoadingDots label="正在读取气泡主题素材…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {themes && (themes.length === 0
       ? <EmptyState title="还没有气泡主题" description="上传一张 PNG 或 WebP 素材，作为玩家可选择的聊天气泡。" />

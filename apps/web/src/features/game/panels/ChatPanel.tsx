@@ -6,6 +6,7 @@ import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { useBubbleThemes } from '../../account/useBubbleThemes';
 import { bubbleThemeChatStyle } from '../../../shared/bubbleThemeStyle';
 import { EmptyState } from '../../../shared/ui/EmptyState';
+import { LoadingDots } from '../../../shared/ui/LoadingDots';
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { chatChannel, chatPeer, EVIL_CHAT_PEER, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
@@ -99,7 +100,7 @@ function RoomConversations(props: LiveProps) {
     <nav className={compact ? 'mobile-chat-conversations' : 'chat-channels'} aria-label={compact ? '对话列表' : '聊天频道'} hidden={compact && mobileOpen}>
       {compact && <h3 className="mobile-chat-list-heading">对话</h3>}
       <button ref={channelRef(null)} type="button" className={`chat-channel-public${peer === null ? ' is-active' : ''}`} aria-label={compact ? '进入对话：大群聊' : undefined} aria-pressed={compact ? undefined : peer === null} onClick={() => open(null)}>
-        <MessagesSquare size={18} />{compact ? <span className="chat-contact"><span>大群聊</span><small>全体房间成员可见</small></span> : <span>大群聊</span>}{marker(null)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
+        <MessagesSquare size={18} />{compact ? <span className="chat-contact"><span>大群聊</span></span> : <span>大群聊</span>}{marker(null)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>
       {snapshot.evilChat && <button ref={channelRef(EVIL_CHAT_PEER)} type="button" className={peer === EVIL_CHAT_PEER ? 'is-active' : ''}
         aria-label={compact ? '进入对话：邪恶方群组' : undefined} aria-pressed={compact ? undefined : peer === EVIL_CHAT_PEER} title={snapshot.evilChat.members.map(member => member.displayName).join('、')}
@@ -186,7 +187,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   const heading = <>
       <h3>{peer === null ? <MessagesSquare size={17} /> : evil ? <UsersRound size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <div className="chat-heading-meta">
-        <small>{peer === null ? '全体房间成员可见' : evil ? '仅首日群成员与说书人可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>
+        {peer !== null && <small>{evil ? '仅首日群成员与说书人可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>}
         {snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock compact={!!onBack} label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
       </div>
   </>;
@@ -194,7 +195,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
     <header className={'chat-heading' + (evil ? ' chat-heading--group' : '')}>
       {onBack ? <><button ref={backButton} type="button" className="icon-button mobile-chat-back" aria-label="返回对话列表" onClick={onBack}><ArrowLeft size={18} /></button><div className="mobile-chat-heading-copy">{heading}</div></> : heading}
     </header>
-    <div ref={list} className="chat-messages" aria-busy={history.loading} onScroll={event => {
+    <div ref={list} className={`chat-messages${history.initialLoading ? ' chat-messages--loading' : ''}`} aria-busy={history.loading} onScroll={event => {
       if (!visible) return;
       const el = event.currentTarget; readingTop.current = el.scrollTop;
       follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
@@ -202,7 +203,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
       {(history.entries[0]?.seq ?? 0) > 1 && <button className="text-button chat-older" type="button" disabled={!connected || history.loading}
         onClick={() => { if (list.current) anchor.current = { top: list.current.scrollTop, height: list.current.scrollHeight, seq: history.entries[0]!.seq }; history.older(); }}>
         {history.loadingOlder ? <LoaderCircle className="spin" size={14} /> : <ChevronUp size={14} />}{history.loadingOlder ? '正在读取…' : '查看更早消息'}</button>}
-      {history.initialLoading && <p role="status" className="chat-status">正在读取消息…</p>}
+      {history.initialLoading && <LoadingDots label="正在读取消息…" fill />}
       {history.error && <div role="alert" className="chat-status">{history.error} <button className="text-button" type="button" disabled={!connected} onClick={history.refresh}>重新加载</button></div>}
       {!history.entries.length && !history.initialLoading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
         title={peer === null ? '还没有人发言' : evil ? '暂无群聊记录' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : evil ? '在下方与群成员交流。' : '在下方向对方发送消息。'} />}

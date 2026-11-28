@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { LoadingDots } from '../shared/ui/LoadingDots';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
 import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
@@ -45,9 +46,7 @@ function revealRoom(update: () => void) {
 }
 
 function LoadingScreen() {
-  return <div className="loading-screen" role="status">
-    <img src="/compact/icon.webp" alt="" /><h1>The TickTale</h1><p>正在前往钟楼…</p>
-  </div>;
+  return <div className="loading-screen"><LoadingDots label="正在前往钟楼…" /></div>;
 }
 
 function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry; preparedStatus?: RoomStatus; onLeave: () => void; children: (room: RoomEntry) => ReactNode }) {
@@ -212,7 +211,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       history.pushState({ accountPage: 'settings' }, '', '#settings');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer(mode); history.pushState({ surface: 'single-player' }, '', mode === 'ai-storyteller' ? '#single-player/ai-storyteller' : '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
-  </Suspense>{entering && <div className="room-entry-progress" role="status">正在进入房间…</div>}{toast}
+  </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}{toast}
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
     {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}
       footer={<button className="button button--primary" onClick={() => setRemovalNotice(null)}>知道了</button>}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Modal } from '../../shared/ui/Modal';
@@ -39,7 +40,7 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
   const name = state.status === 'ready' ? state.profile.displayName : fallbackName;
   return <Modal title={`${name}的主页`} onClose={onClose}
     footer={<button type="button" className="button button--secondary" onClick={onClose}>关闭</button>}>
-    {state.status === 'loading' && <p className="player-profile__state" role="status"><LoaderCircle className="spin" size={18} />正在读取主页…</p>}
+    {state.status === 'loading' && <LoadingDots label="正在读取主页…" />}
     {state.status === 'unavailable' && <EmptyState icon={<UserRound size={30} />} title="暂时无法查看该玩家主页" description="账号不存在或已停用。" />}
     {state.status === 'error' && <><EmptyState icon={<UserRound size={30} />} title="暂时无法读取主页" description="请检查网络连接后再试。" /><button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>重新加载</button></>}
     {state.status === 'ready' && <><div className="player-profile">

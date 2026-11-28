@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { MAX_AVATAR_FRAME_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminAvatarFrameDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -254,7 +255,7 @@ export function AvatarFrames() {
     </div>
     {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
     {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
-    {!frames && !loadError && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取头像框素材…</p>}
+    {!frames && !loadError && <LoadingDots label="正在读取头像框素材…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {frames && (frames.length === 0
       ? <EmptyState title="还没有头像框" description="上传一张图片素材，作为玩家可选择的头像框。" />

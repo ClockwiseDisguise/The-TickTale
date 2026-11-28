@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { GameStatsCountDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
@@ -55,7 +56,7 @@ const rate = ({ games, wins }: GameStatsCountDto) => games ? `${Number((wins / g
 
 export function GameStats({ accountId }: { accountId: string }) {
   const { state, reload } = useRecords(accountId, loadStats);
-  if (state.status === 'loading') return <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取统计…</p>;
+  if (state.status === 'loading') return <LoadingDots label="正在读取统计…" />;
   if (state.status === 'error') return <RecordError error={state.error} retry={reload} />;
   const { total, byAlignment, byRole } = state.data;
   return <div className="records-stats" aria-busy={state.refreshing}><dl className="records-totals">

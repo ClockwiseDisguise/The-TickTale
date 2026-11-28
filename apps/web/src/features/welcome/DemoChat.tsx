@@ -24,7 +24,7 @@ export function DemoChat({ profile, theme, frame, ownFirst }: { profile: UserPro
   </div>;
   return <div className="room-chat welcome-demo-chat">
     <section className="chat-content" aria-label="大群聊">
-      <header className="chat-heading"><h3>大群聊</h3><div className="chat-heading-meta"><small>全体房间成员可见</small></div></header>
+      <header className="chat-heading"><h3>大群聊</h3></header>
       <div className="chat-messages">
         {ownFirst && mine}
         {MESSAGES.map(message => <div key={message.seat} className="chat-message">

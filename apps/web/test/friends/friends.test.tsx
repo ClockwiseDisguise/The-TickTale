@@ -64,7 +64,8 @@ it('shows initial friend loading feedback without a false empty list', async () 
   const pending = deferredResponse();
   routes = path => path === '/api/friends' ? pending.promise : undefined;
   open();
-  expect(screen.getByRole('status').textContent).toContain('正在更新好友信息…');
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(await screen.findByRole('status', { name: '正在更新好友信息…' })).toBeTruthy();
   expect(screen.queryByText('还没有好友')).toBeNull();
   await act(async () => { pending.resolve(response({ friends: [], total: 0, limit: 100 })); });
   await screen.findByText('还没有好友');

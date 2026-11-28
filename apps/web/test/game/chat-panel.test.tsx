@@ -9,6 +9,15 @@ import { hostSnapshot, room } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 const gameId = 'game-1';
+it('omits the public visibility hint while retaining a labelled public countdown', async () => {
+  const { chat } = fixture();
+  render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, phase: 'day', dayStage: 'chat', deadline: 61000 })} chat={chat} now={1000} />);
+  await screen.findByText('还没有人发言');
+  expect(screen.queryByText('全体房间成员可见')).toBeNull();
+  expect(screen.getByText('公聊剩余')).toBeTruthy();
+  expect(screen.getByText('01:00')).toBeTruthy();
+});
+
 const snapshot = hostSnapshot({ gameId });
 const sender = { accountId: 'p1', displayName: '玩家1' };
 const entry = (seq: number, body: string): ChatEntryDto => ({ seq, at: 1000, sender, body });

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowLeft, Search } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
@@ -105,7 +106,7 @@ export function WikiPage({ onHome }: { onHome?(): void }) {
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
-      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? <p className="muted" role="status">{failedArticle === tab ? '本地文章暂时无法读取。' : '正在读取本地文章…'}</p> : <>
+      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">本地文章暂时无法读取。</p> : <LoadingDots label="正在读取本地文章…" /> : <>
         <div className="wiki-toolbar">
           <label className="wiki-search-label field__label" htmlFor={searchId}>搜索角色</label>
           <input id={searchId} className="wiki-search" type="search" aria-describedby={searchHintId} value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />

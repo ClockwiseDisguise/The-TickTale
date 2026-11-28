@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 
 export function ReadState({ loading, error, retry }: { loading: boolean; error?: string; retry(): void }) {
   if (error) return <div className="records-message" role="alert">{error}<button type="button" className="text-button" onClick={retry}>重新加载</button></div>;
-  if (loading) return <p className="records-message" role="status"><LoaderCircle size={18} className="spin" />正在读取…</p>;
+  if (loading) return <LoadingDots label="正在读取…" />;
   return null;
 }
 export function Pager({ index, more, busy, previous, next }: { index: number; more: boolean; busy: boolean; previous(): void; next(): void }) {

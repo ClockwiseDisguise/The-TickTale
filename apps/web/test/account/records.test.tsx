@@ -36,7 +36,8 @@ it.each(recordViews)('shows initial $label loading feedback until its first resp
   const pending = deferredResponse();
   vi.stubGlobal('fetch', vi.fn(() => pending.promise));
   render(<Component accountId="me" />);
-  expect(screen.getByRole('status').textContent).toContain(loading);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(await screen.findByRole('status', { name: loading })).toBeTruthy();
   expect(screen.queryByText('还没有对局记录')).toBeNull();
   expect(screen.queryByText('还没有胜率统计')).toBeNull();
   await act(async () => { pending.resolve(Response.json(body)); });
@@ -81,7 +82,7 @@ it.each(recordViews)('hides the previous account’s $label immediately and igno
   fireEvent.click(screen.getByRole('button', { name: refresh }));
   view.rerender(<Component accountId="second" />);
   expect(view.container.querySelector(content)).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain(loading);
+  expect(await screen.findByRole('status', { name: loading })).toBeTruthy();
   const nextBody = { total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] };
   await act(async () => { nextAccount.resolve(Response.json(nextBody)); });
   await screen.findByText('还没有胜率统计');

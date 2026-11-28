@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowDown, ArrowUp, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
   MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
@@ -286,7 +287,7 @@ export function AiSettings() {
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 由服务端加密保存，页面不会回显。</p>
     {notice && <p className="text-success" role="status">{notice}</p>}
-    {!entries && !loadError && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取 AI 设置…</p>}
+    {!entries && !loadError && <LoadingDots label="正在读取 AI 设置…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {entries && <form className="ai-settings__form" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
       {entries.length === 0

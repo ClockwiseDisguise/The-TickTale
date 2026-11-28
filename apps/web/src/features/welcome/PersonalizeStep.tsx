@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Camera, Frame, LoaderCircle, MessageSquare, UserRound } from 'lucide-react';
+import { Camera, Frame, MessageSquare, UserRound } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { useBubbleThemes } from '../account/useBubbleThemes';
 import { useAvatarFrames } from '../account/useAvatarFrames';
 import { BubbleThemeOptions, bubbleThemeSaveError } from '../account/BubbleThemeOptions';
@@ -75,7 +76,7 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
         <p className="welcome-setting-card__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
         {frameList
           ? <AvatarFrameOptions profile={profile} frames={frameList} selected={selectedFrame} busy={frameBusy} onChoose={next => void chooseFrame(next)} />
-          : <p className="records-message" role="status"><LoaderCircle className="spin" size={16} />正在读取头像框…</p>}
+          : <LoadingDots label="正在读取头像框…" className="loading-state--compact" />}
       </div>
 
       <div className="welcome-setting-card">
@@ -86,7 +87,7 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
         <p className="welcome-setting-card__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
         {themeList
           ? <BubbleThemeOptions themes={themeList} selected={profile.bubbleThemeId ?? null} busy={busy} onChoose={next => void choose(next)} />
-          : <p className="records-message" role="status"><LoaderCircle className="spin" size={16} />正在读取气泡主题…</p>}
+          : <LoadingDots label="正在读取气泡主题…" className="loading-state--compact" />}
       </div>
 
       <MascotSettings />

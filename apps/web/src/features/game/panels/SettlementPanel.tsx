@@ -1,4 +1,5 @@
 import { playerName } from '../text/playerName';
+import { LoadingDots } from '../../../shared/ui/LoadingDots';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
 import type { JournalEntry } from '@ticktale/core';
@@ -93,9 +94,9 @@ export function SettlementPanel({ snapshot, leave, selectedSeatId, selectedEntry
       </div>
       {selectedEntries.length > 0 && <p className="settlement-related" role="status">{related.length ? `圆桌已标出 ${related.map(number => `${number}号`).join('、')}` : '本事件没有直接关联的座位'}</p>}
       {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
-      {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && <p className="muted" role="status">正在同步回顾记录…</p>}
-      <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true }}
-        includeEntry={includeEntry} selectedEntryId={selectedEntryIds[0]} onSelectEntries={onSelectEntries} />
+      {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label="正在同步回顾记录…" />}
+      {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true }}
+        includeEntry={includeEntry} selectedEntryId={selectedEntryIds[0]} onSelectEntries={onSelectEntries} />}
     </section>
     <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>返回大厅</button></footer>
   </div>;

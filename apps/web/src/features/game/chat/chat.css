@@ -11,6 +11,9 @@
 .room-chat .chat-heading-meta { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }
 .room-chat .chat-heading-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-chat .chat-heading .game-clock { flex: none; }
+.room-chat .chat-heading .game-clock > strong { font-size: 1rem; line-height: 1.4; letter-spacing: .03em; }
+.room-chat .chat-heading .game-clock > span { font-size: .6875rem; letter-spacing: 0; }
+.room-chat .chat-messages--loading { display: flex; flex-direction: column; }
 .room-chat .chat-message time, .chat-compose__action small { font-variant-numeric: tabular-nums; }
 .room-chat .chat-message { flex-direction: row; align-items: flex-start; gap: 8px; }
 .room-chat .chat-message > .avatar { flex: none; }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LoaderCircle, RefreshCw, Search, Shield } from 'lucide-react';
+import { RefreshCw, Search, Shield } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
@@ -173,7 +174,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         <button type="button" className="button button--ghost" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </form>
       {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-      {loading && !data && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取{tab === 'accounts' ? '账号' : '房间'}…</p>}
+      {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
       {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />
         : <ul className="admin-list">{data.kind === 'accounts' ? data.rows.map(account => <li key={account.id}>

@@ -14,6 +14,7 @@ import { journalSeats } from './journal/journalSeats';
 import { browserStorage } from '../../shared/session';
 import { AppHeader, type AccountMenuProps } from '../../app/shell/AppHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { useToast } from '../../shared/ui/useToast';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
@@ -516,9 +517,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const common = { room: viewRoom, snapshot, send, begin, now };
   if (snapshot.storytellerKind === undefined) return <div className="account-shell">
     {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={onLogout ?? onLeave} />}
-    <main className="account-main identity-page"><div className="center-heading" role="status">
-      <h1>{snapshot.network.connection === 'disconnected' ? '正在重新连接' : '正在同步房间状态'}</h1>
-      <p>{snapshot.network.connection === 'disconnected' ? '连接暂时中断，恢复后将继续当前步骤。' : '正在读取房间信息，请稍候…'}</p>
+    <main className="account-main loading-page"><div className="room-connection">
+      <LoadingDots label={snapshot.network.connection === 'disconnected' ? '正在重新连接' : '正在同步房间状态'} />
+      {snapshot.network.connection === 'disconnected' && <p>连接暂时中断，恢复后将继续当前步骤。</p>}
       {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
       <button type="button" className="text-button" onClick={onLeave}>返回大厅</button>
     </div></main>

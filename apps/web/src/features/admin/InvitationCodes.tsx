@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Check, Copy, LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import type { CreateInvitationCodeRequest, InvitationCodeDto, InvitationCodeListResponse } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -132,7 +133,7 @@ export function InvitationCodes() {
       {copyState === 'copied' && <p role="status" className="text-success">邀请链接已复制。</p>}{copyState === 'manual' && <p role="status">无法自动复制，已选中链接，请手动复制。</p>}</div>}
     <div className="invitation-list-heading"><h3>邀请码记录</h3><button type="button" className="button button--ghost" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button></div>
     {notice && <p role="status" className="text-success">{notice}</p>}
-    {!page && !loadError && <p role="status">正在读取邀请码…</p>}
+    {!page && !loadError && <LoadingDots label="正在读取邀请码…" />}
     {loadError && <div role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择一种邀请方式，让新旅人加入钟楼。" /> : <ul className="admin-list invitation-list" aria-busy={loading}>{page.invitations.map(row => <li key={row.id}><div className="admin-row-main"><strong><span className={`invitation-status${status(row) === '可使用' ? ' invitation-status--active' : ''}`}>{status(row)}</span> · {kinds[row.kind]} · {row.code}</strong>
       <span>{row.maxUses !== null ? `已注册 ${row.usedCount} / ${row.maxUses} 人` : `已注册 ${row.usedCount} 人`}{row.expiresAt !== null ? <> · 截止于 <Timestamp value={row.expiresAt} /></> : row.kind === 'permanent' ? ' · 长期有效' : ''}</span>

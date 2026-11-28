@@ -26,10 +26,8 @@
   color: var(--text);
   font-size: .875rem;
   pointer-events: none;
-  animation: room-page-in 160ms 140ms backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(ticktale-masthead),
   .game-app .game-sky, .game-app .game-columns { animation: none; }
-  .room-entry-progress { animation-delay: 0ms; }
 }

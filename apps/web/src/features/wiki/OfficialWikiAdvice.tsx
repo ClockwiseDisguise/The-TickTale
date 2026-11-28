@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { KNOWLEDGE_VERSION, readFull, readRoleArticle, sourceMetadata, type FullSection, type Purpose, type ReadingSection, type SourceNode } from '@ticktale/content/knowledge/full';
 import { ROLES, type Role } from '../../shared/roles/catalog';
 import { wikiTitle, WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
@@ -42,7 +43,7 @@ export function OfficialWikiAdvice({ role, section }: { role: Role; section: Pur
     }, () => { if (active) setData(null); });
     return () => { active = false; };
   }, [role.id, section]);
-  if (data === undefined) return <p className="muted" role="status">正在读取本地章节…</p>;
+  if (data === undefined) return <LoadingDots label="正在读取本地章节…" className="loading-state--compact" />;
   if (!data || data.status === 'source-link') return <p className="muted">此版本未收录本节全文，可通过本节的“原文”链接阅读。</p>;
   if (data.status === 'absent') return <p className="muted">暂无单独整理的规则细节，请结合页首能力说明阅读。</p>;
   return <div className="wiki-official-advice" data-source-revision={data.source.revisionId}>

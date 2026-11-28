@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, Cpu, HardDrive, LoaderCircle, MemoryStick, Network, RefreshCw, Server } from 'lucide-react';
+import { Activity, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server } from 'lucide-react';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { AdminServerStatusDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { getServerStatus } from './remoteTransport';
@@ -87,7 +88,7 @@ export function ServerStatus() {
         <RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新
       </button>
     </div>
-    {loading && !data && <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取服务器状态…</p>}
+    {loading && !data && <LoadingDots label="正在读取服务器状态…" />}
     {state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
     {data && <StatusCards status={data} />}
   </>;
