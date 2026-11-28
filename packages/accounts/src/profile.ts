@@ -16,6 +16,7 @@ export interface AccountProfile {
   readonly bubbleThemeId: string | null;
   readonly createdAt: number;
   readonly recordsVisibility: RecordsVisibility;
+  readonly tutorialSeen: boolean;
   readonly role: AccountRole;
 }
 
@@ -63,6 +64,7 @@ export function accountProfile(account: Account): AccountProfile {
     bubbleThemeId: account.bubbleThemeId,
     createdAt: account.createdAt,
     recordsVisibility: account.recordsVisibility,
+    tutorialSeen: account.tutorialSeen,
     role: account.role,
   };
 }

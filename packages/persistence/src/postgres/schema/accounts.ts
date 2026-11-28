@@ -1,6 +1,6 @@
 import type { AccountId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 import { avatarFrames } from './avatar-frames.js';
 import { bubbleThemes } from './bubble-themes.js';
 
@@ -18,6 +18,8 @@ export const accounts = pgTable('accounts', {
   /** 选中的聊天气泡主题；素材删除时由外键置空，服务层另会显式清理。 */
   bubbleThemeId: text('bubble_theme_id').references(() => bubbleThemes.id, { onDelete: 'set null' }),
   recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
+  /** 是否已完成首次新手教程；false 时登录后自动进入 #welcome。 */
+  tutorialSeen: boolean('tutorial_seen').notNull().default(false),
   passwordHash: text('password_hash').notNull(),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),

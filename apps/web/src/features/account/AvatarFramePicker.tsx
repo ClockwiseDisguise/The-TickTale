@@ -1,19 +1,11 @@
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import type { AvatarFrameDto } from '@ticktale/protocol';
-import { Avatar } from '../../shared/ui/Avatar';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
-import { FramedAvatar } from './FramedAvatar';
-import type { ProfileTransport } from './ProfilePage';
-
-function saveErrorText(error: unknown) {
-  if (!(error instanceof HttpFailure)) return '头像框更换失败，请检查网络后重试。';
-  if (error.code === 'avatar-frame-disabled') return '这个头像框已停用，请选择其他头像框。';
-  if (error.code === 'avatar-frame-not-found') return '这个头像框已不存在，请重新选择。';
-  return '头像框更换失败，请稍后重试。';
-}
+import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
+import type { ProfileTransport } from './profileTransport';
 
 export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry, transport, onUpdated, onClose }: {
   profile: UserProfile; frames: AvatarFrameDto[] | null; loading: boolean; loadError: string; onRetry(): void;
@@ -35,7 +27,7 @@ export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry
       onUpdated(updated);
       onClose();
     } catch (failure) {
-      setSaveError(saveErrorText(failure));
+      setSaveError(avatarFrameSaveError(failure));
       if (failure instanceof HttpFailure && (failure.code === 'avatar-frame-disabled' || failure.code === 'avatar-frame-not-found')) onRetry();
     } finally { setBusy(false); }
   }
@@ -47,25 +39,7 @@ export function AvatarFramePicker({ profile, frames, loading, loadError, onRetry
       ? <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={onRetry}>重新加载</button></div>
       : loading || !frames
         ? <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取头像框…</p>
-        : <>
-          <div className="avatar-frame-options" role="radiogroup" aria-label="头像框">
-            <button type="button" role="radio" aria-checked={selected === null} disabled={busy}
-              className="avatar-frame-option" onClick={() => void choose(null)}>
-              <span className="avatar-frame-option__preview"><Avatar profile={profile} size={64} /></span>
-              <span>无框</span>
-              {selected === null && <small className="avatar-frame-option__badge">使用中</small>}
-            </button>
-            {frames.map(frame => <button key={frame.id} type="button" role="radio" aria-checked={selected === frame.id}
-              disabled={busy || frame.disabled} className="avatar-frame-option" onClick={() => void choose(frame.id)}>
-              <span className="avatar-frame-option__preview"><FramedAvatar profile={profile} frame={frame} size={64} /></span>
-              <span>{frame.name}</span>
-              {frame.disabled
-                ? <small className="avatar-frame-option__badge avatar-frame-option__badge--off">已停用</small>
-                : selected === frame.id && <small className="avatar-frame-option__badge">使用中</small>}
-            </button>)}
-          </div>
-          {frames.length === 0 && <p className="muted">管理员还没有上传可用的头像框。</p>}
-        </>}
+        : <AvatarFrameOptions profile={profile} frames={frames} selected={selected} busy={busy} onChoose={next => void choose(next)} />}
     {busy && <p className="records-message" role="status">正在保存…</p>}
     {saveError && <p className="form-error" role="alert">{saveError}</p>}
   </Modal>;

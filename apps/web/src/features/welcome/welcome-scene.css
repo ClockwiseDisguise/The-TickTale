@@ -1,0 +1,130 @@
+.welcome-scene {
+  --welcome-sky: 720ms;
+  --welcome-bell: 760ms;
+  position: relative;
+  overflow: hidden;
+  margin-top: 22px;
+  min-height: clamp(240px, 34vh, 340px);
+  border: 1px solid #3b4353;
+  border-radius: 10px;
+  background: #141d2c;
+  isolation: isolate;
+}
+.welcome-scene__sky, .welcome-scene__night, .welcome-scene__dawn { position: absolute; inset: 0; }
+.welcome-scene__sky { background: linear-gradient(160deg, #3c4a5e, #141d2c 72%); }
+.welcome-scene__night { opacity: 0; background: linear-gradient(160deg, #16233a, #0a1220 70%); transition: opacity var(--welcome-sky) ease; }
+.welcome-scene__dawn { opacity: 0; background: linear-gradient(160deg, #7a5138, #2a1c1e 68%); transition: opacity var(--welcome-sky) ease; }
+.welcome-scene[data-stage='night'] .welcome-scene__night { opacity: 1; }
+.welcome-scene[data-stage='dawn'] .welcome-scene__night { opacity: .3; }
+.welcome-scene[data-stage='dawn'] .welcome-scene__dawn { opacity: 1; }
+
+.welcome-scene__glow {
+  position: absolute;
+  left: 18%;
+  top: 50%;
+  width: 60%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(circle, #f6c5653d, transparent 62%);
+  transition: background var(--welcome-sky) ease;
+}
+.welcome-scene[data-stage='night'] .welcome-scene__glow {
+  background: radial-gradient(circle, #a6ddff30, transparent 64%);
+  animation: welcome-halo-breathe 5.4s ease-in-out infinite alternate;
+}
+
+.welcome-scene__orb {
+  position: absolute;
+  right: -2%;
+  bottom: -24%;
+  width: clamp(150px, 30%, 230px);
+  height: auto;
+}
+.welcome-scene__cutout { transform-origin: 145px 54px; transform: scale(0); transition: transform var(--welcome-sky) cubic-bezier(.16, 1, .3, 1); }
+.welcome-scene__moon { opacity: 0; transition: opacity var(--welcome-sky) ease; }
+.welcome-scene[data-stage='night'] .welcome-scene__cutout { transform: scale(1); }
+.welcome-scene[data-stage='night'] .welcome-scene__moon { opacity: 1; }
+
+.welcome-bell {
+  position: absolute;
+  right: 27%;
+  bottom: 20%;
+  z-index: 2;
+  width: clamp(78px, 11%, 116px);
+}
+.welcome-bell__svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 18px #0007); transform-origin: 50% 5%; }
+.welcome-bell.is-struck .welcome-bell__svg { animation: welcome-bell-swing var(--welcome-bell) cubic-bezier(.16, 1, .3, 1) both; }
+
+.welcome-bell__wave {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid #f6c56588;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.4);
+  animation: welcome-bell-wave var(--welcome-bell) cubic-bezier(.16, 1, .3, 1) both;
+}
+.welcome-bell__wave--late { animation-delay: 140ms; }
+
+.welcome-scene__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 18px 20px 66px;
+  background: linear-gradient(180deg, transparent, #08111ee0 62%);
+  color: var(--muted);
+  font-size: .9375rem;
+}
+.welcome-scene__caption strong { display: block; margin-bottom: 4px; color: var(--gold-bright); font-family: var(--font-display); font-size: 1.125rem; font-weight: 400; letter-spacing: .12em; }
+.welcome-scene__caption p { margin: 0; line-height: 1.75; }
+.welcome-scene__caption .welcome-scene__quote { margin-top: 8px; color: var(--subtle); }
+
+.welcome-scene__actions { position: absolute; right: 18px; bottom: 16px; z-index: 4; }
+
+@keyframes welcome-bell-swing {
+  0% { transform: rotate(0); }
+  18% { transform: rotate(-5deg); }
+  42% { transform: rotate(5deg); }
+  66% { transform: rotate(-3deg); }
+  84% { transform: rotate(1.5deg); }
+  100% { transform: rotate(0); }
+}
+@keyframes welcome-bell-wave {
+  0% { opacity: .9; transform: translate(-50%, -50%) scale(.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); }
+}
+@keyframes welcome-halo-breathe {
+  from { transform: translate(-50%, -50%) scale(1); }
+  to { transform: translate(-50%, -50%) scale(1.05); }
+}
+
+/* Inside the guide the scene fills its framed slot. */
+.welcome-night__frame .welcome-scene { height: 100%; min-height: 0; margin: 0; border: 0; border-radius: 0; }
+.welcome-night__frame .welcome-bell { width: clamp(96px, 17%, 148px); }
+.welcome-night__frame .welcome-scene__orb { right: -2%; bottom: -20%; width: clamp(180px, 38%, 280px); }
+
+@media (max-width: 900px) {
+  .welcome-scene__orb { width: clamp(140px, 34%, 200px); right: -4%; }
+  .welcome-bell { right: 24%; }
+}
+@media (max-width: 600px) {
+  .welcome-scene { min-height: 230px; }
+  .welcome-scene__caption { padding: 16px 16px 64px; font-size: .875rem; }
+  .welcome-scene__orb { width: 130px; right: -8%; bottom: -18%; }
+  .welcome-bell { width: 76px; right: 28%; bottom: 24%; }
+  .welcome-scene__actions { right: 14px; bottom: 14px; }
+  .welcome-scene__actions .button { min-height: 36px; padding: .45rem .85rem; font-size: .875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-scene { --welcome-sky: .01ms; --welcome-bell: .01ms; }
+  .welcome-scene__glow, .welcome-bell__svg, .welcome-bell__wave { animation: none; }
+  .welcome-bell__wave { display: none; }
+  .welcome-scene__cutout, .welcome-scene__moon { transition-duration: .01ms; }
+}

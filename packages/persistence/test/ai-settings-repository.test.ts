@@ -8,7 +8,7 @@ import { createPgliteTestDatabase } from '../src/testing/index.js';
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', passwordHash: '$argon2id$fixture',
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture',
   role: 'user', status: 'active', createdAt: 1000,
 };
 

@@ -76,6 +76,8 @@ export interface AccountService {
   updateBubbleTheme(id: AccountId, bubbleThemeId: string | null): Promise<AccountProfile>;
   /** 可见范围只影响他人查看主页，不影响房间内的昵称与头像投影。 */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
+  /** 标记新手教程已完成；重复调用保持幂等。 */
+  markTutorialSeen(id: AccountId): Promise<AccountProfile>;
 }
 
 /**
@@ -104,6 +106,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         avatarFrameId: null,
         bubbleThemeId: null,
         recordsVisibility: 'public',
+        tutorialSeen: false,
         passwordHash,
         status: 'active',
         role: 'user',
@@ -221,6 +224,12 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
     async updateRecordsVisibility(id, visibility) {
       const account = await deps.repository.updateRecordsVisibility(id, visibility);
+      if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
+      return accountProfile(account);
+    },
+
+    async markTutorialSeen(id) {
+      const account = await deps.repository.updateTutorialSeen(id, true);
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
       return accountProfile(account);
     },

@@ -3,19 +3,9 @@ import { LoaderCircle } from 'lucide-react';
 import type { BubbleThemeDto } from '@ticktale/protocol';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
-import { bubbleThemePreviewStyle } from '../../shared/bubbleThemeStyle';
 import type { UserProfile } from '../../shared/types';
-import type { ProfileTransport } from './ProfilePage';
-
-/** 预览只露一行短句，避免长文本把选项撑成多行高。 */
-const SAMPLE_TEXT = '今晚月色真美';
-
-function saveErrorText(error: unknown) {
-  if (!(error instanceof HttpFailure)) return '气泡主题更换失败，请检查网络后重试。';
-  if (error.code === 'bubble-theme-disabled') return '这个气泡主题已停用，请选择其他主题。';
-  if (error.code === 'bubble-theme-not-found') return '这个气泡主题已不存在，请重新选择。';
-  return '气泡主题更换失败，请稍后重试。';
-}
+import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
+import type { ProfileTransport } from './profileTransport';
 
 export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry, transport, onUpdated, onClose }: {
   profile: UserProfile; themes: BubbleThemeDto[] | null; loading: boolean; loadError: string; onRetry(): void;
@@ -37,7 +27,7 @@ export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry
       onUpdated(updated);
       onClose();
     } catch (failure) {
-      setSaveError(saveErrorText(failure));
+      setSaveError(bubbleThemeSaveError(failure));
       if (failure instanceof HttpFailure && (failure.code === 'bubble-theme-disabled' || failure.code === 'bubble-theme-not-found')) onRetry();
     } finally { setBusy(false); }
   }
@@ -50,29 +40,7 @@ export function BubbleThemePicker({ profile, themes, loading, loadError, onRetry
       : loading || !themes
         ? <p className="records-message" role="status"><LoaderCircle className="spin" size={18} />正在读取气泡主题…</p>
         : <>
-          <div className="bubble-theme-options" role="radiogroup" aria-label="气泡主题">
-            <button type="button" role="radio" aria-checked={selected === null} disabled={busy}
-              className="bubble-theme-option" onClick={() => void choose(null)}>
-              <span className="bubble-theme-option__preview" aria-hidden="true">
-                <span className="bubble-theme-option__native">{SAMPLE_TEXT}</span>
-              </span>
-              <span>原生气泡</span>
-              {selected === null && <small className="bubble-theme-option__badge">使用中</small>}
-            </button>
-            {themes.map(theme => <button key={theme.id} type="button" role="radio" aria-checked={selected === theme.id}
-              disabled={busy || theme.disabled} className="bubble-theme-option" onClick={() => void choose(theme.id)}>
-              <span className="bubble-theme-option__preview" aria-hidden="true">
-                <span className="bubble-theme-option__bubble bubble-art" style={bubbleThemePreviewStyle(theme)}>
-                  <span className="bubble-art__text">{SAMPLE_TEXT}</span>
-                </span>
-              </span>
-              <span>{theme.name}</span>
-              {theme.disabled
-                ? <small className="bubble-theme-option__badge bubble-theme-option__badge--off">已停用</small>
-                : selected === theme.id && <small className="bubble-theme-option__badge">使用中</small>}
-            </button>)}
-          </div>
-          {themes.length === 0 && <p className="muted">管理员还没有上传可用的气泡主题。</p>}
+          <BubbleThemeOptions themes={themes} selected={selected} busy={busy} onChoose={next => void choose(next)} />
         </>}
     {busy && <p className="records-message" role="status">正在保存…</p>}
     {saveError && <p className="form-error" role="alert">{saveError}</p>}

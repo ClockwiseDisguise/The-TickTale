@@ -1,0 +1,36 @@
+import type { AvatarFrameDto } from '@ticktale/protocol';
+import { HttpFailure } from '../../shared/network';
+import { Avatar } from '../../shared/ui/Avatar';
+import type { UserProfile } from '../../shared/types';
+import { FramedAvatar } from './FramedAvatar';
+
+export function avatarFrameSaveError(error: unknown) {
+  if (!(error instanceof HttpFailure)) return '头像框更换失败，请检查网络后重试。';
+  if (error.code === 'avatar-frame-disabled') return '这个头像框已停用，请选择其他头像框。';
+  if (error.code === 'avatar-frame-not-found') return '这个头像框已不存在，请重新选择。';
+  return '头像框更换失败，请稍后重试。';
+}
+
+export function AvatarFrameOptions({ profile, frames, selected, busy, onChoose }: {
+  profile: UserProfile; frames: AvatarFrameDto[]; selected: string | null; busy: boolean; onChoose(next: string | null): void;
+}) {
+  return <>
+    <div className="avatar-frame-options" role="radiogroup" aria-label="头像框">
+      <button type="button" role="radio" aria-checked={selected === null} disabled={busy}
+        className="avatar-frame-option" onClick={() => onChoose(null)}>
+        <span className="avatar-frame-option__preview"><Avatar profile={profile} size={64} /></span>
+        <span>无框</span>
+        {selected === null && <small className="avatar-frame-option__badge">使用中</small>}
+      </button>
+      {frames.map(frame => <button key={frame.id} type="button" role="radio" aria-checked={selected === frame.id}
+        disabled={busy || frame.disabled} className="avatar-frame-option" onClick={() => onChoose(frame.id)}>
+        <span className="avatar-frame-option__preview"><FramedAvatar profile={profile} frame={frame} size={64} /></span>
+        <span>{frame.name}</span>
+        {frame.disabled
+          ? <small className="avatar-frame-option__badge avatar-frame-option__badge--off">已停用</small>
+          : selected === frame.id && <small className="avatar-frame-option__badge">使用中</small>}
+      </button>)}
+    </div>
+    {frames.length === 0 && <p className="muted">管理员还没有上传可用的头像框。</p>}
+  </>;
+}

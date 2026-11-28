@@ -4,7 +4,7 @@ import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AiSettings } from './AiSettings';
 import { MascotSettings } from './MascotSettings';
-import type { ProfileTransport } from './ProfilePage';
+import type { ProfileTransport } from './profileTransport';
 
 const VISIBILITY_OPTIONS = [
   { value: 'public', label: '所有人' },

@@ -111,7 +111,7 @@ function sessionCookie(response: Response): string {
   return setCookie.split(';')[0]!;
 }
 
-interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null; recordsVisibility: 'public' | 'friends' | 'private' }
+interface AccountBody { id: string; username: string; email: string; displayName: string; avatar: string | null; recordsVisibility: 'public' | 'friends' | 'private'; tutorialSeen: boolean }
 interface ErrorBody { error: { code: string } }
 interface LoginBody { profile: AccountBody; expiresAt: number }
 
@@ -140,7 +140,7 @@ describe('account HTTP API', () => {
     const registered = await register(server);
     expect(registered.status).toBe(201);
     const profile = await read<AccountBody>(registered);
-    expect(profile).toMatchObject({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝' });
+    expect(profile).toMatchObject({ username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', tutorialSeen: false });
     expect(profile).not.toHaveProperty('passwordHash');
 
     const duplicate = await register(server);
@@ -178,6 +178,26 @@ describe('account HTTP API', () => {
     const revoked = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
     expect(revoked.status).toBe(401);
     expect((await read<ErrorBody>(revoked)).error.code).toBe('unauthenticated');
+  });
+
+  it('keeps the tutorial unseen until the explicit mark endpoint is called', async () => {
+    const server = await startServer();
+    const registered = await read<AccountBody>(await register(server));
+    expect(registered.tutorialSeen).toBe(false);
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    expect((await read<LoginBody>(login)).profile.tutorialSeen).toBe(false);
+    const cookie = sessionCookie(login);
+
+    const anonymous = await fetch(`${server.base}/api/accounts/me/tutorial-seen`, { method: 'POST' });
+    expect(anonymous.status).toBe(401);
+
+    const marked = await fetch(`${server.base}/api/accounts/me/tutorial-seen`, { method: 'POST', headers: { cookie } });
+    expect(marked.status).toBe(200);
+    expect((await read<AccountBody>(marked)).tutorialSeen).toBe(true);
+    const again = await fetch(`${server.base}/api/accounts/me/tutorial-seen`, { method: 'POST', headers: { cookie } });
+    expect(again.status).toBe(200);
+    expect((await read<AccountBody>(again)).tutorialSeen).toBe(true);
+    expect((await read<AccountBody>(await fetch(`${server.base}/api/auth/me`, { headers: { cookie } }))).tutorialSeen).toBe(true);
   });
 
   it('returns the same error for an unknown account and a wrong password', async () => {

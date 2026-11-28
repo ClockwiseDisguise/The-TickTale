@@ -7,7 +7,7 @@ export function remoteProfile(profile: AccountProfileDto): UserProfile {
     id: profile.id, username: profile.username, displayName: profile.displayName,
     email: profile.email, avatar: profile.avatar ?? undefined, avatarFrameId: profile.avatarFrameId ?? undefined,
     bubbleThemeId: profile.bubbleThemeId ?? undefined, createdAt: profile.createdAt,
-    recordsVisibility: profile.recordsVisibility, role: profile.role,
+    recordsVisibility: profile.recordsVisibility, tutorialSeen: profile.tutorialSeen, role: profile.role,
   };
 }
 

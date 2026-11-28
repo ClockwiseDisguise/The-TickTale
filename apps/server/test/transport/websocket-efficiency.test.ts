@@ -23,7 +23,7 @@ async function fixture() {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository() });
   const runtime = createApplication(services, 'session');
   cleanup.push(() => runtime.dispose());
-  const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
+  const host: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1, recordsVisibility: 'public', tutorialSeen: true, role: 'user' };
   const player = { ...host, id: 'player', username: 'player', displayName: 'Player' };
   const room = await runtime.application.request(host, {
     version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'room.create', payload: { title: 'Room', roomKey: 'Night-26', seatCount: 5 },

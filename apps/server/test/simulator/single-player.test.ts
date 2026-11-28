@@ -18,7 +18,7 @@ import { createSinglePlayerService } from '../../src/application/simulator/singl
 
 const owner: AccountProfileDto = {
   id: 'owner', username: 'owner', displayName: 'Owner', email: 'owner@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null,
-  createdAt: 1, recordsVisibility: 'private', role: 'user',
+  createdAt: 1, recordsVisibility: 'private', tutorialSeen: true, role: 'user',
 };
 const other: AccountProfileDto = { ...owner, id: 'other', username: 'other' };
 const cleanup: (() => void)[] = [];

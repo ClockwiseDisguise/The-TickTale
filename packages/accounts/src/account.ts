@@ -26,6 +26,8 @@ export interface Account {
   readonly bubbleThemeId: string | null;
   /** 汇总统计的可见范围；昵称、头像等基本信息仍公开。 */
   readonly recordsVisibility: RecordsVisibility;
+  /** 是否已完成首次新手教程；false 时登录后自动进入欢迎页。 */
+  readonly tutorialSeen: boolean;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;
   readonly status: AccountStatus;

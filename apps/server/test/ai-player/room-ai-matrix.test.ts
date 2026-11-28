@@ -24,7 +24,7 @@ const roleOrder = ['soldier', 'mayor', 'slayer', 'monk', 'undertaker', 'ravenkee
 const script = { id: 'trouble-brewing', name: '暗流涌动', minPlayers: 5, maxPlayers: 15,
   roles: [...new Set([...roleOrder, ...troubleBrewingCatalogue.map(role => role.id)])] };
 const times = { night: 45, chat: 60, nomination: 30, debate: 15, vote: 5 };
-const person = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: id + '@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 0, recordsVisibility: 'private', role: 'user' });
+const person = (id: string): AccountProfileDto => ({ id, username: id, displayName: id, email: id + '@test.invalid', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 0, recordsVisibility: 'private', tutorialSeen: true, role: 'user' });
 const owner = person('owner');
 const storyteller = person('storyteller');
 const payer = person('second-owner');

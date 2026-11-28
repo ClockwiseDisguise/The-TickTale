@@ -102,6 +102,13 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async updateTutorialSeen(id, tutorialSeen) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated: Account = { ...account, tutorialSeen };
+      byId.set(id, updated);
+      return { ...updated };
+    },
     async updateEmail(id, email) {
       const account = byId.get(id);
       if (!account) return { status: 'not-found' };

@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "tutorial_seen" boolean DEFAULT false NOT NULL;

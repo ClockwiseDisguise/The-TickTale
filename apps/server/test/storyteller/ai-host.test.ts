@@ -27,7 +27,7 @@ it('connects an AI room to the saved model through the LLM package while the own
     },
   );
   const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });
-  const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '房主', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, role: 'user', recordsVisibility: 'private', createdAt: 0 };
+  const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '房主', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, role: 'user', recordsVisibility: 'private', tutorialSeen: true, createdAt: 0 };
   await services.aiSettings.update(owner.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
   const calls: string[] = [];
   const release = createReleaseGate({ now: () => 0 });

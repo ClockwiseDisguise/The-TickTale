@@ -86,6 +86,8 @@ export const accountProfileSchema = z.strictObject({
   bubbleThemeId: identifierSchema.nullable().default(null),
   createdAt: timestampSchema,
   recordsVisibility: recordsVisibilitySchema,
+  /** 是否已完成首次新手教程；false 时客户端会自动进入欢迎页。 */
+  tutorialSeen: z.boolean(),
   role: accountRoleSchema,
 });
 

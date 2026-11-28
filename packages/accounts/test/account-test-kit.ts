@@ -110,6 +110,13 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
+    async updateTutorialSeen(id, tutorialSeen) {
+      const record = accountRows.get(id);
+      if (!record || record.status !== 'active') return undefined;
+      const updated = { ...record, tutorialSeen };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
     async updateEmail(id, email) {
       const record = accountRows.get(id);
       if (!record) return { status: 'not-found' };
@@ -306,6 +313,7 @@ export function createAccountTestKit() {
         avatarFrameId: null,
         bubbleThemeId: null,
         recordsVisibility: 'public',
+        tutorialSeen: false,
         passwordHash: 'unused-by-session-tests',
         status: 'active',
         role: 'user',

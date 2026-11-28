@@ -149,6 +149,13 @@ export async function handleAccountsRoutes(
     return true;
   }
 
+  if (method === 'POST' && path === '/api/accounts/me/tutorial-seen') {
+    const profile = await authenticate(req, deps);
+    const updated = await deps.accounts.markTutorialSeen(profile.id);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  }
+
   const publicProfileMatch = /^\/api\/accounts\/([^/]+)\/profile$/.exec(path);
   if (publicProfileMatch && method === 'GET') {
     const viewer = await authenticate(req, deps);

@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
+import { BookOpen, ChevronDown, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { FriendEntry } from '../../features/friends/FriendEntry';
 import { pendingSummary, useFriendNotifications } from '../../features/friends/useFriendNotifications';
 import type { UserProfile } from '../../shared/types';
 import { Avatar } from '../../shared/ui/Avatar';
 
 export type AccountMenuProps = {
-  profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void;
+  profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void; onWelcome?: () => void;
 };
 
 export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, 'profile'> & {
@@ -25,7 +25,7 @@ export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, '
   </header>;
 }
 
-export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriends, onAdmin, compact }: AccountMenuProps & { compact?: boolean }) {
+export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriends, onAdmin, onWelcome, compact }: AccountMenuProps & { compact?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,6 +59,7 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
           <p className="account-menu__label" title={profile.displayName}>{profile.displayName}</p>
           {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
+          {onWelcome && <button type="button" onClick={() => { setMenuOpen(false); onWelcome(); }}><BookOpen size={17} />新手向导</button>}
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><ShieldEllipsis size={17} />后台管理</button>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>

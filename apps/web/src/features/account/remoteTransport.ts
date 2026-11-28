@@ -53,6 +53,9 @@ export async function remoteUpdateProfile(profile: UserProfile, patch: ProfilePa
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;
 }
+export async function remoteMarkTutorialSeen(): Promise<UserProfile> {
+  return remoteProfile(accountProfileSchema.parse(await http('/accounts/me/tutorial-seen', {}, 'POST')));
+}
 export const listAvatarFrames = async () => avatarFrameListResponseSchema.parse(await http('/avatar-frames'));
 export const listBubbleThemes = async () => bubbleThemeListResponseSchema.parse(await http('/bubble-themes'));
 export const listAvailableAiPresets = async () => aiPresetListResponseSchema.parse(await http('/ai-presets'));

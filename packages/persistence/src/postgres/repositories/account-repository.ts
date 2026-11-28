@@ -118,6 +118,11 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
       return rows[0];
     },
+    async updateTutorialSeen(id, tutorialSeen) {
+      const rows = await database.update(table).set({ tutorialSeen })
+        .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    },
     async updateEmail(id, email) {
       try {
         const rows = await database.update(table).set({ email }).where(eq(table.id, id)).returning();

@@ -21,7 +21,7 @@ import { createApplication } from '../../src/application/create-application.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 
 const host: AccountProfileDto = { id: 'host', username: 'host', email: 'host@example.com', displayName: '房主',
-  role: 'user', avatar: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'private', createdAt: 0 };
+  role: 'user', avatar: null, avatarFrameId: null, bubbleThemeId: null, recordsVisibility: 'private', tutorialSeen: true, createdAt: 0 };
 const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
 let cleanup: (() => void | Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });

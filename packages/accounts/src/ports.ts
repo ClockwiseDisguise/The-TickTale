@@ -81,6 +81,10 @@ export interface AccountRepository {
    */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<Account | undefined>;
   /**
+   * 原子地只更新 active 账号的新手教程完成状态；语义与 updateDisplayName 相同。
+   */
+  updateTutorialSeen(id: AccountId, tutorialSeen: boolean): Promise<Account | undefined>;
+  /**
    * 管理端改邮箱：不要求账号 active，停用账号也可由管理员修正；邮箱唯一约束
    * 必须由存储原子判定，返回 email-taken 时不得改动旧记录。
    */

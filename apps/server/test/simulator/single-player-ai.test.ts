@@ -14,7 +14,7 @@ import { createApplication } from '../../src/application/create-application.js';
 import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 
-const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '用户', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 0, recordsVisibility: 'private', role: 'user' };
+const owner: AccountProfileDto = { id: 'owner', username: 'owner', displayName: '用户', email: 'owner@example.com', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 0, recordsVisibility: 'private', tutorialSeen: true, role: 'user' };
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { await Promise.all(cleanup.splice(0).map(dispose => dispose())); vi.unstubAllGlobals(); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items] };

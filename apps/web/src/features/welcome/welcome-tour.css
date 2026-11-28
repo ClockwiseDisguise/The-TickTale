@@ -1,0 +1,153 @@
+/* 欢迎页对局舞台：只复用真实对局的外观类名，外壳与尺寸由这里决定。 */
+.welcome-stage {
+  --welcome-stage-h: clamp(420px, 56vh, 540px);
+  display: flex;
+  flex-direction: column;
+  height: var(--welcome-stage-h);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  box-shadow: 0 24px 60px #04080e66;
+}
+
+.welcome-stage__grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.42fr) minmax(300px, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+}
+
+.welcome-stage .game-box { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.welcome-stage .game-box__heading { flex-shrink: 0; }
+.welcome-stage .game-tabs { min-height: 0; flex-shrink: 0; }
+.welcome-stage .game-tabs > button { padding: 9px 16px 8px; font-size: 0.8125rem; }
+.welcome-stage .game-tabs > button.is-active { background: var(--surface-elevated); }
+.welcome-stage .game-tabs--dynamic { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.welcome-stage .game-tabs--dynamic > button { padding: 9px 4px 8px; font-size: 0.75rem; }
+.welcome-stage .game-box__content { flex: 1; min-height: 0; background: var(--surface-elevated); }
+.welcome-stage__ring { overflow: hidden; }
+.welcome-stage__panel-body { overflow-x: hidden; overflow-y: auto; }
+.welcome-stage .game-panel-body { padding: 14px; }
+
+.welcome-stage h2 { margin: 0; font-size: 1.25rem; letter-spacing: 0.04em; }
+.welcome-stage h3 { margin: 0; font-size: 0.9375rem; letter-spacing: 0.03em; }
+.welcome-stage .my-role-heading { gap: 14px; }
+.welcome-stage .my-role-heading .role-icon { width: 64px !important; height: 64px !important; }
+.welcome-stage .ability-description { font-size: 0.875rem; }
+.welcome-stage .game-section { padding-top: 12px; }
+.welcome-stage .voting-heading { gap: 10px; }
+.welcome-stage .voting-session { gap: 10px; }
+
+/* 欢迎页演示聊天：去掉真实聊天面板的频道列与固定最小高度。 */
+.welcome-demo-chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.welcome-demo-chat .chat-content { flex: 1; min-height: 0; }
+.welcome-demo-chat .chat-heading { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.welcome-demo-chat .chat-messages { flex: 1; min-height: 0; max-height: none; padding: 12px 14px; }
+.welcome-demo-chat .chat-message { margin-bottom: 12px; }
+
+/* 欢迎页演示日志：分类按钮仅为外观，不承担交互。 */
+.welcome-demo-logs .log-filters { margin: 0 0 14px; }
+.welcome-demo-logs .journal-phase { margin: 0 0 8px; color: var(--gold); font-size: 0.8125rem; font-weight: 500; }
+.welcome-demo-logs .journal-phase-group + .journal-phase-group { margin-top: 12px; padding-top: 10px; }
+.welcome-demo-logs .game-timeline { margin-top: 0; }
+
+/* 个性化步骤的紧凑预览：去掉舞台外壳，页签与内容按房间内动态面板的样子直接铺开。 */
+.welcome-stage--compact {
+  --welcome-stage-h: clamp(300px, 40vh, 380px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.welcome-stage--compact .welcome-stage__grid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.welcome-stage--compact .welcome-stage__table { display: none; }
+.welcome-stage--compact .game-tabs--dynamic > button { min-height: 44px; padding: 10px 4px; font-size: .875rem; }
+.welcome-stage--compact .game-tabs > button.is-active { position: relative; background: var(--surface-raised); }
+.welcome-stage--compact .game-tabs > button.is-active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 16px;
+  right: 16px;
+  height: 3px;
+  background: var(--gold-bright);
+}
+.welcome-stage--compact .game-box__content { background: var(--surface); }
+
+/* 挖孔遮罩：一个元素 + 超大外阴影，目标区域保持可见。 */
+.spotlight__hole {
+  position: fixed;
+  z-index: 60;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px #04080ec7;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out), left 180ms var(--ease-out), top 180ms var(--ease-out),
+    width 180ms var(--ease-out), height 180ms var(--ease-out);
+}
+.spotlight__hole[data-visible='true'] { opacity: 1; }
+
+.spotlight__callout {
+  position: fixed;
+  z-index: 61;
+  display: grid;
+  gap: 10px;
+  width: 320px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-gold);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 94%, #04080e);
+  box-shadow: 0 24px 60px #04080ecc;
+}
+.spotlight__heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spotlight__step { color: var(--gold); font-size: 0.75rem; letter-spacing: 0.12em; }
+.spotlight__dots { display: flex; gap: 6px; }
+.spotlight__dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 1px solid var(--line-gold-soft);
+  border-radius: 50%;
+  background: var(--surface-hover);
+  cursor: pointer;
+}
+.spotlight__dots button.is-active { border-color: var(--gold); background: var(--gold); }
+.spotlight__callout h3 { margin: 0; color: var(--gold-bright); font-family: var(--font-display); font-size: 1.125rem; font-weight: 400; letter-spacing: 0.08em; outline: none; }
+.spotlight__body { margin: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.75; }
+.spotlight__actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.spotlight__nav { display: flex; gap: 6px; }
+
+.spotlight__callout--sheet {
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: auto;
+  max-height: 42dvh;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .welcome-stage { --welcome-stage-h: clamp(480px, 76dvh, 860px); }
+  .welcome-stage [data-tour] { scroll-margin-top: 14px; }
+  .welcome-stage__grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+  .welcome-stage--compact { --welcome-stage-h: clamp(300px, 42dvh, 380px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight__hole { transition: none; }
+}

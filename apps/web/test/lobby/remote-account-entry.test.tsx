@@ -7,7 +7,7 @@ import { SESSION_KEY } from '../../src/shared/session';
 import { App } from '../../src/app/App';
 
 vi.mock('../../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave, onRemoved }: { room: RoomEntry; onLeave: () => void; onRemoved: (reason: 'kicked' | 'closed') => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button><button onClick={() => onRemoved('kicked')}>成员移除事件</button><button onClick={() => onRemoved('closed')}>房间解散事件</button></main> }));
-const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user' };
+const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user', tutorialSeen: true };
 const room = {
   id: '123456', title: '原界面联机', status: 'lobby', hostId: 'demo-traveler', storyteller: { kind: 'human', accountId: 'demo-traveler' },
   seatCount: 5, memberLimit: 12, spectatorVisibility: 'public', version: 1, createdAt: 1, updatedAt: 1,

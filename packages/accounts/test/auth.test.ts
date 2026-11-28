@@ -11,7 +11,7 @@ describe('account service', () => {
     const profile = await kit.accounts.register(registration);
     expect(profile).toEqual({
       id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000,
-      recordsVisibility: 'public', role: 'user',
+      recordsVisibility: 'public', role: 'user', tutorialSeen: false,
     });
     const stored = kit.accountRows.get(profile.id)!;
     expect(stored.status).toBe('active');
@@ -164,6 +164,18 @@ describe('account service', () => {
     expect(privateView.recordsVisibility).toBe('private');
     expect(await kit.accounts.getPublicProfile(profile.id)).toMatchObject({ recordsVisibility: 'private' });
     await expect(kit.accounts.updateRecordsVisibility('missing' as AccountId, 'public'))
+      .rejects.toMatchObject({ code: 'account-unavailable' });
+  });
+
+  it('starts the tutorial unseen and marks it seen only through the explicit call', async () => {
+    const kit = createAccountTestKit();
+    const profile = await kit.accounts.register(registration);
+    expect(profile.tutorialSeen).toBe(false);
+    expect((await kit.accounts.getPublicProfile(profile.id))?.profile).not.toHaveProperty('tutorialSeen');
+    expect((await kit.accounts.markTutorialSeen(profile.id)).tutorialSeen).toBe(true);
+    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ tutorialSeen: true });
+    expect((await kit.accounts.markTutorialSeen(profile.id)).tutorialSeen).toBe(true);
+    await expect(kit.accounts.markTutorialSeen('missing' as AccountId))
       .rejects.toMatchObject({ code: 'account-unavailable' });
   });
 

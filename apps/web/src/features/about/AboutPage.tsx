@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Bot, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Bot, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
 import './about.css';
 
 const VERSION = 'v0.1';
@@ -22,7 +22,7 @@ const principles = [
   { icon: Users, title: '状态清楚可见', body: '操作结果、禁用原因与连接状态都会明确告知，不让沉默代替反馈。' },
 ];
 
-export function AboutPage({ onBack }: { onBack: () => void }) {
+export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome?: () => void }) {
   return <main className="account-main about-page">
     <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回大厅</button>
     <header className="about-hero">
@@ -63,6 +63,15 @@ export function AboutPage({ onBack }: { onBack: () => void }) {
         {steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.body}</p></li>)}
       </ol>
     </section>
+
+    {onWelcome && <section className="about-section about-guide">
+      <div>
+        <span className="eyebrow">NEW ARRIVALS</span>
+        <h2>第一次来钟楼？</h2>
+        <p>用一份向导走完入座流程，再读懂桌边的基础规则。</p>
+      </div>
+      <button type="button" className="button button--secondary" onClick={onWelcome}>打开新手向导<ArrowRight size={16} /></button>
+    </section>}
 
     <section className="about-section about-principles" aria-labelledby="about-principles-heading">
       <div className="about-section__heading">
