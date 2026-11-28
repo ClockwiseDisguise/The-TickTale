@@ -89,6 +89,20 @@ it('merges AI structured mentions first and then explicit seats and nicknames', 
   expect(planSpeechWake(event('你怎么看'), [candidates[1]!], roster).wakes).toHaveLength(1);
 });
 
+it.each([
+  ['structured only', '', [2]],
+  ['body only', '我就是2号', undefined],
+  ['both', '我是二号', [2, 2, 99]],
+] as const)('keeps a self-only AI reference anchored without a cold relay (%s)', (_, text, mentions) => {
+  const plan = planSpeechWake(event(text, { ai: true, senderId: 'a', senderSeat: 2, mentions }), candidates, roster);
+  expect(plan).toEqual({ anchored: true, parallel: false, wakes: [] });
+});
+
+it('leaves an AI reference to absent seats unanchored', () => {
+  const plan = planSpeechWake(event('99号', { ai: true, senderId: 'a', senderSeat: 2, mentions: [99] }), candidates, roster);
+  expect(plan).toEqual({ anchored: false, parallel: false, wakes: [{ playerId: 'c', priority: 2, reason: 'cold' }] });
+});
+
 it('chooses the longest overlapping nickname and respects accented Latin name boundaries', () => {
   const names = [{ seat: 2, name: '阿岚' }, { seat: 3, name: '小阿岚' }, { seat: 5, name: 'Ana' }, { seat: 11, name: 'Anaïs' }];
   expect(planSpeechWake(event('小阿岚先说，Anaïs再说。'), candidates, names).wakes.map(row => row.playerId)).toEqual(['b', 'd']);

@@ -99,9 +99,18 @@ function mergeSpeechDelays(base: SpeechDelays, overrides: PlayerTimingOverrides[
   return { ...base, ...exactObject(overrides, path + '.speechDelaysMs', [], speechTriggers) };
 }
 
+function defaultOptionalConcurrency(proposed: number, overrides?: PlayerTimingOverrides): number {
+  return Math.min(proposed, overrides?.maxConcurrentRequests ?? proposed);
+}
+
 /** Effective startup configuration used for release verification and bundle metadata. */
 export function startupPlayerTiming(overrides?: PlayerTimingOverrides): PlayerTiming {
-  return parsePlayerTiming({ ...playerTiming, ...overrides, speechDelaysMs: mergeSpeechDelays(playerTiming.speechDelaysMs, overrides?.speechDelaysMs) });
+  return parsePlayerTiming({
+    ...playerTiming,
+    optionalConcurrentRequests: defaultOptionalConcurrency(playerTiming.optionalConcurrentRequests, overrides),
+    ...overrides,
+    speechDelaysMs: mergeSpeechDelays(playerTiming.speechDelaysMs, overrides?.speechDelaysMs),
+  });
 }
 
 export const AI_SPEECH_PRESETS = Object.freeze({
@@ -149,7 +158,7 @@ export function resolveRoomPlayerTiming(
     ambientTurnsPerDay: Math.max(20, Math.floor(Math.max(24, aiCount * 5) * discussionMultiplier[aiSpeech.preset])),
     optionalRequestsPerDay: Math.max(120, aiCount * 25),
     optionalTokensPerDay: Math.max(3000000, aiCount * 500000),
-    optionalConcurrentRequests: Math.min(4, Math.max(2, Math.ceil(aiCount / 3))),
+    optionalConcurrentRequests: defaultOptionalConcurrency(Math.min(4, Math.max(2, Math.ceil(aiCount / 3))), explicitOverrides),
     maxConcurrentRequests: Math.min(12, Math.max(6, aiCount)),
     directConversationsPerDay: Math.min(8, Math.max(3, Math.floor(aiCount / 2))),
     directRequestsPerConversation: 3,

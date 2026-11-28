@@ -124,7 +124,20 @@ it('prioritizes host overrides after presets, dynamic budgets and custom gaps', 
     humanPauseMs: 3000, publicGapMs: [0, 0], ambientTurnsPerDay: 60, optionalRequestsPerDay: 2,
     speechDelaysMs: { opening: [0, 0], proactive: [1000, 2200], reply: [700, 1500] },
   });
-  expect(() => resolveRoomPlayerTiming(base, { preset: 'brisk' }, 10, { maxConcurrentRequests: 3 })).toThrow(/optionalConcurrentRequests/);
+  const invalid = { maxConcurrentRequests: 2, optionalConcurrentRequests: 3 };
+  expect(() => resolveRoomPlayerTiming(base, { preset: 'brisk' }, 10, invalid)).toThrow(/optionalConcurrentRequests/);
+  expect(() => startupPlayerTiming(invalid)).toThrow(/optionalConcurrentRequests/);
+});
+
+it.each([1, 2])('fits inherited and room-derived optional capacity inside a total-only cap of %i', cap => {
+  const overrides = { maxConcurrentRequests: cap };
+  const base = startupPlayerTiming(overrides);
+  expect(base).toMatchObject({ maxConcurrentRequests: cap, optionalConcurrentRequests: cap });
+  for (const count of [7, 10]) {
+    expect(resolveRoomPlayerTiming(base, undefined, count, overrides)).toMatchObject({
+      maxConcurrentRequests: cap, optionalConcurrentRequests: cap,
+    });
+  }
 });
 
 it('copies and freezes nested room timings without changing other rooms or the base', () => {

@@ -79,12 +79,12 @@ function anchors(text: string, roster: readonly { readonly seat: number; readonl
 /** Routes objective references using each candidate's own authorized projections only. */
 export function planSpeechWake(input: SpeechWakeInput, candidates: readonly SpeechWakeCandidate[],
   roster: readonly { readonly seat: number; readonly name: string }[], recentSpeakers: readonly string[] = []) {
-  const available = candidates.filter(row => row.playerId !== input.senderId);
+  const available = candidates.filter(row => row.playerId !== input.senderId && (!input.ai || row.seat !== input.senderSeat));
   const found = anchors(input.text, roster);
   if (input.ai) {
     const knownSeats = new Set(roster.map(row => row.seat));
     found.seats = [...new Set([...(input.mentions ?? []), ...found.seats])]
-      .filter(seat => seat !== input.senderSeat && knownSeats.has(seat));
+      .filter(seat => knownSeats.has(seat));
   }
   const anchored = found.seats.length > 0 || found.roles.size > 0;
   const wakes: SpeechWake[] = [];

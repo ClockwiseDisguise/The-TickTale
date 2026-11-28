@@ -94,6 +94,14 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   expect(onRoomUsage).toHaveBeenCalledWith(expect.objectContaining({ roomId, reason: 'shutdown', requests: 0 }));
 });
 
+const aiRoom = (count: number): RoomView => ({
+  id: String(count) as RoomView['id'], hostId: 'owner' as AccountId, storyteller: { kind: 'ai' }, title: 'test',
+  status: 'playing', seatCount: count, memberLimit: count + 1, spectatorVisibility: 'public', version: 1,
+  createdAt: 0, updatedAt: 0, members: Array.from({ length: count }, (_, i) => ({
+    accountId: ('ai-' + i) as AccountId, joinedAt: 0, displayName: 'AI ' + i, ai: true, seat: i + 1,
+  })),
+});
+
 it('isolates the driver timing and physical budgets of simultaneous six and ten AI games', async () => {
   const drivers = vi.spyOn(roomPlayers, 'createRoomAiPlayers');
   const runtime = createRoomAiRuntime({
@@ -103,15 +111,8 @@ it('isolates the driver timing and physical budgets of simultaneous six and ten 
     createPlayer: () => ({ speak: vi.fn(), decide: vi.fn() }),
   });
   cleanup = runtime.dispose;
-  const view = (count: number): RoomView => ({
-    id: String(count) as RoomView['id'], hostId: 'owner' as AccountId, storyteller: { kind: 'ai' }, title: 'test',
-    status: 'playing', seatCount: count, memberLimit: count + 1, spectatorVisibility: 'public', version: 1,
-    createdAt: 0, updatedAt: 0, members: Array.from({ length: count }, (_, i) => ({
-      accountId: ('ai-' + i) as AccountId, joinedAt: 0, displayName: 'AI ' + i, ai: true, seat: i + 1,
-    })),
-  });
-  runtime.start(view(6), 'six', ['imp']);
-  runtime.start(view(10), 'ten', ['imp'], { preset: 'brisk' });
+  runtime.start(aiRoom(6), 'six', ['imp']);
+  runtime.start(aiRoom(10), 'ten', ['imp'], { preset: 'brisk' });
   const [six, ten] = drivers.mock.calls.map(([options]) => options);
   drivers.mockRestore();
   expect(six!.timing).toMatchObject({ ambientTurnsPerDay: 30, optionalRequestsPerDay: 150, publicGapMs: [2500, 4500] });
@@ -123,6 +124,28 @@ it('isolates the driver timing and physical budgets of simultaneous six and ten 
   expect(ten!.budget.availableOptionalSlots()).toBe(3);
   expect(six!.budget.availableOptionalSlots()).toBe(2);
   if (release) release();
+});
+
+it.each([1, 2])('starts seven and ten AI seats under a host total concurrency cap of %i', async cap => {
+  const createPlayer = vi.fn((_binding: RoomPlayerBinding) => ({ speak: vi.fn(), decide: vi.fn() }));
+  const runtime = createRoomAiRuntime({
+    now: () => 0, content, onFailure: vi.fn(), createPlayer, timing: { maxConcurrentRequests: cap },
+    application: { snapshot: vi.fn(), bindSeatActions: vi.fn(), bindSeatChat: vi.fn(),
+      bindSeatHistory: vi.fn(), subscribeChatEvents: () => () => {} },
+  });
+  cleanup = runtime.dispose;
+  for (const count of [7, 10]) {
+    const gameId = 'game-' + count;
+    runtime.start(aiRoom(count), gameId, ['imp']);
+    const bindings = createPlayer.mock.calls.map(([binding]) => binding).filter(binding => binding.gameId === gameId);
+    expect(bindings).toHaveLength(count);
+    const reserve = (index: number) => bindings[index]!.reserveAttempt('public-chat', 'attempt-' + index,
+      { estimatedInputTokens: 1, maxOutputTokens: 1 }, bindings[index]!.signal);
+    const slots = await Promise.all(Array.from({ length: cap }, (_, index) => reserve(index)));
+    expect(slots.every(slot => typeof slot === 'function')).toBe(true);
+    expect(await reserve(cap)).toBe(false);
+    for (const release of slots) if (release) release();
+  }
 });
 
 it.each(['ordinary', 'simulator'] as const)('keeps %s release ownership until both player and storyteller physical receipts settle', async scope => {
