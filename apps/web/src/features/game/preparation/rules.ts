@@ -36,7 +36,7 @@ export function prunePreparationChoices(draft: PreparationDraft, registry: Chara
   });
 }
 
-export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay'> & { canRandomize: boolean } {
+export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
   const { script, seatCount } = draft;
   const seats = Array.from({ length: seatCount }, (_, i) => i + 1);
   const rolePresets = preparationChoices(draft, registry);

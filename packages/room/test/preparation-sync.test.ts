@@ -78,6 +78,55 @@ describe('preparation contract used by the original UI', () => {
   });
 });
 
+describe('AI speech preparation', () => {
+  it('defaults both freshly stored rooms and older room records without speech settings', async () => {
+    const repository = createInMemoryRoomRepository();
+    let readLegacyRecord = false;
+    const { manager, host, id } = await setup({ ...repository, async find(id) {
+      const room = await repository.find(id);
+      if (room && readLegacyRecord) delete room.aiSpeech;
+      return room;
+    } });
+    try {
+      expect((await repository.find(id))?.aiSpeech).toEqual({ preset: 'balanced' });
+      readLegacyRecord = true;
+      expect((await manager.getSetup(id, 'p1' as AccountId)).aiSpeech).toEqual({ preset: 'balanced' });
+      expect((await manager.getConfiguration(id, host)).aiSpeech).toEqual({ preset: 'balanced' });
+    } finally { manager.dispose(); }
+  });
+
+  it('only lets the room host change speech settings when the human storyteller is a different member', async () => {
+    const { manager, host, id } = await setup();
+    try {
+      const storyteller = 'p1' as AccountId;
+      await manager.transferStoryteller(id, host, storyteller);
+      await expect(manager.setAiSpeech(id, storyteller, { preset: 'brisk' })).rejects.toMatchObject({ code: 'forbidden' });
+      await manager.setAiSpeech(id, host, { preset: 'relaxed' });
+      expect((await manager.getConfiguration(id, storyteller)).aiSpeech).toEqual({ preset: 'relaxed' });
+    } finally { manager.dispose(); }
+  });
+
+  it('saves an independent copy of the selected speech settings and freezes it at game start', async () => {
+    const { manager, host, id } = await setup();
+    try {
+      const before = await manager.get(id, host);
+      const publicGap = { minSeconds: 0.5, maxSeconds: 4.5 };
+      const saved = await manager.setAiSpeech(id, host, { preset: 'brisk', publicGap });
+      expect(saved.version).toBe(before.version + 1);
+      publicGap.minSeconds = 3;
+      const expected = { preset: 'brisk', publicGap: { minSeconds: 0.5, maxSeconds: 4.5 } } as const;
+      expect((await manager.getSetup(id, 'p1' as AccountId)).aiSpeech).toEqual(expected);
+      expect((await manager.setAiSpeech(id, host, expected)).version).toBe(saved.version);
+      await expect(manager.setAiSpeech(id, host, { preset: 'relaxed', ambientGap: { minSeconds: 3, maxSeconds: 2 } }))
+        .rejects.toMatchObject({ code: 'invalid-configuration' });
+      for (const [i, role] of ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].entries()) setTestPreset(manager, id, i + 1, role);
+      await startTestGame(manager, id, host).completed;
+      await expect(manager.setAiSpeech(id, host, { preset: 'balanced' })).rejects.toMatchObject({ code: 'room-started' });
+      expect((await manager.getConfiguration(id, host)).aiSpeech).toEqual(expected);
+    } finally { manager.dispose(); }
+  });
+});
+
 it('freezes the complete save admitted before start and rejects a save after start takes the writer', async () => {
   const repository = createInMemoryRoomRepository();
   let saved!: () => void;

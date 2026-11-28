@@ -16,6 +16,7 @@ import type { RoomGameCommand, RoomCommandResult } from './game-command.js';
 import type { FinishedGame, FinishedGamePlayer } from './game-outcome.js';
 import { createGameSession } from './game-session.js';
 import { assertDeliveryDelay, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
+import { assertAiSpeechConfig, copyAiSpeechConfig, DEFAULT_AI_SPEECH_CONFIG, sameAiSpeechConfig, type AiSpeechConfig } from './ai-speech.js';
 import type { GameJournalPage, GameSession, GameSessionSnapshot, PublishedChat, SeatHistoryEvent } from './game-session.js';
 import { createChatLog, type ChatChannel, type ChatEntry, type ChatLog, type ChatPage } from './chat-log.js';
 import {
@@ -217,6 +218,7 @@ export interface RoomManager {
   getConfiguration(roomId: RoomId, actorId: AccountId): Promise<RoomConfigurationView>;
   setTime(roomId: RoomId, actorId: AccountId, key: TimeKey, value: number): Promise<RoomView>;
   setDeliveryDelay(roomId: RoomId, actorId: AccountId, delay: DeliveryDelay): Promise<RoomView>;
+  setAiSpeech(roomId: RoomId, actorId: AccountId, config: AiSpeechConfig): Promise<RoomView>;
   setScript(roomId: RoomId, actorId: AccountId, script: RoomScript): Promise<RoomView>;
   addSeat(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   addAiAtSeat(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
@@ -759,6 +761,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
             storyteller: { kind: 'human', accountId: owner.accountId },
             seatCount, seatIds: Array.from({ length: seatCount }, (_, i) => `seat-${i + 1}`), memberLimit, spectatorVisibility: 'public', keyHash,
             script: null, rolePresets: [], deliveryDelay: { ...DEFAULT_DELIVERY_DELAY },
+            aiSpeech: copyAiSpeechConfig(),
             members: [{ ...owner, seat: null, joinedAt: now }], bannedAccountIds: [],
             version: 0, createdAt: now, updatedAt: now,
           };
@@ -1003,6 +1006,13 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       assertDeliveryDelay(delay);
       if (room.deliveryDelay.minSeconds === delay.minSeconds && room.deliveryDelay.maxSeconds === delay.maxSeconds) return false;
       room.deliveryDelay = { ...delay };
+      return true;
+    }),
+    setAiSpeech: (id, actorId, config) => change(id, room => {
+      requireHost(room, actorId);
+      assertAiSpeechConfig(config);
+      if (sameAiSpeechConfig(room.aiSpeech ?? DEFAULT_AI_SPEECH_CONFIG, config)) return false;
+      room.aiSpeech = copyAiSpeechConfig(config);
       return true;
     }),
     async setTime(id, actorId, key, value) {

@@ -13,6 +13,8 @@ export type { RoomCommandQueue } from './command-queue.js';
 export { createGameSession } from './game-session.js';
 export { createDeliveryClock, assertDeliveryDelay, DEFAULT_DELIVERY_DELAY } from './delivery-clock.js';
 export type { DeliveryDelay } from './delivery-clock.js';
+export { DEFAULT_AI_SPEECH_CONFIG } from './ai-speech.js';
+export type { AiSpeechConfig, AiSpeechGapRange, AiSpeechPreset } from './ai-speech.js';
 export type { StorytellerContextSnapshot } from '@ticktale/core';
 export type {
   GameJournalPageOptions, GameJournalPage, GameSession, GameSessionDeps, GameSessionSnapshot,

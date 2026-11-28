@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, journalPageSchema, JOURNAL_PAGE_SIZE } from '../src/index.js';
+import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, journalPageSchema, JOURNAL_PAGE_SIZE, serverResponseSchema } from '../src/index.js';
 
 describe('canonical transport', () => {
   it('updates a complete delay range and rejects partial or invalid ranges', () => {
@@ -12,6 +12,31 @@ describe('canonical transport', () => {
       { minSeconds: -1, maxSeconds: 10 }, { minSeconds: 0.5, maxSeconds: 10 },
       { minSeconds: 0, maxSeconds: Number.MAX_SAFE_INTEGER }, { minSeconds: 0, maxSeconds: 0, aiOnly: true },
     ]) expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: '100001', ...payload } }).success).toBe(false);
+  });
+  it('accepts speech presets and independently validates both optional gap ranges', () => {
+    const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'speech', type: 'room.setAiSpeech' };
+    const valid = { roomId: '100001', preset: 'brisk' };
+    const publicGap = { minSeconds: 0.5, maxSeconds: 30 };
+    const ambientGap = { minSeconds: 4.5, maxSeconds: 4.5 };
+    for (const payload of [valid, { ...valid, preset: 'balanced', publicGap }, { ...valid, preset: 'relaxed', publicGap, ambientGap }]) {
+      expect(clientRequestSchema.safeParse({ ...request, payload }).success).toBe(true);
+    }
+    for (const patch of [
+      { preset: 'slow' }, { preset: undefined }, { actorId: 'host' },
+      { publicGap: { minSeconds: 2, maxSeconds: 1 } }, { ambientGap: { minSeconds: 2, maxSeconds: 1 } },
+      { publicGap: { minSeconds: 0.49, maxSeconds: 4 } }, { ambientGap: { minSeconds: 10, maxSeconds: 30.01 } },
+      { publicGap: { minSeconds: 1 } }, { ambientGap: { ...ambientGap, unit: 'seconds' } },
+    ]) expect(clientRequestSchema.safeParse({ ...request, payload: { ...valid, ...patch } }).success).toBe(false);
+  });
+  it('preserves saved speech settings in preparation responses and defaults legacy responses', () => {
+    const setup = { script: null, seatCount: 5, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
+    const aiSpeech = { preset: 'relaxed', ambientGap: { minSeconds: 8, maxSeconds: 12 } };
+    const response = { version: PROTOCOL_VERSION, kind: 'response', requestId: 'setup', ok: true };
+    expect(serverResponseSchema.parse({ ...response, result: { ...setup, aiSpeech } })).toEqual({ ...response, result: { ...setup, aiSpeech } });
+    expect(setupSchema.parse(setup)).toEqual({ ...setup, aiSpeech: { preset: 'balanced' } });
+    const configuration = { ...setup, rolePresets: [], pendingChoices: [] };
+    expect(configurationSchema.parse(configuration)).toEqual({ ...configuration, aiSpeech: { preset: 'balanced' } });
+    expect(configurationSchema.parse({ ...configuration, aiSpeech })).toEqual({ ...configuration, aiSpeech });
   });
   it('accepts only a living Butler owner private vote policy with a valid known master', () => {
     const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
@@ -97,7 +122,7 @@ describe('canonical transport', () => {
     expect(decisionSchema.safeParse({ ...decision, kind: 'secret' }).success).toBe(false);
   });
   it('strictly whitelists preparation and asynchronous errors', () => {
-    const setup = { script: null, seatCount: 5, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
+    const setup = { script: null, seatCount: 5, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' }, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
     expect(setupSchema.parse(setup)).toEqual(setup);
     for (const secret of [{ keyHash: 'secret' }, { rolePresets: [] }, { pendingChoices: [] }, { setupChoices: {} }]) expect(setupSchema.safeParse({ ...setup, ...secret }).success).toBe(false);
     const configuration = { ...setup, rolePresets: [{ seat: 1, role: 'drunk', choices: { disguise: 'soldier' }, requirements: [{ id: 'disguise', prompt: 'Disguise', candidates: ['soldier'], value: 'soldier' }] }], pendingChoices: [] };

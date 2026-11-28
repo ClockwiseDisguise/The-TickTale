@@ -553,6 +553,7 @@ describe('room preparation and game start', () => {
     expect(setup).toEqual({
       times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
       deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
+      aiSpeech: { preset: 'balanced' },
       script: TEST_SCRIPT,
       seatCount: 5,
       readiness: {
@@ -564,7 +565,7 @@ describe('room preparation and game start', () => {
         canStart: false,
       },
     });
-    expect(Object.keys(setup)).toEqual(['times', 'deliveryDelay', 'script', 'seatCount', 'readiness']);
+    expect(Object.keys(setup)).toEqual(['times', 'deliveryDelay', 'aiSpeech', 'script', 'seatCount', 'readiness']);
 
     await expect(manager.getConfiguration(roomId, bob.accountId))
       .rejects.toMatchObject({ code: 'forbidden' });

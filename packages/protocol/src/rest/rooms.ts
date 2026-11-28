@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { deliveryDelaySchema, scriptSchema, TIME_FIELDS, timeKeySchema } from '../dto/preparation.js';
+import { aiSpeechConfigSchema, deliveryDelaySchema, scriptSchema, TIME_FIELDS, timeKeySchema } from '../dto/preparation.js';
 import { memberLimitSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, roomKeySchema } from '../schemas/common.js';
 
@@ -47,6 +47,7 @@ export type ListRoomsRequest = z.infer<typeof listRoomsRequestSchema>;
 
 export const preparationRequestSchemas = {
   'room.setDeliveryDelay': z.strictObject({ roomId: roomCodeSchema, ...deliveryDelaySchema.shape }).refine(value => value.minSeconds <= value.maxSeconds, 'minimum delay exceeds maximum'),
+  'room.setAiSpeech': aiSpeechConfigSchema.extend({ roomId: roomCodeSchema }),
   'room.setTime': z.strictObject({ roomId: roomCodeSchema, key: timeKeySchema, value: z.number().int() }).refine(({ key, value }) => {
     const field = TIME_FIELDS.find(field => field.key === key)!;
     return value >= field.min && value <= field.max;

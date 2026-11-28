@@ -14,7 +14,7 @@ export const roles: RoleDto[] = [
   { id: 'poisoner', name: '投毒者', icon: 'Poisoner', team: 'minion', enabled: true },
   { id: 'imp', name: '小恶魔', icon: 'Imp', team: 'demon', enabled: true },
 ];
-export const setup = { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, script: { id: 'tb', name: '暗流涌动', roles: roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 }, seatCount: 7, readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } };
+export const setup = { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' }, script: { id: 'tb', name: '暗流涌动', roles: roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 }, seatCount: 7, readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } } satisfies SnapshotDto['setup'];
 export const personas = [
   { id: 'cold-recorder', nickname: '冷面书记' }, { id: 'haughty-miss', nickname: '傲娇小姐' },
   { id: 'lazy-slacker', nickname: '摸鱼懒鬼' }, { id: 'old-letter', nickname: '旧信使' },

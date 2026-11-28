@@ -3,6 +3,7 @@ import type {
   SetupSeat, SetupScript,
 } from '@ticktale/core';
 import { expectedSetupComposition, randomSetupPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
 import type {
@@ -189,6 +190,7 @@ export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetu
   return {
     times: { ...DEFAULT_TIMES, ...room.times },
     deliveryDelay: { ...room.deliveryDelay },
+    aiSpeech: copyAiSpeechConfig(room.aiSpeech),
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     seatCount: room.seatCount,
     readiness: roomReadiness(room, registry),

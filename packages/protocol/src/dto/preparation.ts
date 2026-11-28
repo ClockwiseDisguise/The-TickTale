@@ -18,6 +18,19 @@ export const deliveryDelaySchema = z.strictObject({
   maxSeconds: z.number().int().nonnegative().max(Math.floor(Number.MAX_SAFE_INTEGER / 1000)),
 }).refine(value => value.minSeconds <= value.maxSeconds, 'minimum delay exceeds maximum');
 export type DeliveryDelayDto = z.infer<typeof deliveryDelaySchema>;
+export const aiSpeechPresetSchema = z.enum(['brisk', 'balanced', 'relaxed']);
+export const aiSpeechGapRangeSchema = z.strictObject({
+  minSeconds: z.number().min(0.5).max(30),
+  maxSeconds: z.number().min(0.5).max(30),
+}).refine(value => value.minSeconds <= value.maxSeconds, 'minimum gap exceeds maximum');
+export const aiSpeechConfigSchema = z.strictObject({
+  preset: aiSpeechPresetSchema,
+  publicGap: aiSpeechGapRangeSchema.optional(),
+  ambientGap: aiSpeechGapRangeSchema.optional(),
+});
+export type AiSpeechPresetDto = z.infer<typeof aiSpeechPresetSchema>;
+export type AiSpeechGapRangeDto = z.infer<typeof aiSpeechGapRangeSchema>;
+export type AiSpeechConfigDto = z.infer<typeof aiSpeechConfigSchema>;
 const compositionSchema = z.strictObject({ townsfolk: z.number().int().nonnegative(), outsider: z.number().int().nonnegative(), minion: z.number().int().nonnegative(), demon: z.number().int().nonnegative() });
 export const setupIssueSchema = z.object({ code: z.string().max(80), message: z.string().max(2000), seat: seatSchema.optional(), role: identifierSchema.optional(), team: z.string().optional(), expected: z.number().optional(), actual: z.number().optional() });
 export const scriptSchema = z.strictObject({
@@ -26,6 +39,7 @@ export const scriptSchema = z.strictObject({
 });
 export const setupSchema = z.strictObject({
   deliveryDelay: deliveryDelaySchema,
+  aiSpeech: aiSpeechConfigSchema.default((): AiSpeechConfigDto => ({ preset: 'balanced' })),
   times: gameTimesSchema.optional(),
   script: scriptSchema.nullable(), seatCount: seatSchema,
   readiness: z.strictObject({ scriptSelected: z.boolean(), seatCountInRange: z.boolean(), allSeatsOccupied: z.boolean(), allSeatsPreset: z.boolean(), assignmentValid: z.boolean(), canStart: z.boolean() }),

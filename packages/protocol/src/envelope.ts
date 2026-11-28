@@ -53,6 +53,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.setSeatCount', preparationRequestSchemas['room.setSeatCount']),
   roomCommand('room.setTime', preparationRequestSchemas['room.setTime']),
   roomCommand('room.setDeliveryDelay', preparationRequestSchemas['room.setDeliveryDelay']),
+  roomCommand('room.setAiSpeech', preparationRequestSchemas['room.setAiSpeech']),
   roomCommand('room.removeSeat', preparationRequestSchemas['room.removeSeat']),
   roomCommand('room.addAiAtSeat', preparationRequestSchemas['room.addAiAtSeat']),
   roomCommand('room.setAiPersona', preparationRequestSchemas['room.setAiPersona']),
