@@ -16,6 +16,17 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('keeps the cached wire speech configuration isolated from inspected data', () => {
+    const snapshot = lobby(7);
+    snapshot.setup.aiSpeech = { preset: 'relaxed', publicGap: { minSeconds: 2, maxSeconds: 6 }, ambientGap: { minSeconds: 12, maxSeconds: 21 } };
+    const draft = createPreparationDraft(snapshot);
+    const inspected = draft.inspect().aiSpeech;
+    inspected.preset = 'brisk';
+    inspected.publicGap!.minSeconds = 5;
+    inspected.ambientGap!.maxSeconds = 20;
+    expect(draft.inspect().aiSpeech).toEqual({ preset: 'relaxed', publicGap: { minSeconds: 2, maxSeconds: 6 }, ambientGap: { minSeconds: 12, maxSeconds: 21 } });
+  });
+
   it.each(['tail', 'first', 'middle', 'remove-and-add'] as const)('preserves surviving seat presets and choices after %s removal', mode => {
     const draft = createPreparationDraft(lobby(7));
     ['baron', 'drunk', 'butler', 'empath', 'soldier', 'librarian', 'imp'].forEach((role, i) => draft.preset(i + 1, role));

@@ -22,7 +22,7 @@ import { createRemoteAdapter } from './adapter/createRemoteAdapter';
 import { CATEGORY_NAMES, roleById } from '../../shared/roles/catalog';
 import type { Category } from './model';
 import type { Command, GameAdapter, RoomMember, RoomSnapshot, Seat } from './model';
-import { isStoryteller, remoteWriteBlocked } from './model';
+import { canEditAiSpeech, isStoryteller, remoteWriteBlocked } from './model';
 import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
@@ -44,6 +44,7 @@ import { LogsPanel } from './journal/LogsPanel';
 import { MyRolePanel } from './panels/MyRolePanel';
 import { SettingsPanel } from './preparation/SettingsPanel';
 import { PublicSetupPanel } from './preparation/PublicSetupPanel';
+import { AiSpeechField } from './preparation/AiSpeechField';
 import { SettlementNotice, SettlementPanel } from './panels/SettlementPanel';
 import { VotingPanel } from './day/VotingPanel';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
@@ -139,9 +140,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const sky = phaseSky;
   const [now, setNow] = useState(clock);
   const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
+  const speechHost = canEditAiSpeech(snapshot);
+  const aiHostSettings = snapshot.storytellerKind === 'ai' && snapshot.isRoomHost;
   const [requestedDynamicTab, setDynamicTab] = useState<RoomTab>(() => {
     if (snapshot.phase === 'finished') return 'settlement';
-    return room.viewer === 'storyteller' || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost) ? 'settings' : 'role';
+    return room.viewer === 'storyteller' || aiHostSettings || speechHost ? 'settings' : 'role';
   });
   const [mobileView, setMobileView] = useState<'table' | 'dynamic'>(() => snapshot.phase === 'setup' && room.viewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic');
   useEffect(() => {
@@ -195,14 +198,16 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     }
   }
   const host = isStoryteller(snapshot);
+  const preferSettings = (snapshot.storytellerKind === 'human' && host) || aiHostSettings || speechHost;
   const tabs: { id: RoomTab; name: string }[] = host ? [{ id: 'settings', name: '对局设置' }, { id: 'decisions', name: '能力决策' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }] : [{ id: 'role', name: '我的角色' }, { id: 'logs', name: '全局日志' }, { id: 'chat', name: '聊天室' }, { id: 'declaration', name: '公开声明' }, { id: 'vote', name: '提名投票' }];
   if (snapshot.storytellerKind === 'ai' && !host) tabs.unshift({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
+  else if (!host && speechHost) tabs.unshift({ id: 'settings', name: '对局设置' });
   if (snapshot.phase === 'finished') tabs.unshift({ id: 'settlement', name: '本局结算' });
   const visibleDynamicTab = tabs.some(tab => tab.id === dynamicTab);
   useEffect(() => {
     if (resultKey) viewSettlement();
-    else if ((snapshot.storytellerKind === 'human' && host) || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost)) setDynamicTab('settings');
-  }, [snapshot.storytellerKind, snapshot.isRoomHost, host, resultKey, viewSettlement]);
+    else if (preferSettings) setDynamicTab('settings');
+  }, [snapshot.storytellerKind, preferSettings, host, resultKey, viewSettlement]);
   // 身份变化后原页签可能不再存在（如失去说书人身份后 settings 页签消失），切回当前身份可见的页签，避免右栏空白。
   useEffect(() => { if (!visibleDynamicTab) setDynamicTab(host ? 'settings' : 'role'); }, [visibleDynamicTab, host]);
   const declarationAction = host && snapshot.pendingDeclaration && publicDeclaration &&
@@ -516,7 +521,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       else if (!preserveChat) {
         if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role');
         if (snapshot.phase === 'day') setDynamicTab(host ? isCompactViewport ? 'decisions' : 'settings' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
-        if (snapshot.phase === 'setup') setDynamicTab(host || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost) ? 'settings' : 'role');
+        if (snapshot.phase === 'setup') setDynamicTab(host || preferSettings ? 'settings' : 'role');
       }
     }
     if (previousDay.current !== snapshot.dayStage && !preserveChat && (!isCompactViewport || !selection) && snapshot.phase === 'day' && ['nominations', 'debate', 'vote', 'execution'].includes(snapshot.dayStage)) setDynamicTab(host ? 'decisions' : 'vote');
@@ -604,7 +609,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           </section>}
           {snapshot.storytellerKind === 'ai'
             ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined} />
-            : <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} />}
+            : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} />
+            : speechHost && <div className="game-panel-body settings-panel">
+              <AiSpeechField value={snapshot.aiSpeech} editable disabled={remoteWriteBlocked(snapshot)} send={send} />
+            </div>}
         </>;
       case 'decisions':
         return snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} />;
@@ -685,7 +693,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           <div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
             aria-labelledby={isCompactViewport ? undefined : `${panelId}-tab-${dynamicTab}`}
             aria-label={isCompactViewport ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
-            {shownTabs.filter(tab => tab.id === dynamicTab || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
+            {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
+              || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
               .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}
                 hidden={tab.id !== dynamicTab}>{renderDynamicTab(tab.id)}</div>)}
           </div>

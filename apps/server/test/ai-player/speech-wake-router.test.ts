@@ -53,6 +53,8 @@ it('orders direct names before own/bluff roles before push relations', () => {
 it('wakes own and bluff roles from AI text without structured mentions', () => {
   const plan = planSpeechWake(event('共情者和占卜怎么看？5号和十一席呢？', { ai: true }), candidates, roster);
   expect(plan).toEqual({ anchored: true, parallel: false, wakes: [
+    { playerId: 'c', priority: 0, reason: 'seat' },
+    { playerId: 'd', priority: 0, reason: 'seat' },
     { playerId: 'a', priority: 1, reason: 'role' },
     { playerId: 'b', priority: 1, reason: 'role' },
   ] });
@@ -77,12 +79,28 @@ it.each([false, true])('routes registered local role aliases to own and bluff ca
   ] });
 });
 
-it('uses cold fallback for AI text with only literal seats and nicknames', () => {
-  const plan = planSpeechWake(event('2号和Bob都来。', { ai: true }), candidates, roster);
-  expect(plan).toEqual({ anchored: false, parallel: false, wakes: [
-    { playerId: 'c', priority: 2, reason: 'cold' },
+it('merges AI structured mentions first and then explicit seats and nicknames', () => {
+  const plan = planSpeechWake(event('2号和Bob都来。', { ai: true, mentions: [5, 99, 2, 1, 5] }), candidates, roster);
+  expect(plan).toEqual({ anchored: true, parallel: false, wakes: [
+    { playerId: 'c', priority: 0, reason: 'seat' },
+    { playerId: 'a', priority: 0, reason: 'seat' },
+    { playerId: 'b', priority: 0, reason: 'seat' },
   ] });
   expect(planSpeechWake(event('你怎么看'), [candidates[1]!], roster).wakes).toHaveLength(1);
+});
+
+it.each([
+  ['structured only', '', [2]],
+  ['body only', '我就是2号', undefined],
+  ['both', '我是二号', [2, 2, 99]],
+] as const)('keeps a self-only AI reference anchored without a cold relay (%s)', (_, text, mentions) => {
+  const plan = planSpeechWake(event(text, { ai: true, senderId: 'a', senderSeat: 2, mentions }), candidates, roster);
+  expect(plan).toEqual({ anchored: true, parallel: false, wakes: [] });
+});
+
+it('leaves an AI reference to absent seats unanchored', () => {
+  const plan = planSpeechWake(event('99号', { ai: true, senderId: 'a', senderSeat: 2, mentions: [99] }), candidates, roster);
+  expect(plan).toEqual({ anchored: false, parallel: false, wakes: [{ playerId: 'c', priority: 2, reason: 'cold' }] });
 });
 
 it('chooses the longest overlapping nickname and respects accented Latin name boundaries', () => {
@@ -90,7 +108,7 @@ it('chooses the longest overlapping nickname and respects accented Latin name bo
   expect(planSpeechWake(event('小阿岚先说，Anaïs再说。'), candidates, names).wakes.map(row => row.playerId)).toEqual(['b', 'd']);
 });
 
-it('debounces each human burst, deduplicates sequence numbers and caps typing extension', () => {
+it('debounces each human burst, deduplicates sequence numbers even while typing', () => {
   let now = 0;
   const router = createSpeechWakeRouter({ now: () => now });
   const input = (seq: number, text: string, senderId = 'human') => ({ seq, senderId, text, ai: false, phase: 'day1', listeners: ['a', 'b'], at: now });
@@ -98,11 +116,9 @@ it('debounces each human burst, deduplicates sequence numbers and caps typing ex
   now = 1000;
   expect(router.observe(input(2, '再说一遍'))).toBe(true);
   expect(router.observe(input(2, '重复事件'))).toBe(false);
-  now = 2749;
+  now = 2199;
   expect(router.flush(false)).toEqual([]);
-  now = 2750;
-  expect(router.flush(true)).toEqual([]);
-  now = 4500;
+  now = 2200;
   expect(router.flush(true)).toMatchObject([{ seq: 2, text: '3号\n再说一遍', observedAt: 0, at: 1000 }]);
   expect(router.hasPending()).toBe(false);
   expect(router.flush(false)).toEqual([]);

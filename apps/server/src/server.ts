@@ -13,7 +13,7 @@ import { createRoomPlayerModel } from './application/ai-player/runtime/room-play
 import type { AccountId } from '@ticktale/core';
 import { createReleaseGate } from './infrastructure/release-gate.js';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { parsePlayerTiming, playerTiming } from './application/ai-player/runtime/player-timing.js';
+import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
 export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow'> {
@@ -46,12 +46,12 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const registry = options.registry ?? createOfficialRegistry();
     const playerContent = await loadRoomPlayerContent(registry.all().map(role => role.id));
-    const effectiveTiming = parsePlayerTiming({ ...playerTiming, ...options.playerTiming });
+    const effectiveTiming = startupPlayerTiming(options.playerTiming);
     const build = release.status().build;
     if (build && build.playerBundleSha256 !== roomPlayerBundle(playerContent, effectiveTiming).playerBundleSha256) {
       throw new Error('已加载的玩家资料与发布指纹不一致');
     }
-    const appOptions = { ...options, registry, playerContent, playerTiming: effectiveTiming, now, logger, ...(build && { releaseBuild: {
+    const appOptions = { ...options, registry, playerContent, now, logger, ...(build && { releaseBuild: {
       ...build, protocolVersion: PROTOCOL_VERSION,
     } }) };
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({

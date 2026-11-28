@@ -4,6 +4,8 @@ import { createRoomSpeechQueue } from '../../src/application/ai-player/runtime/r
 import { createSeatTurns, type TurnReceipt } from '../../src/application/ai-player/runtime/room-ai-turns.js';
 import type { SpeechCompletion, SpeechRequest } from '../../src/application/ai-player/runtime/speech-types.js';
 
+import { fixtureTiming } from './scheduling-test-timing.js';
+
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const initialState = createInitialPlayerState([2, 3], { cardId: 'pink-elf' });
 const scope = { seats: [1, 2, 3], roleIds: ['imp'] };
@@ -11,11 +13,11 @@ function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: ['线索�
   return { gameId: call.gameId, playerId: call.playerId, requestId: call.requestId, answer,
     update: { strategy: { note: call.requestId }, persona: { mood: { kind: 'eager' as const } } } };
 }
-function fixture() {
+function fixture(timing = fixtureTiming) {
   let now = 0, eligible = true;
   const queueTime = () => now;
   const completed: SpeechCompletion[] = [];
-  const queue = createRoomSpeechQueue({ now: queueTime, random: () => 0, onComplete: item => completed.push(item) });
+  const queue = createRoomSpeechQueue({ timing, now: queueTime, random: () => 0, onComplete: item => completed.push(item) });
   const turns = new Map(['a', 'b', 'c'].map(playerId => [playerId,
     createSeatTurns({ gameId: 'g', playerId, scope, initialState, now: queueTime })]));
   const sends: { id: string; at: number; say: string }[] = [];
@@ -79,7 +81,7 @@ it('enforces opening and ordinary public spacing without a personal cooldown whi
   expect(f.sends.at(-1)).toMatchObject({ id: 'again', at: 7400 });
 });
 
-it('pauses only the human typing pair and enforces its own private cooldown', async () => {
+it('allows typing pairs to publish and retains the separate human-message pause and private cooldown', async () => {
   const f = fixture();
   const direct = (id: string, playerId: string, peerAccountId: string) => f.request(id, playerId, {
     task: { kind: 'speech', trigger: 'reply', channel: 'direct', to: 2 }, route: { channel: 'direct', peerAccountId },
@@ -92,13 +94,13 @@ it('pauses only the human typing pair and enforces its own private cooldown', as
   f.queue.noteHumanTyping('human', 'a');
   await f.at(2000);
   await f.at(3000);
-  expect(f.sends.map(row => row.id)).toEqual(['other-pair', 'public']);
+  expect(f.sends.map(row => row.id)).toEqual(['paused', 'other-pair', 'public']);
   await f.at(4000);
   f.queue.schedule(direct('return', 'b', 'human'));
   f.queue.noteHumanMessage('human', 'b');
   await f.at(4000);
   await f.at(5000);
-  expect(f.sends.at(-1)).toMatchObject({ id: 'paused', at: 5000 });
+  expect(f.sends).toHaveLength(3);
   await f.at(6000);
   expect(f.sends.at(-1)).toMatchObject({ id: 'return', at: 6000 });
 });
@@ -353,5 +355,26 @@ it.each(['recover', 'dispose'])('retries a throwing tail preflight before any wr
   expect(f.sends.map(row => row.say)).toEqual(action === 'recover' ? ['一', '二'] : ['一']);
   expect(f.completed).toMatchObject([{ kind: 'speech-ready' }]);
   expect(f.turns.get('a')!.read().revision).toBe(1);
+  await f.queue.dispose();
+});
+
+it('retains the newer channel lock when a released first write is acknowledged', async () => {
+  const f = fixture({ ...fixtureTiming, receiptUnknownTimeoutMs: 2000 });
+  const receipt = (id: string, playerId: string, seq: number): TurnReceipt => ({
+    gameId: 'g', playerId, operationId: id, accepted: true, channel: 'public', entryId: id, seq,
+  });
+  const never = () => new Promise<never>(() => {});
+  f.queue.schedule(f.request('old', 'a', { write: never }));
+  f.queue.schedule(f.request('current', 'b', { write: never }));
+  f.queue.schedule(f.request('last', 'c'));
+  await f.at(0); await f.at(1500); await f.at(3500);
+  expect(f.queue.pendingReceipts()).toEqual(['old', 'current']);
+  expect(f.queue.observe(receipt('old', 'a', 1))).toBe(true);
+  await f.at(5499);
+  expect(f.sends).toEqual([]);
+  expect(f.queue.pendingReceipts()).toEqual(['current']);
+  expect(f.queue.observe(receipt('current', 'b', 2))).toBe(true);
+  await f.at(7299);
+  expect(f.sends.map(row => row.id)).toEqual(['last']);
   await f.queue.dispose();
 });

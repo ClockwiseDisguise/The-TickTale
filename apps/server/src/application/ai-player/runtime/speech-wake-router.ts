@@ -79,11 +79,13 @@ function anchors(text: string, roster: readonly { readonly seat: number; readonl
 /** Routes objective references using each candidate's own authorized projections only. */
 export function planSpeechWake(input: SpeechWakeInput, candidates: readonly SpeechWakeCandidate[],
   roster: readonly { readonly seat: number; readonly name: string }[], recentSpeakers: readonly string[] = []) {
-  const available = candidates.filter(row => row.playerId !== input.senderId);
-  const knownSeats = new Set(roster.map(row => row.seat));
-  const found = input.ai
-    ? { seats: [...new Set(input.mentions ?? [])].filter(seat => knownSeats.has(seat)), roles: anchors(input.text, roster).roles }
-    : anchors(input.text, roster);
+  const available = candidates.filter(row => row.playerId !== input.senderId && (!input.ai || row.seat !== input.senderSeat));
+  const found = anchors(input.text, roster);
+  if (input.ai) {
+    const knownSeats = new Set(roster.map(row => row.seat));
+    found.seats = [...new Set([...(input.mentions ?? []), ...found.seats])]
+      .filter(seat => knownSeats.has(seat));
+  }
   const anchored = found.seats.length > 0 || found.roles.size > 0;
   const wakes: SpeechWake[] = [];
   const selected = new Set<string>();
@@ -115,7 +117,7 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
 
 /** A bounded per-speaker burst buffer. It never edits the actual chat history. */
 export function createSpeechWakeRouter(options: { now?: () => number; debounceMs?: number; maxTypingDelayMs?: number } = {}) {
-  const { now = Date.now, debounceMs = 1750, maxTypingDelayMs = 4500 } = options;
+  const { now = Date.now, debounceMs = 1200, maxTypingDelayMs = 3000 } = options;
   const pending = new Map<string, SpeechWakeEvent & { observedAt: number; readyAt: number }>();
   const seen = new Set<number>();
   let newestSeq = 0;
@@ -142,10 +144,10 @@ export function createSpeechWakeRouter(options: { now?: () => number; debounceMs
       });
       return true;
     },
-    flush(typing: boolean) {
+    flush(_typing?: boolean) {
       const ready: (SpeechWakeEvent & { observedAt: number })[] = [];
       for (const [id, event] of pending) {
-        if (now() < event.readyAt || (!event.ai && typing && now() < event.observedAt + maxTypingDelayMs)) continue;
+        if (now() < event.readyAt) continue;
         pending.delete(id);
         const { readyAt: _readyAt, ...batch } = event;
         ready.push(batch);

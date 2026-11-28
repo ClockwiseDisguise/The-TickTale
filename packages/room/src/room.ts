@@ -1,6 +1,7 @@
 import type { AccountId, RoleId, RoomId, SetupComposition, SetupIssue } from '@ticktale/core';
 import type { GameTimes } from './timing.js';
 import type { DeliveryDelay } from './delivery-clock.js';
+import { copyAiSpeechConfig, type AiSpeechConfig } from './ai-speech.js';
 
 export type SpectatorVisibility = 'public' | 'storyteller';
 export type RoomState = 'lobby' | 'playing' | 'finished' | 'closed';
@@ -75,6 +76,7 @@ export interface RoomStartReadiness {
 /** 所有成员可见的准备快照：剧本是公开信息，角色预设与待办选择不在其中。 */
 export interface RoomSetupView {
   readonly deliveryDelay: DeliveryDelay;
+  readonly aiSpeech: AiSpeechConfig;
   readonly times: GameTimes;
   readonly script: RoomScript | null;
   readonly seatCount: number;
@@ -121,6 +123,8 @@ export interface RoomMember extends RoomActor {
  */
 export interface Room {
   deliveryDelay: DeliveryDelay;
+  /** 旧房间记录可缺省，公开准备快照回退到均衡预设。 */
+  aiSpeech?: AiSpeechConfig;
   times?: GameTimes;
   readonly id: RoomId;
   readonly title: string;
@@ -184,6 +188,7 @@ export function cloneRoom(room: Room): Room {
     ...(room.seatIds ? { seatIds: [...room.seatIds] } : {}),
     ...(room.times ? { times: { ...room.times } } : {}),
     deliveryDelay: { ...room.deliveryDelay },
+    aiSpeech: copyAiSpeechConfig(room.aiSpeech),
     script: room.script ? { ...room.script, roles: [...room.script.roles] } : null,
     rolePresets: room.rolePresets.map((preset) => ({
       ...preset,

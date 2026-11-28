@@ -82,7 +82,10 @@ export async function describePlayerBundle(root) {
     if (await manifestHash(join(content, 'knowledge', path)) !== expected) throw new Error('Changed rules asset ' + path);
   }
   const timing = JSON.parse(await assetText(root, 'apps/server/src/application/ai-player/config/timing.json'));
-  const timings = Object.entries(timing).sort(compareKeys);
+  // Mirror the effective server input. Parsed delays have a stable trigger order and typingPauseMs is a no-op.
+  const delays = Object.fromEntries(['opening', 'proactive', 'reply', 'prosecute', 'defense']
+    .map(trigger => [trigger, timing.speechDelaysMs[trigger]]));
+  const timings = Object.entries({ ...timing, typingPauseMs: 0, speechDelaysMs: delays }).sort(compareKeys);
   return { playerProtocol: currentProtocol, playerBundleSha256: fingerprint([currentProtocol, promptDigest, contentDigest, rules.sha256, timings]) };
 }
 

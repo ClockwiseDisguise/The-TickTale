@@ -226,10 +226,11 @@ it('rechecks the start owner and locks the game generation through finish and di
   await expect(manager.startGame(id, owner.accountId, configuration).completed).rejects.toMatchObject({ code: 'ai-model-unavailable' });
   expect(started).not.toHaveBeenCalled();
   available = guest.accountId;
+  await manager.setAiSpeech(id, guest.accountId, { preset: 'relaxed' });
   const { gameId } = await manager.startGame(id, owner.accountId, configuration).completed;
   await manager.transferHost(id, guest.accountId, owner.accountId);
   expect(started).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ status: 'playing', hostId: guest.accountId }), gameId, TEST_SCRIPT.roles,
+    expect.objectContaining({ status: 'playing', hostId: guest.accountId }), gameId, TEST_SCRIPT.roles, { preset: 'relaxed' },
   );
   expect(Object.isFrozen(started.mock.calls[0]![2])).toBe(true);
   for (const action of [
@@ -339,7 +340,7 @@ it('disposes a failed start binding before retrying with a new game id and the c
   const current = await manager.startGame(id, owner.accountId, configuration).completed;
   expect(current.gameId).not.toBe(failedGame);
   expect(started).toHaveBeenLastCalledWith(
-    expect.objectContaining({ hostId: guest.accountId }), current.gameId, TEST_SCRIPT.roles,
+    expect.objectContaining({ hostId: guest.accountId }), current.gameId, TEST_SCRIPT.roles, { preset: 'balanced' },
   );
   expect(Object.isFrozen(started.mock.lastCall![2])).toBe(true);
   expect(disposed).toHaveBeenCalledTimes(1);

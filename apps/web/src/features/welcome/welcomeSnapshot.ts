@@ -49,6 +49,7 @@ export function welcomeSnapshot(profile: UserProfile): GameSnapshot {
     viewer: 'player',
     manualProgression: true,
     deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
+    aiSpeech: { preset: 'balanced' },
     phase: 'day', dayStage: 'vote', round: 1,
     scriptId: 'tb',
     script: { id: 'tb', name: '暗流涌动', roles: ROLES.map(role => role.id), minPlayers: 5, maxPlayers: 15 },

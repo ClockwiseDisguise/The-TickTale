@@ -3,10 +3,10 @@ import type { Application } from '@ticktale/communication';
 import type { LlmPlayerOptions, ModelRequestObserver } from '@ticktale/llm';
 import { createInitialPlayerState, type LlmPlayer, type PlayerContent } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
-import type { RoomView } from '@ticktale/room';
+import type { AiSpeechConfig, RoomView } from '@ticktale/room';
 import { createRoomGameUsage, type RoomGameUsage, type RoomGameUsageSummary } from '../../rooms/room-game-usage.js';
 import { playerPublicRoleCards, roomPlayerBundle } from './player-content.js';
-import { parsePlayerTiming, playerTiming, type PlayerTiming } from './player-timing.js';
+import { resolveRoomPlayerTiming, startupPlayerTiming, type PlayerTimingOverrides } from './player-timing.js';
 import { createRoomAiBudget } from './room-ai-budget.js';
 import { createSeatFactsStore } from './room-ai-context.js';
 import { createRoomAiPlayers, type RoomActionSeat } from './room-ai-players.js';
@@ -27,7 +27,6 @@ interface ActiveRoom {
   gameId: string;
   usage: RoomGameUsage;
   player?: ReturnType<typeof createRoomAiPlayers>;
-  typing: Map<string, number>;
   cleanup: (() => void)[];
 }
 export interface RoomAiRuntimeOptions {
@@ -39,7 +38,7 @@ export interface RoomAiRuntimeOptions {
   now: () => number;
   onFailure: (message: string) => void;
   random?: () => number;
-  timing?: Partial<PlayerTiming>;
+  timing?: PlayerTimingOverrides;
 }
 
 /** 入座时已锁定的人设优先；缺省或未知 id 回退到随机一张，保证旧房间也能开局。 */
@@ -56,7 +55,8 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
   const active = new Map<string, ActiveRoom>();
   const draining = new Map<string, { room: ActiveRoom; done: Promise<void> }>();
   const retired = new Set<string>();
-  const timing = parsePlayerTiming({ ...playerTiming, ...options.timing });
+  const overrides = structuredClone(options.timing);
+  const timing = startupPlayerTiming(overrides);
   const bundle = options.content && roomPlayerBundle(options.content, timing);
   let disposed = false;
   function stop(roomId: string, gameId: string, reason: RoomGameUsageSummary['reason']): Promise<void> {
@@ -80,16 +80,17 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
     void done.catch(() => options.onFailure('AI 对局回收失败'));
     return done;
   }
-  function start(view: RoomView, gameId: string, scriptRoles: readonly string[]) {
+  function start(view: RoomView, gameId: string, scriptRoles: readonly string[], aiSpeech?: AiSpeechConfig) {
     if (disposed || retired.has(gameId) || active.get(view.id)?.gameId === gameId) return;
     const previous = active.get(view.id);
     if (previous) void stop(view.id, previous.gameId, 'restart');
     const bots = view.members.filter(member => member.ai && member.seat !== null);
     if (!bots.length && view.storyteller.kind !== 'ai') return;
     const content = options.content;
-    const budget = createRoomAiBudget(timing);
+    const roomTiming = resolveRoomPlayerTiming(timing, aiSpeech, bots.length, overrides);
+    const budget = createRoomAiBudget(roomTiming);
     const usage = createRoomGameUsage(view.id, gameId, options.onUsage, bots.length ? bundle : undefined, bots.length ? budget.statistics : undefined);
-    const room: ActiveRoom = { gameId, usage, typing: new Map(), cleanup: [] };
+    const room: ActiveRoom = { gameId, usage, cleanup: [] };
     active.set(view.id, room);
     if (!bots.length) return;
     try {
@@ -134,7 +135,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
           diedToday: facts.diedToday, speak: provider.speak, decide: provider.decide });
       }
       room.player = createRoomAiPlayers({ roomId: view.id, gameId, application: options.application, seats,
-        budget, now: options.now, random: options.random, timing, onSchedule: usage.onSchedule, onComplete: usage.onComplete,
+        budget, now: options.now, random: options.random, timing: roomTiming, onSchedule: usage.onSchedule, onComplete: usage.onComplete,
         onFailure: options.onFailure });
     } catch (error) { void stop(view.id, gameId, 'shutdown'); throw error; }
   }
@@ -148,15 +149,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const room = active.get(roomId);
       return room?.gameId === gameId ? room.usage : undefined;
     },
-    noteTyping(roomId: string, memberId: string, peer?: string) {
-      const room = active.get(roomId);
-      if (!room?.player) return;
-      const now = options.now();
-      const channel = JSON.stringify([memberId, peer]);
-      if (now - (room.typing.get(channel) ?? -Infinity) < 2000) return;
-      room.typing.set(channel, now);
-      room.player.noteHumanTyping(memberId, peer);
-    },
+    noteTyping(_roomId: string, _memberId: string, _peer?: string) { /* Typing notifications are advisory. */ },
     async tick() {
       await Promise.all([...active.values()].map(async room => {
         try { await room.player?.tick(); } catch { if (!disposed) options.onFailure('AI 玩家将在下次时钟重试'); }

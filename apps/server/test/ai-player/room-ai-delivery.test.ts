@@ -4,7 +4,8 @@ import { requestChatCompletion, type ChatFetch } from '@ticktale/llm';
 import { createInitialPlayerState, type LlmPlayer, type PlayerSelf } from '@ticktale/llm/player';
 import { RoomError } from '@ticktale/room';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
-import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { fixtureTiming } from './scheduling-test-timing.js';
+import { playerTiming as baseTiming, resolveRoomPlayerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
 import { createRoomAiDelivery, type RoomSpeechSeat } from '../../src/application/ai-player/runtime/room-ai-delivery.js';
 import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai-turns.js';
@@ -14,8 +15,8 @@ const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
 const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
 type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'journalHead'>>;
-function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 0 }), members = defaultMembers,
-  { random = () => 0, timing = playerTiming }: { random?: () => number; timing?: typeof playerTiming } = {}) {
+function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
+  { random = () => 0, timing = fixtureTiming }: { random?: () => number; timing?: typeof fixtureTiming } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
   let windowFlags: WindowFlags = {}, appendFlags: Partial<GameDto> = {};
@@ -25,6 +26,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
   const sends: { body: string; receipt: SeatChatReceipt }[] = [];
   const scheduled: SpeechScheduled[] = [];
   const completed: SpeechCompletion[] = [];
+  const onFailure = vi.fn();
   const spoke = vi.fn<LlmPlayer['speak']>(async (_, __, call) => ({ ...call, answer: { say: ['我退水，还是刚才那句话。'] }, update: { strategy: { note: '更新' } } }));
   let emit: (row: ChatEvent) => void = () => {};
   const seats = new Map<string, RoomSpeechSeat>();
@@ -71,9 +73,9 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
         now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
   const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget,
-    now: () => clock, random, timing, onSchedule: item => scheduled.push(item), onComplete: item => completed.push(item) });
+    now: () => clock, random, timing, onFailure, onSchedule: item => scheduled.push(item), onComplete: item => completed.push(item) });
   const at = async (time: number) => { clock = time; delivery.tick(); await flush(); };
-  return { delivery, emit: (row: ChatEvent) => { seq = Math.max(seq, row.entry.seq + 1); emit(row); }, event, at, sends, scheduled, completed, spoke, seats,
+  return { delivery, onFailure, emit: (row: ChatEvent) => { seq = Math.max(seq, row.entry.seq + 1); emit(row); }, event, at, sends, scheduled, completed, spoke, seats,
     leave: (id: string) => { roster = roster.filter(row => row.accountId !== id); },
     setStage: (value: string) => { stage = value; },
     closeRoom: () => { closed = true; },
@@ -84,6 +86,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...playerTiming, 
     setBeforeAppend: (hook: typeof beforeAppend) => { beforeAppend = hook; },
     setAfterAppend: (hook: typeof afterAppend) => { afterAppend = hook; },
     disableLookup: () => { lookupAvailable = false; },
+    enableLookup: () => { lookupAvailable = true; },
     failGuard: () => { guardError = true; },
     nextDay: () => { day++; },
   };
@@ -117,14 +120,16 @@ describe('elastic opening round', () => {
     await f.at(8400);
     expect(f.sends.map(row => row.receipt.playerId)).toEqual(['c', 'd', 'a', 'b']);
     expect(f.scheduled.map(row => row.task.trigger)).toEqual(Array(4).fill('opening'));
-    await f.at(8401);
+    await f.at(10899);
+    expect(f.scheduled).toHaveLength(4);
+    await f.at(10900);
     expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'c', task: { trigger: 'proactive' } });
     await f.delivery.dispose();
   });
 
   it.each([['a', 2, false], ['b', 3, false], ['c', 5, false], ['b', 3, true]] as const)(
     'gives a human question to %s (seat %i) priority and resumes remaining seats even on silence=%s', async (id, seat, silent) => {
-      const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+      const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
       f.spoke.mockImplementation(async (_, task, call) => ({
         ...call, answer: task.trigger === 'proactive' && silent ? { silent: true } : { say: [task.trigger] }, update: {},
       }));
@@ -139,7 +144,7 @@ describe('elastic opening round', () => {
     });
 
   it('keeps an unknown opening write until its pushed receipt commits exactly once while a human response waits', async () => {
-    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
     let published!: ChatEvent;
     f.disableLookup();
     f.setAfterAppend(async event => { published = event; throw Error('lost acknowledgement'); });
@@ -160,7 +165,7 @@ describe('elastic opening round', () => {
   });
 
   it('restores an unsent seat when the human response is already silent at the suspended append guard', async () => {
-    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
     f.spoke.mockImplementation(async (_, task, call) => ({
       ...call, answer: task.trigger === 'proactive' ? { silent: true } : { say: ['破冰'] }, update: {},
     }));
@@ -178,7 +183,7 @@ describe('elastic opening round', () => {
   });
 
   it.each([27000, 90000])('publishes a prepared follower once after the late head is acknowledged at %i and its reading gap ends', async acknowledgedAt => {
-    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000, receiptUnknownTimeoutMs: 120000 } });
     let finishHead!: () => void, headReceipt!: ChatEvent;
     f.spoke.mockImplementation(async (_, __, call) => {
       if (call.playerId === 'a') await new Promise<void>(resolve => { finishHead = resolve; });
@@ -210,7 +215,7 @@ describe('elastic opening round', () => {
   });
 
   it('advances past a head whose own model times out while the follower waits', async () => {
-    const f = fixture('chat', undefined, defaultMembers, { timing: { ...playerTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
+    const f = fixture('chat', undefined, defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
     let finishHead!: () => void;
     f.spoke.mockImplementation(async (_, __, call) => {
       if (call.playerId === 'a') await new Promise<void>(resolve => { finishHead = resolve; });
@@ -226,7 +231,7 @@ describe('elastic opening round', () => {
   });
 
   it.each([26100, 28001])('restores prepared seats when a human reply at %i or its reading gap crosses their deadline', async replyAt => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
     let finishReply!: () => void;
     f.spoke.mockImplementation(async (_, task, call) => {
       if (task.trigger === 'proactive') await new Promise<void>(resolve => { finishReply = resolve; });
@@ -247,7 +252,7 @@ describe('elastic opening round', () => {
   });
 
   it.each(['recovers', 'leaves', 'times out'] as const)('preserves the clockwise place of an unreadable first seat until it %s', async outcome => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
     const missing = vi.spyOn(f.seats.get('a')!, 'snapshot').mockReturnValue(undefined);
     await f.at(0);
     if (outcome === 'recovers') missing.mockRestore();
@@ -263,7 +268,7 @@ describe('elastic opening round', () => {
   });
 
   it.each(['recovers', 'times out'] as const)('retains the next draft when the prepared head loses its snapshot and %s', async outcome => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0, optionalTurnDeadlineMs: 28000 } });
     await f.at(0);
     const missing = vi.spyOn(f.seats.get('a')!, 'snapshot').mockReturnValue(undefined);
     await f.at(100); await f.at(200);
@@ -275,7 +280,7 @@ describe('elastic opening round', () => {
   });
 
   it('advances past silence and failure without delaying the next opening seat', async () => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
     f.spoke.mockImplementation(async (_, __, call) => {
       if (call.playerId === 'b') throw Error('unavailable');
       return { ...call, answer: call.playerId === 'a' ? { silent: true } : { say: ['继续'] }, update: {} };
@@ -311,14 +316,14 @@ describe('elastic opening round', () => {
     f.spoke.mockImplementation(async (_, task, call) => ({
       ...call, update: {}, answer: task.trigger === 'opening' && call.playerId === 'b' ? { silent: true } : { say: ['报到'] },
     }));
-    await clockThrough(f, 0, 10000);
+    await clockThrough(f, 0, 12000);
     expect(f.sends.slice(0, 5).map(row => row.receipt.playerId)).toEqual(['a', 'c', 'd', 'e', 'f']);
     expect(f.scheduled.find(row => row.task.trigger === 'proactive')).toMatchObject({ playerId: 'b' });
     await f.delivery.dispose();
   });
 
   it('cancels unpublished drafts on leaving chat, serves court and never restarts the same round', async () => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 0 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
     await f.at(0); await f.at(1);
     f.setStage('debate'); f.setNomination(3, 2);
     await clockThrough(f, 100, 8000);
@@ -331,7 +336,7 @@ describe('elastic opening round', () => {
   });
 
   it('gives both newly dead seats their own counted opener on day two', async () => {
-    const f = fixture('chat', undefined, members, { timing: { ...playerTiming, ambientTurnsPerDay: 2 } });
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 2 } });
     f.nextDay();
     Object.assign(f.seats.get('c')!, { diedToday: () => true });
     Object.assign(f.seats.get('d')!, { diedToday: () => true });
@@ -341,8 +346,8 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('counts the day-two deceased opener as the first group of the four-turn relay', async () => {
-    const f = fixture('chat', undefined, members);
+  it('counts the day-two deceased opener in the four-turn relay and applies the independent breath gap', async () => {
+    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, breatheGapMs: [4000, 4000] } });
     f.nextDay();
     Object.assign(f.seats.get('d')!, { diedToday: () => true });
     const mentions = { d: 2, a: 3, b: 5, c: 6 };
@@ -355,9 +360,9 @@ describe('elastic opening round', () => {
       if (f.sends.length === 4) break;
     }
     expect(f.sends.map(row => row.receipt.playerId)).toEqual(['d', 'a', 'b', 'c']);
-    await f.at(fourthAt + playerTiming.ambientGapMs[0] - 1);
+    await f.at(fourthAt + 3999);
     expect(f.scheduled).toHaveLength(4);
-    await f.at(fourthAt + playerTiming.ambientGapMs[0]);
+    await f.at(fourthAt + 4000);
     expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'd', opportunityId: JSON.stringify(['public', 4]) });
     await f.delivery.dispose();
   });
@@ -381,9 +386,9 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
   f.emit(f.event('3号，', 'human', undefined, 1));
   await f.at(1000);
   f.emit(f.event('还有2号', 'human', undefined, 2));
-  await f.at(2749);
+  await f.at(2199);
   expect(f.scheduled).toEqual([]);
-  await f.at(2750);
+  await f.at(2200);
   expect(f.scheduled.map(row => row.seat)).toEqual([3]);
   await f.at(4550); await f.at(4551); await f.at(7750);
   expect(f.scheduled.map(row => row.seat)).toEqual([3, 2]);
@@ -394,18 +399,17 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
   await f.delivery.dispose();
 });
 
-it('honors the audience and releases a named seat during continuous typing at the burst cap', async () => {
+it('honors the audience and releases a named seat during continuous typing after the ordinary debounce', async () => {
   const f = fixture('nominations');
   f.emit(f.event('3号', 'human', undefined, 20));
   await f.at(2000); await f.at(3800);
   expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
   f.emit({ ...f.event('2、3号', 'human', undefined, 22), recipients: ['b'] });
   f.delivery.noteHumanTyping('human');
-  await f.at(7300);
+  await f.at(4999);
   f.delivery.noteHumanTyping('human');
-  await f.at(8299);
   expect(f.spoke).toHaveBeenCalledTimes(1);
-  await f.at(8300); await f.at(10100);
+  await f.at(5000); await f.at(7600);
   expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b', 'b']);
   await f.delivery.dispose();
 });
@@ -446,8 +450,8 @@ it.each(['speech', 'silent', 'failure'])('schedules prosecution then defense onc
   await f.delivery.dispose();
 });
 
-it('counts a two-bubble group once and rests only after four public turns', async () => {
-  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)]);
+it('counts a two-bubble group once and excludes the initial human wake from breathing', async () => {
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)], { timing: { ...fixtureTiming, breatheChainLimit: 3 } });
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
     answer: { say: ['原话一', '原话二'], mentions: call.playerId === 'a' ? [3] : [2, 4] } }));
   f.emit(f.event('2号', 'human', undefined, 20));
@@ -462,7 +466,7 @@ it('counts a two-bubble group once and rests only after four public turns', asyn
 });
 
 it.each(['fresh', 'late'] as const)('handles a %s human question during the four-group breathing window', async order => {
-  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true), member('d', 5, true)]);
+  const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true), member('d', 5, true)], { timing: { ...fixtureTiming, breatheChainLimit: 3 } });
   const next = { a: 3, b: 4, c: 5, d: 2 };
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
     answer: { say: ['请继续'], mentions: [next[call.playerId as keyof typeof next]] } }));
@@ -481,9 +485,9 @@ it.each(['fresh', 'late'] as const)('handles a %s human question during the four
   if (order === 'late') f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } }));
   const questionSeq = order === 'fresh' ? 102 : 99;
   f.emit(f.event('3号请解释', 'human', undefined, questionSeq));
-  await f.at(endedAt + 1749);
+  await f.at(endedAt + 1199);
   expect(f.scheduled).toHaveLength(4);
-  await f.at(endedAt + 1750);
+  await f.at(endedAt + 1200);
   expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'b', opportunityId: JSON.stringify(['public', questionSeq]) });
   if (order === 'fresh') {
     await f.at(endedAt + 3550); await f.at(endedAt + 3551);
@@ -529,7 +533,7 @@ it.each(['immediate', 'late', 'late after phase change'] as const)('routes one w
   expect(f.scheduled).toHaveLength(2);
   expect(f.scheduled[1]).toMatchObject({
     opportunityId: JSON.stringify(['public', 22]), playerId: 'b',
-    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + playerTiming.optionalTurnDeadlineMs,
+    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + fixtureTiming.optionalTurnDeadlineMs,
   });
   await f.delivery.dispose();
 });
@@ -552,7 +556,7 @@ it('routes a delayed tail on recovery when only the sender snapshot was missing 
   missing.mockRestore();
   await f.at(5192);
   expect(f.scheduled).toHaveLength(2);
-  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 5190 + playerTiming.optionalTurnDeadlineMs, playerId: 'b' });
+  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 5190 + fixtureTiming.optionalTurnDeadlineMs, playerId: 'b' });
   await f.delivery.dispose();
 });
 
@@ -578,15 +582,15 @@ it.each(['same phase', 'different phase', 'just before expiry', 'expired', 'no a
     expect(f.scheduled).toHaveLength(1);
     missing[1]!.mockRestore();
     if (recovery === 'different phase') f.setStage('accepting');
-    const deadline = 5200 + playerTiming.optionalTurnDeadlineMs;
+    const deadline = 5200 + fixtureTiming.optionalTurnDeadlineMs;
     const restoredAt = recovery === 'expired' ? deadline : recovery === 'just before expiry' ? deadline - 1 : 5300;
     await f.at(restoredAt);
     f.setStage('nominations');
     await f.at(restoredAt + 1);
 
     if (recovery === 'same phase' || recovery === 'just before expiry') {
-      expect(f.scheduled.slice(1)).toMatchObject([{
-        opportunityId: JSON.stringify(['public', 22]), deadlineAt: deadline, playerId: 'b',
+      expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 22]))).toMatchObject([{
+        deadlineAt: deadline, playerId: 'b',
       }]);
     } else expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 22]))).toEqual([]);
     await f.delivery.dispose();
@@ -690,11 +694,13 @@ it('rotates ambient speech to a seat outside the recent window before applying i
 it('starts a debounced wake at the cap even when the human just added another short line', async () => {
   const f = fixture('nominations');
   f.emit(f.event('2号', 'human', undefined, 1));
-  for (const [index, t] of [1500, 3000, 4400].entries()) {
+  for (const [index, t] of [1000, 2000, 2900].entries()) {
     await f.at(t);
     f.emit(f.event('继续', 'human', undefined, index + 2));
   }
-  await f.at(4500);
+  await f.at(2999);
+  expect(f.spoke).not.toHaveBeenCalled();
+  await f.at(3000);
   expect(f.spoke.mock.calls.map(call => call[2].playerId)).toEqual(['a']);
   await f.delivery.dispose();
 });
@@ -884,15 +890,15 @@ it('opens nominations for public discussion only while awaiting a nomination and
   await f.delivery.dispose();
 });
 
-it('does not spend an ambient opportunity while human public typing remains active', async () => {
+it('continues ambient opportunities during continuous public typing', async () => {
   const f = fixture();
   f.nextDay();
   f.delivery.noteHumanTyping('human');
   await f.at(0);
-  await f.at(4999);
-  expect(f.scheduled).toEqual([]);
-  await f.at(5000);
-  expect(f.scheduled).toMatchObject([{ seat: 2, task: { trigger: 'opening' }, deadlineAt: 5000 + playerTiming.optionalTurnDeadlineMs }]);
+  f.delivery.noteHumanTyping('human');
+  await f.at(1500);
+  expect(f.scheduled).toMatchObject([{ seat: 2, task: { trigger: 'opening' }, deadlineAt: fixtureTiming.optionalTurnDeadlineMs }]);
+  expect(f.sends).toHaveLength(1);
   f.delivery.dispose();
 });
 
@@ -900,7 +906,10 @@ it('keeps rotating ambient opportunities when every candidate stays silent', asy
   const f = fixture();
   f.nextDay();
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
-  for (let t = 0; t < 18; t++) await f.at(t);
+  for (let t = 0; t < 18; t++) {
+    await f.at(t * 2000);
+    await f.at(t * 2000 + 1999);
+  }
   expect(f.scheduled.map(row => row.seat)).toEqual(Array.from({ length: 18 }, (_, i) => i % 2 ? 3 : 2));
   expect(new Set(f.scheduled.map(row => row.requestId)).size).toBe(18);
   expect(f.completed.every(row => row.kind === 'silent')).toBe(true);
@@ -916,9 +925,10 @@ it.each(['silent', 'failed'] as const)('rotates seats still waiting to speak whe
     if (call.playerId === 'a' && outcome === 'failed') throw Error('offline');
     return { ...call, answer: call.playerId === 'b' ? { say: ['公开结论。'] } : { silent: true }, update: {} };
   });
-  const [gap] = playerTiming.ambientGapMs;
-  const returnAt = 2 * gap + 1801;
-  for (const t of [0, gap, gap + 1800, returnAt - 1, returnAt, returnAt + (outcome === 'failed' ? gap : 1)]) await f.at(t);
+  const [gap] = fixtureTiming.ambientGapMs;
+  const retry = fixtureTiming.retryAmbientGapMs[0];
+  const returnAt = retry + 1800 + gap;
+  for (const t of [0, retry - 1, retry, retry + 1800, returnAt, returnAt + retry, returnAt + 2 * retry]) await f.at(t);
   expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c', 'a', 'c']);
   expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([
     ['a', outcome], ['b', 'speech-ready'], ['c', 'silent'], ['a', outcome], ['c', 'silent'],
@@ -933,13 +943,13 @@ it('clears the spoken seats on the next day while keeping the public attempt ord
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['公开结论。'] }, update: {} }));
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
-  const [gap] = playerTiming.ambientGapMs;
-  for (const t of [0, 1, 1801, 1801 + gap]) await f.at(t);
+  const [gap] = fixtureTiming.ambientGapMs;
+  for (const t of [0, 2000, 3800, 3800 + gap]) await f.at(t);
   expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([
     ['a', 'silent'], ['b', 'speech-ready'], ['a', 'silent'],
   ]);
   f.nextDay();
-  await f.at(1802 + gap);
+  await f.at(3801 + gap);
   expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a', 'b']);
   await f.delivery.dispose();
 });
@@ -966,7 +976,7 @@ it('keeps a seat eligible on the next day after its old public write completes l
   expect(f.completed.at(-1)).toMatchObject({ playerId: 'b', kind: 'silent' });
 
   f.setStage('chat');
-  await f.at(1501 + playerTiming.ambientGapMs[0]);
+  await f.at(1501 + fixtureTiming.ambientGapMs[0]);
   expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'a']);
   await f.delivery.dispose();
 });
@@ -996,9 +1006,8 @@ it.each([
   { channel: 'direct', source: 'refreshed snapshot', flags: { pendingDeclarationReview: { id: 'review', actor: 1, day: 1, claim: { type: 'slayer', target: 2, intentId: 'intent' } } } },
   { channel: 'direct', source: 'append snapshot', flags: { busy: true } },
 ] as const)('does not append a prepared optional $channel turn when its $source closes the window', async ({ channel, source, flags }) => {
-  const f = channel === 'direct' ? fixture('chat', createRoomAiBudget()) : fixture();
+  const f = channel === 'direct' ? fixture('chat', createRoomAiBudget(), defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } }) : fixture();
   f.nextDay();
-  if (channel === 'direct') f.delivery.noteHumanTyping('human');
   await f.at(0);
   expect(f.spoke.mock.calls.map(([, task]) => task.channel)).toEqual([channel]);
   expect(f.sends).toEqual([]);
@@ -1098,7 +1107,7 @@ it('replaces an unsent reply to the same private conversation when a newer messa
 });
 
 it('rotates legal AI initiation pairs after the day-one opening round and classifies the reply by actual participants', async () => {
-  const budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 1 });
+  const budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 1 });
   const f = fixture('chat', budget);
   const direct = () => f.scheduled.filter(row => row.task.channel === 'direct');
   await f.at(0);
@@ -1120,8 +1129,8 @@ it('rotates legal AI initiation pairs after the day-one opening round and classi
 
 it('completes all five day-one opening seats under real optional concurrency budget without whisper starvation', async () => {
   const fiveAi = [...defaultMembers, member('c', 4, true), member('d', 5, true), member('e', 6, true)];
-  const budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 3, optionalConcurrentRequests: 2 });
-  const f = fixture('chat', budget, fiveAi, { timing: { ...playerTiming, directConversationsPerDay: 3, optionalConcurrentRequests: 2, ambientTurnsPerDay: 0 } });
+  const budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 3, optionalConcurrentRequests: 2 });
+  const f = fixture('chat', budget, fiveAi, { timing: { ...fixtureTiming, directConversationsPerDay: 3, optionalConcurrentRequests: 2, ambientTurnsPerDay: 0 } });
   const pending = new Map<string, () => void>();
   f.spoke.mockImplementation(async (_, task, call) => {
     const release = await budget.admit(call.playerId, 1, call.requestTask, call.requestId,
@@ -1150,7 +1159,7 @@ it('completes all five day-one opening seats under real optional concurrency bud
 });
 
 it('reserves three AI private conversations and two physical attempts per conversation', async () => {
-  const budget = createRoomAiBudget();
+  const budget = createRoomAiBudget(fixtureTiming);
   expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
   expect(budget.openWhisper(1, 'b', 'c', 'other')).toBe(true);
   expect(budget.openWhisper(1, 'c', 'a', 'third')).toBe(true);
@@ -1171,7 +1180,7 @@ it('reserves three AI private conversations and two physical attempts per conver
 
 it('enforces optional concurrency, daily request count and token cap while reserving mandatory slots', () => {
   const weight = { estimatedInputTokens: 100, maxOutputTokens: 100 };
-  const budget = createRoomAiBudget();
+  const budget = createRoomAiBudget(fixtureTiming);
   const first = budget.reserve('a', 1, 'public-chat', 'first', weight);
   const second = budget.reserve('b', 1, 'public-chat', 'second', weight);
   expect(typeof first).toBe('function'); expect(typeof second).toBe('function');
@@ -1187,7 +1196,7 @@ it('enforces optional concurrency, daily request count and token cap while reser
   expect(budget.reserve('a', 1, 'public-chat', '51', weight)).toBe(false);
   budget.registerRequiredPublic('a', 1, 'defense');
   expect(typeof budget.reserve('a', 1, 'public-chat', 'defense', weight)).toBe('function');
-  expect(budget.reserve('a', 2, 'public-chat', 'heavy', { ...weight, estimatedInputTokens: playerTiming.optionalTokensPerDay })).toBe(false);
+  expect(budget.reserve('a', 2, 'public-chat', 'heavy', { ...weight, estimatedInputTokens: fixtureTiming.optionalTokensPerDay })).toBe(false);
   expect(typeof budget.reserve('a', 2, 'public-chat', 'normal', weight)).toBe('function');
 });
 
@@ -1208,4 +1217,146 @@ it('queues mandatory attempts FIFO and removes an aborted waiter', async () => {
   if (res) res();
   const next = await third;
   expect(typeof next).toBe('function');
+});
+
+it.each(['first', 'tail'] as const)('releases a stuck opening %s write and reconciles exactly once across a newer channel owner', async stuck => {
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], {
+    timing: { ...fixtureTiming, receiptUnknownTimeoutMs: 4000, ambientTurnsPerDay: 0 },
+  });
+  f.disableLookup();
+  const pending: ChatEvent[] = [];
+  f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: { strategy: { note: call.playerId } },
+    answer: { say: call.playerId === 'a' ? ['一', '二'] : ['继续'] } }));
+  f.setAfterAppend(async event => {
+    if (event.receipt!.playerId === 'c' || (stuck === 'tail' && event.entry.body === '一')) return f.emit(event);
+    pending.push(event);
+    await new Promise<void>(() => {});
+  });
+  await f.at(0); await f.at(1500);
+  if (stuck === 'tail') await f.at(2845);
+  const started = stuck === 'tail' ? 2845 : 1500;
+  const original = pending[0]!;
+  const id = original.receipt!.operationId;
+  for (const offset of [1, 2000, 3999]) {
+    await f.at(started + offset);
+    expect(await f.delivery.reconcile(id)).toBe('unknown');
+  }
+  expect(pending).toHaveLength(1);
+  expect(f.onFailure).not.toHaveBeenCalled();
+  await f.at(started + 4000); await f.at(started + 4001);
+  expect(f.onFailure).toHaveBeenCalledTimes(1);
+  expect(pending.map(row => row.receipt!.playerId)).toEqual(['a', 'b']);
+  expect(f.seats.get('a')!.turns.read().revision).toBe(0);
+  expect(f.completed).toEqual([]);
+  if (stuck === 'tail') {
+    f.enableLookup();
+    expect(await f.delivery.reconcile(id)).toBe('accepted');
+  } else {
+    f.emit(original);
+  }
+  f.emit(original);
+  await f.at(started + 7000);
+  expect(f.sends.map(row => row.body)).toEqual(stuck === 'tail' ? ['一', '二', '继续'] : ['一', '继续']);
+  expect(f.delivery.pendingReceipts()).toEqual([pending[1]!.receipt!.operationId]);
+  expect(f.seats.get('a')!.turns.read().revision).toBe(1);
+  const drain = f.delivery.dispose();
+  f.emit(pending[1]!);
+  await drain;
+  expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([['a', 'speech-ready'], ['b', 'speech-ready'], ['c', 'cancelled']]);
+  expect(f.onFailure).toHaveBeenCalledTimes(1);
+});
+
+it.each([['brisk', 1000], ['balanced', 1400], ['relaxed', 1800]] as const)(
+  'uses the %s first bubble delay and a custom ambient interval for a lone AI under continuous typing', async (preset, first) => {
+    const timing = resolveRoomPlayerTiming(baseTiming, { preset, ambientGap: { minSeconds: 9, maxSeconds: 9 } }, 1);
+    const f = fixture('nominations', undefined, [member('human', 1), member('a', 2, true)], { timing });
+    f.setAfterAppend(async () => {});
+    for (const t of [0, first - 1]) { f.delivery.noteHumanTyping('human'); await f.at(t); }
+    expect(f.sends).toEqual([]);
+    await f.at(first);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+    await f.at(first + 8999);
+    expect(f.scheduled).toHaveLength(1);
+    await f.at(first + 9000);
+    expect(f.scheduled.map(row => row.task.trigger)).toEqual(['opening', 'proactive']);
+    await f.delivery.dispose();
+  });
+
+it.each([6, 10])('sustains a long discussion with %i AI seats inside the per-game physical and speech budgets', async count => {
+  const timing = resolveRoomPlayerTiming(baseTiming, { preset: 'balanced' }, count);
+  const budget = createRoomAiBudget(timing);
+  const roster = [member('human', 1), ...Array.from({ length: count }, (_, i) => member('bot' + i, i + 2, true))];
+  const f = fixture('nominations', budget, roster, { timing });
+  let groups = 0;
+  f.spoke.mockImplementation(async (_, __, call) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const release = await budget.admit(call.playerId, 1, call.requestTask, call.requestId,
+        { estimatedInputTokens: 1000, maxOutputTokens: 500 }, call.signal ?? new AbortController().signal);
+      if (!release) throw Error('budget denied');
+      release();
+    }
+    groups++;
+    return { ...call, update: {}, answer: groups % 5 === 0 ? { silent: true } : { say: ['继续讨论'] } };
+  });
+  for (let time = 0; time <= 400000; time += 500) {
+    f.delivery.noteHumanTyping('human'); await f.at(time);
+  }
+  expect(f.sends).toHaveLength(timing.ambientTurnsPerDay);
+  expect(f.sends.length).toBeGreaterThan(18);
+  expect(new Set(f.sends.map(row => row.receipt.playerId)).size).toBe(count);
+  const stats = budget.statistics();
+  expect(stats.admitted).toBe(count === 6 ? 74 : 124);
+  expect(stats.admitted).toBeGreaterThan(50);
+  expect(stats.admitted).toBeLessThan(timing.optionalRequestsPerDay);
+  expect(stats.denied).toBe(0);
+  expect(stats.estimatedInputTokens + stats.maxOutputTokens).toBeLessThan(timing.optionalTokensPerDay);
+  await f.delivery.dispose();
+});
+
+it('uses the opening transition gap when a human-woken group finishes the last opening seat', async () => {
+  const f = fixture('chat', undefined, [member('human', 1), member('a', 2, true)]);
+  await f.at(0);
+  f.emit(f.event('2号先说'));
+  await f.at(1200);
+  await f.at(3000);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+  expect(f.completed.filter(row => row.kind === 'speech-ready').map(row => row.task.trigger)).toEqual(['proactive']);
+  await f.at(5499);
+  expect(f.scheduled.filter(row => row.opportunityId.startsWith('["ambient"'))).toHaveLength(0);
+  await f.at(5500);
+  expect(f.scheduled.at(-1)?.opportunityId).toBe(JSON.stringify(['ambient', 1, 0]));
+  await f.delivery.dispose();
+});
+
+it('reserves the last possible accepted group while a released autonomous write is still unknown', async () => {
+  const f = fixture('nominations', undefined, defaultMembers, { timing: {
+    ...fixtureTiming, ambientTurnsPerDay: 2, receiptUnknownTimeoutMs: 1000,
+  } });
+  f.disableLookup();
+  let first!: ChatEvent;
+  f.setAfterAppend(async event => {
+    if (event.receipt!.playerId === 'a') { first = event; throw Error('lost acknowledgement'); }
+  });
+  await f.at(0); await f.at(1500); await f.at(2500); await f.at(2501); await f.at(4301);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+  await f.at(13000);
+  expect(f.scheduled).toHaveLength(2);
+  f.emit(first);
+  await f.at(20000);
+  expect(f.completed.map(row => row.playerId)).toEqual(['b', 'a']);
+  expect(f.scheduled).toHaveLength(2);
+  await f.delivery.dispose();
+});
+
+it('samples the room custom public gap between two human-woken groups', async () => {
+  const timing = resolveRoomPlayerTiming(baseTiming, { preset: 'balanced', publicGap: { minSeconds: 7, maxSeconds: 9 } }, 2);
+  const f = fixture('nominations', undefined, defaultMembers, { timing, random: () => 0.5 });
+  f.emit(f.event('2号、3号，请依次说。'));
+  await f.at(1200); await f.at(3450); await f.at(3451);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+  await f.at(11449);
+  expect(f.sends).toHaveLength(1);
+  await f.at(11450);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+  await f.delivery.dispose();
 });

@@ -27,7 +27,7 @@ type ActiveSeat = { seat: RoomSpeechSeat; snapshot: SnapshotDto & { game: Active
 type WakeBatch = { event: SpeechWakeEvent; plan?: { wakes: SpeechWake[]; parallel: boolean } };
 type GroupObservation = Pick<SpeechWakeEvent, 'seq' | 'senderId' | 'text' | 'listeners' | 'at'>;
 type OpeningAttempt = { playerId: string; interrupted?: boolean };
-type PublicGroup = { phase: string; day: number; counted: boolean; trigger: PlayerSpeechTask['trigger'];
+type PublicGroup = { playerId: string; phase: string; day: number; counted: boolean; trigger: PlayerSpeechTask['trigger'];
   opening?: OpeningAttempt;
   observed?: GroupObservation; accepted?: Extract<SpeechCompletion, { kind: 'speech-ready' }> };
 const courtTrigger = (trigger: PlayerSpeechTask['trigger']) => trigger === 'prosecute' || trigger === 'defense';
@@ -56,6 +56,7 @@ export function createRoomAiDelivery(options: {
   now?: () => number;
   random?: () => number;
   timing?: PlayerTiming;
+  onFailure?: (message: string) => void;
   onSchedule?: (event: SpeechScheduled) => void;
   onComplete?: (event: SpeechCompletion) => void;
 }) {
@@ -65,6 +66,7 @@ export function createRoomAiDelivery(options: {
   const router = createSpeechWakeRouter({ now });
   const batches: WakeBatch[] = [];
   const publicTurns = new Map<string, PublicGroup>();
+  const releasedGroups = new Map<string, PublicGroup>();
   const lateGroups = new Map<string, PublicGroup>();
   const directEvents: DirectEvent[] = [];
   let evilEvent: { seq: number; phase: string; at: number; listeners: readonly string[] } | undefined;
@@ -95,14 +97,20 @@ export function createRoomAiDelivery(options: {
   let breatheUntil = 0;
   let courtSequence = 0;
   let court: { key: string; voteId?: string; sequence: number; offered: Set<PlayerSpeechTask['trigger']> } | undefined;
-  const deferAmbient = () => { nextAmbientAt = now() + sampleSpeechTime(timing.ambientGapMs, random); };
+  const deferAmbient = (gap = timing.ambientGapMs) => { nextAmbientAt = now() + sampleSpeechTime(gap, random); };
+  const ambientAtLimit = () => ambientSpoken + [...releasedGroups.values()].filter(group =>
+    group.counted && group.day === ambientDay).length >= timing.ambientTurnsPerDay;
 
   function finishOpeningSeat(playerId: string) {
     missingOpeningDeadlines.delete(playerId);
     retryAtOpeningHead.delete(playerId);
-    if (!openingQueue?.length) return;
+    if (!openingQueue?.length) return false;
     const index = openingQueue.indexOf(playerId);
-    if (index >= 0) openingQueue.splice(index, 1);
+    if (index < 0) return false;
+    openingQueue.splice(index, 1);
+    if (openingQueue.length) return false;
+    deferAmbient(timing.openingTransitionGapMs);
+    return true;
   }
 
   function waitForOpeningSnapshot(playerId: string) {
@@ -158,12 +166,25 @@ export function createRoomAiDelivery(options: {
     lateGroups.delete(accepted.requestId);
   }
 
-  const queue = createRoomSpeechQueue({ now, random, timing, onComplete(event) {
-    const group = publicTurns.get(event.requestId);
+  const queue = createRoomSpeechQueue({ now, random, timing, onReceiptTimeout(requestId, playerId, operationId) {
+    const group = publicTurns.get(requestId);
+    if (group) {
+      publicTurns.delete(requestId);
+      releasedGroups.set(requestId, group);
+    }
+    finishOpeningSeat(playerId);
+    // A human wake can already be queued behind this seat's unresolved write.
+    for (const [id, pending] of publicTurns) if (pending.playerId === playerId) queue.cancel(id);
+    options.onFailure?.('AI 玩家发言回执超时，已释放频道，等待核对操作 ' + operationId);
+  }, onComplete(event) {
+    const released = releasedGroups.get(event.requestId);
+    const group = released ?? publicTurns.get(event.requestId);
+    releasedGroups.delete(event.requestId);
     publicTurns.delete(event.requestId);
-    if (group && group.day === ambientDay) {
+    let finishedOpeningRound = false;
+    if (group && !released && group.day === ambientDay) {
       const opener = group.opening;
-      if (event.kind === 'speech-ready') finishOpeningSeat(event.playerId);
+      if (event.kind === 'speech-ready') finishedOpeningRound = finishOpeningSeat(event.playerId);
       else if (opener) {
         const lostSnapshot = (event.kind === 'cancelled' || event.kind === 'failed') && !seats.get(event.playerId)?.snapshot();
         if (event.kind === 'expired' && event.waitingForChannel && openingQueue?.includes(event.playerId)) {
@@ -181,17 +202,19 @@ export function createRoomAiDelivery(options: {
         spokenToday.add(event.playerId);
         if (group.counted) ambientSpoken++;
       }
-      if (!group.opening) {
-        deferAmbient();
-        if (event.lastSeq > newestHumanSeq && ++chainDepth >= 4) {
-          breatheUntil = nextAmbientAt;
+      if (!group.opening && !released) {
+        if (!finishedOpeningRound) deferAmbient();
+        if (group.counted && group.day === ambientDay && event.lastSeq > newestHumanSeq && ++chainDepth >= timing.breatheChainLimit) {
+          breatheUntil = now() + sampleSpeechTime(timing.breatheGapMs, random);
           chainDepth = 0;
         }
         group.accepted = event;
         lateGroups.set(event.requestId, group);
         routeGroup(group);
       }
-    } else if (group?.counted && event.kind === 'failed') deferAmbient();
+    } else if (!released && group?.counted && group.day === ambientDay && (event.kind === 'failed' || event.kind === 'silent')) {
+      deferAmbient(timing.retryAmbientGapMs);
+    }
     options.onComplete?.(event);
   } });
 
@@ -226,7 +249,7 @@ export function createRoomAiDelivery(options: {
       const current = active(seat)?.snapshot;
       return !!current && eligibleGame(current.game) && routeAvailable(current);
     }
-    if (deadlineAt <= now() || !valid()) return false;
+    if (deadlineAt <= now() || !valid() || queue.waitingForReceipt(playerId)) return false;
     const tailWindow = (current: GameDto | null | undefined) => !!current && current.id === gameId && current.lifecycle === 'running'
       && current.dayNumber === game.dayNumber && current.phase === game.phase && current.self?.seat === seatNumber
       && (route.channel !== 'public' || publicWindow(current)) && (!courtTrigger(task.trigger) || !nominationKey(current) || nominationKey(current) === nominationKey(game));
@@ -282,7 +305,7 @@ export function createRoomAiDelivery(options: {
     if (!scheduled) return false;
     if (requiredPublic) budget.registerRequiredPublic(playerId, game.dayNumber, id);
     if (route.channel === 'public') {
-      publicTurns.set(id, { phase, day: game.dayNumber, counted, trigger: task.trigger, opening });
+      publicTurns.set(id, { playerId, phase, day: game.dayNumber, counted, trigger: task.trigger, opening });
       lastAttempt.set(playerId, ++publicAttempt);
     }
     try { options.onSchedule?.(structuredClone({ requestId: id, playerId, seat: seatNumber, opportunityId, task, requestTask, deadlineAt })); }
@@ -390,6 +413,7 @@ export function createRoomAiDelivery(options: {
   }
 
   function chooseSpeaker(candidates: readonly ActiveSeat[]) {
+    if (candidates.length === 1) return candidates[0];
     const eligible = candidates.filter(entry => entry.seat.actor.id !== recentPublicTurns.at(-1)?.playerId);
     if (!eligible.length) return undefined;
     const fresh = eligible.filter(entry => !recentPublicTurns.some(turn => turn.playerId === entry.seat.actor.id));
@@ -466,7 +490,7 @@ export function createRoomAiDelivery(options: {
   }
 
   function collectWakes() {
-    for (const event of router.flush(queue.publicTyping())) {
+    for (const event of router.flush()) {
       const later = batches.findIndex(other => other.event.seq > event.seq);
       if (later < 0) batches.push({ event });
       else batches.splice(later, 0, { event });
@@ -495,7 +519,7 @@ export function createRoomAiDelivery(options: {
       const batch = batches[index]!;
       const { event } = batch;
       if (now() >= event.at + timing.optionalTurnDeadlineMs || (event.ai &&
-        (event.seq <= newestHumanSeq || ambientSpoken >= timing.ambientTurnsPerDay))) { batches.splice(index, 1); continue; }
+        (event.seq <= newestHumanSeq || ambientAtLimit()))) { batches.splice(index, 1); continue; }
       if (event.ai && now() < breatheUntil) return;
       const plan = batch.plan ??= planWakes(event, entries);
       const wakes = plan.wakes.splice(0, plan.parallel ? plan.wakes.length : 1);
@@ -538,7 +562,7 @@ export function createRoomAiDelivery(options: {
   }
 
   function scheduleOpening(entries: readonly ActiveSeat[]) {
-    if (!entries.length || !openingQueue || openingPaused() || queue.publicTyping()) return;
+    if (!entries.length || !openingQueue || openingPaused()) return;
     let freeSlots = budget.availableOptionalSlots();
     for (const playerId of openingQueue.slice(0, 2)) {
       const pending = [...publicTurns.values()].some(group => group.opening?.playerId === playerId);
@@ -576,7 +600,7 @@ export function createRoomAiDelivery(options: {
     }
     if (scheduleCourt(entries)) return;
     collectWakes();
-    const today = entries.filter(row => optionalPublicWindow(row.snapshot.game) && row.snapshot.game.dayNumber === day);
+    const today = entries.filter(row => !queue.waitingForReceipt(row.seat.actor.id) && optionalPublicWindow(row.snapshot.game) && row.snapshot.game.dayNumber === day);
     if (openingQueue?.length) {
       if (!otherPublicTurnPending()) scheduleWakes(entries, true);
       scheduleOpening(entries);
@@ -585,8 +609,8 @@ export function createRoomAiDelivery(options: {
     if (day !== undefined) scheduleWhisper(today.filter(row => row.snapshot.game.dayStage === 'chat'), day);
     if (publicTurns.size) return;
     scheduleWakes(entries);
-    if (publicTurns.size || batches.length || router.hasPending() || queue.publicTyping() ||
-      now() < Math.max(nextAmbientAt, breatheUntil) || ambientSpoken >= timing.ambientTurnsPerDay ||
+    if (publicTurns.size || batches.length || router.hasPending() ||
+      now() < Math.max(nextAmbientAt, breatheUntil) || ambientAtLimit() ||
       budget.availableOptionalSlots() <= 0) return;
     const entry = chooseSpeaker(today);
     if (!entry) return;
@@ -621,6 +645,7 @@ export function createRoomAiDelivery(options: {
       directTurns.clear();
       publicTurns.clear();
       lateGroups.clear();
+      releasedGroups.clear();
       batches.length = 0;
       router.clear();
       return drained;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { PlayerTiming } from './player-timing.js';
+import { parsePlayerTiming, type PlayerTiming } from './player-timing.js';
 import { characterName } from '@ticktale/characters';
 import { loadPersonas } from '@ticktale/content/personas';
 import { loadRoleStrategies } from '@ticktale/content/role-strategies';
@@ -31,7 +31,7 @@ export function roomPlayerBundle(content: PlayerContent, timing: PlayerTiming) {
   const promptDigest = content.prompts.digest;
   const contentDigest = content.strategies.digest;
   const rulesDigest = content.rulesSource.digest;
-  const timings = Object.entries(timing).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  const timings = Object.entries(parsePlayerTiming(timing)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const playerBundleSha256 = createHash('sha256')
     .update(JSON.stringify([playerProtocol, promptDigest, contentDigest, rulesDigest, timings])).digest('hex');
   return { playerProtocol, promptDigest, contentDigest, rulesDigest, playerBundleSha256 };

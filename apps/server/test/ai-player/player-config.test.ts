@@ -3,37 +3,161 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import timing from '../../src/application/ai-player/config/timing.json' with { type: 'json' };
 import { loadRoomPlayerContent, playerPublicRoleCards, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
-import { parsePlayerTiming, playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
-import { speechDelaysMs } from '../../src/application/ai-player/runtime/speech-timing.js';
+import { parsePlayerTiming, playerTiming, resolveRoomPlayerTiming, startupPlayerTiming, type PlayerTimingOverrides } from '../../src/application/ai-player/runtime/player-timing.js';
 
-it('validates and freezes current numeric time and quota settings', () => {
+const balancedSpeechDelaysMs = {
+  opening: [1400, 2800], proactive: [1500, 3000], reply: [1000, 2000],
+  prosecute: [1000, 2000], defense: [1000, 2000],
+};
+
+it('ships and freezes the balanced timing defaults used in release fingerprints', () => {
   expect(playerTiming).toEqual(timing);
-  expect(playerTiming.publicGapMs).toEqual([2600, 4500]);
-  expect(playerTiming.openingGapMs).toEqual([1800, 3000]);
-  expect(playerTiming.ambientGapMs).toEqual([6500, 11000]);
-  expect(playerTiming.ambientTurnsPerDay).toBe(18);
-  expect(speechDelaysMs).toEqual({
-    opening: [1500, 3200], proactive: [1800, 3800], reply: [900, 2000],
-    prosecute: [1000, 2200], defense: [1000, 2200],
+  expect(playerTiming).toMatchObject({
+    publicGapMs: [2500, 4500], openingGapMs: [1800, 3200], ambientGapMs: [4500, 7500],
+    breatheGapMs: [5500, 8500], breatheChainLimit: 6, retryAmbientGapMs: [2000, 3500],
+    bubbleGapMs: [1200, 2000], bubbleCharMs: 40, bubbleMaxDelayMs: 3800,
+    openingTransitionGapMs: [2500, 4000], receiptUnknownTimeoutMs: 30000,
+    optionalTurnDeadlineMs: 60000, humanPauseMs: 1200,
+    speechDelaysMs: balancedSpeechDelaysMs,
   });
-  expect(playerTiming.bubbleGapMs).toEqual([1300, 2200]);
-  expect(playerTiming.bubbleCharMs).toBe(45);
-  expect(playerTiming.bubbleMaxDelayMs).toBe(4200);
-  expect(playerTiming.optionalTurnDeadlineMs).toBe(60000);
-  expect(playerTiming.optionalRequestsPerDay).toBe(50);
-  expect(playerTiming.optionalTokensPerDay).toBe(1000000);
-  expect(playerTiming.directConversationsPerDay).toBe(3);
-  expect(playerTiming.directRequestsPerConversation).toBe(2);
   expect(Object.isFrozen(playerTiming)).toBe(true);
   expect(Object.isFrozen(playerTiming.publicGapMs)).toBe(true);
+  expect(Object.isFrozen(playerTiming.speechDelaysMs)).toBe(true);
+  expect(Object.values(playerTiming.speechDelaysMs).every(Object.isFrozen)).toBe(true);
 });
 
 it('rejects content, strategy fields and invalid timing or quotas with file-specific errors', () => {
   for (const [field, value] of [
     ['instructions', '发言提示'], ['shareEarly', .5], ['publicGapMs', [10, 1]], ['humanPauseMs', '2000'],
     ['openingGapMs', [3000, 1000]], ['publicCooldownMs', [16000, 26000]], ['bubbleGapMs', [2200, 1300]], ['bubbleCharMs', -1], ['bubbleMaxDelayMs', 1.5],
-    ['optionalRequestsPerDay', 1.5], ['optionalConcurrentRequests', 7],
+    ['optionalRequestsPerDay', 1.5], ['optionalConcurrentRequests', 7], ['breatheGapMs', [-1, 0]],
+    ['breatheChainLimit', 0], ['retryAmbientGapMs', [3500, 2000]],
+    ['openingTransitionGapMs', [2500, Infinity]], ['receiptUnknownTimeoutMs', 0],
   ] as const) expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(new RegExp(`timing\\.json.*${field}`));
+});
+
+it('requires one valid delay for every speech trigger and rejects extra triggers', () => {
+  const { defense: _defense, ...missingDefense } = balancedSpeechDelaysMs;
+  for (const [value, field] of [
+    [missingDefense, 'defense'], [{ ...balancedSpeechDelaysMs, whisper: [0, 0] }, 'whisper'],
+    [{ ...balancedSpeechDelaysMs, opening: [2000, 1000] }, 'opening'],
+    [{ ...balancedSpeechDelaysMs, proactive: [1.5, 2000] }, 'proactive'],
+  ] as const) {
+    expect(() => parsePlayerTiming({ ...timing, speechDelaysMs: value })).toThrow(new RegExp(`timing\\.json.*speechDelaysMs.*${field}`));
+  }
+  expect(() => parsePlayerTiming({ ...timing, speechDelaysMs: [] })).toThrow(/timing\.json.*speechDelaysMs/);
+});
+
+it('ignores a deprecated typing pause even when supplied by the host', () => {
+  const { typingPauseMs: _typingPauseMs, ...withoutTypingPause } = playerTiming;
+  expect(parsePlayerTiming(withoutTypingPause).typingPauseMs).toBe(0);
+  expect(resolveRoomPlayerTiming(playerTiming, { preset: 'balanced' }, 6, { typingPauseMs: 5000 }).typingPauseMs).toBe(0);
+});
+
+it.each([
+  ['brisk', {
+    publicGapMs: [1800, 3200], openingGapMs: [1200, 2200], ambientGapMs: [3000, 5000],
+    breatheGapMs: [4000, 6500], breatheChainLimit: 8, retryAmbientGapMs: [1500, 2500],
+    bubbleGapMs: [900, 1500], bubbleCharMs: 30, bubbleMaxDelayMs: 2800, ambientTurnsPerDay: 36,
+    speechDelaysMs: {
+      opening: [1000, 2000], proactive: [1000, 2200], reply: [700, 1500],
+      prosecute: [700, 1500], defense: [700, 1500],
+    },
+  }],
+  ['relaxed', {
+    publicGapMs: [3500, 6000], openingGapMs: [2500, 4500], ambientGapMs: [6500, 10500],
+    breatheGapMs: [7500, 11500], breatheChainLimit: 5, retryAmbientGapMs: [2500, 4500],
+    bubbleGapMs: [1500, 2500], bubbleCharMs: 45, bubbleMaxDelayMs: 4500, ambientTurnsPerDay: 25,
+    speechDelaysMs: {
+      opening: [1800, 3600], proactive: [2000, 4000], reply: [1300, 2500],
+      prosecute: [1300, 2500], defense: [1300, 2500],
+    },
+  }],
+] as const)('uses the %s preset rhythm and discussion multiplier', (preset, expected) => {
+  expect(resolveRoomPlayerTiming(playerTiming, { preset }, 6)).toMatchObject(expected);
+});
+
+it.each([
+  [1, { ambientTurnsPerDay: 24, optionalRequestsPerDay: 120, optionalTokensPerDay: 3000000,
+    optionalConcurrentRequests: 2, maxConcurrentRequests: 6, directConversationsPerDay: 3 }],
+  [6, { ambientTurnsPerDay: 30, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
+    optionalConcurrentRequests: 2, maxConcurrentRequests: 6, directConversationsPerDay: 3 }],
+  [10, { ambientTurnsPerDay: 50, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
+    optionalConcurrentRequests: 4, maxConcurrentRequests: 10, directConversationsPerDay: 5 }],
+  [20, { ambientTurnsPerDay: 100, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
+    optionalConcurrentRequests: 4, maxConcurrentRequests: 12, directConversationsPerDay: 8 }],
+])('scales balanced quotas for %i seated AI players', (aiCount, expected) => {
+  expect(resolveRoomPlayerTiming(playerTiming, undefined, aiCount)).toMatchObject({
+    publicGapMs: [2500, 4500], directRequestsPerConversation: 3, ...expected,
+  });
+});
+
+it('preserves at least 20 ambient turns for a small relaxed room', () => {
+  expect(resolveRoomPlayerTiming(playerTiming, { preset: 'relaxed' }, 1).ambientTurnsPerDay).toBe(20);
+});
+
+it('converts custom second ranges to integer milliseconds within the room limits', () => {
+  const result = resolveRoomPlayerTiming(playerTiming, {
+    preset: 'brisk', publicGap: { minSeconds: 0.1, maxSeconds: 100 }, ambientGap: { minSeconds: 0.1, maxSeconds: 100 },
+  }, 6);
+  expect(result.publicGapMs).toEqual([500, 30000]);
+  expect(result.ambientGapMs).toEqual([1000, 60000]);
+  expect(resolveRoomPlayerTiming(playerTiming, {
+    preset: 'relaxed', publicGap: { minSeconds: 1.2346, maxSeconds: 4.5674 },
+  }, 6).publicGapMs).toEqual([1235, 4567]);
+});
+
+it('rejects reversed and non-finite custom times before clamping', () => {
+  for (const publicGap of [{ minSeconds: 50, maxSeconds: 40 }, { minSeconds: 1, maxSeconds: Infinity }]) {
+    expect(() => resolveRoomPlayerTiming(playerTiming, { preset: 'balanced', publicGap }, 1)).toThrow(/publicGapMs/);
+  }
+});
+
+it('prioritizes host overrides after presets, dynamic budgets and custom gaps', () => {
+  const base = parsePlayerTiming({ ...playerTiming, humanPauseMs: 3000, publicGapMs: [10, 20], ambientTurnsPerDay: 1 });
+  const result = resolveRoomPlayerTiming(base, {
+    preset: 'brisk', publicGap: { minSeconds: 4, maxSeconds: 7 },
+  }, 10, {
+    publicGapMs: [0, 0], optionalRequestsPerDay: 2, speechDelaysMs: { opening: [0, 0] },
+  });
+  expect(result).toMatchObject({
+    humanPauseMs: 3000, publicGapMs: [0, 0], ambientTurnsPerDay: 60, optionalRequestsPerDay: 2,
+    speechDelaysMs: { opening: [0, 0], proactive: [1000, 2200], reply: [700, 1500] },
+  });
+  const invalid = { maxConcurrentRequests: 2, optionalConcurrentRequests: 3 };
+  expect(() => resolveRoomPlayerTiming(base, { preset: 'brisk' }, 10, invalid)).toThrow(/optionalConcurrentRequests/);
+  expect(() => startupPlayerTiming(invalid)).toThrow(/optionalConcurrentRequests/);
+});
+
+it.each([1, 2])('fits inherited and room-derived optional capacity inside a total-only cap of %i', cap => {
+  const overrides = { maxConcurrentRequests: cap };
+  const base = startupPlayerTiming(overrides);
+  expect(base).toMatchObject({ maxConcurrentRequests: cap, optionalConcurrentRequests: cap });
+  for (const count of [7, 10]) {
+    expect(resolveRoomPlayerTiming(base, undefined, count, overrides)).toMatchObject({
+      maxConcurrentRequests: cap, optionalConcurrentRequests: cap,
+    });
+  }
+});
+
+it('copies and freezes nested room timings without changing other rooms or the base', () => {
+  const publicGapMs: [number, number] = [200, 500];
+  const reply: [number, number] = [40, 80];
+  const overrides = { publicGapMs, speechDelaysMs: { reply } };
+  const first = resolveRoomPlayerTiming(playerTiming, { preset: 'relaxed' }, 6, overrides);
+  const second = resolveRoomPlayerTiming(playerTiming, { preset: 'relaxed' }, 6);
+  publicGapMs[0] = 100;
+  reply[0] = 10;
+  expect(first.publicGapMs).toEqual([200, 500]);
+  expect(first.speechDelaysMs.reply).toEqual([40, 80]);
+  expect(Object.isFrozen(first)).toBe(true);
+  expect(Object.isFrozen(first.breatheGapMs)).toBe(true);
+  expect(Object.isFrozen(first.speechDelaysMs)).toBe(true);
+  expect(Object.isFrozen(first.speechDelaysMs.reply)).toBe(true);
+  expect(second.publicGapMs).toEqual([3500, 6000]);
+  expect(second.speechDelaysMs.reply).toEqual([1300, 2500]);
+  expect(playerTiming.publicGapMs).toEqual([2500, 4500]);
+  expect(playerTiming.speechDelaysMs.reply).toEqual([1000, 2000]);
 });
 
 it('binds registered player cards and the published full rules source into the effective bundle', async () => {
@@ -50,4 +174,8 @@ it('binds registered player cards and the published full rules source into the e
   expect(stamped).toMatchObject({ rulesDigest: content.rulesSource.digest, contentDigest: content.strategies.digest });
   const differentTiming = parsePlayerTiming({ ...playerTiming, humanPauseMs: playerTiming.humanPauseMs + 1 });
   expect(roomPlayerBundle(content, differentTiming).playerBundleSha256).not.toBe(stamped.playerBundleSha256);
+});
+
+it.each([{ value: null }, { value: [] }])('rejects a malformed host trigger map at startup ($value)', ({ value }) => {
+  expect(() => startupPlayerTiming({ speechDelaysMs: value } as unknown as PlayerTimingOverrides)).toThrow(/speechDelaysMs/);
 });

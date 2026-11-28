@@ -19,7 +19,6 @@ type DeliveryOptions = Parameters<typeof createRoomAiDelivery>[0];
 export interface RoomAiPlayersOptions extends Omit<DeliveryOptions, 'application' | 'seats'> {
   application: DeliveryOptions['application'] & Pick<Application, 'bindSeatActions'>;
   seats: ReadonlyMap<string, RoomActionSeat>;
-  onFailure?(message: string): void;
 }
 
 interface Opportunity {

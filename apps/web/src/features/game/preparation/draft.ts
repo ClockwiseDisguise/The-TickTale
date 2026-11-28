@@ -31,7 +31,11 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices }) => ({ seat, role, ...(choices ? { choices: { ...choices } } : {}) })),
   };
-  const inspect = () => ({ ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry), deliveryDelay: latest.setup.deliveryDelay });
+  const inspect = () => ({
+    ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry),
+    deliveryDelay: latest.setup.deliveryDelay,
+    aiSpeech: structuredClone(latest.setup.aiSpeech),
+  });
   function sync(next: SnapshotDto) {
     latest = next; registry = preparationRegistry(next.roles);
     // Track the seats themselves, including empty seats and changes missed while
