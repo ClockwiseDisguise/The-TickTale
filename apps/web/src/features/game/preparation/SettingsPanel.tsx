@@ -7,6 +7,7 @@ import { Field } from '../../../shared/ui/Field';
 import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps, SendCommand } from '../panels/types';
 import { RoleSelection } from '../selection/SelectionChoices';
+import { isPerceivedRole } from '../seats/perceivedRole';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { DeliveryDelayField } from './DeliveryDelayField';
@@ -14,17 +15,14 @@ import { AiSpeechField } from './AiSpeechField';
 import { playerName } from '../text/playerName';
 
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
-  const [draft, setDraft] = useState<string>();
-  const value = draft === undefined ? choice.value : choice.candidates.includes(draft) ? draft : '';
   const blocked = remoteWriteBlocked(snapshot);
-  useEffect(() => { if (draft && !choice.candidates.includes(draft)) setDraft(current => current === draft ? undefined : current); }, [draft, choice.candidates]);
+  const value = choice.value && choice.candidates.includes(choice.value) ? choice.value : undefined;
   return <div data-selection-form>
     <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
       currentCandidates={state => isStoryteller(state) && state.phase === 'setup' && !state.rolesDealt
         ? state.setupChoices.find(item => item.seat === choice.seat && item.id === choice.id)?.candidates ?? [] : []}
-      label={`${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · ${choice.prompt}`} disabled={blocked} onChange={([id]) => setDraft(id ?? '')} onCancel={() => setDraft(draft)} />
-    <button type="button" className="button button--secondary" data-selection-submit aria-label={`保存设置选项 · ${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} ${choice.prompt}`}
-      disabled={blocked || !value || value === choice.value} onClick={() => send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: value })}>保存设置选项</button>
+      label={`${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · ${choice.prompt}`} disabled={blocked}
+      onChange={([id]) => { if (id && id !== choice.value) send({ type: 'roleChoice', id: String(choice.seat), key: choice.id, text: id }); }} />
   </div>;
 }
 
@@ -41,6 +39,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
   const seatMax = snapshot.script?.maxPlayers ?? 15;
   const aiIds = new Set(snapshot.roomMembers.filter(member => member.aiControlled).map(member => member.id));
   const humanSeats = snapshot.seats.flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
+  // 酒鬼/疯子的认知角色在座位环入口设置，设置面板不再重复。
+  const perceivedSeats = snapshot.secretSeats.filter(secret => isPerceivedRole(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
   const seatFloor = Math.max(seatMin, ...humanSeats);
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
   return <div className="game-panel-body game-stack settings-panel">
@@ -49,7 +49,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
     <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
       <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button></div>
       <AllocationCounts snapshot={snapshot} />
-      {!locked && snapshot.setupChoices.filter(choice => !(choice.id === 'disguise' && snapshot.secretSeats.find(seat => snapshot.seats.find(item => item.id === seat.id)?.number === choice.seat)?.presetRole === 'Drunk')).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}:${choice.value ?? ''}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
+      {!locked && snapshot.setupChoices.filter(choice => !perceivedSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">{locked ? '自动保存' : '分发时生效'}</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
       const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (

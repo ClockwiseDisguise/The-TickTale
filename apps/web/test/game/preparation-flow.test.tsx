@@ -9,7 +9,7 @@ import { hostSnapshot, pairAction, room } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
-it('clears a saved setup role in the live draft and restores it on cancellation', () => {
+it('applies a setup role choice immediately and keeps the saved value on cancellation', () => {
   const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
   const send = vi.fn(() => true);
   let request!: Parameters<BeginSelection>[0];
@@ -17,16 +17,15 @@ it('clears a saved setup role in the live draft and restores it on cancellation'
     begin={value => { request = value; }} now={0} confirm={() => {}} distribute={() => {}} />);
   const trigger = screen.getByRole('button', { name: '1号 玩家1 · 开局角色' });
   fireEvent.click(trigger);
-  act(() => request.complete([]));
-  expect(trigger.querySelector('.game-seat--empty')).toBeTruthy();
-  expect(trigger.textContent).not.toContain('图书管理员');
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: /保存设置选项/ }).disabled).toBe(true);
+  act(() => request.complete(['Imp']));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'roleChoice', id: '1', key: 'setup', text: 'Imp' });
   act(() => request.cancel!());
+  expect(send).toHaveBeenCalledTimes(1);
   expect(trigger.textContent).toContain('图书管理员');
-  expect(send).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: /保存设置选项/ })).toBeNull();
 });
 
-it('holds each custom setup role as a draft until saved and drops revoked choices', () => {
+it('sends each new setup role immediately and hides a revoked saved value', () => {
   const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
   const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [choice] });
   const send = vi.fn(() => true);
@@ -36,14 +35,11 @@ it('holds each custom setup role as a draft until saved and drops revoked choice
   const trigger = screen.getByRole('button', { name: '1号 玩家1 · 开局角色' });
   fireEvent.click(trigger);
   act(() => request.complete(['Imp']));
-  expect(send).not.toHaveBeenCalled();
-  expect(trigger.textContent).toContain('小恶魔');
-  const save = screen.getByRole('button', { name: /保存设置选项/ }) as HTMLButtonElement;
-  fireEvent.click(save);
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'roleChoice', id: '1', key: 'setup', text: 'Imp' });
-  view.rerender(<SettingsPanel {...props} snapshot={{ ...snapshot, setupChoices: [{ ...choice, candidates: ['Librarian'] }] }} />);
-  expect(save.disabled).toBe(true);
-  expect(trigger.textContent).toContain('图书管理员');
+  view.rerender(<SettingsPanel {...props} snapshot={{ ...snapshot, setupChoices: [{ ...choice, value: 'Imp', candidates: ['Librarian', 'Washerwoman'] }] }} />);
+  expect(trigger.textContent).not.toContain('小恶魔');
+  expect(trigger.querySelector('.game-seat--empty')).toBeTruthy();
+  expect(send).toHaveBeenCalledTimes(1);
 });
 
 it('requires an explicitly selected script even if an outdated checklist is complete', () => {
@@ -105,11 +101,15 @@ it('offers first night after dealing and locks role configuration', () => {
   expect(screen.getByRole('button', { name: /进入首夜/ })).toBeTruthy();
 });
 
-it('keeps the drunk disguise on the seat instead of duplicating its selector in settings', () => {
-  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'disguise', prompt: '酒鬼伪装', candidates: ['Librarian'] }] });
-  snapshot.secretSeats[0]!.presetRole = 'Drunk';
+it.each([['Drunk', '酒鬼伪装'], ['Lunatic', '疯子伪装']])('keeps the %s disguise on the seat instead of duplicating its selector in settings', (presetRole, prompt) => {
+  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [
+    { seat: 1, id: 'disguise', prompt, candidates: ['Librarian', 'Imp'] },
+    { seat: 2, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'] },
+  ] });
+  snapshot.secretSeats[0]!.presetRole = presetRole;
   render(<SettingsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
-  expect(screen.queryByRole('combobox', { name: /酒鬼/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: `1号 玩家1 · ${prompt}` })).toBeNull();
+  expect(screen.getByRole('button', { name: '2号 玩家2 · 开局角色' })).toBeTruthy();
 });
 
 it('keeps a generic deal-time decision actionable without offering first night early', () => {

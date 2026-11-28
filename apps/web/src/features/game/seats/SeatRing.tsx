@@ -12,10 +12,11 @@ import { SeatPortrait } from './SeatPortrait';
 import { SeatLabels } from './SeatLabels';
 import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
+import { isPerceivedRole } from './perceivedRole';
 import { playerName } from '../text/playerName';
 
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDrunkRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onDrunkRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange }: {
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
   compact?: boolean;
   onSeatViewChange?(view: SeatView): void;
@@ -73,8 +74,12 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
           : authorized ? { id: seat.id, trueFaction: authorized.alignment, perceivedRole: seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
         const role = visibleSeatRole(snapshot, seat);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
-        const canEditDrunk = host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onDrunkRole;
-        const DrunkMarker = canEditDrunk ? 'button' : 'span';
+        const perceivedLabel = role ? `${role.name}认知角色` : '';
+        const perceived = isPerceivedRole(role?.id);
+        const canEditPerceived = perceived && host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onPerceivedRole;
+        // 酒鬼对局内仍展示真实认知角色；疯子的伪装不在对局投影中，只在开局设置阶段提供入口。
+        const showPerceived = perceived && (role?.id === 'Drunk' || canEditPerceived);
+        const PerceivedMarker = canEditPerceived ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
         const confirmed = !!ballots && Object.hasOwn(ballots, seat.id);
@@ -87,10 +92,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onDr
             {selected && <span className="seat-selected"><Check size={14} /></span>}
             {choosing && eligible && <span className="seat-choice-hint" aria-hidden="true">{selected ? '再次点击取消' : '点击选择'}</span>}
           </button>
-          {role?.id === 'Drunk' && <DrunkMarker className={`seat-drunk-role${perceivedRole ? ' seat-drunk-role--ready' : ''}${layout.seatSize < 56 ? ' seat-drunk-role--compact' : ''}`} role={canEditDrunk ? undefined : 'img'} aria-label={canEditDrunk ? `设置${seat.number}号酒鬼认知角色` : `${seat.number}号酒鬼认知角色：${perceivedRole?.name ?? '未设置'}`} aria-describedby={`drunk-role-${seat.id}`} title={`酒鬼认知角色：${perceivedRole?.name ?? '待设置'}`} disabled={canEditDrunk ? !!selection || snapshot.paused : undefined} onClick={canEditDrunk ? () => onDrunkRole?.(seat) : undefined}>
-            <span className={`game-seat seat-drunk-role__portrait${perceivedRole ? '' : ' game-seat--empty'}`} aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
-            <span className="seat-drunk-role__name" id={`drunk-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
-          </DrunkMarker>}
+          {showPerceived && <PerceivedMarker className={`seat-perceived-role${perceivedRole ? ' seat-perceived-role--ready' : ''}${layout.seatSize < 56 ? ' seat-perceived-role--compact' : ''}`} role={canEditPerceived ? undefined : 'img'} aria-label={canEditPerceived ? `设置${seat.number}号${perceivedLabel}` : `${seat.number}号${perceivedLabel}：${perceivedRole?.name ?? '未设置'}`} aria-describedby={`perceived-role-${seat.id}`} title={`${perceivedLabel}：${perceivedRole?.name ?? '待设置'}`} disabled={canEditPerceived ? !!selection || snapshot.paused : undefined} onClick={canEditPerceived ? () => onPerceivedRole?.(seat) : undefined}>
+            <span className={`game-seat seat-perceived-role__portrait${perceivedRole ? '' : ' game-seat--empty'}`} aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
+            <span className="seat-perceived-role__name" id={`perceived-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
+          </PerceivedMarker>}
           <SeatLabels seat={seat} role={role} alignment={role ? seat.revealedFaction ?? authorized?.alignment : undefined} me={me} disabled={disabled}
             onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)}
             style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }} />

@@ -95,6 +95,26 @@ it('maps storyteller and spectator destinations to their permitted operations', 
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '投票', '聊天', '日志']);
 });
 
+it('applies a drunk disguise from the seat marker and returns to the table without a dock', () => {
+  const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole: 'Drunk', trueFaction: 'good', drunk: false, poisoned: false }],
+    setupChoices: [{ seat: 1, id: 'disguise', prompt: '酒鬼伪装', candidates: ['Washerwoman', 'Librarian'] }] }));
+  navigate('圆桌');
+  fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
+  expect(screen.queryByRole('button', { name: '完成返回' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Washerwoman' }]);
+  expect(screen.getByRole('tab', { name: '座位' }).getAttribute('aria-selected')).toBe('true');
+});
+
+it('applies a lunatic disguise from the seat marker without opening the settings panel', () => {
+  const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole: 'Lunatic', trueFaction: 'good', drunk: false, poisoned: false }],
+    setupChoices: [{ seat: 1, id: 'disguise', prompt: '疯子：选择他自以为是的恶魔角色', candidates: ['Imp'] }] }));
+  navigate('圆桌');
+  fireEvent.click(screen.getByRole('button', { name: '设置1号疯子认知角色' }));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Imp' }]);
+});
+
 it('maps AI-host preparation and reveals More destinations with Escape and current-item feedback', () => {
   mount(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '更多']);

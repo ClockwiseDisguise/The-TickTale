@@ -160,8 +160,8 @@
 .night-empty-option { width: 100%; margin-bottom: 16px; }
 .night-empty-option[aria-pressed="true"] { color: var(--gold-bright); border-color: var(--gold-bright); background: var(--surface-raised); }
 .direct-target-action .information-slot { gap: 0; }
-.seat-drunk-role {
-  --drunk-role-size: clamp(32px, calc(var(--seat-size) * .4), 42px);
+.seat-perceived-role {
+  --perceived-role-size: clamp(32px, calc(var(--seat-size) * .4), 42px);
   position: absolute;
   top: calc(var(--seat-size) * .1 - 22px);
   right: calc(var(--seat-size) * .1 - 22px);
@@ -176,15 +176,15 @@
   background: transparent;
   color: var(--ink);
 }
-.seat-ring .seat-drunk-role .game-seat { width: var(--drunk-role-size); height: var(--drunk-role-size); transform: none; }
-.seat-ring .seat-drunk-role .role-icon { width: calc(var(--drunk-role-size) - 6px) !important; height: calc(var(--drunk-role-size) - 6px) !important; }
-button.seat-drunk-role:not(:disabled):is(:hover, :focus-visible) .game-seat { background: #fffbe9; border-color: #fff9df; box-shadow: 0 0 10px 2px #ffd26399, 0 4px 9px #031a2660; }
-.seat-drunk-role__name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); max-width: 80px; margin-bottom: 2px; color: var(--muted); font-size: .75rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seat-drunk-role--ready .seat-drunk-role__name { color: var(--text); }
-.seat-drunk-role--compact { --drunk-role-size: 24px; top: calc(var(--seat-size) * .25 - 22px); right: calc(var(--seat-size) * .18 - 22px); }
-.seat-drunk-role--compact .seat-drunk-role__name { width: 1px; height: 1px; clip-path: inset(50%); }
-.seat-drunk-role:disabled { opacity: .5; }
-.seat-drunk-role:focus-visible { outline: 2px solid #fff0c8; outline-offset: 3px; }
+.seat-ring .seat-perceived-role .game-seat { width: var(--perceived-role-size); height: var(--perceived-role-size); transform: none; }
+.seat-ring .seat-perceived-role .role-icon { width: calc(var(--perceived-role-size) - 6px) !important; height: calc(var(--perceived-role-size) - 6px) !important; }
+button.seat-perceived-role:not(:disabled):is(:hover, :focus-visible) .game-seat { background: #fffbe9; border-color: #fff9df; box-shadow: 0 0 10px 2px #ffd26399, 0 4px 9px #031a2660; }
+.seat-perceived-role__name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); max-width: 80px; margin-bottom: 2px; color: var(--muted); font-size: .75rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-perceived-role--ready .seat-perceived-role__name { color: var(--text); }
+.seat-perceived-role--compact { --perceived-role-size: 24px; top: calc(var(--seat-size) * .25 - 22px); right: calc(var(--seat-size) * .18 - 22px); }
+.seat-perceived-role--compact .seat-perceived-role__name { width: 1px; height: 1px; clip-path: inset(50%); }
+.seat-perceived-role:disabled { opacity: .5; }
+.seat-perceived-role:focus-visible { outline: 2px solid #fff0c8; outline-offset: 3px; }
 .queue-item .queue-target { color: #bfe7d5; white-space: normal; overflow-wrap: anywhere; }
 .distribution-review .drunk-perception { display: block; color: var(--muted); font-size: .8125rem; }
 @media (max-width: 540px) {

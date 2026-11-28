@@ -102,10 +102,10 @@
 .table-view--mobile-list .seat-ring .seat-name { font-size: 12px; line-height: 16px; }
 .table-view--mobile-list .seat-ring .seat-role { font-size: 12px; line-height: 16px; }
 .table-view--mobile-list .seat-ring .seat-status-tags { right: 0; top: 0; }
-.table-view--mobile-list .seat-drunk-role { right: 0; left: auto; top: 24px; transform: none; }
-.table-view--mobile-list .seat-drunk-role .game-seat { width: 24px; height: 24px; }
-.table-view--mobile-list .seat-drunk-role .role-icon { width: 22px !important; height: 22px !important; }
-.table-view--mobile-list .seat-drunk-role__name { display: none; }
+.table-view--mobile-list .seat-perceived-role { right: 0; left: auto; top: 24px; transform: none; }
+.table-view--mobile-list .seat-perceived-role .game-seat { width: 24px; height: 24px; }
+.table-view--mobile-list .seat-perceived-role .role-icon { width: 22px !important; height: 22px !important; }
+.table-view--mobile-list .seat-perceived-role__name { display: none; }
 .table-view--mobile-list .nomination-display { display: none; }
 .table-quick-view { display: none; }
 

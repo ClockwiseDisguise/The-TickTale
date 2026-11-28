@@ -96,12 +96,25 @@ it.each(['night', 'day', 'finished'] as const)('keeps the actual drunk perceptio
   // Running-game DTOs need not retain the setup draft.
   delete snapshot.secretSeats[0]!.presetPerceivedRole;
   const change = vi.fn();
-  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} onDrunkRole={change} now={0} />);
+  render(<SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} onPerceivedRole={change} now={0} />);
   const marker = screen.getByRole('img', { name: '1号酒鬼认知角色：洗衣妇' });
   expect(marker.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Washerwoman.webp');
   expect(screen.queryByRole('button', { name: '设置1号酒鬼认知角色' })).toBeNull();
   fireEvent.click(marker);
   expect(change).not.toHaveBeenCalled();
+});
+
+it('offers the lunatic demon disguise on the seat until roles are dealt', () => {
+  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'disguise', prompt: '疯子：选择他自以为是的恶魔角色', candidates: ['Imp', 'Pukka'] }] });
+  snapshot.secretSeats[0] = { id: 's1', presetRole: 'Lunatic', presetPerceivedRole: 'Imp', trueFaction: 'good', drunk: false, poisoned: false };
+  const change = vi.fn();
+  const props = { snapshot, selection: null, onChoose() {}, onSeat() {}, onManage() {}, onPerceivedRole: change, now: 0 };
+  const view = render(<SeatRing {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '设置1号疯子认知角色' }));
+  expect(change).toHaveBeenCalledTimes(1);
+  view.rerender(<SeatRing {...props} snapshot={{ ...snapshot, rolesDealt: true }} />);
+  expect(screen.queryByRole('button', { name: '设置1号疯子认知角色' })).toBeNull();
+  expect(screen.queryByRole('img', { name: /疯子认知角色/ })).toBeNull();
 });
 
 it.each(['night', 'finished'] as const)('uses only public drunk information for the player view during %s', phase => {

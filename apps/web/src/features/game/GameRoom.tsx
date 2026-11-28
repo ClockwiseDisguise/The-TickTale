@@ -57,9 +57,9 @@ import { MobileSelectionDock } from './mobile/MobileSelectionDock';
 type StaticTab = 'status' | 'script' | 'members';
 type SelectionOrigin = {
   staticTab: StaticTab; dynamicTab: RoomTab; staticScroll: number; dynamicScroll: number; x: number; y: number;
-  trigger: HTMLElement | null; panel: 'static' | 'dynamic'; submitInSettings?: boolean; setupPermission?: 'storyteller' | 'aiSeats';
+  trigger: HTMLElement | null; panel: 'static' | 'dynamic'; setupPermission?: 'storyteller' | 'aiSeats';
 };
-type SelectionSource = Partial<Pick<SelectionOrigin, 'panel' | 'submitInSettings' | 'setupPermission'>>;
+type SelectionSource = Partial<Pick<SelectionOrigin, 'panel' | 'setupPermission'>>;
 const isPreparing = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt;
 const tableTabs = {
   status: { name: '对局状态', compactName: '座位', icon: Users },
@@ -81,28 +81,6 @@ type Props = {
 };
 export function GameRoom(props: Props) {
   return <GameWorkspace {...props} />;
-}
-
-type SetupSelection =
-  | { type: 'roleChoice'; seatId: string; role: string; key?: string }
-  | { type: 'assignSeat'; seatId: string; memberId: string };
-
-function setupReview(draft: SetupSelection | null, snapshot: RoomSnapshot) {
-  if (!draft || !isStoryteller(snapshot) || snapshot.phase !== 'setup' || snapshot.rolesDealt) return;
-  const seat = snapshot.seats.find(item => item.id === draft.seatId);
-  if (!seat) return;
-  const seatName = playerName(seat.number, seat.name ?? '空座位');
-  if (draft.type === 'assignSeat') {
-    const member = snapshot.roomMembers.find(item => item.id === draft.memberId);
-    if (seat.playerId || !member || member.seat !== null || member.storyteller) return;
-    return { title: '安排入座', value: `${member.name} → ${seatName}`,
-      command: {type: 'assignSeat', id: member.id, value: seat.number} satisfies Command };
-  }
-  const roleName = roleById(draft.role)?.name ?? draft.role;
-  const choice = snapshot.setupChoices.find(item => item.seat === seat.number && item.id === draft.key);
-  if (!choice?.candidates.includes(draft.role)) return;
-  return { title: choice.prompt, value: `${seatName} · ${roleName}`,
-    command: {type: 'roleChoice', id: seat.id, key: choice.id, text: draft.role} satisfies Command };
 }
 
 function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, onDeclarationAdjudicate, roomHeadingControl, mobileAccount }: Props) {
@@ -166,9 +144,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const activeMobileView = selection && !publicDeclarationOpen ? 'table' : mobileView;
   const showSelectionDock = isCompactViewport && !!selection && !selection.finishOnPick && selection.presetSeat === undefined && !publicDeclarationOpen;
   const [selectionNotice, setSelectionNotice] = useState('');
-  const [setupDraft, setSetupDraft] = useState<SetupSelection | null>(null);
-  const review = setupReview(setupDraft, snapshot);
-  useEffect(() => { if (setupDraft && !review) setSetupDraft(null); }, [setupDraft, review]);
   const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; body: string; action(): void } | null>(null);
@@ -321,16 +296,15 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (origin) restoreSelectionOrigin(origin, returnToSubmit);
   }
   function restoreSelectionOrigin(origin: SelectionOrigin, returnToSubmit = false) {
-    const openSetupReview = isCompactViewport && returnToSubmit && origin.submitInSettings;
-    const panel = openSetupReview ? 'dynamic' : origin.panel;
+    const panel = origin.panel;
     const fallbackTab = host ? 'settings' : snapshot.viewer === 'spectator' && isCompactViewport ? 'vote' : 'role';
     setStaticTab(origin.staticTab);
-    setDynamicTab(openSetupReview ? 'settings' : tabs.some(tab => tab.id === origin.dynamicTab) ? origin.dynamicTab : fallbackTab);
+    setDynamicTab(tabs.some(tab => tab.id === origin.dynamicTab) ? origin.dynamicTab : fallbackTab);
     if (isCompactViewport && !publicDeclarationOpen) setMobileView(panel === 'static' ? 'table' : 'dynamic');
     cancelAnimationFrame(navigationFrame.current ?? 0);
     navigationFrame.current = requestAnimationFrame(() => {
       if (staticContent.current) staticContent.current.scrollTop = origin.staticScroll;
-      if (dynamicContent.current) dynamicContent.current.scrollTop = openSetupReview ? 0 : origin.dynamicScroll;
+      if (dynamicContent.current) dynamicContent.current.scrollTop = origin.dynamicScroll;
       if (!isCompactViewport) window.scrollTo({ left: origin.x, top: origin.y, behavior: 'instant' });
       const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
       if (dialog) {
@@ -339,9 +313,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         }
         return;
       }
-      const submitContainer = openSetupReview ? dynamicContent.current : origin.trigger?.closest('.action-card, [data-selection-form], .voting-action-controls');
+      const submitContainer = origin.trigger?.closest('.action-card, [data-selection-form], .voting-action-controls');
       const submit = returnToSubmit ? submitContainer?.querySelector<HTMLButtonElement>('button[data-selection-submit]:not(:disabled)') : undefined;
-      const trigger = origin.trigger?.isConnected && !origin.trigger.matches(':disabled') && !openSetupReview ? origin.trigger : null;
+      const trigger = origin.trigger?.isConnected && !origin.trigger.matches(':disabled') ? origin.trigger : null;
       const target = submit ?? trigger ?? (panel === 'static' ? staticPanel.current : dynamicPanel.current);
       if (submit) submit.scrollIntoView?.({ block: 'nearest' });
       target?.focus({ preventScroll: true });
@@ -371,12 +345,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     const existing = snapshot.secretSeats.find(item => item.id === seat.id)?.presetRole;
     begin({ kind: 'roles', presetSeat: seat.number, count: 1, eligible, initialSelected: existing ? [existing] : [],
       title: `为 ${playerName(seat.number, seat.name)}预设角色`,
-      complete: ([role]) => { if (role && send({ type: 'preset', id: seat.id, text: role })) setSetupDraft(null); } },
+      complete: ([role]) => { if (role) send({ type: 'preset', id: seat.id, text: role }); } },
     { panel: 'static', setupPermission: 'storyteller' });
-  }
-  function stageSetup(draft: SetupSelection) {
-    setDynamicTab('settings');
-    setSetupDraft(draft);
   }
   function chooseAiSeat() {
     const freeSeats = (state: RoomSnapshot) => state.seats.filter(seat => !seat.playerId).map(seat => seat.id);
@@ -387,11 +357,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   function arrangeMember(member: RoomMember) {
     const free = snapshot.seats.filter(seat => !seat.playerId);
     if (!free.length) { notify('当前没有空座位', 'info'); return; }
-    begin({ kind: 'players', count: 1, initialSelected: setupDraft?.type === 'assignSeat' && setupDraft.memberId === member.id ? [setupDraft.seatId] : [], eligible: free.map(seat => seat.id),
+    begin({ kind: 'players', count: 1, eligible: free.map(seat => seat.id),
       currentCandidates: state => state.seats.filter(seat => !seat.playerId).map(seat => seat.id),
-      title: `为「${member.name}」选择座位`, cancel: () => setSetupDraft(setupDraft),
-      complete: ([seatId]) => { if (seatId) stageSetup({ type: 'assignSeat', memberId: member.id, seatId }); else setSetupDraft(null); } },
-    { panel: 'static', setupPermission: 'storyteller', submitInSettings: true });
+      title: `为「${member.name}」选择座位`, finishOnPick: true,
+      complete: ([seatId]) => { const seat = snapshot.seats.find(item => item.id === seatId); if (seat) send({ type: 'assignSeat', id: member.id, value: seat.number }); } },
+    { panel: 'static', setupPermission: 'storyteller' });
   }
   function unseatMember(member: RoomMember) {
     if (member.seat === null) return;
@@ -432,16 +402,15 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       catch (error) { fail(error); }
     });
   }
-  function chooseDrunkRole(seat: Seat) {
+  function choosePerceivedRole(seat: Seat) {
     if (!host || snapshot.phase !== 'setup' || snapshot.rolesDealt) return;
-    setManagedSeat(null); setDynamicTab('settings');
+    setManagedSeat(null);
     const choice = snapshot.setupChoices.find(item => item.seat === seat.number);
-    const current = setupDraft?.type === 'roleChoice' && setupDraft.seatId === seat.id ? setupDraft.role : choice?.value;
-    if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: current ? [current] : [],
+    if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: choice.value ? [choice.value] : [],
       currentCandidates: state => state.setupChoices.find(item => item.seat === seat.number && item.id === choice.id)?.candidates ?? [],
-      title: choice.prompt, cancel: () => setSetupDraft(setupDraft),
-      complete: ([role]) => { if (role) stageSetup({ type: 'roleChoice', seatId: seat.id, key: choice.id, role }); else setSetupDraft(null); } },
-    { panel: 'static', setupPermission: 'storyteller', submitInSettings: true });
+      title: choice.prompt, finishOnPick: true,
+      complete: ([role]) => { if (role) send({ type: 'roleChoice', id: seat.id, key: choice.id, text: role }); } },
+    { panel: 'static', setupPermission: 'storyteller' });
   }
   function reviewSeat(seat: Seat) {
     setReviewSeatId(seat.id); setReviewEntryIds([]); showDynamic('settlement');
@@ -599,21 +568,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           leave={leave} selectedSeatId={reviewSeatId} selectedEntryIds={reviewEntryIds}
           onClearSeat={() => { setReviewSeatId(undefined); setReviewEntryIds([]); }} onSelectEntries={reviewEntries} />;
       case 'settings':
-        return <>
-          {review && <section className="game-section game-stack" aria-label="待提交的选择">
-            <h3>{review.title}</h3><p>{review.value}</p>
-            <div className="button-row">
-              <button className="button button--secondary" disabled={remoteWriteBlocked(snapshot)} onClick={() => setSetupDraft(null)}>撤销</button>
-              <button className="button button--primary" data-selection-submit disabled={remoteWriteBlocked(snapshot)} onClick={() => send(review.command, () => setSetupDraft(current => current === setupDraft ? null : current))}>提交</button>
-            </div>
-          </section>}
-          {snapshot.storytellerKind === 'ai'
-            ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined} />
-            : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} />
-            : speechHost && <div className="game-panel-body settings-panel">
-              <AiSpeechField value={snapshot.aiSpeech} editable disabled={remoteWriteBlocked(snapshot)} send={send} />
-            </div>}
-        </>;
+        return snapshot.storytellerKind === 'ai'
+          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined} />
+          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} />
+          : speechHost && <div className="game-panel-body settings-panel">
+            <AiSpeechField value={snapshot.aiSpeech} editable disabled={remoteWriteBlocked(snapshot)} send={send} />
+          </div>;
       case 'decisions':
         return snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="能力决策已归档，请前往全局日志复盘。" /> : <DecisionsPanel {...common} confirm={confirm} />;
       case 'logs':
@@ -663,7 +623,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
             {staticTab === 'status' && <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
               compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
               review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: relatedReviewSeats } : undefined}
-              selection={selection} onChoose={choose} onSeat={seatClick} onDrunkRole={chooseDrunkRole}
+              selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
               onManage={seat => snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
               aiSeats={canManageAiSeats ? { pick: chooseAiSeat, fill: () => send({ type: 'fillAiSeats' }), clear: () => send({ type: 'clearAiSeats' }) } : undefined}

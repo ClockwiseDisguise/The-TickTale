@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
@@ -41,7 +41,7 @@ it('keeps role content mounted for the exit transition while removing it from na
   expect(document.getElementById(contentId!)?.hasAttribute('inert')).toBe(false);
 });
 
-it('keeps manually expanded groups in the locked script tab until the role is submitted or cancelled', () => {
+it('applies the drunk disguise immediately and keeps manually expanded groups until it is picked or cancelled', () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -61,14 +61,11 @@ it('keeps manually expanded groups in the locked script tab until the role is su
   fireEvent.click(screen.getByRole('tab', { name: '对局状态' }));
   fireEvent.click(screen.getByRole('button', { name: '设置1号酒鬼认知角色' }));
   expect(screen.getByRole('button', { name: /^恶魔/ }).getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
-  expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   expect(store.commands).toEqual([]);
-  const review = screen.getByRole('region', { name: '角色与对局操作' });
-  expect(review.textContent).toContain('洗衣妇');
-  fireEvent.click(within(review).getByRole('button', { name: '提交' }));
+  fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
   expect(store.commands).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Washerwoman' }]);
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('region', { name: '待提交的选择' })).toBeNull();
 });
 
 it('keeps the last toggle authoritative and preserves role-selection permissions after reopening', () => {

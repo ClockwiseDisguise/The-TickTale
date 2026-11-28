@@ -173,9 +173,6 @@ it('lets the storyteller arrange and unseat members from the room members tab', 
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByText('为「迟到玩家」选择座位')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^3号，空座位/ }));
-  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'assignSeat' }));
-  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
-  fireEvent.click(within(screen.getByRole('region', { name: '角色与对局操作' })).getByRole('button', { name: '提交' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 3 });
   expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));
