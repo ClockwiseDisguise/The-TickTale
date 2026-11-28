@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FileClock, Star } from 'lucide-react';
+import { ChevronRight, FileClock, Star, RefreshCw } from 'lucide-react';
 import type { AdminGameRecordListDto, GameRecordSummaryDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
@@ -66,7 +66,7 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
   }
   return <div aria-busy={list.loading || writing}>
     <div className="archive-list-tools">{notice && <span role="status">{notice}</span>}
-      <button className="text-button" type="button" disabled={list.loading || writing} onClick={list.refresh}>刷新记录</button></div>
+      <button aria-busy={list.loading} className="text-button refresh-button" type="button" disabled={list.loading || writing} onClick={list.refresh}><RefreshCw className={list.loading ? 'spin' : undefined} size={16} />刷新记录</button></div>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
     {list.data && (!list.data.items.length ? <EmptyState icon={<FileClock size={28} />} title={search ? '没有符合条件的对局' : '还没有对局记录'}
       description={search ? '调整筛选条件后再试。' : '开局后可以在这里查看记录。'} /> : <ul className="record-list">{list.data.items.map(item => {

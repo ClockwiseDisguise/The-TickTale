@@ -171,7 +171,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       }}>
         {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-        <button type="button" className="button button--ghost" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
+        <button type="button" className="button button--ghost refresh-button" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </form>
       {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}

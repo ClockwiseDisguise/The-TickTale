@@ -615,7 +615,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
-        <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button>
+        <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label="返回大厅" onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title"><h1>{room.title}</h1><span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="room-heading__meta">{roomMeta}</div>

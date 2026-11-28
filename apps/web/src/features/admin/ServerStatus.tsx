@@ -84,7 +84,7 @@ export function ServerStatus() {
   return <>
     <div className="status-toolbar">
       <div><h2>服务器状态</h2><p className="muted">进入本页时读取一次，不会自动刷新；需要最新读数请手动刷新。</p></div>
-      <button type="button" className="button button--secondary" disabled={loading} aria-busy={loading} onClick={refresh}>
+      <button type="button" className="button button--secondary refresh-button" disabled={loading} aria-busy={loading} onClick={refresh}>
         <RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新
       </button>
     </div>

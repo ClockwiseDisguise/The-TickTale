@@ -6,7 +6,7 @@ export function AccountPageHeader({ title, description, onHome, actions }: {
   title: string; description: ReactNode; onHome(): void; actions?: ReactNode;
 }) {
   return <header className="account-page-header">
-    <button className="account-page-header__back" type="button" aria-label="返回大厅" title="返回大厅" onClick={onHome}>
+    <button className="account-page-header__back back-button" type="button" aria-label="返回大厅" title="返回大厅" onClick={onHome}>
       <ArrowLeft size={20} aria-hidden="true" />
     </button>
     <div className="account-page-header__copy"><h1>{title}</h1><p>{description}</p></div>

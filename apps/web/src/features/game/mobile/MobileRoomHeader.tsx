@@ -22,7 +22,7 @@ export function MobileRoomHeader({ title, snapshot, now, control, details, setti
 
   return <header className="mobile-room-header" inert={blocked}>
     <div className="mobile-room-header__identity">
-      {control ?? <button type="button" className="icon-button mobile-room-header__back" aria-label="返回大厅" onClick={onLeave}><ArrowLeft size={19} /></button>}
+      {control ?? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label="返回大厅" onClick={onLeave}><ArrowLeft size={19} /></button>}
       <details ref={info} className="mobile-room-header__info" onKeyDown={event => {
         if (event.key !== 'Escape' || !event.currentTarget.open) return;
         event.stopPropagation();

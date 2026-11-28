@@ -29,6 +29,7 @@ it('lets the preparation controller switch an AI persona from the member roster'
   const bot: RoomMember = { id: 'bot', name: '冷面书记', avatar: '/persona-avatar/cold-recorder.webp', seat: 3,
     aiControlled: true, personaId: 'cold-recorder', host: false, storyteller: false, self: false };
   render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', roomMembers: [...members, bot] })} onSetPersona={onSetPersona} />);
+  fireEvent.click(screen.getByRole('button', { name: '冷面书记的更多操作' }));
   const picker = screen.getByRole('combobox', { name: '冷面书记的人设' });
   const row = picker.closest('li')!;
   expect(row.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/cold-recorder.webp');
@@ -49,8 +50,10 @@ it('offers member transfer and AI hosting controls during preparation', () => {
   const onAi = vi.fn();
   render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', storytellerKind: 'human', isRoomHost: true, roomMembers: members })}
     canTransferStoryteller canUseAiStoryteller onTransferStoryteller={onTransfer} onUseAiStoryteller={onAi} />);
+  fireEvent.click(screen.getByRole('button', { name: '鲍勃的更多操作' }));
   fireEvent.click(screen.getByRole('button', { name: '转让说书人' }));
   expect(onTransfer).toHaveBeenCalledWith(expect.objectContaining({ id: 'bob' }));
+  fireEvent.click(screen.getByText('说书人身份', { selector: 'summary > span' }));
   fireEvent.click(screen.getByRole('button', { name: '交给 AI 说书人' }));
   expect(onAi).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: '由我主持' })).toBeNull();
@@ -61,6 +64,7 @@ it('keeps the AI handover entry for a room host who is also the storyteller', ()
   render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
   const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(within(panel).getByText('说书人身份', { selector: 'summary > span' }));
   fireEvent.click(within(panel).getByRole('button', { name: '交给 AI 说书人' }));
   expect(screen.getByRole('dialog', { name: '交给 AI 说书人' })).toBeTruthy();
 });
@@ -71,6 +75,7 @@ it('lets the host reclaim storyteller authority from AI', () => {
     roomMembers: [{ id: 'host', name: '房主', seat: 1, host: true, storyteller: false, self: true }] })}
     canTakeStoryteller onTakeStoryteller={onTake} />);
   expect(screen.getByText(/使用选择 AI 时的账号模型配置/)).toBeTruthy();
+  fireEvent.click(screen.getByText('说书人身份', { selector: 'summary > span' }));
   fireEvent.click(screen.getByRole('button', { name: '由我主持' }));
   expect(onTake).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: '交给 AI 说书人' })).toBeNull();
@@ -82,6 +87,7 @@ it('offers the reclaim entry in the members panel after handing hosting to AI', 
   render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
   const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(within(panel).getByText('说书人身份', { selector: 'summary > span' }));
   fireEvent.click(within(panel).getByRole('button', { name: '由我主持' }));
   expect(screen.getByRole('dialog', { name: '收回说书人' })).toBeTruthy();
 });

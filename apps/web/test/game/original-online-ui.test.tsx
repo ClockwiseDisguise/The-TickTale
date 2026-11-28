@@ -212,6 +212,7 @@ it('lets a non-storyteller room host kick a member but not manage seats', () => 
   fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
   expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
   expect(screen.queryByRole('button', { name: '将玩家2移出座位' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '玩家2的更多操作' }));
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出房间' }));
   fireEvent.click(screen.getByRole('button', { name: '确认' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'kick', id: 'p2' });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { RegistrationMode } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -68,7 +68,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
       {registration && invitationRequired && <Field label="邀请码" hint="本站仅限管理员邀请注册"><input aria-label="邀请码" name="invitationCode" autoComplete="off" value={values.invitationCode} placeholder="输入邀请码" maxLength={64} onChange={event => change('invitationCode', event.target.value)} /></Field>}
       <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
-      <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost" disabled={busy} onClick={() => void refreshCaptcha()}>刷新验证码</button></div>
+      <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost refresh-button" disabled={busy} onClick={() => void refreshCaptcha()}><RefreshCw size={16} />刷新验证码</button></div>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>

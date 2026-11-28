@@ -128,7 +128,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
   const disabled = busy || loading || !!loadError;
   return <main className="account-main friends-page account-section-page">
     <AccountPageHeader title="钟楼好友" description={<>记住<em>同桌的默契</em>，相约下一次钟响。</>} onHome={onHome}
-      actions={<button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button>} />
+      actions={<button aria-busy={loading} type="button" className="button button--secondary refresh-button" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button>} />
     {activeRoom && <div className="resume-banner"><DoorOpen size={22} /><div><strong>邀请好友加入你的房间</strong><p>{activeRoom.title} · {activeRoom.id}</p></div><button className="button button--secondary" type="button" onClick={onResume}>返回房间</button></div>}
     <section className="friends-workspace" aria-label="好友管理">
       <MotionTabs activeKey={tab} label="好友功能" className="friends-tabs">{tabs.map(item => <button type="button" role="tab" id={`friends-tab-${item.id}`} aria-controls={`friends-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} key={item.id} onClick={() => changeTab(item.id)}>{item.icon}<span>{item.label}</span>{!!item.count && <span className="friend-count">{item.count}</span>}</button>)}</MotionTabs>

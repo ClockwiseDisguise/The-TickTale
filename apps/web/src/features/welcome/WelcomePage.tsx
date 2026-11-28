@@ -195,7 +195,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStart, onS
       <div className="welcome-step">
         {panel()}
         {middle && <nav className="welcome-panel__nav" aria-label="向导操作">
-          {prev && <button type="button" className="button button--secondary button--small" onClick={() => setStep(prev)}><ArrowLeft size={15} />上一步</button>}
+          {prev && <button type="button" className="button button--small back-button" onClick={() => setStep(prev)}><ArrowLeft size={15} />上一步</button>}
           {next && <button type="button" className="button button--primary button--small" onClick={() => setStep(next)}>下一步<ArrowRight size={15} /></button>}
           {!locked && <button type="button" className="text-button welcome-panel__skip" onClick={onStay}>跳过向导，回到大厅</button>}
         </nav>}

@@ -16,7 +16,7 @@ it('opens the profile of another member from the room roster', () => {
   render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false} canDisband={false}
     canLeave={false} busy={false} onArrange={() => {}} onUnseat={() => {}} onKick={() => {}}
     onDisband={() => {}} onLeaveRoom={() => {}} onViewProfile={view} />);
-  fireEvent.click(screen.getAllByRole('button', { name: '个人主页' })[0]!);
+  fireEvent.click(screen.getByRole('button', { name: '查看玩家2的个人主页' }));
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', name: '玩家2' }));
 });
 

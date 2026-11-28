@@ -1,7 +1,6 @@
 .account-main.account-section-page { padding-top: 20px; padding-bottom: 40px; }
 .account-page-header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-.account-page-header__back { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; margin-top: 2px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); }
-.account-page-header__back:hover { color: var(--gold-bright); border-color: var(--gold); background: var(--surface); }
+.account-page-header__back { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; margin-top: 2px; padding: 0; }
 .account-page-header__copy { flex: 1; min-width: 0; }
 .account-page-header__copy h1 { margin: 0; color: var(--gold-bright); font-size: 1.625rem; line-height: 1.5; }
 .account-page-header__copy p { margin: 4px 0 0; color: var(--subtle); font-size: .875rem; line-height: 1.65; text-wrap: pretty; }

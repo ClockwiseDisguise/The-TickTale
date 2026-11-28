@@ -216,7 +216,7 @@ export function AiPresets() {
     <div className="invitation-toolbar">
       <div><h2>AI 服务预设</h2><p className="muted">配置模型服务的名称与 baseUrl，供账号设置 AI 模型时选择。</p></div>
       <div className="admin-row-actions">
-        <button type="button" className="button button--ghost" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
+        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增预设</button>
       </div>
     </div>

@@ -335,24 +335,6 @@ html:has(.mobile-selection-dock) .toast-viewport { bottom: calc(114px + env(safe
 .game-app .button--wide { width: 100%; justify-content: center; }
 .game-app .voting-action-controls .button { min-height: 40px; height: 40px; font-size: .8125rem; }
 
-.game-app .room-members-panel { font-size: .8125rem; line-height: 1.6; }
-.room-members-panel > .game-stack { gap: 12px; }
-.room-members-panel .game-section { padding-top: 12px; }
-.room-members-panel .game-section:first-child { padding-top: 0; }
-.game-app .room-members-panel h3 { margin: 0 0 6px; font-size: .875rem; }
-.room-members-panel .game-section p { margin: 0 0 8px; font-size: .75rem; line-height: 1.6; }
-.room-members-panel .button-row, .member-roster__actions { gap: 6px; }
-.game-app .room-members-panel .button { min-height: 34px; padding: 5px 8px; font-size: .75rem; line-height: 1.4; }
-.member-roster > li { gap: 6px; padding-block: 8px; }
-.member-roster__identity { gap: 2px; }
-.member-roster__name { font-size: .8125rem; line-height: 1.5; }
-.member-roster__name em { font-size: .75rem; }
-.member-roster__badges { gap: 4px 8px; }
-.member-roster__badges .muted, .member-roster__profile { font-size: .75rem; }
-.game-app .member-roster__profile { display: inline-flex; align-items: center; min-height: 32px; font-size: .75rem; }
-.member-roster__actions { flex-basis: 100%; justify-content: flex-start; margin-left: 0; }
-.member-roster__actions .button { min-height: 34px; padding-inline: 8px; font-size: .75rem; }
-
 .room-entry-copy > .eyebrow { display: none; }
 .script-info { padding: 22px 24px; }
 .script-info__heading { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }

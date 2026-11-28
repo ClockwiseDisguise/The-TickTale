@@ -101,6 +101,14 @@ input, textarea { caret-color: var(--gold-bright); }
 .button-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; padding: .5rem; min-width: 36px; min-height: 36px; color: var(--muted); background: transparent; }
 .icon-button:hover:not(:disabled) { color: var(--text); background: var(--surface-raised); }
+/* Return and refresh controls share the room's frameless treatment. */
+button:is(.back-button, .back-link, .refresh-button) { position: relative; min-width: 36px; min-height: 36px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--muted); }
+button:is(.back-button, .back-link, .refresh-button):is(:hover, :active, :focus-visible):not(:disabled) { border: 0; background: transparent; box-shadow: none; color: var(--gold-bright); transform: none; }
+button:is(.back-button, .back-link, .refresh-button):focus-visible:not(:disabled) { outline: none; }
+button:is(.back-button, .back-link, .refresh-button):focus-visible:not(:disabled)::before { content: ''; position: absolute; inset-inline: 8px; bottom: 2px; height: 2px; background: currentColor; pointer-events: none; }
+button.back-button > svg, .back-link > svg, button.refresh-button > svg { width: 18px; height: 18px; }
+button.refresh-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button.refresh-button:hover:not(:disabled) { text-decoration: none; }
 .field { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
 .field__label { color: var(--text); font-size: 0.9375rem; font-weight: 500; }
 .field__hint, .field__error { font-size: 0.875rem; line-height: 1.5; }

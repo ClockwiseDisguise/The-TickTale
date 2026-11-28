@@ -195,7 +195,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   </>;
   return <section className="chat-content" aria-label={destination + '聊天记录'} hidden={hidden} style={hidden ? { display: 'none' } : undefined}>
     <header className={'chat-heading' + (evil ? ' chat-heading--group' : '')}>
-      {onBack ? <><button ref={backButton} type="button" className="icon-button mobile-chat-back" aria-label="返回对话列表" onClick={onBack}><ArrowLeft size={18} /></button><div className="mobile-chat-heading-copy">{heading}</div></> : heading}
+      {onBack ? <><button ref={backButton} type="button" className="icon-button mobile-chat-back back-button" aria-label="返回对话列表" onClick={onBack}><ArrowLeft size={18} /></button><div className="mobile-chat-heading-copy">{heading}</div></> : heading}
     </header>
     <div ref={list} className={`chat-messages${history.initialLoading ? ' chat-messages--loading' : ''}`} aria-busy={history.loading} onScroll={event => {
       if (!visible) return;

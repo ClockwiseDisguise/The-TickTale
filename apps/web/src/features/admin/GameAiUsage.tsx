@@ -22,7 +22,7 @@ export function GameAiUsage({ gameId, live, onDenied }: { gameId: string; live: 
     ? new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(usage.cachedInputTokens / usage.cacheEligibleInputTokens) : '—';
   return <section className="game-ai-usage" aria-label="本局 AI 用量" aria-busy={read.loading}>
     <div className="game-ai-usage__heading"><h3><Cpu size={17} />本局 AI 用量</h3>
-      <button className="text-button" type="button" disabled={read.loading} onClick={read.refresh}><RefreshCw size={14} />刷新用量</button></div>
+      <button aria-busy={read.loading} className="text-button refresh-button" type="button" disabled={read.loading} onClick={read.refresh}><RefreshCw className={read.loading ? 'spin' : undefined} size={14} />刷新用量</button></div>
     <ReadState loading={!usage && read.loading} error={read.error ? 'AI 用量读取失败，请重试。' : undefined} retry={read.refresh} />
     {usage && (usage.requestCount === 0 ? <p className="records-note">本局暂无 AI 调用记录。</p> : <>
       <dl className="game-ai-usage__metrics">
