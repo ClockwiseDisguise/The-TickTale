@@ -81,6 +81,9 @@ it('moves from a game to its attempts, reads only the selected body, refreshes l
   let late!: (response: Response) => void;
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path === '/api/admin/games/g1/ai-usage') return Response.json({ requestCount: 4, succeededCount: 2, failedCount: 1, pendingCount: 1,
+      cancelledCount: 0, usageReportedCount: 3, inputTokens: 1300, outputTokens: 400,
+      cacheReportedCount: 2, cachedInputTokens: 800, cacheEligibleInputTokens: 1000, models: ['test-model'] });
     if (path.startsWith('/api/admin/games/g1/events')) return Response.json({ scope: 'full', ...page([]) });
     if (path === '/api/admin/games/g1') return Response.json({ ...game, participants: [] });
     if (path.startsWith('/api/admin/games')) return Response.json(page([game]));
@@ -97,6 +100,9 @@ it('moves from a game to its attempts, reads only the selected body, refreshes l
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
+  await screen.findByText('1,700');
+  expect(screen.getByText('80%')).toBeTruthy();
+  expect(screen.getByText(/2 \/ 4 次请求上报缓存/)).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 调试' }));
   fireEvent.click(await screen.findByRole('button', { name: /查看请求 try1/ }));
   await screen.findByText(/私有提示/);
@@ -165,7 +171,7 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
     expect(Object.fromEntries(search)).toMatchObject({ actorId: 'actor1', model: 'test-model', task: 'speak', status: 'failed',
       startedFrom: String(new Date('2026-11-10T11:00').getTime()), startedTo: String(new Date('2026-11-12T11:00').getTime()), afterStartedAt: '100' });
     fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
-    await screen.findByText('执行已超时'); expect(screen.getByText('未报告')).toBeTruthy();
+    await screen.findByText('执行已超时'); expect(screen.getAllByText('未报告')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: '下载 JSON' }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     const blob = (create.mock.calls as unknown as [[Blob]])[0][0];

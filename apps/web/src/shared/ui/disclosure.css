@@ -1,4 +1,4 @@
-.game-app .game-disclosure > summary {
+:is(.game-app, .archive-workspace) .game-disclosure > summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -12,9 +12,9 @@
 }
 .game-disclosure > summary::-webkit-details-marker { display: none; }
 .game-disclosure > summary::marker { content: ''; }
-.game-app .game-disclosure > summary:hover { background-color: #c7a56a09; }
-.game-app .game-disclosure > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-.game-app .game-disclosure .game-disclosure__heading { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; margin: 0; }
+:is(.game-app, .archive-workspace) .game-disclosure > summary:hover { background-color: #c7a56a09; }
+:is(.game-app, .archive-workspace) .game-disclosure > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+:is(.game-app, .archive-workspace) .game-disclosure .game-disclosure__heading { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; margin: 0; }
 .game-disclosure__title { flex: 1; min-width: 0; }
 .game-disclosure__count { color: var(--muted); font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .game-disclosure__chevron { flex: none; color: var(--gold); transition: transform 200ms cubic-bezier(.16,1,.3,1); }

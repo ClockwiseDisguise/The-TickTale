@@ -1,0 +1,35 @@
+import { Cpu, DoorOpen, FileClock, Frame, KeyRound, MessageSquare, Server, SlidersHorizontal, Users } from 'lucide-react';
+
+const groups = [
+  { label: '用户与权限', items: [{ id: 'accounts', label: '账号管理', Icon: Users }, { id: 'invitations', label: '邀请注册', Icon: KeyRound }] },
+  { label: '房间与对局', items: [{ id: 'rooms', label: '房间管理', Icon: DoorOpen }, { id: 'games', label: '对局记录', Icon: FileClock }] },
+  { label: '外观资源', items: [{ id: 'avatarFrames', label: '头像框', Icon: Frame }, { id: 'bubbleThemes', label: '气泡主题', Icon: MessageSquare }] },
+  { label: 'AI 与系统', items: [{ id: 'traces', label: 'AI 调试', Icon: Cpu }, { id: 'aiPresets', label: 'AI 预设', Icon: SlidersHorizontal }, { id: 'status', label: '服务器状态', Icon: Server }] },
+] as const;
+export type AdminTab = typeof groups[number]['items'][number]['id'];
+
+export function AdminNavigation({ tab, onChange }: { tab: AdminTab; onChange(tab: AdminTab): void }) {
+  return <nav className="admin-navigation" aria-label="后台管理导航">
+    <label className="admin-navigation__mobile field"><span className="field__label">管理模块</span>
+      <select value={tab} onChange={event => onChange(event.target.value as AdminTab)}>
+        {groups.map(group => <optgroup key={group.label} label={group.label}>{group.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>)}
+      </select>
+    </label>
+    <div className="admin-navigation__groups" role="tablist" aria-label="后台管理模块" aria-orientation="vertical" onKeyDown={event => {
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const index = buttons.indexOf(event.target as HTMLButtonElement);
+      if (index < 0) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.focus(); buttons[next]?.click();
+    }}>
+      {groups.map(group => <div key={group.label} className="admin-navigation__group" role="presentation"><p>{group.label}</p>
+        {group.items.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`admin-tab-${id}`}
+          tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => onChange(id)}>
+          <Icon size={17} aria-hidden="true" /><span>{label}</span>
+        </button>)}
+      </div>)}
+    </div>
+  </nav>;
+}

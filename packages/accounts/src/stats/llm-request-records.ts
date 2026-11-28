@@ -12,6 +12,23 @@ export type LlmExecutionStatus = 'unknown' | 'accepted' | 'rejected' | 'cancelle
 export interface LlmRequestUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
+  /** 未上报时省略，不能视为零命中。已包含在 inputTokens 中。 */
+  readonly cachedInputTokens?: number;
+}
+
+export interface LlmUsageSummary {
+  readonly requestCount: number;
+  readonly succeededCount: number;
+  readonly failedCount: number;
+  readonly cancelledCount: number;
+  readonly pendingCount: number;
+  readonly usageReportedCount: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReportedCount: number;
+  readonly cacheEligibleInputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly models: readonly string[];
 }
 
 export interface LlmRequestError {
@@ -108,6 +125,7 @@ export interface LlmRequestRepository {
   complete(attemptId: string, completion: LlmRequestComplete): Promise<void>;
   setOutcome(attemptId: string, outcome: LlmRequestOutcome): Promise<void>;
   list(query: LlmRequestListQuery): Promise<RecordsPage<LlmRequestMetadata, LlmRequestCursor>>;
+  summarize(gameId: GameId): Promise<LlmUsageSummary>;
   detail(attemptId: string): Promise<LlmRequestDetail | undefined>;
   /** Supplement a settled abort, timeout or HTTP failure without changing its terminal status. */
   attachLateReceipt(attemptId: string, receipt: Pick<LlmRequestComplete, 'usage' | 'responseBody' | 'responseText'>): Promise<void>;

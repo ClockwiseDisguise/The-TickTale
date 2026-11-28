@@ -225,6 +225,21 @@ it.each([undefined, { prompt_tokens: -1, completion_tokens: 8 }, { prompt_tokens
   expect(receipts).toEqual([{ usage: null, durationMs: expect.any(Number) }]);
 });
 
+it.each([
+  [{ prompt_tokens_details: { cached_tokens: 80 } }, 80],
+  [{ prompt_cache_hit_tokens: 64 }, 64],
+  [{ prompt_tokens_details: { cached_tokens: 0 } }, 0],
+  [{ prompt_tokens_details: { cached_tokens: 121 } }, undefined],
+  [{ prompt_cache_hit_tokens: -1 }, undefined],
+])('retains valid cached input usage without inventing missing cache data %#', async (cache, expected) => {
+  const receipts: unknown[] = [];
+  await requestChatCompletion({ baseUrl: 'https://example.test', apiKey: 'key', model: 'm', messages: [],
+    onRequestFinished: receipt => receipts.push(receipt), fetch: async () => ({ ok: true, status: 200,
+      json: async () => ({ usage: { prompt_tokens: 120, completion_tokens: 8, ...cache }, choices: [{ message: { content: 'ok' } }] }) }) });
+  expect(receipts).toEqual([{ durationMs: expect.any(Number), usage: { inputTokens: 120, outputTokens: 8,
+    ...(expected === undefined ? {} : { cachedInputTokens: expected }) } }]);
+});
+
 it('accepts zero token counts and reports network failure once', async () => {
   const receipts: unknown[] = [];
   const request = { baseUrl: 'https://example.test', apiKey: 'key', model: 'm', messages: [],

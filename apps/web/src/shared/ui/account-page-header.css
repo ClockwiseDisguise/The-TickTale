@@ -1,0 +1,27 @@
+.account-main.account-section-page { padding-top: 20px; padding-bottom: 40px; }
+.account-page-header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+.account-page-header__back { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; margin-top: 2px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); }
+.account-page-header__back:hover { color: var(--gold-bright); border-color: var(--gold); background: var(--surface); }
+.account-page-header__copy { flex: 1; min-width: 0; }
+.account-page-header__copy h1 { margin: 0; color: var(--gold-bright); font-size: 1.625rem; line-height: 1.5; }
+.account-page-header__copy p { margin: 4px 0 0; color: var(--subtle); font-size: .875rem; line-height: 1.65; text-wrap: pretty; }
+.account-page-header__copy em { color: var(--blue); font-style: normal; }
+.account-page-header__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; max-width: 45%; }
+.account-page-header__actions .button { min-height: 40px; padding: 7px 12px; font-size: .875rem; }
+.account-section-page .profile-avatar-card h2, .account-section-page .profile-details .section-heading h2 { color: var(--gold-bright); }
+.account-section-page .profile-data dd, .account-section-page .profile-avatar-frame { color: var(--blue); }
+.account-section-page .profile-privacy > div > span, .account-section-page .profile-security > span,
+.account-section-page .ai-settings .section-heading h2, .account-section-page .ai-settings .section-heading h2 svg { color: var(--gold-bright); }
+.account-section-page .profile-visibility-options [aria-checked='true'] { color: var(--blue); border-color: var(--blue); }
+.account-section-page .friends-content h2, .account-section-page .friend-person strong { color: var(--gold-bright); }
+.account-section-page .friend-count, .account-section-page .friend-row__detail > span { color: var(--blue); }
+@media (max-width: 600px) {
+  .account-main.account-section-page { padding-top: 12px; padding-bottom: 24px; }
+  .account-page-header { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 16px; }
+  .account-page-header__back { flex-basis: 36px; width: 36px; height: 36px; margin-top: 0; }
+  .account-page-header__copy { flex-basis: 144px; }
+  .account-page-header__copy h1 { font-size: 1.25rem; line-height: 1.6; }
+  .account-page-header__copy p { font-size: .8125rem; margin-top: 2px; }
+  .account-page-header__actions { max-width: calc(100% - 48px); margin: 0 0 0 auto; }
+  .account-page-header__actions .button { min-height: 36px; padding: 6px 10px; font-size: .8125rem; }
+}

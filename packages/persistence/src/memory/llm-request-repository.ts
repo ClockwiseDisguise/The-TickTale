@@ -1,5 +1,5 @@
 import { DEFAULT_LLM_BODY_RETENTION_MS } from '@ticktale/accounts';
-import type { GameArchiveRepository, LlmRequestDetail, LlmRequestRepository } from '@ticktale/accounts';
+import type { GameArchiveRepository, LlmRequestDetail, LlmRequestRepository, LlmUsageSummary } from '@ticktale/accounts';
 import { emptyLlmBodies, llmLateReceipt, llmRequestCompletion, llmRequestMetadata, llmRequestOutcome, llmRequestStart } from '../llm-request-records.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
 
@@ -38,6 +38,20 @@ export function createInMemoryLlmRequestRepository(archive: GameArchiveRepositor
         .sort((left, right) => right.startedAt - left.startedAt || compareRecordIds(right.attemptId, left.attemptId))
         .map(llmRequestMetadata);
       return structuredClone(recordsPage(rows, recordPageSize(query.limit, 100), ({ attemptId, startedAt }) => ({ attemptId, startedAt })));
+    },
+    async summarize(gameId) {
+      const rows = [...requests.values()].filter(row => row.gameId === gameId);
+      const reported = rows.filter(row => row.usage !== null);
+      const cached = reported.filter(row => row.usage!.cachedInputTokens !== undefined);
+      const sum = (items: typeof rows, field: 'inputTokens' | 'outputTokens' | 'cachedInputTokens') => items.reduce((total, row) => total + (row.usage?.[field] ?? 0), 0);
+      return {
+        requestCount: rows.length, succeededCount: rows.filter(row => row.status === 'succeeded').length,
+        failedCount: rows.filter(row => row.status === 'failed').length, cancelledCount: rows.filter(row => row.status === 'cancelled').length,
+        pendingCount: rows.filter(row => row.status === 'pending').length, usageReportedCount: reported.length,
+        inputTokens: sum(reported, 'inputTokens'), outputTokens: sum(reported, 'outputTokens'),
+        cacheReportedCount: cached.length, cacheEligibleInputTokens: sum(cached, 'inputTokens'), cachedInputTokens: sum(cached, 'cachedInputTokens'),
+        models: [...new Set(rows.map(row => row.model))].sort(),
+      } satisfies LlmUsageSummary;
     },
     async detail(attemptId) {
       return structuredClone(requests.get(attemptId));

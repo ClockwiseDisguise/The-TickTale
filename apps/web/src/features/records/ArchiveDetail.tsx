@@ -5,6 +5,7 @@ import { ReadState, roster, source, status, storyteller, time } from './controls
 import { gameDetail } from './transport';
 import { useArchiveRead } from './useArchiveRead';
 import { ArchiveEvents } from './ArchiveEvents';
+import { GameAiUsage } from '../admin/GameAiUsage';
 
 export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
   gameId: string; onDebug?(id: string): void; back(): void; onDenied(): void;
@@ -27,6 +28,7 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
         <div><dt>真相揭示</dt><dd>{game.revealed ? '已揭示' : '未揭示'}</dd></div></dl>
       {game.incomplete && <p className="records-note">部分记录缺失。</p>}
       {'canFavorite' in game && !game.canFavorite && <p className="records-note">本局不在可收藏范围内。可收藏最近 20 场已计入战绩的对局，最多收藏 20 场。</p>}
+      {admin && <GameAiUsage gameId={gameId} live={game.status === 'running'} onDenied={onDenied} />}
       <h3>参与者</h3>
       {game.participants.length ? <div className="record-detail-table-wrap"><table className="record-detail-table">
         <thead><tr>{['席位', '参与者', '操控方式', '角色', '阵营', '状态', '胜负'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>

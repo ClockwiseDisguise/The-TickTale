@@ -5,7 +5,7 @@ const VERSION = protocol.PROTOCOL_VERSION;
 
 const profile = {
   id: 'account-1', username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user',
+  avatar: null, avatarFrameId: null, bubbleThemeId: null, createdAt: 1000, recordsVisibility: 'public', role: 'user', tutorialSeen: false,
 };
 const room = {
   id: '123456', title: '今晚的钟楼', status: 'lobby', hostId: 'account-1', storyteller: { kind: 'human', accountId: 'account-1' },
@@ -262,7 +262,7 @@ describe('AI settings contracts', () => {
     const response = {
       entries: [{
         id: 'primary', presetId: 'preset-1', baseUrl: 'https://api.example.com/v1', model: 'model-a', hasKey: true,
-        available: true,
+        available: true, thinking: 'auto',
       }],
       updatedAt: null,
     };
@@ -270,7 +270,7 @@ describe('AI settings contracts', () => {
     // 预设不可用的条目仍随配置返回，只是 baseUrl 为空。
     expect(protocol.aiSettingsResponseSchema.parse({
       entries: [{
-        id: 'primary', presetId: 'preset-1', baseUrl: null, model: 'model-a', hasKey: true, available: false,
+        id: 'primary', presetId: 'preset-1', baseUrl: null, model: 'model-a', hasKey: true, available: false, thinking: 'auto',
       }],
       updatedAt: null,
     })).toMatchObject({ entries: [{ available: false, baseUrl: null }] });

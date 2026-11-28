@@ -56,6 +56,23 @@ export function createPostgresLlmRequestRepository<TResult extends PgQueryResult
       )).orderBy(desc(requests.startedAt), sql`${byAttemptId} desc`).limit(limit + 1);
       return recordsPage(rows, limit, ({ attemptId, startedAt }) => ({ attemptId, startedAt }));
     },
+    async summarize(gameId) {
+      const [summary] = await database.select({
+        requestCount: sql<number>`count(*)`.mapWith(Number),
+        succeededCount: sql<number>`count(*) filter (where ${requests.status} = 'succeeded')`.mapWith(Number),
+        failedCount: sql<number>`count(*) filter (where ${requests.status} = 'failed')`.mapWith(Number),
+        cancelledCount: sql<number>`count(*) filter (where ${requests.status} = 'cancelled')`.mapWith(Number),
+        pendingCount: sql<number>`count(*) filter (where ${requests.status} = 'pending')`.mapWith(Number),
+        usageReportedCount: sql<number>`count(${requests.usage}->>'inputTokens')`.mapWith(Number),
+        inputTokens: sql<number>`coalesce(sum((${requests.usage}->>'inputTokens')::bigint), 0)`.mapWith(Number),
+        outputTokens: sql<number>`coalesce(sum((${requests.usage}->>'outputTokens')::bigint), 0)`.mapWith(Number),
+        cacheReportedCount: sql<number>`count(${requests.usage}->>'cachedInputTokens')`.mapWith(Number),
+        cacheEligibleInputTokens: sql<number>`coalesce(sum((${requests.usage}->>'inputTokens')::bigint) filter (where ${requests.usage}->>'cachedInputTokens' is not null), 0)`.mapWith(Number),
+        cachedInputTokens: sql<number>`coalesce(sum((${requests.usage}->>'cachedInputTokens')::bigint), 0)`.mapWith(Number),
+        models: sql<string[]>`coalesce(array_agg(distinct ${requests.model} order by ${requests.model}), array[]::text[])`,
+      }).from(requests).where(eq(requests.gameId, gameId));
+      return summary!;
+    },
     async detail(attemptId) {
       const [request] = await database.select().from(requests).where(eq(requests.attemptId, attemptId)).limit(1);
       return request;

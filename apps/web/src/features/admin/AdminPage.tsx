@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, LoaderCircle, RefreshCw, Search, Shield } from 'lucide-react';
+import { LoaderCircle, RefreshCw, Search, Shield } from 'lucide-react';
+import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
-import { MotionTabs, preservePanelViewport } from '../../shared/motion';
+import { preservePanelViewport } from '../../shared/motion';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
@@ -17,15 +18,11 @@ import { BubbleThemes } from './BubbleThemes';
 import { ServerStatus } from './ServerStatus';
 import { GameArchive } from '../records/GameArchive';
 import { LlmRequests } from './LlmRequests';
+import { AdminNavigation, type AdminTab } from './AdminNavigation';
 import './admin.css';
 
 const PAGE_SIZE = 20;
 const roomStatus: Record<AdminRoomDto['status'], string> = { lobby: '准备中', playing: '进行中', finished: '已结束', closed: '已关闭' };
-const ADMIN_TABS = ['accounts', 'rooms', 'games', 'traces', 'invitations', 'avatarFrames', 'bubbleThemes', 'aiPresets', 'status'] as const;
-type AdminTab = typeof ADMIN_TABS[number];
-const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
-  accounts: '账号管理', rooms: '房间管理', games: '对局记录', traces: 'AI 调试', invitations: '邀请注册', avatarFrames: '头像框', bubbleThemes: '气泡主题', aiPresets: 'AI 预设', status: '服务器状态',
-};
 type Action =
   | { kind: 'account'; account: AdminAccountDto }
   | { kind: 'room'; room: AdminRoomDto }
@@ -154,15 +151,17 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     : `确认${action.account.status === 'active' ? '停用' : '启用'}账号？`;
   const confirmText = action?.kind === 'email' ? '保存邮箱' : action?.kind === 'password' ? '确认重置' : '确认操作';
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
-  return <main className="account-main admin-page">
-    <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>后台管理</h1><p className="muted">管理账号、房间、注册邀请、头像框、气泡主题、AI 服务与服务器状态。</p></div><span className="admin-identity"><Shield size={16} />{profile.displayName}</span></div>
-    <MotionTabs className="profile-tabs admin-tabs" activeKey={tab} label="后台管理模块">{ADMIN_TABS.map(id => <button key={id} type="button" id={`admin-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => changeTab(id)}>{ADMIN_TAB_LABELS[id]}</button>)}</MotionTabs>
+  return <main className="account-main admin-page account-section-page">
+    <AccountPageHeader title="后台管理" description={<>管理用户与房间，查看<em>对局记录与 AI 用量</em>，维护外观和服务。</>} onHome={onHome}
+      actions={<span className="admin-identity"><Shield size={16} />{profile.displayName}</span>} />
+    <div className="admin-layout">
+    <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
       {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
         : tab === 'games' ? <GameArchive initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
         : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
+      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '查找账号，管理资料与登录权限。' : '查看房间状态、成员与剧本，管理进行中的房间。'}</p></div>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();
         const nextQuery = search.trim();
@@ -188,6 +187,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={stale || busy || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={stale || busy || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
       </>}
     </section>
+    </div>
     {action && <Modal title={modalTitle} dismissible={!busy} onClose={() => setAction(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setAction(null)}>取消</button><button type="button" className={action.kind === 'email' || action.kind === 'password' ? 'button button--primary' : 'button button--danger'} disabled={busy || stale} onClick={() => void execute()}>{busy ? busyText : confirmText}</button></>}>
       {action.kind === 'email' ? <>
         <p>修改「{action.account.displayName}」（@{action.account.username}）的邮箱；邮箱只用于账号展示与唯一性，不参与登录。</p>

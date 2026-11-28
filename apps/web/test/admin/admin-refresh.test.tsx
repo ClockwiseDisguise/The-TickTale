@@ -55,7 +55,7 @@ it.each(['filter', 'search', 'page'] as const)('hides old accounts while loading
     ? Promise.resolve(Response.json({ accounts: [account], total: 25 })) : next.promise));
   render(<AdminPage profile={admin} onHome={() => {}} />);
   await screen.findByText('爱丽丝');
-  if (kind === 'filter') fireEvent.change(screen.getByRole('combobox'), { target: { value: 'disabled' } });
+  if (kind === 'filter') fireEvent.change(screen.getByRole('combobox', { name: '状态筛选' }), { target: { value: 'disabled' } });
   else if (kind === 'search') {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bob' } });
     fireEvent.click(screen.getByRole('button', { name: '搜索账号' }));
@@ -141,7 +141,7 @@ it('ignores an in-flight list response after an admin write loses permission', a
   render(<AdminPage profile={admin} onHome={() => {}} />);
   fireEvent.click(await screen.findByRole('button', { name: '停用账号' }));
   fireEvent.click(screen.getByRole('button', { name: '确认操作' }));
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'disabled' } });
+  fireEvent.change(screen.getByRole('combobox', { name: '状态筛选' }), { target: { value: 'disabled' } });
   expect(screen.getByText('正在读取账号…')).toBeTruthy();
   await act(async () => { write.resolve(Response.json({ error: { code: 'forbidden' } }, { status: 403 })); });
   expect((await screen.findByRole('alert')).textContent).toContain('管理权限已失效');

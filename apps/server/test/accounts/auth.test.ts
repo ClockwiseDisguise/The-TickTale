@@ -748,7 +748,11 @@ describe('account HTTP API cross-origin access', () => {
     const at = Date.now();
     await server.services.llmRequests.start({ attemptId: 'trial', requestId: 'logic', kind: 'initial', gameId, roomId, actorId: 'bot',
       actorKind: 'player', seat: 2, day: 1, task: 'vote', model: 'model-a', startedAt: at, requestBody: 'private' });
-    await server.services.llmRequests.complete('trial', { status: 'failed', completedAt: at, responseBody: 'upstream error' });
+    await server.services.llmRequests.complete('trial', { status: 'failed', completedAt: at, responseBody: 'upstream error',
+      usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 60 } });
+    const getUsage = (session?: string, id = 'live-trace') => fetch(server.base + '/api/admin/games/' + id + '/ai-usage', { headers: session ? { cookie: session } : {} });
+    expect((await getUsage()).status).toBe(401);
+    expect((await getUsage(cookie)).status).toBe(403);
     const get = (suffix: string, session?: string) => fetch(server.base + '/api/admin/llm-requests' + suffix, { headers: session ? { cookie: session } : {} });
     for (const suffix of ['', '/trial', '/trial/export']) {
       expect((await get(suffix)).status).toBe(401);
@@ -757,6 +761,10 @@ describe('account HTTP API cross-origin access', () => {
     }
     await server.services.administration.setRoleByUsername('alice', 'admin');
     const page = await read<LlmRequestListDto>(await get('?gameId=live-trace&actorId=bot&seat=2&task=vote&model=model-a&status=failed', cookie));
+    const usage = await getUsage(cookie);
+    expect(usage.headers.get('cache-control')).toBe('no-store');
+    expect(await usage.json()).toMatchObject({ requestCount: 1, failedCount: 1, inputTokens: 100, outputTokens: 20, cachedInputTokens: 60, models: ['model-a'] });
+    expect((await getUsage(cookie, 'missing')).status).toBe(404);
     expect(page.items).toHaveLength(1);
     expect(page.items[0]).not.toHaveProperty('requestBody');
     expect((await read<LlmRequestListDto>(await get('?seat=3', cookie))).items).toHaveLength(0);

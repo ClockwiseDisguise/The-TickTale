@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, Award, KeyRound } from 'lucide-react';
+import { Award, KeyRound } from 'lucide-react';
+import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AiSettings } from './AiSettings';
@@ -20,9 +21,8 @@ const VISIBILITY_DESCRIPTION: Record<RecordsVisibility, string> = {
 export function SettingsPage({ profile, transport, onUpdate, onHome, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void; onHome: () => void; notify: Notify;
 }) {
-  return <main className="account-main profile-page settings-page">
-    <button type="button" className="back-link" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="profile-heading"><div><h1>设置</h1><p className="muted">管理统计隐私、看板娘、AI 说书人与账号安全。</p></div></div>
+  return <main className="account-main profile-page settings-page account-section-page">
+    <AccountPageHeader title="设置" description={<>管理统计隐私、看板娘、<em>AI 说书人</em>与账号安全。</>} onHome={onHome} />
     <section className="panel settings-panel">
       <ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
       <MascotSettings />

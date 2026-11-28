@@ -1,6 +1,6 @@
 import type { createModelTrace } from './model-trace.js';
 
-export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number }
+export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number; readonly cachedInputTokens?: number }
 export interface RequestReceipt { readonly usage: RequestUsage | null; readonly durationMs: number }
 export type RequestTask = 'public-chat' | 'human-private-chat' | 'ai-private-chat' | 'ability' | 'nomination' | 'vote' | 'storyteller';
 export type RequestAttempt = 'initial' | 'repair' | 'fallback';
@@ -329,5 +329,11 @@ function readUsage(payload: unknown): RequestUsage | null {
   const { prompt_tokens: inputTokens, completion_tokens: outputTokens } = usage as Record<string, unknown>;
   if (typeof inputTokens !== 'number' || !Number.isSafeInteger(inputTokens) || inputTokens < 0
     || typeof outputTokens !== 'number' || !Number.isSafeInteger(outputTokens) || outputTokens < 0) return null;
-  return { inputTokens, outputTokens };
+  const fields = usage as Record<string, unknown>;
+  const details = fields.prompt_tokens_details;
+  const cached = details && typeof details === 'object' ? (details as Record<string, unknown>).cached_tokens : undefined;
+  const cachedInputTokens = cached ?? fields.prompt_cache_hit_tokens;
+  return { inputTokens, outputTokens,
+    ...(typeof cachedInputTokens === 'number' && Number.isSafeInteger(cachedInputTokens) && cachedInputTokens >= 0 && cachedInputTokens <= inputTokens
+      ? { cachedInputTokens } : {}) };
 }

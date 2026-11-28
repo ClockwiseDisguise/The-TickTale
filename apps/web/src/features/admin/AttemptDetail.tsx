@@ -66,6 +66,7 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
         '开始时间': time(attempt.startedAt), '完成时间': attempt.completedAt === null ? '—' : time(attempt.completedAt),
         '耗时': attempt.durationMs === null ? '—' : attempt.durationMs + ' ms',
         '输入 / 输出 Token': attempt.usage ? attempt.usage.inputTokens + ' / ' + attempt.usage.outputTokens : '未报告',
+        '缓存命中 Token': attempt.usage?.cachedInputTokens ?? '未报告',
         '提示词摘要': attempt.promptDigest ?? '—', '内容摘要': attempt.contentDigest ?? '—',
       }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <button className="text-button" type="button" onClick={() => onGame(attempt.gameId)}>查看对应对局</button>

@@ -19,7 +19,7 @@ export const llmRequestMetadataSchema = z.strictObject({
   seat: z.number().int().positive().nullable(), day: timestampSchema, task: z.string(), model: z.string(),
   startedAt: timestampSchema, completedAt: timestampSchema.nullable(), durationMs: timestampSchema.nullable(),
   promptDigest: z.string().nullable(), contentDigest: z.string().nullable(), status,
-  usage: z.strictObject({ inputTokens: timestampSchema, outputTokens: timestampSchema }).nullable(),
+  usage: z.strictObject({ inputTokens: timestampSchema, outputTokens: timestampSchema, cachedInputTokens: timestampSchema.optional() }).nullable(),
   parseStatus: z.enum(['pending', 'succeeded', 'failed', 'skipped', 'interrupted']),
   executionStatus: z.enum(['unknown', 'accepted', 'rejected', 'cancelled', 'expired', 'silent']), expired: z.boolean(),
 });
@@ -34,3 +34,11 @@ export type LlmRequestListQueryDto = z.infer<typeof llmRequestListQuerySchema>;
 export type LlmRequestMetadataDto = z.infer<typeof llmRequestMetadataSchema>;
 export type LlmRequestListDto = z.infer<typeof llmRequestListSchema>;
 export type LlmRequestDetailDto = z.infer<typeof llmRequestDetailSchema>;
+
+export const llmUsageSummarySchema = z.strictObject({
+  requestCount: timestampSchema, succeededCount: timestampSchema, failedCount: timestampSchema,
+  cancelledCount: timestampSchema, pendingCount: timestampSchema, usageReportedCount: timestampSchema,
+  inputTokens: timestampSchema, outputTokens: timestampSchema, cacheReportedCount: timestampSchema,
+  cacheEligibleInputTokens: timestampSchema, cachedInputTokens: timestampSchema, models: z.array(z.string()),
+});
+export type LlmUsageSummaryDto = z.infer<typeof llmUsageSummarySchema>;

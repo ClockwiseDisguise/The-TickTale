@@ -83,10 +83,17 @@
 .archive-facts dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .archive-workspace .record-detail-table-wrap { max-width: 100%; }
 .archive-workspace .record-detail-table td { white-space: normal; overflow-wrap: anywhere; }
-.archive-workspace .record-detail-journal { display: block; }
+.archive-workspace .record-detail-journal { display: grid; gap: 12px; }
+.archive-workspace .record-detail-journal > .records-toolbar h3 { margin: 0; font-size: 1rem; }
+.archive-workspace .record-detail-journal > .records-toolbar .records-note { margin: 0; }
+.archive-workspace .record-detail-journal > .journal-view, .archive-workspace .archive-chat-group { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.archive-workspace .game-disclosure .game-disclosure__heading { color: var(--gold-bright); font-family: var(--font-body); font-size: .875rem; font-weight: 500; line-height: 1.6; }
+.archive-workspace .journal-phase-group .game-timeline { margin: 0; }
 .archive-workspace .journal-view { max-height: none; overflow: visible; }
 .archive-chat { border-bottom: 1px solid var(--line); padding: 12px 0; }
+.archive-chat:last-child { border-bottom: 0; }
 .archive-chat header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.archive-chat header strong { color: var(--blue); overflow-wrap: anywhere; }
 .archive-chat p { white-space: pre-wrap; margin: 4px 0 0; }
 .trace-body { margin-block: 20px; }
 .trace-body pre { display: block; max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; margin: 0;

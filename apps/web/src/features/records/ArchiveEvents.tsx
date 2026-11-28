@@ -2,17 +2,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminGameRecordDetailDto, GameRecordEventsDto } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
 import { JournalList } from '../game/journal/JournalList';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { ReadState, time } from './controls';
 import { gameEvents } from './transport';
 import { useArchiveRead } from './useArchiveRead';
 
 type EventRow = GameRecordEventsDto['items'][number];
-type Group = { id: string; kind: 'journal'; entries: JournalEntry[] } | { id: string; kind: 'chat'; entry: Extract<EventRow['payload'], { kind: 'chat' }>['entry'] };
+type ChatEntry = Extract<EventRow['payload'], { kind: 'chat' }>['entry'];
+type Group = { id: string; kind: 'journal'; entries: JournalEntry[] } | { id: string; kind: 'chat'; entries: ChatEntry[] };
 function groupEvents(rows: EventRow[]) {
   const groups: Group[] = [];
   for (const row of rows) {
     const previous = groups.at(-1);
-    if (row.payload.kind === 'chat') groups.push({ id: row.id, kind: 'chat', entry: row.payload.entry });
+    if (row.payload.kind === 'chat') {
+      if (previous?.kind === 'chat') previous.entries.push(row.payload.entry);
+      else groups.push({ id: row.id, kind: 'chat', entries: [row.payload.entry] });
+    }
     else if (previous?.kind === 'journal') previous.entries.push(row.payload.entry);
     else groups.push({ id: row.id, kind: 'journal', entries: [row.payload.entry] });
   }
@@ -57,7 +62,9 @@ function EventStream({ admin, game, onDenied, restart }: {
     {result.data && <>{result.data.clipped && <p className="records-note">当前显示最近加载的 600 条。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
       {!groups.length && <p className="records-note">暂无可见事件或公开聊天。</p>}
       {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
-        : <article className="archive-chat" key={group.id}><header><strong>{group.entry.sender.displayName}</strong><small>公开发言 · {time(group.entry.at)}</small></header><p>{group.entry.body}</p></article>)}
+        : <Disclosure key={group.id} title="公开对话" className="archive-chat-group" headingLevel={4} defaultOpen count={group.entries.length}>
+          {group.entries.map(entry => <article className="archive-chat" key={entry.seq}><header><strong>{entry.sender.displayName}</strong><small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p></article>)}
+        </Disclosure>)}
       {result.data.nextCursor && <button className="button button--secondary" type="button" disabled={result.loading} onClick={result.refresh}>加载更多事件</button>}
     </>}
   </section>;

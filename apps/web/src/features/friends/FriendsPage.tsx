@@ -2,7 +2,8 @@ import { isHumanStoryteller } from '../../shared/roomIdentity';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AvatarFrameDto, FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
-import { ArrowLeft, Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
+import { Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
+import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
@@ -124,9 +125,9 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
   ];
   const visibleFriends = data?.list.friends.filter(friend => `${friend.profile.displayName} ${friend.profile.username}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) ?? [];
   const disabled = busy || loading || !!loadError;
-  return <main className="account-main friends-page">
-    <button className="back-link" type="button" onClick={onHome}><ArrowLeft size={16} />返回大厅</button>
-    <div className="friends-heading"><div><h1>钟楼好友</h1><p className="muted">记住同桌的默契，相约下一次钟响。</p></div><button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button></div>
+  return <main className="account-main friends-page account-section-page">
+    <AccountPageHeader title="钟楼好友" description={<>记住<em>同桌的默契</em>，相约下一次钟响。</>} onHome={onHome}
+      actions={<button type="button" className="button button--secondary" disabled={busy || loading} onClick={() => void refresh()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button>} />
     {activeRoom && <div className="resume-banner"><DoorOpen size={22} /><div><strong>邀请好友加入你的房间</strong><p>{activeRoom.title} · {activeRoom.id}</p></div><button className="button button--secondary" type="button" onClick={onResume}>返回房间</button></div>}
     <section className="friends-workspace" aria-label="好友管理">
       <MotionTabs activeKey={tab} label="好友功能" className="friends-tabs">{tabs.map(item => <button type="button" role="tab" id={`friends-tab-${item.id}`} aria-controls={`friends-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} key={item.id} onClick={() => changeTab(item.id)}>{item.icon}<span>{item.label}</span>{!!item.count && <span className="friend-count">{item.count}</span>}</button>)}</MotionTabs>

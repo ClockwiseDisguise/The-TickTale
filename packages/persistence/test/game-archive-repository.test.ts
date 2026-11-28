@@ -318,6 +318,29 @@ const prompt: LlmRequestStart = {
 };
 
 function llmContract(repository: () => LlmRequestRepository, archive: () => GameArchiveRepository) {
+  it('summarizes every attempt for one game and preserves unknown cache coverage after expiry', async () => {
+    const requests = repository();
+    await archive().start(mixed);
+    await archive().start({ ...mixed, gameId: 'other-game' as GameId });
+    for (let i = 0; i < 105; i++) {
+      const attemptId = 'summary-' + i;
+      await requests.start({ ...prompt, attemptId });
+      await requests.complete(attemptId, { status: 'succeeded', completedAt: 2000,
+        usage: { inputTokens: 100, outputTokens: 10, ...(i < 100 ? { cachedInputTokens: 60 } : {}) } });
+    }
+    await requests.start({ ...prompt, attemptId: 'failed' });
+    await requests.complete('failed', { status: 'failed', completedAt: 2000 });
+    await requests.start({ ...prompt, attemptId: 'pending' });
+    await requests.start({ ...prompt, attemptId: 'other', gameId: 'other-game' as GameId });
+    await requests.expireBodies(10000, 100);
+    expect(await requests.summarize(gameId)).toEqual({
+      requestCount: 107, succeededCount: 105, failedCount: 1, cancelledCount: 0, pendingCount: 1,
+      usageReportedCount: 105, inputTokens: 10500, outputTokens: 1050,
+      cacheReportedCount: 100, cacheEligibleInputTokens: 10000, cachedInputTokens: 6000, models: ['model-a'],
+    });
+    expect(await requests.summarize('missing' as GameId)).toMatchObject({ requestCount: 0, models: [] });
+  });
+
   it('settles abandoned physical sends without fabricating a response or execution', async () => {
     const requests = repository();
     await archive().start(mixed);
