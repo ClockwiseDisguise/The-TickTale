@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { stampRelease, verifyRelease } from './ai-release.mjs';
+import { describePlayerBundle, stampRelease, verifyRelease } from './ai-release.mjs';
 
 test('detects split frontend/backend releases and verifies a paired restore on disk', async () => {
   const stage = mkdtempSync(join(tmpdir(), 'ticktale-pair-'));
@@ -34,6 +34,15 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   const old = await stampRelease(live, 'a'.repeat(40));
   assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','playerProtocol','playerBundleSha256'].sort());
   await verifyRelease(live, old.revision);
+  const timingPath = 'apps/server/src/application/ai-player/config/timing.json';
+  const originalTiming = readFileSync(join(live, timingPath), 'utf8');
+  const { typingPauseMs, ...timing } = JSON.parse(originalTiming);
+  const reordered = Object.fromEntries(Object.entries(timing.speechDelaysMs).reverse());
+  for (const variant of [timing, { ...timing, typingPauseMs: 5000 }, { ...timing, typingPauseMs, speechDelaysMs: reordered }]) {
+    set(timingPath, JSON.stringify(variant));
+    assert.equal((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
+  }
+  set(timingPath, originalTiming);
   cpSync(live, backup, { recursive: true });
   set('apps/web/dist/assets/game.js', 'let edition = 2;');
   set('apps/server/src/server.ts', 'export const edition = 2;');

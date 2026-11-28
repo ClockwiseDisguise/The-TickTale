@@ -1,7 +1,7 @@
 import type { PlayerCallOptions, PlayerTurnResult, SpeechAnswer } from '@ticktale/llm/player';
 import { playerTiming, type PlayerTiming } from './player-timing.js';
 import type { TurnReceipt } from './room-ai-turns.js';
-import { sampleSpeechTime, speechDelaysMs, speechOrder } from './speech-timing.js';
+import { sampleSpeechTime, speechOrder } from './speech-timing.js';
 import type { SpeechCompletion, SpeechRequest } from './speech-types.js';
 
 type Failure = 'cancelled' | 'expired' | 'failed';
@@ -18,6 +18,8 @@ type Job = {
   first?: TurnReceipt;
   lastSeq?: number;
   bubble: number;
+  committingAt?: number;
+  channelReleased?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 };
 
@@ -28,6 +30,7 @@ export function createRoomSpeechQueue(options: {
   now?: () => number;
   random?: () => number;
   timing?: PlayerTiming;
+  onReceiptTimeout?: (requestId: string, playerId: string, operationId: string) => void;
   onComplete?: (event: SpeechCompletion) => void;
 } = {}) {
   const { now = Date.now, random = Math.random, timing = playerTiming, onComplete } = options;
@@ -36,7 +39,7 @@ export function createRoomSpeechQueue(options: {
   const seenOpportunities = new Set<string>();
   const seenRequests = new Set<string>();
   const channelQuiet = new Map<string, number>();
-  const typingQuiet = new Map<string, number>();
+  const releasedSeats = new Set<string>();
   const privateReadyAt = new Map<string, number>();
   const publishing = new Map<string, Job>();
   let publicReadyAt = 0;
@@ -49,7 +52,7 @@ export function createRoomSpeechQueue(options: {
     seenOpportunities.clear();
     seenRequests.clear();
     channelQuiet.clear();
-    typingQuiet.clear();
+    releasedSeats.clear();
     privateReadyAt.clear();
     resolveDrain();
   }
@@ -57,6 +60,7 @@ export function createRoomSpeechQueue(options: {
   function complete(job: Job, kind: Failure | 'accepted', receipt?: TurnReceipt) {
     const { playerId, opportunityId, requestId, task, requestTask, deadlineAt } = job.request;
     if (!jobs.delete(requestId)) return;
+    if (job.channelReleased) releasedSeats.delete(playerId);
     clearTimeout(job.timer);
     receipts.delete(operation(job));
     if (publishing.get(job.channel) === job) publishing.delete(job.channel);
@@ -69,10 +73,12 @@ export function createRoomSpeechQueue(options: {
     else if (draft && 'silent' in draft.answer) {
       event = { ...identity, kind: 'silent', result: { ...draft, answer: draft.answer } };
     } else if (draft && 'say' in draft.answer && receipt && job.lastSeq !== undefined) {
-      if (job.channel === publicChannel) {
-        const gap = task.trigger === 'opening' ? timing.openingGapMs : timing.publicGapMs;
-        publicReadyAt = now() + sampleSpeechTime(gap, random);
-      } else privateReadyAt.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
+      if (!job.channelReleased) {
+        if (job.channel === publicChannel) {
+          const gap = task.trigger === 'opening' ? timing.openingGapMs : timing.publicGapMs;
+          publicReadyAt = now() + sampleSpeechTime(gap, random);
+        } else privateReadyAt.set(job.channel, now() + sampleSpeechTime(timing.directCooldownMs, random));
+      }
       event = { ...identity, kind: 'speech-ready', result: { ...draft, answer: draft.answer }, receipt, lastSeq: job.lastSeq };
     } else event = { ...identity, kind: 'failed' };
     try { onComplete?.(structuredClone(event)); } catch { /* Observers cannot change scheduling. */ }
@@ -101,9 +107,7 @@ export function createRoomSpeechQueue(options: {
   }
 
   function paused(job: Job, at: number) {
-    if (job.request.debouncedHumanWake) return false;
-    const bypassTyping = job.channel === publicChannel && (job.request.task.trigger === 'defense' || job.request.task.trigger === 'prosecute');
-    return at < (channelQuiet.get(job.channel) ?? 0) || (!bypassTyping && at < (typingQuiet.get(job.channel) ?? 0));
+    return !job.request.debouncedHumanWake && at < (channelQuiet.get(job.channel) ?? 0);
   }
 
   function canSend(job: Job) {
@@ -148,13 +152,29 @@ export function createRoomSpeechQueue(options: {
     return job.bubble === 0 ? job.request.requestId : `${job.request.requestId}.${job.bubble + 1}`;
   }
 
+  function beginWrite(job: Job, operationId: string) {
+    job.phase = 'committing';
+    job.committingAt = now();
+    receipts.set(operationId, job);
+  }
+
+  function checkReceiptTimeout(job: Job) {
+    if (job.channelReleased || job.committingAt === undefined || now() - job.committingAt < timing.receiptUnknownTimeoutMs) return;
+    // Only yield scheduling. The original seat, request and write remain owned until a definitive receipt.
+    job.channelReleased = true;
+    releasedSeats.add(job.request.playerId);
+    if (publishing.get(job.channel) === job) publishing.delete(job.channel);
+    try { options.onReceiptTimeout?.(job.request.requestId, job.request.playerId, operation(job)); }
+    catch { /* A warning observer cannot affect ownership. */ }
+  }
+
   function endBurst(job: Job) {
     if (job.first && job.request.turns.observe(job.first)) complete(job, 'accepted', job.first);
   }
 
   function advance(job: Job) {
     job.bubble++;
-    if (disposed || !job.draft || !('say' in job.draft.answer) || job.bubble >= job.draft.answer.say.length) {
+    if (disposed || job.channelReleased || !job.draft || !('say' in job.draft.answer) || job.bubble >= job.draft.answer.say.length) {
       endBurst(job);
       return;
     }
@@ -162,7 +182,7 @@ export function createRoomSpeechQueue(options: {
   }
 
   function waitForTail(job: Job) {
-    if (disposed) return endBurst(job);
+    if (disposed || job.channelReleased) return endBurst(job);
     job.phase = 'tail';
     const answer = job.draft!.answer;
     if (!('say' in answer)) return;
@@ -207,14 +227,13 @@ export function createRoomSpeechQueue(options: {
     if (!('say' in answer)) return;
     let preflightUnavailable = false;
     function allowed() {
-      if (disposed) return false;
+      if (disposed || job.channelReleased) return false;
       try { return job.request.tailValid(); }
       catch { preflightUnavailable = true; return false; }
     }
     if (!allowed()) return preflightUnavailable ? waitForTail(job) : endBurst(job);
     const id = operation(job);
-    job.phase = 'committing';
-    receipts.set(id, job);
+    beginWrite(job, id);
     try {
       const effect = await job.request.write(answer.say[job.bubble]!, allowed, id);
       if (receipts.get(id) !== job) return;
@@ -259,9 +278,8 @@ export function createRoomSpeechQueue(options: {
       },
       async write(answer, canPublish) {
         if (!('say' in answer)) return 'rejected';
-        job.phase = 'committing';
-        receipts.set(request.requestId, job);
-        const effect = await request.write(answer.say[0]!, () => canPublish() && canSend(job), request.requestId);
+        beginWrite(job, request.requestId);
+        const effect = await request.write(answer.say[0]!, () => !job.channelReleased && canPublish() && canSend(job), request.requestId);
         return firstEffect(job, effect);
       },
       async lookup() {
@@ -270,8 +288,8 @@ export function createRoomSpeechQueue(options: {
     }).then(outcome => settle(job, outcome));
   }
 
-  function pause(channel: string, forMs: number, windows: Map<string, number>) {
-    if (!disposed) windows.set(channel, now() + forMs);
+  function noteMessage(channel: string) {
+    if (!disposed) channelQuiet.set(channel, now() + timing.humanPauseMs);
   }
 
   return {
@@ -281,7 +299,7 @@ export function createRoomSpeechQueue(options: {
       if (seenOpportunities.has(eventKey) || seenRequests.has(input.requestId)) return false;
       const request = { ...input, task: structuredClone(input.task), route: structuredClone(input.route) };
       const channel = request.route.channel === 'direct' ? directChannel(input.playerId, request.route.peerAccountId) : request.route.channel;
-      const notBefore = now() + sampleSpeechTime(speechDelaysMs[request.task.trigger], random);
+      const notBefore = now() + sampleSpeechTime(timing.speechDelaysMs[request.task.trigger], random);
       seenOpportunities.add(eventKey);
       seenRequests.add(request.requestId);
       jobs.set(request.requestId, { request, channel, notBefore, phase: 'waiting', bubble: 0, controller: new AbortController() });
@@ -291,7 +309,8 @@ export function createRoomSpeechQueue(options: {
       if (disposed) return;
       const ordered = [...jobs.values()].sort((left, right) => speechOrder[left.request.task.trigger] - speechOrder[right.request.task.trigger]);
       for (const job of ordered) {
-        if (!jobs.has(job.request.requestId) || job.phase === 'committing') continue;
+        if (!jobs.has(job.request.requestId)) continue;
+        if (job.phase === 'committing') { checkReceiptTimeout(job); continue; }
         try {
           if (job.phase === 'tail') { void sendTail(job); continue; }
           if (!valid(job)) stop(job, job.failure ?? 'cancelled');
@@ -300,7 +319,7 @@ export function createRoomSpeechQueue(options: {
         } catch { stop(job, 'failed'); }
       }
     },
-    publicTyping: () => now() < (typingQuiet.get(publicChannel) ?? 0),
+    waitingForReceipt: (playerId: string) => releasedSeats.has(playerId),
     cancel(requestId: string) {
       const job = jobs.get(requestId);
       if (!job) return false;
@@ -308,12 +327,10 @@ export function createRoomSpeechQueue(options: {
       return true;
     },
     noteHumanMessage(sender?: string, peer?: string) {
-      pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.humanPauseMs, channelQuiet);
+      noteMessage(sender && peer ? directChannel(sender, peer) : publicChannel);
     },
-    noteEvilMessage() { pause('evil', timing.humanPauseMs, channelQuiet); },
-    noteHumanTyping(sender?: string, peer?: string) {
-      pause(sender && peer ? directChannel(sender, peer) : publicChannel, timing.typingPauseMs, typingQuiet);
-    },
+    noteEvilMessage() { noteMessage('evil'); },
+    noteHumanTyping(_sender?: string, _peer?: string) { /* Compatibility with existing typing notifications. */ },
     observe(receipt: TurnReceipt) {
       const job = receipts.get(receipt.operationId);
       return job ? observe(job, receipt) : false;

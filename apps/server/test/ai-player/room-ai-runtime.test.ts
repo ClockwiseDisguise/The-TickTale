@@ -4,10 +4,11 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
 import { createCredentialCipher } from '@ticktale/accounts';
 import { fileURLToPath } from 'node:url';
-import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { parsePlayerTiming, playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { readServerConfig } from '../../src/infrastructure/env.js';
 import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import type { RoomView } from '@ticktale/room';
+import * as roomPlayers from '../../src/application/ai-player/runtime/room-ai-players.js';
 import { createRoomAiRuntime, seatPersona, type RoomPlayerBinding } from '../../src/application/ai-player/runtime/room-ai-runtime.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import type { AccountId } from '@ticktale/core';
@@ -30,6 +31,10 @@ it('produces the same bundle fingerprint from loaded content and the release art
   const root = new URL('../../../../', import.meta.url);
   const { describePlayerBundle } = await import(new URL('scripts/ai-release.mjs', root).href);
   expect(roomPlayerBundle(content, playerTiming)).toMatchObject(await describePlayerBundle(fileURLToPath(root)));
+  const reordered = { ...playerTiming, typingPauseMs: 5000, speechDelaysMs: {
+    ...Object.fromEntries(Object.entries(playerTiming.speechDelaysMs).reverse()),
+  } } as typeof playerTiming;
+  expect(roomPlayerBundle(content, reordered)).toEqual(roomPlayerBundle(content, parsePlayerTiming(reordered)));
   expect(readServerConfig({ TICKTALE_PLAYER_INPUT_CAPACITY_CHARS: '65000' }).inputCapacityChars).toBe(65000);
   expect(readServerConfig({}).inputCapacityChars).toBeUndefined();
   expect(() => readServerConfig({ TICKTALE_PLAYER_INPUT_CAPACITY_CHARS: '0' })).toThrow();
@@ -53,7 +58,9 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   await services.aiSettings.update(host.id as AccountId, [{ id: 'test', presetId: preset.id, model: 'test', apiKey: 'test' }]);
   const createRoomPlayer = vi.fn(() => ({ speak: vi.fn(), decide: vi.fn() }));
   const onRoomUsage = vi.fn();
-  const runtime = createApplication(services, 'session', { manualClock: true, playerContent: content, createRoomPlayer, onRoomUsage });
+  const drivers = vi.spyOn(roomPlayers, 'createRoomAiPlayers');
+  const runtime = createApplication(services, 'session', { manualClock: true, playerContent: content, createRoomPlayer, onRoomUsage,
+    playerTiming: { speechDelaysMs: { opening: [11, 12] } } });
   cleanup = runtime.dispose;
   const send = (type: ClientRequest['type'], payload: unknown) => runtime.application.request(host,
     clientRequestSchema.parse({ kind: 'request', version: PROTOCOL_VERSION, requestId: crypto.randomUUID(), type, payload }));
@@ -71,7 +78,13 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   expect(listed.personas).toHaveLength(7);
   for (const bot of bots) expect(listed.personas.some(persona => persona.id === bot.personaId)).toBe(true);
   expect(createRoomPlayer).not.toHaveBeenCalled();
+  await send('room.setAiSpeech', { roomId, preset: 'relaxed', publicGap: { minSeconds: 7, maxSeconds: 8 } });
   await send('game.start', { roomId });
+  expect(drivers.mock.lastCall?.[0].timing).toMatchObject({
+    ambientTurnsPerDay: 20, optionalRequestsPerDay: 120, publicGapMs: [7000, 8000],
+    speechDelaysMs: { opening: [11, 12], proactive: [2000, 4000] },
+  });
+  drivers.mockRestore();
   await vi.waitFor(() => expect(createRoomPlayer).toHaveBeenCalledTimes(4));
   for (const bot of bots) expect(createRoomPlayer).toHaveBeenCalledWith(expect.objectContaining({ ownerId: host.id, memberId: bot.accountId, roomId }));
   await runtime.tick();
@@ -79,6 +92,37 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   await Promise.all([runtime.dispose(), runtime.dispose()]);
   expect(onRoomUsage).toHaveBeenCalledTimes(1);
   expect(onRoomUsage).toHaveBeenCalledWith(expect.objectContaining({ roomId, reason: 'shutdown', requests: 0 }));
+});
+
+it('isolates the driver timing and physical budgets of simultaneous six and ten AI games', async () => {
+  const drivers = vi.spyOn(roomPlayers, 'createRoomAiPlayers');
+  const runtime = createRoomAiRuntime({
+    now: () => 0, content, onFailure: vi.fn(),
+    application: { snapshot: vi.fn(), bindSeatActions: vi.fn(), bindSeatChat: vi.fn(),
+      bindSeatHistory: vi.fn(), subscribeChatEvents: () => () => {} },
+    createPlayer: () => ({ speak: vi.fn(), decide: vi.fn() }),
+  });
+  cleanup = runtime.dispose;
+  const view = (count: number): RoomView => ({
+    id: String(count) as RoomView['id'], hostId: 'owner' as AccountId, storyteller: { kind: 'ai' }, title: 'test',
+    status: 'playing', seatCount: count, memberLimit: count + 1, spectatorVisibility: 'public', version: 1,
+    createdAt: 0, updatedAt: 0, members: Array.from({ length: count }, (_, i) => ({
+      accountId: ('ai-' + i) as AccountId, joinedAt: 0, displayName: 'AI ' + i, ai: true, seat: i + 1,
+    })),
+  });
+  runtime.start(view(6), 'six', ['imp']);
+  runtime.start(view(10), 'ten', ['imp'], { preset: 'brisk' });
+  const [six, ten] = drivers.mock.calls.map(([options]) => options);
+  drivers.mockRestore();
+  expect(six!.timing).toMatchObject({ ambientTurnsPerDay: 30, optionalRequestsPerDay: 150, publicGapMs: [2500, 4500] });
+  expect(ten!.timing).toMatchObject({ ambientTurnsPerDay: 60, optionalRequestsPerDay: 250, publicGapMs: [1800, 3200] });
+  expect(six!.budget.availableOptionalSlots()).toBe(2);
+  expect(ten!.budget.availableOptionalSlots()).toBe(4);
+  const release = ten!.budget.reserve('ai-0', 1, 'public-chat', 'attempt', { estimatedInputTokens: 1, maxOutputTokens: 1 });
+  expect(typeof release).toBe('function');
+  expect(ten!.budget.availableOptionalSlots()).toBe(3);
+  expect(six!.budget.availableOptionalSlots()).toBe(2);
+  if (release) release();
 });
 
 it.each(['ordinary', 'simulator'] as const)('keeps %s release ownership until both player and storyteller physical receipts settle', async scope => {

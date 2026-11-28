@@ -17,7 +17,7 @@
     "prosecute": [1000, 2000],
     "defense": [1000, 2000]
   },
-  "humanPauseMs": 2000,
+  "humanPauseMs": 1200,
   "typingPauseMs": 0,
   "receiptUnknownTimeoutMs": 30000,
   "optionalTurnDeadlineMs": 60000,

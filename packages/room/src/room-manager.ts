@@ -165,7 +165,7 @@ export interface RoomManagerDeps {
   readonly archive?: import('./game-session.js').RoomArchiveObserver;
   readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
-  readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[]) => void;
+  readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[], aiSpeech: AiSpeechConfig) => void;
   readonly onRoomEnded?: (roomId: RoomId, gameId: GameId) => void;
   readonly onRoomDisposed?: (roomId: RoomId, gameId: GameId) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;
@@ -1188,7 +1188,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           if (deps.beforeGameStarted) await deps.beforeGameStarted(roomView(playing), gameId);
           if (disposed || sessions.get(id) !== session) throw new RoomError('invalid-game', 'session closed during registration');
           // Attach player controllers before the engine can suspend on a first-night choice.
-          deps.onGameStarted?.(roomView(playing), gameId, Object.freeze([...script.roles]));
+          deps.onGameStarted?.(roomView(playing), gameId, Object.freeze([...script.roles]), copyAiSpeechConfig(playing.aiSpeech));
           accept(gameId);
           notify(id);
           await session.start({

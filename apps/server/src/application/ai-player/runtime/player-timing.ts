@@ -94,6 +94,16 @@ export type PlayerTimingOverrides = Partial<Omit<PlayerTiming, 'speechDelaysMs'>
   readonly speechDelaysMs?: Partial<SpeechDelays>;
 };
 
+function mergeSpeechDelays(base: SpeechDelays, overrides: PlayerTimingOverrides['speechDelaysMs']) {
+  if (overrides === undefined) return base;
+  return { ...base, ...exactObject(overrides, path + '.speechDelaysMs', [], speechTriggers) };
+}
+
+/** Effective startup configuration used for release verification and bundle metadata. */
+export function startupPlayerTiming(overrides?: PlayerTimingOverrides): PlayerTiming {
+  return parsePlayerTiming({ ...playerTiming, ...overrides, speechDelaysMs: mergeSpeechDelays(playerTiming.speechDelaysMs, overrides?.speechDelaysMs) });
+}
+
 export const AI_SPEECH_PRESETS = Object.freeze({
   brisk: parsePresetTiming({
     publicGapMs: [1800, 3200], openingGapMs: [1200, 2200], ambientGapMs: [3000, 5000],
@@ -146,6 +156,6 @@ export function resolveRoomPlayerTiming(
     ...(aiSpeech.publicGap && { publicGapMs: customGap(aiSpeech.publicGap, 'publicGapMs', 500, 30000) }),
     ...(aiSpeech.ambientGap && { ambientGapMs: customGap(aiSpeech.ambientGap, 'ambientGapMs', 1000, 60000) }),
     ...explicitOverrides,
-    speechDelaysMs: { ...preset.speechDelaysMs, ...explicitOverrides?.speechDelaysMs },
+    speechDelaysMs: mergeSpeechDelays(preset.speechDelaysMs, explicitOverrides?.speechDelaysMs),
   });
 }

@@ -3,7 +3,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import timing from '../../src/application/ai-player/config/timing.json' with { type: 'json' };
 import { loadRoomPlayerContent, playerPublicRoleCards, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
-import { parsePlayerTiming, playerTiming, resolveRoomPlayerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { parsePlayerTiming, playerTiming, resolveRoomPlayerTiming, startupPlayerTiming, type PlayerTimingOverrides } from '../../src/application/ai-player/runtime/player-timing.js';
 
 const balancedSpeechDelaysMs = {
   opening: [1400, 2800], proactive: [1500, 3000], reply: [1000, 2000],
@@ -17,7 +17,7 @@ it('ships and freezes the balanced timing defaults used in release fingerprints'
     breatheGapMs: [5500, 8500], breatheChainLimit: 6, retryAmbientGapMs: [2000, 3500],
     bubbleGapMs: [1200, 2000], bubbleCharMs: 40, bubbleMaxDelayMs: 3800,
     openingTransitionGapMs: [2500, 4000], receiptUnknownTimeoutMs: 30000,
-    optionalTurnDeadlineMs: 60000,
+    optionalTurnDeadlineMs: 60000, humanPauseMs: 1200,
     speechDelaysMs: balancedSpeechDelaysMs,
   });
   expect(Object.isFrozen(playerTiming)).toBe(true);
@@ -161,4 +161,8 @@ it('binds registered player cards and the published full rules source into the e
   expect(stamped).toMatchObject({ rulesDigest: content.rulesSource.digest, contentDigest: content.strategies.digest });
   const differentTiming = parsePlayerTiming({ ...playerTiming, humanPauseMs: playerTiming.humanPauseMs + 1 });
   expect(roomPlayerBundle(content, differentTiming).playerBundleSha256).not.toBe(stamped.playerBundleSha256);
+});
+
+it.each([{ value: null }, { value: [] }])('rejects a malformed host trigger map at startup ($value)', ({ value }) => {
+  expect(() => startupPlayerTiming({ speechDelaysMs: value } as unknown as PlayerTimingOverrides)).toThrow(/speechDelaysMs/);
 });

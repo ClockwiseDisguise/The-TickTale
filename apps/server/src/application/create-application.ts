@@ -112,9 +112,9 @@ export function createApplication(services: AccountServices, cookieName: string,
       options.releaseGames?.start(gameId);
       await archive.start(room, gameId);
     },
-    onGameStarted: (room, gameId, scriptRoleIds) => {
+    onGameStarted: (room, gameId, scriptRoleIds, aiSpeech) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
-      roomAi.start(room, gameId, scriptRoleIds);
+      roomAi.start(room, gameId, scriptRoleIds, aiSpeech);
     },
     onRoomEnded: (id, gameId) => {
       retire(id, gameId, 'finished');
