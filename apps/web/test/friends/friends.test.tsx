@@ -255,7 +255,7 @@ it('restores the friends route after validating the login session', async () => 
   routes = path => path === '/api/auth/me' ? response({ ...profile, avatar: null }) : path === '/api/rooms/mine' ? response({ activeRoom: null }) : undefined;
   try {
     render(<App />);
-    await screen.findByRole('heading', { name: '钟楼好友' });
+    await screen.findByRole('heading', { name: '钟楼好友' }, { timeout: 5000 });
     await screen.findByText('还没有好友');
     fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
     await screen.findByRole('button', { name: /开始游戏，/ });

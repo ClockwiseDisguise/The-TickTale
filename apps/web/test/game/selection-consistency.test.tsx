@@ -9,6 +9,17 @@ import { hostSnapshot, pairAction, playerSnapshot, room, targetAction } from '..
 
 afterEach(cleanup);
 
+it('does not describe a submitted numeric information answer as an empty role choice', () => {
+  const action = { ...targetAction('Empath'), decision: { ...targetAction().decision!, type: 'freeform' as const,
+    kind: 'storyteller' as const, reference: { truth: { type: 'evilNeighborCount', count: 1 } } } };
+  const send = vi.fn(() => true);
+  render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:action.id,answer:{type:'evilNeighborCount',count:1}});
+  expect(screen.queryByText('已选择不指定角色。')).toBeNull();
+});
+
 it('lets an optional empty choice submit from the action panel when no candidates remain', () => {
   const base = targetAction();
   const action: NightAction = { ...base, eligiblePlayers: [], targets: [], decision: {

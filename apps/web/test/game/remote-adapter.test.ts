@@ -654,6 +654,65 @@ it('keeps player choices owned, preserves private information receipts, and neve
   player.clear();expect(transport.dispose).toHaveBeenCalled();
 });
 
+it.each(['philosopher', 'courtier'])('sends an optional %s role pass as null through the real adapter', async roleId => {
+  const adapter = start(true);
+  transport.receive(live([{ type:'chooseRole', kind:'choose', ownerSeat:1, actorSeat:1, roleId,
+    candidates:[], roles:['librarian'], min:0, max:1, allowNone:true, pairs:[] }], true));
+  await adapter.dispatch({ type:'submitAction', actionId:'d1', roleIds:[] });
+  expect(transport.request).toHaveBeenLastCalledWith({ type:'decision.answer',
+    payload:{roomId:room.id,decisionId:'d1',answer:null} });
+  adapter.dispose?.();
+});
+
+it('rejects empty required roles and unauthorized optional roles before sending an answer', () => {
+  const adapter = start(true);
+  const decision = { type:'chooseRole' as const, kind:'choose' as const, ownerSeat:1, actorSeat:1,
+    candidates:[], roles:['librarian'], min:1, max:1, allowNone:false, pairs:[] };
+  transport.receive(live([decision], true));
+  expect(() => adapter.dispatch({type:'submitAction',roleIds:[]})).toThrow('请选择后端提供的角色');
+  transport.receive(live([{...decision,min:0,allowNone:true}], true));
+  expect(() => adapter.dispatch({type:'submitAction',roleIds:['Imp']})).toThrow('请选择后端提供的角色');
+  expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({type:'decision.answer'}));
+  adapter.dispose?.();
+});
+
+it.each([
+  {roleId:'philosopher',type:'chooseRole' as const,roles:['librarian'],max:1,answer:null,text:'已选择不指定角色。'},
+  {roleId:'seamstress',type:'choosePlayer' as const,roles:[],max:2,answer:[],text:'已选择不指定玩家。'},
+])('shows the submitted empty $roleId choice through the workspace and real adapter', async choice => {
+  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}});
+  const adapter = start(true);
+  const data = live([{type:choice.type,kind:'choose',ownerSeat:1,actorSeat:1,roleId:choice.roleId,
+    min:0,max:choice.max,allowNone:choice.type==='chooseRole',candidates:choice.type==='choosePlayer'?[2,3]:[],roles:choice.roles,pairs:[]}],true);
+  data.game!.self!.role=choice.roleId;
+  transport.receive(data);
+  render(createElement(GameRoom,{room:{...room,viewer:'player',profile:{...room.profile,id:'p1'}},adapterFactory:()=>adapter,
+    onLeave:()=>{},onProfile:()=>{},active:false}));
+  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+  expect(await screen.findByText(choice.text)).toBeTruthy();
+  expect(screen.getByText('选择已提交，等待处理。')).toBeTruthy();
+  expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:choice.answer}});
+});
+
+it('selects the Dreamer target from authoritative snapshots and sends its numeric seat', async () => {
+  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}});
+  const adapter = start(true);
+  const data = live([{type:'choosePlayer',kind:'choose',ownerSeat:1,actorSeat:1,roleId:'dreamer',
+    min:1,max:1,candidates:[2,3],roles:[],pairs:[]}],true);
+  data.game!.self!.role='dreamer';
+  transport.receive(data);
+  render(createElement(GameRoom,{room:{...room,viewer:'player',profile:{...room.profile,id:'p1'}},adapterFactory:()=>adapter,
+    onLeave:()=>{},onProfile:()=>{},active:false}));
+  fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));
+  act(()=>transport.receive({...data}));
+  const target = screen.getByRole<HTMLButtonElement>('button',{name:/^2号，玩家2/});
+  expect(target.disabled).toBe(false);
+  fireEvent.click(target);
+  fireEvent.click(screen.getByRole('button',{name:'提交选择'}));
+  await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',
+    payload:{roomId:room.id,decisionId:'d1',answer:[2]}}));
+});
+
 it('lets the storyteller answer a storyteller-owned successor choice without impersonating a player', async()=>{
   const adapter=start();transport.receive(live([{type:'choosePlayer',kind:'storyteller',actorSeat:5,roleId:'imp',ownerSeat:undefined,canAnswer:true,candidates:[4],pairs:[],roles:[]}]));
   expect(action(adapter)).toMatchObject({roleId:'Imp',stage:'choose',canAnswer:true});

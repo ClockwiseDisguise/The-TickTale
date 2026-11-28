@@ -56,5 +56,5 @@ export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, elig
   }
 
   return { picks, choose, restore, submit, blocked, notice, hasChoice: draft !== undefined && !removed,
-    submittedPicks: submitted && action.decision?.canAnswer !== false ? draft : undefined };
+    submittedPicks: submitted && action.decision?.canAnswer !== false ? draft ?? [] : undefined };
 }

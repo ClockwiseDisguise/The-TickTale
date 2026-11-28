@@ -57,7 +57,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       ...request,
       trigger,
       initialSelected: picks,
-      currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled }),
+      currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled, eligible: [...latest.current.request.eligible] }),
       complete(ids) {
         const current = latest.current;
         if (current.disabled || current.request.decisionId !== decisionId) return;

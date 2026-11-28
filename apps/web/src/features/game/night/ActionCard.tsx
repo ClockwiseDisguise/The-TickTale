@@ -32,8 +32,10 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     return [snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat)];
   }) : action.targets;
   const blocked = draft.blocked;
+  const incompletePlayers = choosingPlayers && decision.kind === 'choose' && decision.min === 0
+    && draft.picks.length > 0 && draft.picks.length !== decision.max;
   const submit = (answer: Command['answer']) => send({ type: 'answer', actionId: action.id, answer });
-  if (draft.submittedPicks) return <section className="action-card game-stack">
+  if (draft.submittedPicks && (choosingPlayers || decision?.type === 'chooseRole' || decision?.type === 'bluffs')) return <section className="action-card game-stack">
     <h3>{nightActionName(action)}</h3>
     {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} /> :
       <ChoiceResultCard playerIds={choosingPlayers ? draft.submittedPicks : []} roleIds={choosingPlayers ? [] : draft.submittedPicks} seats={snapshot.seats} />}
@@ -49,7 +51,8 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
         selected={draft.picks} count={decision.max} min={decision.min} label={`选择 ${decision.max} ${choosingPlayers ? '名玩家' : '个角色'}`}
         title={decision.prompt} decisionId={action.id} disabled={blocked} onChange={draft.choose} onCancel={draft.restore} />
       {draft.hasChoice && !draft.picks.length && <p role="status">{choosingPlayers ? '已选择不指定玩家。' : '已选择不指定角色。'}</p>}
-      <button className="button button--primary" data-selection-submit disabled={blocked || draft.picks.length < decision.min}
+      {incompletePlayers && <p role="status">请选择完整的 {decision.max} 名玩家，或清空选择以保留能力。</p>}
+      <button className="button button--primary" data-selection-submit disabled={blocked || incompletePlayers || draft.picks.length < decision.min}
         onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ...(choosingPlayers ? { ids: draft.picks } : { roleIds: draft.picks }) }))}>确认选择</button>
     </> : decision?.type === 'chooseAlignment' ? <div className="button-row"><button disabled={blocked} className="button button--secondary" onClick={() => submit('good')}>善良</button><button disabled={blocked} className="button button--secondary" onClick={() => submit('evil')}>邪恶</button></div> : typeof truth.count === 'number' ? <>
       <RoundOptions label="告知数量" compact options={numericOptions} selected={numericAnswer} disabled={blocked} onChange={setNumericAnswer} />

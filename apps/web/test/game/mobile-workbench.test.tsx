@@ -42,6 +42,34 @@ function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 })) {
 function navigation() { return within(screen.getByRole('navigation', { name: '房间主导航' })); }
 function navigate(name: string) { fireEvent.click(navigation().getByRole('button', { name })); }
 
+it('retains Dreamer role selection through mobile panel switches and live snapshots', () => {
+  const base = targetAction('Dreamer');
+  const action = { ...base, stage: 'decision' as const, eligiblePlayers: [], decision: {
+    ...base.decision!, roleId: 'dreamer', type: 'dreamerInformation' as const, kind: 'storyteller' as const, ownerSeat: undefined, min: 1, max: 1,
+    dreamerInformation: { type: 'dreamerInformation' as const, targetSeat: 2, goodRoles: ['empath', 'librarian'],
+      evilRoles: ['imp', 'poisoner'], pairs: [
+        { goodRole: 'empath', evilRole: 'imp' }, { goodRole: 'empath', evilRole: 'poisoner' },
+        { goodRole: 'librarian', evilRole: 'imp' },
+      ] },
+  } };
+  const snapshot = hostSnapshot({ queue: [action] });
+  const store = mount(snapshot);
+  navigate('决策');
+  fireEvent.click(screen.getByRole('button', { name: '选择善良角色' }));
+  act(() => store.replace({ ...snapshot }));
+  const good = screen.getByRole<HTMLButtonElement>('button', { name: /^共情者：/ });
+  expect(good.disabled).toBe(false);
+  fireEvent.click(good);
+  fireEvent.click(screen.getByRole('button', { name: '完成返回' }));
+  fireEvent.click(screen.getByRole('button', { name: '选择邪恶角色' }));
+  act(() => store.replace({ ...snapshot }));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  fireEvent.click(screen.getByRole('button', { name: '完成返回' }));
+  fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  expect(store.commands.filter(command => command.type === 'answer')).toEqual([{ type: 'answer', actionId: action.id,
+    answer: { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'empath', evilRole: 'imp' } }]);
+});
+
 it('offers five player destinations and keeps phase/countdown visible while changing panels', async () => {
   const view = mount();
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '角色', '投票', '聊天', '更多']);

@@ -20,6 +20,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin }: { action:
   const decision = action.decision!;
   const submitAnswer = (value: Command['answer']) => submit(() => send({ type: 'answer', actionId: action.id, answer: value }));
   const dreamer = decision.dreamerInformation;
+  const goodRoles = dreamer?.goodRoles.filter(role => dreamer.pairs.some(pair => pair.goodRole === role)) ?? [];
   const savant = decision.savantInformation;
   const artist = decision.artistInformation;
   const madness = decision.madness;
@@ -32,8 +33,9 @@ export function SectsDecisionAction({ action, snapshot, send, begin }: { action:
     <p className="ability-description">{decision.prompt}</p>
     {dreamer && <>
       <p>目标：{dreamer.targetSeat}号</p>
-      <RoleSelection snapshot={snapshot} begin={begin} eligible={dreamer.goodRoles} selected={dreamer.goodRoles.includes(good) ? [good] : []}
-        decisionId={action.id} label="选择善良角色" disabled={blocked} onChange={([id]) => { setGood(id ?? ''); if (!dreamer.pairs.some(pair => pair.goodRole === id && pair.evilRole === evil)) setEvil(''); }} />
+      <RoleSelection snapshot={snapshot} begin={begin} eligible={goodRoles} selected={goodRoles.includes(good) ? [good] : []}
+        decisionId={action.id} label="选择善良角色" disabled={blocked} onCancel={() => { setGood(good); setEvil(evil); }}
+        onChange={([id]) => { setGood(id ?? ''); if (!dreamer.pairs.some(pair => pair.goodRole === id && pair.evilRole === evil)) setEvil(''); }} />
       <RoleSelection snapshot={snapshot} begin={begin} eligible={dreamer.pairs.filter(pair => !good || pair.goodRole === good).map(pair => pair.evilRole)} selected={evil ? [evil] : []}
         decisionId={action.id} label="选择邪恶角色" disabled={blocked} onChange={([id]) => setEvil(id ?? '')} />
       <button className="button button--primary" data-selection-submit disabled={blocked || !dreamer.pairs.some(pair => pair.goodRole === good && pair.evilRole === evil)}

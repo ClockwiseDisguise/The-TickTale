@@ -14,6 +14,11 @@ it('preserves a no-minions pair with no candidate pairs and optional Mayor choic
  expect(map({type:'freeform',prompt:'无爪牙',form:{type:'pairInformation',pairs:[],allowNone:true,noneType:'noMinions'}})).toMatchObject({type:'pairInformation',pairs:[],allowNone:true,noneType:'noMinions'});
  expect(map({type:'choosePlayer',prompt:'镇长',candidates:[{seat:2,alive:true}],count:{min:0,max:1}})).toMatchObject({type:'choosePlayer',min:0,max:1});
 });
+it('allows Courtier and Philosopher to decline an optional role without consuming their ability', () => {
+ const decision = map({type:'chooseRole',prompt:'选择角色，或保留能力',optional:true,candidates:[{id:'empath',team:'townsfolk'}]},'choose');
+ expect(decision).toMatchObject({type:'chooseRole',roles:['empath'],allowNone:true,min:0,max:1});
+ expect(map({type:'chooseRole',prompt:'选择角色',candidates:[{id:'empath',team:'townsfolk'}]},'choose')).toMatchObject({allowNone:false,min:1,max:1});
+});
 it('maps confirmation only for storyteller and strips reference/form secrets from player choices',()=>{
  const form={type:'confirmation'};const reference={impaired:true,protected:true,targets:[2]};
  expect(map({type:'freeform',prompt:'确认',form,reference})).toMatchObject({type:'confirmation',reference});

@@ -467,12 +467,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       cancelSelection(); setSelectionNotice('当前行动权限已更新，请查看最新行动。'); return;
     }
     const groups = selection.allowedGroups ? action.informationChoice?.eligiblePairs ?? [] : undefined;
-    const allowed = selection.kind === 'players' ? groups?.flat() ?? action.eligiblePlayers
+    const allowed = selection.currentSelection?.().eligible ?? (selection.kind === 'players' ? groups?.flat() ?? action.eligiblePlayers
       : action.informationChoice ? action.informationChoice.eligibleRoles
       : action.decision?.grimoire ? (selection.roleField === 'perceivedRole' ? action.decision.grimoire.perceivedRoles : action.decision.grimoire.roles).map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
       : action.eligibleRoles.length ? action.eligibleRoles
       : action.decision?.information?.shape === 'role' ? action.decision.information.roles.map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
-      : action.decision?.registration?.allowed.flatMap(option => option.role ? [snapshot.roles.find(role => role.id === option.role)?.icon ?? option.role] : []) ?? [];
+      : action.decision?.registration?.allowed.flatMap(option => option.role ? [snapshot.roles.find(role => role.id === option.role)?.icon ?? option.role] : []) ?? []);
     const bounds = action.decision;
     const pureChoice = bounds && ['choosePlayer', 'chooseRole', 'bluffs'].includes(bounds.type);
     const count = pureChoice ? bounds.max : selection.count;
@@ -493,7 +493,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       if (!current) return current;
       const eligible = current.presetSeat && snapshot.presetCandidates
         ? snapshot.presetCandidates.find(item => item.seat === current.presetSeat)?.roles ?? []
-        : current.currentCandidates?.(snapshot);
+        : current.currentSelection?.().eligible ?? current.currentCandidates?.(snapshot);
       if (!eligible || (eligible.length === current.eligible.length && eligible.every((id, index) => current.eligible[index] === id))) return current;
       return { ...current, eligible, selected: current.selected.filter(id => eligible.includes(id)) };
     });
