@@ -4,7 +4,7 @@ React + Vite 浏览器应用沿用钟楼主题的账号页、大厅和双面板�
 
 ## 启动与验证
 
-先按 [统一运行指南](../../docs/guides/operations/Runtime.md) 安装依赖并创建持久账号，再在仓库根目录运行 `pnpm dev`，同时启动 Web 与服务端。也可分别运行 `pnpm dev:web` 和 `pnpm dev:server`。浏览器访问 <http://127.0.0.1:5173>；默认后端 `127.0.0.1:8787`。前端不包含预置账号或默认密码，注册默认关闭。脚本不会自动加载 `.env` 文件。
+先按 [统一运行指南](../../docs/guides/operations/Runtime.md) 安装依赖并创建持久账号，再在仓库根目录运行 `pnpm dev`，同时启动 Web 与服务端。也可分别运行 `pnpm dev:web` 和 `pnpm dev:server`。浏览器访问 <http://127.0.0.1:5173>；默认后端 `127.0.0.1:8787`。前端不包含预置账号或默认密码，注册默认关闭。`pnpm dev` 会在 `apps/server/.env` 存在时自动载入后端配置。
 
 ```sh
 pnpm test:web

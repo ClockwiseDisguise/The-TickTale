@@ -694,7 +694,7 @@ apps/server/
 - **后台管理页**：`features/admin/AdminPage.tsx` 提供「账号管理」「房间管理」「邀请注册」「AI 预设」四个页签。AI 预设页签由 `AiPresets.tsx` 实现，支持列表、新增、编辑名称/地址、禁用/启用与物理删除；地址修订号在列表中展示，`cleanup` 仅保留接口入口。账号侧的 AI 模型条目配置界面尚未实现。
 - **验证码**：`src/captcha/captcha-service.ts` 在进程内存签发 5 位、不区分大小写、5 分钟有效的一次性挑战，错误答案同样消耗挑战；`captcha-image.ts` 把明文渲染成 SVG Data URL，响应只返回挑战 id、图片与过期时间。登录/注册在校验账号之前消费挑战，失败返回 `captcha-invalid` / `captcha-expired`。挑战不落库，多实例部署需改为共享存储。
 - **宿主边界**：JSON 请求体上限、验证码签发与登录/注册的每 IP 固定窗口限流（单进程内存计数，多实例需网关或 Redis 全局限流）、精确 Origin 白名单 CORS（允许携带 Cookie），以及 `nosniff` / `no-referrer` / `no-store` 响应头。领域错误按 `AccountError.code` 映射为协议稳定错误码；未知异常只回 `internal-error`，不泄漏 SQL、堆栈或凭据。
-- **运行**：根目录 `pnpm dev` 启动 Web 和唯一后端；`pnpm dev:server` 或 `pnpm --filter @ticktale/server start` 使用同一 `main.ts`。首次运行先按 Runtime 创建账号。默认后端 8787；脚本不自动读取 `.env`。
+- **运行**：根目录 `pnpm dev` 启动 Web 和唯一后端；`pnpm dev:server` 或 `pnpm --filter @ticktale/server start` 使用同一 `main.ts`。首次运行先按 Runtime 创建账号。默认后端 8787；`dev` 脚本在 `apps/server/.env` 存在时自动载入。
 
 ## 12. `apps/web`：前端
 

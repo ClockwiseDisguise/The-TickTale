@@ -46,7 +46,7 @@ pnpm dev
 
 ## 环境变量与存储
 
-当前启动脚本读取进程环境，**不会自动载入 `.env` 文件**。`apps/server/.env.example` 仅是配置参考；复制文件不会启用配置。PowerShell 示例：
+`pnpm dev` 与 `pnpm dev:server` 会在 `apps/server/.env` 存在时自动载入（`--env-file-if-exists`，需 Node ≥ 22.9）；文件不存在时按纯进程环境启动。已设置的进程环境变量优先于文件值。`start` 与账号 CLI 不载入该文件。`apps/server/.env.example` 是配置参考。PowerShell 示例：
 
 ```powershell
 $env:TICKTALE_STORAGE = 'pglite'
