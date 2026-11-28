@@ -693,7 +693,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           <div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
             aria-labelledby={isCompactViewport ? undefined : `${panelId}-tab-${dynamicTab}`}
             aria-label={isCompactViewport ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
-            {shownTabs.filter(tab => tab.id === dynamicTab || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
+            {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
+              || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
               .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}
                 hidden={tab.id !== dynamicTab}>{renderDynamicTab(tab.id)}</div>)}
           </div>

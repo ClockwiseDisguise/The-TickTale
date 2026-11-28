@@ -12,6 +12,7 @@ const gapKeys = ['publicGap', 'ambientGap'] as const;
 const minGapSeconds = 0.5;
 const maxGapSeconds = 30;
 const emptyGap = { min: '', max: '' };
+const decimalSeconds = /^-?(?:\d+|\d*[.,]\d+)(?:[eE][+-]?\d+)?$/;
 
 type Gap = NonNullable<AiSpeechConfigDto['publicGap']>;
 type GapInput = { min: string; max: string };
@@ -22,8 +23,12 @@ function toGapInput(gap?: Gap): GapInput {
   return gap ? { min: String(gap.minSeconds), max: String(gap.maxSeconds) } : emptyGap;
 }
 
+function parseSeconds(text: string): number {
+  return decimalSeconds.test(text) ? Number(text.replace(',', '.')) : Number.NaN;
+}
+
 function toGap(input: GapInput): Gap | undefined {
-  return input.min || input.max ? { minSeconds: Number(input.min), maxSeconds: Number(input.max) } : undefined;
+  return input.min || input.max ? { minSeconds: parseSeconds(input.min), maxSeconds: parseSeconds(input.max) } : undefined;
 }
 
 function gapError(input: GapInput): string | undefined {
@@ -115,7 +120,7 @@ function SpeechGapField({ label, value, disabled, error, onChange }: {
       {(['min', 'max'] as const).map(key => {
         const bound = key === 'min' ? '最小值（秒）' : '最大值（秒）';
         return <Field key={key} label={bound}>
-          <input type="number" min={minGapSeconds} max={maxGapSeconds} step="any" inputMode="decimal" placeholder="档位默认"
+          <input type="text" inputMode="decimal" placeholder="档位默认"
             value={value[key]} disabled={disabled} aria-label={`${label}${bound}`} aria-invalid={!!error}
             aria-describedby={error ? errorId : undefined} onChange={event => onChange({ ...value, [key]: event.target.value })} />
         </Field>;

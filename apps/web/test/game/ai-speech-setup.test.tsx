@@ -10,7 +10,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const section = () => within(screen.getByRole('region', { name: 'AI 发言节奏' }));
 const radio = (name: string) => section().getByRole<HTMLInputElement>('radio', { name });
-const input = (name: string) => section().getByRole<HTMLInputElement>('spinbutton', { name });
+const input = (name: string) => section().getByLabelText<HTMLInputElement>(name);
 const save = () => section().getByRole<HTMLButtonElement>('button', { name: '保存发言节奏' });
 const openAdvanced = () => fireEvent.click(section().getByText('高级设置'));
 
@@ -56,6 +56,40 @@ it.each([
   expect(input('冷场兜底间隔最小值（秒）').getAttribute('aria-invalid')).not.toBe('true');
   expect(send).not.toHaveBeenCalled();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '开始对局' }).disabled).toBe(true);
+});
+
+it.each([
+  { presetChanged: false, minimum: 'e', maximum: '1.e' },
+  { presetChanged: false, minimum: '1.e', maximum: '' },
+  { presetChanged: true, minimum: 'e', maximum: '1.e' },
+  { presetChanged: true, minimum: '', maximum: 'e' },
+])('keeps incomplete input ($minimum, $maximum) dirty with preset changed=$presetChanged until cleared', ({ presetChanged, minimum, maximum }) => {
+  const send = vi.fn(() => true);
+  const snapshot = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true });
+  render(<PublicSetupPanel snapshot={snapshot} send={send} />);
+  const start = screen.getByRole<HTMLButtonElement>('button', { name: '开始对局' });
+  if (presetChanged) fireEvent.click(radio('紧凑'));
+  openAdvanced();
+  const minimumInput = input('公聊间隔最小值（秒）');
+  const maximumInput = input('公聊间隔最大值（秒）');
+  fireEvent.input(minimumInput, { target: { value: minimum } });
+  fireEvent.input(maximumInput, { target: { value: maximum } });
+  expect(start.disabled).toBe(true);
+  fireEvent.click(save());
+  expect(send).not.toHaveBeenCalled();
+  expect(section().getByRole('alert').textContent).toContain('0.5–30');
+  expect([minimumInput.value, maximumInput.value]).toEqual([minimum, maximum]);
+
+  fireEvent.input(minimumInput, { target: { value: '' } });
+  fireEvent.input(maximumInput, { target: { value: '' } });
+  expect(section().queryByRole('alert')).toBeNull();
+  expect(start.disabled).toBe(presetChanged);
+  if (presetChanged) {
+    fireEvent.click(save());
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'aiSpeech', aiSpeech: { preset: 'brisk' } });
+  } else {
+    expect(save().disabled).toBe(true);
+  }
 });
 
 it('echoes custom ranges and lets the room host clear one override before distribution', () => {
@@ -120,6 +154,38 @@ it('keeps a non-host storyteller’s speech settings read-only alongside role pr
   expect(section().getByText('舒缓')).toBeTruthy();
   expect(section().queryByRole('radio')).toBeNull();
   expect(screen.getByRole('heading', { name: '座位与角色' })).toBeTruthy();
+});
+
+it.each([
+  { snapshot: hostSnapshot({ phase: 'setup', isRoomHost: true }), tabName: '对局设置', startName: '核对并分发角色' },
+  { snapshot: playerSnapshot({ phase: 'setup', isRoomHost: true }), tabName: '对局设置', startName: undefined },
+  { snapshot: playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true }), tabName: 'AI 主持', startName: '开始对局' },
+])('retains the desktop $snapshot.viewer draft in $tabName while visiting logs', ({ snapshot, tabName, startName }) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
+  const store = snapshotStore(snapshot);
+  render(<GameRoom room={{ ...room, viewer: snapshot.viewer }} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  const navigate = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  const start = () => screen.getByRole<HTMLButtonElement>('button', { name: startName });
+  if (startName) expect(start().disabled).toBe(false);
+  openAdvanced();
+  fireEvent.click(radio('紧凑'));
+  fireEvent.change(input('公聊间隔最小值（秒）'), { target: { value: '3' } });
+  if (startName) expect(start().disabled).toBe(true);
+  navigate('全局日志');
+  expect(screen.queryByRole('region', { name: 'AI 发言节奏' })).toBeNull();
+  navigate(tabName);
+  expect(radio('紧凑').checked).toBe(true);
+  expect(input('公聊间隔最小值（秒）').value).toBe('3');
+  if (startName) expect(start().disabled).toBe(true);
+
+  navigate('全局日志');
+  act(() => store.replace({ ...snapshot, aiSpeech: { preset: 'relaxed' } }));
+  navigate(tabName);
+  expect(radio('舒缓').checked).toBe(true);
+  expect(input('公聊间隔最小值（秒）').value).toBe('');
+  if (startName) expect(start().disabled).toBe(false);
 });
 
 it('opens speech-only settings from the room host’s mobile navigation and removes the entry on host transfer', () => {
