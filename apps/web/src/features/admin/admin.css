@@ -3,11 +3,11 @@
 .admin-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 24px; }
 .admin-navigation { position: sticky; top: 20px; }
 .admin-navigation__mobile { display: none; }
-.admin-navigation__groups { display: grid; gap: 20px; }
+.admin-navigation__groups { position: relative; display: grid; gap: 20px; }
 .admin-navigation__group > p { margin: 0 0 6px; padding-left: 12px; color: var(--subtle); font-size: .75rem; }
-.admin-navigation__group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; }
+.admin-navigation__group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; transition: background-color var(--duration-fast), color var(--duration-fast); }
 .admin-navigation__group > button:hover { background: var(--surface); color: var(--gold-bright); }
-.admin-navigation__group > button[aria-selected='true'] { background: var(--surface); color: var(--gold-bright); border-color: var(--gold-soft); }
+.admin-navigation__group > button[aria-selected='true'] { background: var(--surface); color: var(--gold-bright); }
 .admin-body { min-width: 0; padding: 24px; }
 .admin-body h2, .admin-row-main > strong { color: var(--gold-bright); }
 .admin-row-main > small { color: var(--blue); }

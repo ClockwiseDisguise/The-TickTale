@@ -7,6 +7,7 @@ import { useBubbleThemes } from '../../account/useBubbleThemes';
 import { bubbleThemeChatStyle } from '../../../shared/bubbleThemeStyle';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { LoadingDots } from '../../../shared/ui/LoadingDots';
+import { SelectionRail } from '../../../shared/ui/SelectionRail';
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { chatChannel, chatPeer, EVIL_CHAT_PEER, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
@@ -98,6 +99,7 @@ function RoomConversations(props: LiveProps) {
   if (!opened && !visible) return null;
   return <div className={`chat-panel room-chat${compact ? ' room-chat--compact' : ''}`}>
     <nav className={compact ? 'mobile-chat-conversations' : 'chat-channels'} aria-label={compact ? '对话列表' : '聊天频道'} hidden={compact && mobileOpen}>
+      <SelectionRail activeKey={JSON.stringify([peer, compact, mobileOpen, visible])} selector=":scope > button.is-active" className="chat-selection-rail" />
       {compact && <h3 className="mobile-chat-list-heading">对话</h3>}
       <button ref={channelRef(null)} type="button" className={`chat-channel-public${peer === null ? ' is-active' : ''}`} aria-label={compact ? '进入对话：大群聊' : undefined} aria-pressed={compact ? undefined : peer === null} onClick={() => open(null)}>
         <MessagesSquare size={18} />{compact ? <span className="chat-contact"><span>大群聊</span></span> : <span>大群聊</span>}{marker(null)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}

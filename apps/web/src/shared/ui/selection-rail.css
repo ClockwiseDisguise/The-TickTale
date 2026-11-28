@@ -1,0 +1,2 @@
+.selection-rail { position: absolute; top: 0; left: 0; z-index: 1; width: 2px; border-radius: 0; background: var(--gold); opacity: 0; pointer-events: none; }
+.selection-rail[data-ready='true'] { transition: transform 260ms var(--ease-out), height 260ms var(--ease-out); }

@@ -1,3 +1,4 @@
+import { SelectionRail } from '../../shared/ui/SelectionRail';
 import { Cpu, DoorOpen, FileClock, Frame, KeyRound, MessageSquare, Server, SlidersHorizontal, Users } from 'lucide-react';
 
 const groups = [
@@ -24,6 +25,7 @@ export function AdminNavigation({ tab, onChange }: { tab: AdminTab; onChange(tab
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next]?.focus(); buttons[next]?.click();
     }}>
+      <SelectionRail activeKey={tab} selector={'[role="tab"][aria-selected="true"]'} className="admin-navigation__indicator" />
       {groups.map(group => <div key={group.label} className="admin-navigation__group" role="presentation"><p>{group.label}</p>
         {group.items.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`admin-tab-${id}`}
           tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => onChange(id)}>
