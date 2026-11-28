@@ -16,6 +16,8 @@ export interface InformationChoice {
 export interface NightInformation {
   id: string;
   channel: 'ability' | 'setup';
+  /** 随能力行动送达的身份变化带有行动标识；发牌时送达的身份没有。 */
+  actionId?: string;
   messageType: GameInformation['type'];
   sourceRoleId: string;
   sourceLabel?: string;

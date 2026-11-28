@@ -43,6 +43,7 @@ import { useDeclarationReview } from './day/useDeclarationReview';
 import { DecisionsPanel } from './panels/DecisionsPanel';
 import { LogsPanel } from './journal/LogsPanel';
 import { MyRolePanel } from './panels/MyRolePanel';
+import { DealCards } from './deal/DealCards';
 import { SettingsPanel } from './preparation/SettingsPanel';
 import { PublicSetupPanel } from './preparation/PublicSetupPanel';
 import { AiSpeechField } from './preparation/AiSpeechField';
@@ -153,6 +154,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
   const [reviewSeatId, setReviewSeatId] = useState<string>();
   const [reviewEntryIds, setReviewEntryIds] = useState<string[]>([]);
+  // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
+  const witnessedSetup = useRef(false);
+  const [revealedGameId, setRevealedGameId] = useState(() => snapshot.rolesDealt ? snapshot.gameId : undefined);
+  const dealtRole = roleById(snapshot.myRole?.roleId);
+  const dealing = active && witnessedSetup.current && snapshot.viewer === 'player' && !!snapshot.rolesDealt && !!snapshot.gameId && !!dealtRole && revealedGameId !== snapshot.gameId;
   useEffect(() => { setReviewSeatId(undefined); setReviewEntryIds([]); }, [snapshot.gameId, snapshot.phase]);
   const relatedReviewSeats = journalSeats(snapshot.journal.filter(entry => reviewEntryIds.includes(entry.id)));
   const resultKey = snapshot.phase === 'finished' && snapshot.gameId
@@ -510,6 +516,15 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [snapshot.rolesDealt]);
+  // 发牌时先把圆桌放回视野，动画才能测量到座位坐标。
+  useLayoutEffect(() => {
+    if (!dealing) return;
+    setStaticTab('status');
+    if (isCompactViewport) setMobileView('table');
+  }, [dealing, isCompactViewport]);
+  useEffect(() => {
+    if (snapshot.network.connection === 'connected' && snapshot.storytellerKind !== undefined && !snapshot.rolesDealt) witnessedSetup.current = true;
+  }, [snapshot.network.connection, snapshot.storytellerKind, snapshot.rolesDealt]);
 
   const bannerSelection = selection ?? (!isCompactViewport ? closingSelection : null);
   const goToFriends = onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '服务器对局会保留，可从好友页返回房间。', onFriends); } : undefined;
@@ -587,7 +602,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       case 'vote':
         return <VotingPanel {...common} />;
       case 'role':
-        return <MyRolePanel {...common} />;
+        return dealing
+          ? <div className="game-panel-body"><EmptyState title="身份牌已送达" description="请在桌面中央翻开你的身份牌。" icon={<Moon size={38} />} /></div>
+          : <MyRolePanel {...common} />;
     }
   }
 
@@ -667,7 +684,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         current={activeMobileView === 'table' ? 'table' : dynamicTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={!!confirmation || distributionOpen || !!managedSeat} onView={() => {
+    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={dealing || !!confirmation || distributionOpen || !!managedSeat} onView={() => {
       setSelection(null); selectionOrigin.current = null; showDynamic('role');
       cancelAnimationFrame(navigationFrame.current ?? 0);
       navigationFrame.current = requestAnimationFrame(() => {
@@ -679,6 +696,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       });
     }} />}
     {dawnNotice.visible && <DawnDialog deathIds={snapshot.dawn?.deathIds ?? []} seats={snapshot.seats} onClose={dawnNotice.acknowledge} />}
+    {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction}
+      selfSeatId={snapshot.selfSeatId} seats={snapshot.seats}
+      onDone={() => setRevealedGameId(snapshot.gameId)} />}
     {active && !publicDeclarationOpen && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
     {active && !publicDeclarationOpen && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }); }}>确认分发</button></>}><p>核对角色预设。分发后座位结构将锁定，玩家只会收到自己的认知角色。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
     {active && !publicDeclarationOpen && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}

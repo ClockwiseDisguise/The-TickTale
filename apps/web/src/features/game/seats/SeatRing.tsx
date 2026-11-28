@@ -84,7 +84,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const disabled = choosing && !eligible;
         const confirmed = !!ballots && Object.hasOwn(ballots, seat.id);
         const raised = confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
-        return <div key={seat.id} className="seat-position" style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
+        return <div key={seat.id} className="seat-position" data-seat-id={seat.id} style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
           <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
             <SeatPortrait seat={seat} role={role} avatars={avatars} />
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}

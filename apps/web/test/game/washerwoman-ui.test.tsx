@@ -103,28 +103,27 @@ it('notifies from another tab, navigates to My Role, and retains the receipt aft
 it.each([
   { roleId: 'Washerwoman', roleName: '洗衣妇' },
   { roleId: 'Librarian', roleName: '图书管理员' },
-])('announces the dealt $roleId identity and guides the player to My Role', async ({ roleId, roleName }) => {
-  const store = snapshotStore(playerSnapshot({ phase: 'setup', rolesDealt: false, myRole: undefined }));
+])('deals the $roleId identity as a flip card instead of the old notice', async ({ roleId, roleName }) => {
+  const store = snapshotStore(playerSnapshot({ phase: 'setup', rolesDealt: false, myRole: undefined, gameId: undefined }));
   vi.spyOn(network, 'createRemoteAdapter').mockReturnValue(store.adapter);
   const props = { room, onLeave: () => {}, onProfile: () => {} };
   const view = render(<GameRoom {...props} />);
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
-  act(() => store.replace(playerSnapshot({ phase: 'setup', rolesDealt: true, myRole: { roleId, faction: 'good' }, nightInformation: [{
+  act(() => store.replace(playerSnapshot({ phase: 'setup', rolesDealt: true, myRole: { roleId, faction: 'good' }, gameId: 'washerwoman-game', nightInformation: [{
     id: 'identity-receipt', channel: 'setup', messageType: 'identity', sourceRoleId: '', roleId,
     round: 1, playerIds: [], text: `你的角色是${roleName}，阵营为善良。`,
   }] })));
 
-  const notice = screen.getByRole('dialog', { name: '你的身份是' });
-  expect(notice.querySelector('.modal__body')?.textContent).toBe(roleName);
-  expect(notice.querySelector('img')?.getAttribute('src')).toBe(`/char-avatar/${roleId}.webp`);
-  expect(within(notice).getByRole('button', { name: '关闭弹窗' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
-  fireEvent.click(within(notice).getByRole('button', { name: '去查看' }));
-  expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.queryByRole('region', { name: '收到的信息' })).toBeNull();
-  expect(screen.getByRole('heading', { name: roleName })).toBeTruthy();
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '角色与对局操作' })));
+  expect(screen.queryByRole('dialog', { name: '你的身份是' })).toBeNull();
+  const dialog = screen.getByRole('dialog', { name: '分发身份牌' });
+  const card = within(dialog).getByRole('button', { name: '翻开你的身份牌' }) as HTMLButtonElement;
+  await waitFor(() => expect(card.disabled).toBe(false));
+  fireEvent.click(card);
+  expect(dialog.querySelector('.deal-front__name')?.textContent).toBe(roleName);
+  fireEvent.click(within(dialog).getByRole('button', { name: '继续' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '分发身份牌' })).toBeNull());
 
   view.unmount(); render(<GameRoom {...props} />);
+  expect(screen.queryByRole('dialog', { name: '分发身份牌' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: '你的身份是' })).toBeNull();
 });

@@ -85,7 +85,8 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
   const [seen, setSeen] = useState<string[]>(() => {
     try { const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]'); return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []; } catch { return []; }
   });
-  const pending = information.find(info => !seen.includes(info.id));
+  // 发牌时送达的身份由发牌动画呈现；能力行动中的换角身份仍用通知提示。
+  const pending = information.find(info => !seen.includes(info.id) && !(info.messageType === 'identity' && !info.actionId));
   if (!pending || blocked) return null;
   function dismiss() {
     const next = [...seen, pending!.id]; setSeen(next);

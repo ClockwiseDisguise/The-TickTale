@@ -46,6 +46,12 @@ it.each(cases)('summarizes $0.type without exposing internal action/effect ident
   expect(text).toMatch(/[\u4e00-\u9fff]/u);
   expect(text).not.toMatch(/opaque-internal-action|父行动|来源行动|效果 e1|undefined/);
 });
+it('keeps action ids on role-change identities but not on dealt identities', () => {
+  const dealt = ownInformationEntries([journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'washerwoman', alignment: 'good' } })], 1);
+  const changed = ownInformationEntries([journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }, { actionId: 'a1' })], 1);
+  expect(informationReceipt(dealt[0]!, 'epoch').actionId).toBeUndefined();
+  expect(informationReceipt(changed[0]!, 'epoch').actionId).toBe('a1');
+});
 it('renders all hands in one line grouped by stance and marks consumed ghost votes', () => {
   const entry = journalEntry(1, { type: 'vote.cast', nominee: 4, casts: [
     { voter: 2, inFavor: false, deadVoteConsumed: false },
