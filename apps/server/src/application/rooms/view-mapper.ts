@@ -98,7 +98,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const count = record(question.count);
   const type = form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
-  const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : 1;
+  const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : type === 'chooseRole' && question.optional === true ? 0 : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
   const pairs = type === 'pairInformation' ? array(form.pairs).map(value => {
     const pair = record(value); return { first: pair.first, second: pair.second, roles: roles(pair.roles) };

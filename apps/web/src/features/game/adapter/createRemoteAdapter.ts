@@ -293,7 +293,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
         }
         if (decision.type === 'chooseRole') {
-          const roles = (command.roleIds ?? []).map(backendRole); if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请选择后端提供的角色');
+          const roles = (command.roleIds ?? []).map(backendRole);
+          if (!roles.length && decision.allowNone) return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: null } }, decision.id);
+          if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请选择后端提供的角色');
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles[0]! } }, decision.id);
         }
         throw new Error('请使用当前行动的组合选择');
