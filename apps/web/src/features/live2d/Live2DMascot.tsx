@@ -24,6 +24,7 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [layout, setLayout] = useState<Live2DLayout | null>(() => readLayout(model.aspect));
 
@@ -31,17 +32,22 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let disposed = false;
+    let loaded = false;
     let instance: L2D | null = null;
-    setReady(false);
+    // l2d 的 load() 对部分失败只打日志不 reject，甚至可能永不结算，用超时兜底收掉加载态
+    const watchdog = window.setTimeout(() => {
+      if (!disposed) setFailed(true);
+    }, 15000);
 
     void (async () => {
       try {
         const { init } = await import('l2d/dist/index.js');
         if (disposed) return;
         const live2d = init(canvas);
-        if (!live2d) return;
         instance = live2d;
         live2d.on('loaded', () => {
+          loaded = true;
+          window.clearTimeout(watchdog);
           if (disposed) return;
           setReady(true);
           const motions = live2d.getMotions();
@@ -51,13 +57,20 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
           if (group && files?.length) live2d.playMotion(group, Math.floor(Math.random() * files.length));
         });
         await live2d.load({ path: model.path, scale: model.scale });
+        if (!disposed && !loaded) {
+          window.clearTimeout(watchdog);
+          setFailed(true);
+        }
       } catch (error) {
         console.warn('Live2D mascot failed to load', error);
+        window.clearTimeout(watchdog);
+        if (!disposed) setFailed(true);
       }
     })();
 
     return () => {
       disposed = true;
+      window.clearTimeout(watchdog);
       try {
         instance?.destroy();
       } catch (error) {
@@ -168,6 +181,7 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     onPointerUp={handlePointerEnd}
     onPointerCancel={handlePointerEnd}
   >
+    {!ready && !failed ? <span className="live2d-dock__loading" /> : null}
     <canvas ref={canvasRef} className="live2d-dock__canvas" />
     <span className="live2d-dock__resize" onPointerDown={handleResizeStart} />
   </div>;
