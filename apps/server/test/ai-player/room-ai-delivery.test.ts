@@ -311,14 +311,14 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('retains spoken status after first-day openers rotate out of the four-speaker window', async () => {
+  it('lets earlier successful openers return instead of privileging a silent seat outside the recent window', async () => {
     const f = fixture('chat', undefined, [...members, member('e', 7, true), member('f', 8, true)]);
     f.spoke.mockImplementation(async (_, task, call) => ({
       ...call, update: {}, answer: task.trigger === 'opening' && call.playerId === 'b' ? { silent: true } : { say: ['报到'] },
     }));
     await clockThrough(f, 0, 12000);
     expect(f.sends.slice(0, 5).map(row => row.receipt.playerId)).toEqual(['a', 'c', 'd', 'e', 'f']);
-    expect(f.scheduled.find(row => row.task.trigger === 'proactive')).toMatchObject({ playerId: 'b' });
+    expect(f.scheduled.find(row => row.task.trigger === 'proactive')).toMatchObject({ playerId: 'a' });
     await f.delivery.dispose();
   });
 
@@ -916,7 +916,7 @@ it('keeps rotating ambient opportunities when every candidate stays silent', asy
   await f.delivery.dispose();
 });
 
-it.each(['silent', 'failed'] as const)('rotates seats still waiting to speak when the opener is %s', async outcome => {
+it.each(['silent', 'failed'] as const)('lets a healthy seat speak again after the other seats attempt and remain %s', async outcome => {
   const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
   f.nextDay();
   // Drive ambient selection without introducing wakes from the completed group.
@@ -928,11 +928,44 @@ it.each(['silent', 'failed'] as const)('rotates seats still waiting to speak whe
   const [gap] = fixtureTiming.ambientGapMs;
   const retry = fixtureTiming.retryAmbientGapMs[0];
   const returnAt = retry + 1800 + gap;
-  for (const t of [0, retry - 1, retry, retry + 1800, returnAt, returnAt + retry, returnAt + 2 * retry]) await f.at(t);
-  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c', 'a', 'c']);
+  for (const t of [0, retry - 1, retry, retry + 1800, returnAt, returnAt + retry, returnAt + 2 * retry,
+    returnAt + 2 * retry + 1800]) await f.at(t);
+  expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c', 'a', 'b']);
   expect(f.completed.map(row => [row.playerId, row.kind])).toEqual([
-    ['a', outcome], ['b', 'speech-ready'], ['c', 'silent'], ['a', outcome], ['c', 'silent'],
+    ['a', outcome], ['b', 'speech-ready'], ['c', 'silent'], ['a', outcome], ['b', 'speech-ready'],
   ]);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b', 'b']);
+  await f.delivery.dispose();
+});
+
+it('continues public discussion when two seats fail throughout the day-one opening and ambient rotation', async () => {
+  const members = Array.from({ length: 8 }, (_, index) => member('ai-' + (index + 1), index + 1, true));
+  const f = fixture('chat', undefined, [...members, member('story', null)], { random: () => 0.5 });
+  f.setAfterAppend(async () => {});
+  f.spoke.mockImplementation(async (_, __, call) => {
+    if (call.playerId === 'ai-4' || call.playerId === 'ai-7') throw Error('invalid model output');
+    return { ...call, update: {}, answer: { say: ['继续对账。'] } };
+  });
+  for (let at = 0; at <= 180_000; at += 500) await f.at(at);
+  const ambient = f.completed.filter(row => row.task.trigger === 'proactive');
+  expect(ambient.some(row => row.kind === 'speech-ready')).toBe(true);
+  expect(f.sends.length).toBeGreaterThan(8);
+  expect(new Set(ambient.filter(row => row.kind === 'speech-ready').map(row => row.playerId)).size).toBeGreaterThan(1);
+  await f.delivery.dispose();
+});
+
+it('uses attempt order for a cold AI relay instead of repeatedly waking a failed seat', async () => {
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
+  f.nextDay();
+  f.spoke.mockImplementation(async (_, __, call) => {
+    if (call.playerId === 'a') throw Error('invalid model output');
+    return { ...call, update: {}, answer: { say: ['继续核对。'] } };
+  });
+  for (let at = 0; at <= 60_000; at += 200) await f.at(at);
+  const relays = f.completed.filter(row => JSON.parse(row.opportunityId)[0] === 'public');
+  expect(relays.some(row => row.kind === 'speech-ready')).toBe(true);
+  expect(f.sends.filter(row => row.receipt.playerId === 'b').length).toBeGreaterThan(1);
+  expect(f.sends.filter(row => row.receipt.playerId === 'c').length).toBeGreaterThan(1);
   await f.delivery.dispose();
 });
 
@@ -1303,7 +1336,9 @@ it.each([6, 10])('sustains a long discussion with %i AI seats inside the per-gam
   }
   expect(f.sends).toHaveLength(timing.ambientTurnsPerDay);
   expect(f.sends.length).toBeGreaterThan(18);
-  expect(new Set(f.sends.map(row => row.receipt.playerId)).size).toBe(count);
+  // Every fifth model turn is legally silent; a ten-seat rotation can keep the
+  // same seats at that position. Fairness guarantees attempts, not forced speech.
+  expect(new Set(f.scheduled.filter(row => row.task.channel === 'public').map(row => row.playerId)).size).toBe(count);
   const stats = budget.statistics();
   expect(stats.admitted).toBe(count === 6 ? 74 : 124);
   expect(stats.admitted).toBeGreaterThan(50);

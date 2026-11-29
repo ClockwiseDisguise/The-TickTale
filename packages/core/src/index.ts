@@ -6,6 +6,9 @@ export {
   AI_ENTRY_ID_PATTERN,
   AI_PRESET_ID_PATTERN,
   AI_THINKING_MODES,
+  AI_REASONING_EFFORTS,
+  MAX_AI_OUTPUT_TOKENS,
+  aiModelCapabilities,
   MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH,
   MAX_AI_MODEL_ENTRIES,
@@ -13,7 +16,7 @@ export {
   MAX_AI_PRESET_NAME_LENGTH,
   MAX_AI_PRESETS,
 } from './domain/ai-settings.js';
-export type { AiThinkingMode } from './domain/ai-settings.js';
+export type { AiThinkingMode, AiReasoningEffort } from './domain/ai-settings.js';
 export { feasibleSetupRoles, randomSetupPresets } from './rules/random-setup.js';
 export type { SetupPreset } from './rules/random-setup.js';
 export type { Alignment, Team } from './domain/alignment.js';

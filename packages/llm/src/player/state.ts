@@ -16,7 +16,7 @@ export function createInitialPlayerState(_otherSeats: readonly number[], persona
 
 function parseMemory(value: unknown): NonNullable<PlayerStatePatch['memory']> {
   const row = object(value);
-  keys(row, ['notebook']);
+  keys(row, ['notebook'], 'update.memory');
   return { ...optional(row, 'notebook', text) };
 }
 
@@ -33,7 +33,7 @@ function requireCompleteBluff(patch: BluffPatch): asserts patch is PlayerBluff {
 function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScope): BluffPatch | null {
   if (value === null) return null;
   const row = object(value);
-  keys(row, ['roleId', 'why', 'stage', 'reading', 'exit']);
+  keys(row, ['roleId', 'why', 'stage', 'reading', 'exit'], 'update.strategy.bluff');
   const patch = {
     ...optional(row, 'roleId', role => member(role, scope.roleIds)),
     ...optional(row, 'why', why => member(why, bluffReasons)),
@@ -41,7 +41,7 @@ function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScop
     ...(row.reading === null ? {} : optional(row, 'reading', text)),
     ...(row.exit === null ? {} : optional(row, 'exit', value => {
       const exit = object(value);
-      keys(exit, ['when', 'line', 'how']);
+      keys(exit, ['when', 'line', 'how'], 'update.strategy.bluff.exit');
       return {
         ...optional(exit, 'when', text), ...optional(exit, 'line', text),
         ...optional(exit, 'how', method => member(method, bluffExitMethods)),
@@ -55,7 +55,7 @@ function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScop
 
 function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): NonNullable<PlayerStatePatch['strategy']> {
   const row = object(value);
-  keys(row, ['bluff', 'stance', 'disclose', 'push', 'note']);
+  keys(row, ['bluff', 'stance', 'disclose', 'push', 'note'], 'update.strategy');
   return {
     ...optional(row, 'bluff', value => parseBluff(value, before.strategy.bluff, scope)),
     ...optional(row, 'stance', stance => member(stance, strategyStances)),
@@ -63,7 +63,7 @@ function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): 
     ...optional(row, 'push', value => {
       if (value === null) return null;
       const push = object(value);
-      keys(push, ['target']);
+      keys(push, ['target'], 'update.strategy.push');
       return { target: member(push.target, scope.seats) };
     }),
     ...optional(row, 'note', text),
@@ -72,11 +72,11 @@ function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): 
 
 function parsePersona(value: unknown): NonNullable<PlayerStatePatch['persona']> {
   const row = object(value);
-  keys(row, ['mood']);
+  keys(row, ['mood'], 'update.persona');
   return {
     ...optional(row, 'mood', value => {
       const mood = object(value);
-      keys(mood, ['kind', 'intensity']);
+      keys(mood, ['kind', 'intensity'], 'update.persona.mood');
       return {
         ...optional(mood, 'kind', kind => member(kind, moodKinds)),
         ...optional(mood, 'intensity', intensity => member(intensity, moodIntensities)),
@@ -88,7 +88,7 @@ function parsePersona(value: unknown): NonNullable<PlayerStatePatch['persona']> 
 /** Validate and copy the model's requested labels without interpreting their meaning. */
 export function parseStatePatch(value: unknown, before: PlayerState, scope: StateScope): PlayerStatePatch {
   const row = object(value);
-  keys(row, ['memory', 'strategy', 'persona']);
+  keys(row, ['memory', 'strategy', 'persona'], 'update');
   return {
     ...optional(row, 'memory', parseMemory),
     ...optional(row, 'strategy', value => parseStrategy(value, before, scope)),

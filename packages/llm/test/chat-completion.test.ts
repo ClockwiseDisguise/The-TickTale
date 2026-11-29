@@ -36,6 +36,36 @@ function content(value: string): ChatHttpResponse {
 }
 
 describe('OpenAI-compatible chat completion client', () => {
+  it('sends supported DeepSeek effort and preserves an explicit total output cap below the thinking default', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({
+      baseUrl: 'https://api.deepseek.com/chat/completions', apiKey: 'k', model: 'deepseek-flash',
+      messages: [], thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048, fetch,
+    });
+    expect(JSON.parse(calls[0]!.init.body)).toMatchObject({
+      thinking: { type: 'enabled' }, reasoning_effort: 'low', max_tokens: 2048,
+    });
+  });
+
+  it.each([
+    ['https://api.deepseek.com/chat/completions', 'deepseek-flash', 'disabled'],
+    ['https://proxy.example/chat/completions', 'deepseek-flash', 'enabled'],
+    ['https://api.deepseek.com/chat/completions', 'unknown-model', 'enabled'],
+  ] as const)('omits unsupported or disabled effort for %s / %s / %s', async (baseUrl, model, thinking) => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({ baseUrl, apiKey: 'k', model, messages: [], thinking, reasoningEffort: 'low', fetch });
+    expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('uses the configured cap and supported effort in connection tests', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await testModelConnection({
+      baseUrl: 'https://api.deepseek.com/chat/completions', apiKey: 'k', model: 'deepseek-flash',
+      thinking: 'enabled', reasoningEffort: 'low', maxTokens: 1500, fetch,
+    });
+    expect(JSON.parse(calls[0]!.init.body)).toMatchObject({ reasoning_effort: 'low', max_tokens: 1500 });
+  });
+
   it('checks connectivity with a single short request and discards the response text', async () => {
     const { fetch, calls } = recorder(content('model output'));
     await expect(testModelConnection({
@@ -113,11 +143,11 @@ describe('OpenAI-compatible chat completion client', () => {
     }
   });
 
-  it('raises the output budget only when thinking is enabled', async () => {
+  it('defaults the thinking output budget and preserves explicit output caps', async () => {
     const enabled = recorder(content('{"answer":true}'));
     await requestChatCompletion({
       baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
-      maxTokens: 64, thinking: 'enabled', fetch: enabled.fetch,
+      thinking: 'enabled', fetch: enabled.fetch,
     });
     expect(JSON.parse(enabled.calls[0]!.init.body)).toMatchObject({
       thinking: { type: 'enabled' }, max_tokens: 4096,

@@ -74,17 +74,22 @@ async function testConnection(
     .find(candidate => candidate.id === input.presetId);
   if (!preset) throw new AccountError('invalid-ai-settings', 'AI preset is unavailable');
   const saved = await savedEntry(deps, accountId, input);
-  const apiKey = input.apiKey?.trim() || saved?.apiKey || '';
+  const apiKey = input.apiKey?.trim() || (saved?.presetId === input.presetId ? saved.apiKey : '') || '';
   if (!apiKey) throw new AccountError('invalid-ai-settings', 'API key is required for testing');
 
   const startedAt = Date.now();
   const thinking = input.thinking === undefined
     ? saved?.thinking
     : input.thinking === 'auto' ? undefined : input.thinking;
+  const reasoningEffort = input.reasoningEffort === undefined ? saved?.reasoningEffort
+    : input.reasoningEffort === 'auto' ? undefined : input.reasoningEffort;
+  const maxTokens = input.maxTokens === undefined ? saved?.maxTokens : input.maxTokens ?? undefined;
   try {
     await testModelConnection({
       baseUrl: preset.baseUrl, apiKey, model: input.model.trim(),
       ...(thinking === undefined ? {} : { thinking }),
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+      ...(maxTokens === undefined ? {} : { maxTokens }),
     });
     return { ok: true, latencyMs: Date.now() - startedAt };
   } catch (error) {
@@ -97,9 +102,11 @@ async function testConnection(
   }
 }
 
-/** 草稿未填新 key 或 thinking 时，只沿用同一 id 且预设未变的已保存条目，与保存规则一致。 */
+/** 参数按同 id 继承；密钥只允许同预设复用，不可用旧预设只提供脱敏参数。 */
 async function savedEntry(deps: HttpDependencies, accountId: AccountId, input: TestAiSettingsRequest) {
   if (!input.id) return undefined;
-  return (await deps.aiSettings.credentials(accountId))
-    .find(candidate => candidate.id === input.id && candidate.presetId === input.presetId);
+  const credential = (await deps.aiSettings.credentials(accountId)).find(candidate => candidate.id === input.id);
+  if (credential) return credential;
+  const summary = (await deps.aiSettings.get(accountId)).entries.find(candidate => candidate.id === input.id);
+  return summary && { ...summary, apiKey: '', thinking: summary.thinking === 'auto' ? undefined : summary.thinking };
 }

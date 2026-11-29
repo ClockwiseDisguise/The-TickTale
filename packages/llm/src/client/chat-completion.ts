@@ -1,4 +1,5 @@
 import type { createModelTrace } from './model-trace.js';
+import { aiModelCapabilities, type AiReasoningEffort } from '@ticktale/core';
 
 export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number; readonly cachedInputTokens?: number }
 export interface RequestReceipt { readonly usage: RequestUsage | null; readonly durationMs: number }
@@ -89,6 +90,8 @@ export interface LlmModelCredential {
   readonly model: string;
   /** 账号条目上的显式选择；省略时由端点默认规则决定。 */
   readonly thinking?: ChatThinkingMode;
+  readonly reasoningEffort?: Exclude<AiReasoningEffort, 'auto'>;
+  readonly maxTokens?: number;
 }
 
 export interface ModelAttemptWeight { readonly estimatedInputTokens: number; readonly maxOutputTokens: number }
@@ -130,6 +133,15 @@ const runtime = globalThis as unknown as TimerApi & {
   AbortController?: AbortControllerConstructor;
 };
 
+/** 统一实际模式，供请求、回合截止时间和连接测试使用。 */
+export function resolveChatThinking(request: LlmModelCredential): ChatThinkingMode | undefined {
+  if (request.thinking !== undefined) return request.thinking;
+  const capabilities = aiModelCapabilities(request.baseUrl, request.model);
+  if (!capabilities.reasoningEfforts.length) return undefined;
+  return request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)
+    ? 'enabled' : 'disabled';
+}
+
 /**
  * 调用 OpenAI 兼容的 chat/completions，要求模型返回 JSON 对象。
  * baseUrl 是管理员预设的完整接口地址，请求直接发往该地址；
@@ -140,18 +152,18 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   // Official DeepSeek V4 models default to reasoning, which can consume the
   // whole short JSON answer budget before producing any final content.
   // Keep unknown endpoints free of vendor extensions and honor explicit choices.
-  const thinking = request.thinking ?? (
-    /^https:\/\/api\.deepseek\.com(?::443)?(?:\/|$)/i.test(url)
-      && ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'].includes(request.model.trim())
-      ? 'disabled' : undefined
-  );
-  const requestedMaxTokens = request.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
+  const capabilities = aiModelCapabilities(url, request.model);
+  const supportedEffort = request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)
+    ? request.reasoningEffort : undefined;
+  const thinking = resolveChatThinking({ ...request, baseUrl: url });
+  const requestedMaxTokens = request.maxTokens ?? (thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : DEFAULT_CHAT_MAX_TOKENS);
   if (!Number.isSafeInteger(requestedMaxTokens) || requestedMaxTokens < 1) {
     throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
   }
-  const maxTokens = thinking === 'enabled'
-    ? Math.max(requestedMaxTokens, MIN_MAX_TOKENS_WITH_THINKING)
-    : requestedMaxTokens;
+  if (capabilities.maxOutputTokens !== undefined && requestedMaxTokens > capabilities.maxOutputTokens) {
+    throw new ChatCompletionError('invalid-request', 'maxTokens 超过模型支持的输出上限');
+  }
+  const maxTokens = requestedMaxTokens;
   const temperature = request.temperature ?? DEFAULT_CHAT_TEMPERATURE;
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
     throw new ChatCompletionError('invalid-request', 'temperature 必须在 0 到 2 之间');
@@ -203,6 +215,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
           max_tokens: maxTokens,
           temperature,
           ...(thinking === undefined ? {} : { thinking: { type: thinking } }),
+          ...(thinking === 'enabled' && supportedEffort !== undefined ? { reasoning_effort: supportedEffort } : {}),
           stream: false,
           response_format: { type: 'json_object' },
         }),

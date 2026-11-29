@@ -15,3 +15,18 @@ export const AI_PRESET_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** 账号条目的思考模式；auto 表示沿用端点默认行为。 */
 export const AI_THINKING_MODES = ['auto', 'enabled', 'disabled'] as const;
 export type AiThinkingMode = (typeof AI_THINKING_MODES)[number];
+
+export const AI_REASONING_EFFORTS = ['auto', 'low', 'high', 'max'] as const;
+export type AiReasoningEffort = (typeof AI_REASONING_EFFORTS)[number];
+/** 配置体积上限；实际请求仍受供应商模型的上下文和输出额度约束。 */
+export const MAX_AI_OUTPUT_TOKENS = 393_216;
+
+/** 只声明已核对的供应商能力；模型名相同不代表代理端点支持扩展参数。 */
+export function aiModelCapabilities(baseUrl: string | null, model: string): {
+  readonly reasoningEfforts: readonly Exclude<AiReasoningEffort, 'auto'>[];
+  readonly maxOutputTokens?: number;
+} {
+  const deepseek = baseUrl !== null && /^https:\/\/api\.deepseek\.com(?::443)?(?:\/|$)/i.test(baseUrl)
+    && ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-v4-flash-vision-exp'].includes(model.trim());
+  return deepseek ? { reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 393_216 } : { reasoningEfforts: [] };
+}

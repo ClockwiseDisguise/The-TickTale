@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
 import { identifierSchema, timestampSchema } from '../schemas/common.js';
+import { AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS } from '@ticktale/core';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
 const usernameInput = z.string().min(1).max(128);
@@ -52,6 +53,8 @@ export const updateAiSettingsRequestSchema = z.strictObject({
     model: aiModelInput,
     apiKey: aiApiKeyInput,
     thinking: z.enum(AI_THINKING_MODES).optional(),
+    reasoningEffort: z.enum(AI_REASONING_EFFORTS).optional(),
+    maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).nullable().optional(),
   })).min(1).max(MAX_AI_MODEL_ENTRIES).refine((entries) => {
     const ids = entries.flatMap((entry) => (entry.id === undefined ? [] : [entry.id]));
     return new Set(ids).size === ids.length;
@@ -66,6 +69,8 @@ export const testAiSettingsRequestSchema = z.strictObject({
   model: aiModelInput,
   apiKey: aiApiKeyInput,
   thinking: z.enum(AI_THINKING_MODES).optional(),
+  reasoningEffort: z.enum(AI_REASONING_EFFORTS).optional(),
+  maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).nullable().optional(),
 });
 export const aiSettingsTestFailureSchema = z.enum([
   'invalid-request', 'timeout', 'network', 'http', 'invalid-response',

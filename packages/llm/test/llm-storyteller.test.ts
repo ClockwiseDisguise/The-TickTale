@@ -53,6 +53,17 @@ const playerChoice: StorytellerQuestion = {
 };
 
 describe('LLM storyteller provider', () => {
+  it('uses per-entry generation settings on the initial request and format repair', async () => {
+    const fake = recorder(completion('not JSON'), completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ fetch: fake.fetch, loadCredentials: async () => [{
+      baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
+      thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048,
+    }] });
+    await expect(provider.decide(alignment)).resolves.toBe('good');
+    expect(fake.calls).toHaveLength(2);
+    for (const call of fake.calls) expect(call).toMatchObject({ max_tokens: 2048, reasoning_effort: 'low' });
+  });
+
   it('answers explicit fixed forms without credentials, context or HTTP at the package entry point', async () => {
     const forbidden = () => { throw new Error('fixed answer performed an external read'); };
     const metrics: unknown[] = [];
