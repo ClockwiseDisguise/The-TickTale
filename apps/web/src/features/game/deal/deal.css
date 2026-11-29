@@ -210,12 +210,12 @@
   font-size: .875rem;
   line-height: 1.4;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--paper);
   text-shadow:
-    0 0 6px #fff,
-    0 0 12px #fff,
-    0 0 20px #fff,
-    0 0 30px #fff;
+    0 0 6px #000,
+    0 0 12px #000,
+    0 0 20px #000,
+    0 0 30px #000;
   transform: translateX(-50%);
 }
 @media (prefers-reduced-motion: reduce) {
