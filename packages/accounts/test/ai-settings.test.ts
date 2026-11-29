@@ -92,6 +92,39 @@ function createService(
 }
 
 describe('credential cipher', () => {
+  it('round-trips generation settings, preserves omitted values, and explicitly restores defaults', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    const saved = await service.update(alice, [{ presetId: 'primary', model: 'deepseek-flash', apiKey: key,
+      reasoningEffort: 'low', maxTokens: 2048 }]);
+    expect(saved.entries[0]).toMatchObject({ reasoningEffort: 'low', maxTokens: 2048 });
+    const id = saved.entries[0]!.id;
+    await service.update(alice, [{ id, presetId: 'primary', model: 'deepseek-flash' }]);
+    expect((await service.credentials(alice))[0]).toMatchObject({ reasoningEffort: 'low', maxTokens: 2048 });
+    const reset = await service.update(alice, [{ id, presetId: 'primary', model: 'deepseek-flash',
+      reasoningEffort: 'auto', maxTokens: null }]);
+    expect(reset.entries[0]).not.toHaveProperty('reasoningEffort');
+    expect(reset.entries[0]).not.toHaveProperty('maxTokens');
+    expect((await service.credentials(alice))[0]).not.toHaveProperty('maxTokens');
+  });
+
+  it.each([0, -1, 1.5, 393217, Number.NaN])('rejects invalid configured output cap %s before saving', async maxTokens => {
+    const { repository, rows } = createRepository();
+    const { service } = createService(repository);
+    await expect(service.update(alice, [{ presetId: 'primary', model: 'm', apiKey: key, maxTokens }]))
+      .rejects.toMatchObject({ code: 'invalid-ai-settings' });
+    expect(rows.size).toBe(0);
+  });
+
+  it('rejects a non-string reasoning effort in an otherwise readable encrypted payload', async () => {
+    const { repository, rows } = createRepository();
+    const { service } = createService(repository);
+    rows.set(alice, { accountId: alice, updatedAt: 1, payload: cipher.encrypt(alice, JSON.stringify([{
+      id: 'entry-1', presetId: 'primary', presetRevision: 1, model: 'm', apiKey: key, reasoningEffort: ['low'],
+    }])) });
+    await expect(service.get(alice)).rejects.toMatchObject({ code: 'ai-settings-unreadable' });
+  });
+
   it('round-trips and binds the ciphertext to the account id', () => {
     const sealed = cipher.encrypt(alice, key);
     expect(sealed).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);

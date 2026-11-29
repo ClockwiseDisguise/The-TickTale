@@ -37,6 +37,32 @@ function deferred<T>() {
   return { pending, resolve };
 }
 
+it('uses supported effort to enable thinking with the original budget and disables it only for repair', async () => {
+  const fake = model({ invalid: true }, silent);
+  const output = await player({ fetch: fake.fetch, loadCredentials: async () => [{
+    baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'test-key', reasoningEffort: 'low',
+  }] }).speak(context(), speech, speechCall);
+  expect(output.answer).toEqual({ silent: true });
+  expect(fake.calls).toMatchObject([
+    { max_tokens: 8192, thinking: { type: 'enabled' }, reasoning_effort: 'low' },
+    { max_tokens: 4096, thinking: { type: 'disabled' } },
+  ]);
+  expect(fake.calls[1]).not.toHaveProperty('reasoning_effort');
+});
+
+it('keeps the configured credential cap and actual reservations in both player attempts', async () => {
+  const fake = model({ invalid: true }, silent);
+  const reserved: number[] = [];
+  await player({ fetch: fake.fetch, loadCredentials: async () => [{
+    baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
+    thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048,
+  }], reserveAttempt: (_task, _id, weight) => { reserved.push(weight.maxOutputTokens); return () => {}; },
+  }).speak(context(), speech, speechCall);
+  expect(fake.calls.map(row => row.max_tokens)).toEqual([2048, 2048]);
+  expect(fake.calls[0]).toHaveProperty('reasoning_effort', 'low');
+  expect(reserved).toEqual([2048, 2048]);
+});
+
 it.each([
   { intent: { kind: 'public', body: '旧协议' }, memo: {} },
   { answer: { kind: 'public', body: '旧协议', memo: {} } },
@@ -173,6 +199,75 @@ it('extends the default attempt timeout and budget when thinking mode is enabled
   const pending = player({ fetch: slowFetch, loadCredentials: enabledCredential }).speak(context(), speech, speechCall);
   await vi.advanceTimersByTimeAsync(20_000);
   await expect(pending).resolves.toEqual({ ...silent, ...binding });
+});
+
+it('leaves output room for final JSON after a 4096-token thinking trace', async () => {
+  const accepted = { update: {}, answer: { say: ['我来接着核对。'] } };
+  const sent: number[] = [];
+  const fetch: ChatFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body.max_tokens);
+    if (body.max_tokens <= 4096) return new Response(JSON.stringify({
+      choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'thinking' } }],
+      usage: { prompt_tokens: 100, completion_tokens: 4096, completion_tokens_details: { reasoning_tokens: 4096 } },
+    }));
+    return completion(accepted);
+  };
+  await expect(player({ fetch, thinking: 'enabled' }).speak(context(), speech, speechCall))
+    .resolves.toEqual({ ...accepted, ...binding });
+  expect(sent).toHaveLength(1);
+});
+
+it('keeps an explicit output limit and its reservations when switching format repair out of thinking mode', async () => {
+  const fake = model({ update: { extra: true }, answer: { silent: true } }, silent);
+  const reservations: number[] = [];
+  await expect(player({ fetch: fake.fetch, thinking: 'enabled', maxTokens: 9000,
+    reserveAttempt: (_task, _id, weight) => { reservations.push(weight.maxOutputTokens); return () => {}; },
+  }).speak(context(), speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  expect(fake.calls.map(row => row.max_tokens)).toEqual([9000, 9000]);
+  expect(reservations).toEqual([9000, 9000]);
+  expect(fake.calls.map(row => row.thinking?.type)).toEqual(['enabled', 'disabled']);
+});
+
+it.each(['syntax', 'reasoning-only'] as const)('repairs %s without a second thinking run or shortening the original turn budget', async failure => {
+  vi.useFakeTimers();
+  const accepted = { update: {}, answer: { say: ['请按这条信息继续。'] } };
+  const sent: { thinking?: { type: string }; max_tokens: number }[] = [];
+  const fetch: ChatFetch = (_url, init) => new Promise((resolve, reject) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    const first = sent.length === 1;
+    const timer = setTimeout(() => {
+      if (first && failure === 'syntax') resolve(new Response(JSON.stringify({ choices: [{ message: { content: '{"update":' } }] })));
+      else if (first || body.thinking?.type !== 'disabled') resolve(new Response(JSON.stringify({
+        choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'thinking' } }],
+      })));
+      else resolve(completion(accepted));
+    }, first ? 40_000 : 1000);
+    init.signal.addEventListener?.('abort', () => { clearTimeout(timer); reject(Error('aborted')); }, { once: true });
+  });
+  const pending = player({ fetch, loadCredentials: async () => [{ ...((await credentials())[0]!), thinking: 'enabled' }] })
+    .speak(context(), speech, speechCall);
+  const settled = pending.then(value => ({ value }), error => ({ error }));
+  await vi.advanceTimersByTimeAsync(41_000);
+  expect(await settled).toEqual({ value: { ...accepted, ...binding } });
+  expect(sent.map(row => row.thinking?.type)).toEqual(['enabled', 'disabled']);
+});
+
+it('identifies the invalid update location on repair without echoing rejected values', async () => {
+  const privateValue = 'untrusted-private-value';
+  const accepted = { update: {}, answer: { say: ['结构修好后继续。'] } };
+  const invalid = { update: { strategy: { stage: privateValue } }, answer: accepted.answer };
+  const sent: string[] = [];
+  const fetch: ChatFetch = async (_url, init) => {
+    sent.push(init.body);
+    if (sent.length === 1) return completion(invalid);
+    const prompt = JSON.parse(JSON.parse(init.body).messages[1].content);
+    return completion(prompt.task.repair.includes('update.strategy') ? accepted : invalid);
+  };
+  await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
+  expect(sent[1]).not.toContain(privateValue);
+  expect(sent).toHaveLength(2);
 });
 
 it('reports configured capacity before sending any truncated request', async () => {

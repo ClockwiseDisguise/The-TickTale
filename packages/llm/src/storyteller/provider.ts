@@ -10,8 +10,10 @@ import {
   observeModelRequest,
   type ModelRequestObserver,
   DEFAULT_CHAT_MAX_TOKENS,
+  MIN_MAX_TOKENS_WITH_THINKING,
   DEFAULT_CHAT_TIMEOUT_MS,
   requestChatCompletion,
+  resolveChatThinking,
   type AbortSignalLike,
   type ChatFetch,
   type ChatThinkingMode,
@@ -190,6 +192,8 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           model: credential.model.trim(),
           apiKey: credential.apiKey.trim(),
           ...(credential.thinking === undefined ? {} : { thinking: credential.thinking }),
+          ...(credential.reasoningEffort === undefined ? {} : { reasoningEffort: credential.reasoningEffort }),
+          ...(credential.maxTokens === undefined ? {} : { maxTokens: credential.maxTokens }),
         }))
         .filter((credential) => credential.baseUrl.length > 0
           && credential.model.length > 0 && credential.apiKey.length > 0);
@@ -207,6 +211,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
 
     let previousText = '';
     for (const credential of credentials) {
+      const thinking = resolveChatThinking({ ...credential, thinking: options.thinking ?? credential.thinking });
       if (options.signal?.aborted) throw cancelled();
       const remaining = deadline - now();
       if (remaining <= 0) break;
@@ -225,8 +230,9 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           inputChars += current.messages.reduce((sum, message) => sum + message.content.length, 0);
           previousText = await requestChatCompletion({ ...credential, trace,
             ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt }, context?.day === undefined ? undefined : { day: context.day }),
-            messages: current.messages, maxTokens, temperature: options.temperature,
-            thinking: options.thinking ?? credential.thinking,
+            messages: current.messages,
+            maxTokens: options.maxTokens ?? credential.maxTokens ?? (thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : maxTokens),
+            temperature: options.temperature, thinking,
             timeoutMs: Math.max(1, Math.min(timeoutMs, available)), signal: options.signal, fetch: options.fetch });
         } catch (error) {
           if (isCancelled(error)) throw cancelled();

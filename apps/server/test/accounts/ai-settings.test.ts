@@ -394,6 +394,50 @@ describe('account AI settings HTTP API', () => {
     expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({ model: 'model-a', max_tokens: 256 });
   });
 
+  it('round-trips generation controls and uses saved, overridden, and reset caps in connection tests', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+    const saved = await request(base, cookie, 'PUT', { entries: [{ id: 'primary', presetId: preset.id,
+      model: 'model-a', apiKey: 'sk-saved', reasoningEffort: 'low', maxTokens: 1200 }] });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ entries: [{ reasoningEffort: 'low', maxTokens: 1200 }] });
+    for (const controls of [{}, { maxTokens: 800 }, { maxTokens: null, reasoningEffort: 'auto' }]) {
+      const response = await request(base, cookie, 'POST', {
+        id: 'primary', presetId: preset.id, model: 'model-a', ...controls,
+      }, '/api/accounts/me/ai-settings/test');
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ ok: true });
+    }
+    expect(upstream.requests.map(row => JSON.parse(row.body).max_tokens)).toEqual([1200, 800, 256]);
+    for (const row of upstream.requests) expect(JSON.parse(row.body)).not.toHaveProperty('reasoning_effort');
+    const stored = await request(base, cookie, 'GET');
+    expect(await stored.json()).toMatchObject({ entries: [{ reasoningEffort: 'low', maxTokens: 1200 }] });
+  });
+
+  it('inherits omitted controls by entry id across a preset change while using only the new key', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie } = await login({ base, captcha: server.captcha });
+    const first = await createPreset(server.services, 'First', `${upstream.base}/first/chat/completions`);
+    const next = await createPreset(server.services, 'Next', `${upstream.base}/next/chat/completions`);
+    await request(base, cookie, 'PUT', { entries: [{ id: 'primary', presetId: first.id, model: 'm',
+      apiKey: 'sk-old', reasoningEffort: 'low', maxTokens: 1300 }] });
+    const response = await request(base, cookie, 'POST', { id: 'primary', presetId: next.id, model: 'm', apiKey: 'sk-new' },
+      '/api/accounts/me/ai-settings/test');
+    expect(response.status).toBe(200);
+    expect(upstream.requests).toHaveLength(1);
+    expect(upstream.requests[0]!.authorization).toBe('Bearer sk-new');
+    expect(JSON.parse(upstream.requests[0]!.body)).toHaveProperty('max_tokens', 1300);
+    const missingKey = await request(base, cookie, 'POST', { id: 'primary', presetId: next.id, model: 'm' },
+      '/api/accounts/me/ai-settings/test');
+    expect(missingKey.status).toBe(400);
+    expect(upstream.requests).toHaveLength(1);
+  });
+
   it('forwards the thinking choice to the connection test and raises the output budget', async () => {
     const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
     const server = await createTestServer();

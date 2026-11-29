@@ -78,6 +78,7 @@ export function createRoomAiDelivery(options: {
   const lastSpeech = new Map<string, number>();
   const lastAttempt = new Map<string, number>();
   const spokenToday = new Set<string>();
+  const attemptedToday = new Set<string>();
   let publicAttempt = 0;
   let ambientDay: number | undefined;
   // Includes in-flight seats until completion. An empty round stays closed on reentry.
@@ -307,6 +308,7 @@ export function createRoomAiDelivery(options: {
     if (route.channel === 'public') {
       publicTurns.set(id, { playerId, phase, day: game.dayNumber, counted, trigger: task.trigger, opening });
       lastAttempt.set(playerId, ++publicAttempt);
+      attemptedToday.add(playerId);
     }
     try { options.onSchedule?.(structuredClone({ requestId: id, playerId, seat: seatNumber, opportunityId, task, requestTask, deadlineAt })); }
     catch { /* Observers cannot change scheduling. */ }
@@ -414,17 +416,20 @@ export function createRoomAiDelivery(options: {
 
   function chooseSpeaker(candidates: readonly ActiveSeat[]) {
     if (candidates.length === 1) return candidates[0];
-    const eligible = candidates.filter(entry => entry.seat.actor.id !== recentPublicTurns.at(-1)?.playerId);
-    if (!eligible.length) return undefined;
-    const fresh = eligible.filter(entry => !recentPublicTurns.some(turn => turn.playerId === entry.seat.actor.id));
-    const rotation = fresh.length ? fresh : eligible;
-    const unspoken = rotation.filter(entry => !spokenToday.has(entry.seat.actor.id));
-    const newlyDead = unspoken.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.());
-    const pool = newlyDead.length ? newlyDead : unspoken.length ? unspoken : rotation;
+    if (!candidates.length) return undefined;
+    const unattempted = candidates.filter(entry => !attemptedToday.has(entry.seat.actor.id));
+    const newlyDead = unattempted.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.());
+    const pool = newlyDead.length ? newlyDead : unattempted.length ? unattempted : candidates;
     const lastTurn = (entry: ActiveSeat) => lastAttempt.get(entry.seat.actor.id) ?? 0;
     const oldest = Math.min(...pool.map(lastTurn));
     const tied = pool.filter(entry => lastTurn(entry) === oldest);
-    return tied[randomIndex(tied.length, random)];
+    // Failed and silent attempts also advance rotation. Recency must not lock out
+    // the last successful speaker after every other seat has had another chance.
+    const others = tied.filter(entry => entry.seat.actor.id !== recentPublicTurns.at(-1)?.playerId);
+    const eligible = others.length ? others : tied;
+    const fresh = eligible.filter(entry => !recentPublicTurns.some(turn => turn.playerId === entry.seat.actor.id));
+    const choices = fresh.length ? fresh : eligible;
+    return choices[randomIndex(choices.length, random)];
   }
 
   function scheduleDirect(events: readonly DirectEvent[]) {
@@ -509,7 +514,16 @@ export function createRoomAiDelivery(options: {
     });
     const roster = audience[0]!.snapshot.room.members.flatMap(member =>
       member.seat === null ? [] : [{ seat: member.seat, name: member.displayName }]);
-    return planSpeechWake(event, candidates, roster, recentPublicTurns.map(turn => turn.playerId));
+    const plan = planSpeechWake(event, candidates, roster, recentPublicTurns.map(turn => turn.playerId));
+    if (!event.ai || plan.anchored) return plan;
+    // An unanchored AI relay is another autonomous opportunity. Counting only
+    // successful speech here would repeatedly pick the same failed cold seat.
+    const next = chooseSpeaker(audience.filter(row => row.seat.actor.id !== event.senderId &&
+      row.snapshot.game.self.seat !== event.senderSeat &&
+      row.seat.actor.id !== recentPublicTurns.at(-1)?.playerId &&
+      !queue.waitingForReceipt(row.seat.actor.id) && optionalPublicWindow(row.snapshot.game)));
+    const wakes: SpeechWake[] = next ? [{ playerId: next.seat.actor.id, priority: 2, reason: 'cold' }] : [];
+    return { ...plan, wakes };
   }
 
   function scheduleWakes(entries: readonly ActiveSeat[], humanOnly = false) {
@@ -589,6 +603,7 @@ export function createRoomAiDelivery(options: {
       ambientDay = day;
       enterSpeakerDay(day);
       spokenToday.clear();
+      attemptedToday.clear();
       ambientSpoken = ambientSequence = chainDepth = 0;
       nextAmbientAt = now();
       breatheUntil = 0;

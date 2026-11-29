@@ -7,10 +7,15 @@ import { AiSettings } from '../../src/features/account/AiSettings';
 const presets = [
   { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions' },
   { id: 'preset_two', name: '内网服务', baseUrl: 'http://192.168.1.20:11434/v1/chat/completions' },
+  { id: 'preset_deepseek', name: 'DeepSeek 官方', baseUrl: 'https://api.deepseek.com/v1/chat/completions' },
 ];
 const savedEntry: AiModelEntrySummaryDto = {
   id: 'entry_existing', presetId: 'preset_one', baseUrl: presets[0]!.baseUrl,
   model: 'deepseek-chat', hasKey: true, available: true, thinking: 'auto',
+};
+const deepseekEntry: AiModelEntrySummaryDto = {
+  ...savedEntry, presetId: 'preset_deepseek', baseUrl: presets[2]!.baseUrl,
+  model: 'deepseek-v4-flash', thinking: 'enabled', reasoningEffort: 'high', maxTokens: 8192,
 };
 
 beforeEach(() => {
@@ -39,6 +44,8 @@ function apiFetcher({ initial = [savedEntry], update, test }: {
           id: entry.id ?? `entry_${index}`, presetId: entry.presetId,
           baseUrl: presets.find(preset => preset.id === entry.presetId)?.baseUrl ?? null,
           model: entry.model, hasKey: true, available: true, thinking: entry.thinking ?? 'auto',
+          ...(entry.reasoningEffort && entry.reasoningEffort !== 'auto' ? { reasoningEffort: entry.reasoningEffort } : {}),
+          ...(entry.maxTokens != null ? { maxTokens: entry.maxTokens } : {}),
         })),
         updatedAt: 2000,
       });
@@ -53,7 +60,7 @@ async function open(fetcher: ReturnType<typeof vi.fn>, empty = false) {
   vi.stubGlobal('fetch', fetcher);
   render(<AiSettings />);
   if (empty) await screen.findByText('尚未配置 AI 模型');
-  else await screen.findByDisplayValue(savedEntry.model);
+  else await screen.findByLabelText(/^模型名/);
 }
 
 it('loads selectable baseUrl presets and saved settings without exposing the key', async () => {
@@ -80,8 +87,8 @@ it('adds and reorders models, submits only preset ids, and clears plaintext keys
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest & { entries: Record<string, unknown>[] };
   expect(body.entries).toHaveLength(2);
-  expect(body.entries[0]).toEqual({ presetId: 'preset_two', model: 'qwen-local', apiKey: 'new-secret', thinking: 'auto' });
-  expect(body.entries[1]).toEqual({ id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '', thinking: 'auto' });
+  expect(body.entries[0]).toEqual({ presetId: 'preset_two', model: 'qwen-local', apiKey: 'new-secret', thinking: 'auto', reasoningEffort: 'auto', maxTokens: null });
+  expect(body.entries[1]).toEqual({ id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '', thinking: 'auto', reasoningEffort: 'auto', maxTokens: null });
   expect(body.entries.every(entry => !('baseUrl' in entry))).toBe(true);
   expect(screen.getAllByLabelText(/^API Key/).every(input => (input as HTMLInputElement).value === '')).toBe(true);
   expect(screen.getAllByLabelText(/^模型名/).map(input => (input as HTMLInputElement).value)).toEqual(['qwen-local', 'deepseek-chat']);
@@ -102,6 +109,91 @@ it('submits the selected thinking mode for both saving and connection testing', 
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest;
   expect(body.entries[0]?.thinking).toBe('enabled');
+});
+
+it('restores saved reasoning effort and total output limits', async () => {
+  await open(apiFetcher({ initial: [deepseekEntry] }));
+  const effort = screen.getByLabelText(/^思考强度/) as HTMLSelectElement;
+  expect(effort.value).toBe('high');
+  expect(effort.disabled).toBe(false);
+  expect((screen.getByLabelText(/^总输出上限/) as HTMLInputElement).value).toBe('8192');
+});
+
+it('submits reasoning effort and total output limits for both connection tests and saves', async () => {
+  const request = apiFetcher({ initial: [deepseekEntry] });
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^思考强度/), { target: { value: 'max' } });
+  fireEvent.change(screen.getByLabelText(/^总输出上限/), { target: { value: '24576' } });
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+  const testCall = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(testCall?.[1]?.body))).toMatchObject({ reasoningEffort: 'max', maxTokens: 24576 });
+
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  await screen.findByText(/^AI 设置已保存/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(String(write?.[1]?.body)).entries[0]).toMatchObject({ reasoningEffort: 'max', maxTokens: 24576 });
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).value).toBe('max');
+  expect((screen.getByLabelText(/^总输出上限/) as HTMLInputElement).value).toBe('24576');
+});
+
+it('explicitly clears saved generation overrides when defaults are selected', async () => {
+  const request = apiFetcher({ initial: [deepseekEntry] });
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^思考强度/), { target: { value: 'auto' } });
+  fireEvent.change(screen.getByLabelText(/^总输出上限/), { target: { value: '  ' } });
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+  const testCall = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(testCall?.[1]?.body))).toMatchObject({ reasoningEffort: 'auto', maxTokens: null });
+
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  await screen.findByText(/^AI 设置已保存/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(String(write?.[1]?.body)).entries[0]).toMatchObject({ reasoningEffort: 'auto', maxTokens: null });
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).value).toBe('auto');
+  expect((screen.getByLabelText(/^总输出上限/) as HTMLInputElement).value).toBe('');
+});
+
+it.each(['0', '-1', '1.5', '393217', '1e3', 'abc'])('rejects invalid total output limit %s before save or connection test', async value => {
+  const request = apiFetcher({ initial: [deepseekEntry] });
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^总输出上限/), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  expect(await screen.findByText('总输出上限须为 1–393216 的整数，或留空使用默认值')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect(screen.getAllByText('总输出上限须为 1–393216 的整数，或留空使用默认值')).toHaveLength(2);
+  expect(request.mock.calls.some(([, init]) => init?.method === 'PUT' || init?.method === 'POST')).toBe(false);
+});
+
+it.each([
+  { label: '思考强度', value: 'low' },
+  { label: '总输出上限', value: '4096' },
+])('invalidates a connection result after changing $label', async ({ label, value }) => {
+  await open(apiFetcher({ initial: [deepseekEntry] }));
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+  fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } });
+  expect(screen.queryByText('连接成功，耗时 42 ms。')).toBeNull();
+});
+
+it('disables reasoning effort while thinking is off and retains its choice when reenabled', async () => {
+  await open(apiFetcher({ initial: [deepseekEntry] }));
+  fireEvent.change(screen.getByLabelText(/^思考模式/), { target: { value: 'disabled' } });
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText(/^思考模式/), { target: { value: 'enabled' } });
+  const effort = screen.getByLabelText(/^思考强度/) as HTMLSelectElement;
+  expect(effort.disabled).toBe(false);
+  expect(effort.value).toBe('high');
+});
+
+it.each([
+  { name: 'unknown service', entry: savedEntry },
+  { name: 'unknown model', entry: { ...deepseekEntry, model: 'unknown-model' } },
+])('disables reasoning effort for an $name and explains support is unconfirmed', async ({ entry }) => {
+  await open(apiFetcher({ initial: [entry] }));
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.getByText('尚未确认此服务与模型支持思考强度，调用时不会发送该参数。')).toBeTruthy();
 });
 
 it('requires a new key after changing presets but allows a blank key for the original preset', async () => {
@@ -146,6 +238,7 @@ it('tests a saved entry with the stored key and reports round-trip latency', asy
   const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({
     id: 'entry_existing', presetId: 'preset_one', model: 'deepseek-chat', apiKey: '', thinking: 'auto',
+    reasoningEffort: 'auto', maxTokens: null,
   });
 
   fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'deepseek-v3' } });
@@ -168,6 +261,7 @@ it('tests an unsaved draft with a newly entered key before saving', async () => 
   const call = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({
     presetId: 'preset_one', model: 'qwen-local', apiKey: 'draft-secret', thinking: 'auto',
+    reasoningEffort: 'auto', maxTokens: null,
   });
 });
 

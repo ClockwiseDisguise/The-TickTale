@@ -5,9 +5,10 @@ export function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function keys(value: Record<string, unknown>, allowed: readonly string[]): void {
+export function keys(value: Record<string, unknown>, allowed: readonly string[], location?: string): void {
   if (Reflect.ownKeys(value).some(key => typeof key !== 'string' || !allowed.includes(key))) {
-    throw new Error('答案包含未允许的字段');
+    // Callers supply fixed contract paths and fields; never echo rejected names or values.
+    throw new Error(location ? `${location} 只能包含：${allowed.join('、')}` : '答案包含未允许的字段');
   }
 }
 

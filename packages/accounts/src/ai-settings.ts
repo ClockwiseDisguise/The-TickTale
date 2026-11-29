@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
-  type AccountId, type AiThinkingMode,
+  AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, type AiReasoningEffort, type AccountId, type AiThinkingMode,
 } from '@ticktale/core';
 import type { AiPreset } from './ai-presets.js';
 import { normalizeBaseUrl } from './ai/base-url.js';
@@ -13,8 +13,20 @@ export { MAX_AI_MODEL_ENTRIES };
 /** auto 不落盘也不同步给 provider；只有显式开关才带值。 */
 type ExplicitThinkingMode = Exclude<AiThinkingMode, 'auto'>;
 
+interface GenerationControls {
+  readonly reasoningEffort?: Exclude<AiReasoningEffort, 'auto'>;
+  readonly maxTokens?: number;
+}
+
+function generationControls(entry: GenerationControls): GenerationControls {
+  return {
+    ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
+    ...(entry.maxTokens === undefined ? {} : { maxTokens: entry.maxTokens }),
+  };
+}
+
 /** 完整条目只留在服务端；对外的投影不包含 apiKey。 */
-export interface AiModelEntry {
+export interface AiModelEntry extends GenerationControls {
   readonly id: string;
   readonly presetId: string;
   /** 由预设解析出的当前地址；修订号变化后地址更新，但旧 key 同时被清空。 */
@@ -30,6 +42,10 @@ export interface AiModelEntryInput {
   readonly model: string;
   /** 省略时沿用同 id 旧条目的值；auto 表示跟随默认；enabled / disabled 显式覆盖。 */
   readonly thinking?: AiThinkingMode;
+  /** 省略沿用旧值，auto 恢复默认；仅支持该能力的模型会发送该参数。 */
+  readonly reasoningEffort?: AiReasoningEffort;
+  /** 思考与答案共享的总输出上限；省略沿用旧值，null 恢复默认。 */
+  readonly maxTokens?: number | null;
   /**
    * 省略或空白表示沿用同 id 的旧 key，但仅限 presetId 未变时；
    * 更换预设后旧 key 自动失效，新条目必须提供 key。
@@ -37,7 +53,7 @@ export interface AiModelEntryInput {
   readonly apiKey?: string;
 }
 
-export interface AiModelEntrySummary {
+export interface AiModelEntrySummary extends GenerationControls {
   readonly id: string;
   readonly presetId: string;
   /** 预设被禁用、删除或地址失效时为 null；其余条目不受影响。 */
@@ -75,7 +91,7 @@ export interface AiSettingsService {
   credentials(accountId: AccountId): Promise<readonly AiModelEntry[]>;
 }
 
-interface StoredEntry {
+interface StoredEntry extends GenerationControls {
   readonly id: string;
   readonly presetId: string;
   /** 保存时的预设地址修订号；与当前预设不一致时旧 key 不再返回。 */
@@ -181,6 +197,9 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
         }
         // 省略沿用同 id 条目的旧值（与 apiKey 一致）；显式 auto 才恢复跟随默认。
         const thinking = input.thinking === undefined ? previous?.thinking : normalizeThinking(input.thinking);
+        const reasoningEffort = input.reasoningEffort === undefined ? previous?.reasoningEffort : normalizeEffort(input.reasoningEffort);
+        const maxTokens = input.maxTokens === undefined ? previous?.maxTokens
+          : input.maxTokens === null ? undefined : normalizeMaxTokens(input.maxTokens);
         entries.push({
           id,
           presetId,
@@ -188,6 +207,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
           model: normalizeModel(input.model),
           apiKey: resolvedKey,
           ...(thinking === undefined ? {} : { thinking }),
+          ...generationControls({ reasoningEffort, maxTokens }),
         });
       }
 
@@ -219,6 +239,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
             model: entry.model,
             apiKey: entry.apiKey,
             ...(entry.thinking === undefined ? {} : { thinking: entry.thinking }),
+            ...generationControls(entry),
           }]
           : []);
     },
@@ -264,6 +285,7 @@ function summarize(entries: readonly ResolvedEntry[]): readonly AiModelEntrySumm
     hasKey: entry.apiKey.length > 0,
     available: entry.available,
     thinking: entry.thinking ?? 'auto',
+    ...generationControls(entry),
   }));
 }
 
@@ -293,6 +315,11 @@ function parsePayload(payload: string): readonly StoredEntry[] {
       && candidate.thinking !== 'enabled' && candidate.thinking !== 'disabled') {
       throw new Error('stored AI settings are invalid');
     }
+    if (candidate.reasoningEffort !== undefined && (typeof candidate.reasoningEffort !== 'string'
+      || !['low', 'high', 'max'].includes(candidate.reasoningEffort))) {
+      throw new Error('stored AI settings are invalid');
+    }
+    const maxTokens = candidate.maxTokens === undefined ? undefined : normalizeMaxTokens(candidate.maxTokens);
     seen.add(candidate.id);
     return {
       id: candidate.id,
@@ -301,6 +328,7 @@ function parsePayload(payload: string): readonly StoredEntry[] {
       model: normalizeModel(candidate.model),
       apiKey: normalizeStoredApiKey(candidate.apiKey),
       ...(candidate.thinking === undefined ? {} : { thinking: candidate.thinking }),
+      ...generationControls({ reasoningEffort: candidate.reasoningEffort as GenerationControls['reasoningEffort'], maxTokens }),
     };
   });
 }
@@ -338,6 +366,16 @@ function normalizeApiKey(value: string): string {
 /** auto 不写入载荷；只有显式开关才持久化。 */
 function normalizeThinking(value: AiThinkingMode): ExplicitThinkingMode | undefined {
   return value === 'auto' ? undefined : value;
+}
+
+function normalizeEffort(value: AiReasoningEffort): GenerationControls['reasoningEffort'] {
+  if (!AI_REASONING_EFFORTS.includes(value)) throw invalidSettings();
+  return value === 'auto' ? undefined : value;
+}
+
+function normalizeMaxTokens(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > MAX_AI_OUTPUT_TOKENS) throw invalidSettings();
+  return value;
 }
 
 /** 存量 key 允许为空：端点更换后凭据已失效，保留条目以便用户重新填写。 */

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowDown, ArrowUp, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
-  MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
-  type AiModelEntrySummaryDto, type AiPresetDto, type AiSettingsTestFailure,
+  MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS, aiModelCapabilities,
+  type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -25,6 +25,13 @@ const THINKING_OPTIONS: readonly { readonly value: AiThinkingMode; readonly labe
   { value: 'disabled', label: '关闭' },
 ];
 
+const REASONING_OPTIONS: readonly { readonly value: AiReasoningEffort; readonly label: string }[] = [
+  { value: 'auto', label: '跟随默认' },
+  { value: 'low', label: '低' },
+  { value: 'high', label: '高' },
+  { value: 'max', label: '最大' },
+];
+
 interface DraftEntry {
   readonly localKey: string;
   readonly id?: string;
@@ -36,6 +43,8 @@ interface DraftEntry {
   readonly hasKey: boolean;
   readonly available: boolean;
   readonly thinking: AiThinkingMode;
+  readonly reasoningEffort: AiReasoningEffort;
+  readonly maxTokens: string;
 }
 
 function fromSummary(entry: AiModelEntrySummaryDto, localKey: string): DraftEntry {
@@ -43,6 +52,8 @@ function fromSummary(entry: AiModelEntrySummaryDto, localKey: string): DraftEntr
     localKey, id: entry.id, presetId: entry.presetId, savedPresetId: entry.presetId,
     model: entry.model, apiKey: '', baseUrl: entry.baseUrl, hasKey: entry.hasKey, available: entry.available,
     thinking: entry.thinking,
+    reasoningEffort: entry.reasoningEffort ?? 'auto',
+    maxTokens: entry.maxTokens == null ? '' : String(entry.maxTokens),
   };
 }
 
@@ -50,7 +61,13 @@ function requiresKey(entry: DraftEntry) {
   return !entry.hasKey || entry.presetId !== entry.savedPresetId;
 }
 
-type EntryField = 'presetId' | 'model' | 'apiKey';
+function entryCapabilities(entry: DraftEntry, presets: readonly AiPresetDto[]) {
+  const unavailable = entry.presetId === entry.savedPresetId && !entry.available;
+  const baseUrl = unavailable ? null : presets.find(preset => preset.id === entry.presetId)?.baseUrl ?? entry.baseUrl;
+  return aiModelCapabilities(baseUrl, entry.model.trim());
+}
+
+type EntryField = 'presetId' | 'model' | 'apiKey' | 'maxTokens';
 
 /** 保存与连通性检测共用同一套字段规则，只按调用场景替换缺失 key 的提示语。 */
 function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missingKeyMessage: string) {
@@ -65,6 +82,12 @@ function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missing
   if (requiresKey(entry) && !entry.apiKey.trim()) errors.push({ field: 'apiKey', message: missingKeyMessage });
   else if (entry.apiKey.trim().length > MAX_AI_API_KEY_LENGTH) {
     errors.push({ field: 'apiKey', message: `API Key 不能超过 ${MAX_AI_API_KEY_LENGTH} 个字符` });
+  }
+  const rawMaxTokens = entry.maxTokens.trim();
+  const maxTokens = Number(rawMaxTokens);
+  const limit = Math.min(MAX_AI_OUTPUT_TOKENS, entryCapabilities(entry, presets).maxOutputTokens ?? MAX_AI_OUTPUT_TOKENS);
+  if (rawMaxTokens && (!/^\d+$/.test(rawMaxTokens) || !Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > limit)) {
+    errors.push({ field: 'maxTokens', message: `总输出上限须为 1–${limit} 的整数，或留空使用默认值` });
   }
   return errors;
 }
@@ -167,7 +190,7 @@ export function AiSettings() {
     const preset = presets[0]!;
     setEntries([...entries, {
       localKey: nextLocalKey(), presetId: preset.id, model: '', apiKey: '', baseUrl: preset.baseUrl,
-      hasKey: false, available: true, thinking: 'auto',
+      hasKey: false, available: true, thinking: 'auto', reasoningEffort: 'auto', maxTokens: '',
     }]);
     setSaveError('');
     setNotice('');
@@ -211,6 +234,8 @@ export function AiSettings() {
         model: entry.model.trim(),
         apiKey: entry.apiKey.trim(),
         thinking: entry.thinking,
+        reasoningEffort: entry.reasoningEffort,
+        maxTokens: entry.maxTokens.trim() ? Number(entry.maxTokens.trim()) : null,
       });
       if (token !== testSequence.current) return;
       result(response.ok
@@ -246,6 +271,8 @@ export function AiSettings() {
         model: entry.model.trim(),
         apiKey: entry.apiKey.trim(),
         thinking: entry.thinking,
+        reasoningEffort: entry.reasoningEffort,
+        maxTokens: entry.maxTokens.trim() ? Number(entry.maxTokens.trim()) : null,
       })) });
       setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
       setTestResults({});
@@ -297,6 +324,9 @@ export function AiSettings() {
           const usingSavedPreset = entry.presetId === entry.savedPresetId;
           const unavailable = usingSavedPreset && !entry.available;
           const baseUrl = unavailable ? null : preset?.baseUrl ?? entry.baseUrl;
+          const capabilities = entryCapabilities(entry, presets);
+          const supportsReasoningEffort = capabilities.reasoningEfforts.length > 0;
+          const outputLimit = Math.min(MAX_AI_OUTPUT_TOKENS, capabilities.maxOutputTokens ?? MAX_AI_OUTPUT_TOKENS);
           const testResult = testResults[entry.localKey];
           return <li key={entry.localKey} className="ai-model-entry" aria-label={`模型 ${index + 1}`}>
             <div className="ai-model-entry__heading">
@@ -323,6 +353,14 @@ export function AiSettings() {
                 <select value={entry.thinking} disabled={busy} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
                   {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
+              </Field>
+              <Field label="思考强度" hint={supportsReasoningEffort ? '选择低、高或最大会在默认模式下启用思考；关闭思考模式时不生效。' : '尚未确认此服务与模型支持思考强度，调用时不会发送该参数。'}>
+                <select value={entry.reasoningEffort} disabled={busy || entry.thinking === 'disabled' || !supportsReasoningEffort} onChange={event => changeEntry(entry.localKey, { reasoningEffort: event.target.value as AiReasoningEffort })}>
+                  {REASONING_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value)}>{option.label}</option>)}
+                </select>
+              </Field>
+              <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]} hint="思考与最终答案共享此 Token 预算，不保证为最终答案预留；留空使用默认值。">
+                <input value={entry.maxTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder={`默认（1–${outputLimit}）`} onChange={event => changeEntry(entry.localKey, { maxTokens: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />

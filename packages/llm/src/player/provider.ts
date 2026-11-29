@@ -1,6 +1,6 @@
 import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
 import {
-  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion,
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion, resolveChatThinking,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
   type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
 } from '../client/chat-completion.js';
@@ -13,6 +13,7 @@ import type {
 } from './types.js';
 
 export const DEFAULT_PLAYER_MAX_TOKENS = 4096;
+const DEFAULT_PLAYER_THINKING_MAX_TOKENS = 8192;
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'capacity'
   | 'no-credentials' | 'unavailable' | 'budget' | 'failed';
@@ -100,10 +101,10 @@ function jsonSyntaxRepairReason(message: string): string {
 /** The host owns accepted state and supplies the authorized context for every turn. */
 export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
-    timeoutMs: explicitTimeoutMs, totalBudgetMs: explicitTotalBudgetMs, maxTokens = DEFAULT_PLAYER_MAX_TOKENS, now = Date.now } = options;
+    timeoutMs: explicitTimeoutMs, totalBudgetMs: explicitTotalBudgetMs, maxTokens: explicitMaxTokens, now = Date.now } = options;
   if (explicitTimeoutMs !== undefined) assertPositiveInteger('timeoutMs', explicitTimeoutMs);
   if (explicitTotalBudgetMs !== undefined) assertPositiveInteger('totalBudgetMs', explicitTotalBudgetMs);
-  assertPositiveInteger('maxTokens', maxTokens);
+  if (explicitMaxTokens !== undefined) assertPositiveInteger('maxTokens', explicitMaxTokens);
   if (inputCapacityChars !== undefined) assertPositiveInteger('inputCapacityChars', inputCapacityChars);
   if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
     throw new RangeError('temperature 必须在 0–2 之间');
@@ -219,6 +220,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         credentials = (await waitUntil(initialDeadline, loadCredentials)).map(row => ({
           baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim(),
           ...(row.thinking === undefined ? {} : { thinking: row.thinking }),
+          ...(row.reasoningEffort === undefined ? {} : { reasoningEffort: row.reasoningEffort }),
+          ...(row.maxTokens === undefined ? {} : { maxTokens: row.maxTokens }),
         })).filter(row => row.baseUrl && row.apiKey && row.model);
       } catch (failure) {
         if (failure instanceof LlmPlayerError) throw failure;
@@ -233,16 +236,21 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       let lastStartedCredential: LlmModelCredential | undefined;
       const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
         Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled' ? 60_000 : 30_000)), deadlineAt ?? Infinity);
-      let deadline = turnDeadlineFor(thinking ?? credential.thinking);
+      let deadline = turnDeadlineFor(resolveChatThinking({ ...credential, thinking: thinking ?? credential.thinking }));
       for (let turn = 0; turn < 2; turn++) {
-        const effectiveThinking = thinking ?? credential.thinking;
+        const effectiveThinking = resolveChatThinking({ ...credential, thinking: thinking ?? credential.thinking });
         deadline = turnDeadlineFor(effectiveThinking);
         ensureActive(deadline);
         const isRepair = attempt === 'repair';
+        // A format retry needs final JSON, not a second full reasoning trace. Keep
+        // the original turn deadline even though this physical attempt is faster.
+        const attemptThinking = isRepair && effectiveThinking === 'enabled' ? 'disabled' : effectiveThinking;
+        const maxTokens = explicitMaxTokens ?? credential.maxTokens ?? (attemptThinking === 'enabled'
+          ? DEFAULT_PLAYER_THINKING_MAX_TOKENS : DEFAULT_PLAYER_MAX_TOKENS);
         const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
-        const attemptTimeoutMs = explicitTimeoutMs ?? (effectiveThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
+        const attemptTimeoutMs = explicitTimeoutMs ?? (attemptThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
           const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);
@@ -276,7 +284,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         try {
           raw = await waitUntil(attemptDeadline, activeSignal => requestChatCompletion({
             trace, beforeDispatch: signal => ensureActive(attemptDeadline, signal),
-            ...credential, messages, maxTokens, temperature, thinking: thinking ?? credential.thinking,
+            ...credential, messages, maxTokens, temperature, thinking: attemptThinking,
             fetch: guardedFetch, reserveAttempt: reserve,
             timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,
             onRequestFinished: observer.onRequestFinished,
