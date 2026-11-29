@@ -32,6 +32,7 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   const [phase, setPhase] = useState<Phase>('dealing');
   const [flipped, setFlipped] = useState(false);
   const others = seats.filter(seat => seat.playerId && seat.id !== selfSeatId);
+  const side = faction === 'evil' ? 'evil' : 'good';
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -230,11 +231,21 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
           disabled={phase === 'dealing'} aria-label={flipped ? `你的身份：${role.name}` : '翻开你的身份牌'}>
           <span className="deal-card__inner">
             <span className="deal-card__face deal-card__back"><img src={CARD_BACK} alt="" draggable={false} /></span>
-            <span className="deal-card__face deal-card__front" aria-hidden={!flipped}>
-              <RoleIcon role={role} size={96} />
-              <span className="deal-front__name">{role.name}</span>
-              <span className={`deal-front__meta deal-front__meta--${faction === 'evil' ? 'evil' : 'good'}`}>
-                {faction === 'evil' ? '邪恶阵营' : '善良阵营'} · {CATEGORY_NAMES[role.category]}
+            <span className={`deal-card__face deal-card__front deal-front--${side}`} aria-hidden={!flipped}>
+              <span className="deal-front__frame" aria-hidden="true" />
+              <span className="deal-front__body">
+                <span className="deal-front__eyebrow">你的身份</span>
+                <span className="deal-front__crest">
+                  <RoleIcon role={role} size={96} />
+                </span>
+                <span className="deal-front__name">{role.name}</span>
+                <span className="deal-front__rule" aria-hidden="true"><span /><span /></span>
+                <span className={`deal-front__meta deal-front__meta--${side}`}>
+                  <span className="deal-front__side">{side === 'evil' ? '邪恶阵营' : '善良阵营'}</span>
+                  <span className="deal-front__sep" aria-hidden="true" />
+                  <span>{CATEGORY_NAMES[role.category]}</span>
+                </span>
+                <span className="deal-front__mark" aria-hidden="true" />
               </span>
             </span>
           </span>
