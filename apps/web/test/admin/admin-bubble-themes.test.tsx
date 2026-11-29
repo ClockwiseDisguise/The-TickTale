@@ -102,7 +102,7 @@ it('creates a theme from uploaded material and shows the real dimensions returne
   expect(body.scaleBp).toBe(620);
   expect(body.textColor).toBe('#294643');
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('服务端解析尺寸 325 × 150px');
+  expect(screen.getByRole('status').textContent).toContain('尺寸 325 × 150px');
 });
 
 it('edits the layout and replaces the image with layout fields in the same request', async () => {

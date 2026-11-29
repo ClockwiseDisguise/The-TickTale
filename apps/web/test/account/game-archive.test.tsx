@@ -71,7 +71,7 @@ it('replaces the visible stream after reveal, even when its page previously had 
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
   await screen.findByText('局内投影'); revealed = true;
   await act(async () => { vi.advanceTimersByTime(3000); });
-  await screen.findByText('完整事件');
+  await screen.findByText('完整记录');
   expect(screen.queryByText('局内投影')).toBeNull();
   expect(vi.mocked(fetch).mock.calls.some(([p]) => String(p).includes('scope=visible') && String(p).includes('afterOrder=1'))).toBe(true);
 });
@@ -136,7 +136,7 @@ it('writes favorites only on eligible references and retains independent archive
   expect(fetcher.mock.calls.filter(([p]) => p.endsWith('/favorite')).map(([, init]) => init?.method)).toEqual(['PUT', 'DELETE']);
   fireEvent.click(screen.getByRole('button', { name: '全部对局' }));
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
-  await screen.findByText(/本局不在可收藏范围内/);
+  await screen.findByText(/仅支持收藏最近 20 场计入战绩的对局/);
 });
 it('sends attempt filters and cursor, distinguishes unknown usage and execution expiry, and exports the authenticated DTO', async () => {
   const current = { ...trace, executionStatus: 'expired' };
@@ -158,7 +158,7 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
   try {
     render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
     fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
-    for (const [label, value] of [['模型', 'test-model'], ['任务', 'speak'], ['操作者 ID', 'actor1'], ['请求开始时间（从）', '2026-11-10T11:00'], ['请求开始时间（至）', '2026-11-12T11:00']] as const) {
+    for (const [label, value] of [['模型', 'test-model'], ['任务', 'speak'], ['发起方 ID', 'actor1'], ['开始时间', '2026-11-10T11:00'], ['结束时间', '2026-11-12T11:00']] as const) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
     fireEvent.change(screen.getByLabelText('传输状态'), { target: { value: 'failed' } });

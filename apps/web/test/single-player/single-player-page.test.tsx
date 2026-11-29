@@ -37,6 +37,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   history.replaceState({}, '', '#lobby');
   const first = render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
+  fireEvent.click(await screen.findByRole('tab', { name: '拟想对决' }));
   fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
   await screen.findByRole('button', { name: '切换到说书人' });
@@ -171,10 +172,10 @@ it('switches from the locked player declaration to the simulation storyteller an
     return json({ state: projection, result: { accepted: true } });
   });
   render(<SinglePlayerPage onLeave={() => {}} />);
-  const playerDialog = await screen.findByRole('dialog', { name: '发生公开声明！' });
+  const playerDialog = await screen.findByRole('dialog', { name: '公开声明' });
   expect(within(playerDialog).queryByRole('button', { name: decision.prompt })).toBeNull();
   fireEvent.click(within(playerDialog).getByRole('button', { name: '前往说书人裁定' }));
-  const hostDialog = await screen.findByRole('dialog', { name: '发生公开声明！' });
+  const hostDialog = await screen.findByRole('dialog', { name: '公开声明' });
   const hostButton = await within(hostDialog).findByRole('button', { name: decision.prompt });
   await waitFor(() => expect((hostButton as HTMLButtonElement).disabled).toBe(false));
   expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
@@ -183,7 +184,7 @@ it('switches from the locked player declaration to the simulation storyteller an
     request: expect.objectContaining({ type: 'decision.answer', payload: expect.objectContaining({ decisionId: decision.id, answer: { confirmed: true } }) }) })));
   expect(await within(hostDialog).findByText('没有发生任何事')).toBeTruthy();
   fireEvent.click(within(hostDialog).getByRole('button', { name: '继续' }));
-  expect(screen.queryByRole('dialog', { name: '发生公开声明！' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '公开声明' })).toBeNull();
 });
 
 it('lets the submitting player hand a private declaration review to the simulation storyteller', async () => {
@@ -205,16 +206,16 @@ it('lets the submitting player hand a private declaration review to the simulati
     return json({ state: projection, result: { accepted: true } });
   });
   render(<SinglePlayerPage onLeave={() => {}} />);
-  const playerDialog = await screen.findByRole('dialog', { name: '公开声明审核' });
-  fireEvent.click(await within(playerDialog).findByRole('button', { name: '前往说书人审核' }));
-  const hostDialog = await screen.findByRole('dialog', { name: '公开声明审核' });
-  const allow = await within(hostDialog).findByRole('button', { name: '允许' });
+  const playerDialog = await screen.findByRole('dialog', { name: '处理公开声明' });
+  fireEvent.click(await within(playerDialog).findByRole('button', { name: '前往说书人确认' }));
+  const hostDialog = await screen.findByRole('dialog', { name: '处理公开声明' });
+  const allow = await within(hostDialog).findByRole('button', { name: '公开' });
   await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(allow);
   await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request', request: expect.objectContaining({
     type: 'game.command', payload: expect.objectContaining({ command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } }),
   }) })));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: '公开声明审核' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '处理公开声明' })).toBeNull());
 });
 
 it('polls only the current identity after multiple identities have been visited', async () => {

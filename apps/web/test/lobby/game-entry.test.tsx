@@ -44,9 +44,10 @@ it('offers to resume an active room while keeping the independent simulator avai
   const { enterRoom, enterSimulation } = openLobby(activeRoom);
   await screen.findByRole('button', { name: '返回房间' });
   fireEvent.click(screen.getByRole('button', { name: /开始游戏/ }));
-  expect(await screen.findByRole('dialog', { name: '你的故事还未结束' })).toBeTruthy();
+  expect(await screen.findByRole('dialog', { name: '对局尚未结束' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
-  fireEvent.click(screen.getByRole('button', { name: /单人模拟/ }));
+  fireEvent.click(screen.getByRole('tab', { name: '拟想对决' }));
+  fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
   expect(enterSimulation).toHaveBeenCalledWith('manual');
   expect(enterRoom).not.toHaveBeenCalled();
@@ -58,7 +59,7 @@ it('offers to resume an active room while keeping the independent simulator avai
 it('stays in the lobby on refresh after declining to resume from a room entry link', async () => {
   history.replaceState({}, '', '#identity');
   openLobby(networkSnapshot().room);
-  await screen.findByRole('dialog', { name: '你的故事还未结束' });
+  await screen.findByRole('dialog', { name: '对局尚未结束' });
   fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
   expect(location.hash).toBe('#lobby');
   cleanup();

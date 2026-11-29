@@ -42,7 +42,7 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     {!draft.submittedPicks.length && <p>{choosingPlayers ? '已选择不指定玩家。' : '已选择不指定角色。'}</p>}
     <p role="status">选择已提交，等待处理。</p>
   </section>;
-  if (action.canAnswer === false) return <div className="game-waiting"><Moon size={24} />{action.draftNotice && <p role="status">{action.draftNotice}</p>}<p>{action.status === 'delegated' ? '行动已超时，由说书人托管选择。' : '等待获授权的玩家完成选择…'}</p></div>;
+  if (action.canAnswer === false) return <div className="game-waiting"><Moon size={24} />{action.draftNotice && <p role="status">{action.draftNotice}</p>}<p>{action.status === 'delegated' ? '行动已超时，由说书人托管选择。' : '等待对应玩家完成选择…'}</p></div>;
   return <section className="action-card game-stack">{(action.draftNotice || draft.notice) && <p role="status">{action.draftNotice || draft.notice}</p>}<h3>{nightActionName(action)}</h3><p className="ability-description">{action.canAdjust ? '该玩家醉酒或中毒，请选择本次告知的信息。' : decision?.prompt ?? action.trigger}</p>
     {action.deadline && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}
     {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
@@ -51,7 +51,7 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
         selected={draft.picks} count={decision.max} min={decision.min} label={`选择 ${decision.max} ${choosingPlayers ? '名玩家' : '个角色'}`}
         title={decision.prompt} decisionId={action.id} disabled={blocked} onChange={draft.choose} onCancel={draft.restore} />
       {draft.hasChoice && !draft.picks.length && <p role="status">{choosingPlayers ? '已选择不指定玩家。' : '已选择不指定角色。'}</p>}
-      {incompletePlayers && <p role="status">请选择完整的 {decision.max} 名玩家，或清空选择以保留能力。</p>}
+      {incompletePlayers && <p role="status">请选满 {decision.max} 名玩家，或清空选择以保留能力。</p>}
       <button className="button button--primary" data-selection-submit disabled={blocked || incompletePlayers || draft.picks.length < decision.min}
         onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ...(choosingPlayers ? { ids: draft.picks } : { roleIds: draft.picks }) }))}>确认选择</button>
     </> : decision?.type === 'chooseAlignment' ? <div className="button-row"><button disabled={blocked} className="button button--secondary" onClick={() => submit('good')}>善良</button><button disabled={blocked} className="button button--secondary" onClick={() => submit('evil')}>邪恶</button></div> : typeof truth.count === 'number' ? <>
@@ -75,7 +75,7 @@ export function ActionCard(props: Props) {
   </section>;
   const decision = props.action.decision;
   if (decision && (['dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling'].includes(decision.type) || decision.information?.shape === 'choice')) return <SectsDecisionAction key={decision.id} {...props} />;
-  if (decision?.type === 'bluffs' && decision.canAnswer && props.action.canAnswer === false && props.action.roleTargets.length === decision.max) return <section className="action-card game-stack"><h3>{nightActionName(props.action)}</h3><DemonBluffsCard roleIds={props.action.roleTargets} /><p role="status">正在发送伪装角色，等待服务器确认…</p></section>;
+  if (decision?.type === 'bluffs' && decision.canAnswer && props.action.canAnswer === false && props.action.roleTargets.length === decision.max) return <section className="action-card game-stack"><h3>{nightActionName(props.action)}</h3><DemonBluffsCard roleIds={props.action.roleTargets} /><p role="status">正在发送伪装角色，请稍候…</p></section>;
   if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} begin={props.begin} />;
   if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'pairInformation' || props.action.informationChoice) return <PairInformationAction key={props.action.id} {...props} />;

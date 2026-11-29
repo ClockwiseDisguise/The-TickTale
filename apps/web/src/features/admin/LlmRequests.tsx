@@ -8,7 +8,7 @@ import { listAttempts } from './llmTransport';
 import { AttemptDetail, transportStatus } from './AttemptDetail';
 
 const initial = { gameId: '', actorId: '', actorKind: '', roleId: '', seat: '', task: '', model: '', status: '', startedFrom: '', startedTo: '' };
-const fields = { gameId: '对局 ID', model: '模型', task: '任务', actorId: '操作者 ID', roleId: '角色 ID', seat: '座位' };
+const fields = { gameId: '对局 ID', model: '模型', task: '任务', actorId: '发起方 ID', roleId: '角色 ID', seat: '座位' };
 export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGame(id: string): void; onDenied(): void }) {
   const [draft, setDraft] = useState({ ...initial, gameId });
   const [filter, setFilter] = useState(draft);
@@ -34,7 +34,7 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
     <form onSubmit={event => {
       event.preventDefault();
       if (draft.startedFrom && draft.startedTo && draft.startedFrom > draft.startedTo) {
-        setFilterError('时间范围的终点必须晚于或等于起点。'); return;
+        setFilterError('结束时间不能早于开始时间。'); return;
       }
       apply(draft);
     }}>
@@ -43,9 +43,9 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
         return <label key={key} className="field"><span className="field__label">{label}</span><input type={key === 'seat' ? 'number' : 'text'}
           min={key === 'seat' ? 1 : undefined} value={draft[key]} onChange={event => change(key, event.target.value.trimStart())} /></label>;
       })}
-      <SelectFilter label="操作者类型" value={draft.actorKind} options={{ player: '玩家', storyteller: '说书人' }} change={value => change('actorKind', value)} />
+      <SelectFilter label="发起方类型" value={draft.actorKind} options={{ player: '玩家', storyteller: '说书人' }} change={value => change('actorKind', value)} />
       <SelectFilter label="传输状态" value={draft.status} options={transportStatus} change={value => change('status', value)} />
-      {(['startedFrom', 'startedTo'] as const).map(key => <label key={key} className="field trace-date"><span className="field__label">{key === 'startedFrom' ? '请求开始时间（从）' : '请求开始时间（至）'}</span>
+      {(['startedFrom', 'startedTo'] as const).map(key => <label key={key} className="field trace-date"><span className="field__label">{key === 'startedFrom' ? '开始时间' : '结束时间'}</span>
         <input type="datetime-local" value={draft[key]} onChange={event => change(key, event.target.value)} /></label>)}</div>
       {filterError && <p className="form-error" role="alert">{filterError}</p>}
       <div className="archive-filter-actions"><button className="button button--secondary" type="submit"><Search size={16} />筛选请求</button>

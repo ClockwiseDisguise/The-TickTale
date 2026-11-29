@@ -115,7 +115,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const decisions = latest?.game?.decisions ?? [];
     const found = command.actionId ? decisions.find(decision => decision.id === command.actionId) : decisions[0];
     if (!found) throw new Error('该行动已过期，请查看当前行动');
-    if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或等待服务器确认');
+    if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或稍候片刻');
     return found;
   }
   function send(request: Request, decisionId?: string): Promise<void> {
@@ -139,7 +139,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     // Pair selections only edit a local draft, including rollback after a disconnect.
     // Final writes still pass through send(), which requires a live connection.
     if (command.type === 'selectInformation') {
-      if (disposed || !latest) throw new Error('尚无可编辑的房间草稿');
+      if (disposed || !latest) throw new Error('房间尚未加载完成，暂不可编辑');
     } else requireConnected();
     switch (command.type) {
       case 'transferHost': {
@@ -274,35 +274,35 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'selectInformation': {
         requireStoryteller(); const decision = current(command); if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
         const draft = drafts.information[decision.id] ??= emptyInformation(); const choices = informationChoice(decision, drafts, uiRole);
-        if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('后端不允许无人信息'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
-        else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('角色不在后端提供的组合内'); draft.roleId = command.id || null; draft.none = false; }
+        if (command.key === 'none') { if (command.yes && !decision.allowNone) throw new Error('当前行动不允许选择“无信息”'); draft.none = !!command.yes; if (draft.none) { draft.players = [null, null]; draft.roleId = null; } }
+        else if (command.key === 'role') { if (command.id && !choices.eligibleRoles.includes(command.id)) throw new Error('所选角色不在当前可选范围内'); draft.roleId = command.id || null; draft.none = false; }
         else if (command.key === 'players') {
           const ids = command.ids;
           const allowedPair = ids && ids.length <= 2 && unique(ids).length === ids.length && choices.eligiblePairs.some(pair => ids.every(id => pair.includes(id)));
-          if (!ids || (ids.length > 0 && !allowedPair)) throw new Error('玩家不在后端提供的组合内');
+          if (!ids || (ids.length > 0 && !allowedPair)) throw new Error('所选玩家不在当前可选范围内');
           draft.players = [ids[0] ?? null, ids[1] ?? null];
           draft.none = false;
         }
-        else if (command.key === 'player1' || command.key === 'player2') { const slot = command.key === 'player1' ? 0 : 1; if (command.id && !choices.eligiblePlayers[slot].includes(command.id)) throw new Error('玩家不在后端提供的组合内'); draft.players[slot] = command.id || null; draft.none = false; }
+        else if (command.key === 'player1' || command.key === 'player2') { const slot = command.key === 'player1' ? 0 : 1; if (command.id && !choices.eligiblePlayers[slot].includes(command.id)) throw new Error('所选玩家不在当前可选范围内'); draft.players[slot] = command.id || null; draft.none = false; }
         else throw new Error('无效的信息选择'); publish(); return;
       }
       case 'submitAction': {
         const decision = current(command);
         if (decision.type === 'bluffs') {
           requireStoryteller(); const roles = (command.roleIds ?? []).map(backendRole);
-          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请选择后端提供的三个不同伪装角色');
+          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请从可选范围内选择三个不同的伪装角色');
           drafts.bluffs[decision.id] = roles;
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
         }
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);
-          if (ids.length < decision.min || ids.length > decision.max || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请选择后端提供的目标玩家');
+          if (ids.length < decision.min || ids.length > decision.max || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
         }
         if (decision.type === 'chooseRole') {
           const roles = (command.roleIds ?? []).map(backendRole);
           if (!roles.length && decision.allowNone) return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: null } }, decision.id);
-          if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请选择后端提供的角色');
+          if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请从可选范围内选择角色');
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles[0]! } }, decision.id);
         }
         throw new Error('请使用当前行动的组合选择');
@@ -310,9 +310,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'resolve': {
         requireStoryteller(); const decision = current(command);
         if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error('请先确认三个有效伪装'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
-        if (decision.type !== 'pairInformation') throw new Error('当前行动需要其拥有者直接提交选择');
-        const choice = informationChoice(decision, drafts, uiRole); if (!choice.ready) throw new Error('请完成后端允许的两名玩家与角色组合');
-        if (choice.noneSelected && !decision.noneType) throw new Error('后端尚未提供无人信息的答案类型');
+        if (decision.type !== 'pairInformation') throw new Error('当前行动需由对应玩家本人提交');
+        const choice = informationChoice(decision, drafts, uiRole); if (!choice.ready) throw new Error('请选择有效的两名玩家与角色组合');
+        if (choice.noneSelected && !decision.noneType) throw new Error('当前暂不支持提交“无信息”');
         const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!) })), role: backendRole(choice.roleId!) };
         return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer } }, decision.id);
       }
@@ -326,10 +326,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'advanceVote': { requireStoryteller(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }
       case 'dawn': requireStoryteller(); return gameCommand({ type: 'enterDay' });
       case 'night': requireStoryteller(); return gameCommand({ type: 'enterNight' });
-      case 'execute': requireStoryteller(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('在线处决的死亡结果由后端规则结算'); return gameCommand({ type: 'execute' });
+      case 'execute': requireStoryteller(); if (command.yes === false && latest!.game?.pendingExecution !== null) throw new Error('处决后的死亡结果将按规则自动结算'); return gameCommand({ type: 'execute' });
       case 'nominations': case 'startVote': case 'endNominations': case 'lastCall': case 'extend': requireStoryteller(); return gameCommand({ type: command.type });
       case 'forceFinish': requireStoryteller(); return gameCommand({ type: 'forceEnd', winner: command.faction ?? 'good', reason: command.text?.trim() || '说书人手动结束对局' });
-      default: throw new Error('此操作尚未连接在线后端，请使用当前可用的对局操作');
+      default: throw new Error('当前房间暂不支持此操作');
     }
   }
 

@@ -122,8 +122,8 @@ export function Spotlight({ rootRef, spots, index, onIndex, onNextStep, onPrevSt
       role="dialog" aria-modal="false" aria-labelledby="spotlight-title">
       <header className="spotlight__heading">
         <span className="spotlight__step">步骤 {index + 1} / {spots.length}</span>
-        <div className="spotlight__dots" role="group" aria-label="聚焦点进度">
-          {spots.map((item, dot) => <button key={item.id} type="button" aria-label={`第 ${dot + 1} 个聚焦点：${item.title}`}
+        <div className="spotlight__dots" role="group" aria-label="引导步骤进度">
+          {spots.map((item, dot) => <button key={item.id} type="button" aria-label={`第 ${dot + 1} 项引导：${item.title}`}
             aria-current={dot === index} className={dot === index ? 'is-active' : ''} onClick={() => onIndex(dot)} />)}
         </div>
       </header>
@@ -137,6 +137,6 @@ export function Spotlight({ rootRef, spots, index, onIndex, onNextStep, onPrevSt
         </div>
       </div>
     </div>
-    <p className="sr-only" role="status" aria-live="polite">聚焦点 {index + 1}：{spot.title}</p>
+    <p className="sr-only" role="status" aria-live="polite">当前引导 {index + 1}：{spot.title}</p>
   </>, document.body);
 }

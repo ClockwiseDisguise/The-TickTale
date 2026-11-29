@@ -30,7 +30,7 @@ it('剧本中的造谣者声明可被任意存活玩家表演，文字提交沿�
   const submitted = send.mock.calls[0]![0];
   view.unmount();
   render(<DeclarationPanel {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)![0]).toEqual(submitted);
 });
 

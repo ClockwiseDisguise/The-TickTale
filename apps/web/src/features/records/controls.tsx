@@ -22,6 +22,6 @@ export function SelectFilter({ label, value, options, change }: { label: string;
 export const roster = { human: '全真人', mixed: '人机混合', ai: '全 AI' };
 export const storyteller = { human: '真人', ai: 'AI', unknown: '未知' };
 export const status = { running: '进行中', finished: '已结束', interrupted: '已中断' };
-export const source = { room: '正式房间', simulation: '单人模拟', legacy: '历史迁移' };
+export const source = { room: '正式房间', simulation: '单人模拟', legacy: '早期记录' };
 const formatter = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 export const time = (at: number | null) => at === null ? '未知' : formatter.format(at);

@@ -6,7 +6,7 @@ export type NightStage = 'dusk' | 'night' | 'dawn';
 const stageText: Record<NightStage, { title: string; body: string }> = {
   dusk: { title: '黄昏。', body: '所有人还醒着。' },
   night: { title: '入夜。', body: '闭眼，只有能力在暗中行动。' },
-  dawn: { title: '天亮。', body: '昨夜的消息开始说话。' },
+  dawn: { title: '天亮。', body: '昨夜的线索浮出水面。' },
 };
 
 function reducedMotion(): boolean {
@@ -79,7 +79,7 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
     <div className="welcome-scene__caption" role="status" aria-live="polite">
       <strong>{text.title}</strong>
       <p>{text.body}</p>
-      {stage === 'dawn' && <p className="welcome-scene__quote">夜晚角色秘密行动，白天所有人公开交谈、提名与投票。</p>}
+      {stage === 'dawn' && <p className="welcome-scene__quote">睁眼讨论，找出潜藏在人群中的恶魔。</p>}
     </div>
     <div className="welcome-scene__actions">
       {stage === 'dusk' && <button type="button" className="button button--primary" onClick={strike} disabled={struck > 0}>敲响钟声</button>}

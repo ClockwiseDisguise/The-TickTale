@@ -25,20 +25,20 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
       <dl className="archive-facts"><div><dt>对局 ID</dt><dd>{gameId}</dd></div><div><dt>房间 ID</dt><dd>{game.roomId ?? '未知'}</dd></div>
         <div><dt>开局时间</dt><dd>{time(game.startedAt)}</dd></div><div><dt>结束时间</dt><dd>{game.endedAt === null ? '—' : time(game.endedAt)}</dd></div>
         <div><dt>胜方</dt><dd>{game.winner === 'good' ? '善良阵营' : game.winner === 'evil' ? '邪恶阵营' : '未确认'}</dd></div>
-        <div><dt>真相揭示</dt><dd>{game.revealed ? '已揭示' : '未揭示'}</dd></div></dl>
+        <div><dt>复盘揭秘</dt><dd>{game.revealed ? '已公开' : '未公开'}</dd></div></dl>
       {game.incomplete && <p className="records-note">部分记录缺失。</p>}
-      {'canFavorite' in game && !game.canFavorite && <p className="records-note">本局不在可收藏范围内。可收藏最近 20 场已计入战绩的对局，最多收藏 20 场。</p>}
+      {'canFavorite' in game && !game.canFavorite && <p className="records-note">仅支持收藏最近 20 场计入战绩的对局，最多可收藏 20 场。</p>}
       {admin && <GameAiUsage gameId={gameId} live={game.status === 'running'} onDenied={onDenied} />}
       <h3>参与者</h3>
       {game.participants.length ? <div className="record-detail-table-wrap"><table className="record-detail-table">
         <thead><tr>{['席位', '参与者', '操控方式', '角色', '阵营', '状态', '胜负'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{game.participants.map(p => <tr key={p.actorId}>
-          <td>{p.kind === 'controller' ? '模拟操作者' : p.kind === 'storyteller' ? '说书人' : p.seat === null ? '玩家' : p.seat + ' 号'}</td>
-          <td>{p.displayName ?? p.actorId}</td><td>{p.actorType === 'simulated' ? '模拟手控席位' : p.actorType === 'ai' ? 'AI' : '真人'}</td>
+          <td>{p.kind === 'controller' ? '模拟控制者' : p.kind === 'storyteller' ? '说书人' : p.seat === null ? '玩家' : p.seat + ' 号'}</td>
+          <td>{p.displayName ?? p.actorId}</td><td>{p.actorType === 'simulated' ? '手动控制' : p.actorType === 'ai' ? 'AI' : '真人'}</td>
           <td>{p.role ? ROLES.find(r => r.id.toLowerCase() === p.role!.replaceAll('-', '').toLowerCase())?.name ?? p.role : '—'}</td>
           <td>{p.alignment === 'good' ? '善良' : p.alignment === 'evil' ? '邪恶' : '—'}</td>
           <td>{p.alive === null ? '—' : p.alive ? '存活' : '出局'}</td><td>{p.won === null ? '—' : p.won ? '胜利' : '落败'}</td>
-        </tr>)}</tbody></table></div> : <p className="records-note">没有留存参与者信息。</p>}
+        </tr>)}</tbody></table></div> : <p className="records-note">暂无参与者记录。</p>}
       <ArchiveEvents admin={admin} game={game} onDenied={onDenied} />
     </>}
   </section>;

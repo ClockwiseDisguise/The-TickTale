@@ -106,11 +106,11 @@ export function WikiPage({ onHome }: { onHome?(): void }) {
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
-      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">本地文章暂时无法读取。</p> : <LoadingDots label="正在读取本地文章…" /> : <>
+      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
         <div className="wiki-toolbar">
           <label className="wiki-search-label field__label" htmlFor={searchId}>搜索角色</label>
           <input id={searchId} className="wiki-search" type="search" aria-describedby={searchHintId} value={query} placeholder="例如：占卜师、Washerwoman、中毒" onChange={event => setQuery(event.target.value)} />
-          <p id={searchHintId} className="wiki-search-hint field__hint">支持角色名、英文 id 或能力关键词</p>
+          <p id={searchHintId} className="wiki-search-hint field__hint">支持角色名、英文名或能力关键词</p>
           <div className="wiki-filters" role="group" aria-label="按类别筛选">
             <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
             {categories.map(id => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{ROLES.filter(role => role.category === id).length}</span></button>)}
@@ -133,7 +133,7 @@ export function WikiPage({ onHome }: { onHome?(): void }) {
             </div>
           </section>)}
         <footer className="wiki-footer">
-          <p>角色资料整理自公开资料，共 {ROLES.length} 个角色。规则细节、提示与规则文档整理自社区维护的钟楼百科，本站与其无隶属关系；能力文本以游戏内为准。</p>
+          <p>共收录 {ROLES.length} 个角色；规则细节与攻略整理自社区钟楼百科（与本站无隶属关系），能力描述以游戏内为准。</p>
         </footer>
       </>}
     </div>

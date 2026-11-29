@@ -26,7 +26,7 @@ export function MascotSettings() {
     <div>
       <span><Flower size={16} />Live2D 看板娘</span>
       <p className="muted">{MASCOT_DESCRIPTION[mode]}</p>
-      <p className="muted mascot-settings__note">可拖动移动、右下角缩放；模型、位置和偏好只保存在当前浏览器，系统开启减少动态效果时不加载。</p>
+      <p className="muted mascot-settings__note">支持拖动位置与右下角缩放；偏好仅保存在当前浏览器，开启系统减弱动效时自动隐藏。</p>
     </div>
     <div className="mascot-settings__controls">
       <div className="mascot-settings__row">

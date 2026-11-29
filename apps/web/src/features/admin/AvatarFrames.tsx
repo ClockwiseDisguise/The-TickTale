@@ -200,11 +200,11 @@ export function AvatarFrames() {
       if (pending.kind === 'delete') {
         await deleteAvatarFrame(pending.frame.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`头像框「${pending.frame.name}」已删除，引用它的账号已切换为无框。`);
+        setNotice(`头像框「${pending.frame.name}」已删除，正在使用它的账号已切换为无框。`);
       } else {
         const { frame } = await updateAvatarFrame(pending.frame.id, { disabled: true });
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`头像框「${frame.name}」已停用，玩家不会再看到这个选择。`);
+        setNotice(`头像框「${frame.name}」已停用，玩家端将不再展示该选项。`);
       }
       setPending(null);
       setRevision(value => value + 1);
@@ -247,7 +247,7 @@ export function AvatarFrames() {
 
   return <>
     <div className="invitation-toolbar">
-      <div><h2>头像框素材</h2><p className="muted">上传并维护玩家可选择的头像框；停用只影响新选择，删除会清除账号引用。</p></div>
+      <div><h2>头像框素材</h2><p className="muted">上传并维护玩家可选的头像框；停用不影响已佩戴账号，删除会移除佩戴状态。</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增头像框</button>
@@ -307,7 +307,7 @@ export function AvatarFrames() {
     >
       <p>{pending.kind === 'delete'
         ? `删除「${pending.frame.name}」后，仍选用它的账号会自动变为无框，图片也不能恢复。`
-        : `停用「${pending.frame.name}」后，玩家不会再看到这个选择；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
+        : `停用「${pending.frame.name}」后，玩家端将隐藏该选项；已佩戴的账号暂时保留显示，重新启用即可恢复。`}</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;

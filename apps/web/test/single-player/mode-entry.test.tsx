@@ -16,10 +16,11 @@ it('branches from the lobby into two simulation modes before creating a simulati
   });
   const modes: string[] = [];
   render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={mode => modes.push(mode)} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '拟想对决' }));
   fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   expect(modes).toEqual([]);
   expect(location.hash).toBe('#simulation-modes');
-  expect(screen.getByRole('heading', { name: '选择你的模拟方式' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '选择模拟方式' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'AI说书' }));
   expect(modes).toEqual(['ai-storyteller']);
   fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));

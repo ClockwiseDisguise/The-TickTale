@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+
+const modulo = (value: number, count: number) => ((value % count) + count) % count;
+const wrappedOffset = (value: number, count: number) => modulo(value + count / 2, count) - count / 2;
+
+/** A single damped RAF, no boundary clamp and no React renders on animation frames. */
+export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>) {
+  const [selected, setSelected] = useState(1);
+  const position = useRef(1);
+  const target = useRef(1);
+  const selectedRef = useRef(1);
+  const frame = useRef(0);
+  const lastTime = useRef(0);
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reduced = useRef(false);
+  const hand = useRef({ angle: 0, velocity: 0 });
+  const cards = useRef<HTMLElement[]>([]);
+
+  const paint = useCallback((value: number) => {
+    position.current = value;
+    const element = root.current;
+    if (!element) return;
+    element.dataset.position = String(value);
+    element.style.setProperty('--clock-turn', `${value * 30}deg`);
+    element.style.setProperty('--hand-deflection', `${hand.current.angle}deg`);
+    cards.current.forEach((card, index) => {
+      const offset = wrappedOffset(index - value, count);
+      card.style.setProperty('--offset', String(offset));
+      card.style.setProperty('--distance', String(Math.abs(offset)));
+      card.style.zIndex = String(10 - Math.round(Math.abs(offset) * 3));
+    });
+    const next = modulo(Math.round(value), count);
+    if (next !== selectedRef.current) { selectedRef.current = next; setSelected(next); }
+  }, [count, root]);
+
+  const animate = useCallback(() => {
+    if (reduced.current) { hand.current = { angle: 0, velocity: 0 }; paint(target.current); return; }
+    if (frame.current) return;
+    lastTime.current = 0;
+    const tick = (time: number) => {
+      const dt = lastTime.current ? Math.min(40, time - lastTime.current) : 16;
+      lastTime.current = time;
+      const difference = target.current - position.current;
+      const positionSettled = Math.abs(difference) < .0004;
+      // A restrained mechanical response: wind slightly with input, then return to the exact marker.
+      const desiredAngle = positionSettled ? 0 : Math.max(-1.25, Math.min(1.25, difference * 4));
+      const seconds = dt / 1000;
+      hand.current.velocity += ((desiredAngle - hand.current.angle) * 240 - hand.current.velocity * 20) * seconds;
+      hand.current.angle += hand.current.velocity * seconds;
+      if (positionSettled && Math.abs(hand.current.angle) < .003 && Math.abs(hand.current.velocity) < .03) {
+        hand.current = { angle: 0, velocity: 0 };
+        paint(target.current); frame.current = 0; return;
+      }
+      paint(positionSettled ? target.current : position.current + difference * (1 - Math.exp(-dt / 85)));
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  }, [paint]);
+
+  const moveTo = useCallback((value: number) => {
+    clearTimeout(idle.current); idle.current = undefined;
+    target.current = value;
+    animate();
+  }, [animate]);
+  const select = useCallback((index: number) => {
+    moveTo(target.current + wrappedOffset(index - target.current, count));
+  }, [count, moveTo]);
+  const step = useCallback((direction: number) => moveTo(Math.round(target.current) + direction), [moveTo]);
+
+  useLayoutEffect(() => {
+    cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);
+    paint(position.current);
+  }, [paint, root]);
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const change = () => {
+      reduced.current = media?.matches ?? false;
+      if (reduced.current) {
+        cancelAnimationFrame(frame.current); frame.current = 0;
+        hand.current = { angle: 0, velocity: 0 };
+        target.current = Math.round(target.current); paint(target.current);
+      }
+    };
+    change(); media?.addEventListener('change', change);
+    return () => media?.removeEventListener('change', change);
+  }, [paint]);
+
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    let origin = target.current;
+    let dragging = false;
+    let suppressClick = false;
+    const settle = () => {
+      idle.current = undefined;
+      let nearest = Math.round(target.current);
+      // A deliberate wheel notch advances one station; tiny trackpad noise may return.
+      if (nearest === Math.round(origin) && Math.abs(target.current - origin) > .12) {
+        nearest = Math.round(origin) + Math.sign(target.current - origin);
+      }
+      target.current = nearest; animate();
+    };
+    const push = (delta: number, sensitivity = 520) => {
+      target.current += delta / sensitivity;
+      animate();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) return;
+      const source = event.target instanceof Element ? event.target : null;
+      const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      if (!horizontal && element.scrollHeight > window.innerHeight - 60 && source?.closest('.clock-lobby__welcome, .clock-resume, .clock-lobby__footer')) return;
+      if (window.innerWidth <= 900 && !source?.closest('[data-clock-gesture]')) return;
+      // Vertical swipes over the mobile cards keep ordinary page navigation available.
+      if (window.innerWidth <= 900 && !horizontal && source?.closest('.clock-deck')) return;
+      event.preventDefault();
+      if (idle.current === undefined) origin = target.current;
+      clearTimeout(idle.current);
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
+      push(Math.max(-520, Math.min(520, (horizontal ? event.deltaX : event.deltaY) * unit)));
+      idle.current = setTimeout(settle, 170);
+    };
+    let touch: { id: number; x: number; y: number; axis: 'x' | 'y' | null; clock: boolean } | null = null;
+    const start = (event: TouchEvent) => {
+      const source = event.target instanceof Element ? event.target : null;
+      if (event.touches.length !== 1 || !source?.closest('[data-clock-gesture]')) { if (touch) settle(); touch = null; return; }
+      clearTimeout(idle.current); idle.current = undefined;
+      origin = target.current;
+      const first = event.touches[0]!;
+      touch = { id: first.identifier, x: first.clientX, y: first.clientY, axis: null, clock: !!source.closest('.clock-stage') };
+    };
+    const drag = (event: TouchEvent) => {
+      if (!touch || event.touches.length !== 1) { if (touch) settle(); touch = null; return; }
+      const next = event.touches[0]!;
+      if (next.identifier !== touch.id) return;
+      const dx = touch.x - next.clientX;
+      const dy = touch.y - next.clientY;
+      if (!touch.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) touch.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (!touch.axis || (touch.axis === 'y' && !touch.clock)) return;
+      event.preventDefault();
+      push(touch.axis === 'x' ? dx : dy, 300);
+      touch.x = next.clientX; touch.y = next.clientY;
+    };
+    const end = () => { if (touch) { touch = null; settle(); } };
+    let mouseX = 0;
+    let mouseStart = 0;
+    const mouseDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      suppressClick = false;
+      const source = event.target instanceof Element ? event.target : null;
+      if (!source?.closest('.clock-deck') || source.closest('button')) return;
+      origin = target.current; mouseX = event.clientX; mouseStart = event.clientX; dragging = true;
+      clearTimeout(idle.current); idle.current = undefined;
+      // Keep an ordinary click targeted at the card; main capture would swallow it.
+      (source.closest<HTMLElement>('[data-clock-card]') ?? element).setPointerCapture(event.pointerId);
+    };
+    const mouseMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      const delta = mouseX - event.clientX;
+      if (Math.abs(mouseStart - event.clientX) > 6) suppressClick = true;
+      push(delta, 420); mouseX = event.clientX;
+    };
+    const mouseUp = (event: PointerEvent) => { if (dragging) { dragging = false; settle(); } if (event.type === 'pointercancel') suppressClick = false; };
+    const click = (event: MouseEvent) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; } };
+    element.addEventListener('wheel', wheel, { passive: false });
+    element.addEventListener('touchstart', start, { passive: true });
+    element.addEventListener('touchmove', drag, { passive: false });
+    element.addEventListener('touchend', end);
+    element.addEventListener('touchcancel', end);
+    element.addEventListener('pointerdown', mouseDown);
+    element.addEventListener('pointermove', mouseMove);
+    element.addEventListener('pointerup', mouseUp);
+    element.addEventListener('pointercancel', mouseUp);
+    element.addEventListener('click', click, true);
+    return () => {
+      cancelAnimationFrame(frame.current); frame.current = 0; clearTimeout(idle.current);
+      element.removeEventListener('wheel', wheel);
+      element.removeEventListener('touchstart', start);
+      element.removeEventListener('touchmove', drag);
+      element.removeEventListener('touchend', end);
+      element.removeEventListener('touchcancel', end);
+      element.removeEventListener('pointerdown', mouseDown);
+      element.removeEventListener('pointermove', mouseMove);
+      element.removeEventListener('pointerup', mouseUp);
+      element.removeEventListener('pointercancel', mouseUp);
+      element.removeEventListener('click', click, true);
+    };
+  }, [animate, root]);
+  return { selected, select, step };
+}

@@ -4,22 +4,22 @@ import './about.css';
 const VERSION = 'v0.1';
 
 const features = [
-  { icon: Users, title: '真人同桌', body: '喊上你的好友，创建房间并分享房号与密钥，与朋友围坐在同一张桌旁，在昼夜交替中分辨出敌与友。' },
-  { icon: Bot, title: 'AI 驱动', body: '把主持交给 AI，或补齐 AI 席位，一个人也能演练一场完整的对局。甚至支持说书人和玩家全部是 AI！' },
-  { icon: BookOpen, title: '钟楼百科', body: '随时查阅角色能力与规则说明，在入座前读懂今夜的剧本。' },
-  { icon: Trophy, title: '故事留痕', body: '个人主页保存已记录的对局与统计，好友之间可以互访彼此的故事。' },
+  { icon: Users, title: '真人同桌', body: '创建房间并分享房号与密钥，与好友围坐同一张圆桌，在昼夜交替中分辨敌友。' },
+  { icon: Bot, title: 'AI 驱动', body: '可由 AI 担任说书人或补齐空位，一人也能体验完整对局，亦支持全 AI 推演。' },
+  { icon: BookOpen, title: '钟楼百科', body: '随时查阅角色能力与规则细则，开局前快速熟悉剧本。' },
+  { icon: Trophy, title: '对局记录', body: '个人主页自动保存对局回顾与数据统计，好友间可互相查阅战绩。' },
 ];
 
 const steps = [
   { title: '入座', body: '创建房间并设置密钥，或凭六位房号与密钥加入同伴的房间。' },
-  { title: '选择主持', body: '房主可以亲自司掌魔典，也可以把说书交给 AI，再分配每个人的身份。' },
-  { title: '敲响钟声', body: '从第一夜开始行动、发言、提名与投票，直到故事落幕。' },
+  { title: '选择主持', body: '房主可亲自担任说书人，也可交由 AI 主持，配置好剧本后分发身份。' },
+  { title: '敲响钟声', body: '从首夜起依次行动、发言、提名与投票，直至分出胜负。' },
 ];
 
 const principles = [
-  { icon: ShieldCheck, title: '信息权限先于视觉隐藏', body: '每位玩家只会收到公开信息与本人认知范围内的信息，说书人的视野单独授权。' },
-  { icon: ScrollText, title: '规则由服务端裁定', body: '页面仅负责呈现结果，不自行改写规则。' },
-  { icon: Users, title: '状态清楚可见', body: '操作结果、禁用原因与连接状态都会明确告知，不让沉默代替反馈。' },
+  { icon: ShieldCheck, title: '视野严格隔离', body: '每位玩家仅能看到公开信息与自身视角内容，说书人魔典独立可见。' },
+  { icon: ScrollText, title: '规则统一结算', body: '夜晚顺序、醉酒中毒与投票计票均按规则自动结算，减少人工疏漏。' },
+  { icon: Users, title: '状态清晰可查', body: '当前阶段、操作结果与连接状态实时呈现，对局进程一目了然。' },
 ];
 
 export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome?: () => void }) {
@@ -30,21 +30,21 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
       <div className="about-hero__copy">
         <span className="eyebrow">ABOUT US</span>
         <h1>关于 The TickTale</h1>
-        <p className="about-hero__lead">一座为《血染钟楼》玩家点亮的在线钟楼。真人同桌，或请 AI 执掌说书人的魔典，在谎言与推理之间走完一场完整的故事。</p>
-        <p className="about-hero__note">每个故事，都有另一面。</p>
+        <p className="about-hero__lead">面向中文玩家的《血染钟楼》线上对局平台。无论好友同桌还是 AI 主持，皆可在此完成一场完整的昼夜推理。</p>
+        <p className="about-hero__note">钟声之下，真假难辨。</p>
       </div>
       <span className="about-hero__version">{VERSION}</span>
     </header>
 
     <section className="about-section about-intro">
       <p>善意藏于谎言，真相隐于夜色。</p>
-      <p>The TickTale 是一个在浏览器中运行的社交推理游戏，由 Clockwise Disguise 团队倾情奉献。它把准备、夜晚行动、白天提名与投票、终局复盘组织成一张工作台，让玩家不必离开页面、说书人不必记忆复杂的规则、AI 辅助参与，就能完成一整局游戏。</p>
+      <p>The TickTale 由 Clockwise Disguise 团队开发，是一款运行于浏览器的血染钟楼线上平台。它将筹备、夜晚行动、白天提名投票与终局复盘整合于同一界面，让玩家专注推理，说书人更从容地主持对局。</p>
     </section>
 
     <section className="about-section" aria-labelledby="about-features-heading">
       <div className="about-section__heading">
         <span className="eyebrow">WHAT AWAITS</span>
-        <h2 id="about-features-heading">钟楼为你准备了什么</h2>
+        <h2 id="about-features-heading">核心功能</h2>
       </div>
       <div className="about-features">
         {features.map(({ icon: Icon, title, body }) => <article className="about-feature" key={title}>
@@ -68,7 +68,7 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
       <div>
         <span className="eyebrow">NEW ARRIVALS</span>
         <h2>第一次来钟楼？</h2>
-        <p>用一份向导走完入座流程，再读懂桌边的基础规则。</p>
+        <p>通过简短向导熟悉桌面布局与基础规则。</p>
       </div>
       <button type="button" className="button button--secondary" onClick={onWelcome}>打开新手向导<ArrowRight size={16} /></button>
     </section>}
@@ -76,7 +76,7 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
     <section className="about-section about-principles" aria-labelledby="about-principles-heading">
       <div className="about-section__heading">
         <span className="eyebrow">AT THE TABLE</span>
-        <h2 id="about-principles-heading">我们如何守住这张桌子</h2>
+        <h2 id="about-principles-heading">对局体验保障</h2>
       </div>
       <ul>
         {principles.map(({ icon: Icon, title, body }) => <li key={title}>

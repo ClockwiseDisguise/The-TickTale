@@ -34,7 +34,7 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify, ini
     setTab(next);
   }
   return <main className="account-main profile-page settings-page account-section-page">
-    <AccountPageHeader title="设置" description={<>调整你的外观、统计隐私、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
+    <AccountPageHeader title="设置" description={<>调整你的外观、战绩可见性、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
     <div className="settings-layout">
       <SettingsNavigation tab={tab} onChange={changeTab} />
       <section ref={panel} className="settings-body panel" role="tabpanel" tabIndex={0} id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>

@@ -30,7 +30,7 @@ export function ProfilePage({ profile, onHome, onSettings, activeRoom, onResume 
     setTab(next);
   }
   return <main className="account-main profile-page account-section-page">
-    <AccountPageHeader title="个人主页" description={<>你的名字，你的故事，你走过的<em>每一个夜晚</em>。</>} onHome={onHome}
+    <AccountPageHeader title="个人主页" description="管理个人资料、外观与对局记录。" onHome={onHome}
       actions={activeRoom && <button className="button button--secondary" type="button" onClick={onResume}>返回未结束的房间<ArrowRight size={16} /></button>} />
     <MotionTabs activeKey={tab} className="profile-tabs" label="个人主页模块">{([{ id: 'info', text: '个人信息', Icon: UserRound }, { id: 'history', text: '我的对局', Icon: FileClock }, { id: 'stats', text: '胜率统计', Icon: Trophy }] as const).map(({ id, text, Icon }) => <button key={id} id={`profile-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`profile-panel-${id}`} tabIndex={tab === id ? 0 : -1} onClick={() => changeTab(id)}><Icon size={18} />{text}</button>)}</MotionTabs>
     <section ref={profilePanel} role="tabpanel" id={`profile-panel-${tab}`} aria-labelledby={`profile-tab-${tab}`} className="profile-body">
@@ -41,11 +41,11 @@ export function ProfilePage({ profile, onHome, onSettings, activeRoom, onResume 
           <span className="muted">@{profile.username}</span>
           <button type="button" className="button button--secondary" onClick={onSettings}><Settings size={17} />前往设置</button>
           <p className="profile-avatar-frame">{currentFrame ? `头像框：${currentFrame.name}` : '当前未佩戴头像框'}</p>
-          <p className="profile-avatar-frame">{currentTheme ? `气泡主题：${currentTheme.name}` : '当前使用原生气泡'}</p>
+          <p className="profile-avatar-frame">{currentTheme ? `气泡主题：${currentTheme.name}` : '当前使用默认气泡'}</p>
           <p>头像、头像框、气泡主题与昵称都在设置中修改</p>
         </aside>
         <div className="profile-details panel">
-          <div className="section-heading"><div><h2>个人信息</h2><p>你的资料会展示给同局的同伴。</p></div><IdCard size={22} className="gold" /></div>
+          <div className="section-heading"><div><h2>个人信息</h2><p>基本账号资料与显示名称。</p></div><IdCard size={22} className="gold" /></div>
           <dl className="profile-data">
             <div><dt>邮箱</dt><dd>{profile.email ? maskEmail(profile.email) : <span className="muted">未绑定</span>}<small>如需更改请联系管理员</small></dd></div>
             <div><dt>用户名</dt><dd>{profile.username}<small>用户名注册后不可更改</small></dd></div>

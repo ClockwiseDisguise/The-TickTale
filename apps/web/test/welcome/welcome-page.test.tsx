@@ -64,10 +64,10 @@ function spotlightNext(times: number) { for (let i = 0; i < times; i += 1) fireE
 it('introduces the game and keeps every exit on the prologue', () => {
   const handlers = renderWelcome();
   expect(screen.getByRole('heading', { name: '欢迎来到钟楼。' })).toBeTruthy();
-  expect(screen.getByText(/血染钟楼是一场围绕身份、信息与信任的社交推理游戏/)).toBeTruthy();
-  expect(screen.getByText('7–15 人')).toBeTruthy();
+  expect(screen.getByText(/《血染钟楼》是一款围绕身份、信息与推理展开的阵营桌游/)).toBeTruthy();
+  expect(screen.getByText('5–15 人')).toBeTruthy();
   expect(screen.getByText('1 名说书人')).toBeTruthy();
-  expect(screen.getByText('一切故事，始于信任。')).toBeTruthy();
+  expect(screen.getByText('钟声将响，静候入座。')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
   expect(handlers.onStart).toHaveBeenCalledOnce();
@@ -114,7 +114,7 @@ it('walks the table spotlight and swaps the live panel for each stop', () => {
 
   spotlightNext(1);
   expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();
-  for (const title of ['白昼与黑夜', '提名与投票', '死亡不是退场', '信息未必为真', '故事如何结束']) {
+  for (const title of ['白昼与黑夜', '提名与投票', '死亡不是退场', '信息未必为真', '胜负如何决定']) {
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   }
   expect(screen.getByRole('button', { name: '敲响钟声' })).toBeTruthy();
@@ -193,7 +193,7 @@ it('links to friends, settings and the wiki, then closes the guide', () => {
 
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '钟楼已为你留好座位' })).toBeTruthy();
-  expect(screen.getByText('知道善良与邪恶的胜负条件')).toBeTruthy();
+  expect(screen.getByText('了解善良与邪恶阵营的胜负条件')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /开始我的第一局/ }));
   fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
   fireEvent.click(screen.getByRole('button', { name: /查看规则百科/ }));

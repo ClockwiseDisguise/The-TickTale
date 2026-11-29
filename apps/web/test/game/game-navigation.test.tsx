@@ -177,7 +177,7 @@ it('places display settings after the room status and retains the avatar choice 
   render(<GameRoom room={{ ...room, mode: 'joined' }} onLeave={() => {}} onProfile={() => {}} />);
   const trigger = screen.getByRole('button', { name: '座位显示设置' });
   expect(trigger.closest('.room-heading__title')).not.toBeNull();
-  expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('已连接服务器');
+  expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('已连接');
   expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
   fireEvent.click(trigger);
   const toggle = screen.getByRole('switch', { name: '显示玩家头像' });

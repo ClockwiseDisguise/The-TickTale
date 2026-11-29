@@ -33,7 +33,7 @@ function fetcher(handlePresets: (path: string, init?: RequestInit) => Promise<Re
 
 function fillForm(name: string, baseUrl: string) {
   fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value: baseUrl } });
+  fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value: baseUrl } });
 }
 
 it('lists preset addresses and statuses without loading rooms', async () => {
@@ -108,8 +108,8 @@ it('deletes a preset after confirmation and removes it from the list', async () 
   await open(request);
   fireEvent.click(await screen.findByRole('button', { name: '删除预设' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText(/引用它的账号配置将立即无法继续使用/)).toBeTruthy();
-  expect(within(dialog).getByText(/彻底删除/)).toBeTruthy();
+  expect(within(dialog).getByText(/正在使用该预设的账号配置将立即失效/)).toBeTruthy();
+  expect(within(dialog).getByText(/无法恢复/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('还没有 AI 预设')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({ method: 'DELETE' }));
@@ -208,16 +208,16 @@ it('rejects malformed baseUrl values before sending a write request', async () =
   fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   expect(await screen.findByText('请输入预设名称')).toBeTruthy();
-  expect(screen.getByText('请输入 baseUrl')).toBeTruthy();
+  expect(screen.getByText('请输入接口地址')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: '测试服务' } });
   for (const [value, message] of [
-    ['not-a-url', '请输入有效的 HTTP(S) 绝对地址'],
-    ['ftp://example.com/v1', 'baseUrl 仅支持 HTTP(S) 地址'],
-    ['https://user:secret@example.com/v1', 'baseUrl 不能包含凭据、查询参数或片段'],
-    ['https://example.com/v1?key=secret', 'baseUrl 不能包含凭据、查询参数或片段'],
-    ['https://example.com/v1#fragment', 'baseUrl 不能包含凭据、查询参数或片段'],
+    ['not-a-url', '请输入有效的 HTTP 或 HTTPS 地址'],
+    ['ftp://example.com/v1', '仅支持 HTTP 或 HTTPS 地址'],
+    ['https://user:secret@example.com/v1', '地址中不能包含账号密码、查询参数或锚点'],
+    ['https://example.com/v1?key=secret', '地址中不能包含账号密码、查询参数或锚点'],
+    ['https://example.com/v1#fragment', '地址中不能包含账号密码、查询参数或锚点'],
   ] as const) {
-    fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value } });
+    fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value } });
     fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
     expect(await screen.findByText(message)).toBeTruthy();
   }
@@ -237,11 +237,11 @@ it('keeps the editor intact after a server validation failure and allows retry',
   fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
   fillForm('公共模型', 'http://192.0.2.1/v1');
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
-  expect(await screen.findByText(/公网服务须使用 HTTPS/)).toBeTruthy();
-  expect((screen.getByLabelText(/^baseUrl/) as HTMLInputElement).value).toBe('http://192.0.2.1/v1');
+  expect(await screen.findByText(/公网地址须使用 HTTPS/)).toBeTruthy();
+  expect((screen.getByLabelText(/^接口地址/) as HTMLInputElement).value).toBe('http://192.0.2.1/v1');
   expect(screen.getByRole('dialog')).toBeTruthy();
   fail = false;
-  fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value: 'https://api.example.com/v1' } });
+  fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value: 'https://api.example.com/v1' } });
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   await screen.findByText('地址修订：v1');
   expect(screen.queryByRole('dialog')).toBeNull();

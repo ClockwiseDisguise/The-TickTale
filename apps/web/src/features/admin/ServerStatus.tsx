@@ -83,7 +83,7 @@ export function ServerStatus() {
   }
   return <>
     <div className="status-toolbar">
-      <div><h2>服务器状态</h2><p className="muted">进入本页时读取一次，不会自动刷新；需要最新读数请手动刷新。</p></div>
+      <div><h2>服务器状态</h2><p className="muted">进入页面时读取一次，查看最新状态请点击刷新。</p></div>
       <button type="button" className="button button--secondary refresh-button" disabled={loading} aria-busy={loading} onClick={refresh}>
         <RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新
       </button>
@@ -146,7 +146,7 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
         <div className="status-meter" role="progressbar" aria-label="磁盘使用率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={diskPercent}>
           <span style={{ width: `${diskPercent}%` }} />
         </div>
-        <p className="status-hint">已用 {diskPercent}%；服务所在文件系统。</p>
+        <p className="status-hint">已用 {diskPercent}%（服务所在磁盘）</p>
       </> : <p className="status-hint">当前环境无法读取磁盘信息。</p>}
     </article>
     <article className="status-card status-card--wide">

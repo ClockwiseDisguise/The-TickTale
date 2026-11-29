@@ -30,7 +30,7 @@ it('blocks empty nicknames and restores the saved value on cancel', () => {
   fireEvent.change(screen.getByLabelText('新昵称'), { target: { value: '   ' } });
   fireEvent.blur(screen.getByLabelText('新昵称'));
 
-  expect(screen.getByText('昵称需为 1–24 个可见字符')).toBeTruthy();
+  expect(screen.getByText('昵称需为 1–24 个字符')).toBeTruthy();
   expect((screen.getByRole('button', { name: /保存/ }) as HTMLButtonElement).disabled).toBe(true);
 
   fireEvent.click(screen.getByRole('button', { name: '取消' }));

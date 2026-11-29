@@ -102,7 +102,7 @@ export function InvitationCodes() {
       if (epoch !== permissionEpoch.current) return;
       if (created?.id === invitation.id) clearCreated();
       setTarget(null);
-      setNotice(invitation.revokedAt !== null ? '邀请码已撤销，之后无法再用它注册；已创建的账号不受影响。' : '邀请已过期或状态已变化，请以最新记录为准。');
+      setNotice(invitation.revokedAt !== null ? '邀请码已撤销，已注册的账号不受影响。' : '邀请已过期或状态已变化，请以最新记录为准。');
       setRevision(value => value + 1);
     } catch (failure) {
       if (epoch !== permissionEpoch.current) return;
@@ -117,7 +117,7 @@ export function InvitationCodes() {
     catch { if (sequence === copySequence.current) { setCopyState('manual'); linkInput.current?.focus(); linkInput.current?.select(); } }
   }
   return <>
-    <div className="invitation-toolbar"><div><h2>邀请新旅人</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
+    <div className="invitation-toolbar"><div><h2>邀请码管理</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
     <form className="invitation-create-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
       <fieldset className="invitation-kinds" disabled={busy}><legend>邀请类型</legend>{(Object.entries(kinds) as [InvitationCodeDto['kind'], string][]).map(([value, label]) => <label key={value}><input type="radio" name="invitation-kind" aria-label={label} checked={kind === value} onChange={() => { setKind(value); setError(''); }} /><span>{label}</span></label>)}</fieldset>
       <div className={`invitation-config${kind === 'permanent' ? ' invitation-config--permanent' : ''}`}>
@@ -135,7 +135,7 @@ export function InvitationCodes() {
     {notice && <p role="status" className="text-success">{notice}</p>}
     {!page && !loadError && <LoadingDots label="正在读取邀请码…" />}
     {loadError && <div role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
-    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择一种邀请方式，让新旅人加入钟楼。" /> : <ul className="admin-list invitation-list" aria-busy={loading}>{page.invitations.map(row => <li key={row.id}><div className="admin-row-main"><strong><span className={`invitation-status${status(row) === '可使用' ? ' invitation-status--active' : ''}`}>{status(row)}</span> · {kinds[row.kind]} · {row.code}</strong>
+    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <ul className="admin-list invitation-list" aria-busy={loading}>{page.invitations.map(row => <li key={row.id}><div className="admin-row-main"><strong><span className={`invitation-status${status(row) === '可使用' ? ' invitation-status--active' : ''}`}>{status(row)}</span> · {kinds[row.kind]} · {row.code}</strong>
       <span>{row.maxUses !== null ? `已注册 ${row.usedCount} / ${row.maxUses} 人` : `已注册 ${row.usedCount} 人`}{row.expiresAt !== null ? <> · 截止于 <Timestamp value={row.expiresAt} /></> : row.kind === 'permanent' ? ' · 长期有效' : ''}</span>
       <small>创建人：{invitationPerson(row.createdByProfile)} · 创建于 <Timestamp value={row.createdAt} /></small>
       {row.usedBy && <small>使用人：{invitationPerson(row.usedByProfile)}{row.usedAt != null && <> · 使用于 <Timestamp value={row.usedAt} /></>}</small>}

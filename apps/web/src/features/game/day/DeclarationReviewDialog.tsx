@@ -30,10 +30,10 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
     setSubmitted(true);
     if (!send({ type: 'reviewDeclaration', id: review.id, actorId: String(review.actor), value: review.day, yes: allow })) setSubmitted(false);
   }
-  return <Modal title="公开声明审核" dismissible={false} onClose={() => {}}
+  return <Modal title="处理公开声明" dismissible={false} onClose={() => {}}
     footer={outcome ? <button type="button" className="button button--primary" onClick={onContinue}>继续</button>
-      : host && review ? <><button type="button" className="button button--secondary" disabled={blocked} onClick={() => answer(false)}>拦截</button>
-        <button type="button" className="button button--primary" disabled={blocked} onClick={() => answer(true)}>允许</button></> : undefined}>
+      : host && review ? <><button type="button" className="button button--secondary" disabled={blocked} onClick={() => answer(false)}>驳回</button>
+        <button type="button" className="button button--primary" disabled={blocked} onClick={() => answer(true)}>公开</button></> : undefined}>
     <div className="public-declaration">
       {review && <div className="public-declaration__summary">
         <p><strong>{declarationOwner(snapshot, review.actor) ? '你' : seatName(review.actor)}</strong>提交了公开声明。</p>
@@ -49,10 +49,10 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
             })() : null}
       </div>}
       <p role="status" className={outcome ? 'game-callout' : 'muted'}>{outcome
-        ? outcome.allowed ? '本次声明已获说书人允许，已向全体公开。' : '本次声明已被说书人拦截，不会向其他玩家公开。'
-        : host ? submitted ? '审核已发送，等待服务器确认。' : '允许后才会向全体公开。' : '正在等待说书人审核，审核通过后才会向全体公开。'}</p>
-      {!host && review && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人审核</button>}
-      {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步审核结果。</p>}
+        ? outcome.allowed ? '说书人已通过该声明，现向全体公开。' : '说书人已驳回该声明，不会向其他玩家公开。'
+        : host ? submitted ? '已提交处理结果，请稍候。' : '选择「公开」后将向全体玩家展示。' : '等待说书人确认，通过后将向全体公开。'}</p>
+      {!host && review && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人确认</button>}
+      {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步处理结果。</p>}
       {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}
     </div>
   </Modal>;

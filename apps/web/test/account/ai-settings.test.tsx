@@ -65,7 +65,7 @@ async function open(fetcher: ReturnType<typeof vi.fn>, empty = false) {
 
 it('loads selectable baseUrl presets and saved settings without exposing the key', async () => {
   await open(apiFetcher());
-  expect((screen.getByLabelText(/^baseUrl 预设/) as HTMLSelectElement).value).toBe('preset_one');
+  expect((screen.getByLabelText(/^服务预设/) as HTMLSelectElement).value).toBe('preset_one');
   expect(screen.getByRole('option', { name: presets[1]!.name })).toBeTruthy();
   expect(screen.getByText(presets[0]!.baseUrl)).toBeTruthy();
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('');
@@ -77,12 +77,12 @@ it('adds and reorders models, submits only preset ids, and clears plaintext keys
   const request = apiFetcher();
   await open(request);
   fireEvent.click(screen.getByRole('button', { name: '添加模型' }));
-  fireEvent.change(screen.getAllByLabelText(/^baseUrl 预设/)[1]!, { target: { value: 'preset_two' } });
+  fireEvent.change(screen.getAllByLabelText(/^服务预设/)[1]!, { target: { value: 'preset_two' } });
   fireEvent.change(screen.getAllByLabelText(/^模型名/)[1]!, { target: { value: ' qwen-local ' } });
   fireEvent.change(screen.getAllByLabelText(/^API Key/)[1]!, { target: { value: ' new-secret ' } });
   fireEvent.click(screen.getByRole('button', { name: '上移模型 2' }));
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
 
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest & { entries: Record<string, unknown>[] };
@@ -105,7 +105,7 @@ it('submits the selected thinking mode for both saving and connection testing', 
   expect(JSON.parse(String(testCall?.[1]?.body)).thinking).toBe('enabled');
 
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest;
   expect(body.entries[0]?.thinking).toBe('enabled');
@@ -199,16 +199,16 @@ it.each([
 it('requires a new key after changing presets but allows a blank key for the original preset', async () => {
   const request = apiFetcher();
   await open(request);
-  fireEvent.change(screen.getByLabelText(/^baseUrl 预设/), { target: { value: 'preset_two' } });
+  fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_two' } });
   expect(screen.getByText('需要 API Key')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   expect(await screen.findByText('新增条目或更换预设后必须填写 API Key')).toBeTruthy();
   expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 
-  fireEvent.change(screen.getByLabelText(/^baseUrl 预设/), { target: { value: 'preset_one' } });
+  fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_one' } });
   expect(screen.getByText('已保存')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   expect(JSON.parse(String(write?.[1]?.body)).entries[0].apiKey).toBe('');
 });
@@ -219,14 +219,14 @@ it('marks an unavailable preset and requires both a replacement and a new key', 
   await open(request);
   expect(screen.getByText('此预设已禁用或删除，该条目暂时不会参与调用。')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  expect(await screen.findByText('请选择可用的 baseUrl 预设')).toBeTruthy();
+  expect(await screen.findByText('请选择可用的服务预设')).toBeTruthy();
   expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
 
-  fireEvent.change(screen.getByLabelText(/^baseUrl 预设/), { target: { value: 'preset_one' } });
+  fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_one' } });
   expect(screen.getByText('新增条目、更换预设或密钥失效后必须重新填写。')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/^API Key/), { target: { value: 'replacement-secret' } });
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
 });
 
 it('tests a saved entry with the stored key and reports round-trip latency', async () => {
@@ -280,7 +280,7 @@ it('clears all entries and saved keys only after confirmation', async () => {
   await open(request);
   fireEvent.click(screen.getByRole('button', { name: '清空配置' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText(/删除全部模型条目及服务端保存的 API Key/)).toBeTruthy();
+  expect(within(dialog).getByText(/删除全部模型条目及已保存的 API Key/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: '确认清空' }));
   await screen.findByText('AI 设置与已保存的 API Key 已清空。');
   expect(screen.getByText('尚未配置 AI 模型')).toBeTruthy();
@@ -303,9 +303,9 @@ it('retains a failed save for retry and prevents duplicate writes', async () => 
   fireEvent.click(save);
   expect(request.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1);
   await act(async () => { release(); });
-  expect(await screen.findByText('配置不符合要求，请检查模型名、baseUrl 预设和 API Key。')).toBeTruthy();
+  expect(await screen.findByText('配置不符合要求，请检查模型名、服务预设和 API Key。')).toBeTruthy();
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('retry-secret');
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存，API Key 输入已清空。');
+  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('');
 });

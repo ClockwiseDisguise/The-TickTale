@@ -57,10 +57,10 @@ function EventStream({ admin, game, onDenied, restart }: {
     name: p.displayName ?? undefined, online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>
-    {result.data && <span className="records-note">{result.data.scope === 'full' ? '完整事件' : '当前账号可见'}</span>}</div>
+    {result.data && <span className="records-note">{result.data.scope === 'full' ? '完整记录' : '个人视角'}</span>}</div>
     <ReadState loading={!result.data && result.loading} error={result.error} retry={result.refresh} />
-    {result.data && <>{result.data.clipped && <p className="records-note">当前显示最近加载的 600 条。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
-      {!groups.length && <p className="records-note">暂无可见事件或公开聊天。</p>}
+    {result.data && <>{result.data.clipped && <p className="records-note">当前仅显示最近 600 条记录。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
+      {!groups.length && <p className="records-note">暂无记录或公开对话。</p>}
       {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
         : <Disclosure key={group.id} title="公开对话" className="archive-chat-group" headingLevel={4} defaultOpen count={group.entries.length}>
           {group.entries.map(entry => <article className="archive-chat" key={entry.seq}><header><strong>{entry.sender.displayName}</strong><small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p></article>)}

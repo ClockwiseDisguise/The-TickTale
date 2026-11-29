@@ -30,7 +30,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin }: { decis
     (row.role === 'drunk' ? row.perceivedRole !== null && form.perceivedRoles.includes(row.perceivedRole) : row.perceivedRole === null));
   const edit = (seat: number, patch: Partial<typeof players[number]>) => setPlayers(rows => rows.map(row => row.seat === seat ? { ...row, ...patch } : row));
   return <section className="action-card game-stack"><h3>{decision.prompt}</h3>
-    <p>{form.editable ? '玩家醉酒或中毒。编辑本次展示副本，确认后内容保持不变。' : '展示当前真实魔典；授权期间同步最新状态。'}</p>
+    <p>{form.editable ? '该玩家处于醉酒或中毒状态，可修改本次展示的魔典内容，确认后生效。' : '将展示当前真实魔典，查看期间自动保持同步。'}</p>
     <div className="game-stack">{players.map(row => <fieldset key={row.seat} className="game-section" disabled={blocked || !form.editable}><legend>{row.seat} 号</legend>
       <div className="information-tokens grimoire-role-choices">
         <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable}

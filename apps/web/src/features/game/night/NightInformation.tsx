@@ -94,8 +94,8 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
   }
   const identity = pending.messageType === 'identity';
   const role = roleById(pending.roleId);
-  return <Modal title={identity ? '你的身份是' : '您已获得信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
+  return <Modal title={identity ? '你的身份是' : '收到夜晚信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
     {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong><RoleName id={pending.roleId} fallback={pending.roleId} /></strong></div>
-      : <p>说书人已向您发送夜晚信息，请前往「我的角色」查看。</p>}
+      : <p>说书人已向你发送夜晚信息，请前往「我的角色」查看。</p>}
   </Modal>;
 }

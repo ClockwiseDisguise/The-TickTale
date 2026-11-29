@@ -22,10 +22,10 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
   const source = ROLE_WIKI_SOURCES[role.id];
   const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
-    { id: 'rules', label: '规则细节', title: '规则细节', description: '能力边界与特殊互动', anchor: source?.sections.rules },
-    { id: 'play', label: '游玩建议', title: '游玩建议', description: '作为该角色参与对局', anchor: source?.sections.play },
-    ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳时的信息与说法', anchor: source.sections.bluff }] : []),
-    ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与应对该角色', anchor: source.sections.counter }] : []),
+    { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与能力互动', anchor: source?.sections.rules },
+    { id: 'play', label: '游玩建议', title: '游玩建议', description: '思路与配合要点', anchor: source?.sections.play },
+    ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳话术与应对', anchor: source.sections.bluff }] : []),
+    ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与反制思路', anchor: source.sections.counter }] : []),
   ];
   const target = sections.some(item => item.id === section) ? section : null;
   useEffect(() => {
@@ -67,7 +67,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>正文来源于钟楼百科，各节的原文链接指向收录时的修订版本。内容权利归原作者所有，本站与来源站点无隶属关系。</p>
+      <p>正文整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系。</p>
       <a className="button button--secondary" href={wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
       </a>

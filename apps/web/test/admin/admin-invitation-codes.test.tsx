@@ -70,7 +70,7 @@ it('shows creator and user audit names for ordinary codes', async () => {
   render(<InvitationCodes />);
   await screen.findByText(/受邀旅人（@reader）/);
   expect(screen.getByText(/钟楼管理员（@keeper）/)).toBeTruthy();
-  expect(screen.getByText(/账号已不可用/)).toBeTruthy();
+  expect(screen.getByText(/账号已注销或不可用/)).toBeTruthy();
   expect(screen.queryByText(/long-user-id|long-creator-id|long-audited-id/)).toBeNull();
   expect(screen.queryByText(/旧版/)).toBeNull();
   expect(screen.queryByRole('button', { name: '撤销链接' })).toBeNull();

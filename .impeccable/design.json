@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-27T14:03:38.215Z",
+  "generatedAt": "2026-11-29T12:30:15.947Z",
   "title": "Design System: The TickTale",
   "extensions": {
     "colorMeta": {
@@ -241,6 +241,118 @@
           "oklch(83.57% 0.0683 254.80)",
           "oklch(95.00% 0.0683 254.80)"
         ]
+      },
+      "clock-bg": {
+        "role": "neutral",
+        "displayName": "时钟大厅 · 海军蓝底",
+        "tonalRamp": [
+          "oklch(15.00% 0.0253 239.54)",
+          "oklch(26.43% 0.0253 239.54)",
+          "oklch(37.86% 0.0253 239.54)",
+          "oklch(49.29% 0.0253 239.54)",
+          "oklch(60.71% 0.0253 239.54)",
+          "oklch(72.14% 0.0253 239.54)",
+          "oklch(83.57% 0.0253 239.54)",
+          "oklch(95.00% 0.0253 239.54)"
+        ]
+      },
+      "clock-paper": {
+        "role": "neutral",
+        "displayName": "时钟大厅 · 明亮纸色文字",
+        "tonalRamp": [
+          "oklch(15.00% 0.0248 89.21)",
+          "oklch(26.43% 0.0248 89.21)",
+          "oklch(37.86% 0.0248 89.21)",
+          "oklch(49.29% 0.0248 89.21)",
+          "oklch(60.71% 0.0248 89.21)",
+          "oklch(72.14% 0.0248 89.21)",
+          "oklch(83.57% 0.0248 89.21)",
+          "oklch(95.00% 0.0248 89.21)"
+        ]
+      },
+      "clock-muted": {
+        "role": "neutral",
+        "displayName": "时钟大厅 · 暖灰辅助文字",
+        "tonalRamp": [
+          "oklch(15.00% 0.0265 84.59)",
+          "oklch(26.43% 0.0265 84.59)",
+          "oklch(37.86% 0.0265 84.59)",
+          "oklch(49.29% 0.0265 84.59)",
+          "oklch(60.71% 0.0265 84.59)",
+          "oklch(72.14% 0.0265 84.59)",
+          "oklch(83.57% 0.0265 84.59)",
+          "oklch(95.00% 0.0265 84.59)"
+        ]
+      },
+      "clock-accent": {
+        "role": "secondary",
+        "displayName": "时钟大厅 · 明亮金黄",
+        "tonalRamp": [
+          "oklch(15.00% 0.1030 88.58)",
+          "oklch(26.43% 0.1030 88.58)",
+          "oklch(37.86% 0.1030 88.58)",
+          "oklch(49.29% 0.1030 88.58)",
+          "oklch(60.71% 0.1030 88.58)",
+          "oklch(72.14% 0.1030 88.58)",
+          "oklch(83.57% 0.1030 88.58)",
+          "oklch(95.00% 0.1030 88.58)"
+        ]
+      },
+      "clock-metal": {
+        "role": "secondary",
+        "displayName": "时钟大厅 · 金属细节",
+        "tonalRamp": [
+          "oklch(15.00% 0.0798 84.15)",
+          "oklch(26.43% 0.0798 84.15)",
+          "oklch(37.86% 0.0798 84.15)",
+          "oklch(49.29% 0.0798 84.15)",
+          "oklch(60.71% 0.0798 84.15)",
+          "oklch(72.14% 0.0798 84.15)",
+          "oklch(83.57% 0.0798 84.15)",
+          "oklch(95.00% 0.0798 84.15)"
+        ]
+      },
+      "clock-copper": {
+        "role": "secondary",
+        "displayName": "时钟大厅 · 铜色细节",
+        "tonalRamp": [
+          "oklch(15.00% 0.0706 52.40)",
+          "oklch(26.43% 0.0706 52.40)",
+          "oklch(37.86% 0.0706 52.40)",
+          "oklch(49.29% 0.0706 52.40)",
+          "oklch(60.71% 0.0706 52.40)",
+          "oklch(72.14% 0.0706 52.40)",
+          "oklch(83.57% 0.0706 52.40)",
+          "oklch(95.00% 0.0706 52.40)"
+        ]
+      },
+      "clock-numeral": {
+        "role": "neutral",
+        "displayName": "时钟大厅 · 象牙白罗马数字",
+        "tonalRamp": [
+          "oklch(15.00% 0.0269 95.34)",
+          "oklch(26.43% 0.0269 95.34)",
+          "oklch(37.86% 0.0269 95.34)",
+          "oklch(49.29% 0.0269 95.34)",
+          "oklch(60.71% 0.0269 95.34)",
+          "oklch(72.14% 0.0269 95.34)",
+          "oklch(83.57% 0.0269 95.34)",
+          "oklch(95.00% 0.0269 95.34)"
+        ]
+      },
+      "clock-action": {
+        "role": "secondary",
+        "displayName": "时钟大厅 · 浅金黄操作",
+        "tonalRamp": [
+          "oklch(15.00% 0.0830 85.69)",
+          "oklch(26.43% 0.0830 85.69)",
+          "oklch(37.86% 0.0830 85.69)",
+          "oklch(49.29% 0.0830 85.69)",
+          "oklch(60.71% 0.0830 85.69)",
+          "oklch(72.14% 0.0830 85.69)",
+          "oklch(83.57% 0.0830 85.69)",
+          "oklch(95.00% 0.0830 85.69)"
+        ]
       }
     },
     "typographyMeta": {
@@ -287,6 +399,16 @@
         "name": "seat",
         "value": "0 4px 15px #0003",
         "purpose": "圆桌座位。"
+      },
+      {
+        "name": "clock-story",
+        "value": "0 20px 34px #040c1466",
+        "purpose": "仅时钟大厅：无描边卡片的空间深度。"
+      },
+      {
+        "name": "clock-enamel",
+        "value": "inset 10px 1px 20px #08131b88",
+        "purpose": "仅时钟大厅：钟盘暗部内影。"
       }
     ],
     "motion": [
@@ -314,6 +436,16 @@
         "name": "voting",
         "value": "1.2s ease-in-out infinite",
         "purpose": "投票座位脉冲；减少动态效果时改为静态轮廓。"
+      },
+      {
+        "name": "clock-continuous-position",
+        "value": "1 - exp(-dt / 85); dt <= 40ms",
+        "purpose": "仅时钟大厅：单一 RAF 追随连续输入，卡片和钟盘共享位置；钟盘转角为 position × 30deg。"
+      },
+      {
+        "name": "clock-snap-idle",
+        "value": "170ms",
+        "purpose": "仅时钟大厅：滚轮停止后吸附入口，首尾循环；减少动态效果时直接更新目标。"
       }
     ],
     "breakpoints": [
@@ -344,6 +476,22 @@
       {
         "name": "wide-min",
         "value": "1500px"
+      },
+      {
+        "name": "clock-lobby-stack-max",
+        "value": "900px"
+      },
+      {
+        "name": "clock-lobby-phone-max",
+        "value": "540px"
+      },
+      {
+        "name": "clock-lobby-compact-desktop-max",
+        "value": "1200px"
+      },
+      {
+        "name": "clock-lobby-short-desktop-max-height",
+        "value": "800px"
       }
     ]
   },
@@ -418,11 +566,19 @@
       "description": "等弧长圆桌中的单个座位，展示名字和角色；此预览使用已有的首字回退，不引用图片。",
       "html": "<div class=\"ds-seat-position\"><button type=\"button\" class=\"ds-seat\" aria-label=\"1号座，雾灯，共情者\"><span class=\"ds-seat-monogram\" aria-hidden=\"true\">共</span></button><span class=\"ds-seat-name\"><span class=\"ds-seat-number\">01</span> 雾灯</span><span class=\"ds-seat-role\">共情者</span></div>",
       "css": ".ds-seat-position{display:flex;align-items:center;flex-direction:column;width:94px;font-family:var(--font-body,sans-serif)}.ds-seat{display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#2b374c,#182337);border:1px solid #596175;border-radius:50%;width:46px;height:46px;padding:0;box-shadow:0 4px 15px #0003;color:#ddd5c5;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}.ds-seat:hover:not(:disabled){transform:scale(1.06);border-color:#c7a56a}.ds-seat:focus-visible{outline:2px solid #d8b776;outline-offset:4px}.ds-seat:disabled{opacity:.3;cursor:not-allowed}.ds-seat-monogram{font-family:SimSun,serif;font-size:23px;color:#b9c5d8}.ds-seat-name{display:flex;gap:3px;margin-top:5px;max-width:90px;font-size:12px;line-height:1.35;color:#e3dfd5}.ds-seat-number{font-family:Georgia,serif;font-size:10px;color:#8994a7}.ds-seat-role{font-size:11px;line-height:1.35;margin-top:2px;color:#9cbce5}@media(prefers-reduced-motion:reduce){.ds-seat{transition:none}}"
+    },
+    {
+      "name": "时钟大厅 · 浅黄铜入口按钮",
+      "kind": "button",
+      "refersTo": "clock-action",
+      "description": "仅 ClockLobby 的卡片主要操作，不替换其他页面的暗红按钮。",
+      "html": "<button type=\"button\" class=\"ds-clock-action\">入席，开启故事</button>",
+      "css": ".ds-clock-action{min-height:44px;padding:10px 20px;border:0;border-radius:2px;background:#f0d498;color:#31271a;font-family:var(--font-body,\"Songti SC\",serif);font-size:.875rem;font-weight:500;cursor:pointer;transition:background 160ms}.ds-clock-action:hover{background:#ffe8b6}.ds-clock-action:focus-visible{outline:2px solid #ffe3a4;outline-offset:5px}@media(prefers-reduced-motion:reduce){.ds-clock-action{transition:none}}"
     }
   ],
   "narrative": {
     "northStar": "深色钟楼圆桌",
-    "overview": "墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。\n\n这是已实现界面的记录，依据 `apps/web/src/styles/{base,account}.css`、`apps/web/src/features/game/game.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/reference/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。",
+    "overview": "墨蓝工作台承托玩家座位、角色图标和阶段操作；旧金突出身份、选择与重点，暗红用于主要动作及危险语境。用户确认的钟楼主题以现有角色图、钟楼版画和 Dumbledor 品牌字体呈现。\n\n这是已实现界面的记录，依据 `apps/web/src/styles/{base,account}.css`、`apps/web/src/features/game/game.css`、共享组件及最终桌面/手机截图；具体页面方向见 `docs/reference/ui/frontend.md`。文档记录可复用事实，不把当前样式中的每个特例变成新规范。图像来源清单见 `.impeccable/asset-provenance.json`。\n\n2026-11-29 的时钟大厅是同一主题下的局部表达：保留共享 `AppHeader`，由 `apps/web/src/features/lobby` 的 `ClockLobby`、`ClockDial`、`clock-lobby.css` 与 `useClockCarousel` 实现。下文所有 `clock-*` 令牌与“时钟大厅”说明仅作用于该大厅，其他页面继续遵循现有规则；详细构图、素材与交互见 [时钟大厅说明](docs/reference/ui/clock-lobby.md)。",
     "keyCharacteristics": [
       "深色分层表面与细描边。",
       "中文操作文本配合有限的钟楼品牌表现。",
@@ -444,18 +600,25 @@
         "name": "The Connected Panel Rule",
         "body": "活动页签延续内容面板的底色与边框，保持同一容器的视觉关系。",
         "section": "elevation"
+      },
+      {
+        "name": "The Lobby Palette Rule",
+        "body": "浅黄铜主要按钮与无描边卡片只属于时钟大厅，不替换其他页面的暗红动作色和通用面板。",
+        "section": "colors"
       }
     ],
     "dos": [
       "**Do** 复用墨蓝表面、旧金选择状态与暗红主动作之间的角色分工。",
       "**Do** 在窄屏保留静态与动态两个逻辑面板，并维持目标选择联动。",
       "**Do** 为密集圆桌保留名字与角色文字空间，并保留键盘焦点和减少动态效果处理。",
-      "**Do** 沿用仓库现有角色与钟楼图像，记录真实来源；缺失专用角色图时使用明确的文字回退。"
+      "**Do** 沿用仓库现有角色与钟楼图像，记录真实来源；缺失专用角色图时使用明确的文字回退。",
+      "**Do** 在时钟大厅保持卡片、钟盘与焦点标识共享连续位置，并在窄屏上下堆叠。"
     ],
     "donts": [
       "**Don't** 用颜色或动画作为状态的唯一说明。",
       "**Don't** 把品牌字体扩展为中文操作正文。",
-      "**Don't** 将当前极小的装饰性说明、英文眉题/卡片引题或系统回退显示字体复制为新页面规范。"
+      "**Don't** 将当前极小的装饰性说明、英文眉题/卡片引题或系统回退显示字体复制为新页面规范。",
+      "**Don't** 将时钟大厅的浅黄铜按钮、无描边透视卡片与巨型裁切钟盘扩展为其他页面的通用规则。"
     ]
   }
 }
