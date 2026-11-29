@@ -1,0 +1,249 @@
+/* Full-screen star-wheel lobby. Loaded only with the lazy LobbyPage3D chunk. */
+:root[data-lobby3d] .live2d-dock { display: none !important; }
+
+.lobby3d-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  color: #f7f2e6;
+  background:
+    radial-gradient(115% 85% at 70% 8%, rgba(104, 52, 176, 0.42), transparent 58%),
+    radial-gradient(90% 70% at 8% 92%, rgba(47, 28, 104, 0.5), transparent 66%),
+    radial-gradient(120% 100% at 50% 50%, #0a0616 0%, #04030a 55%, #010103 100%);
+}
+.lobby3d-stage { position: absolute; inset: 0; }
+.lobby3d-canvas { display: block; width: 100%; height: 100%; }
+
+.lobby3d-topbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(16px, 2.6vw, 30px) clamp(16px, 3vw, 40px);
+  pointer-events: none;
+}
+.lobby3d-topbar > * { pointer-events: auto; }
+.lobby3d-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(247, 242, 230, 0.18);
+  border-radius: 999px;
+  background: rgba(10, 8, 18, 0.45);
+  color: #f4ecdb;
+  font-size: 0.875rem;
+  backdrop-filter: blur(10px);
+  transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+.lobby3d-back:hover:not(:disabled) { border-color: rgba(246, 197, 101, 0.6); background: rgba(24, 18, 38, 0.66); color: var(--gold-bright); }
+.lobby3d-brand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.lobby3d-brand span { font-family: Dumbledor, var(--font-display); font-size: 1.0625rem; letter-spacing: 0.14em; color: var(--gold-bright); }
+.lobby3d-brand em { font-style: normal; font-size: 0.6875rem; letter-spacing: 0.42em; color: rgba(247, 242, 230, 0.6); }
+.lobby3d-topbar .account-menu__trigger { border-radius: 999px; padding: 4px 8px 4px 4px; background: rgba(10, 8, 18, 0.45); color: #f4ecdb; backdrop-filter: blur(10px); }
+
+.lobby3d-hover {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(20px, 4vh, 44px);
+  z-index: 8;
+  transform: translate(-50%, 6px);
+  color: rgba(247, 242, 230, 0.72);
+  font-size: 0.8125rem;
+  letter-spacing: 0.34em;
+  text-shadow: 0 2px 18px #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.lobby3d-hover.is-visible { transform: translate(-50%, 0); opacity: 1; }
+
+.lobby3d-glyph { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; color: var(--gold-bright); }
+.lobby3d-glyph__accent { position: absolute; right: -2px; bottom: -2px; color: var(--gold); opacity: 0.9; }
+
+/* Keyboard-accessible entry list: clipped until something inside receives focus. */
+.lobby3d-entrynav {
+  position: absolute;
+  left: clamp(16px, 3vw, 40px);
+  bottom: clamp(16px, 3vh, 32px);
+  z-index: 12;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(8, 6, 16, 0.86);
+  backdrop-filter: blur(16px);
+}
+.lobby3d-entrynav:focus-within {
+  width: min(300px, calc(100% - 32px));
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding: 14px;
+  border-color: rgba(247, 242, 230, 0.14);
+  box-shadow: 0 18px 50px #000a;
+}
+.lobby3d-entrynav__title { display: none; margin: 0 4px 8px; font-size: 0.6875rem; letter-spacing: 0.3em; color: rgba(247, 242, 230, 0.55); }
+.lobby3d-entrynav ul { display: grid; gap: 2px; max-height: 60vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.lobby3d-entrynav button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #efe7d6;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.lobby3d-entrynav button:hover, .lobby3d-entrynav button:focus-visible { background: rgba(246, 197, 101, 0.12); color: var(--gold-bright); }
+
+.lobby3d-detail {
+  position: absolute;
+  top: 50%;
+  right: clamp(20px, 5vw, 86px);
+  z-index: 18;
+  width: min(370px, calc(100% - 40px));
+  padding: 30px 28px 24px;
+  overflow: hidden;
+  border: 1px solid rgba(247, 242, 230, 0.16);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(22, 16, 36, 0.82), rgba(8, 6, 14, 0.92));
+  box-shadow: 0 30px 80px #000b, inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  animation: lobby3d-card-in 420ms var(--ease-out) both;
+}
+.lobby3d-detail .eyebrow { color: rgba(246, 197, 101, 0.8); font-size: 0.6875rem; }
+.lobby3d-detail .lobby3d-glyph { margin: 14px 0 6px; }
+.lobby3d-detail h2 { margin: 4px 0 10px; color: #fff8ea; font-family: var(--font-display); font-size: 1.75rem; }
+.lobby3d-detail p { color: rgba(238, 231, 216, 0.72); font-size: 0.9375rem; line-height: 1.7; }
+.lobby3d-detail__cta { width: 100%; margin-top: 22px; }
+.lobby3d-detail__back { display: block; width: 100%; margin-top: 10px; padding: 0.5rem; border: 0; background: transparent; color: rgba(247, 242, 230, 0.6); font-size: 0.8125rem; }
+.lobby3d-detail__back:hover { color: var(--gold-bright); }
+.lobby3d-detail__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(247, 242, 230, 0.7);
+}
+.lobby3d-detail__close:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+.lobby3d-loading { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; color: rgba(247, 242, 230, 0.7); pointer-events: none; }
+.lobby3d-loading .loading-state { min-block-size: 0; }
+.lobby3d-loading .loading-state__label { color: rgba(247, 242, 230, 0.62); }
+.lobby3d-note {
+  position: absolute;
+  top: calc(clamp(16px, 2.6vw, 30px) + 56px);
+  left: 50%;
+  z-index: 12;
+  transform: translateX(-50%);
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(247, 242, 230, 0.14);
+  border-radius: 999px;
+  background: rgba(8, 6, 16, 0.7);
+  color: rgba(247, 242, 230, 0.7);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+@keyframes lobby3d-card-in {
+  from { opacity: 0; transform: translateY(calc(-50% + 16px)); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+@keyframes lobby3d-sheet-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* No WebGL: the same entry list becomes a static panel over the CSS star field. */
+.lobby3d-page.is-fallback .lobby3d-entrynav {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  width: min(460px, calc(100% - 32px));
+  height: auto;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  clip-path: none;
+  padding: 20px;
+  border-color: rgba(247, 242, 230, 0.16);
+  box-shadow: 0 30px 80px #000b;
+}
+.lobby3d-page.is-fallback .lobby3d-entrynav__title { display: block; }
+.lobby3d-page.is-fallback .lobby3d-entrynav ul { grid-template-columns: 1fr 1fr; gap: 6px; max-height: 56vh; }
+.lobby3d-page.is-fallback .lobby3d-hover { display: none; }
+
+@media (max-width: 900px) {
+  .lobby3d-brand { display: none; }
+  .lobby3d-note { white-space: normal; text-align: center; max-width: calc(100% - 40px); }
+  .lobby3d-entrynav {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 14;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    height: auto;
+    max-height: 48dvh;
+    overflow: visible;
+    clip-path: none;
+    padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+    border: 1px solid rgba(247, 242, 230, 0.12);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    background: linear-gradient(180deg, rgba(6, 4, 12, 0.55), rgba(6, 4, 12, 0.94) 26%);
+    backdrop-filter: blur(18px);
+  }
+  .lobby3d-entrynav__title { display: block; }
+  .lobby3d-entrynav ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; overflow: auto; }
+  .lobby3d-entrynav button { min-height: 56px; padding: 0.6rem 0.7rem; border: 1px solid rgba(247, 242, 230, 0.1); background: rgba(255, 255, 255, 0.03); }
+  .lobby3d-entrynav button span:last-child { font-size: 0.8125rem; }
+  .lobby3d-detail {
+    top: auto;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    width: auto;
+    max-height: 72dvh;
+    padding: 22px;
+    overflow: auto;
+    animation-name: lobby3d-sheet-in;
+    animation-duration: 320ms;
+  }
+  .lobby3d-hover { display: none; }
+  .lobby3d-page.is-fallback .lobby3d-entrynav { top: 50%; right: auto; bottom: auto; left: 50%; max-height: none; border: 1px solid rgba(247, 242, 230, 0.16); border-radius: 18px; transform: translate(-50%, -50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby3d-detail { animation: none; }
+  .lobby3d-hover { transition: none; }
+}
