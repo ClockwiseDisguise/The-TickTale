@@ -108,14 +108,6 @@
   color: var(--muted);
   transform: translateX(-50%);
 }
-.deal-continue {
-  position: absolute;
-  top: calc(100% + 44px);
-  left: 50%;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .deal-scene { transition: none; }
   .deal-deck, .deal-card--other { display: none; }

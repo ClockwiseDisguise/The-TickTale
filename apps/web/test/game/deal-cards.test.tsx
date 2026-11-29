@@ -31,7 +31,8 @@ it('keeps the identity hidden until the card is flipped, then continues', async 
   expect(screen.queryByRole('button', { name: '继续' })).toBeNull();
 
   fireEvent.click(card);
-  expect(screen.getByRole('button', { name: `你的身份：${role.name}` })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '继续' }));
+  const revealed = screen.getByRole('button', { name: `你的身份：${role.name}` });
+  expect(onDone).not.toHaveBeenCalled();
+  fireEvent.click(revealed);
   expect(onDone).toHaveBeenCalledTimes(1);
 });

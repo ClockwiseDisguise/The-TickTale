@@ -120,7 +120,7 @@ it.each([
   await waitFor(() => expect(card.disabled).toBe(false));
   fireEvent.click(card);
   expect(dialog.querySelector('.deal-front__name')?.textContent).toBe(roleName);
-  fireEvent.click(within(dialog).getByRole('button', { name: '继续' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: `你的身份：${roleName}` }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '分发身份牌' })).toBeNull());
 
   view.unmount(); render(<GameRoom {...props} />);

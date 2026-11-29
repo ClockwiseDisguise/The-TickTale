@@ -5,17 +5,19 @@ import type { Faction, Seat } from '../model';
 
 const CARD_BACK = '/card-back/1.webp';
 const CARD_RATIO = 698 / 404;
+// Keep in sync with the .deal-card__inner transform transition in deal.css.
+const FLIP_MS = 560;
 
-type Phase = 'dealing' | 'ready' | 'flipped' | 'closing';
+type Phase = 'dealing' | 'ready' | 'lifting' | 'flipping' | 'flipped' | 'closing';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-/** Deal clockwise starting from the player after the viewer. */
+/** Deal clockwise starting from the player after the viewer, with the viewer last. */
 function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
   const dealt = seats.filter(seat => seat.playerId && seat.id !== selfSeatId).sort((a, b) => a.number - b.number);
   const self = seats.find(seat => seat.id === selfSeatId);
   if (!self) return dealt;
-  return [...dealt.filter(seat => seat.number > self.number), ...dealt.filter(seat => seat.number < self.number)];
+  return [...dealt.filter(seat => seat.number > self.number), ...dealt.filter(seat => seat.number < self.number), self];
 }
 
 export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
@@ -24,10 +26,11 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const selfRef = useRef<HTMLButtonElement>(null);
-  const continueRef = useRef<HTMLButtonElement>(null);
   const closed = useRef(false);
-  const [armed, setArmed] = useState(false);
+  const seatRest = useRef<{ dx: number; dy: number; scale: number } | null>(null);
+  const flipTimer = useRef(0);
   const [phase, setPhase] = useState<Phase>('dealing');
+  const [flipped, setFlipped] = useState(false);
   const others = seats.filter(seat => seat.playerId && seat.id !== selfSeatId);
 
   useLayoutEffect(() => {
@@ -74,35 +77,17 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         ], { duration: 900, easing: 'ease-out', fill: 'both' }));
       }
 
-      const selfCard = selfRef.current;
-      if (selfCard?.animate) {
-        const rest = selfCard.getBoundingClientRect();
-        const dx = origin.x - (rest.left + rest.width / 2);
-        const dy = origin.y - (rest.top + rest.height / 2);
-        const animation = selfCard.animate([
-          { transform: `translate(${dx}px, ${dy}px) scale(.48) rotate(-8deg)`, opacity: 0 },
-          { opacity: 1, offset: .16 },
-          { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
-        ], { duration: 640, delay: 140, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' });
-        animations.push(animation);
-        void animation.finished.then(() => {
-          if (cancelled) return;
-          setArmed(true);
-          setPhase('ready');
-          selfCard.focus({ preventScroll: true });
-        }, () => undefined);
-      } else {
-        setArmed(true);
-        setPhase('ready');
-      }
-
       const elements = new Map<string, HTMLElement>();
       scene.querySelectorAll<HTMLElement>('.deal-card--other').forEach(element => {
         if (element.dataset.dealSeat) elements.set(element.dataset.dealSeat, element);
       });
+
       const ordered = orderAroundSelf(seats, selfSeatId);
-      const stagger = Math.min(70, 700 / Math.max(1, ordered.length));
-      ordered.forEach((seat, index) => {
+      const dealt = ordered.filter(seat => seat.id !== selfSeatId);
+      const stagger = Math.min(70, 700 / Math.max(1, dealt.length));
+      const pending: Promise<unknown>[] = [];
+
+      dealt.forEach((seat, index) => {
         const element = elements.get(seat.id);
         if (!element) return;
         const rect = targets.get(seat.id);
@@ -117,21 +102,46 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         element.style.top = `${targetY - height / 2}px`;
         const dx = origin.x - targetX;
         const dy = origin.y - targetY;
-        animations.push(element.animate([
+        const animation = element.animate([
           { transform: `translate(${dx}px, ${dy}px) scale(.55) rotate(-6deg)`, opacity: 0 },
           { opacity: 1, offset: .14 },
           { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
-        ], { duration: 900, delay: 200 + index * stagger, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
+        ], { duration: 900, delay: 200 + index * stagger, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+        animations.push(animation);
+        pending.push(animation.finished.catch(() => undefined));
       });
+
+      const selfCard = selfRef.current;
+      const selfSeat = ordered.find(seat => seat.id === selfSeatId);
+      const selfRect = selfSeat ? targets.get(selfSeat.id) : undefined;
+      const rest = selfCard?.getBoundingClientRect();
+      if (selfCard?.animate && selfRect && rest && rest.width > 0) {
+        const restX = rest.left + rest.width / 2;
+        const restY = rest.top + rest.height / 2;
+        const seatX = selfRect.left + selfRect.width / 2;
+        const seatY = selfRect.top + selfRect.height / 2;
+        const scale = (selfRect.width * .92) / rest.width;
+        const dx = seatX - restX;
+        const dy = seatY - restY;
+        seatRest.current = { dx, dy, scale };
+        const animation = selfCard.animate([
+          { transform: `translate(${origin.x - restX}px, ${origin.y - restY}px) scale(${scale * .9}) rotate(-6deg)`, opacity: 0 },
+          { opacity: 1, offset: .14 },
+          { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)`, opacity: 1 },
+        ], { duration: 900, delay: 200 + dealt.length * stagger, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+        animations.push(animation);
+        pending.push(animation.finished.catch(() => undefined));
+      }
+
+      if (pending.length === 0) setPhase('ready');
+      else void Promise.all(pending).then(() => { if (!cancelled) setPhase('ready'); });
     };
 
     if (reducedMotion()) {
       scene.classList.add('deal-scene--reduced');
       frame = requestAnimationFrame(() => {
         scene.style.opacity = '1';
-        setArmed(true);
         setPhase('ready');
-        selfRef.current?.focus({ preventScroll: true });
       });
     } else {
       void start();
@@ -140,6 +150,7 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
+      window.clearTimeout(flipTimer.current);
       animations.forEach(animation => animation.cancel());
       root.style.overflow = previousOverflow;
       if (dialog.open) dialog.close();
@@ -147,12 +158,38 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   }, []);
 
   useEffect(() => {
-    if (phase === 'flipped') continueRef.current?.focus({ preventScroll: true });
+    if (phase === 'ready') selfRef.current?.focus({ preventScroll: true });
   }, [phase]);
+
+  function revealSelf() {
+    if (phase !== 'ready') return;
+    const selfCard = selfRef.current;
+    const rest = seatRest.current;
+    if (!selfCard || !rest || !selfCard.animate || reducedMotion()) {
+      setFlipped(true);
+      setPhase('flipped');
+      return;
+    }
+    setPhase('lifting');
+    const animation = selfCard.animate([
+      { transform: `translate(${rest.dx}px, ${rest.dy}px) scale(${rest.scale}) rotate(0deg)` },
+      { transform: 'translate(0, 0) scale(1) rotate(-4deg)', offset: .72 },
+      { transform: 'translate(0, 0) scale(1) rotate(0deg)' },
+    ], { duration: 560, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' });
+    void animation.finished.then(() => {
+      if (closed.current) return;
+      setFlipped(true);
+      setPhase('flipping');
+      flipTimer.current = window.setTimeout(() => {
+        if (!closed.current) setPhase('flipped');
+      }, FLIP_MS + 40);
+    }, () => undefined);
+  }
 
   function close() {
     if (closed.current) return;
     closed.current = true;
+    window.clearTimeout(flipTimer.current);
     setPhase('closing');
     const dialog = dialogRef.current;
     const scene = sceneRef.current;
@@ -176,7 +213,10 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   return <dialog ref={dialogRef} className="deal-layer" aria-label="分发身份牌"
     onCancel={event => { event.preventDefault(); if (phase === 'flipped') close(); }}>
     <div ref={sceneRef} className="deal-scene" style={{ opacity: 0 }}
-      onClick={event => { if (event.target === event.currentTarget && phase === 'flipped') close(); }}>
+      onClick={() => {
+        if (phase === 'ready') revealSelf();
+        else if (phase === 'flipped') close();
+      }}>
       <div className="deal-deck" aria-hidden="true">
         {[0, 1, 2].map(index => <span key={index} className="deal-deck__card">
           <img src={CARD_BACK} alt="" draggable={false} />
@@ -186,12 +226,11 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         <span className="deal-card__face deal-card__back"><img src={CARD_BACK} alt="" draggable={false} /></span>
       </span>)}
       <div className="deal-self">
-        <button ref={selfRef} type="button" className={`deal-card deal-card--self${phase === 'flipped' || phase === 'closing' ? ' is-flipped' : ''}`}
-          disabled={!armed} aria-label={phase === 'flipped' || phase === 'closing' ? `你的身份：${role.name}` : '翻开你的身份牌'}
-          onClick={() => { if (armed && phase === 'ready') setPhase('flipped'); }}>
+        <button ref={selfRef} type="button" className={`deal-card deal-card--self${flipped ? ' is-flipped' : ''}`}
+          disabled={phase === 'dealing'} aria-label={flipped ? `你的身份：${role.name}` : '翻开你的身份牌'}>
           <span className="deal-card__inner">
             <span className="deal-card__face deal-card__back"><img src={CARD_BACK} alt="" draggable={false} /></span>
-            <span className="deal-card__face deal-card__front" aria-hidden={phase !== 'flipped' && phase !== 'closing'}>
+            <span className="deal-card__face deal-card__front" aria-hidden={!flipped}>
               <RoleIcon role={role} size={96} />
               <span className="deal-front__name">{role.name}</span>
               <span className={`deal-front__meta deal-front__meta--${faction === 'evil' ? 'evil' : 'good'}`}>
@@ -201,9 +240,8 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
           </span>
         </button>
         <p className="deal-hint" role="status">
-          {phase === 'dealing' ? '正在分发身份牌…' : phase === 'ready' ? '点击翻开你的身份牌' : ''}
+          {phase === 'dealing' ? '正在分发身份牌…' : phase === 'ready' ? '点击任意位置翻开身份牌' : phase === 'flipped' ? '点击任意位置关闭' : ''}
         </p>
-        {phase === 'flipped' && <button ref={continueRef} type="button" className="button button--primary deal-continue" onClick={close}>继续</button>}
       </div>
     </div>
   </dialog>;
