@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Frame, MessageSquare, UserRound } from 'lucide-react';
+import { Camera, Frame, Layers, MessageSquare, UserRound } from 'lucide-react';
 import { HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { Notify } from '../../shared/ui/useToast';
@@ -7,37 +7,45 @@ import type { UserProfile } from '../../shared/types';
 import { AvatarCrop } from './AvatarCrop';
 import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
 import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
+import { CardBackOptions, cardBackSaveError } from './CardBackOptions';
 import { FramedAvatar } from './FramedAvatar';
 import { MascotSettings } from './MascotSettings';
 import type { ProfileTransport } from './profileTransport';
-import { listAvatarFrames, listBubbleThemes } from './remoteTransport';
+import { listAvatarFrames, listBubbleThemes, listCardBacks } from './remoteTransport';
 import { useLiveCatalog } from './useLiveCatalog';
 import { validateAvatar } from './validation';
 
 const loadFrames = async () => (await listAvatarFrames()).frames;
 const loadThemes = async () => (await listBubbleThemes()).themes;
+const loadCardBacks = async () => (await listCardBacks()).cardBacks;
 
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
 }) {
   const frames = useLiveCatalog(loadFrames, '暂时无法读取头像框列表，请重试。');
   const themes = useLiveCatalog(loadThemes, '暂时无法读取气泡主题列表，请重试。');
+  const cardBacks = useLiveCatalog(loadCardBacks, '暂时无法读取卡背列表，请重试。');
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [frameBusy, setFrameBusy] = useState(false);
   const [frameError, setFrameError] = useState('');
   const [themeBusy, setThemeBusy] = useState(false);
   const [themeError, setThemeError] = useState('');
+  const [cardBackBusy, setCardBackBusy] = useState(false);
+  const [cardBackError, setCardBackError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
   // 保存失败后若目录成功重取，旧素材的错误提示就不再成立。
   useEffect(() => { if (frames.items) setFrameError(''); }, [frames.items]);
   useEffect(() => { if (themes.items) setThemeError(''); }, [themes.items]);
+  useEffect(() => { if (cardBacks.items) setCardBackError(''); }, [cardBacks.items]);
 
   const equippedFrame = profile.avatarFrameId ? frames.items?.find(frame => frame.id === profile.avatarFrameId) : undefined;
   // 缓存的资料可能引用已被管理员删除的素材，按无框处理。
   const frameSelected = frames.items?.some(frame => frame.id === profile.avatarFrameId) ? profile.avatarFrameId ?? null : null;
   // 同理，目录里不存在的气泡主题按原生气泡处理。
   const themeSelected = themes.items?.some(theme => theme.id === profile.bubbleThemeId) ? profile.bubbleThemeId ?? null : null;
+  // 卡背同理，目录里不存在时回落到内置卡背。
+  const cardBackSelected = cardBacks.items?.some(cardBack => cardBack.id === profile.cardBackId) ? profile.cardBackId ?? null : null;
 
   async function chooseFrame(next: string | null) {
     if (frameBusy || !frames.items) return;
@@ -63,6 +71,19 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       setThemeError(bubbleThemeSaveError(failure));
       if (failure instanceof HttpFailure && (failure.code === 'bubble-theme-disabled' || failure.code === 'bubble-theme-not-found')) themes.reload();
     } finally { setThemeBusy(false); }
+  }
+
+  async function chooseCardBack(next: string | null) {
+    if (cardBackBusy || !cardBacks.items) return;
+    if (next === cardBackSelected) return;
+    setCardBackBusy(true);
+    setCardBackError('');
+    try {
+      onUpdate(await transport.updateProfile(profile, { cardBackId: next }));
+    } catch (failure) {
+      setCardBackError(cardBackSaveError(failure));
+      if (failure instanceof HttpFailure && (failure.code === 'card-back-disabled' || failure.code === 'card-back-not-found')) cardBacks.reload();
+    } finally { setCardBackBusy(false); }
   }
 
   return <div className="settings-appearance">
@@ -109,6 +130,20 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
           ? <div className="records-message" role="alert"><p>{themes.error}</p><button type="button" className="button button--secondary" onClick={themes.reload}>重新加载</button></div>
           : <LoadingDots label="正在读取气泡主题…" />
         : <BubbleThemeOptions themes={themes.items} selected={themeSelected} busy={themeBusy} onChoose={next => void chooseTheme(next)} />}
+    </section>
+
+    <section className="settings-section" aria-labelledby="settings-card-back-title">
+      <div className="settings-section__heading">
+        <h2 id="settings-card-back-title"><Layers size={18} />卡背</h2>
+        {cardBackBusy && <span className="settings-section__status" role="status">正在保存…</span>}
+        {cardBackError && <span className="settings-section__status settings-section__status--error" role="alert">{cardBackError}</span>}
+      </div>
+      <p className="settings-section__note">卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。</p>
+      {cardBacks.items === null
+        ? cardBacks.error
+          ? <div className="records-message" role="alert"><p>{cardBacks.error}</p><button type="button" className="button button--secondary" onClick={cardBacks.reload}>重新加载</button></div>
+          : <LoadingDots label="正在读取卡背…" />
+        : <CardBackOptions cardBacks={cardBacks.items} selected={cardBackSelected} busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} />}
     </section>
 
     <MascotSettings />

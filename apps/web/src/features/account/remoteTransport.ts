@@ -1,6 +1,6 @@
 import {
   accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
-  avatarFrameListResponseSchema, bubbleThemeListResponseSchema,
+  avatarFrameListResponseSchema, bubbleThemeListResponseSchema, cardBackListResponseSchema,
   deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
   type PublicAccountProfileDto, type RegistrationMode, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
 } from '@ticktale/protocol';
@@ -48,7 +48,9 @@ export async function remoteUpdateProfile(profile: UserProfile, patch: ProfilePa
         ? await http('/accounts/me/avatar-frame', { avatarFrameId: patch.avatarFrameId }, 'PATCH')
         : patch.bubbleThemeId !== undefined
           ? await http('/accounts/me/bubble-theme', { bubbleThemeId: patch.bubbleThemeId }, 'PATCH')
-          : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
+          : patch.cardBackId !== undefined
+            ? await http('/accounts/me/card-back', { cardBackId: patch.cardBackId }, 'PATCH')
+            : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
   const next = remoteProfile(accountProfileSchema.parse(updated));
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;
@@ -58,6 +60,7 @@ export async function remoteMarkTutorialSeen(): Promise<UserProfile> {
 }
 export const listAvatarFrames = async () => avatarFrameListResponseSchema.parse(await http('/avatar-frames'));
 export const listBubbleThemes = async () => bubbleThemeListResponseSchema.parse(await http('/bubble-themes'));
+export const listCardBacks = async () => cardBackListResponseSchema.parse(await http('/card-backs'));
 export const listAvailableAiPresets = async () => aiPresetListResponseSchema.parse(await http('/ai-presets'));
 export const getAiSettings = async () => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings'));
 export const updateAiSettings = async (input: UpdateAiSettingsRequest) => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', input, 'PUT'));

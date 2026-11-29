@@ -24,12 +24,18 @@ const themes = [
   },
 ];
 
+const cardBacks = [
+  { id: 'back_dusk', name: '暮色', url: '/api/card-backs/back_dusk/0123456789abcdef.png', width: 300, height: 420, disabled: false },
+  { id: 'back_old', name: '旧卡背', url: '/api/card-backs/back_old/0123456789abcdef.webp', width: 300, height: 420, disabled: true },
+];
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-function stubCatalogs(overrides: { frames?: unknown; themes?: unknown } = {}) {
+function stubCatalogs(overrides: { frames?: unknown; themes?: unknown; cardBacks?: unknown } = {}) {
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/avatar-frames') return Response.json({ frames: overrides.frames ?? frames });
     if (path === '/api/bubble-themes') return Response.json({ themes: overrides.themes ?? themes });
+    if (path === '/api/card-backs') return Response.json({ cardBacks: overrides.cardBacks ?? cardBacks });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
@@ -105,6 +111,43 @@ it('explains a removed theme and reloads the catalog', async () => {
   await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === '/api/bubble-themes')).toHaveLength(2));
 });
 
+it('lists card backs, blocks disabled ones and saves the chosen card back', async () => {
+  stubCatalogs();
+  const updated = { ...profile, cardBackId: 'back_dusk' };
+  const updateProfile = vi.fn(async () => updated);
+  const onUpdate = renderSettings(profile, updateProfile);
+
+  expect(await screen.findByRole('radio', { name: /暮色/ })).toBeTruthy();
+  expect((screen.getByRole('radio', { name: /旧卡背/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(within(screen.getByRole('radiogroup', { name: '卡背' })).getByText('已停用')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('radio', { name: /暮色/ }));
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(profile, { cardBackId: 'back_dusk' }));
+  expect(onUpdate).toHaveBeenCalledWith(updated);
+});
+
+it('restores the built-in card back with the clear option', async () => {
+  stubCatalogs();
+  const current = { ...profile, cardBackId: 'back_dusk' };
+  const cleared = { ...profile };
+  const updateProfile = vi.fn(async () => cleared);
+  const onUpdate = renderSettings(current, updateProfile);
+
+  fireEvent.click(await screen.findByRole('radio', { name: /内置卡背/ }));
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { cardBackId: null }));
+  expect(onUpdate).toHaveBeenCalledWith(cleared);
+});
+
+it('explains a removed card back and reloads the catalog', async () => {
+  const fetcher = stubCatalogs();
+  const updateProfile = vi.fn(async () => { throw new HttpFailure('gone', 404, 'card-back-not-found'); });
+  renderSettings({ ...profile, cardBackId: 'back_dusk' }, updateProfile);
+
+  fireEvent.click(await screen.findByRole('radio', { name: /内置卡背/ }));
+  expect(await screen.findByText('这张卡背已不存在，请重新选择。')).toBeTruthy();
+  await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === '/api/card-backs')).toHaveLength(2));
+});
+
 it('offers a retry when the frame catalog fails to load', async () => {
   let attempts = 0;
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
@@ -114,6 +157,7 @@ it('offers a retry when the frame catalog fails to load', async () => {
       return Response.json({ frames: [frames[0]] });
     }
     if (path === '/api/bubble-themes') return Response.json({ themes: [] });
+    if (path === '/api/card-backs') return Response.json({ cardBacks: [] });
     throw new Error(path);
   }));
   renderSettings(profile, vi.fn());

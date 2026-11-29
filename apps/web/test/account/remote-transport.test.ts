@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { checkRemoteRoom, createRemoteRoom, joinRemoteRoom } from '../../src/features/lobby/roomsApi';
-import { clearAiSettings, getAiSettings, listAvailableAiPresets, remoteLogin, remotePlayerProfile, remoteUpdateProfile, updateAiSettings } from '../../src/features/account/remoteTransport';
+import { clearAiSettings, getAiSettings, listAvailableAiPresets, listCardBacks, remoteLogin, remotePlayerProfile, remoteUpdateProfile, updateAiSettings } from '../../src/features/account/remoteTransport';
 import { remoteProfile } from '../../src/shared/sessionApi';
 import { validProfile } from '../../src/shared/types';
 import type { RoomEntry } from '../../src/shared/types';
@@ -54,6 +54,8 @@ it('carries the role through profile mapping and still accepts legacy caches wit
   expect(validProfile({ ...legacy, avatarFrameId: 7 })).toBe(false);
   expect(validProfile({ ...legacy, bubbleThemeId: 'bubble_one' })).toBe(true);
   expect(validProfile({ ...legacy, bubbleThemeId: 7 })).toBe(false);
+  expect(validProfile({ ...legacy, cardBackId: 'back_one' })).toBe(true);
+  expect(validProfile({ ...legacy, cardBackId: 7 })).toBe(false);
 });
 
 it('refuses a saved room when the Cookie belongs to another account', async () => {
@@ -62,7 +64,7 @@ it('refuses a saved room when the Cookie belongs to another account', async () =
   await expect(checkRemoteRoom(cached)).rejects.toMatchObject({ status: 401 });
 });
 
-it('writes nickname, avatar, avatar frame and bubble theme through the authenticated account endpoints', async () => {
+it('writes nickname, avatar, avatar frame, bubble theme and card back through the authenticated account endpoints', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
@@ -84,6 +86,11 @@ it('writes nickname, avatar, avatar frame and bubble theme through the authentic
       const body = JSON.parse(String(init?.body)) as { bubbleThemeId: string | null };
       return new Response(JSON.stringify({ ...profile, bubbleThemeId: body.bubbleThemeId }));
     }
+    if (path === '/api/accounts/me/card-back') {
+      expect(init?.method).toBe('PATCH');
+      const body = JSON.parse(String(init?.body)) as { cardBackId: string | null };
+      return new Response(JSON.stringify({ ...profile, cardBackId: body.cardBackId }));
+    }
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
@@ -92,6 +99,18 @@ it('writes nickname, avatar, avatar frame and bubble theme through the authentic
   expect(await remoteUpdateProfile(localProfile, { avatarFrameId: 'frame_one' })).toMatchObject({ avatarFrameId: 'frame_one' });
   expect(await remoteUpdateProfile(localProfile, { bubbleThemeId: 'bubble_one' })).toMatchObject({ bubbleThemeId: 'bubble_one' });
   expect((await remoteUpdateProfile(localProfile, { bubbleThemeId: null })).bubbleThemeId).toBeUndefined();
+  expect(await remoteUpdateProfile(localProfile, { cardBackId: 'back_dusk' })).toMatchObject({ cardBackId: 'back_dusk' });
+  expect((await remoteUpdateProfile(localProfile, { cardBackId: null })).cardBackId).toBeUndefined();
+});
+
+it('reads the card back catalog', async () => {
+  const cardBack = { id: 'back_dusk', name: '暮色', url: '/api/card-backs/back_dusk/0123456789abcdef.png', width: 300, height: 420, disabled: false };
+  const fetcher = vi.fn(async (path: string) => {
+    expect(path).toBe('/api/card-backs');
+    return Response.json({ cardBacks: [cardBack] });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  expect(await listCardBacks()).toEqual({ cardBacks: [cardBack] });
 });
 
 it('loads another player profile and toggles the visibility of your own', async () => {
