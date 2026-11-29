@@ -33,6 +33,8 @@ export type SweepMaterial = MaterialWithUniforms<{
 export type IconMaterial = MaterialWithUniforms<{
   u_texture: THREE.Texture;
   u_opacity: number;
+  u_spin: number;
+  u_rhombusOpacity: number;
   u_borderWidth: number;
   u_borderColor: THREE.Color;
   u_borderSmoothness: number;
@@ -42,13 +44,13 @@ export type IconMaterial = MaterialWithUniforms<{
   u_backgroundColor: THREE.Color;
 }>;
 
-export function createStarRingMaterial({ opacity, pixelRatio, size = 12.5 }: { opacity: number; pixelRatio: number; size?: number }): StarRingMaterial {
+export function createStarRingMaterial({ opacity, pixelRatio, size = 10 }: { opacity: number; pixelRatio: number; size?: number }): StarRingMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       time: { value: 0 },
       size: { value: size },
       opacity: { value: opacity },
-      glowIntensity: { value: 2.5 },
+      glowIntensity: { value: 1.8 },
       glowSpeed: { value: 1.73 },
       fixedGlowRadius: { value: 0.08 },
       gradientGlowRadius: { value: 0.15 },
@@ -183,6 +185,8 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
     uniforms: {
       u_texture: { value: texture },
       u_opacity: { value: 1 },
+      u_spin: { value: 0 },
+      u_rhombusOpacity: { value: 0 },
       u_borderWidth: { value: empty ? 0.02 : 0.01 },
       u_borderColor: { value: new THREE.Color(empty ? '#8a8299' : '#c9c5c5') },
       u_borderSmoothness: { value: 0.01 },
@@ -208,6 +212,8 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
       varying vec2 v_uv;
       uniform sampler2D u_texture;
       uniform float u_opacity;
+      uniform float u_spin;
+      uniform float u_rhombusOpacity;
       uniform float u_borderWidth;
       uniform vec3 u_borderColor;
       uniform float u_borderSmoothness;
@@ -216,17 +222,17 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
       uniform float u_rhombusOffset;
       uniform vec3 u_backgroundColor;
 
-      float rhombusSDF(vec2 st) {
-        float x = abs(st.x);
-        float y = abs(st.y);
-        return y < (-1.0 * x + u_rhombusSize) ? 0.0 : 1.0;
-      }
-
       void main() {
         vec2 st = v_uv * 2.0 - 1.0;
         float radius = 1.0 - u_borderRadius;
         float circleDist = length(st) - radius;
         bool isInBorder = abs(circleDist) < u_borderWidth;
+
+        // Only the diamonds spin; the ring and glyph stay put, so rotate the
+        // sampling space instead of the quad.
+        float cs = cos(u_spin);
+        float sn = sin(u_spin);
+        vec2 spun = mat2(cs, sn, -sn, cs) * st;
 
         vec2 rhombusPositions[4];
         rhombusPositions[0] = vec2(0.0, u_rhombusOffset);
@@ -234,27 +240,33 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
         rhombusPositions[2] = vec2(u_rhombusOffset, 0.0);
         rhombusPositions[3] = vec2(-u_rhombusOffset, 0.0);
 
-        bool isInRhombus = false;
+        float diamondDist = 1e3;
         for (int i = 0; i < 4; i++) {
-          if (rhombusSDF(st - rhombusPositions[i]) < 0.01) {
-            isInRhombus = true;
-            break;
+          vec2 q = spun - rhombusPositions[i];
+          diamondDist = min(diamondDist, abs(q.x) + abs(q.y) - u_rhombusSize);
+        }
+
+        float diamondCore = (1.0 - smoothstep(-0.004, 0.004, diamondDist)) * u_rhombusOpacity;
+        float diamondHalo = exp(-max(diamondDist, 0.0) * 10.0) * u_rhombusOpacity;
+
+        // Premultiplied additive accumulation: alpha stays 1 so the halo can
+        // spill past the rim without being scaled by the panel's opacity.
+        vec3 accum = u_borderColor * (diamondCore + diamondHalo * 0.75);
+
+        if (isInBorder) {
+          accum += u_borderColor * u_opacity;
+        } else if (circleDist <= 0.0) {
+          vec4 text_color = texture2D(u_texture, v_uv);
+          text_color.a -= 0.2;
+          if (text_color.a < 0.2) {
+            accum += u_backgroundColor * u_opacity;
+          } else {
+            accum += text_color.rgb * text_color.a * u_opacity;
           }
         }
 
-        if (isInBorder || isInRhombus) {
-          gl_FragColor = vec4(u_borderColor, u_opacity);
-          return;
-        }
-        if (circleDist > 0.0) discard;
-
-        vec4 text_color = texture2D(u_texture, v_uv);
-        text_color.a -= 0.2;
-        if (text_color.a < 0.2) {
-          gl_FragColor = vec4(u_backgroundColor, u_opacity);
-          return;
-        }
-        gl_FragColor = vec4(text_color.rgb, text_color.a * u_opacity);
+        if (accum.r + accum.g + accum.b < 0.003) discard;
+        gl_FragColor = vec4(accum, 1.0);
       }
     `,
     transparent: true,

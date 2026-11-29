@@ -36,9 +36,30 @@ const INTRO = {
   flourishDur: 1.3,
 } as const;
 const INTERACTIVE_AT = 2.6;
+// After this moment every intro beat has settled at its base value. The per-frame
+// intro writes must stop here: otherwise they overwrite the values the collapse
+// tweens are driving (e.g. the axis stars would pop back after fading out).
+const INTRO_END = Math.max(
+  INTERACTIVE_AT,
+  INTRO.wheelAt + INTRO.wheelDur,
+  INTRO.nebulaAt + INTRO.nebulaDur,
+  INTRO.decoAt + INTRO.decoDur,
+  INTRO.starAt + INTRO.starDur,
+  INTRO.axisAt + INTRO.axisDur,
+  INTRO.iconAt + INTRO.iconDur,
+  INTRO.flourishAt + INTRO.flourishDur,
+);
 const ICON_ORBIT_SPEED = 0.06;
+// Icons fade back in as the collapsed dial slides home; they finish just before the
+// resetting mode hands control back at 2.5s.
+const ICON_FADE_DELAY = 0.8;
+const ICON_FADE_DURATION = 1.6;
 const HOVER_SCALE = 1.2;
 const HOVER_SCALE_DURATION = 0.2;
+const HOVER_SPIN = Math.PI / 2;
+const HOVER_SPIN_DURATION = 0.45;
+const HOVER_RHOMBUS_IN = 0.25;
+const HOVER_RHOMBUS_OUT = 0.16;
 const HOVER_LABEL_DELAY_MS = 60;
 
 export interface WheelSceneEntrySlots {
@@ -86,6 +107,8 @@ interface IconNode {
   angle: number;
   radius: number;
   scale: number;
+  spin: number;
+  rhombus: number;
 }
 
 export function createWheelScene(host: HTMLElement, options: WheelSceneOptions): WheelScene {
@@ -193,7 +216,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   moonPlane.renderOrder = -40;
   background.add(moonPlane);
 
-  addStarRing(background, 0.9, 3.0, 360, 1, new THREE.Color(0xffffff), 2);
+  addStarRing(background, 0.9, 3.0, 240, 1, new THREE.Color(0xffffff), 2);
 
   const meteorTexture = loadTexture('meteor.webp');
   const meteor = new THREE.Mesh(
@@ -220,12 +243,12 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   const decoLayer = new THREE.Group();
   galaxy.add(nebulaLayer, starLayer, decoLayer);
 
-  const starBase = [0.8, 0.6, 0.5, 0.6];
+  const starBase = [0.55, 0.42, 0.34, 0.4];
   const starRings = [
-    addStarRing(starLayer, 0.57, 0.9, 1500, starBase[0]!, STAR_COLOR, 5),
-    addStarRing(starLayer, 1.12, 1.35, 1500, starBase[1]!, STAR_COLOR, 5),
-    addStarRing(starLayer, 1.5, 2.3, 5000, starBase[2]!, STAR_COLOR, 5),
-    addStarRing(starLayer, 2.2, 3.0, 5000, starBase[3]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 0.57, 0.9, 800, starBase[0]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 1.12, 1.35, 800, starBase[1]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 1.5, 2.3, 2600, starBase[2]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 2.2, 3.0, 2600, starBase[3]!, STAR_COLOR, 5),
   ];
   const starMaterials = starRings.map(ring => ring.material);
 
@@ -343,6 +366,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
         angle: (index / ids.length) * Math.PI * 2,
         radius,
         scale: 1,
+        spin: 0,
+        rhombus: 0,
       };
       iconNodes.push(node);
       if (id) {
@@ -369,12 +394,17 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     const now = performance.now() / 1000;
     if (hovered) {
       setTween(hovered.key, hovered.scale, 1, HOVER_SCALE_DURATION, power1Out, now);
+      setTween(`${hovered.key}.rhombus`, hovered.rhombus, 0, HOVER_RHOMBUS_OUT, power1Out, now);
       hovered.material.uniforms.u_borderColor.value.copy(normalBorder);
       hovered.material.uniforms.u_backgroundColor.value.copy(normalBackground);
     }
     hovered = node;
     if (node) {
       setTween(node.key, node.scale, HOVER_SCALE, HOVER_SCALE_DURATION, power1Out, now);
+      setTween(`${node.key}.rhombus`, node.rhombus, 1, HOVER_RHOMBUS_IN, power1Out, now);
+      // Leave keeps the spin where it stopped; the next hover turns another quarter,
+      // which reads the same at rest because the ornament is fourfold symmetric.
+      if (!reducedMotion) setTween(`${node.key}.spin`, node.spin, node.spin + HOVER_SPIN, HOVER_SPIN_DURATION, power1Out, now);
       node.material.uniforms.u_borderColor.value.copy(hoverBorder);
       node.material.uniforms.u_backgroundColor.value.copy(hoverBackground);
     }
@@ -543,12 +573,12 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     const delta = Math.min(0.05, Math.max(0, now - last));
     last = now;
     const elapsed = now - start;
+    const introActive = elapsed < INTRO_END;
 
     if (mode === 'intro' && elapsed >= INTERACTIVE_AT) mode = 'idle';
     if (mode === 'collapsing' && now - modeAt >= 2) mode = 'detail';
     if (mode === 'resetting' && now - modeAt >= 2.5) {
       mode = 'idle';
-      iconRoot.visible = true;
     }
 
     const backgroundProgress = reducedMotion ? 1 : power1Out(clamp01(elapsed / 1.8));
@@ -570,13 +600,19 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       meteor.rotation.z += 0.018 * delta;
     }
 
+    const iconFade = readTween('icons.fade', now, 1);
     iconNodes.forEach((node, index) => {
       const angle = node.angle + orbitAngle;
       node.mesh.position.x = Math.cos(angle) * node.radius;
       node.mesh.position.y = Math.sin(angle) * node.radius;
       node.scale = readTween(node.key, now, node.scale);
       node.mesh.scale.setScalar(node.scale);
-      node.material.uniforms.u_opacity.value = introEase(elapsed, INTRO.iconAt + index * INTRO.iconStep, INTRO.iconDur);
+      const settled = introActive ? introEase(elapsed, INTRO.iconAt + index * INTRO.iconStep, INTRO.iconDur) : 1;
+      node.material.uniforms.u_opacity.value = settled * iconFade;
+      node.spin = readTween(`${node.key}.spin`, now, node.spin);
+      node.material.uniforms.u_spin.value = node.spin;
+      node.rhombus = readTween(`${node.key}.rhombus`, now, node.rhombus);
+      node.material.uniforms.u_rhombusOpacity.value = node.rhombus;
     });
 
     // A brief extra sparkle while the light sweep passes: the reference brightens
@@ -591,21 +627,21 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       const start = INTRO.starAt + rank * INTRO.starStep;
       ring.points.scale.setScalar(INTRO.starFrom + (1 - INTRO.starFrom) * introEase(elapsed, start, INTRO.starDur, sineInOut));
       const material = ring.material;
-      material.uniforms.opacity.value = starBase[index]! * starGain * introEase(elapsed, start, INTRO.starDur);
+      if (introActive) material.uniforms.opacity.value = starBase[index]! * starGain * introEase(elapsed, start, INTRO.starDur);
       material.uniforms.opacity.value = readTween(`star.${index}`, now, material.uniforms.opacity.value);
     });
     decoFades.forEach((entry, index) => {
       const rank = decoRank.get(index) ?? index;
       const start = INTRO.decoAt + rank * INTRO.decoStep;
       entry.mesh.scale.setScalar(entry.baseScale * (INTRO.decoFrom + (1 - INTRO.decoFrom) * introEase(elapsed, start, INTRO.decoDur, sineInOut)));
-      entry.material.opacity = entry.baseOpacity * introEase(elapsed, start, 0.18);
+      if (introActive) entry.material.opacity = entry.baseOpacity * introEase(elapsed, start, 0.18);
       entry.material.opacity = readTween(`deco.${index}`, now, entry.material.opacity);
     });
     nebulaFades.forEach((entry, index) => {
-      entry.material.opacity = entry.baseOpacity * introEase(elapsed, INTRO.nebulaAt, INTRO.nebulaDur);
+      if (introActive) entry.material.opacity = entry.baseOpacity * introEase(elapsed, INTRO.nebulaAt, INTRO.nebulaDur);
       entry.material.opacity = readTween(`nebula.${index}`, now, entry.material.opacity);
     });
-    axisMaterial.uniforms.opacity.value = introEase(elapsed, INTRO.axisAt, INTRO.axisDur);
+    if (introActive) axisMaterial.uniforms.opacity.value = introEase(elapsed, INTRO.axisAt, INTRO.axisDur);
     axisMaterial.uniforms.opacity.value = readTween('axis', now, axisMaterial.uniforms.opacity.value);
 
     updateSweep(elapsed);
@@ -657,6 +693,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     modeAt = now;
     speedBurstUntil = now + 1;
     slideGalaxy('rest', now);
+    iconRoot.visible = true;
+    if (!reducedMotion) setTween('icons.fade', 0, 1, ICON_FADE_DURATION, sineInOut, now + ICON_FADE_DELAY);
   }
 
   function destroy() {
