@@ -1,7 +1,6 @@
 import type { CardBackDto } from '@ticktale/protocol';
+import { BUILT_IN_CARD_BACK } from '../../shared/cardBack';
 import { HttpFailure } from '../../shared/network';
-
-const BUILT_IN_CARD_BACK = '/card-back/1.webp';
 
 export function cardBackSaveError(error: unknown) {
   if (!(error instanceof HttpFailure)) return '卡背更换失败，请检查网络后重试。';

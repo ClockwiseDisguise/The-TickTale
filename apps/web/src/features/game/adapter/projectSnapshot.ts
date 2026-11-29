@@ -85,7 +85,7 @@ export function projectSnapshot({
     const number = index + 1;
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
-    return { id: String(number), number, playerId: member?.accountId, name: member?.displayName, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member?.displayName, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),

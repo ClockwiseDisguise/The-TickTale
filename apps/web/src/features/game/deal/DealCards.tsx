@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CATEGORY_NAMES, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { BUILT_IN_CARD_BACK, BUILT_IN_CARD_BACK_SIZE } from '../../../shared/cardBack';
+import { useCardBacks } from '../../account/useCardBacks';
 import type { Faction, Seat } from '../model';
 
-const CARD_BACK = '/card-back/1.webp';
-const CARD_RATIO = 698 / 404;
 // Keep in sync with the .deal-card__inner transform transition in deal.css.
 const FLIP_MS = 560;
+
+type CardBackArt = { url: string; width: number; height: number };
 
 type Phase = 'dealing' | 'ready' | 'lifting' | 'flipping' | 'flipped' | 'closing';
 
@@ -23,6 +25,7 @@ function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
 export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   role: Role; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; onDone(): void;
 }) {
+  const cardBacks = useCardBacks();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const selfRef = useRef<HTMLButtonElement>(null);
@@ -33,6 +36,16 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
   const [flipped, setFlipped] = useState(false);
   const others = seats.filter(seat => seat.playerId && seat.id !== selfSeatId);
   const side = faction === 'evil' ? 'evil' : 'good';
+  // 入房时冻结的卡背 id：被停用的素材仍按冻结 id 显示，只有 id 缺失或素材已删除才回落内置。
+  const backFor = (seat?: Seat): CardBackArt => {
+    const card = seat?.cardBackId ? cardBacks?.get(seat.cardBackId) : undefined;
+    return card ?? { url: BUILT_IN_CARD_BACK, ...BUILT_IN_CARD_BACK_SIZE };
+  };
+  const ordered = orderAroundSelf(seats, selfSeatId);
+  const selfBack = backFor(seats.find(seat => seat.id === selfSeatId));
+  // 牌堆是全员牌的叠放：最上层是下一张要发出的牌，不足三张时循环。
+  const deckArt = (index: number) => backFor(ordered[index % Math.max(1, ordered.length)]);
+  const deckTop = deckArt(0), deckMiddle = deckArt(1), deckBottom = deckArt(2);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -47,9 +60,12 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
     let cancelled = false;
 
     const start = async () => {
-      const image = new Image();
-      image.src = CARD_BACK;
-      try { await image.decode(); } catch { /* fly with the undecoded art rather than stall */ }
+      const urls = [...new Set([selfBack.url, ...others.map(seat => backFor(seat).url)])];
+      await Promise.all(urls.map(async url => {
+        const image = new Image();
+        image.src = url;
+        try { await image.decode(); } catch { /* fly with the undecoded art rather than stall */ }
+      }));
       if (cancelled) return;
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const center = { x: viewport.width / 2, y: viewport.height / 2 };
@@ -83,7 +99,6 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         if (element.dataset.dealSeat) elements.set(element.dataset.dealSeat, element);
       });
 
-      const ordered = orderAroundSelf(seats, selfSeatId);
       const dealt = ordered.filter(seat => seat.id !== selfSeatId);
       const stagger = Math.min(70, 700 / Math.max(1, dealt.length));
       const pending: Promise<unknown>[] = [];
@@ -93,8 +108,9 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         if (!element) return;
         const rect = targets.get(seat.id);
         if (!rect || !element.animate) { element.style.display = 'none'; return; }
+        const back = backFor(seat);
         const width = rect.width * .92;
-        const height = width * CARD_RATIO;
+        const height = width * back.height / back.width;
         const targetX = rect.left + rect.width / 2;
         const targetY = rect.top + rect.height / 2;
         element.style.width = `${width}px`;
@@ -218,19 +234,20 @@ export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
         if (phase === 'ready') revealSelf();
         else if (phase === 'flipped') close();
       }}>
-      <div className="deal-deck" aria-hidden="true">
-        {[0, 1, 2].map(index => <span key={index} className="deal-deck__card">
-          <img src={CARD_BACK} alt="" draggable={false} />
-        </span>)}
+      <div className="deal-deck" aria-hidden="true" style={{ height: 'auto', aspectRatio: `${deckTop.width} / ${deckTop.height}` }}>
+        <span className="deal-deck__card"><img src={deckBottom.url} alt="" draggable={false} /></span>
+        <span className="deal-deck__card"><img src={deckMiddle.url} alt="" draggable={false} /></span>
+        <span className="deal-deck__card"><img src={deckTop.url} alt="" draggable={false} /></span>
       </div>
       {others.map(seat => <span key={seat.id} className="deal-card deal-card--other" data-deal-seat={seat.id} aria-hidden="true">
-        <span className="deal-card__face deal-card__back"><img src={CARD_BACK} alt="" draggable={false} /></span>
+        <span className="deal-card__face deal-card__back"><img src={backFor(seat).url} alt="" draggable={false} /></span>
       </span>)}
       <div className="deal-self">
         <button ref={selfRef} type="button" className={`deal-card deal-card--self${flipped ? ' is-flipped' : ''}`}
+          style={{ aspectRatio: `${selfBack.width} / ${selfBack.height}` }}
           disabled={phase === 'dealing'} aria-label={flipped ? `你的身份：${role.name}` : '翻开你的身份牌'}>
           <span className="deal-card__inner">
-            <span className="deal-card__face deal-card__back"><img src={CARD_BACK} alt="" draggable={false} /></span>
+            <span className="deal-card__face deal-card__back"><img src={selfBack.url} alt="" draggable={false} /></span>
             <span className={`deal-card__face deal-card__front deal-front--${side}`} aria-hidden={!flipped}>
               <span className="deal-front__frame" aria-hidden="true" />
               <span className="deal-front__body">
