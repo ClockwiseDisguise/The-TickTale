@@ -21,8 +21,18 @@ export type AxisStarsMaterial = MaterialWithUniforms<{
   uColor: THREE.Color;
 }>;
 
+export type SweepMaterial = MaterialWithUniforms<{
+  u_theta: number;
+  u_intensity: number;
+  u_rim: number;
+  u_core: number;
+  u_halo: number;
+  u_tail: number;
+}>;
+
 export type IconMaterial = MaterialWithUniforms<{
   u_texture: THREE.Texture;
+  u_opacity: number;
   u_borderWidth: number;
   u_borderColor: THREE.Color;
   u_borderSmoothness: number;
@@ -119,10 +129,60 @@ export function createAxisStarsMaterial(pixelRatio: number): AxisStarsMaterial {
   }) as AxisStarsMaterial;
 }
 
+// A comet of light riding the outer rim: bright head plus a decaying tail, with a
+// thin core line and a soft halo so the sweep reads on the textured ring.
+export function createSweepMaterial(rim: number): SweepMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      u_theta: { value: 0 },
+      u_intensity: { value: 0 },
+      u_rim: { value: rim },
+      u_core: { value: 0.009 },
+      u_halo: { value: 0.05 },
+      u_tail: { value: 0.3 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 v_p;
+      void main() {
+        v_p = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float u_theta;
+      uniform float u_intensity;
+      uniform float u_rim;
+      uniform float u_core;
+      uniform float u_halo;
+      uniform float u_tail;
+      varying vec2 v_p;
+      const float PI = 3.14159265;
+      const float TAU = 6.28318531;
+      void main() {
+        float r = length(v_p);
+        float d = mod(atan(v_p.y, v_p.x) - u_theta + PI, TAU) - PI;
+        float head = exp(-pow(d / u_tail, 2.0));
+        float trail = d < 0.0 ? exp(d / (u_tail * 2.5)) : 0.0;
+        float core = exp(-pow((r - u_rim) / u_core, 2.0));
+        float halo = exp(-pow((r - u_rim) / u_halo, 2.0));
+        float glow = (head + trail * 0.5) * (core + 0.45 * halo) + 0.06 * halo;
+        glow *= u_intensity;
+        vec3 color = mix(vec3(0.66, 0.82, 1.0), vec3(1.0), head);
+        gl_FragColor = vec4(color * glow, glow);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }) as SweepMaterial;
+}
+
 export function createIconMaterial(texture: THREE.Texture, empty = false): IconMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       u_texture: { value: texture },
+      u_opacity: { value: 1 },
       u_borderWidth: { value: empty ? 0.02 : 0.01 },
       u_borderColor: { value: new THREE.Color(empty ? '#8a8299' : '#c9c5c5') },
       u_borderSmoothness: { value: 0.01 },
@@ -135,14 +195,19 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
       varying vec2 v_uv;
       void main() {
         v_uv = uv;
-        vec4 modelPosition = modelMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * modelPosition;
+        // Billboard in view space: the quad stays at its orbit slot but never rotates
+        // away from the camera, so icons read as circles instead of tilted ellipses.
+        float iconScale = length(modelMatrix[0].xyz);
+        vec4 mvPosition = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mvPosition.xy += position.xy * iconScale;
+        gl_Position = projectionMatrix * mvPosition;
       }
     `,
     fragmentShader: /* glsl */ `
       precision highp float;
       varying vec2 v_uv;
       uniform sampler2D u_texture;
+      uniform float u_opacity;
       uniform float u_borderWidth;
       uniform vec3 u_borderColor;
       uniform float u_borderSmoothness;
@@ -178,7 +243,7 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
         }
 
         if (isInBorder || isInRhombus) {
-          gl_FragColor = vec4(u_borderColor, 1.0);
+          gl_FragColor = vec4(u_borderColor, u_opacity);
           return;
         }
         if (circleDist > 0.0) discard;
@@ -186,13 +251,13 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
         vec4 text_color = texture2D(u_texture, v_uv);
         text_color.a -= 0.2;
         if (text_color.a < 0.2) {
-          gl_FragColor = vec4(u_backgroundColor, 1.0);
+          gl_FragColor = vec4(u_backgroundColor, u_opacity);
           return;
         }
-        gl_FragColor = text_color;
+        gl_FragColor = vec4(text_color.rgb, text_color.a * u_opacity);
       }
     `,
-    transparent: false,
+    transparent: true,
     blending: THREE.AdditiveBlending,
   }) as IconMaterial;
 }

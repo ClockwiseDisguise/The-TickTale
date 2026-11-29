@@ -1,15 +1,41 @@
 import * as THREE from 'three';
 import type { Lobby3DEntryId } from './entries';
-import { createAxisStarsMaterial, createIconMaterial, createStarRingMaterial, type IconMaterial, type StarRingMaterial } from './shaders';
-import { clamp01, elasticOut, linear, power1Out, sineInOut, type Ease } from './tween';
+import { createAxisStarsMaterial, createIconMaterial, createStarRingMaterial, createSweepMaterial, type IconMaterial, type StarRingMaterial } from './shaders';
+import { clamp01, cubicOut, power1Out, sineInOut, type Ease } from './tween';
 
 const ASSET_BASE = '/lobby3d/';
 const TILT: readonly [number, number, number] = [-1.1, -0.18, -0.18];
 const STAR_COLOR = new THREE.Color(0.59, 0.70, 0.85);
 // const STAR_COLOR = new THREE.Color(0.47, 0.19, 0.87);
-const INTRO_DELAY = 2.5;
-const INTRO_DURATION = 5;
-const INTERACTIVE_AT = 3;
+// Intro beats copied from the reference clip: rings grow one after another from
+// the outermost inward, each starting tiny near the low anchor; icons light up
+// after the linework settles, then a light sweep rides the rim.
+const INTRO = {
+  wheelAt: 0.3,
+  wheelDur: 1.05,
+  rise: 1.05,
+  nebulaAt: 0.15,
+  nebulaDur: 1,
+  decoAt: 0.3,
+  decoStep: 0.105,
+  decoDur: 0.65,
+  decoFrom: 0.05,
+  starAt: 0.55,
+  starStep: 0.14,
+  starDur: 0.9,
+  starFrom: 0.15,
+  axisAt: 1.05,
+  axisDur: 0.8,
+  iconAt: 1.45,
+  iconStep: 0.03,
+  iconDur: 0.5,
+  sweepAt: 1.7,
+  sweepDur: 1.3,
+  sweepTurns: 0.58,
+  flourishAt: 1.6,
+  flourishDur: 1.3,
+} as const;
+const INTERACTIVE_AT = 2.6;
 const ICON_ORBIT_SPEED = 0.06;
 const HOVER_SCALE = 1.2;
 const HOVER_SCALE_DURATION = 0.2;
@@ -49,6 +75,7 @@ interface FadingMesh {
   mesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
   baseOpacity: number;
+  baseScale: number;
 }
 
 interface IconNode {
@@ -68,7 +95,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   // onto the transparent canvas as dark squares.
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pixelRatio);
-  renderer.setClearColor(0x020106, 1);
+  renderer.setClearColor(0x030a12, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const canvas = renderer.domElement;
@@ -141,7 +168,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     points.renderOrder = renderOrder;
     parent.add(points);
     twinkleMaterials.push(material);
-    return material;
+    return { points, material };
   }
 
   const background = new THREE.Group();
@@ -178,28 +205,41 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   meteor.renderOrder = -30;
   scene.add(meteor);
 
+  // The wheel (linework + icons) shares one transform so the intro can scale the
+  // whole dial as a single object instead of fading layers independently.
+  const wheelRoot = new THREE.Group();
+  scene.add(wheelRoot);
+
   const galaxy = new THREE.Group();
   galaxy.rotation.set(TILT[0], TILT[1], TILT[2]);
-  scene.add(galaxy);
+  wheelRoot.add(galaxy);
+
+  // Split into layers so the intro can fade/scale each one separately.
+  const nebulaLayer = new THREE.Group();
+  const starLayer = new THREE.Group();
+  const decoLayer = new THREE.Group();
+  galaxy.add(nebulaLayer, starLayer, decoLayer);
 
   const starBase = [0.8, 0.6, 0.5, 0.6];
-  const starMaterials = [
-    addStarRing(galaxy, 0.57, 0.9, 1500, starBase[0]!, STAR_COLOR, 5),
-    addStarRing(galaxy, 1.12, 1.35, 1500, starBase[1]!, STAR_COLOR, 5),
-    addStarRing(galaxy, 1.5, 2.3, 5000, starBase[2]!, STAR_COLOR, 5),
-    addStarRing(galaxy, 2.2, 3.0, 5000, starBase[3]!, STAR_COLOR, 5),
+  const starRings = [
+    addStarRing(starLayer, 0.57, 0.9, 1500, starBase[0]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 1.12, 1.35, 1500, starBase[1]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 1.5, 2.3, 5000, starBase[2]!, STAR_COLOR, 5),
+    addStarRing(starLayer, 2.2, 3.0, 5000, starBase[3]!, STAR_COLOR, 5),
   ];
+  const starMaterials = starRings.map(ring => ring.material);
 
   const circleGeometry = track(new THREE.PlaneGeometry(1, 1));
-  const fadingMeshes: FadingMesh[] = [];
+  const decoFades: FadingMesh[] = [];
+  const nebulaFades: FadingMesh[] = [];
   function addDecorativePlane(file: string, size: number, opacity: number, z: number, position: [number, number] = [0, 0], speed = 0) {
     const material = track(new THREE.MeshBasicMaterial({ map: loadTexture(file), alphaMap: alphaTexture, transparent: true, side: THREE.DoubleSide, alphaTest: 0.1, opacity, depthWrite: false }));
     const mesh = new THREE.Mesh(circleGeometry, material);
     mesh.scale.set(size, size, 1);
     mesh.position.set(position[0], position[1], z);
     mesh.renderOrder = speed === 0 ? 12 : 10;
-    galaxy.add(mesh);
-    fadingMeshes.push({ mesh, material, baseOpacity: opacity });
+    decoLayer.add(mesh);
+    decoFades.push({ mesh, material, baseOpacity: opacity, baseScale: size });
     return { mesh, speed };
   }
 
@@ -214,18 +254,34 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     addDecorativePlane('satellite.png', 0.95, 1, 0.05, [1.45, 0], 0.05),
     addDecorativePlane('circle-F.png', 1.25, 0.4, 0.05, [1.1, -1.9], 0.05),
   ];
+  // Larger decorations sit farther out, so they fade in first.
+  const decoRank = new Map<number, number>();
+  decoFades
+    .map((entry, index) => ({ index, size: entry.mesh.scale.x }))
+    .sort((a, b) => b.size - a.size)
+    .forEach((entry, rank) => decoRank.set(entry.index, rank));
+
+  const sweepMaterial = track(createSweepMaterial(0.47));
+  const sweep = new THREE.Mesh(circleGeometry, sweepMaterial);
+  sweep.scale.setScalar(5.5);
+  sweep.position.z = 0.06;
+  sweep.renderOrder = 14;
+  sweep.visible = !reducedMotion;
+  galaxy.add(sweep);
 
   const nebulaTexture = loadTexture('space-purple-dream.webp');
+  // Retint the purple nebula to the deep blue palette used by the 63f5e32 demo.
+  const nebulaTint = new THREE.Color(0.12, 0.95, 1);
   function addNebula(scale: number, opacity: number, brightness: number, z: number, rotationX: number) {
     const material = track(new THREE.MeshBasicMaterial({ map: nebulaTexture, transparent: true, opacity, depthWrite: false }));
-    material.color.setRGB(brightness, brightness, brightness);
+    material.color.copy(nebulaTint).multiplyScalar(brightness);
     const mesh = new THREE.Mesh(track(new THREE.PlaneGeometry(2, 2)), material);
     mesh.scale.setScalar(scale);
     mesh.position.set(-0.55, 0.1, z);
     mesh.rotation.x = rotationX;
     mesh.renderOrder = 1;
-    galaxy.add(mesh);
-    fadingMeshes.push({ mesh, material, baseOpacity: opacity });
+    nebulaLayer.add(mesh);
+    nebulaFades.push({ mesh, material, baseOpacity: opacity, baseScale: scale });
   }
   addNebula(5, 0.95, 2.8, -0.35, 0);
   addNebula(2.8, 0.9, 2, -0.5, 0.1);
@@ -249,20 +305,23 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   const axisStars = new THREE.Points(axisGeometry, axisMaterial);
   axisStars.rotation.z = -0.2;
   axisStars.renderOrder = 8;
-  galaxy.add(axisStars);
+  starLayer.add(axisStars);
 
   const emptyTexture = track(new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat));
   emptyTexture.needsUpdate = true;
 
   const iconRoot = new THREE.Group();
   iconRoot.rotation.set(TILT[0], TILT[1], TILT[2]);
-  scene.add(iconRoot);
+  wheelRoot.add(iconRoot);
+  const innerRoot = new THREE.Group();
+  const outerRoot = new THREE.Group();
+  iconRoot.add(innerRoot, outerRoot);
   const iconGeometry = track(new THREE.PlaneGeometry(0.2, 0.2));
   const iconNodes: IconNode[] = [];
   const pickables: THREE.Mesh[] = [];
   const nodeById = new Map<Lobby3DEntryId, IconNode>();
 
-  function addIconRing(ids: readonly (Lobby3DEntryId | null)[], radius: number) {
+  function addIconRing(ids: readonly (Lobby3DEntryId | null)[], radius: number, parent: THREE.Group) {
     ids.forEach((id, index) => {
       const canvas = id ? options.icons.get(id) : undefined;
       const texture = canvas ? track(new THREE.CanvasTexture(canvas)) : emptyTexture;
@@ -275,7 +334,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       mesh.rotation.x = Math.PI * 0.5;
       mesh.position.z = 0.15;
       mesh.renderOrder = 20;
-      iconRoot.add(mesh);
+      parent.add(mesh);
       const node: IconNode = {
         id,
         key: `icon.${iconNodes.length}`,
@@ -295,8 +354,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   }
 
   if (!compact) {
-    addIconRing(options.entries.inner, 0.6);
-    addIconRing(options.entries.outer, 1.5);
+    addIconRing(options.entries.inner, 0.6, innerRoot);
+    addIconRing(options.entries.outer, 1.5, outerRoot);
   }
 
   const normalBorder = new THREE.Color('#c9c5c5');
@@ -440,8 +499,11 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     starMaterials.forEach((material, index) => {
       setTween(`star.${index}`, material.uniforms.opacity.value, target === 'rest' ? starBase[index]! : 0.05, duration, sineInOut, now);
     });
-    fadingMeshes.forEach((entry, index) => {
-      setTween(`mesh.${index}`, entry.material.opacity, target === 'rest' ? entry.baseOpacity : 0.2, duration, sineInOut, now);
+    decoFades.forEach((entry, index) => {
+      setTween(`deco.${index}`, entry.material.opacity, target === 'rest' ? entry.baseOpacity : 0.2, duration, sineInOut, now);
+    });
+    nebulaFades.forEach((entry, index) => {
+      setTween(`nebula.${index}`, entry.material.opacity, target === 'rest' ? entry.baseOpacity : 0.2, duration, sineInOut, now);
     });
     setTween('axis', axisMaterial.uniforms.opacity.value, target === 'rest' ? 1 : 0, 1, sineInOut, now);
   }
@@ -459,6 +521,10 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     if (seconds <= 0 || seconds >= 2) return 0;
     if (seconds < 1) return -2 * sineInOut(seconds);
     return -2 * (1 - sineInOut(seconds - 1));
+  }
+
+  function introEase(elapsed: number, delay: number, duration: number, ease: Ease = cubicOut) {
+    return reducedMotion ? 1 : ease(clamp01((elapsed - delay) / duration));
   }
 
   function resize() {
@@ -485,14 +551,15 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       iconRoot.visible = true;
     }
 
-    const backgroundProgress = reducedMotion ? 1 : power1Out(clamp01(elapsed / 3));
+    const backgroundProgress = reducedMotion ? 1 : power1Out(clamp01(elapsed / 1.8));
     background.position.y = 10 * (1 - backgroundProgress);
     backgroundMaterial.opacity = 0.3 * backgroundProgress;
     moonMaterial.opacity = 0.3 * backgroundProgress;
 
-    const introScale = reducedMotion ? 1 : elasticOut(clamp01((elapsed - INTRO_DELAY) / INTRO_DURATION));
-    galaxy.scale.setScalar(introScale);
-    iconRoot.scale.setScalar(introScale);
+    // The wheel itself does not zoom in one piece: its center rises out of the low
+    // anchor while every ring grows on its own staggered start (outermost first).
+    const riseProgress = introEase(elapsed, INTRO.wheelAt, INTRO.wheelDur, sineInOut);
+    wheelRoot.position.y = -INTRO.rise * (1 - riseProgress);
 
     if (!reducedMotion) {
       orbitAngle += ICON_ORBIT_SPEED * delta;
@@ -503,39 +570,70 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       meteor.rotation.z += 0.018 * delta;
     }
 
-    for (const node of iconNodes) {
+    iconNodes.forEach((node, index) => {
       const angle = node.angle + orbitAngle;
       node.mesh.position.x = Math.cos(angle) * node.radius;
       node.mesh.position.y = Math.sin(angle) * node.radius;
       node.scale = readTween(node.key, now, node.scale);
       node.mesh.scale.setScalar(node.scale);
-    }
+      node.material.uniforms.u_opacity.value = introEase(elapsed, INTRO.iconAt + index * INTRO.iconStep, INTRO.iconDur);
+    });
+
+    // A brief extra sparkle while the light sweep passes: the reference brightens
+    // its particle rings around the same moment.
+    const flourish = reducedMotion ? 0 : Math.sin(Math.PI * clamp01((elapsed - INTRO.flourishAt) / INTRO.flourishDur));
+    const starGain = 1 + 0.5 * flourish * flourish;
 
     galaxy.rotation.set(readTween('galaxy.x', now, galaxy.rotation.x), readTween('galaxy.y', now, galaxy.rotation.y), readTween('galaxy.z', now, galaxy.rotation.z));
     galaxy.position.z = readTween('galaxy.depth', now, galaxy.position.z);
-    starMaterials.forEach((material, index) => {
+    starRings.forEach((ring, index) => {
+      const rank = starRings.length - 1 - index; // outermost ring appears first
+      const start = INTRO.starAt + rank * INTRO.starStep;
+      ring.points.scale.setScalar(INTRO.starFrom + (1 - INTRO.starFrom) * introEase(elapsed, start, INTRO.starDur, sineInOut));
+      const material = ring.material;
+      material.uniforms.opacity.value = starBase[index]! * starGain * introEase(elapsed, start, INTRO.starDur);
       material.uniforms.opacity.value = readTween(`star.${index}`, now, material.uniforms.opacity.value);
     });
-    fadingMeshes.forEach((entry, index) => {
-      entry.material.opacity = readTween(`mesh.${index}`, now, entry.material.opacity);
+    decoFades.forEach((entry, index) => {
+      const rank = decoRank.get(index) ?? index;
+      const start = INTRO.decoAt + rank * INTRO.decoStep;
+      entry.mesh.scale.setScalar(entry.baseScale * (INTRO.decoFrom + (1 - INTRO.decoFrom) * introEase(elapsed, start, INTRO.decoDur, sineInOut)));
+      entry.material.opacity = entry.baseOpacity * introEase(elapsed, start, 0.18);
+      entry.material.opacity = readTween(`deco.${index}`, now, entry.material.opacity);
     });
+    nebulaFades.forEach((entry, index) => {
+      entry.material.opacity = entry.baseOpacity * introEase(elapsed, INTRO.nebulaAt, INTRO.nebulaDur);
+      entry.material.opacity = readTween(`nebula.${index}`, now, entry.material.opacity);
+    });
+    axisMaterial.uniforms.opacity.value = introEase(elapsed, INTRO.axisAt, INTRO.axisDur);
     axisMaterial.uniforms.opacity.value = readTween('axis', now, axisMaterial.uniforms.opacity.value);
+
+    updateSweep(elapsed);
 
     const shaderTime = reducedMotion ? 0 : elapsed;
     for (const material of twinkleMaterials) material.uniforms.time.value = shaderTime;
 
     let cameraZ = baseCameraZ;
-    if (!reducedMotion && elapsed < 13) {
-      cameraZ = elapsed < 3 ? baseCameraZ - linear(elapsed / 3) : baseCameraZ - 1 + linear((elapsed - 3) / 10);
-    }
+    if (!reducedMotion) cameraZ += 0.5 * (1 - introEase(elapsed, 0, 2, cubicOut));
     if (pulseStart !== null) {
       cameraZ += pulseOffset(now - pulseStart);
       if (now - pulseStart >= 2) pulseStart = null;
     }
-    const sway = reducedMotion ? 0 : clamp01((elapsed - 12) / 3);
+    const sway = reducedMotion ? 0 : clamp01((elapsed - 3) / 2);
     camera.position.set(Math.sin(elapsed * 0.2) * 0.1 * sway, Math.cos(elapsed * 0.17) * 0.06 * sway, cameraZ);
 
     renderer.render(scene, camera);
+  }
+
+  function updateSweep(elapsed: number) {
+    const progress = clamp01((elapsed - INTRO.sweepAt) / INTRO.sweepDur);
+    if (reducedMotion || elapsed < INTRO.sweepAt || progress >= 1 || mode === 'collapsing' || mode === 'detail' || mode === 'resetting') {
+      sweep.visible = false;
+      return;
+    }
+    sweep.visible = true;
+    sweepMaterial.uniforms.u_theta.value = -0.6 + progress * INTRO.sweepTurns * Math.PI * 2;
+    sweepMaterial.uniforms.u_intensity.value = Math.sin(Math.PI * progress);
   }
 
   renderer.setAnimationLoop(tick);
