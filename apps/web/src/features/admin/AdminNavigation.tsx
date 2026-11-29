@@ -1,10 +1,10 @@
 import { SelectionRail } from '../../shared/ui/SelectionRail';
-import { Cpu, DoorOpen, FileClock, Frame, KeyRound, MessageSquare, Server, SlidersHorizontal, Users } from 'lucide-react';
+import { Cpu, DoorOpen, FileClock, Frame, KeyRound, Layers, MessageSquare, Server, SlidersHorizontal, Users } from 'lucide-react';
 
 const groups = [
   { label: '用户与权限', items: [{ id: 'accounts', label: '账号管理', Icon: Users }, { id: 'invitations', label: '邀请注册', Icon: KeyRound }] },
   { label: '房间与对局', items: [{ id: 'rooms', label: '房间管理', Icon: DoorOpen }, { id: 'games', label: '对局记录', Icon: FileClock }] },
-  { label: '外观资源', items: [{ id: 'avatarFrames', label: '头像框', Icon: Frame }, { id: 'bubbleThemes', label: '气泡主题', Icon: MessageSquare }] },
+  { label: '外观资源', items: [{ id: 'avatarFrames', label: '头像框', Icon: Frame }, { id: 'bubbleThemes', label: '气泡主题', Icon: MessageSquare }, { id: 'cardBacks', label: '卡背', Icon: Layers }] },
   { label: 'AI 与系统', items: [{ id: 'traces', label: 'AI 调试', Icon: Cpu }, { id: 'aiPresets', label: 'AI 预设', Icon: SlidersHorizontal }, { id: 'status', label: '服务器状态', Icon: Server }] },
 ] as const;
 export type AdminTab = typeof groups[number]['items'][number]['id'];

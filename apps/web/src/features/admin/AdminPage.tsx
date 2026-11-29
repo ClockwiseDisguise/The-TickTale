@@ -16,6 +16,7 @@ import { InvitationCodes } from './InvitationCodes';
 import { AiPresets } from './AiPresets';
 import { AvatarFrames } from './AvatarFrames';
 import { BubbleThemes } from './BubbleThemes';
+import { CardBacks } from './CardBacks';
 import { ServerStatus } from './ServerStatus';
 import { GameArchive } from '../records/GameArchive';
 import { LlmRequests } from './LlmRequests';
@@ -161,7 +162,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
         : tab === 'games' ? <GameArchive initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
-        : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
+        : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '查找账号，管理资料与登录权限。' : '查看房间状态、成员与剧本，管理进行中的房间。'}</p></div>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();

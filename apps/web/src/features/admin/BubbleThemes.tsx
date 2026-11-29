@@ -252,9 +252,10 @@ export function BubbleThemes() {
 
   async function chooseImage(file: File | undefined) {
     if (!file) return;
-    const invalid = validateBubbleThemeFile(file);
-    if (invalid) { setImageError(invalid); return; }
     const sequence = ++imageSequence.current;
+    readingImage.current = false;
+    const invalid = validateBubbleThemeFile(file);
+    if (invalid) { patchForm({ image: '', imageDims: null }); setImageError(invalid); return; }
     readingImage.current = true;
     setImageError('');
     try {
@@ -262,6 +263,7 @@ export function BubbleThemes() {
       if (sequence !== imageSequence.current) return;
       const dims = measureBubbleThemeImage(dataUrl);
       if (!dims) {
+        patchForm({ image: '', imageDims: null });
         setImageError('无法读取素材尺寸，请确认是静态 PNG 或 WebP');
         return;
       }
@@ -269,6 +271,7 @@ export function BubbleThemes() {
       setSliceError('');
     } catch (error) {
       if (sequence === imageSequence.current) {
+        patchForm({ image: '', imageDims: null });
         setImageError(error instanceof Error ? error.message : '无法读取这张图片，请重新选择');
       }
     } finally {
