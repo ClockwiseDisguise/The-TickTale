@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { Award, KeyRound } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Award } from 'lucide-react';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
+import { preservePanelViewport, usePanelMotion } from '../../shared/motion';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
+import { AccountSettings } from './AccountSettings';
 import { AiSettings } from './AiSettings';
-import { MascotSettings } from './MascotSettings';
+import { AppearanceSettings } from './AppearanceSettings';
 import type { ProfileTransport } from './profileTransport';
+import { SettingsNavigation, type SettingsTab } from './SettingsNavigation';
 
 const VISIBILITY_OPTIONS = [
   { value: 'public', label: '所有人' },
@@ -18,17 +21,29 @@ const VISIBILITY_DESCRIPTION: Record<RecordsVisibility, string> = {
   private: '胜率统计只有你自己能看到。',
 };
 
-export function SettingsPage({ profile, transport, onUpdate, onHome, notify }: {
-  profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void; onHome: () => void; notify: Notify;
+export function SettingsPage({ profile, transport, onUpdate, onHome, notify, initialTab }: {
+  profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void;
+  onHome: () => void; notify: Notify; initialTab?: SettingsTab;
 }) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'appearance');
+  const panel = useRef<HTMLElement>(null);
+  usePanelMotion(panel, tab);
+  function changeTab(next: SettingsTab) {
+    if (next === tab) return;
+    preservePanelViewport(panel.current);
+    setTab(next);
+  }
   return <main className="account-main profile-page settings-page account-section-page">
-    <AccountPageHeader title="设置" description={<>管理统计隐私、看板娘、<em>AI 说书人</em>与账号安全。</>} onHome={onHome} />
-    <section className="panel settings-panel">
-      <ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
-      <MascotSettings />
-      <AiSettings />
-      <div className="profile-security"><span><KeyRound size={16} />账号安全</span><button className="text-button" type="button" disabled>修改密码（暂未开放）</button></div>
-    </section>
+    <AccountPageHeader title="设置" description={<>调整你的外观、统计隐私、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
+    <div className="settings-layout">
+      <SettingsNavigation tab={tab} onChange={changeTab} />
+      <section ref={panel} className="settings-body panel" role="tabpanel" tabIndex={0} id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>
+        {tab === 'appearance' ? <AppearanceSettings profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
+          : tab === 'privacy' ? <ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
+          : tab === 'ai' ? <AiSettings />
+          : <AccountSettings profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />}
+      </section>
+    </div>
   </main>;
 }
 

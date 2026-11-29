@@ -130,7 +130,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStart, onS
           <article className="welcome-mode">
             <span className="welcome-rule__icon"><Bot size={22} strokeWidth={1.6} aria-hidden="true" /></span>
             <div><h2>AI 玩家与 AI 说书</h2><p>让 AI 扮演玩家或说书人，一个人也能完整走完一场故事，适合先熟悉规则。</p>
-              {!locked && <button type="button" className="text-button" onClick={onSettings}>查看 AI 设置<ArrowRight size={15} /></button>}
+              {!locked && <button type="button" className="text-button" onClick={onSettings}>前往设置<ArrowRight size={15} /></button>}
             </div>
           </article>
           <article className="welcome-mode">

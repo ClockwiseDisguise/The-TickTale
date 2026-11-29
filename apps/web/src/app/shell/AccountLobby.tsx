@@ -13,6 +13,7 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
 import { ProfilePage } from '../../features/account/ProfilePage';
 import { SettingsPage } from '../../features/account/SettingsPage';
+import { settingsTabFromHash } from '../../features/account/SettingsNavigation';
 import { FriendsPage } from '../../features/friends/FriendsPage';
 import { AboutPage } from '../../features/about/AboutPage';
 import { WelcomePage } from '../../features/welcome/WelcomePage';
@@ -61,6 +62,8 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const [logoutStep, setLogoutStep] = useState(0);
   const intendedPage = useRef<AccountPage>(protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby');
   const requestedWikiHash = useRef<string | null>(location.hash.startsWith('#wiki/') ? location.hash : null);
+  // 与 requestedWikiHash 同理：首帧 effect 会把 hash 改写成 `#settings`，需在任何 effect 之前记下深链分栏。
+  const [requestedSettingsTab, setRequestedSettingsTab] = useState(() => settingsTabFromHash(location.hash));
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify, toast } = useToast();
   const firstRender = useRef(true);
@@ -70,6 +73,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     const target = protectedPages.includes(next) && !profile ? 'login' : next;
     if (target === 'login' && next !== 'login') intendedPage.current = next;
     if (target === 'identity' && activeRoom) { setResumePrompt(true); return; }
+    if (target !== 'settings') setRequestedSettingsTab(undefined);
     setInvitationCode(null);
     setPage(target);
     history[replace ? 'replaceState' : 'pushState']({ accountPage: target }, '', `#${target}`);
@@ -172,8 +176,8 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}
       {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
-      {page === 'profile' && <ProfilePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} activeRoom={activeRoom} onResume={resume} notify={notify} />}
-      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} notify={notify} />}
+      {page === 'profile' && <ProfilePage profile={profile} onHome={() => navigate('lobby')} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
+      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} notify={notify} initialTab={requestedSettingsTab} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="你的故事还未结束" onClose={stayInLobby} footer={<><button type="button" className="button button--ghost" onClick={stayInLobby}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>您有一个未结束的对局，是否返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">返回大厅会保留成员身份，重新进入时恢复服务器中的对局。</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '您正在游戏中，离开将视为断线。确认离开？' : '退出后，你可以随时重新登录钟楼。'}</p></Modal>}

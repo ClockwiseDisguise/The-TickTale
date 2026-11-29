@@ -24,8 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function own() {
-  render(<ProfilePage profile={profile} transport={{ updateProfile: vi.fn() }} activeRoom={null} onResume={vi.fn()}
-    onUpdate={vi.fn()} onHome={vi.fn()} notify={vi.fn()} />);
+  render(<ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
 }
 it('pages and filters own independent archives and renders the permitted event stream', async () => {

@@ -2,22 +2,40 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsPage } from '../../src/features/account/SettingsPage';
+import { settingsTabFromHash } from '../../src/features/account/SettingsNavigation';
 import type { UserProfile } from '../../src/shared/types';
 import { profile } from '../fixtures/snapshots';
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
-it('scopes the own records to everyone, friends or self', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+it('parses the settings tab from a deep link and ignores everything else', () => {
+  expect(settingsTabFromHash('#settings/ai')).toBe('ai');
+  expect(settingsTabFromHash('#settings/account')).toBe('account');
+  expect(settingsTabFromHash('#settings')).toBeUndefined();
+  expect(settingsTabFromHash('#settings/unknown')).toBeUndefined();
+  expect(settingsTabFromHash('#profile')).toBeUndefined();
+});
+
+function stubSettingsFetch() {
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === '/api/avatar-frames') return Response.json({ frames: [] });
+    if (path === '/api/bubble-themes') return Response.json({ themes: [] });
     if (path === '/api/ai-presets') return Response.json({ presets: [] });
     if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
     throw new Error(path);
-  }));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+
+it('scopes the own records to everyone, friends or self from the privacy tab', async () => {
+  stubSettingsFetch();
   const onUpdate = vi.fn();
   const transport = {
     updateProfile: vi.fn(async (_current: UserProfile, patch: { displayName?: string; avatar?: string; recordsVisibility?: 'public' | 'friends' | 'private' }): Promise<UserProfile> => ({ ...profile, ...patch })),
   };
   render(<SettingsPage profile={profile} transport={transport} onUpdate={onUpdate} onHome={() => {}} notify={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '隐私' }));
   fireEvent.click(screen.getByRole('radio', { name: '仅好友' }));
   await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'friends' }));
   expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ recordsVisibility: 'friends' }));
@@ -25,14 +43,11 @@ it('scopes the own records to everyone, friends or self', async () => {
   await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'private' }));
 });
 
-it('keeps the Live2D mascot preference in this browser', () => {
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
-    if (path === '/api/ai-presets') return Response.json({ presets: [] });
-    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
-    throw new Error(path);
-  }));
+it('keeps the Live2D mascot preference in this browser from the appearance tab', () => {
+  stubSettingsFetch();
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
 
+  expect(screen.getByRole('tab', { name: '外观' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('radio', { name: '关闭' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: '全局' }));
 
@@ -44,4 +59,16 @@ it('keeps the Live2D mascot preference in this browser', () => {
 
   expect(localStorage.getItem('ticktale.live2d.model')).toBe('3');
   expect(screen.getByRole('radio', { name: '模型 3' }).getAttribute('aria-checked')).toBe('true');
+});
+
+it('loads AI settings only after the AI tab is opened and keeps the password action disabled', async () => {
+  const fetcher = stubSettingsFetch();
+  render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/ai-presets')).toBe(false);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 说书人' }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([path]) => path === '/api/ai-presets')).toBe(true));
+
+  fireEvent.click(screen.getByRole('tab', { name: '账号' }));
+  expect((screen.getByRole('button', { name: /修改密码/ }) as HTMLButtonElement).disabled).toBe(true);
 });

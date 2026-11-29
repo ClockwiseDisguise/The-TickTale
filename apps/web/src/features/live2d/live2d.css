@@ -49,11 +49,6 @@
 
 body:has(.auth-scene) .live2d-dock { bottom: 64px; }
 
-.settings-panel .mascot-settings {
-  margin-top: 18px;
-  padding: 18px 0 0;
-  border-top: 1px solid var(--line);
-}
 .profile-privacy .mascot-settings__note { margin-top: 3px; color: var(--subtle); font-size: 0.75rem; }
 .mascot-settings__controls { display: grid; gap: 10px; }
 .mascot-settings__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 10px; }

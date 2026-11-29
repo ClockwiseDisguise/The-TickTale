@@ -52,9 +52,18 @@ function PrivacySettings() {
   return <WithToast>{notify => <SettingsPage profile={current} transport={{ updateProfile: async (_profile, patch) => ({ ...current, recordsVisibility: patch.recordsVisibility ?? current.recordsVisibility }) }} onUpdate={setCurrent} onHome={() => {}} notify={notify} />}</WithToast>;
 }
 
+function stubSettings() {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/avatar-frames') return Response.json({ frames: [] });
+    if (path === '/api/bubble-themes') return Response.json({ themes: [] });
+    return Response.json({ entries: [], presets: [], updatedAt: null });
+  }));
+}
+
 it('confirms privacy changes through the selected option without an extra success toast', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ entries: [], presets: [], updatedAt: null })));
+  stubSettings();
   render(<PrivacySettings />);
+  fireEvent.click(screen.getByRole('tab', { name: '隐私' }));
   fireEvent.click(screen.getByRole('radio', { name: '仅好友' }));
   await waitFor(() => expect(screen.getByRole('radio', { name: '仅好友' }).getAttribute('aria-checked')).toBe('true'));
   expect(screen.getByText('只有你的好友能查看你的胜率统计。')).toBeTruthy();
@@ -62,8 +71,9 @@ it('confirms privacy changes through the selected option without an extra succes
 });
 
 it('marks the unavailable password action in place instead of triggering a development notice', () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ entries: [], presets: [], updatedAt: null })));
+  stubSettings();
   render(<PrivacySettings />);
+  fireEvent.click(screen.getByRole('tab', { name: '账号' }));
   expect((screen.getByRole('button', { name: /修改密码/ }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('修改密码（暂未开放）')).toBeTruthy();
 });

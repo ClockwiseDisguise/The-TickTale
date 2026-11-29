@@ -56,7 +56,7 @@ export function SinglePlayerPage({ onLeave, mode = 'manual' }: { onLeave(): void
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1>
     <p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
-      {needsModel ? <button className="button button--primary" onClick={() => { location.hash = 'settings'; }}>配置 AI 模型</button>
+      {needsModel ? <button className="button button--primary" onClick={() => { location.hash = 'settings/ai'; }}>配置 AI 模型</button>
         : <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>}
     </div>
   </main>;

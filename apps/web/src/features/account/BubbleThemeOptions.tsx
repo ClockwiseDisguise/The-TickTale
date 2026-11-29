@@ -13,7 +13,7 @@ export function bubbleThemeSaveError(error: unknown): string {
 }
 
 export function BubbleThemeOptions({ themes, selected, busy, onChoose }: {
-  themes: BubbleThemeDto[]; selected: string | null; busy: boolean; onChoose(next: string | null): void;
+  themes: readonly BubbleThemeDto[]; selected: string | null; busy: boolean; onChoose(next: string | null): void;
 }) {
   return <>
     <div className="bubble-theme-options" role="radiogroup" aria-label="气泡主题">

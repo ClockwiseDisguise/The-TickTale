@@ -112,8 +112,6 @@
 .profile-avatar-card > .muted { font-size: 0.875rem; }
 .profile-avatar-card .button { margin-top: 18px; font-size: 0.875rem; }
 .profile-avatar-card > p { text-align: center; font-size: 0.8125rem; line-height: 1.9; color: var(--subtle); margin-top: 3px; }
-.profile-avatar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
-.profile-avatar-card .profile-avatar-actions .button { margin-top: 0; }
 .profile-avatar-card > p.profile-avatar-frame { color: var(--gold); margin-top: 10px; }
 .framed-avatar { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
 .framed-avatar__frame { position: absolute; inset: -9%; width: 118%; height: 118%; max-width: none; max-height: none; object-fit: contain; pointer-events: none; }
@@ -191,12 +189,47 @@
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }
 .settings-panel { padding: 28px 32px; }
-.settings-panel .profile-privacy { margin-top: 0; padding: 0; border-top: 0; }
-.settings-panel .ai-settings { margin-top: 24px; padding-top: 20px; }
-.settings-panel .ai-settings .section-heading { align-items: center; margin-bottom: 16px; }
-.settings-panel .ai-settings .section-heading h2 { gap: .5rem; color: var(--muted); font-family: inherit; font-size: 0.875rem; font-weight: 400; }
-.settings-panel .ai-settings .section-heading h2 svg { width: 16px; height: 16px; color: var(--muted); }
-.settings-panel .ai-settings .section-heading p { font-size: 0.8125rem; }
+.settings-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 24px; }
+.settings-navigation { position: sticky; top: 80px; }
+.settings-navigation__mobile { display: none; }
+.settings-navigation__list { position: relative; display: grid; gap: 4px; }
+.settings-navigation__list > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; transition: background-color var(--duration-fast), color var(--duration-fast); }
+.settings-navigation__list > button:hover,
+.settings-navigation__list > button[aria-selected='true'] { background: var(--surface); color: var(--gold-bright); }
+.settings-body { min-width: 0; padding: 24px; }
+.settings-body .profile-privacy { margin-top: 0; padding: 0; border-top: 0; }
+.settings-body .ai-settings { margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-body .ai-settings .section-heading { align-items: center; margin-bottom: 16px; }
+.settings-body .ai-settings .section-heading h2 { gap: .5rem; color: var(--gold-bright); font-family: var(--font-display); font-size: 1rem; font-weight: 500; }
+.settings-body .ai-settings .section-heading h2 svg { width: 18px; height: 18px; color: var(--gold); }
+.settings-body .ai-settings .section-heading p { font-size: 0.8125rem; }
+.settings-body .mascot-settings { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.settings-body .nickname-view { margin-top: 0; }
+.settings-appearance, .settings-account { display: grid; gap: 22px; }
+.settings-account > .profile-security { margin-top: 0; }
+.settings-section { display: grid; gap: 12px; padding-top: 22px; border-top: 1px solid var(--line); }
+.settings-appearance > .settings-section:first-child,
+.settings-account > .settings-section:first-child { padding-top: 0; border-top: 0; }
+.settings-section__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.settings-section__heading > h2 { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--gold-bright); font-family: var(--font-display); font-size: 1rem; font-weight: 500; }
+.settings-section__heading > h2 svg { color: var(--gold); }
+.settings-section__status { margin-left: auto; color: var(--subtle); font-size: .75rem; }
+.settings-section__status--error { color: var(--danger); }
+.settings-section__note { margin: 0; color: var(--subtle); font-size: .8125rem; line-height: 1.7; }
+.settings-avatar-row { display: flex; align-items: center; gap: 16px; }
+@media (max-width: 900px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settings-navigation { position: static; }
+  .settings-navigation__list { display: none; }
+  .settings-navigation__mobile { display: flex; flex-direction: row; align-items: center; gap: 12px; margin: 0; }
+  .settings-navigation__mobile > select { flex: 1; min-width: 0; }
+}
+@media (max-width: 600px) {
+  .settings-body { padding: 12px; }
+  .settings-appearance, .settings-account { gap: 16px; }
+  .settings-section { padding-top: 16px; }
+  .settings-avatar-row { flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+}
 .profile-data-source { display: flex; justify-content: space-between; align-items: center; gap: 15px; color: var(--subtle); font-size: 0.875rem; margin-bottom: 18px; }
 .profile-data-source > button { font-size: 0.875rem; flex-shrink: 0; }
 .match-table-wrap { overflow-x: auto; }
@@ -276,7 +309,6 @@
   .account-main .section-heading { margin-bottom: 12px; gap: 12px; }
   .profile-body { margin-top: 16px; }
   .profile-avatar-card h2 { margin-top: 4px; font-size: 1.125rem; overflow-wrap: anywhere; }
-  .profile-avatar-actions { margin-top: 12px; }
   .profile-avatar-card > p.profile-avatar-frame { margin-top: 4px; }
   .profile-details .section-heading p { font-size: .8125rem; }
   .profile-data > div { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
@@ -287,8 +319,7 @@
   .profile-privacy { gap: 12px; }
   .profile-visibility-options { display: flex; width: 100%; }
   .profile-visibility-options button { flex: 1; min-height: 36px; padding: 6px 8px; font-size: .75rem; line-height: 1.4; }
-  .settings-panel .ai-settings { margin-top: 16px; padding-top: 16px; }
-  .settings-panel .ai-settings .section-heading { margin-bottom: 12px; gap: 8px 12px; }
+  .settings-body .ai-settings .section-heading { margin-bottom: 12px; gap: 8px 12px; }
   .ai-settings__privacy { margin-block: 12px; padding: 10px 12px; }
   .ai-settings__form, .ai-model-list { gap: 12px; }
   .ai-model-entry { padding: 12px; }

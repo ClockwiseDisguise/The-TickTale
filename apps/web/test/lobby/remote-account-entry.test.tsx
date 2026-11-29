@@ -135,7 +135,7 @@ it('returns to login when restoring a room finds the session no longer valid', a
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
 
-it('shows the remote account profile, edits the nickname, and loads history/statistics', async () => {
+it('shows a read-only profile, edits the nickname from settings, and loads history/statistics', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/config') return new Response(JSON.stringify({registrationMode:'disabled'}));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({id:'captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000}));
@@ -143,6 +143,8 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
     if (path.split('?')[0] === '/api/games') return Response.json({ items: [], nextCursor: null });
     if (path === `/api/accounts/${profile.id}/stats`) return Response.json({ total: { games: 0, wins: 0 }, byAlignment: { good: { games: 0, wins: 0 }, evil: { games: 0, wins: 0 } }, byRole: [] });
+    if (path === '/api/avatar-frames') return Response.json({ frames: [] });
+    if (path === '/api/bubble-themes') return Response.json({ themes: [] });
     if (path === '/api/ai-presets') return Response.json({ presets: [] });
     if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
     if (path === '/api/accounts/me') {
@@ -162,12 +164,18 @@ it('shows the remote account profile, edits the nickname, and loads history/stat
   expect(await screen.findByText('p***@demo.invalid')).toBeTruthy();
   expect((await screen.findAllByText('player2')).length).toBeGreaterThan(0);
   expect((await screen.findAllByText('玩家2')).length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: '编辑昵称' })).toBeNull();
 
+  fireEvent.click(screen.getByRole('button', { name: /前往设置/ }));
+  await screen.findByRole('heading', { name: '设置' });
+  fireEvent.click(screen.getByRole('tab', { name: '账号' }));
   fireEvent.click(screen.getByRole('button', { name: '编辑昵称' }));
   fireEvent.change(screen.getByLabelText('新昵称'), { target: { value: '新玩家2' } });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(screen.getAllByText('新玩家2').length).toBeGreaterThan(0));
 
+  fireEvent.click(screen.getByRole('button', { name: '新玩家2，个人菜单' }));
+  fireEvent.click(screen.getByRole('button', { name: '个人主页' }));
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
   expect(await screen.findByText('还没有对局记录')).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '胜率统计' }));

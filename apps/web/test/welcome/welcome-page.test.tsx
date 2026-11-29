@@ -175,7 +175,7 @@ it('edits the avatar, avatar frame, bubble theme and mascot inside the guide', a
   expect(notify).toHaveBeenCalledWith('仅支持 JPG/PNG/GIF/WebP 格式', 'error');
 });
 
-it('links to friends, AI settings and the wiki, then closes the guide', () => {
+it('links to friends, settings and the wiki, then closes the guide', () => {
   const handlers = renderWelcome();
   openTable();
   spotlightNext(6);
@@ -185,7 +185,7 @@ it('links to friends, AI settings and the wiki, then closes the guide', () => {
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   }
   fireEvent.click(screen.getByRole('button', { name: /去好友页/ }));
-  fireEvent.click(screen.getByRole('button', { name: /查看 AI 设置/ }));
+  fireEvent.click(screen.getByRole('button', { name: /前往设置/ }));
   fireEvent.click(screen.getByRole('button', { name: /进入百科/ }));
   expect(handlers.onFriends).toHaveBeenCalledOnce();
   expect(handlers.onSettings).toHaveBeenCalledOnce();
@@ -223,7 +223,7 @@ it('locks every exit until the first-visit guide reaches the last step', () => {
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '一起入座' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /去好友页/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: /查看 AI 设置/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /前往设置/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /进入百科/ })).toBeNull();
 
   fireEvent.click(next());

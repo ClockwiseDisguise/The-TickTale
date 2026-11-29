@@ -12,7 +12,7 @@ export function avatarFrameSaveError(error: unknown) {
 }
 
 export function AvatarFrameOptions({ profile, frames, selected, busy, onChoose }: {
-  profile: UserProfile; frames: AvatarFrameDto[]; selected: string | null; busy: boolean; onChoose(next: string | null): void;
+  profile: UserProfile; frames: readonly AvatarFrameDto[]; selected: string | null; busy: boolean; onChoose(next: string | null): void;
 }) {
   return <>
     <div className="avatar-frame-options" role="radiogroup" aria-label="头像框">
