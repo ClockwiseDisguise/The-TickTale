@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, Feather, KeyRound, LoaderCircle, Moon, Search, ShieldCheck, Sparkles, Users, VenetianMask } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, KeyRound, LoaderCircle, ShieldCheck, Users, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
@@ -12,17 +12,8 @@ import { useCountdown } from './useCountdown';
 import { joinFailureState, validateRoomCode, validateRoomKey, validateRoomTitle } from './validation';
 import { createRemoteRoom, joinRemoteRoom } from './roomsApi';
 
-export function LobbyHome({ profile, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: { profile: UserProfile; onNavigate: (page: 'identity' | 'wiki' | 'about') => void; activeRoom: RoomEntry | null; onResume: () => void; onEnterSinglePlayer?(): void }) {
-  return <main className="account-main lobby-page"><div className="lobby-hero"><div className="lobby-hero__copy"><p className="lobby-welcome">欢迎回来，{profile.displayName}</p><h1>每一次钟响，<br />都是新故事的开端。</h1><p className="muted">找到你的座位。让谎言与真相，在今夜相遇。</p></div><div className="lobby-hero__art" aria-hidden="true"><img src="/art/clocktower-poster.webp" alt="" /></div></div>
-    {activeRoom && <div className="resume-banner"><ClockIcon /><div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div><button type="button" className="button button--secondary" onClick={onResume}>返回房间<ArrowRight size={16} /></button></div>}
-    <div className="lobby-card-heading"><span>选择你的下一步</span></div>
-    <div className="lobby-cards"><button type="button" className="entry-card entry-card--start" aria-label="开始游戏，创建或加入房间" onClick={() => onNavigate('identity')}><div className="entry-card__icon"><VenetianMask size={50} strokeWidth={1.15} /></div><h2>开始游戏</h2><p>创建或加入房间，与真人或 AI 同桌</p><span className="entry-card__footer">故事即将开场<ArrowRight size={20} /></span></button>
-      {onEnterSinglePlayer && <button type="button" className="entry-card" aria-label="单人模拟，选择自由模拟或AI说书" onClick={onEnterSinglePlayer}><div className="entry-card__icon"><BookOpen size={47} strokeWidth={1.15} /><Feather className="entry-card__accent" size={25} /></div><h2>拟想对决</h2><p>自由模拟或 AI 说书，一人演绎完整对局</p><span className="entry-card__footer">选择模拟方式<ArrowRight size={20} /></span></button>}
-      <button type="button" className="entry-card" aria-label="打开钟楼百科，查询 72 个角色的能力" onClick={() => onNavigate('wiki')}><div className="entry-card__icon"><Search size={47} strokeWidth={1.15} /><Sparkles className="entry-card__accent" size={23} /></div><h2>钟楼 Wiki</h2><p>查询角色技能与游戏规则百科</p><span className="entry-card__footer">进入百科<ArrowRight size={20} /></span></button></div>
-    <footer className="lobby-footer"><span>The TickTale</span><p>一切故事，始于信任。</p><span>v0.1 · <button type="button" className="lobby-footer__about" onClick={() => onNavigate('about')}>关于本站</button></span></footer>
-  </main>;
-}
-function ClockIcon() { return <Moon size={23} className="gold" />; }
+export { ClockLobby as LobbyHome } from './ClockLobby';
+
 export function IdentityPage({ onNavigate }: { onNavigate: (page: 'lobby' | 'create' | 'join') => void }) {
   return <main className="account-main identity-page"><button type="button" className="back-link" onClick={() => onNavigate('lobby')}><ArrowLeft size={16} />返回大厅</button><div className="center-heading"><h1>选择入座方式</h1><p>开设一间新房主持对局，或凭房号加入同伴的圆桌。</p></div><div className="identity-cards"><button type="button" aria-label="创建房间" className="identity-card identity-card--storyteller" onClick={() => onNavigate('create')}><div className="identity-card__art"><BookOpenText size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>创建房间</h2><p>亲自担任说书人，或交由 AI 主持</p><ul><li>执掌魔典，主导昼夜流转</li><li>交由 AI 主持，亲自入座推理</li><li>分享房号与密钥，邀请同伴加入</li></ul><span className="identity-card__action">创建新房间<ArrowRight size={20} /></span></button><button type="button" aria-label="加入房间" className="identity-card identity-card--player" onClick={() => onNavigate('join')}><div className="identity-card__art"><VenetianMask size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>加入房间</h2><p>凭房号与密钥，加入同伴的房间</p><ul><li>输入六位房间 ID 定位对局</li><li>验证房间密钥即可入座</li><li>在对话与投票中分辨真伪</li></ul><span className="identity-card__action">加入已有房间<ArrowRight size={20} /></span></button></div><p className="identity-note"><ShieldCheck size={15} />请妥善保管房间 ID 与密钥，仅分享给本局同伴。</p></main>;
 }

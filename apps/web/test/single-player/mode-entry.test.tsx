@@ -16,6 +16,7 @@ it('branches from the lobby into two simulation modes before creating a simulati
   });
   const modes: string[] = [];
   render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={mode => modes.push(mode)} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '拟想对决' }));
   fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
   expect(modes).toEqual([]);
   expect(location.hash).toBe('#simulation-modes');

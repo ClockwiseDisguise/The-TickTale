@@ -38,6 +38,8 @@ it('uses captcha login, closed registration and room keys in the original accoun
   if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);
  });vi.stubGlobal('fetch',fetcher);render(<App/>);
  await screen.findByRole('heading',{name:'欢迎回到钟楼'}, { timeout: 5000 });expect(document.querySelector('.auth-illustration')).toBeTruthy();expect(screen.queryByText('立即注册')).toBeNull();expect(screen.getByText(/注册暂未开放/)).toBeTruthy();
+ // Loading the challenge clears its input; fill only after the challenge is ready.
+ await screen.findByRole('img', { name: '登录验证码' });
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });fireEvent.click(screen.getByRole('button',{name:/开始游戏/}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
