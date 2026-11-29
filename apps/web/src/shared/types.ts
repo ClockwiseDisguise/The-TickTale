@@ -2,7 +2,7 @@ export type RecordsVisibility = 'public' | 'friends' | 'private';
 export interface UserProfile { id: string; username: string; displayName: string; email: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; cardBackId?: string; createdAt: number; recordsVisibility?: RecordsVisibility; tutorialSeen?: boolean; role?: 'user' | 'admin' }
 /** 个人资料的可写字段；每个字段分别走各自的账户端点。 */
 export interface ProfilePatch {
-  displayName?: string; avatar?: string; avatarFrameId?: string | null; bubbleThemeId?: string | null; recordsVisibility?: RecordsVisibility;
+  displayName?: string; avatar?: string; avatarFrameId?: string | null; bubbleThemeId?: string | null; cardBackId?: string | null; recordsVisibility?: RecordsVisibility;
 }
 /** 他人可见的主页资料；不包含邮箱与隐私设置。 */
 export interface PublicUserProfile { id: string; username: string; displayName: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; createdAt: number }

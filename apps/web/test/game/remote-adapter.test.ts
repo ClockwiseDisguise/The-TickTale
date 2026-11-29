@@ -807,7 +807,7 @@ it('projects all room members to every viewer and lets the storyteller seat one 
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';
   snapshot.room.members=snapshot.room.members.map(member=>member.accountId==='p2'
     ?{...member,seat:null,avatar:'/api/avatars/p2/0123456789abcdef.png',bubbleThemeId:'theme-p2'}
-    :member.accountId==='p3'?{...member,avatar:'/api/avatars/p3/fedcba9876543210.webp'}:member);
+    :member.accountId==='p3'?{...member,avatar:'/api/avatars/p3/fedcba9876543210.webp',cardBackId:'back_dusk'}:member);
   snapshot.room.members.push({accountId:'late',displayName:'迟到玩家',seat:null,joinedAt:1});
   transport.receive(snapshot);
   expect(adapter.getSnapshot().roomMembers).toEqual([
@@ -820,6 +820,7 @@ it('projects all room members to every viewer and lets the storyteller seat one 
     {id:'late',name:'迟到玩家',seat:null,host:false,storyteller:false,self:false},
   ]);
   expect(adapter.getSnapshot().seats.find(seat=>seat.number===3)?.avatar).toBe('/api/avatars/p3/fedcba9876543210.webp');
+  expect(adapter.getSnapshot().seats.find(seat=>seat.number===3)?.cardBackId).toBe('back_dusk');
   await adapter.dispatch({type:'assignSeat',id:'late',value:2});
   expect(transport.request).toHaveBeenLastCalledWith({type:'room.assignSeat',payload:{roomId:room.id,targetId:'late',seat:2}});
   const player=start(true);transport.receive(snapshot);

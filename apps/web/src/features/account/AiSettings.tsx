@@ -359,7 +359,7 @@ export function AiSettings() {
                   {REASONING_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value)}>{option.label}</option>)}
                 </select>
               </Field>
-              <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]} hint="思考与最终答案共享此 Token 预算，不保证为最终答案预留；留空使用默认值。">
+              <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]} hint="若过短可能来不及输出答案或被截断；留空使用默认值。">
                 <input value={entry.maxTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder={`默认（1–${outputLimit}）`} onChange={event => changeEntry(entry.localKey, { maxTokens: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>

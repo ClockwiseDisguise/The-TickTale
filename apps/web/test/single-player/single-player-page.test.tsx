@@ -83,7 +83,7 @@ it('offers account settings when AI mode has no configured model', async () => {
   render(<SinglePlayerPage mode="ai-storyteller" onLeave={() => {}} />);
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', '请先配置 AI 模型');
   fireEvent.click(screen.getByRole('button', { name: '配置 AI 模型' }));
-  expect(location.hash).toBe('#settings');
+  expect(location.hash).toBe('#settings/ai');
 });
 
 it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
