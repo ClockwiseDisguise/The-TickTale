@@ -7,7 +7,7 @@ import type { Command, RoomSnapshot } from '../../src/features/game/model';
 import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
 const review = { id: 'review-1', actor: 1, day: 1, claim: { type: 'statement' as const, text: '我认为三号是恶魔。' } };
-const title = '公开声明审核';
+const title = '处理公开声明';
 beforeEach(() => {
   sessionStorage.clear();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -30,7 +30,7 @@ it.each([true, false])('lets the storyteller allow or block the current private 
   expect(dialog.textContent).toContain(review.claim.text);
   expect(dialog.textContent).toContain('玩家1');
   expect(within(dialog).queryByRole('button', { name: '关闭弹窗' })).toBeNull();
-  fireEvent.click(within(dialog).getByRole('button', { name: allow ? '允许' : '拦截' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: allow ? '公开' : '驳回' }));
   expect(game.commands).toEqual([{ type: 'reviewDeclaration', id: 'review-1', actorId: '1', value: 1, yes: allow }]);
   expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
 });
@@ -40,12 +40,12 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   const game = openRoom(state);
   const waiting = screen.getByRole('dialog', { name: title });
   expect(waiting.textContent).toContain('你提交了公开声明。');
-  expect(waiting.textContent).toContain('等待说书人审核');
-  expect(within(waiting).queryByRole('button', { name: '允许' })).toBeNull();
+  expect(waiting.textContent).toContain('等待说书人确认');
+  expect(within(waiting).queryByRole('button', { name: '公开' })).toBeNull();
   expect(within(waiting).queryByRole('button', { name: '继续' })).toBeNull();
   const blocked = { ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } };
   game.update(blocked);
-  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已被说书人拦截');
+  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已驳回该声明');
   fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '继续' }));
   game.view.unmount(); game.mount();
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
@@ -57,7 +57,7 @@ it('lets the author acknowledge approved text while another player never sees pr
   const state = playerSnapshot({ phase: 'day', pendingDeclarationReview: review });
   const game = openRoom(state);
   game.update({ ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: true } });
-  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已获说书人允许');
+  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已通过该声明');
   fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '继续' }));
   game.update({ ...state, selfSeatId: 's2' });
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
@@ -72,10 +72,10 @@ it('hands approved Slayer review directly to the existing public ceremony', () =
   game.update({ ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: true },
     pendingDeclaration: { actor: 1, target: 3, ability: 'slayer', intentId: review.id } });
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
-  expect(screen.getByRole('dialog', { name: '发生公开声明！' }).textContent).toContain('猎手');
+  expect(screen.getByRole('dialog', { name: '公开声明' }).textContent).toContain('猎手');
   game.update({ ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: true },
     declarationResult: { actor: 1, target: 3, ability: 'slayer', intentId: review.id, text: '没有发生任何事' } });
-  fireEvent.click(within(screen.getByRole('dialog', { name: '发生公开声明！' })).getByRole('button', { name: '继续' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '公开声明' })).getByRole('button', { name: '继续' }));
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
 });
 
@@ -84,21 +84,21 @@ it('prioritizes a new pending review over the storyteller previous outcome', () 
     declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } }));
   const dialog = screen.getByRole('dialog', { name: title });
   expect(dialog.textContent).toContain('玩家2');
-  expect(within(dialog).getByRole('button', { name: '允许' })).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: '公开' })).toBeTruthy();
   expect(within(dialog).queryByRole('button', { name: '继续' })).toBeNull();
 });
 
 it('lets a simulation author switch to the storyteller to review the waiting declaration', () => {
   const onAdjudicate = vi.fn();
   openRoom(playerSnapshot({ phase: 'day', pendingDeclarationReview: review }), onAdjudicate);
-  fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '前往说书人审核' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '前往说书人确认' }));
   expect(onAdjudicate).toHaveBeenCalledOnce();
 });
 
 it('unlocks an unconfirmed storyteller review after reconnecting to the same authoritative pending review', () => {
   const state = hostSnapshot({ phase: 'day', pendingDeclarationReview: review });
   const game = openRoom(state);
-  const allow = () => within(screen.getByRole('dialog', { name: title })).getByRole<HTMLButtonElement>('button', { name: '允许' });
+  const allow = () => within(screen.getByRole('dialog', { name: title })).getByRole<HTMLButtonElement>('button', { name: '公开' });
   fireEvent.click(allow());
   expect(allow().disabled).toBe(true);
   game.update({ ...state, network: { ...state.network, connection: 'disconnected' } });
@@ -115,12 +115,12 @@ it('preserves a previously submitted text retry after the text editor is removed
   const props = { snapshot, room, send, begin() {}, now: 0 };
   sessionStorage.setItem(`declaration:retry-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'statement', text: '我的公开声明', intentId: 'legacy-text', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls[0]?.[0]).toMatchObject({ type: 'publicClaim', text: '我的公开声明', intentId: expect.any(String) });
   expect(screen.queryByRole('button', { name: '公开声明角色' })).toBeNull();
   const command = send.mock.calls[0]![0];
   view.unmount(); render(<DeclarationPanel {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)?.[0]).toEqual(command);
 });
 
@@ -129,8 +129,8 @@ it('drops a previous day retry and enables a fresh daily chance', () => {
   const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
   sessionStorage.setItem(`declaration:daily-review:${snapshot.selfSeatId}`, JSON.stringify({ type: 'slayer', id: 's2', intentId: 'day-one', day: snapshot.round }));
   const view = render(<DeclarationPanel {...props} />);
-  expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '重新提交' })).toBeTruthy();
   view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, round: 2, usedDeclarationsToday: [] }} />);
-  expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '公开声明角色' }).disabled).toBe(false);
 });

@@ -41,7 +41,7 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
   const picking = host && Boolean(picker);
   const roleId = declaration.ability === 'moonchild' ? 'Moonchild' : 'Slayer';
   const roleName = roleById(roleId)?.name ?? (declaration.ability === 'moonchild' ? '月之子' : '猎手');
-  return <Modal title="发生公开声明！" dismissible={false} onClose={() => {}}
+  return <Modal title="公开声明" dismissible={false} onClose={() => {}}
     footer={ended && !picking && <button type="button" className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration">
       <div className="public-declaration__summary" hidden={picking && !ended}>
@@ -58,7 +58,7 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
             <ActionCard key={storytellerAction.id} action={storytellerAction} snapshot={snapshot} host send={send} begin={begin} now={now} />
           </div>
           {picking && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
-        </> : <p className="muted" role="status">{host ? '正在等待服务器更新裁定...' : '正在等待说书人决策...'}</p>}
+        </> : <p className="muted" role="status">{host ? '正在等待裁定结果…' : '正在等待说书人裁定…'}</p>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步裁定结果。</p>}
       {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}
       {!ended && !host && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人裁定</button>}

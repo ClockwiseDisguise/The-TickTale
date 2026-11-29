@@ -125,7 +125,7 @@ it('disables, enables and deletes frames with confirmation', async () => {
   await open(request);
   fireEvent.click(await screen.findByRole('button', { name: '停用' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText(/已经选用它的账号暂时保留显示/)).toBeTruthy();
+  expect(within(dialog).getByText(/已佩戴的账号暂时保留显示/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: '确认停用' }));
   expect(await screen.findByText('已停用')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/avatar-frames/frame_one', expect.objectContaining({

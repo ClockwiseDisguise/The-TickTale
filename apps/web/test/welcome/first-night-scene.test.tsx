@@ -39,7 +39,7 @@ it('strikes the bell, falls into night, then greets dawn', () => {
   fireEvent.click(screen.getByRole('button', { name: '迎接天亮' }));
   const status = screen.getByRole('status').textContent ?? '';
   expect(status).toContain('天亮');
-  expect(status).toContain('夜晚角色秘密行动，白天所有人公开交谈、提名与投票。');
+  expect(status).toContain('睁眼讨论，找出潜藏在人群中的恶魔。');
   expect(screen.queryByRole('button', { name: '敲响钟声' })).toBeNull();
 });
 

@@ -73,7 +73,7 @@ type EntryField = 'presetId' | 'model' | 'apiKey' | 'maxTokens';
 function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missingKeyMessage: string) {
   const errors: { field: EntryField; message: string }[] = [];
   if (!presets.some(preset => preset.id === entry.presetId)) {
-    errors.push({ field: 'presetId', message: '请选择可用的 baseUrl 预设' });
+    errors.push({ field: 'presetId', message: '请选择可用的服务预设' });
   }
   if (!entry.model.trim()) errors.push({ field: 'model', message: '请输入模型名' });
   else if (entry.model.trim().length > MAX_AI_MODEL_LENGTH) {
@@ -93,16 +93,16 @@ function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missing
 }
 
 function loadErrorMessage(error: unknown) {
-  if (error instanceof HttpFailure && error.code === 'ai-settings-unavailable') return '服务端尚未启用 AI 配置，请联系管理员。';
+  if (error instanceof HttpFailure && error.code === 'ai-settings-unavailable') return '当前尚未启用 AI 配置，请联系管理员。';
   if (error instanceof HttpFailure && error.code === 'ai-settings-unreadable') return '已保存的 AI 配置无法读取，请联系管理员或稍后重试。';
   return '暂时无法读取 AI 设置，请重试。';
 }
 
 function saveErrorMessage(error: unknown) {
   if (!(error instanceof HttpFailure)) return 'AI 设置未能保存，请检查网络后重试。';
-  if (error.code === 'invalid-ai-settings') return '配置不符合要求，请检查模型名、baseUrl 预设和 API Key。';
-  if (error.code === 'ai-settings-unavailable') return '服务端尚未启用 AI 配置，请联系管理员。';
-  if (error.code === 'ai-settings-unreadable') return '旧配置无法解密。请为所有条目重新填写 API Key，或清空后重新配置。';
+  if (error.code === 'invalid-ai-settings') return '配置不符合要求，请检查模型名、服务预设和 API Key。';
+  if (error.code === 'ai-settings-unavailable') return '当前尚未启用 AI 配置，请联系管理员。';
+  if (error.code === 'ai-settings-unreadable') return '已保存的密钥无法读取，请重新填写 API Key 或清空后重新配置。';
   if (error.status === 429) return '操作过于频繁，请稍后重试。';
   return 'AI 设置未能保存，请重试。';
 }
@@ -113,7 +113,7 @@ function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
   if (reason === 'invalid-response') return '模型服务已响应，但返回内容不符合预期。';
   if (reason === 'http') {
     if (status === 401 || status === 403) return 'API Key 无效或无权访问该模型。';
-    if (status === 404) return '请求地址不存在，请检查 baseUrl 预设。';
+    if (status === 404) return '请求地址不存在，请检查服务预设。';
     if (status === 429) return '模型服务限流，请稍后重试。';
     return `模型服务返回 HTTP ${status ?? '错误'}。`;
   }
@@ -122,9 +122,9 @@ function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
 
 function testErrorMessage(error: unknown) {
   if (!(error instanceof HttpFailure)) return '连通性检测失败，请检查网络后重试。';
-  if (error.code === 'ai-settings-unavailable') return '服务端尚未启用 AI 配置，请联系管理员。';
+  if (error.code === 'ai-settings-unavailable') return '当前尚未启用 AI 配置，请联系管理员。';
   if (error.code === 'ai-settings-unreadable') return '已保存的 AI 配置无法读取，请联系管理员或稍后重试。';
-  if (error.code === 'invalid-ai-settings') return '配置不完整，请检查模型名、baseUrl 预设和 API Key。';
+  if (error.code === 'invalid-ai-settings') return '配置不完整，请检查模型名、服务预设和 API Key。';
   if (error.status === 429) return '操作过于频繁，请稍后重试。';
   return '连通性检测失败，请检查网络后重试。';
 }
@@ -277,7 +277,7 @@ export function AiSettings() {
       setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
       setTestResults({});
       testSequence.current += 1;
-      setNotice('AI 设置已保存，API Key 输入已清空。');
+      setNotice('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
     } catch (error) {
       setSaveError(saveErrorMessage(error));
     } finally {
@@ -312,13 +312,13 @@ export function AiSettings() {
       <div><h2 id="ai-settings-title"><WandSparkles size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
-    <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 由服务端加密保存，页面不会回显。</p>
+    <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
     {notice && <p className="text-success" role="status">{notice}</p>}
     {!entries && !loadError && <LoadingDots label="正在读取 AI 设置…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {entries && <form className="ai-settings__form" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
       {entries.length === 0
-        ? <EmptyState title="尚未配置 AI 模型" description={presets.length === 0 ? '管理员尚未提供可用的 baseUrl 预设，请联系管理员。' : '添加模型并选择服务地址，即可启用 AI 说书人。'} />
+        ? <EmptyState title="尚未配置 AI 模型" description={presets.length === 0 ? '管理员尚未提供可用的服务预设，请联系管理员。' : '添加模型并选择服务地址，即可启用 AI 说书人。'} />
         : <ol className="ai-model-list">{entries.map((entry, index) => {
           const preset = presets.find(candidate => candidate.id === entry.presetId);
           const usingSavedPreset = entry.presetId === entry.savedPresetId;
@@ -339,7 +339,7 @@ export function AiSettings() {
               </div>
             </div>
             <div className="ai-model-entry__fields">
-              <Field label="baseUrl 预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，如需新增请联系管理员。">
+              <Field label="服务预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，如需新增请联系管理员。">
                 <select value={entry.presetId} disabled={busy} onChange={event => changeEntry(entry.localKey, { presetId: event.target.value })}>
                   {!preset && <option value={entry.presetId}>当前预设不可用（{entry.presetId}）</option>}
                   {presets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
@@ -349,7 +349,7 @@ export function AiSettings() {
               <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-flash，最多 100 个字符。">
                 <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
-              <Field label="思考模式" hint="开启会增加延迟与 token 消耗；仅对支持 thinking 参数的模型有效。">
+              <Field label="思考模式" hint="开启后会增加响应耗时与用量，仅对支持思考模式的模型生效。">
                 <select value={entry.thinking} disabled={busy} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
                   {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
@@ -378,7 +378,7 @@ export function AiSettings() {
         })}</ol>}
       {saveError && <p className="form-error" role="alert">{saveError}</p>}
       <div className="ai-settings__footer">
-        <span>最多 {MAX_AI_MODEL_ENTRIES} 条，保存顺序即回退顺序。</span>
+        <span>最多配置 {MAX_AI_MODEL_ENTRIES} 条，调用失败时将按顺序切换下一条。</span>
         <div className="button-row">
           {entries.length > 0 && <button type="button" className="button button--ghost" disabled={busy} onClick={() => { setConfirmClear(true); setActionError(''); setNotice(''); }}>清空配置</button>}
           <button type="submit" className="button button--primary" disabled={busy || entries.length === 0}>{busy && !confirmClear ? <LoaderCircle className="spin" size={16} /> : null}{busy && !confirmClear ? '正在保存…' : '保存 AI 设置'}</button>
@@ -386,7 +386,7 @@ export function AiSettings() {
       </div>
     </form>}
     {confirmClear && <Modal title="确认清空 AI 设置？" dismissible={!busy} onClose={() => { if (!busy) setConfirmClear(false); }} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirmClear(false)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void clear()}>{busy ? '正在清空…' : '确认清空'}</button></>}>
-      <p>将删除全部模型条目及服务端保存的 API Key。此操作不会影响管理员维护的 baseUrl 预设。</p>
+      <p>将删除全部模型条目及已保存的 API Key，不影响管理员维护的服务预设。</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </section>;

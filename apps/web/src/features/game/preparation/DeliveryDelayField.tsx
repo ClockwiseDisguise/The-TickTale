@@ -21,7 +21,7 @@ export function DeliveryDelayField({ value, disabled, send, onDirty }: {
     const maxSeconds = Number(maximum);
     if (![minimum, maximum].every(text => /^\d+$/.test(text))
       || ![minSeconds, maxSeconds].every(value => Number.isSafeInteger(value * 1000))) {
-      setError('请输入可用的非负整数秒数');
+      setError('请输入 0 或正整数');
       return;
     }
     if (minSeconds > maxSeconds) {
@@ -39,7 +39,7 @@ export function DeliveryDelayField({ value, disabled, send, onDirty }: {
       <Field label="最长延迟（秒）"><input type="number" min={0} step={1} aria-label="最长延迟（秒）"
         disabled={disabled} value={maximum} onChange={event => setMaximum(event.target.value)} /></Field>
     </div>
-    <p className="muted">合法结果确认后，在此范围内随机等待再发送。两项均为 0 时立即发送。</p>
+    <p className="muted">裁定完成后，将在该秒数范围内随机等待再发送；两项均为 0 时立即发送。</p>
     {error && <p role="alert">{error}</p>}
     <button type="button" className="button button--secondary" disabled={disabled || !dirty} onClick={save}>保存随机延迟</button>
     {dirty && <p role="status">保存随机延迟后可开始对局。</p>}

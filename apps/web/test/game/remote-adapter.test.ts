@@ -215,15 +215,15 @@ it('keeps an acknowledged settlement closed across snapshots and re-entry, then 
   fireEvent.click(screen.getByRole('button', { name: '查看结算' }));
   expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
   receiveResult('first-game', 2000);
-  expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '终局揭晓' })).toBeNull();
 
   view.unmount();
   openResultRoom();
   receiveResult('first-game', 3000);
-  expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '终局揭晓' })).toBeNull();
   expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
   receiveResult('next-game', 3000);
-  expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '终局揭晓' })).toBeTruthy();
 });
 
 it('opens settlement after 30 seconds despite repeated snapshots for the same game', () => {
@@ -234,12 +234,12 @@ it('opens settlement after 30 seconds despite repeated snapshots for the same ga
     act(() => vi.advanceTimersByTime(20000));
     receiveResult('settled-game', 21000);
     act(() => vi.advanceTimersByTime(9999));
-    expect(screen.getByRole('dialog', { name: '故事落幕' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '终局揭晓' })).toBeTruthy();
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '终局揭晓' })).toBeNull();
     expect(screen.getByRole('tabpanel', { name: '本局结算' })).toBeTruthy();
     receiveResult('settled-game', 32000);
-    expect(screen.queryByRole('dialog', { name: '故事落幕' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '终局揭晓' })).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -251,7 +251,7 @@ it('keeps the room workspace hidden until the first snapshot, then shows the hum
   render(createElement(GameRoom, { room: { ...room, viewer: 'spectator' }, adapterFactory: () => adapter, onLeave() {}, onProfile() {} }));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   expect(screen.queryByRole('status')).toBeNull();
-  expect(await screen.findByRole('status', { name: '正在同步房间状态' })).toBeTruthy();
+  expect(await screen.findByRole('status', { name: '正在加载房间' })).toBeTruthy();
   act(() => transport.status('connected'));
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   const snapshot = live();
@@ -716,9 +716,9 @@ it('rejects empty required roles and unauthorized optional roles before sending 
   const decision = { type:'chooseRole' as const, kind:'choose' as const, ownerSeat:1, actorSeat:1,
     candidates:[], roles:['librarian'], min:1, max:1, allowNone:false, pairs:[] };
   transport.receive(live([decision], true));
-  expect(() => adapter.dispatch({type:'submitAction',roleIds:[]})).toThrow('请选择后端提供的角色');
+  expect(() => adapter.dispatch({type:'submitAction',roleIds:[]})).toThrow('请从可选范围内选择角色');
   transport.receive(live([{...decision,min:0,allowNone:true}], true));
-  expect(() => adapter.dispatch({type:'submitAction',roleIds:['Imp']})).toThrow('请选择后端提供的角色');
+  expect(() => adapter.dispatch({type:'submitAction',roleIds:['Imp']})).toThrow('请从可选范围内选择角色');
   expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({type:'decision.answer'}));
   adapter.dispose?.();
 });

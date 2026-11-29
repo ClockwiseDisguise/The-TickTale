@@ -38,7 +38,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   expect(location.hash).toBe('#lobby');
   expect(screen.queryByText('正在前往钟楼…')).toBeNull();
   await act(async () => { roomModule.release(); await vi.dynamicImportSettled(); });
-  expect(await screen.findByRole('status', { name: '正在同步房间状态' })).toBeTruthy();
+  expect(await screen.findByRole('status', { name: '正在加载房间' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   expect(location.hash).toBe('#room/731204');
   expect(screen.queryByText('正在进入房间…')).toBeNull();
@@ -68,6 +68,6 @@ it.each(['browser', 'lobby'] as const)('does not pull the user into a room after
   }
   act(() => { commit(); });
   expect(location.hash).toBe(navigation === 'browser' ? '#profile' : '#lobby');
-  expect(screen.queryByRole('status', { name: '正在同步房间状态' })).toBeNull();
+  expect(screen.queryByRole('status', { name: '正在加载房间' })).toBeNull();
   expect(screen.queryByRole('heading', { name: '鸦影镇 · 今夜无眠' })).toBeNull();
 });

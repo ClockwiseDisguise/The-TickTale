@@ -55,12 +55,12 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
   const votes = nomination ? Object.values(nomination.votes).filter(Boolean).length : result?.votes;
   const voters = nomination?.order.length || snapshot.seats.filter(seat => seat.playerId).length;
   const counted = nomination ? nomination.cursor : result ? voters : 0;
-  const stageLabel = !stage ? '暂未开放' : { chat: '公聊', nominations: '等待提名', accepting: '正在受理提名', debate: '提名对话', vote: '逐座投票', execution: '处决裁定', complete: '今日已结束' }[stage];
+  const stageLabel = !stage ? '暂未开放' : { chat: '公聊', nominations: '等待提名', accepting: '正在确认提名', debate: '提名对话', vote: '逐座投票', execution: '处决裁定', complete: '今日已结束' }[stage];
   const timedStage = !manual && (stage === 'chat' || stage === 'nominations' || stage === 'debate' || stage === 'vote');
-  const voteDetail = manual ? '调整举手后，点击待办中的确认投票按钮，逐座手动推进。' : '顺时针逐座确认；倒计时结束时，举手计一票，未举手不计票。';
+  const voteDetail = manual ? '调整举手后，点击待办中的确认按钮逐座计票。' : '顺时针逐座确认；倒计时结束时，举手计一票，未举手不计票。';
   const resultLabel = (id: string, total: number) => id === snapshot.candidateId ? '暂列处决候选' : total < voteThreshold ? '票数不足' : '非唯一最高票';
-  const notice = snapshot.network.connection !== 'connected' ? '连接尚未恢复，等待服务器同步' : snapshot.network.busy ? '操作已发送，等待服务器回应' : snapshot.paused ? '对局已暂停' : !stage ? '白天开放提名与投票' : stage === 'accepting' ? '正在核对本次提名' : stage === 'vote' ? myTurn ? '正在确认你的投票' : `正在确认 ${names(voter?.id)} 的投票` : stage === 'debate' ? '提名双方正在对话' : stage === 'nominations' ? result ? '本轮投票结束，等待新提名' : '等待玩家发起提名' : stage === 'execution' ? '投票已结束，等待处决裁定' : stage === 'complete' ? snapshot.executedToday ? '今日已发生处决，等待说书人进入夜晚' : '今日裁定已完成' : '公聊进行中';
-  const detail = snapshot.network.connection !== 'connected' ? '服务器继续保留对局；重连后恢复最新票数与计票位置。' : snapshot.paused ? '恢复后继续当前阶段，举手状态与已确认票数保留。' : stage === 'vote' ? voteDetail : stage === 'accepting' ? '说书人确认受理并完成相关裁定后，再进入对话；现在尚未开票。' : stage === 'debate' ? '对话结束后开放举手，再按座位顺时针确认。' : result && stage !== 'complete' ? `${names(result.targetId)} · ${resultLabel(result.targetId, result.votes)}` : stage === 'complete' ? '等待说书人开启夜晚。' : '达到最低票数且为唯一最高票，才会成为处决候选。';
+  const notice = snapshot.network.connection !== 'connected' ? '连接尚未恢复，正在同步状态' : snapshot.network.busy ? '操作已发送，请稍候' : snapshot.paused ? '对局已暂停' : !stage ? '白天开放提名与投票' : stage === 'accepting' ? '正在核对本次提名' : stage === 'vote' ? myTurn ? '正在确认你的投票' : `正在确认 ${names(voter?.id)} 的投票` : stage === 'debate' ? '提名双方正在对话' : stage === 'nominations' ? result ? '本轮投票结束，等待新提名' : '等待玩家发起提名' : stage === 'execution' ? '投票已结束，等待处决裁定' : stage === 'complete' ? snapshot.executedToday ? '今日已发生处决，等待说书人进入夜晚' : '今日裁定已完成' : '公聊进行中';
+  const detail = snapshot.network.connection !== 'connected' ? '对局进度已保留，重连后将自动恢复当前票数与计票位置。' : snapshot.paused ? '恢复后继续当前阶段，举手状态与已确认票数保留。' : stage === 'vote' ? voteDetail : stage === 'accepting' ? '待说书人确认提名并完成相关裁定后进入发言，目前尚未开始投票。' : stage === 'debate' ? '对话结束后开放举手，再按座位顺时针确认。' : result && stage !== 'complete' ? `${names(result.targetId)} · ${resultLabel(result.targetId, result.votes)}` : stage === 'complete' ? '等待说书人开启夜晚。' : '达到最低票数且为唯一最高票，才会成为处决候选。';
   useEffect(() => { setDeadVote(false); }, [nomination?.actorId, nomination?.targetId, snapshot.round, snapshot.selfSeatId]);
   const request: AskConfirm = (title, body, action) => confirm ? confirm(title, body, action) : action();
 
@@ -71,8 +71,8 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
     note = !me ? '请先入座。' : !me.alive ? '死亡玩家不能发起提名，仍可使用剩余死亡票。' : snapshot.nominators.includes(me.id) ? '你今天已发起过提名，请等待其他玩家。' : '每人每天只能发起一次提名，同一玩家只能被提名一次。';
     controls = <><NominationForm key={`${snapshot.round}:${snapshot.selfSeatId}`} snapshot={snapshot} begin={begin} send={send} />{ballotControls}</>;
   } else if (player && stage === 'vote') {
-    note = confirmed ? `你的结果已确认：${raised ? '举手，计 1 票' : '未举手，不计票'}，本轮不可再修改。` : !me ? '请先入座。' : !me.alive ? <label className="checkbox-row"><input type="checkbox" checked={deathConsent} disabled={!canVote || me.deadVoteUsed} onChange={event => { const checked = event.target.checked; if (!checked && raised && !send({ type: 'vote', yes: false })) return; setDeadVote(checked); }} />{me.deadVoteUsed ? '死亡票已使用，本轮无法举手' : '使用死亡票（确认举手时消耗）'}</label> : `${raised ? '已举手' : '未举手'} · ${myTurn ? manual ? '手动确认前仍可调整。' : '倒计时结束前仍可调整。' : '可提前举手，确认前可随时放下。'}`;
-    if (!confirmed && butlerVote) note = butlerVote.unlocked ? '宿主已举手，本轮已解锁；确认前可举手或放下。' : butlerVote.master === null ? '尚未选择宿主，请等待说书人处理夜间选择。' : `等待宿主 ${names(butlerVote.master)} 首次举手。`;
+    note = confirmed ? `本轮投票已确认：${raised ? '举手（计 1 票）' : '未举手（不计票）'}，不可再修改。` : !me ? '请先入座。' : !me.alive ? <label className="checkbox-row"><input type="checkbox" checked={deathConsent} disabled={!canVote || me.deadVoteUsed} onChange={event => { const checked = event.target.checked; if (!checked && raised && !send({ type: 'vote', yes: false })) return; setDeadVote(checked); }} />{me.deadVoteUsed ? '死亡票已使用，本轮无法举手' : '使用死亡票（确认举手时消耗）'}</label> : `${raised ? '已举手' : '未举手'} · ${myTurn ? manual ? '手动确认前仍可调整。' : '倒计时结束前仍可调整。' : '可提前举手，确认前可随时放下。'}`;
+    if (!confirmed && butlerVote) note = butlerVote.unlocked ? '主人已举手，本轮已解锁；确认前可随时调整。' : butlerVote.master === null ? '尚未选定主人，请等待说书人处理夜间选择。' : `等待主人 ${names(butlerVote.master)} 首次举手。`;
   } else if (host && stage === 'chat') {
     controls = <><button className="button button--primary" disabled={writeBlocked} onClick={() => request('结束公聊', '确认结束公聊，进入提名阶段？', () => send({ type: 'nominations' }))}>进入提名</button>{!manual && <button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button>}</>;
   } else if (host && stage === 'nominations') {
@@ -83,14 +83,14 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
     note = manual ? '尚未定票时可调整举手；手动确定当前座位后才会推进。' : '尚未定票时玩家可调整举手；倒计时到期自动定票，也可手动提前确定当前座位。';
     controls = <button className="button button--primary voting-action-wide" disabled={writeBlocked} onClick={() => send({ type: 'advanceVote' })}>确定本座并推进</button>;
   } else if (host && stage === 'execution') {
-    note = '由服务器结算处决、死亡与胜负；结算完成后，再单独进入夜晚。';
-    controls = <button className="button button--danger voting-action-wide" disabled={writeBlocked} onClick={() => request('结算今日处决', candidate ? `确认结算 ${names(candidate.id)} 的处决？死亡与胜负由服务器裁定。` : '确认今日无人处决并结算今日结果？', () => send({ type: 'execute' }))}>结算处决</button>;
+    note = '按规则结算今日处决、死亡与胜负，完成后再进入夜晚。';
+    controls = <button className="button button--danger voting-action-wide" disabled={writeBlocked} onClick={() => request('结算今日处决', candidate ? `确认处决 ${names(candidate.id)}？死亡与胜负结果将按规则自动结算。` : '确认今日无人处决并结算今日结果？', () => send({ type: 'execute' }))}>结算处决</button>;
   } else if (host && stage === 'complete') {
     controls = <button className="button button--primary voting-action-wide" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={16} />进入夜晚</button>;
   }
 
   return <div className="game-panel-body voting-panel" data-stage={stage ?? 'closed'}>
-    <header className="voting-heading"><h2>提名与投票</h2>{timedStage ? <Clock deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label={stage === 'debate' ? '对话剩余' : stage === 'vote' ? '本座结算' : stage === 'chat' ? '公聊剩余' : '提名窗口'} /> : <span className={`voting-stage${snapshot.paused ? ' voting-stage--paused' : ''}`}>{snapshot.network.connection !== 'connected' ? '连接中断' : snapshot.paused ? '已暂停' : stageLabel}</span>}</header>
+    <header className="voting-heading"><h2>提名与投票</h2>{timedStage ? <Clock deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label={stage === 'debate' ? '对话剩余' : stage === 'vote' ? '本座计票' : stage === 'chat' ? '公聊剩余' : '提名窗口'} /> : <span className={`voting-stage${snapshot.paused ? ' voting-stage--paused' : ''}`}>{snapshot.network.connection !== 'connected' ? '连接中断' : snapshot.paused ? '已暂停' : stageLabel}</span>}</header>
     <section className="voting-session" aria-label="提名投票进程">
       <div className="voting-metrics voting-nomination-counts"><div><span>当前提名次数</span><output aria-label="当前提名次数" aria-live="off"><small>第</small> {nominators.size} <small>次</small></output></div><div><span>总提名次数</span><strong aria-label="总提名次数">{nominationRounds} <small>次</small></strong></div></div>
       <div className="voting-pair"><div><span>提名者</span><strong className="nomination-actor" title={names(nomination?.actorId)}>{nomination ? names(nomination.actorId) : '—'}</strong></div><ChevronRight size={18} aria-hidden="true" /><div><span>{nomination || !result ? '被提名者' : '上轮被提名者'}</span><strong className="nomination-target" title={names(nomination?.targetId ?? result?.targetId)}>{names(nomination?.targetId ?? result?.targetId)}</strong></div></div>

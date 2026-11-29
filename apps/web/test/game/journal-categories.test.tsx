@@ -54,6 +54,6 @@ it('collapses opening identities and unifies own action truth in LogsPanel after
   render(<LogsPanel snapshot={playerSnapshot({ phase: 'finished', journal })} />);
   const texts = journalSummaryTexts();
   expect(texts).toHaveLength(2);
-  expect(texts[0]).toBe('各玩家均已得知自己视角下的身份');
+  expect(texts[0]).toBe('已向所有玩家分发身份');
   expect(texts[1]).toContain('受涡流影响，实际告知「没有恶魔」');
 });

@@ -40,7 +40,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
   const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手公开声明'
-    : decision.type === 'confirmation' && reference.action === 'accept-nomination' ? '受理提名' : nightActionName(action);
+    : decision.type === 'confirmation' && reference.action === 'accept-nomination' ? '确认提名' : nightActionName(action);
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked;
   const submit = (answer: Command['answer']) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
@@ -88,7 +88,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin }: { action:
           value={typeof selected === 'boolean' || typeof selected === 'number' ? selected : undefined} awaitingValue={selected === undefined} />}
         <button className="button button--primary" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
           onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}>发送信息</button>
-      </> : <p role="status">正在等待可用的表单…</p>}
+      </> : <p role="status">正在加载行动选项…</p>}
   </section>;
 }
 
@@ -128,18 +128,18 @@ function Confirmation({ decision, snapshot, blocked, submit }: {decision:Decisio
   const preview = decision.reference && typeof decision.reference==='object' && !Array.isArray(decision.reference) ? decision.reference : {};
   const targets = Array.isArray(preview.targets) ? preview.targets.filter((seat):seat is number=>typeof seat==='number') : typeof preview.target === 'number' ? [preview.target] : [];
   const death = preview.action === 'kill' || preview.action === 'settle-poison';
-  const actions: Record<string,string> = {'accept-nomination':'受理提名','mayor-victory':'镇长胜利','virgin-execution':'贞洁者：立即处决提名者',kill:'死亡结算',poison:'施加中毒',protect:'建立保护',master:'设定主人','settle-poison':'结算旧毒并结束该毒源'};
+  const actions: Record<string,string> = {'accept-nomination':'确认提名','mayor-victory':'镇长胜利','virgin-execution':'贞洁者：立即处决提名者',kill:'死亡结算',poison:'施加中毒',protect:'施加保护',master:'设定主人','settle-poison':'结算旧毒并移除中毒状态'};
   return <>
     <dl className="confirmation-summary">
       <div><dt>行动</dt><dd>{preview.ability === 'slayer' ? '猎手公开声明' : actions[String(preview.action)] ?? '能力结算'}</dd></div>
       {targets.length>0 && <div><dt>目标</dt><dd>{targets.map(seat=>seatName(snapshot,seat)).join('、')}</dd></div>}
-      {typeof preview.impaired==='boolean' && <div><dt>来源状态</dt><dd>{preview.impaired?'醉酒、中毒或模拟能力，本次不产生实际效果':'能力当前有效'}</dd></div>}
+      {typeof preview.impaired==='boolean' && <div><dt>来源状态</dt><dd>{preview.impaired?'处于醉酒、中毒或伪装状态，本次不产生实际效果':'能力当前有效'}</dd></div>}
     </dl>
-    {typeof preview.protected==='boolean' && <p className="game-callout">{preview.protected ? death?'当前被动保护会阻止本次死亡。':'当前被动保护会阻止本次中毒。' : '当前没有被动保护阻止本次行动。'}</p>}
-    {preview.action === 'accept-nomination' && <p className="game-callout">{preview.nomineeRole === 'virgin' && <>被提名者真实角色：{roleName(snapshot, String(preview.nomineeRole))}{typeof preview.remaining === 'number' && <>；真实剩余次数：{preview.remaining}</>}；{preview.alive ? '存活' : '已死亡'}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。</>}确认后处理提名触发，再决定是否进入对话和投票。</p>}
-    {preview.ability === 'slayer' && <p className="game-callout">{preview.role === 'slayer' ? <>猎手状态：{preview.alive ? '存活' : '已死亡'}；真实剩余次数：{String(preview.remaining)}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。只有有效的首次能力能产生死亡。</> : <>声明者未持有猎手能力，本次声明不会产生猎手技能效果。</>}目标登记和死亡管道由服务器裁定。</p>}
+    {typeof preview.protected==='boolean' && <p className="game-callout">{preview.protected ? death?'当前存在保护效果，本次死亡将被阻止。':'当前存在保护效果，本次中毒将被阻止。' : '当前无保护效果阻止本次行动。'}</p>}
+    {preview.action === 'accept-nomination' && <p className="game-callout">{preview.nomineeRole === 'virgin' && <>被提名者真实角色：{roleName(snapshot, String(preview.nomineeRole))}{typeof preview.remaining === 'number' && <>；真实剩余次数：{preview.remaining}</>}；{preview.alive ? '存活' : '已死亡'}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。</>}确认后将先结算提名触发效果，再进入发言与投票。</p>}
+    {preview.ability === 'slayer' && <p className="game-callout">{preview.role === 'slayer' ? <>猎手状态：{preview.alive ? '存活' : '已死亡'}；真实剩余次数：{String(preview.remaining)}；{preview.drunk || preview.poisoned ? '醉毒影响' : '未受醉毒影响'}。只有有效的首次能力能产生死亡。</> : <>声明者未持有猎手能力，本次声明不会产生猎手技能效果。</>}目标登记与死亡结果将按规则自动结算。</p>}
     {preview.action === 'mayor-victory' && <p className="game-callout">当前仅有三名非旅行者存活，今日无人被处决。确认后宣布{preview.winner === 'evil' ? '邪恶' : '善良'}阵营获胜。</p>}
-    {death && <p className="muted">这里只预览当前被动保护；后续替死等裁定仍需完成，实际死亡以执行结果为准。</p>}
+    {death && <p className="muted">此处仅预览当前保护效果，后续替死等裁定完成后以最终结果为准。</p>}
     <button className="button button--primary" disabled={blocked} onClick={()=>submit({confirmed:true})}>{preview.action === 'mayor-victory' ? '确认并宣布游戏胜利' : preview.ability === 'slayer' ? '确认本次声明并公布结果' : '确认行动'}</button>
   </>;
 }

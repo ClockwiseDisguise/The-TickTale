@@ -49,7 +49,7 @@ function projected(sourceRole: 'undertaker' | 'ravenkeeper', actualMessage: Game
 async function open(snapshot: SnapshotDto) {
   render(<GameRoom room={{ ...room, viewer: 'player', profile: { ...room.profile, id: 'p1' } }} onLeave={() => {}} onProfile={() => {}} />);
   await act(async () => { transport.status('connected'); transport.receive(snapshot); });
-  await vi.waitFor(() => expect(screen.getByRole('dialog', { name: '您已获得信息' })).toBeTruthy());
+  await vi.waitFor(() => expect(screen.getByRole('dialog', { name: '收到夜晚信息' })).toBeTruthy());
   fireEvent.click(screen.getByRole('button', { name: '去查看' }));
   return screen.getByRole('region', { name: '收到的信息' });
 }

@@ -187,7 +187,7 @@ it('accepts an invitation through the authorized room response without asking fo
   routes = path => path.endsWith('/invite1/accept') ? response({ room: networkSnapshot().room }) : undefined;
   open(enter); await screen.findByText('还没有好友');
   fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
-  fireEvent.click(await screen.findByRole('button', { name: '接受邀请并入房' }));
+  fireEvent.click(await screen.findByRole('button', { name: '接受并加入' }));
   await waitFor(() => expect(enter).toHaveBeenCalledWith(expect.objectContaining({ id: '731204', profile, viewer: 'storyteller' })));
   expect(screen.queryByLabelText('房间密钥')).toBeNull();
 });
@@ -241,12 +241,12 @@ it('hides expired invitations and prevents accepting a different room while alre
   invitations = [{ ...invitation, expiresAt: Date.now() - 1000 }];
   const view = open(); await screen.findByText('还没有好友');
   fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
-  expect(screen.queryByRole('button', { name: '接受邀请并入房' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '接受并加入' })).toBeNull();
   view.unmount(); invitations = [invitation];
   render(<FriendsPage profile={profile} activeRoom={{ id: '123456', title: '另一座钟楼', viewer: 'player', mode: 'joined', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
   await screen.findByText('还没有好友');
   fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
-  expect((screen.getByRole('button', { name: '接受邀请并入房' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '接受并加入' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it('restores the friends route after validating the login session', async () => {

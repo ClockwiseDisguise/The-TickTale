@@ -41,7 +41,7 @@ it('creates the original room entry through authenticated HTTP and sends the roo
 
 it('reports a misrouted API as a proxy problem instead of a schema error', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><div id="root"></div>', { status: 200, headers: { 'Content-Type': 'text/html' } })));
-  await expect(remoteLogin('player1', 'password', 'captcha', 'ABCD')).rejects.toThrow(/非 JSON 响应（HTTP 200，text\/html）/);
+  await expect(remoteLogin('player1', 'password', 'captcha', 'ABCD')).rejects.toThrow(/服务响应异常（HTTP 200）/);
 });
 
 it('carries the role through profile mapping and still accepts legacy caches without one', () => {

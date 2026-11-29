@@ -14,8 +14,8 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     else setLocalCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category]);
   };
   const groupId = useId();
-  if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色、能力与夜晚顺序将在这里展开。</p></div>;
-  const roles = snapshot.roles.filter(role => (script.roles.includes(role.icon) || (selection?.kind === 'roles' && selection.eligible.includes(role.icon)))).map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按服务器提供的行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
+  if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色与能力列表将在此展示。</p></div>;
+  const roles = snapshot.roles.filter(role => (script.roles.includes(role.icon) || (selection?.kind === 'roles' && selection.eligible.includes(role.icon)))).map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
   const card = (role: Role) => {
     const selecting = selection?.kind === 'roles'; const eligible = !selecting || canPick(selection, role.id); const selected = selection?.selected.includes(role.id);
     return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => selecting && choose(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>

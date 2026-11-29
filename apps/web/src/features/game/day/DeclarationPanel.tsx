@@ -119,18 +119,18 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
       : { type: 'slayerClaim', id: value.id, intentId: value.intentId });
   }
   return <div className="game-panel-body game-stack" data-selection-form><h3>公开声明</h3>
-    {!retry && consumed && <p className="game-callout" role="status">今日各角色的公开声明机会已使用，明天可再次提交。</p>}
-    {retry ? <><p role="status">这次声明等待服务器确认。重连后可用同一声明继续，不会重复提交。</p><button className="button button--primary" disabled={baseBlocked} onClick={() => submit()}>重试同一声明</button></> : <>
+    {!retry && consumed && <p className="game-callout" role="status">今日的公开声明机会已用完，次日可再次提交。</p>}
+    {retry ? <><p role="status">声明已发出，正在等待确认；若网络中断，重连后可重新提交。</p><button className="button button--primary" disabled={baseBlocked} onClick={() => submit()}>重新提交</button></> : <>
       <RoleSelection snapshot={snapshot} begin={begin} eligible={availableRoles} selected={roleId ? [roleId] : []} min={0} label="公开声明角色" title="选择公开声明的角色" disabled={rolePickerBlocked}
         onChange={([id]) => { setRoleId(id ?? ''); if (id !== roleId) setTarget(''); }} onCancel={() => { setRoleId(roleId); setTarget(target); }} />
       {roleId === 'Slayer' && <>
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={() => claimTargets(snapshot, roleId)} selected={targetName ? [target] : []} label="猎手声明目标" disabled={blocked} onChange={ids => setTarget(ids[0] ?? '')} />
-        {targetName && <p role="status">将提交你对 {targetName.number}号 {targetName.name} 使用猎手能力的声明，等待说书人审核。</p>}
+        {targetName && <p role="status">将公开声明对 {targetName.number}号 {targetName.name} 使用猎手能力，等待说书人确认。</p>}
         <button className="button button--primary" data-selection-submit disabled={submitBlocked || !targetName} onClick={() => { if (targetName) submit({ type: 'slayer', id: target, intentId: crypto.randomUUID(), day: snapshot.round }); }}>确认公开声明</button>
       </>}
       {roleId === 'Moonchild' && <>
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={() => claimTargets(snapshot, roleId)} selected={targetName ? [target] : []} label="月之子选择目标" disabled={blocked} onChange={ids => setTarget(ids[0] ?? '')} />
-        {targetName && <p role="status">将公开选择 {targetName.number}号 {targetName.name}，等待说书人审核；若他善良，他将在当晚死亡。</p>}
+        {targetName && <p role="status">将公开选择 {targetName.number}号 {targetName.name}，等待说书人确认；若其为善良，他将在当晚死亡。</p>}
         <button className="button button--primary" data-selection-submit disabled={submitBlocked || !targetName} onClick={() => { if (targetName) submit({ type: 'moonchild', id: target, intentId: crypto.randomUUID(), day: snapshot.round }); }}>确认公开选择</button>
       </>}
       {roleId === 'Gossip' && <>
@@ -149,7 +149,7 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
         <button className="button button--primary" data-selection-submit disabled={submitBlocked || !targetName} onClick={()=>targetName && submit({type:'klutz',id:target,intentId:crypto.randomUUID(),day:snapshot.round})}>确认呆瓜选择</button>
       </>}
       {roleId === 'Juggler' && <>
-        <p className="muted">公开猜测至多五次玩家角色。只有你作为杂耍艺人的首个白天才会产生真实信息。</p>
+        <p className="muted">公开猜测最多五名玩家的身份；仅在成为杂耍艺人的首个白天生效。</p>
         {guesses.map((guess,index)=><div className="game-section game-stack" key={index}>
           <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={guess.id?[guess.id]:[]} label={`第${index+1}次猜测玩家`} disabled={blocked} onChange={([id])=>setGuesses(current=>current.map((value,i)=>i===index?{...value,id:id??''}:value))} />
           <RoleSelection snapshot={snapshot} begin={begin} eligible={snapshot.script?.roles??[]} selected={guess.roleId?[guess.roleId]:[]} label={`第${index+1}次猜测角色`} disabled={blocked} onChange={([id])=>setGuesses(current=>current.map((value,i)=>i===index?{...value,roleId:id??''}:value))} />

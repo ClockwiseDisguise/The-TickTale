@@ -17,7 +17,7 @@ it('offers manual takeover when automatic storytelling stalls and never advances
     storytellerControl:{mode:'automated',version:1,available:true,status:'failed'} });
   const send=vi.fn(()=>true),onContinue=vi.fn();
   render(<PublicDeclarationDialog snapshot={snapshot} declaration={declaration} send={send} begin={()=>{}} now={0} onContinue={onContinue}/>);
-  const dialog=screen.getByRole('dialog',{name:'发生公开声明！'});
+  const dialog=screen.getByRole('dialog',{name:'公开声明'});
   fireEvent.click(within(dialog).getByRole('button',{name:'切换人工处理'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'control',yes:false});
   expect(within(dialog).queryByRole('button',{name:'继续'})).toBeNull();
@@ -35,7 +35,7 @@ it('announces a Moonchild public choice with its own role and wording', () => {
   const choice = { ...declaration, ability: 'moonchild' as const, intentId: 'moon-choice' };
   render(<PublicDeclarationDialog snapshot={playerSnapshot()} declaration={choice}
     result={{ ...choice, text: '已公开选择座位 3' }} send={() => true} begin={() => {}} now={0} onContinue={() => {}} />);
-  const dialog = screen.getByRole('dialog', { name: '发生公开声明！' });
+  const dialog = screen.getByRole('dialog', { name: '公开声明' });
   expect(dialog.textContent).toMatch(/公开选择/);
   expect(dialog.querySelector('.game-seat img[src$="/Moonchild.webp"]')).toBeTruthy();
   expect(dialog.textContent).not.toMatch(/猎手/);
@@ -46,8 +46,8 @@ it('omits private picker and ruling content for all non-storytellers and recogni
   const props = { snapshot:playerSnapshot(), declaration, storytellerAction:targetAction('Imp'),
     picker:<button>私密裁定选项</button>, send:vi.fn(() => true), begin:vi.fn(), now:0, onContinue:vi.fn() };
   const view = render(<PublicDeclarationDialog {...props} />);
-  const dialog = screen.getByRole('dialog', { name:'发生公开声明！' });
-  expect(within(dialog).getByText('正在等待说书人决策...')).toBeTruthy();
+  const dialog = screen.getByRole('dialog', { name:'公开声明' });
+  expect(within(dialog).getByText('正在等待说书人裁定…')).toBeTruthy();
   expect(dialog.textContent).not.toMatch(/小恶魔|私密裁定选项/);
   expect(within(dialog).queryByRole('button')).toBeNull();
   view.rerender(<PublicDeclarationDialog {...props} interrupted />);
@@ -65,7 +65,7 @@ it('preserves the storyteller action draft when a follow-up picker opens inside 
   const props = { snapshot, declaration, storytellerAction, send:vi.fn(() => true),
     begin:(value:typeof request) => { request = value; }, now:0, onContinue:vi.fn() };
   const view = render(<PublicDeclarationDialog {...props} />);
-  const dialog = screen.getByRole('dialog', {name:'发生公开声明！'});
+  const dialog = screen.getByRole('dialog', {name:'公开声明'});
   fireEvent.click(within(dialog).getByRole('button', {name:'选择 1 名玩家'}));
   act(() => request!.complete(['s2']));
   fireEvent.click(within(dialog).getByRole('button', {name:'选择 1 名玩家'}));

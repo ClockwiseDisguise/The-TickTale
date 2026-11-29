@@ -32,14 +32,14 @@ function show(roleId: string, entries: JournalEntry[], round = 1) {
 }
 
 it.each([
-  ['washerwoman', 'Washerwoman', '首夜信息将在流程到达时送达'],
-  ['librarian', 'Librarian', '首夜信息将在流程到达时送达'],
-  ['investigator', 'Investigator', '首夜信息将在流程到达时送达'],
-  ['chef', 'Chef', '首夜信息将在流程到达时送达'],
-  ['empath', 'Empath', '共情者信息流程进行中'],
-  ['fortuneteller', 'Fortuneteller', '占卜师选人流程进行中'],
+  ['washerwoman', 'Washerwoman', '首夜信息将在轮到你时送达'],
+  ['librarian', 'Librarian', '首夜信息将在轮到你时送达'],
+  ['investigator', 'Investigator', '首夜信息将在轮到你时送达'],
+  ['chef', 'Chef', '首夜信息将在轮到你时送达'],
+  ['empath', 'Empath', '共情者信息进行中'],
+  ['fortuneteller', 'Fortuneteller', '占卜师选人进行中'],
   ['undertaker', 'Undertaker', '首夜没有处决记录，无需行动'],
-  ['ravenkeeper', 'Ravenkeeper', '通常无需操作'],
+  ['ravenkeeper', 'Ravenkeeper', '平时无需操作'],
 ])('%s keeps setup identity in history without marking the night ability delivered', (role, roleId, waiting) => {
   const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: role,
     channel: 'setup', actualMessage: { type: 'identity', role, alignment: 'good' },

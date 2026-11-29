@@ -43,9 +43,9 @@ export function OfficialWikiAdvice({ role, section }: { role: Role; section: Pur
     }, () => { if (active) setData(null); });
     return () => { active = false; };
   }, [role.id, section]);
-  if (data === undefined) return <LoadingDots label="正在读取本地章节…" className="loading-state--compact" />;
-  if (!data || data.status === 'source-link') return <p className="muted">此版本未收录本节全文，可通过本节的“原文”链接阅读。</p>;
-  if (data.status === 'absent') return <p className="muted">暂无单独整理的规则细节，请结合页首能力说明阅读。</p>;
+  if (data === undefined) return <LoadingDots label="正在读取章节…" className="loading-state--compact" />;
+  if (!data || data.status === 'source-link') return <p className="muted">本节全文暂未收录，可点击“原文”链接前往阅读。</p>;
+  if (data.status === 'absent') return <p className="muted">暂无补充规则细节，请直接参考页首的能力说明。</p>;
   return <div className="wiki-official-advice" data-source-revision={data.source.revisionId}>
     {data.nodes ? <SourceNodes nodes={data.nodes} /> : data.blocks.map((block,index) => {
       if (block.kind === 'list') return <ul key={index}>{block.items.map((text,i) => <li key={i}><WikiText text={text} currentRoleId={role.id} /></li>)}</ul>;

@@ -52,7 +52,7 @@ export function SinglePlayerPage({ onLeave, mode = 'manual' }: { onLeave(): void
     });
     return () => { active = false; session?.dispose(); };
   }, [attempt, mode]);
-  if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在准备你的小镇…" /></main>;
+  if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在创建模拟对局…" /></main>;
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1>
     <p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
@@ -174,22 +174,22 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
       <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
         <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>{state.mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1></div><p>{state.mode === 'ai-storyteller' ? 'AI 主持，你操控所有玩家。切换房主管理可设置对局或重试 AI。' : '切换身份，走完每个人的故事。'}模拟对局不计入战绩。</p></div>
+        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>{state.mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1></div><p>{state.mode === 'ai-storyteller' ? '由 AI 担任说书人，你操控全部玩家；切换至房主视角可配置对局或重试 AI。' : '自由切换说书人与各座位视角，独立推演完整对局。'}模拟对局不计入战绩。</p></div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = state.tasks.filter(task => task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{actor.name}</strong><small>{actor.storyteller ? '说书人视角' : actor.id === state.hostId ? '房主管理视角' : actor.seat === null ? '观众视角' : `${actor.seat} 号玩家视角`}</small></span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
         })}</div></section>
-        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>暂无待办。可以分发角色，或继续推进当前阶段。</p>}</section>
+        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>当前暂无待办，可分发角色或继续推进阶段。</p>}</section>
         <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>
       </aside>
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
         {(localError || error) && <div className="single-player-error" role="alert">{localError || error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
-        {restarting && <p className="single-player-restarting" role="status">正在准备新的小镇…</p>}
+        {restarting && <p className="single-player-restarting" role="status">正在重置对局…</p>}
         {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined} mobileAccount={account}
           onDeclarationAdjudicate={declarationNeedsHost && !actor.storyteller ? () => select(state.hostId, true, 'decisions') : undefined} /></div>)}
       </div>
     </div>
-    {restartOpen && <Modal title="重新开始单人模拟？" onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>当前角色、决策与对局记录将被清除。新的小镇会自动安排虚拟玩家入座。</p></Modal>}
+    {restartOpen && <Modal title="重新开始单人模拟？" onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。</p></Modal>}
     {logoutOpen && <Modal title="确认退出登录？" onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>取消</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>单人模拟会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
   </div>;
 }

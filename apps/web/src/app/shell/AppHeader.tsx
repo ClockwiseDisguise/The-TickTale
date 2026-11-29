@@ -19,7 +19,7 @@ export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, '
       <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
     </button>
     <div className="app-header__right">
-      <span className="header-note">每个故事，都有另一面。</span>
+      <span className="header-note">钟声之下，真假难辨。</span>
       {profile && <AccountMenu {...menu} profile={profile} />}
     </div>
   </header>;

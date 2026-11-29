@@ -21,7 +21,7 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
     setFilters(current => ({ ...current, [key]: value }));
     setPages([]);
   }
-  if (denied) return <p role="alert">当前账号已无法查看这些对局。</p>;
+  if (denied) return <p role="alert">你暂无权限查看这些对局记录。</p>;
   if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected(undefined)} onDenied={revoke} />;
   const cursor = pages.at(-1);
   const search = queryString({ ...filters, afterAt: cursor?.at, afterGameId: cursor?.gameId });

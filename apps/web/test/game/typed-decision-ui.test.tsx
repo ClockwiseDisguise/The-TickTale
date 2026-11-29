@@ -123,7 +123,7 @@ it('requires a fresh registration choice if multiple roles return after permissi
 });
 it('confirmation describes protection without promising death and sends exact acknowledgment',()=>{
  const {send,item}=open({type:'confirmation',reference:{action:'kill',targets:[2],impaired:false,protected:true,outcome:'passive-protection-only'}});
- expect(screen.getByText('当前被动保护会阻止本次死亡。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
+ expect(screen.getByText('当前存在保护效果，本次死亡将被阻止。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 it('waits for the ruling when the chosen role has multiple permitted registrations', () => {
@@ -164,7 +164,7 @@ it('does not present the generic preview remaining field as a Virgin ability for
 
 it.each([
  { title: '猎手公开声明', reference: { ability: 'slayer', role: 'mayor', alive: false, remaining: 0, target: 2 } },
- { title: '受理提名', reference: { action: 'accept-nomination', nomineeRole: 'mayor', alive: true, targets: [1, 2] } },
+ { title: '确认提名', reference: { action: 'accept-nomination', nomineeRole: 'mayor', alive: true, targets: [1, 2] } },
 ] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ title, reference }) => {
  const item = targetAction('Mayor');
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, roleId: 'mayor', type: 'confirmation', reference };

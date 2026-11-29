@@ -299,12 +299,12 @@ export function BubbleThemes() {
     const nextNameError = editor.kind === 'image' ? undefined : validateName(form.name);
     const nextImageError = editor.kind === 'layout' ? undefined : form.image ? undefined : '请选择素材图片';
     const slice = parseSlice(form.slice);
-    const nextSliceError = !slice ? '四条切片都必须是非负整数'
+    const nextSliceError = !slice ? '四条切片均须为 0 或正整数'
       : dims ? sliceGeometryError(slice, dims) : undefined;
     const scaleBp = parseScaleBp(form.scale);
-    const nextScaleError = scaleBp === undefined ? '缩放必须大于 0，且不超过可存储范围' : undefined;
+    const nextScaleError = scaleBp === undefined ? '缩放倍率须大于 0 且在允许范围内' : undefined;
     const textColor = normalizeColor(form.textColor);
-    const nextColorError = textColor === undefined ? '文字色必须是 #rrggbb' : undefined;
+    const nextColorError = textColor === undefined ? '文字色须为有效的十六进制颜色值（如 #ffffff）' : undefined;
     setNameError(nextNameError ?? '');
     setImageError(nextImageError ?? '');
     setSliceError(nextSliceError ?? '');
@@ -328,7 +328,7 @@ export function BubbleThemes() {
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
       setNotice(editor.kind === 'create'
-        ? `气泡主题「${theme.name}」已创建，服务端解析尺寸 ${theme.width} × ${theme.height}px。`
+        ? `气泡主题「${theme.name}」已创建（尺寸 ${theme.width} × ${theme.height}px）。`
         : editor.kind === 'layout'
           ? `气泡主题「${theme.name}」的布局已更新。`
           : `气泡主题「${theme.name}」的图片已更新，新尺寸 ${theme.width} × ${theme.height}px。`);
@@ -353,11 +353,11 @@ export function BubbleThemes() {
       if (pending.kind === 'delete') {
         await deleteBubbleTheme(pending.theme.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`气泡主题「${pending.theme.name}」已删除，引用它的账号已切换为原生气泡。`);
+        setNotice(`气泡主题「${pending.theme.name}」已删除，正在使用它的账号已切回默认气泡。`);
       } else {
         const { theme } = await updateBubbleTheme(pending.theme.id, { disabled: true });
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`气泡主题「${theme.name}」已停用，玩家不会再看到这个选择。`);
+        setNotice(`气泡主题「${theme.name}」已停用，玩家端将不再展示该选项。`);
       }
       setPending(null);
       setRevision(value => value + 1);
@@ -408,7 +408,7 @@ export function BubbleThemes() {
 
   return <>
     <div className="invitation-toolbar">
-      <div><h2>气泡主题素材</h2><p className="muted">上传并维护玩家可选的聊天气泡；停用只影响新选择，删除会清除账号引用。</p></div>
+      <div><h2>气泡主题素材</h2><p className="muted">上传并维护玩家可选的聊天气泡；停用不影响已选用账号，删除会恢复默认气泡。</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增气泡主题</button>
@@ -454,7 +454,7 @@ export function BubbleThemes() {
           <Field label="素材图片" error={imageError} hint={`PNG / WebP（静态、建议透明）；最大 ${MAX_MEGABYTES}MB。`}>
             <input type="file" accept="image/png,image/webp" aria-label="素材图片" disabled={busy} onChange={event => { const file = event.target.files?.[0]; void chooseImage(file); event.target.value = ''; }} />
           </Field>
-          {source && dims && <p className="bubble-theme-dims">源图尺寸 {dims.width} × {dims.height}px{form.imageDims ? '（上传预览，保存后以服务端解析为准）' : '（服务端解析）'}</p>}
+          {source && dims && <p className="bubble-theme-dims">源图尺寸 {dims.width} × {dims.height}px{form.imageDims ? '（本地预览，保存后以实际尺寸为准）' : ''}</p>}
         </>}
         <div className="bubble-theme-slices">
           {(['top', 'right', 'bottom', 'left'] as const).map(key => <Field key={key} label={`切片·${SLICE_LABELS[key]}`}>
@@ -468,7 +468,7 @@ export function BubbleThemes() {
           <input type="number" min="0.001" step="0.001" inputMode="decimal" disabled={busy} value={form.scale}
             onChange={event => { patchForm({ scale: event.target.value }); setScaleError(''); setSaveError(''); }} />
         </Field>
-        <Field label="文字色" error={colorError} hint="素材底色不同，文字色也不同；保存为小写 #rrggbb。">
+        <Field label="文字色" error={colorError} hint="请根据气泡底色选择对比度清晰的文字颜色。">
           <input type="color" disabled={busy} value={/^#[0-9a-f]{6}$/i.test(form.textColor) ? form.textColor : '#000000'}
             onChange={event => { patchForm({ textColor: event.target.value }); setColorError(''); setSaveError(''); }} />
         </Field>
@@ -487,7 +487,7 @@ export function BubbleThemes() {
                   <br />最小气泡 {geometry.minWidth} × {geometry.minHeight}px（极短消息也不会塌陷）
                 </p>
               </>
-              : <p className="bubble-theme-preview__empty">填好四条切片、缩放与文字色后，这里会按 border-image 渲染长短消息。</p>}
+              : <p className="bubble-theme-preview__empty">填好切片、缩放与文字色后，此处将预览长短消息的渲染效果。</p>}
           </div>
           : <p className="bubble-theme-preview__empty">上传素材后显示九宫格预览与切线位置。</p>}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
@@ -500,7 +500,7 @@ export function BubbleThemes() {
       footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setPending(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void runAction()}>{busy ? '正在处理…' : pending.kind === 'delete' ? '确认删除' : '确认停用'}</button></>}
     >
       <p>{pending.kind === 'delete'
-        ? `删除「${pending.theme.name}」后，仍选用它的账号会自动回到原生气泡，图片也不能恢复。`
+        ? `删除「${pending.theme.name}」后，仍选用它的账号会自动切回默认气泡，图片也不能恢复。`
         : `停用「${pending.theme.name}」后，玩家不会再看到这个选择；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}

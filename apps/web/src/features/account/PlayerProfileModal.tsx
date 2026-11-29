@@ -47,7 +47,7 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
       <Avatar profile={state.profile} size={88} />
       <h3>{state.profile.displayName}</h3>
       <p className="muted">@{state.profile.username}</p>
-      <p className="player-profile__joined">加入钟楼于 {formatJoined(state.profile.createdAt)}</p>
+      <p className="player-profile__joined">{formatJoined(state.profile.createdAt)} 加入</p>
       {state.recordsHidden && <p className="muted">该玩家未向你公开胜率统计</p>}
     </div>{!state.recordsHidden && <div className="player-records">
       <h3>胜率统计</h3><GameStats key={accountId} accountId={accountId} /></div>}</>}

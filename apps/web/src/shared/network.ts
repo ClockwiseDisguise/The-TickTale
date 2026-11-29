@@ -30,9 +30,7 @@ export async function http<T>(path: string, body?: unknown, method = body === un
     throw failure;
   }
   if (data === null) {
-    const type = response.headers.get('content-type') ?? '无 Content-Type';
-    const redirected = response.redirected ? `，已被重定向到 ${response.url}` : '';
-    throw new HttpFailure(`服务端返回了非 JSON 响应（HTTP ${response.status}，${type}${redirected}）。请确认 /api 已由反向代理转发到后端。`, response.status);
+    throw new HttpFailure(`服务响应异常（HTTP ${response.status}），请稍后重试或联系管理员。`, response.status);
   }
   return data as T;
 }
@@ -78,9 +76,9 @@ export class Connection {
     socket.onmessage = event => {
       if (this.socket !== socket || this.disposed) return;
       let raw: unknown;
-      try { raw = JSON.parse(String(event.data)); } catch { this.onError('收到无法读取的服务器消息'); return; }
+      try { raw = JSON.parse(String(event.data)); } catch { this.onError('收到异常消息，请稍后重试'); return; }
       const parsed = serverMessageSchema.safeParse(raw);
-      if (!parsed.success) { this.onError('服务器消息格式不兼容，请刷新后重试。'); return; }
+      if (!parsed.success) { this.onError('连接数据异常，请刷新页面后重试。'); return; }
       const message = parsed.data;
       if (message.kind === 'response') {
         const pending = this.pending.get(message.requestId);
@@ -110,7 +108,7 @@ export class Connection {
     };
     socket.onclose = event => {
       if (this.socket !== socket || this.disposed) return;
-      this.socket = null; this.rejectPending('连接已断开；请等待重连后确认最新状态，再重试操作。'); this.onStatus('disconnected');
+      this.socket = null; this.rejectPending('连接已断开，请等待重连后再试。'); this.onStatus('disconnected');
       if (event.code === 1008) {
         // 服务端每次请求都会复核 Cookie；1008 表示会话已失效。用一次请求确认原因，
         // 401 由统一处理回到登录页；其他原因（如限流）按退避重连。
@@ -133,10 +131,10 @@ export class Connection {
   }
   request(request: Request): Promise<unknown> {
     const socket = this.socket;
-    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('尚未连接服务器，请等待重连。'));
+    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('连接尚未就绪，请稍候重试。'));
     const requestId = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error('服务器响应超时，请先核对最新状态再重试。')); }, 20_000);
+      const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error('请求超时，请核对当前状态后重试。')); }, 20_000);
       this.pending.set(requestId, { resolve, reject, timeout });
       try { socket.send(JSON.stringify({ ...request, version: PROTOCOL_VERSION, kind: 'request', requestId })); }
       catch { clearTimeout(timeout); this.pending.delete(requestId); reject(new Error('发送失败，请等待连接恢复。')); }

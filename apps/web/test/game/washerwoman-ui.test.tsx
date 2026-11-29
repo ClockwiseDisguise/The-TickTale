@@ -85,8 +85,8 @@ it('notifies from another tab, navigates to My Role, and retains the receipt aft
   const view = render(<GameRoom {...props} />);
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   act(() => store.replace(playerSnapshot({nightInformation:[{id:'receipt',channel:'ability',messageType:'twoPlayersOneRole',sourceRoleId:'Washerwoman',round:1,playerIds:['s2','s4'],roleId:'Librarian',text:'2号与4号中有一人是图书管理员。'}]})));
-  expect(screen.getByRole('dialog', { name: '您已获得信息' })).toBeTruthy();
-  expect(screen.getByRole('dialog').textContent).toContain('说书人已向您发送夜晚信息');
+  expect(screen.getByRole('dialog', { name: '收到夜晚信息' })).toBeTruthy();
+  expect(screen.getByRole('dialog').textContent).toContain('说书人已向你发送夜晚信息');
   expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '去查看' }));
   expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
@@ -96,7 +96,7 @@ it('notifies from another tab, navigates to My Role, and retains the receipt aft
 
   expect(screen.getByRole('region', { name: '收到的信息' }).textContent).toContain('中有一人是');
   view.unmount(); render(<GameRoom {...props} />);
-  expect(screen.queryByRole('dialog', { name: '您已获得信息' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '收到夜晚信息' })).toBeNull();
   expect(screen.getByRole('region', { name: '收到的信息' }).textContent).toContain('中有一人是');
 });
 

@@ -32,7 +32,7 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
 
   if (!active || seen) return null;
   const faction = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction;
-  return <Modal title="故事落幕" dismissible={false} onClose={() => undefined}
+  return <Modal title="终局揭晓" dismissible={false} onClose={() => undefined}
     footer={<button className="button button--primary" onClick={acknowledge}>查看结算<Check size={16} /></button>}>
     <div className={`game-result game-result--${snapshot.winner}`}>
       <Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2>
@@ -84,7 +84,7 @@ export function SettlementPanel({ snapshot, leave, selectedSeatId, selectedEntry
           {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">自以为是{perceivedRole.name}</p>}
         </div>
         <button type="button" className="text-button" onClick={onClearSeat}>查看全局回顾</button>
-      </div> : <div className="settlement-history__heading"><h3>全局回顾</h3><p>点击圆桌上的玩家，查看与他有关的经历。</p></div>}
+      </div> : <div className="settlement-history__heading"><h3>全局回顾</h3><p>点击圆桌上的玩家，查看其在本局中的相关记录。</p></div>}
 
       <div className="settlement-toolbar"><label htmlFor={phaseId}>昼夜</label>
         <select id={phaseId} value={phaseFilter} onChange={event => setPhaseFilter(event.target.value)}>
@@ -92,7 +92,7 @@ export function SettlementPanel({ snapshot, leave, selectedSeatId, selectedEntry
           {phases.map(label => <option key={label} value={label}>{label}</option>)}
         </select>
       </div>
-      {selectedEntries.length > 0 && <p className="settlement-related" role="status">{related.length ? `圆桌已标出 ${related.map(number => `${number}号`).join('、')}` : '本事件没有直接关联的座位'}</p>}
+      {selectedEntries.length > 0 && <p className="settlement-related" role="status">{related.length ? `圆桌已标出 ${related.map(number => `${number}号`).join('、')}` : '该记录未关联特定座位'}</p>}
       {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
       {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label="正在同步回顾记录…" />}
       {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true }}

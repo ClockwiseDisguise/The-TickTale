@@ -8,6 +8,6 @@ export const GAME_COPY = {
     confirm: '确认',
   },
   journal: {
-    initialIdentitiesDealt: '各玩家均已得知自己视角下的身份',
+    initialIdentitiesDealt: '已向所有玩家分发身份',
   },
 };

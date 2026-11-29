@@ -25,16 +25,16 @@ function validateName(value: string) {
 
 function validateBaseUrl(value: string) {
   const baseUrl = value.trim();
-  if (!baseUrl) return '请输入 baseUrl';
-  if (baseUrl.length > MAX_AI_BASE_URL_LENGTH) return `baseUrl 不能超过 ${MAX_AI_BASE_URL_LENGTH} 个字符`;
+  if (!baseUrl) return '请输入接口地址';
+  if (baseUrl.length > MAX_AI_BASE_URL_LENGTH) return `接口地址不能超过 ${MAX_AI_BASE_URL_LENGTH} 个字符`;
   let url: URL;
   try {
     url = new URL(baseUrl);
   } catch {
-    return '请输入有效的 HTTP(S) 绝对地址';
+    return '请输入有效的 HTTP 或 HTTPS 地址';
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'baseUrl 仅支持 HTTP(S) 地址';
-  if (url.username || url.password || url.search || url.hash) return 'baseUrl 不能包含凭据、查询参数或片段';
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return '仅支持 HTTP 或 HTTPS 地址';
+  if (url.username || url.password || url.search || url.hash) return '地址中不能包含账号密码、查询参数或锚点';
   return undefined;
 }
 
@@ -46,7 +46,7 @@ function loadErrorMessage(error: unknown) {
 
 function saveErrorMessage(error: unknown) {
   if (!(error instanceof HttpFailure)) return '预设未能保存，请检查网络后重试。';
-  if (error.code === 'invalid-ai-preset') return '预设名称或 baseUrl 不符合要求；公网服务须使用 HTTPS，本机或内网服务可使用 HTTP。';
+  if (error.code === 'invalid-ai-preset') return '预设名称或接口地址不符合要求（公网地址须使用 HTTPS，本机或内网可使用 HTTP）。';
   if (error.code === 'ai-preset-limit-reached') return '可用 AI 预设数量已达上限。';
   if (error.code === 'ai-preset-not-found') return '该预设已不存在，请关闭弹窗并刷新列表。';
   if (error.status === 403) return '管理权限已失效，请重新登录管理员账号。';
@@ -142,11 +142,11 @@ export function AiPresets() {
       if (pending.kind === 'delete') {
         await deleteAiPreset(pending.preset.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`AI 预设「${pending.preset.name}」已删除，引用它的账号配置已失效。`);
+        setNotice(`AI 预设「${pending.preset.name}」已删除，使用该预设的账号配置已失效。`);
       } else {
         const { preset } = await disableAiPreset(pending.preset.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`AI 预设「${preset.name}」已禁用，地址未变更时重新启用后既有配置可恢复。`);
+        setNotice(`AI 预设「${preset.name}」已禁用，未修改地址前重新启用可恢复原有配置。`);
       }
       setPending(null);
       setRevision(value => value + 1);
@@ -169,7 +169,7 @@ export function AiPresets() {
     try {
       const updated = await enableAiPreset(preset.id);
       if (epoch !== permissionEpoch.current) return;
-      setNotice(`AI 预设「${updated.preset.name}」已启用；地址未变更的账号配置已恢复，地址已变更的条目需重新填写密钥。`);
+      setNotice(`AI 预设「${updated.preset.name}」已启用；未变更地址的配置已恢复，变更过地址的需重新填写密钥。`);
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
@@ -214,7 +214,7 @@ export function AiPresets() {
 
   return <>
     <div className="invitation-toolbar">
-      <div><h2>AI 服务预设</h2><p className="muted">配置模型服务的名称与 baseUrl，供账号设置 AI 模型时选择。</p></div>
+      <div><h2>AI 服务预设</h2><p className="muted">配置模型服务的名称与接口地址，供账号配置 AI 模型时选用。</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增预设</button>
@@ -225,7 +225,7 @@ export function AiPresets() {
     {!presets && !loadError && <LoadingDots label="正在读取 AI 预设…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {presets && (presets.length === 0
-      ? <EmptyState title="还没有 AI 预设" description="新增一个命名预设，供账号配置模型时使用。" />
+      ? <EmptyState title="还没有 AI 预设" description="新增一条服务预设，供账号配置 AI 模型时选用。" />
       : <ul className="admin-list" aria-label="AI 预设列表" aria-busy={loading}>{presets.map(preset => <li key={preset.id}>
         <div className="admin-row-main"><strong>{preset.name}<span className="admin-status">{presetStatus(preset)}</span></strong><span>{preset.baseUrl}</span><small>地址修订：v{preset.revision}</small></div>
         <div className="admin-row-actions">
@@ -249,7 +249,7 @@ export function AiPresets() {
         <Field label="预设名称" error={nameError} hint={`最多 ${MAX_AI_PRESET_NAME_LENGTH} 个字符，用于账号选择服务。`}>
           <input autoFocus maxLength={MAX_AI_PRESET_NAME_LENGTH * 2} value={name} disabled={busy} onChange={event => { setName(event.target.value); setNameError(''); setSaveError(''); }} />
         </Field>
-        <Field label="baseUrl" error={baseUrlError} hint="例如 https://api.example.com/v1/chat/completions；不要包含凭据、查询参数或片段。">
+        <Field label="接口地址" error={baseUrlError} hint="例如 https://api.example.com/v1/chat/completions；不要包含账号密码、查询参数或锚点。">
           <input type="url" autoComplete="off" spellCheck={false} maxLength={MAX_AI_BASE_URL_LENGTH} placeholder="https://api.example.com/v1/chat/completions" value={baseUrl} disabled={busy} onChange={event => { setBaseUrl(event.target.value); setBaseUrlError(''); setSaveError(''); }} />
         </Field>
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
@@ -262,8 +262,8 @@ export function AiPresets() {
       footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setPending(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void runAction()}>{busy ? '正在处理…' : pending.kind === 'delete' ? '确认删除' : '确认禁用'}</button></>}
     >
       <p>{pending.kind === 'delete'
-        ? `删除「${pending.preset.name}」后，引用它的账号配置将立即无法继续使用，且不能恢复。预设记录会从数据库中彻底删除。`
-        : `禁用「${pending.preset.name}」后，引用它的账号暂时无法使用该预设；已保存的密钥不会丢失，地址未变更时重新启用后即可恢复。`}</p>
+        ? `删除「${pending.preset.name}」后无法恢复，正在使用该预设的账号配置将立即失效。`
+        : `禁用「${pending.preset.name}」后，相关账号将暂时无法使用该预设；已保存的密钥不会丢失，重新启用即可恢复。`}</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;

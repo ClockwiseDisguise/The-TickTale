@@ -29,7 +29,7 @@ it('fires automatic entry once even when the still-visible parent rerenders whil
     return <><output>进入次数：{entries}</output><RoomForm creating profile={profile} onEnterRoom={() => setEntries(value => value + 1)} onNavigate={() => {}} onResume={() => {}} notify={() => {}} /></>;
   }
   render(<Harness />);
-  fireEvent.change(screen.getByPlaceholderText('例如：鸦影镇 · 今夜无眠'), { target: { value: '新房间' } });
+  fireEvent.change(screen.getByPlaceholderText('例如：周五晚暗流局'), { target: { value: '新房间' } });
   fireEvent.change(document.getElementById('room-key')!, { target: { value: 'ROOM123' } });
   fireEvent.click(screen.getByRole('button', { name: '创建房间' }));
   await act(async () => { await vi.advanceTimersByTimeAsync(300); });

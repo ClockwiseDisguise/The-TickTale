@@ -154,7 +154,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const confirmText = action?.kind === 'email' ? '保存邮箱' : action?.kind === 'password' ? '确认重置' : '确认操作';
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   return <main className="account-main admin-page account-section-page">
-    <AccountPageHeader title="后台管理" description={<>管理用户与房间，查看<em>对局记录与 AI 用量</em>，维护外观和服务。</>} onHome={onHome}
+    <AccountPageHeader title="后台管理" description={<>账号、房间、<em>对局记录</em>与系统服务管理。</>} onHome={onHome}
       actions={<span className="admin-identity"><Shield size={16} />{profile.displayName}</span>} />
     <div className="admin-layout">
     <AdminNavigation tab={tab} onChange={changeTab} />
@@ -163,7 +163,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         : tab === 'games' ? <GameArchive initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
         : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
-      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '查找账号，管理资料与登录权限。' : '查看房间状态、成员与剧本，管理进行中的房间。'}</p></div>
+      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '查看房间状态与成员，可按需解散房间。'}</p></div>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();
         const nextQuery = search.trim();
@@ -185,26 +185,26 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
-        </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '不可用'} · 说书人 {room.storytellerDisplayName ?? '不可用'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
+        </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '暂无'} · 说书人 {room.storytellerDisplayName ?? '暂无'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
         <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={stale || busy || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={stale || busy || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
       </>}
     </section>
     </div>
     {action && <Modal title={modalTitle} dismissible={!busy} onClose={() => setAction(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setAction(null)}>取消</button><button type="button" className={action.kind === 'email' || action.kind === 'password' ? 'button button--primary' : 'button button--danger'} disabled={busy || stale} onClick={() => void execute()}>{busy ? busyText : confirmText}</button></>}>
       {action.kind === 'email' ? <>
-        <p>修改「{action.account.displayName}」（@{action.account.username}）的邮箱；邮箱只用于账号展示与唯一性，不参与登录。</p>
+        <p>修改「{action.account.displayName}」（@{action.account.username}）的邮箱；邮箱仅用于账号展示，不参与登录。</p>
         <Field label="新邮箱" error={fieldError} hint="仅支持主流邮箱服务商，如 gmail.com、qq.com、163.com。">
           <input type="email" autoFocus maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setFieldError(''); }} />
         </Field>
       </> : action.kind === 'password' ? <>
         <p>直接为「{action.account.displayName}」（@{action.account.username}）设置新密码，旧密码会立即失效。</p>
-        <Field label="新密码" error={fieldError} hint="8–128 个字符；重置后请通过可信渠道告知用户。">
+        <Field label="新密码" error={fieldError} hint="8–128 个字符，重置后请私下告知用户。">
           <input type="password" autoComplete="new-password" autoFocus maxLength={256} value={password} onChange={event => { setPassword(event.target.value); setFieldError(''); setConfirmError(''); }} />
         </Field>
         <Field label="确认新密码" error={confirmError}>
           <input type="password" autoComplete="new-password" maxLength={256} value={passwordConfirmation} onChange={event => { setPasswordConfirmation(event.target.value); setConfirmError(''); }} />
         </Field>
-      </> : <p>{action.kind === 'room' ? `房间「${action.room.title}」（${action.room.id}）将关闭，所有成员会被移出${action.room.hasActiveGame ? '，正在进行的对局也会中断' : ''}。` : action.account.status === 'active' ? `停用「${action.account.displayName}」（@${action.account.username}）后，该账号将无法继续登录，待处理好友申请会被清理。` : `恢复「${action.account.displayName}」（@${action.account.username}）的登录权限。`}</p>}
+      </> : <p>{action.kind === 'room' ? `房间「${action.room.title}」（${action.room.id}）将关闭，所有成员会被移出${action.room.hasActiveGame ? '，正在进行的对局也会中断' : ''}。` : action.account.status === 'active' ? `停用「${action.account.displayName}」（@${action.account.username}）后，该账号将无法继续登录，并取消其待处理的好友申请。` : `恢复「${action.account.displayName}」（@${action.account.username}）的登录权限。`}</p>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
     {viewed && <PlayerProfileModal accountId={viewed.id} fallbackName={viewed.displayName} onClose={() => setViewed(null)} />}
@@ -222,11 +222,11 @@ function validateEmail(value: string): string | undefined {
 
 /** 只给可预期错误码具体文案；服务商白名单与唯一性仍以服务端裁定为准。 */
 function describeActionError(error: unknown): string {
-  if (!(error instanceof HttpFailure)) return '操作未成功，请刷新列表确认最新状态后重试。';
+  if (!(error instanceof HttpFailure)) return '操作未成功，请刷新后重试。';
   if (error.code === 'invalid-email') return '该邮箱不受支持，请使用主流邮箱服务商。';
   if (error.code === 'email-taken') return '该邮箱已被其他账号使用。';
   if (error.code === 'invalid-password') return '新密码需为 8–128 个字符。';
   if (error.code === 'account-not-found') return '账号不存在，请刷新列表后重试。';
   if (error.status === 403) return '没有权限执行此操作，请刷新后确认账号状态。';
-  return '操作未成功，请刷新列表确认最新状态后重试。';
+  return '操作未成功，请刷新后重试。';
 }

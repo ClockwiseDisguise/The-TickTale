@@ -53,7 +53,7 @@ it.each([
   expect(error.textContent).toMatch(message);
   expect(input('公聊间隔最小值（秒）').getAttribute('aria-describedby')).toBe(error.id);
   expect(input('公聊间隔最小值（秒）').getAttribute('aria-invalid')).toBe('true');
-  expect(input('冷场兜底间隔最小值（秒）').getAttribute('aria-invalid')).not.toBe('true');
+  expect(input('冷场接话间隔最小值（秒）').getAttribute('aria-invalid')).not.toBe('true');
   expect(send).not.toHaveBeenCalled();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '开始对局' }).disabled).toBe(true);
 });
@@ -106,13 +106,13 @@ it('echoes custom ranges and lets the room host clear one override before distri
   openAdvanced();
   expect(input('公聊间隔最小值（秒）').value).toBe('0.5');
   expect(input('公聊间隔最大值（秒）').value).toBe('5.25');
-  expect(input('冷场兜底间隔最小值（秒）').value).toBe('20');
-  expect(input('冷场兜底间隔最大值（秒）').value).toBe('30');
+  expect(input('冷场接话间隔最小值（秒）').value).toBe('20');
+  expect(input('冷场接话间隔最大值（秒）').value).toBe('30');
   fireEvent.click(section().getByRole('button', { name: '恢复公聊间隔默认值' }));
   expect(start.disabled).toBe(true);
   fireEvent.click(start);
   expect(distribute).not.toHaveBeenCalled();
-  fireEvent.change(input('冷场兜底间隔最小值（秒）'), { target: { value: '0.5' } });
+  fireEvent.change(input('冷场接话间隔最小值（秒）'), { target: { value: '0.5' } });
   fireEvent.click(save());
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'aiSpeech', aiSpeech: {
     preset: 'brisk', ambientGap: { minSeconds: 0.5, maxSeconds: 30 },

@@ -55,7 +55,7 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
     <section className="welcome-panel">
       <p className="eyebrow">MAKE IT YOURS</p>
       <h1 tabIndex={-1} className="welcome-panel__title welcome-step__title">你的模样</h1>
-      <p className="welcome-panel__lead">定制你专属的个性设置。本页的修改立即生效，请在右侧预览。</p>
+      <p className="welcome-panel__lead">自定义你的头像、气泡与看板娘。各项修改实时生效，可在右侧预览效果。</p>
 
       <div className="welcome-setting-card">
         <div className="welcome-setting-card__heading"><UserRound size={17} /><h2>头像</h2></div>

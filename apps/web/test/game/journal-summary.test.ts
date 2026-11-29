@@ -12,7 +12,7 @@ it('collapses only initial identity receipts for the storyteller while retaining
     journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'monk', alignment: 'good' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.map(row => row.text)).toEqual(['各玩家均已得知自己视角下的身份', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
+  expect(rows.map(row => row.text)).toEqual(['已向所有玩家分发身份', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
   expect(rows[0]!.entries).toHaveLength(2);
   expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 1 })[0]!.text).toContain('你的角色是洗衣妇');
 });
@@ -39,7 +39,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(5, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.at(-1)!.text).toBe('各玩家均已得知自己视角下的身份');
+  expect(rows.at(-1)!.text).toBe('已向所有玩家分发身份');
   expect(rows.at(-1)!.entries).toHaveLength(2);
   expect(rows.flatMap(row => row.entries)).toHaveLength(entries.length);
   const firstNight = [...entries,
@@ -47,7 +47,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(7, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const later = summarizeJournal(firstNight, { storyteller: true });
-  expect(later.filter(row => row.text === '各玩家均已得知自己视角下的身份')).toHaveLength(1);
+  expect(later.filter(row => row.text === '已向所有玩家分发身份')).toHaveLength(1);
   expect(later.at(-1)!.text).toContain('收到的身份是小恶魔');
   expect(later.flatMap(row => row.entries)).toHaveLength(firstNight.length);
 });

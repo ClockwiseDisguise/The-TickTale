@@ -9,7 +9,7 @@ import { journalEntry } from '../fixtures/journal';
 const first = { actor: 2, target: 3, ability: 'slayer' as const, intentId: 'first-claim' };
 const second = { actor: 4, target: 5, ability: 'slayer' as const, intentId: 'second-claim' };
 const resolved = { ...first, text: '没有发生任何事' };
-const publicTitle = '发生公开声明！';
+const publicTitle = '公开声明';
 const adjudicate = '确认本次声明并公布结果';
 const day = playerSnapshot({ phase: 'day', gameId: 'declaration-game' });
 

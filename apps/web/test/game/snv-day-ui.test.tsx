@@ -16,7 +16,7 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   expect(send).toHaveBeenCalledWith({ type: 'privateVisit', key: 'artist', text: '2号是恶魔吗？', intentId: expect.any(String) });
   const command = send.mock.calls[0];
   view.unmount(); render(<DeclarationPanel {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: '重试同一私访' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)).toEqual(command);
 });
 it('杂耍艺人可在角色声明中选择玩家与角色后公开猜测', () => {

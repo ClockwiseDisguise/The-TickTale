@@ -26,7 +26,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
     {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? playerName(actor.number, actor.name) : '玩家'}`}</h3></div>}
     {host && action.stage === 'decision' ? <>
       <p className="ability-description">{role?.text}</p>
-      {action.canAdjust && <p className="game-callout">该玩家醉酒或中毒，请按其认知角色选择本次告知的信息。</p>}
+      {action.canAdjust && <p className="game-callout">该玩家处于醉酒或中毒状态，请选择本次要告知他的信息。</p>}
       {choice ? <>
         <div className="information-tokens" aria-label={`${role?.name}信息选择`}>
           <div className="information-slot information-slot--pair">
@@ -42,7 +42,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
         </div>
         {choice.allowNone && <button className="button button--secondary night-empty-option" disabled={blocked} aria-pressed={!!choice.noneSelected} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'none', yes: !choice.noneSelected })}>{noneLabel}</button>}
         <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />发送信息</button>
-      </> : <p role="status" className="muted">正在等待可选范围…</p>}
+      </> : <p role="status" className="muted">正在加载可选项…</p>}
     </> : <div className="game-waiting"><Moon size={24} /><p>等待说书人发送信息…</p></div>}
   </section>;
 }

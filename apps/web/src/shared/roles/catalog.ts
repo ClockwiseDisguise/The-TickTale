@@ -8,9 +8,9 @@ export interface Role {
 export const ROLES: Role[] = publicRoleDescriptions.map(role => ({ ...role, icon: `/char-avatar/${role.id}.webp` }));
 export const roleById = (id?: string) => ROLES.find(item => item.id === id);
 export const SCRIPTS = [
-  { id: 'tb', name: '暗流涌动', icon: '/compact/script-icon/Tb.webp', subtitle: '平静小镇下，暗流已经涌动。', roles: editionRoles.tb },
-  { id: 'bmr', name: '黯月初升', icon: '/compact/script-icon/Bmr.webp', subtitle: '死亡并非终点，也不总是事实。', roles: editionRoles.bmr },
-  { id: 'snv', name: '梦殒春宵', icon: '/compact/script-icon/Snv.webp', subtitle: '在迷梦与疯狂之间，寻找真相。', roles: editionRoles.snv },
+  { id: 'tb', name: '暗流涌动', icon: '/compact/script-icon/Tb.webp', subtitle: '初入小镇的经典剧本，信息、醉毒与伪装在此交锋。', roles: editionRoles.tb },
+  { id: 'bmr', name: '黯月初升', icon: '/compact/script-icon/Bmr.webp', subtitle: '死亡与守护瞬息万变，真凶藏在多变的夜色之中。', roles: editionRoles.bmr },
+  { id: 'snv', name: '梦殒春宵', icon: '/compact/script-icon/Snv.webp', subtitle: '流言、疯狂与信息博弈交织，每句话都值得推敲。', roles: editionRoles.snv },
 ];
 
 /** Older server rooms use the full edition id; the artwork uses the catalogue id. */

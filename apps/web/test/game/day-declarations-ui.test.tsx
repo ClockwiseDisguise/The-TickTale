@@ -28,7 +28,7 @@ it('offers the identical Slayer ceremony to a dead bluffing player and retains i
   const first = send.mock.calls[0]![0];
   expect(first).toMatchObject({ type: 'slayerClaim', id: snapshot.seats[1]!.id, intentId: expect.any(String) });
   view.unmount(); render(<DeclarationPanel {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: '重试同一声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)![0]).toEqual(first);
 });
 it('offers any dead player a Moonchild public choice of a living player on the first day after death', () => {
@@ -120,7 +120,7 @@ it('shows acceptance without a ballot and distinguishes an actual execution from
   const snapshot = { ...voteSnapshot(), dayStage: 'accepting' as const };
   const props = { snapshot, room, send: () => true, begin() {}, now: 0 };
   const view = render(<VotingPanel {...props} />);
-  expect(screen.getByText('正在受理提名')).toBeTruthy();
+  expect(screen.getByText('正在确认提名')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '举手' })).toBeNull();
   view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, dayStage: 'complete', executedToday: true }} />);
   expect(screen.getByText('今日已发生处决，等待说书人进入夜晚')).toBeTruthy();
@@ -142,10 +142,10 @@ it('clears a reconnect retry from its own authoritative completion even after an
   sessionStorage.setItem(key, JSON.stringify({ id: '2', intentId: 'old-intent' }));
   const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
-  expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '重新提交' })).toBeTruthy();
   view.unmount();
   render(<DeclarationPanel {...props} snapshot={{ ...snapshot, declarationResult: { actor: 2, ability: 'slayer', target: 3, intentId: 'new-intent', text: '没有发生任何事' }, completedDeclarationIntents: ['old-intent'] }} />);
-  expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
   expect(screen.getByRole('button', { name: '公开声明角色' })).toBeTruthy();
   expect(sessionStorage.getItem(key)).toBeNull();
   expect(props.send).not.toHaveBeenCalled();
@@ -157,8 +157,8 @@ it.each(['game', 'actor'] as const)('keeps retry identity bound to its %s when t
   sessionStorage.setItem(oldKey, JSON.stringify({ id: '2', intentId: 'old-intent' }));
   const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
-  expect(screen.getByRole('button', { name: '重试同一声明' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '重新提交' })).toBeTruthy();
   view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, ...(scope === 'game' ? { gameId: 'new-game' } : { selfSeatId: '2' }), completedDeclarationIntents: [] }} />);
-  expect(screen.queryByRole('button', { name: '重试同一声明' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
   expect(sessionStorage.getItem(oldKey)).not.toBeNull();
 });

@@ -1,4 +1,4 @@
-export const validateDisplayName = (value: string): string | undefined => value.trim() && [...value.trim().normalize('NFC')].length <= 24 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value) ? undefined : '昵称需为 1–24 个可见字符';
+export const validateDisplayName = (value: string): string | undefined => value.trim() && [...value.trim().normalize('NFC')].length <= 24 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value) ? undefined : '昵称需为 1–24 个字符';
 /** 原图上限只防解码成本；保存时统一压缩到 256×256，服务端 2MB 上限由压缩结果满足。 */
 export const MAX_AVATAR_UPLOAD_BYTES = 8 * 1024 * 1024;
 

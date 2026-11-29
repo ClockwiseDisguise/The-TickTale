@@ -14,7 +14,7 @@ function AuthFrame({ children, registration = false }: { children: ReactNode; re
     <aside className="auth-illustration" aria-label="血染钟楼的故事">
       <a className="auth-brand" href="#login"><img src="/compact/icon.webp" width="44" height="44" alt="" /><span>The TickTale</span></a>
       <img className="auth-tower" src="/art/clocktower-poster.webp" alt="暮色中洒满暖光的钟楼与拱廊" />
-      <div className="auth-story"><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />在这座小镇，每一个声音都至关重要。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
+      <div className="auth-story"><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />入座之后，听清每一句低语。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
       <span className="auth-edition">THE TICKTALE · 血染钟楼在线演绎</span>
     </aside>
     <section className="auth-content">{children}</section>
@@ -46,7 +46,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       const profile = registering
         ? await remoteRegister({ username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password, captchaId: challenge!.id, captcha: values.captcha, ...(invitationCode ? { invitationCode } : {}) })
         : await remoteLogin(username, password, challenge!.id, values.captcha);
-      if (registering) { notify('账号已创建，请使用新的验证码登录', 'success'); onNavigate('login'); } else onLogin(profile);
+      if (registering) { notify('账号已创建，请登录。', 'success'); onNavigate('login'); } else onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
       setError(message); void refreshCaptcha();
@@ -56,7 +56,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
   return <AuthFrame registration={registration}><div className="auth-form-wrap">
     {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
     <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
-    <p className="auth-subtitle">{registration ? '每一段传说，都需要一个新的名字。' : '入座之前，先让小镇记住你。'}</p>
+    <p className="auth-subtitle">{registration ? '填写账号信息，准备入座。' : '登录账号，继续未完的对局。'}</p>
     {!registrationOpen && invitationCode === null && <p className="auth-privacy">注册暂未开放，请联系管理员获取邀请码。</p>}
     <form onSubmit={submit} className="form-grid auth-form" noValidate>
       {registration ? <div className="auth-form-pair">

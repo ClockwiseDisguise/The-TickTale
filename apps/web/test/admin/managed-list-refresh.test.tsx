@@ -304,7 +304,7 @@ it('ignores a late preset creation after a concurrent list request revokes acces
   fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
   fireEvent.click(screen.getByRole('button', { name: '新增预设' }));
   fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: '迟到的模型' } });
-  fireEvent.change(screen.getByLabelText(/^baseUrl/), { target: { value: 'https://api.example.com/v1' } });
+  fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value: 'https://api.example.com/v1' } });
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   await act(async () => { refresh.resolve(Response.json({ error: { code: 'forbidden', message: 'denied' } }, { status: 403 })); });
   expect(screen.queryByRole('dialog')).toBeNull();
