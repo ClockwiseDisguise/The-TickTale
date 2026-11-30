@@ -92,6 +92,21 @@ function createService(
 }
 
 describe('credential cipher', () => {
+  it('resolves capabilities from the live preset without copying them into account-owned settings', async () => {
+    const { repository, rows } = createRepository();
+    const presets = createPresetRepository([preset('primary', 'https://proxy.example/chat/completions', {
+      capabilities: { thinking: true, reasoningEfforts: ['low'], maxOutputTokens: 8192 },
+    })]);
+    const { service } = createService(repository, presets.repository);
+    await service.update(alice, [{ presetId: 'primary', model: 'custom-alias', apiKey: key }]);
+    expect((await service.credentials(alice))[0]).toHaveProperty('capabilities', {
+      thinking: true, reasoningEfforts: ['low'], maxOutputTokens: 8192,
+    });
+    expect(cipher.decrypt(alice, rows.get(alice)!.payload)).not.toContain('capabilities');
+    presets.rows.set('primary', { ...presets.rows.get('primary')!, capabilities: { thinking: false, reasoningEfforts: [] } });
+    expect((await service.credentials(alice))[0]).toMatchObject({ apiKey: key, capabilities: { thinking: false, reasoningEfforts: [] } });
+  });
+
   it('round-trips generation settings, preserves omitted values, and explicitly restores defaults', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);

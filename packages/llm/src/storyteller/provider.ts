@@ -14,6 +14,7 @@ import {
   DEFAULT_CHAT_TIMEOUT_MS,
   requestChatCompletion,
   resolveChatThinking,
+  resolveMaxOutputTokens,
   type AbortSignalLike,
   type ChatFetch,
   type ChatThinkingMode,
@@ -194,6 +195,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           ...(credential.thinking === undefined ? {} : { thinking: credential.thinking }),
           ...(credential.reasoningEffort === undefined ? {} : { reasoningEffort: credential.reasoningEffort }),
           ...(credential.maxTokens === undefined ? {} : { maxTokens: credential.maxTokens }),
+          ...(credential.capabilities === undefined ? {} : { capabilities: structuredClone(credential.capabilities) }),
         }))
         .filter((credential) => credential.baseUrl.length > 0
           && credential.model.length > 0 && credential.apiKey.length > 0);
@@ -231,7 +233,8 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
           previousText = await requestChatCompletion({ ...credential, trace,
             ...observeModelRequest(options.onRequest, { model: credential.model, task: 'storyteller', attempt }, context?.day === undefined ? undefined : { day: context.day }),
             messages: current.messages,
-            maxTokens: options.maxTokens ?? credential.maxTokens ?? (thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : maxTokens),
+            maxTokens: resolveMaxOutputTokens({ ...credential, maxTokens: options.maxTokens ?? credential.maxTokens },
+              thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : maxTokens),
             temperature: options.temperature, thinking,
             timeoutMs: Math.max(1, Math.min(timeoutMs, available)), signal: options.signal, fetch: options.fetch });
         } catch (error) {

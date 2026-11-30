@@ -12,8 +12,26 @@ const speechCall = { ...binding, requestTask: 'public-chat' } as const;
 const voteCall = { ...binding, requestTask: 'vote' } as const;
 const abilityCall = { ...binding, requestTask: 'ability' } as const;
 const silent = { update: {}, answer: { silent: true } };
+const presetCapabilities = { thinking: true, reasoningEfforts: ['low', 'high', 'max'] as const };
 const confirm = { update: {}, answer: { kind: 'confirm' } };
 let content: PlayerContent;
+
+it.each([
+  { thinking: true, modes: ['enabled', 'disabled'], efforts: ['low', undefined] },
+  { thinking: false, modes: [undefined, undefined], efforts: ['low', 'low'] },
+])('adapts player defaults and format repair to preset capabilities: thinking=$thinking', async ({ thinking, modes, efforts }) => {
+  const fake = model({ invalid: true }, silent);
+  const reservations: number[] = [];
+  await player({ fetch: fake.fetch, loadCredentials: async () => [{
+    baseUrl: 'https://custom.test/chat/completions', apiKey: 'k', model: 'alias', reasoningEffort: 'low',
+    capabilities: { thinking, reasoningEfforts: ['low'], maxOutputTokens: 800 },
+  }], reserveAttempt: (_task, _id, weight) => { reservations.push(weight.maxOutputTokens); return () => {}; },
+  }).speak(context(), speech, speechCall);
+  expect(fake.calls.map(row => row.max_tokens)).toEqual([800, 800]);
+  expect(fake.calls.map(row => row.thinking?.type)).toEqual(modes);
+  expect(fake.calls.map(row => row.reasoning_effort)).toEqual(efforts);
+  expect(reservations).toEqual([800, 800]);
+});
 
 beforeAll(async () => {
   const rulesSource = { version: 'rules-v1', digest: 'rules-digest' };
@@ -41,6 +59,7 @@ it('uses supported effort to enable thinking with the original budget and disabl
   const fake = model({ invalid: true }, silent);
   const output = await player({ fetch: fake.fetch, loadCredentials: async () => [{
     baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'test-key', reasoningEffort: 'low',
+    capabilities: presetCapabilities,
   }] }).speak(context(), speech, speechCall);
   expect(output.answer).toEqual({ silent: true });
   expect(fake.calls).toMatchObject([
@@ -56,6 +75,7 @@ it('keeps the configured credential cap and actual reservations in both player a
   await player({ fetch: fake.fetch, loadCredentials: async () => [{
     baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
     thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048,
+    capabilities: presetCapabilities,
   }], reserveAttempt: (_task, _id, weight) => { reserved.push(weight.maxOutputTokens); return () => {}; },
   }).speak(context(), speech, speechCall);
   expect(fake.calls.map(row => row.max_tokens)).toEqual([2048, 2048]);
@@ -177,7 +197,7 @@ it('gives speech, votes and confirmations the 4096-token update and answer budge
 
 it('sends the credential thinking mode and lets the provider option override it', async () => {
   const enabledCredential = async () => [{ baseUrl: 'https://model.example/chat/completions',
-    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const }];
+    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const, capabilities: presetCapabilities }];
   const fromCredential = model(silent);
   await player({ fetch: fromCredential.fetch, loadCredentials: enabledCredential }).speak(context(), speech, speechCall);
   expect(fromCredential.calls[0]!.thinking).toEqual({ type: 'enabled' });
@@ -191,7 +211,7 @@ it('sends the credential thinking mode and lets the provider option override it'
 it('extends the default attempt timeout and budget when thinking mode is enabled', async () => {
   vi.useFakeTimers();
   const enabledCredential = async () => [{ baseUrl: 'https://model.example/chat/completions',
-    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const }];
+    apiKey: 'secret-key', model: 'test-model', thinking: 'enabled' as const, capabilities: presetCapabilities }];
   const slowFetch: ChatFetch = (_url, init) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve(completion(silent)), 20_000);
     init.signal.addEventListener?.('abort', () => { clearTimeout(timer); reject(new Error('aborted')); }, { once: true });

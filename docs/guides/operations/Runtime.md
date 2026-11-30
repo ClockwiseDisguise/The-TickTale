@@ -69,13 +69,17 @@ pnpm dev
 
 每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`、`thinking`、`reasoningEffort`、`maxTokens`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。
 
-`thinking` 是该条目的思考模式三态，作用于该账号凭据触发的说书人与 AI 玩家请求：`auto`（跟随默认，旧配置等价于此）沿用客户端默认——未知端点不发送该字段，官方 DeepSeek 已知型号在未指定强度时默认发送 `disabled`；`enabled` / `disabled` 显式开关思考。只有显式开关才持久化，`auto` 不写入载荷，不需要数据库迁移。`thinking` 是供应商扩展字段，对不支持它的第三方端点可能返回 400；保存前可用「测试连接」验证。
+模型能力由管理员在“后台管理 → AI 服务预设”中声明，适用于引用该预设的所有模型；同一地址下的模型能力不同时，可以拆成多个预设。系统不再依据域名或模型名推断能力。`capabilities.thinking` 表示支持 `thinking.type` 开关；`capabilities.reasoningEfforts` 列出支持的 `low`、`high`、`max` 档位，可独立于开关配置；可选的 `capabilities.maxOutputTokens` 声明模型最大输出，范围 1–393216。创建或修改预设时可传完整 `capabilities` 对象，仅修改能力不递增地址修订号、不清除账号密钥。账号页、连接测试、AI 玩家与说书人请求都使用该预设的声明，账号不能自行提交能力覆盖。
 
-`reasoningEffort` 是思考强度：`auto`、`low`、`high`、`max`。目前仅对官方 DeepSeek 地址的 `deepseek-flash`、`deepseek-v4-pro` 及已登记的 Flash 旧别名发送 `reasoning_effort`；未知端点或型号不会发送未经确认的参数，页面禁用强度选择。在默认模式下指定有效强度会开启思考，显式关闭思考则优先，保留的强度不发送。强度不是独立思考 token 上限。能力依据 [DeepSeek 参数文档](https://api-docs.deepseek.com/api/create-chat-completion/) 和 [型号与别名](https://api-docs.deepseek.com/quick_start/pricing/) 核对。
+`thinking` 是账号条目的三态选择：`auto`（跟随默认）、`enabled`、`disabled`。只有预设声明支持思考开关时才发送对应 `thinking.type`，默认模式未选明确强度时使用 `disabled`；未支持开关时账号页禁用该控件，后端忽略保留的旧开关值。只有显式开关才写入账号加密载荷，`auto` 不落盘。
 
-`maxTokens` 是思考与最终答案共享的总输出上限，整数范围为 1–393216，仍受供应商实际模型限制；不会为最终 JSON 预留固定额度。省略新字段沿用同 id 的旧值；`reasoningEffort: 'auto'` 和 `maxTokens: null` 分别恢复默认。页面总输出上限留空会发送 null，连接测试使用相同设置且不修改已保存配置。显式上限不会因开启思考而自动抬高；宿主选项优先于账号条目。旧加密载荷的可选字段保持兼容，无需数据库迁移。
+`reasoningEffort` 是账号选择的思考强度：`auto`、`low`、`high`、`max`。只有所选档位包含在预设声明中才发送 `reasoning_effort`；未声明任何档位时禁用强度选择。支持开关时，显式关闭思考优先；仅支持强度参数时不发送 `thinking`，并忽略旧开关值。指定有效强度会启用思考预算，但强度不是独立思考 token 上限。修改预设后重新打开或刷新账号设置页，即可读取最新能力。
 
-未设置输出上限时，AI 玩家首次思考请求默认 8192 tokens、普通请求默认 4096；格式修复改为非思考，默认 4096。普通玩家回合默认总时限 30 秒，思考默认 60 秒，均受更早的阶段或送达截止时间约束；修复与首次请求共用原总时限，最多两次尝试。说书人默认普通输出 1024、思考输出 4096；连接测试默认普通输出 256、思考输出 4096，思考测试超时为 30 秒。显式配置的上限用于这些请求及格式修复，真实额度预留按最终发送值计算。
+`maxTokens` 是思考与最终答案共享的总输出上限，整数范围为 1–393216，仍受供应商实际模型限制；不会为最终 JSON 预留固定额度。省略新字段沿用同 id 的旧值；`reasoningEffort: 'auto'` 和 `maxTokens: null` 分别恢复默认。页面总输出上限留空会发送 null，连接测试使用相同设置且不修改已保存配置。显式上限不会因开启思考而自动抬高；宿主选项优先于账号条目。未显式设置时，任务默认预算按预设最大输出收紧；显式值超过预设上限则在请求发送前拒绝，账号页也会提示调整。旧账号加密载荷保持兼容。
+
+未设置输出上限时，AI 玩家首次思考请求默认 8192 tokens、普通请求默认 4096。预设支持思考开关时，格式修复关闭思考，默认 4096；仅支持强度参数时维持已声明强度，不发送不支持的开关。普通玩家回合默认总时限 30 秒，思考默认 60 秒，均受更早的阶段或送达截止时间约束；修复与首次请求共用原总时限，最多两次尝试。说书人默认普通输出 1024、思考输出 4096；连接测试默认普通输出 256、思考输出 4096，思考测试超时为 30 秒。上述默认预算都会受预设最大输出约束，真实额度预留按最终发送值计算。
+
+迁移 `0026_ai_preset_capabilities.sql` 为预设增加可空 JSONB 列，不推断、不回填旧服务能力。PGlite 沿用启动迁移，PostgreSQL 沿用 `migratePostgresDatabase` / `TICKTALE_MIGRATE_ON_START=true` 的部署流程。旧预设未声明时不发送扩展参数；部署后需在后台编辑相应预设，按服务实际能力勾选开关、强度档位和输出上限。单纯“测试连接”不会探测或改写能力声明。
 
 接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
 

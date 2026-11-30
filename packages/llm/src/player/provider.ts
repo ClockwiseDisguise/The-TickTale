@@ -1,6 +1,6 @@
 import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
 import {
-  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion, resolveChatThinking,
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
   type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
 } from '../client/chat-completion.js';
@@ -222,6 +222,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           ...(row.thinking === undefined ? {} : { thinking: row.thinking }),
           ...(row.reasoningEffort === undefined ? {} : { reasoningEffort: row.reasoningEffort }),
           ...(row.maxTokens === undefined ? {} : { maxTokens: row.maxTokens }),
+          ...(row.capabilities === undefined ? {} : { capabilities: structuredClone(row.capabilities) }),
         })).filter(row => row.baseUrl && row.apiKey && row.model);
       } catch (failure) {
         if (failure instanceof LlmPlayerError) throw failure;
@@ -244,9 +245,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const isRepair = attempt === 'repair';
         // A format retry needs final JSON, not a second full reasoning trace. Keep
         // the original turn deadline even though this physical attempt is faster.
-        const attemptThinking = isRepair && effectiveThinking === 'enabled' ? 'disabled' : effectiveThinking;
-        const maxTokens = explicitMaxTokens ?? credential.maxTokens ?? (attemptThinking === 'enabled'
-          ? DEFAULT_PLAYER_THINKING_MAX_TOKENS : DEFAULT_PLAYER_MAX_TOKENS);
+        const attemptThinking = isRepair && effectiveThinking === 'enabled' && credential.capabilities?.thinking ? 'disabled' : effectiveThinking;
+        const maxTokens = resolveMaxOutputTokens({ ...credential, maxTokens: explicitMaxTokens ?? credential.maxTokens },
+          attemptThinking === 'enabled' ? DEFAULT_PLAYER_THINKING_MAX_TOKENS : DEFAULT_PLAYER_MAX_TOKENS);
         const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;

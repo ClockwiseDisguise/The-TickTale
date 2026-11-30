@@ -39,7 +39,8 @@ function recorder(...responses: readonly (ChatHttpResponse | Error)[]): {
 }
 
 const credentials: readonly LlmModelCredential[] = [
-  { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: 'key-1' },
+  { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: 'key-1',
+    capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'] } },
   { baseUrl: 'https://example.test/v1', model: 'backup', apiKey: 'key-2' },
 ];
 
@@ -53,11 +54,22 @@ const playerChoice: StorytellerQuestion = {
 };
 
 describe('LLM storyteller provider', () => {
+  it('adapts its default output budget to the live preset maximum', async () => {
+    const fake = recorder(completion('{"answer":"good"}'));
+    const provider = createLlmStoryteller({ fetch: fake.fetch, loadCredentials: async () => [{
+      baseUrl: 'https://proxy.test/chat/completions', model: 'alias', apiKey: 'k', reasoningEffort: 'low',
+      capabilities: { thinking: true, reasoningEfforts: ['low'], maxOutputTokens: 800 },
+    }] });
+    await expect(provider.decide(alignment)).resolves.toBe('good');
+    expect(fake.calls[0]).toMatchObject({ max_tokens: 800, reasoning_effort: 'low' });
+  });
+
   it('uses per-entry generation settings on the initial request and format repair', async () => {
     const fake = recorder(completion('not JSON'), completion('{"answer":"good"}'));
     const provider = createLlmStoryteller({ fetch: fake.fetch, loadCredentials: async () => [{
       baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
       thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048,
+      capabilities: { thinking: true, reasoningEfforts: ['low'] },
     }] });
     await expect(provider.decide(alignment)).resolves.toBe('good');
     expect(fake.calls).toHaveLength(2);

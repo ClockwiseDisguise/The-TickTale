@@ -1,4 +1,4 @@
-import type { AccountId } from '@ticktale/core';
+import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
@@ -209,6 +209,7 @@ export interface AiPresetRecord {
   readonly id: string;
   readonly name: string;
   readonly baseUrl: string;
+  readonly capabilities?: AiModelCapabilities;
   /** 地址修订号：baseUrl 变更或管理员主动清理凭据时递增。 */
   readonly revision: number;
   readonly createdAt: number;

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { storytellerSchema } from '../dto/room.js';
 import {
-  accountProfileSchema, accountStatusSchema, aiPresetSchema, avatarDataUrlSchema, avatarFrameSchema,
+  accountProfileSchema, accountStatusSchema, aiPresetSchema, aiModelCapabilitiesSchema, avatarDataUrlSchema, avatarFrameSchema,
   bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema, cardBackDataUrlSchema, cardBackSchema,
   BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
   MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
@@ -72,12 +72,14 @@ const aiPresetNameInput = z.string().min(1).max(MAX_AI_PRESET_NAME_LENGTH * 2);
 export const createAiPresetRequestSchema = z.strictObject({
   name: aiPresetNameInput,
   baseUrl: aiPresetBaseUrlInput,
+  capabilities: aiModelCapabilitiesSchema.optional(),
 });
 
 export const updateAiPresetRequestSchema = z.strictObject({
   name: aiPresetNameInput.optional(),
   baseUrl: aiPresetBaseUrlInput.optional(),
-}).refine((input) => input.name !== undefined || input.baseUrl !== undefined, 'at least one field is required');
+  capabilities: aiModelCapabilitiesSchema.optional(),
+}).refine((input) => input.name !== undefined || input.baseUrl !== undefined || input.capabilities !== undefined, 'at least one field is required');
 
 export const adminAiPresetListResponseSchema = z.strictObject({
   presets: z.array(adminAiPresetSchema),

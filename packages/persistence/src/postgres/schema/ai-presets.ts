@@ -1,11 +1,14 @@
+import type { AiModelCapabilities } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
-import { bigint, check, pgTable, text } from 'drizzle-orm/pg-core';
+import { bigint, check, jsonb, pgTable, text } from 'drizzle-orm/pg-core';
 
 /** 管理员维护的 AI API 地址预设；账号配置只引用 id，不直接保存地址。 */
 export const aiPresets = pgTable('ai_presets', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   baseUrl: text('base_url').notNull(),
+  /** NULL 表示管理员尚未声明能力；不按地址或模型推断默认配置。 */
+  capabilities: jsonb('capabilities').$type<AiModelCapabilities>(),
   /** 地址修订号：baseUrl 变更或管理员主动清理凭据时递增。 */
   revision: bigint('revision', { mode: 'number' }).notNull(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),

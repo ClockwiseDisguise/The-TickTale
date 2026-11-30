@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH,
-  AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, type AiReasoningEffort, type AccountId, type AiThinkingMode,
+  AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, type AiReasoningEffort, type AccountId, type AiThinkingMode, type AiModelCapabilities,
 } from '@ticktale/core';
 import type { AiPreset } from './ai-presets.js';
 import { normalizeBaseUrl } from './ai/base-url.js';
@@ -34,6 +34,7 @@ export interface AiModelEntry extends GenerationControls {
   readonly model: string;
   readonly apiKey: string;
   readonly thinking?: ExplicitThinkingMode;
+  readonly capabilities?: AiModelCapabilities;
 }
 
 export interface AiModelEntryInput {
@@ -105,6 +106,7 @@ interface ResolvedEntry extends StoredEntry {
   /** 预设不可用时为 null，条目的其余信息仍保留。 */
   readonly baseUrl: string | null;
   readonly available: boolean;
+  readonly capabilities?: AiModelCapabilities;
 }
 
 export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettingsService {
@@ -143,6 +145,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
         baseUrl,
         apiKey: entry.presetRevision === preset.revision ? entry.apiKey : '',
         available: true,
+        ...(preset.capabilities === undefined ? {} : { capabilities: structuredClone(preset.capabilities) }),
       };
     });
   }
@@ -240,6 +243,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
             apiKey: entry.apiKey,
             ...(entry.thinking === undefined ? {} : { thinking: entry.thinking }),
             ...generationControls(entry),
+            ...(entry.capabilities === undefined ? {} : { capabilities: entry.capabilities }),
           }]
           : []);
     },

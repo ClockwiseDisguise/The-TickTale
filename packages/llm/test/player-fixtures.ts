@@ -56,6 +56,7 @@ export interface ModelBody {
   readonly messages: readonly PromptMessage[];
   readonly max_tokens: number;
   readonly thinking?: { readonly type: string };
+  readonly reasoning_effort?: string;
 }
 
 export function model(...outputs: readonly unknown[]) {
@@ -70,5 +71,6 @@ export function model(...outputs: readonly unknown[]) {
 }
 
 export const credentials = async (): Promise<readonly LlmModelCredential[]> => [
-  { baseUrl: 'https://model.example/chat/completions', apiKey: 'secret-key', model: 'test-model' },
+  { baseUrl: 'https://model.example/chat/completions', apiKey: 'secret-key', model: 'test-model',
+    capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'] } },
 ];

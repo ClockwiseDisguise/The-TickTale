@@ -155,7 +155,11 @@ export async function collectQualitySamples(options: QualitySampleOptions) {
     throw new SamplingError('Invalid sample count or temperature.');
   }
   const credential = { baseUrl: options.credential.baseUrl.trim(), apiKey: options.credential.apiKey.trim(),
-    model: options.credential.model.trim() };
+    model: options.credential.model.trim(),
+    // This offline collector owns its direct endpoint configuration. An explicit
+    // CLI thinking switch declares support; never infer it from a vendor name.
+    capabilities: { thinking: options.thinking !== undefined, reasoningEfforts: [] },
+  };
   if (!credential.baseUrl || !credential.apiKey || !credential.model || typeof options.fetch !== 'function') {
     throw new SamplingError('An explicit transport and complete model configuration are required.');
   }

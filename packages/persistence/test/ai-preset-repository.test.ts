@@ -1,6 +1,6 @@
 import type { AiPresetRecord } from '@ticktale/accounts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createPostgresAiPresetRepository } from '../src/index.js';
+import { createInMemoryAiPresetRepository, createPostgresAiPresetRepository } from '../src/index.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
 const primary: AiPresetRecord = {
@@ -11,6 +11,15 @@ const local: AiPresetRecord = {
   id: 'local', name: 'Local', baseUrl: 'http://127.0.0.1:11434/v1', revision: 1,
   createdAt: 2000, updatedAt: 2000, disabledAt: null,
 };
+
+const capablePreset = () => ({
+  ...primary,
+  capabilities: {
+    thinking: true,
+    reasoningEfforts: ['low', 'high', 'max'] as ('low' | 'high' | 'max')[],
+    maxOutputTokens: 65536,
+  },
+});
 
 describe('PostgreSQL AI preset repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
@@ -62,6 +71,43 @@ describe('PostgreSQL AI preset repository', () => {
     expect(await repository.find('missing')).toBeUndefined();
   });
 
+  it('preserves declared capabilities when inserting, updating and clearing a preset', async () => {
+    const repository = createPostgresAiPresetRepository(database.db);
+    await repository.insert(capablePreset());
+
+    expect(await repository.find(primary.id)).toMatchObject({
+      capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 65536 },
+    });
+    expect(await repository.list(false)).toMatchObject([{
+      capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 65536 },
+    }]);
+
+    const updated = {
+      ...primary, updatedAt: 2000,
+      capabilities: { thinking: true, reasoningEfforts: ['high'] as ('low' | 'high' | 'max')[] },
+    };
+    await repository.update(updated);
+    expect(await repository.find(primary.id)).toEqual(updated);
+
+    const cleared = {
+      ...primary, updatedAt: 3000,
+      capabilities: { thinking: false, reasoningEfforts: [] },
+    };
+    await repository.update(cleared);
+    expect(await repository.find(primary.id)).toEqual(cleared);
+    expect(await repository.list(true)).toEqual([cleared]);
+  });
+
+  it('omits capabilities for presets that have never declared them', async () => {
+    const repository = createPostgresAiPresetRepository(database.db);
+    await repository.insert(primary);
+
+    const found = await repository.find(primary.id);
+    expect(found).toEqual(primary);
+    expect(found).not.toHaveProperty('capabilities');
+    expect((await repository.list(false))[0]).not.toHaveProperty('capabilities');
+  });
+
   it('enforces id, name, url and timestamp constraints', async () => {
     const repository = createPostgresAiPresetRepository(database.db);
     await expect(repository.insert({ ...primary, id: 'bad id' })).rejects.toThrow();
@@ -76,5 +122,63 @@ describe('PostgreSQL AI preset repository', () => {
     await expect(repository.insert({ ...primary, updatedAt: 999 })).rejects.toThrow();
     await expect(repository.insert({ ...primary, disabledAt: 999 })).rejects.toThrow();
     await expect(repository.insert({ ...primary, disabledAt: 2000, updatedAt: 2000 })).resolves.toBeUndefined();
+  });
+});
+
+describe('in-memory AI preset capabilities', () => {
+  it('preserves declared capabilities through updates and explicit clearing', async () => {
+    const repository = createInMemoryAiPresetRepository();
+    await repository.insert(capablePreset());
+    expect(await repository.find(primary.id)).toMatchObject({
+      capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 65536 },
+    });
+
+    const updated = {
+      ...primary, updatedAt: 2000,
+      capabilities: { thinking: true, reasoningEfforts: ['max'] as ('low' | 'high' | 'max')[] },
+    };
+    await repository.update(updated);
+    expect(await repository.find(primary.id)).toEqual(updated);
+
+    const cleared = {
+      ...primary, updatedAt: 3000,
+      capabilities: { thinking: false, reasoningEfforts: [] },
+    };
+    await repository.update(cleared);
+    expect(await repository.list(false)).toEqual([cleared]);
+  });
+
+  it('omits capabilities for presets that have never declared them', async () => {
+    const repository = createInMemoryAiPresetRepository();
+    await repository.insert(primary);
+    expect(await repository.find(primary.id)).toEqual(primary);
+    expect((await repository.list(false))[0]).not.toHaveProperty('capabilities');
+  });
+
+  it.each(['insert', 'update'] as const)('isolates nested capabilities supplied to %s', async (write) => {
+    const repository = createInMemoryAiPresetRepository();
+    if (write === 'update') await repository.insert(primary);
+    const supplied = capablePreset();
+    await repository[write](supplied);
+    supplied.capabilities.thinking = false;
+    supplied.capabilities.reasoningEfforts.splice(0);
+
+    expect(await repository.find(primary.id)).toMatchObject({
+      capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 65536 },
+    });
+  });
+
+  it.each(['find', 'list'] as const)('isolates nested capabilities returned from %s', async (read) => {
+    const repository = createInMemoryAiPresetRepository();
+    await repository.insert(capablePreset());
+    const snapshot = (read === 'find'
+      ? await repository.find(primary.id)
+      : (await repository.list(false))[0]) as ReturnType<typeof capablePreset>;
+    snapshot.capabilities.thinking = false;
+    snapshot.capabilities.reasoningEfforts.splice(0);
+
+    expect(await repository.find(primary.id)).toMatchObject({
+      capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 65536 },
+    });
   });
 });

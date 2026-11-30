@@ -1,5 +1,5 @@
 import type { createModelTrace } from './model-trace.js';
-import { aiModelCapabilities, type AiReasoningEffort } from '@ticktale/core';
+import { DEFAULT_AI_MODEL_CAPABILITIES, type AiModelCapabilities, type AiReasoningEffort } from '@ticktale/core';
 
 export interface RequestUsage { readonly inputTokens: number; readonly outputTokens: number; readonly cachedInputTokens?: number }
 export interface RequestReceipt { readonly usage: RequestUsage | null; readonly durationMs: number }
@@ -92,6 +92,8 @@ export interface LlmModelCredential {
   readonly thinking?: ChatThinkingMode;
   readonly reasoningEffort?: Exclude<AiReasoningEffort, 'auto'>;
   readonly maxTokens?: number;
+  /** 管理员服务预设声明；不得从账号自填的模型名或地址猜测。 */
+  readonly capabilities?: AiModelCapabilities;
 }
 
 export interface ModelAttemptWeight { readonly estimatedInputTokens: number; readonly maxOutputTokens: number }
@@ -135,11 +137,15 @@ const runtime = globalThis as unknown as TimerApi & {
 
 /** 统一实际模式，供请求、回合截止时间和连接测试使用。 */
 export function resolveChatThinking(request: LlmModelCredential): ChatThinkingMode | undefined {
-  if (request.thinking !== undefined) return request.thinking;
-  const capabilities = aiModelCapabilities(request.baseUrl, request.model);
-  if (!capabilities.reasoningEfforts.length) return undefined;
-  return request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)
-    ? 'enabled' : 'disabled';
+  const capabilities = request.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES;
+  if (capabilities.thinking && request.thinking !== undefined) return request.thinking;
+  if (request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)) return 'enabled';
+  return capabilities.thinking ? 'disabled' : undefined;
+}
+
+/** 显式配置保持原值，缺省预算按预设声明收紧。 */
+export function resolveMaxOutputTokens(request: Pick<LlmModelCredential, 'maxTokens' | 'capabilities'>, defaultTokens: number): number {
+  return request.maxTokens ?? Math.min(defaultTokens, request.capabilities?.maxOutputTokens ?? defaultTokens);
 }
 
 /**
@@ -149,14 +155,11 @@ export function resolveChatThinking(request: LlmModelCredential): ChatThinkingMo
  */
 export async function requestChatCompletion(request: ChatCompletionRequest): Promise<string> {
   const url = completionsUrl(request.baseUrl);
-  // Official DeepSeek V4 models default to reasoning, which can consume the
-  // whole short JSON answer budget before producing any final content.
-  // Keep unknown endpoints free of vendor extensions and honor explicit choices.
-  const capabilities = aiModelCapabilities(url, request.model);
+  const capabilities = request.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES;
   const supportedEffort = request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)
     ? request.reasoningEffort : undefined;
   const thinking = resolveChatThinking({ ...request, baseUrl: url });
-  const requestedMaxTokens = request.maxTokens ?? (thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : DEFAULT_CHAT_MAX_TOKENS);
+  const requestedMaxTokens = resolveMaxOutputTokens(request, thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : DEFAULT_CHAT_MAX_TOKENS);
   if (!Number.isSafeInteger(requestedMaxTokens) || requestedMaxTokens < 1) {
     throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
   }
@@ -214,7 +217,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
           messages: request.messages,
           max_tokens: maxTokens,
           temperature,
-          ...(thinking === undefined ? {} : { thinking: { type: thinking } }),
+          ...(thinking === undefined || !capabilities.thinking ? {} : { thinking: { type: thinking } }),
           ...(thinking === 'enabled' && supportedEffort !== undefined ? { reasoning_effort: supportedEffort } : {}),
           stream: false,
           response_format: { type: 'json_object' },

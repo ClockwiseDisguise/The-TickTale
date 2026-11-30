@@ -1,5 +1,5 @@
 import {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, aiModelCapabilities, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, DEFAULT_AI_MODEL_CAPABILITIES, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
   MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
   MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
@@ -141,17 +141,25 @@ export const publicAccountProfileResponseSchema = z.discriminatedUnion('visible'
 
 /** 上限常量与领域层共用，从 core 转出以保持 protocol 的公开面不变。 */
 export {
-  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, aiModelCapabilities, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
+  AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, DEFAULT_AI_MODEL_CAPABILITIES, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
   MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
   MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
 };
+
+export const aiModelCapabilitiesSchema = z.strictObject({
+  thinking: z.boolean(),
+  reasoningEfforts: z.array(z.enum(AI_REASONING_EFFORTS).exclude(['auto'])).max(3)
+    .refine(values => new Set(values).size === values.length, 'reasoning efforts must be unique'),
+  maxOutputTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).optional(),
+});
 
 /** 管理员预设的公开投影；不含任何凭据。 */
 export const aiPresetSchema = z.strictObject({
   id: z.string().regex(AI_PRESET_ID_PATTERN),
   name: visibleTextSchema(MAX_AI_PRESET_NAME_LENGTH),
   baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH),
+  capabilities: aiModelCapabilitiesSchema.optional(),
 });
 export const aiPresetListResponseSchema = z.strictObject({
   presets: z.array(aiPresetSchema),
@@ -195,4 +203,4 @@ export type CardBackDto = z.infer<typeof cardBackSchema>;
 export type CardBackListResponseDto = z.infer<typeof cardBackListResponseSchema>;
 export type BubbleThemeSliceDto = z.infer<typeof bubbleThemeSliceSchema>;
 
-export type { AiReasoningEffort } from '@ticktale/core';
+export type { AiReasoningEffort, AiModelCapabilities } from '@ticktale/core';

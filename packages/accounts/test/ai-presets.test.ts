@@ -40,6 +40,30 @@ function createService(repository: AiPresetRepository) {
 }
 
 describe('AI preset service', () => {
+  it('saves and updates capabilities without invalidating credentials when the address stays the same', async () => {
+    const { repository } = createRepository();
+    const { service, tick } = createService(repository);
+    const capabilities = { thinking: true, reasoningEfforts: ['low', 'high'] as const, maxOutputTokens: 8192 };
+    const created = await service.create({ name: 'Custom proxy', baseUrl: 'https://proxy.example/chat/completions', capabilities });
+    expect(created.capabilities).toEqual(capabilities);
+    tick(2000);
+    const cleared = await service.update(created.id, { capabilities: { thinking: false, reasoningEfforts: [] } });
+    expect(cleared.capabilities).toEqual({ thinking: false, reasoningEfforts: [] });
+    expect(cleared.revision).toBe(1);
+    expect(cleared.updatedAt).toBe(2000);
+  });
+
+  it.each([
+    { thinking: 'yes', reasoningEfforts: [] }, { thinking: true, reasoningEfforts: ['medium'] },
+    { thinking: true, reasoningEfforts: ['low', 'low'] }, { thinking: false, reasoningEfforts: [], maxOutputTokens: 0 },
+  ])('rejects malformed capabilities %j before writing', async capabilities => {
+    const { repository, rows } = createRepository();
+    const { service } = createService(repository);
+    await expect(service.create({ name: 'Bad', baseUrl: 'https://proxy.example/chat/completions', capabilities: capabilities as never }))
+      .rejects.toMatchObject({ code: 'invalid-ai-preset' });
+    expect(rows.size).toBe(0);
+  });
+
   it('creates normalized presets and lists them in creation order', async () => {
     const { repository } = createRepository();
     const { service, tick } = createService(repository);

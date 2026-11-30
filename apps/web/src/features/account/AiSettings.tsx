@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowDown, ArrowUp, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
-  MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS, aiModelCapabilities,
+  DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
@@ -63,8 +63,8 @@ function requiresKey(entry: DraftEntry) {
 
 function entryCapabilities(entry: DraftEntry, presets: readonly AiPresetDto[]) {
   const unavailable = entry.presetId === entry.savedPresetId && !entry.available;
-  const baseUrl = unavailable ? null : presets.find(preset => preset.id === entry.presetId)?.baseUrl ?? entry.baseUrl;
-  return aiModelCapabilities(baseUrl, entry.model.trim());
+  if (unavailable) return DEFAULT_AI_MODEL_CAPABILITIES;
+  return presets.find(preset => preset.id === entry.presetId)?.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES;
 }
 
 type EntryField = 'presetId' | 'model' | 'apiKey' | 'maxTokens';
@@ -349,13 +349,13 @@ export function AiSettings() {
               <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-flash，最多 100 个字符。">
                 <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
-              <Field label="思考模式" hint="开启后会增加响应耗时与用量，仅对支持思考模式的模型生效。">
-                <select value={entry.thinking} disabled={busy} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
+              <Field label="思考模式" hint={capabilities.thinking ? '开启后会增加响应耗时与用量，仅对支持思考模式的模型生效。' : '服务预设未声明支持思考模式，请联系管理员配置。'}>
+                <select value={entry.thinking} disabled={busy || !capabilities.thinking} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
                   {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </Field>
-              <Field label="思考强度" hint={supportsReasoningEffort ? '选择低、高或最大会在默认模式下启用思考；关闭思考模式时不生效。' : '尚未确认此服务与模型支持思考强度，调用时不会发送该参数。'}>
-                <select value={entry.reasoningEffort} disabled={busy || entry.thinking === 'disabled' || !supportsReasoningEffort} onChange={event => changeEntry(entry.localKey, { reasoningEffort: event.target.value as AiReasoningEffort })}>
+              <Field label="思考强度" hint={supportsReasoningEffort ? capabilities.thinking ? '选择明确强度会在默认模式下启用思考；关闭思考模式时不生效。' : '此预设独立支持思考强度，调用按所选强度生效。' : '服务预设未声明支持思考强度，请联系管理员配置。'}>
+                <select value={entry.reasoningEffort} disabled={busy || (capabilities.thinking && entry.thinking === 'disabled') || !supportsReasoningEffort} onChange={event => changeEntry(entry.localKey, { reasoningEffort: event.target.value as AiReasoningEffort })}>
                   {REASONING_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value)}>{option.label}</option>)}
                 </select>
               </Field>

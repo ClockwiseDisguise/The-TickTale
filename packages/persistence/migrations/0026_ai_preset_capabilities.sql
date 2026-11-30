@@ -1,0 +1,1 @@
+ALTER TABLE "ai_presets" ADD COLUMN "capabilities" jsonb;

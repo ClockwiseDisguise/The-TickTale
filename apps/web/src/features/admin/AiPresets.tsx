@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
-import type { AdminAiPresetDto } from '@ticktale/protocol';
+import { DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_BASE_URL_LENGTH, MAX_AI_OUTPUT_TOKENS, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
+import type { AdminAiPresetDto, AiModelCapabilities } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
@@ -11,9 +11,23 @@ import { createAiPreset, deleteAiPreset, disableAiPreset, enableAiPreset, listAi
 
 type Editor = { kind: 'create' } | { kind: 'edit'; preset: AdminAiPresetDto };
 type PendingAction = { kind: 'delete' | 'disable'; preset: AdminAiPresetDto };
+type ReasoningEffort = AiModelCapabilities['reasoningEfforts'][number];
+
+const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+  { value: 'low', label: '低' },
+  { value: 'high', label: '高' },
+  { value: 'max', label: '最大' },
+];
 
 function presetStatus(preset: AdminAiPresetDto) {
   return preset.disabledAt !== null ? '已禁用' : '可用';
+}
+
+function capabilitySummary(preset: AdminAiPresetDto) {
+  if (!preset.capabilities) return '能力未声明';
+  const { thinking, reasoningEfforts, maxOutputTokens } = preset.capabilities;
+  const efforts = EFFORT_OPTIONS.filter(option => reasoningEfforts.includes(option.value)).map(option => option.label).join('、') || '不支持';
+  return `思考模式：${thinking ? '支持' : '不支持'} · 思考强度：${efforts} · 最大输出：${maxOutputTokens == null ? '未声明' : `${maxOutputTokens} Token`}`;
 }
 
 function validateName(value: string) {
@@ -69,8 +83,12 @@ export function AiPresets() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [reasoningEfforts, setReasoningEfforts] = useState<readonly ReasoningEffort[]>([]);
+  const [maxOutputTokens, setMaxOutputTokens] = useState('');
   const [nameError, setNameError] = useState('');
   const [baseUrlError, setBaseUrlError] = useState('');
+  const [maxOutputTokensError, setMaxOutputTokensError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [actionError, setActionError] = useState('');
@@ -118,8 +136,13 @@ export function AiPresets() {
     setEditor(next);
     setName(next.kind === 'edit' ? next.preset.name : '');
     setBaseUrl(next.kind === 'edit' ? next.preset.baseUrl : '');
+    const capabilities = next.kind === 'edit' ? next.preset.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES : DEFAULT_AI_MODEL_CAPABILITIES;
+    setThinking(capabilities.thinking);
+    setReasoningEfforts(capabilities.reasoningEfforts);
+    setMaxOutputTokens(capabilities.maxOutputTokens == null ? '' : String(capabilities.maxOutputTokens));
     setNameError('');
     setBaseUrlError('');
+    setMaxOutputTokensError('');
     setSaveError('');
     setActionError('');
     setNotice('');
@@ -184,13 +207,24 @@ export function AiPresets() {
     if (!editor || writing.current) return;
     const nextNameError = validateName(name);
     const nextBaseUrlError = validateBaseUrl(baseUrl);
+    const rawMaxOutputTokens = maxOutputTokens.trim();
+    const outputLimit = Number(rawMaxOutputTokens);
+    const nextMaxOutputTokensError = rawMaxOutputTokens && (!/^\d+$/.test(rawMaxOutputTokens) || !Number.isInteger(outputLimit) || outputLimit < 1 || outputLimit > MAX_AI_OUTPUT_TOKENS)
+      ? `模型最大输出上限须为 1–${MAX_AI_OUTPUT_TOKENS} 的整数，或留空不声明` : '';
     setNameError(nextNameError ?? '');
     setBaseUrlError(nextBaseUrlError ?? '');
+    setMaxOutputTokensError(nextMaxOutputTokensError);
     setSaveError('');
     setActionError('');
-    if (nextNameError || nextBaseUrlError) return;
+    if (nextNameError || nextBaseUrlError || nextMaxOutputTokensError) return;
 
-    const input = { name: name.trim(), baseUrl: baseUrl.trim() };
+    const input = {
+      name: name.trim(), baseUrl: baseUrl.trim(),
+      capabilities: {
+        thinking, reasoningEfforts: EFFORT_OPTIONS.filter(option => reasoningEfforts.includes(option.value)).map(option => option.value),
+        ...(rawMaxOutputTokens ? { maxOutputTokens: outputLimit } : {}),
+      },
+    };
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
@@ -227,7 +261,7 @@ export function AiPresets() {
     {presets && (presets.length === 0
       ? <EmptyState title="还没有 AI 预设" description="新增一条服务预设，供账号配置 AI 模型时选用。" />
       : <ul className="admin-list" aria-label="AI 预设列表" aria-busy={loading}>{presets.map(preset => <li key={preset.id}>
-        <div className="admin-row-main"><strong>{preset.name}<span className="admin-status">{presetStatus(preset)}</span></strong><span>{preset.baseUrl}</span><small>地址修订：v{preset.revision}</small></div>
+        <div className="admin-row-main"><strong>{preset.name}<span className="admin-status">{presetStatus(preset)}</span></strong><span>{preset.baseUrl}</span><span>{capabilitySummary(preset)}</span><small>地址修订：v{preset.revision}</small></div>
         <div className="admin-row-actions">
           <button type="button" className="button button--ghost" disabled={busy || loading || !!loadError} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
           {preset.disabledAt === null
@@ -251,6 +285,23 @@ export function AiPresets() {
         </Field>
         <Field label="接口地址" error={baseUrlError} hint="例如 https://api.example.com/v1/chat/completions；不要包含账号密码、查询参数或锚点。">
           <input type="url" autoComplete="off" spellCheck={false} maxLength={MAX_AI_BASE_URL_LENGTH} placeholder="https://api.example.com/v1/chat/completions" value={baseUrl} disabled={busy} onChange={event => { setBaseUrl(event.target.value); setBaseUrlError(''); setSaveError(''); }} />
+        </Field>
+        <p className="muted">能力声明适用于此预设下的所有模型；模型能力不同时，请拆分为多个预设。</p>
+        <fieldset className="invitation-kinds" disabled={busy}>
+          <legend>思考模式</legend>
+          <label><input type="checkbox" checked={thinking} onChange={event => { setThinking(event.target.checked); setSaveError(''); }} /><span>支持思考模式</span></label>
+        </fieldset>
+        <fieldset className="invitation-kinds" disabled={busy} aria-describedby={`${formId}-reasoning-hint`}>
+          <legend>支持的思考强度</legend>
+          {EFFORT_OPTIONS.map(option => <label key={option.value}><input type="checkbox" checked={reasoningEfforts.includes(option.value)} onChange={event => {
+            const checked = event.target.checked;
+            setReasoningEfforts(current => checked ? [...current, option.value] : current.filter(value => value !== option.value));
+            setSaveError('');
+          }} /><span>{option.label}</span></label>)}
+        </fieldset>
+        <p id={`${formId}-reasoning-hint`} className="field__hint">可独立于思考模式配置；全部不选时，调用不发送思考强度参数。</p>
+        <Field label="模型最大输出上限" error={maxOutputTokensError} hint={`单位为 Token，范围 1–${MAX_AI_OUTPUT_TOKENS}；留空不声明上限。`}>
+          <input value={maxOutputTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="留空不声明" onChange={event => { setMaxOutputTokens(event.target.value); setMaxOutputTokensError(''); setSaveError(''); }} />
         </Field>
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
       </form>

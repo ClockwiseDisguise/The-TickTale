@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { AiModelEntrySummaryDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
+import type { AiModelEntrySummaryDto, AiPresetDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
 import { AiSettings } from '../../src/features/account/AiSettings';
 
-const presets = [
-  { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions' },
+const presets: AiPresetDto[] = [
+  { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions', capabilities: { thinking: true, reasoningEfforts: [] } },
   { id: 'preset_two', name: '内网服务', baseUrl: 'http://192.168.1.20:11434/v1/chat/completions' },
-  { id: 'preset_deepseek', name: 'DeepSeek 官方', baseUrl: 'https://api.deepseek.com/v1/chat/completions' },
+  { id: 'preset_deepseek', name: 'DeepSeek 官方', baseUrl: 'https://api.deepseek.com/v1/chat/completions', capabilities: { thinking: true, reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 393216 } },
+  { id: 'preset_custom', name: '自定义网关', baseUrl: 'https://gateway.example.net/v2/completions', capabilities: { thinking: true, reasoningEfforts: ['low', 'high'], maxOutputTokens: 16384 } },
 ];
 const savedEntry: AiModelEntrySummaryDto = {
   id: 'entry_existing', presetId: 'preset_one', baseUrl: presets[0]!.baseUrl,
@@ -24,13 +25,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function apiFetcher({ initial = [savedEntry], update, test }: {
+function apiFetcher({ initial = [savedEntry], availablePresets = presets, update, test }: {
   initial?: AiModelEntrySummaryDto[];
+  availablePresets?: AiPresetDto[];
   update?: (input: UpdateAiSettingsRequest) => Response | Promise<Response> | undefined;
   test?: (input: TestAiSettingsRequest) => Response | Promise<Response> | undefined;
 } = {}) {
   return vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/ai-presets') return Response.json({ presets });
+    if (path === '/api/ai-presets') return Response.json({ presets: availablePresets });
     if (path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST') {
       const input = JSON.parse(String(init.body)) as TestAiSettingsRequest;
       return await test?.(input) ?? Response.json({ ok: true, latencyMs: 42 });
@@ -42,7 +44,7 @@ function apiFetcher({ initial = [savedEntry], update, test }: {
       return Response.json({
         entries: input.entries.map((entry, index) => ({
           id: entry.id ?? `entry_${index}`, presetId: entry.presetId,
-          baseUrl: presets.find(preset => preset.id === entry.presetId)?.baseUrl ?? null,
+          baseUrl: availablePresets.find(preset => preset.id === entry.presetId)?.baseUrl ?? null,
           model: entry.model, hasKey: true, available: true, thinking: entry.thinking ?? 'auto',
           ...(entry.reasoningEffort && entry.reasoningEffort !== 'auto' ? { reasoningEffort: entry.reasoningEffort } : {}),
           ...(entry.maxTokens != null ? { maxTokens: entry.maxTokens } : {}),
@@ -188,12 +190,71 @@ it('disables reasoning effort while thinking is off and retains its choice when 
 });
 
 it.each([
-  { name: 'unknown service', entry: savedEntry },
-  { name: 'unknown model', entry: { ...deepseekEntry, model: 'unknown-model' } },
-])('disables reasoning effort for an $name and explains support is unconfirmed', async ({ entry }) => {
-  await open(apiFetcher({ initial: [entry] }));
+  { id: 'preset_two', baseUrl: presets[1]!.baseUrl, model: 'custom-model' },
+  { id: 'preset_deepseek', baseUrl: presets[2]!.baseUrl, model: 'deepseek-v4-flash' },
+])('does not infer capabilities from $baseUrl when its preset has no declaration', async ({ id, baseUrl, model }) => {
+  await open(apiFetcher({
+    initial: [{ ...savedEntry, presetId: id, baseUrl, model }],
+    availablePresets: presets.map(preset => ({ id: preset.id, name: preset.name, baseUrl: preset.baseUrl })),
+  }));
+  expect((screen.getByLabelText(/^思考模式/) as HTMLSelectElement).disabled).toBe(true);
   expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(true);
-  expect(screen.getByText('尚未确认此服务与模型支持思考强度，调用时不会发送该参数。')).toBeTruthy();
+  expect(screen.getByText('服务预设未声明支持思考强度，请联系管理员配置。')).toBeTruthy();
+});
+
+it('enables declared capabilities for an arbitrary service address and model alias', async () => {
+  await open(apiFetcher({ initial: [{ ...savedEntry, presetId: 'preset_custom', baseUrl: presets[3]!.baseUrl, model: 'private-model-alias' }] }));
+  expect((screen.getByLabelText(/^思考模式/) as HTMLSelectElement).disabled).toBe(false);
+  const effort = screen.getByLabelText(/^思考强度/) as HTMLSelectElement;
+  expect(effort.disabled).toBe(false);
+  expect((within(effort).getByRole('option', { name: '低' }) as HTMLOptionElement).disabled).toBe(false);
+  expect((within(effort).getByRole('option', { name: '高' }) as HTMLOptionElement).disabled).toBe(false);
+  expect((within(effort).getByRole('option', { name: '最大' }) as HTMLOptionElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'another-private-alias' } });
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(false);
+});
+
+it('keeps reasoning effort selectable when the preset supports effort without thinking mode', async () => {
+  const request = apiFetcher({
+    initial: [{ ...savedEntry, presetId: 'preset_custom', baseUrl: presets[3]!.baseUrl, model: 'effort-only-model', thinking: 'disabled', reasoningEffort: 'high' }],
+    availablePresets: presets.map(preset => preset.id === 'preset_custom'
+      ? { ...preset, capabilities: { thinking: false, reasoningEfforts: ['high'] } } : preset),
+  });
+  await open(request);
+  const mode = screen.getByLabelText(/^思考模式/) as HTMLSelectElement;
+  expect(mode.disabled).toBe(true);
+  expect(mode.value).toBe('disabled');
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+  const testCall = request.mock.calls.find(([path, init]) => path === '/api/accounts/me/ai-settings/test' && init?.method === 'POST');
+  expect(JSON.parse(String(testCall?.[1]?.body))).toMatchObject({ thinking: 'disabled', reasoningEffort: 'high' });
+});
+
+it('uses the newly selected preset declaration and clears a stale connection result', async () => {
+  await open(apiFetcher({ initial: [deepseekEntry] }));
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  await screen.findByText('连接成功，耗时 42 ms。');
+  fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_two' } });
+  expect((screen.getByLabelText(/^思考模式/) as HTMLSelectElement).disabled).toBe(true);
+  expect((screen.getByLabelText(/^思考强度/) as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByText('连接成功，耗时 42 ms。')).toBeNull();
+});
+
+it('enforces the preset output ceiling for both save and connection test', async () => {
+  const request = apiFetcher({ initial: [{ ...savedEntry, presetId: 'preset_custom', baseUrl: presets[3]!.baseUrl, model: 'private-model-alias' }] });
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^总输出上限/), { target: { value: '16385' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  expect(await screen.findByText('总输出上限须为 1–16384 的整数，或留空使用默认值')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect(request.mock.calls.some(([, init]) => init?.method === 'PUT' || init?.method === 'POST')).toBe(false);
+
+  fireEvent.change(screen.getByLabelText(/^总输出上限/), { target: { value: '16384' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  await screen.findByText(/^AI 设置已保存/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(String(write?.[1]?.body)).entries[0].maxTokens).toBe(16384);
 });
 
 it('requires a new key after changing presets but allows a blank key for the original preset', async () => {

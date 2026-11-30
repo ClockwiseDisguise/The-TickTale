@@ -66,13 +66,13 @@ it('creates a preset with trimmed name and baseUrl then refreshes the list', asy
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   await screen.findByText('https://api.example.com/v1');
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/' }),
+    method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/', capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByRole('status').textContent).toContain('已创建');
 });
 
-it('edits only name and baseUrl and warns about saved credential invalidation', async () => {
+it('edits preset connection settings and warns about saved credential invalidation', async () => {
   let rows = [preset];
   const updated = { ...preset, name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', revision: 2, updatedAt: 2000 };
   const request = fetcher(async (_path, init) => {
@@ -91,9 +91,95 @@ it('edits only name and baseUrl and warns about saved credential invalidation', 
   fireEvent.click(within(dialog).getByRole('button', { name: '保存预设' }));
   await screen.findByText('http://127.0.0.1:11434/v1');
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({
-    method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1' }),
+    method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
   expect(screen.getByText('地址修订：v2')).toBeTruthy();
+});
+
+it('starts new presets without declared generation capabilities', async () => {
+  await open(fetcher(async () => Response.json({ presets: [] })));
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  expect((screen.getByRole('checkbox', { name: '支持思考模式' }) as HTMLInputElement).checked).toBe(false);
+  for (const name of ['低', '高', '最大']) {
+    expect((screen.getByRole('checkbox', { name }) as HTMLInputElement).checked).toBe(false);
+  }
+  expect((screen.getByLabelText(/^模型最大输出上限/) as HTMLInputElement).value).toBe('');
+});
+
+it('creates a preset with declared thinking, effort levels, and maximum output', async () => {
+  const request = fetcher(async (_path, init) => init?.method === 'POST'
+    ? Response.json({ preset }, { status: 201 })
+    : Response.json({ presets: [] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('自定义服务', 'https://gateway.example.net/chat/completions');
+  fireEvent.click(screen.getByRole('checkbox', { name: '支持思考模式' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '低' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '最大' }));
+  fireEvent.change(screen.getByLabelText(/^模型最大输出上限/), { target: { value: ' 32768 ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText(/已创建/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'POST');
+  expect(JSON.parse(String(write?.[1]?.body))).toEqual({
+    name: '自定义服务', baseUrl: 'https://gateway.example.net/chat/completions',
+    capabilities: { thinking: true, reasoningEfforts: ['low', 'max'], maxOutputTokens: 32768 },
+  });
+});
+
+it('allows reasoning effort declarations independently from thinking mode support', async () => {
+  const request = fetcher(async (_path, init) => init?.method === 'POST'
+    ? Response.json({ preset }, { status: 201 })
+    : Response.json({ presets: [] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('强度服务', 'https://gateway.example.net/chat/completions');
+  fireEvent.click(screen.getByRole('checkbox', { name: '高' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText(/已创建/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'POST');
+  expect(JSON.parse(String(write?.[1]?.body)).capabilities).toEqual({ thinking: false, reasoningEfforts: ['high'] });
+});
+
+it('shows the current declared capabilities in the preset list', async () => {
+  await open(fetcher(async () => Response.json({ presets: [{
+    ...preset, capabilities: { thinking: false, reasoningEfforts: ['low', 'high'], maxOutputTokens: 8192 },
+  }] })));
+  expect(await screen.findByText('思考模式：不支持 · 思考强度：低、高 · 最大输出：8192 Token')).toBeTruthy();
+});
+
+it('restores declared capabilities and explicitly clears them without changing the address', async () => {
+  const declared = { ...preset, capabilities: { thinking: true, reasoningEfforts: ['high'], maxOutputTokens: 8192 } };
+  const request = fetcher(async (_path, init) => init?.method === 'PATCH'
+    ? Response.json({ preset })
+    : Response.json({ presets: [declared] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '编辑配置' }));
+  const thinking = screen.getByRole('checkbox', { name: '支持思考模式' }) as HTMLInputElement;
+  const high = screen.getByRole('checkbox', { name: '高' }) as HTMLInputElement;
+  expect(thinking.checked).toBe(true);
+  expect(high.checked).toBe(true);
+  expect((screen.getByRole('checkbox', { name: '低' }) as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByLabelText(/^模型最大输出上限/) as HTMLInputElement).value).toBe('8192');
+  fireEvent.click(thinking);
+  fireEvent.click(high);
+  fireEvent.change(screen.getByLabelText(/^模型最大输出上限/), { target: { value: '  ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText(/已更新/);
+  const write = request.mock.calls.find(([, init]) => init?.method === 'PATCH');
+  expect(JSON.parse(String(write?.[1]?.body))).toEqual({
+    name: '公共模型', baseUrl: 'https://api.example.com/v1', capabilities: { thinking: false, reasoningEfforts: [] },
+  });
+});
+
+it.each(['0', '-1', '1.5', '393217', '1e3'])('rejects preset maximum output %s before writing', async value => {
+  const request = fetcher(async () => Response.json({ presets: [] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('测试服务', 'https://api.example.com/v1');
+  fireEvent.change(screen.getByLabelText(/^模型最大输出上限/), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  expect(await screen.findByText('模型最大输出上限须为 1–393216 的整数，或留空不声明')).toBeTruthy();
+  expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 });
 
 it('deletes a preset after confirmation and removes it from the list', async () => {

@@ -21,12 +21,13 @@ export type AiReasoningEffort = (typeof AI_REASONING_EFFORTS)[number];
 /** 配置体积上限；实际请求仍受供应商模型的上下文和输出额度约束。 */
 export const MAX_AI_OUTPUT_TOKENS = 393_216;
 
-/** 只声明已核对的供应商能力；模型名相同不代表代理端点支持扩展参数。 */
-export function aiModelCapabilities(baseUrl: string | null, model: string): {
+/** 管理员对服务预设的协议能力声明，适用于引用该预设的所有模型。 */
+export interface AiModelCapabilities {
+  /** 是否支持 thinking.type 开关；与 reasoning_effort 参数相互独立。 */
+  readonly thinking: boolean;
   readonly reasoningEfforts: readonly Exclude<AiReasoningEffort, 'auto'>[];
   readonly maxOutputTokens?: number;
-} {
-  const deepseek = baseUrl !== null && /^https:\/\/api\.deepseek\.com(?::443)?(?:\/|$)/i.test(baseUrl)
-    && ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-v4-flash-vision-exp'].includes(model.trim());
-  return deepseek ? { reasoningEfforts: ['low', 'high', 'max'], maxOutputTokens: 393_216 } : { reasoningEfforts: [] };
 }
+
+/** 未声明时不推断供应商能力，也不发送扩展参数。 */
+export const DEFAULT_AI_MODEL_CAPABILITIES: AiModelCapabilities = { thinking: false, reasoningEfforts: [] };

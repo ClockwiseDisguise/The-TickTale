@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createCredentialCipher } from '@ticktale/accounts';
-import type { AccountId } from '@ticktale/core';
+import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
@@ -78,8 +78,9 @@ async function createPreset(
   services: AccountServices,
   name: string,
   baseUrl: string,
+  capabilities?: AiModelCapabilities,
 ) {
-  return services.aiPresets.create({ name, baseUrl });
+  return services.aiPresets.create({ name, baseUrl, ...(capabilities === undefined ? {} : { capabilities }) });
 }
 
 function httpServices(options: {
@@ -443,7 +444,7 @@ describe('account AI settings HTTP API', () => {
     const server = await createTestServer();
     const base = await start(server);
     const { cookie } = await login({ base, captcha: server.captcha });
-    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`, { thinking: true, reasoningEfforts: [] });
 
     const response = await request(base, cookie, 'POST', {
       presetId: preset.id, model: 'model-b', apiKey: 'sk-draft', thinking: 'enabled',
@@ -460,7 +461,7 @@ describe('account AI settings HTTP API', () => {
     const server = await createTestServer();
     const base = await start(server);
     const { cookie } = await login({ base, captcha: server.captcha });
-    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`);
+    const preset = await createPreset(server.services, 'Local', `${upstream.base}/v1/chat/completions`, { thinking: true, reasoningEfforts: [] });
     await request(base, cookie, 'PUT', {
       entries: [{ id: 'primary', presetId: preset.id, model: 'model-a', apiKey: 'sk-saved', thinking: 'enabled' }],
     });
@@ -477,8 +478,40 @@ describe('account AI settings HTTP API', () => {
       id: 'primary', presetId: preset.id, model: 'model-a', apiKey: '', thinking: 'auto',
     }, '/api/accounts/me/ai-settings/test');
     expect(overridden.status).toBe(200);
-    expect(JSON.parse(upstream.requests[1]!.body)).not.toHaveProperty('thinking');
+    expect(JSON.parse(upstream.requests[1]!.body)).toHaveProperty('thinking', { type: 'disabled' });
     expect(JSON.parse(upstream.requests[1]!.body)).toMatchObject({ max_tokens: 256 });
+  });
+
+  it('uses live administrator capabilities for custom models in public presets, credentials, and connection tests', async () => {
+    const upstream = await startUpstream(200, { choices: [{ message: { content: '{"ok":true}' } }] });
+    const server = await createTestServer();
+    const base = await start(server);
+    const { cookie, id } = await login({ base, captcha: server.captcha });
+    await server.services.administration.setRoleByUsername('traveler', 'admin');
+    const capabilities = { thinking: true, reasoningEfforts: ['low', 'high'], maxOutputTokens: 1500 };
+    const created = await fetch(`${base}/api/admin/ai-presets`, { method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Custom proxy', baseUrl: `${upstream.base}/chat/completions`, capabilities }) });
+    expect(created.status).toBe(201);
+    const { preset } = await created.json() as { preset: { id: string; revision: number } };
+    const visible = await fetch(`${base}/api/ai-presets`, { headers: { cookie } });
+    expect(await visible.json()).toMatchObject({ presets: [{ id: preset.id, capabilities }] });
+    await request(base, cookie, 'PUT', { entries: [{ id: 'one', presetId: preset.id, model: 'arbitrary-alias', apiKey: 'sk-local', reasoningEffort: 'low' }] });
+    expect((await server.services.aiSettings.credentials(id as AccountId))[0]).toMatchObject({ capabilities, apiKey: 'sk-local' });
+    const test = await request(base, cookie, 'POST', { id: 'one', presetId: preset.id, model: 'arbitrary-alias' }, '/api/accounts/me/ai-settings/test');
+    expect(test.status).toBe(200);
+    expect(JSON.parse(upstream.requests[0]!.body)).toMatchObject({ thinking: { type: 'enabled' }, reasoning_effort: 'low', max_tokens: 1500 });
+    const patched = await fetch(`${base}/api/admin/ai-presets/${preset.id}`, { method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ capabilities: { thinking: false, reasoningEfforts: [], maxOutputTokens: 500 } }) });
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toMatchObject({ preset: { revision: preset.revision } });
+    const retest = await request(base, cookie, 'POST', { id: 'one', presetId: preset.id, model: 'arbitrary-alias' }, '/api/accounts/me/ai-settings/test');
+    expect(retest.status).toBe(200);
+    const revokedBody = JSON.parse(upstream.requests[1]!.body);
+    expect(revokedBody).not.toHaveProperty('thinking');
+    expect(revokedBody).not.toHaveProperty('reasoning_effort');
+    expect((await server.services.aiSettings.credentials(id as AccountId))[0]?.apiKey).toBe('sk-local');
   });
 
   it('tests an unsaved draft with its new key and leaves settings untouched', async () => {

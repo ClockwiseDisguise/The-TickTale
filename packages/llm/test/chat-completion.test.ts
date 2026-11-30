@@ -12,6 +12,7 @@ interface Call {
   readonly url: string;
   readonly init: ChatFetchInit;
 }
+const declaredCapabilities = { thinking: true, reasoningEfforts: ['low', 'high', 'max'] as const };
 
 function recorder(...responses: readonly (ChatHttpResponse | Error)[]): {
   readonly fetch: ChatFetch;
@@ -36,11 +37,54 @@ function content(value: string): ChatHttpResponse {
 }
 
 describe('OpenAI-compatible chat completion client', () => {
+  it('uses declared preset capabilities for a custom endpoint and arbitrary model alias', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({ baseUrl: 'https://proxy.example/chat/completions', model: 'my-ds-alias', apiKey: 'k',
+      messages: [], thinking: 'enabled', reasoningEffort: 'low', maxTokens: 1200,
+      capabilities: { thinking: true, reasoningEfforts: ['low'], maxOutputTokens: 1500 }, fetch });
+    expect(JSON.parse(calls[0]!.init.body)).toMatchObject({
+      thinking: { type: 'enabled' }, reasoning_effort: 'low', max_tokens: 1200,
+    });
+  });
+
+  it('does not infer vendor capabilities from an official hostname or model name', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({ baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
+      messages: [], thinking: 'enabled', reasoningEffort: 'low', fetch });
+    expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('thinking');
+    expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('can send supported effort without sending an unsupported thinking extension', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({ baseUrl: 'https://proxy.example/chat/completions', model: 'alias', apiKey: 'k',
+      messages: [], thinking: 'disabled', reasoningEffort: 'low',
+      capabilities: { thinking: false, reasoningEfforts: ['low'] }, fetch });
+    expect(JSON.parse(calls[0]!.init.body)).toHaveProperty('reasoning_effort', 'low');
+    expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('thinking');
+  });
+
+  it('enforces the preset output limit before dispatching a request', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await expect(requestChatCompletion({ baseUrl: 'https://proxy.example/chat/completions', model: 'alias', apiKey: 'k',
+      messages: [], maxTokens: 1200, capabilities: { thinking: false, reasoningEfforts: [], maxOutputTokens: 1000 }, fetch }))
+      .rejects.toMatchObject({ reason: 'invalid-request' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('adapts the default output budget to a smaller preset maximum', async () => {
+    const { fetch, calls } = recorder(content('{"ok":true}'));
+    await requestChatCompletion({ baseUrl: 'https://proxy.example/chat/completions', model: 'alias', apiKey: 'k',
+      messages: [], capabilities: { thinking: false, reasoningEfforts: [], maxOutputTokens: 128 }, fetch });
+    expect(JSON.parse(calls[0]!.init.body)).toHaveProperty('max_tokens', 128);
+  });
+
   it('sends supported DeepSeek effort and preserves an explicit total output cap below the thinking default', async () => {
     const { fetch, calls } = recorder(content('{"ok":true}'));
     await requestChatCompletion({
       baseUrl: 'https://api.deepseek.com/chat/completions', apiKey: 'k', model: 'deepseek-flash',
       messages: [], thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048, fetch,
+      capabilities: declaredCapabilities,
     });
     expect(JSON.parse(calls[0]!.init.body)).toMatchObject({
       thinking: { type: 'enabled' }, reasoning_effort: 'low', max_tokens: 2048,
@@ -62,6 +106,7 @@ describe('OpenAI-compatible chat completion client', () => {
     await testModelConnection({
       baseUrl: 'https://api.deepseek.com/chat/completions', apiKey: 'k', model: 'deepseek-flash',
       thinking: 'enabled', reasoningEffort: 'low', maxTokens: 1500, fetch,
+      capabilities: declaredCapabilities,
     });
     expect(JSON.parse(calls[0]!.init.body)).toMatchObject({ reasoning_effort: 'low', max_tokens: 1500 });
   });
@@ -86,6 +131,7 @@ describe('OpenAI-compatible chat completion client', () => {
       model: 'deepseek-flash',
       messages: [{ role: 'user', content: 'Say hello.' }],
       maxTokens: 32,
+      capabilities: declaredCapabilities,
       thinking: 'disabled',
       fetch,
     });
@@ -117,9 +163,9 @@ describe('OpenAI-compatible chat completion client', () => {
     expect(JSON.parse(calls[0]!.init.body)).not.toHaveProperty('thinking');
   });
 
-  it.each(['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'])('receives a final answer from official %s without spending the short output budget on reasoning', async model => {
+  it.each(['https://api.deepseek.com/v1/chat/completions', 'https://proxy.example/chat/completions', 'http://127.0.0.1:11434/v1'])('uses declared non-thinking defaults at %s without spending the short output budget on reasoning', async baseUrl => {
     await expect(requestChatCompletion({
-      baseUrl: 'https://api.deepseek.com/v1/chat/completions', apiKey: 'test-key', model, messages: [],
+      baseUrl, apiKey: 'test-key', model: 'custom-alias', messages: [], capabilities: declaredCapabilities,
       fetch: async (_url, init) => {
         const body = JSON.parse(init.body);
         const nonThinking = body.thinking?.type === 'disabled';
@@ -129,9 +175,9 @@ describe('OpenAI-compatible chat completion client', () => {
     })).resolves.toBe('{"answer":true}');
   });
 
-  it('keeps explicit thinking choices and omits vendor defaults on other endpoints', async () => {
+  it('keeps explicitly supported thinking choices and omits undeclared extensions regardless of hostname', async () => {
     for (const input of [
-      { baseUrl: 'https://api.deepseek.com/chat/completions', thinking: 'enabled' as const },
+      { baseUrl: 'https://api.deepseek.com/chat/completions', thinking: 'enabled' as const, capabilities: declaredCapabilities },
       { baseUrl: 'https://example.test/chat/completions' },
       { baseUrl: 'https://api.deepseek.com.example.test/chat/completions' },
     ]) {
@@ -148,6 +194,7 @@ describe('OpenAI-compatible chat completion client', () => {
     await requestChatCompletion({
       baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
       thinking: 'enabled', fetch: enabled.fetch,
+      capabilities: declaredCapabilities,
     });
     expect(JSON.parse(enabled.calls[0]!.init.body)).toMatchObject({
       thinking: { type: 'enabled' }, max_tokens: 4096,
@@ -157,6 +204,7 @@ describe('OpenAI-compatible chat completion client', () => {
     await requestChatCompletion({
       baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
       maxTokens: 8_192, thinking: 'enabled', fetch: roomy.fetch,
+      capabilities: declaredCapabilities,
     });
     expect(JSON.parse(roomy.calls[0]!.init.body)).toMatchObject({ max_tokens: 8_192 });
 
@@ -164,6 +212,7 @@ describe('OpenAI-compatible chat completion client', () => {
     await requestChatCompletion({
       baseUrl: 'https://example.test/chat/completions', apiKey: 'k', model: 'm', messages: [],
       maxTokens: 64, thinking: 'disabled', fetch: disabled.fetch,
+      capabilities: declaredCapabilities,
     });
     expect(JSON.parse(disabled.calls[0]!.init.body)).toMatchObject({
       thinking: { type: 'disabled' }, max_tokens: 64,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AI_PRESET_ID_PATTERN, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
+  AI_PRESET_ID_PATTERN, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AI_OUTPUT_TOKENS, AI_REASONING_EFFORTS, type AiModelCapabilities,
 } from '@ticktale/core';
 import { normalizeBaseUrl } from './ai/base-url.js';
 import { AccountError } from './errors.js';
@@ -18,11 +18,13 @@ export type AiPreset = AiPresetRecord;
 export interface AiPresetInput {
   readonly name: string;
   readonly baseUrl: string;
+  readonly capabilities?: AiModelCapabilities;
 }
 
 export interface AiPresetUpdateInput {
   readonly name?: string;
   readonly baseUrl?: string;
+  readonly capabilities?: AiModelCapabilities;
 }
 
 export interface AiPresetServiceDeps {
@@ -87,6 +89,7 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
         id,
         name: normalizePresetName(input.name),
         baseUrl: normalizeBaseUrl(input.baseUrl),
+        ...(input.capabilities === undefined ? {} : { capabilities: normalizeCapabilities(input.capabilities) }),
         revision: 1,
         createdAt: now,
         updatedAt: now,
@@ -97,7 +100,7 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
     },
 
     async update(id, input) {
-      if (input.name === undefined && input.baseUrl === undefined) throw invalidPreset();
+      if (input.name === undefined && input.baseUrl === undefined && input.capabilities === undefined) throw invalidPreset();
       const current = await requirePreset(id);
       // 禁用后仍允许修正名称与地址，但禁用标记原样保留，避免条目借修改重新回到账号可选列表。
       const baseUrl = input.baseUrl === undefined ? current.baseUrl : normalizeBaseUrl(input.baseUrl);
@@ -105,6 +108,7 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
         ...current,
         name: input.name === undefined ? current.name : normalizePresetName(input.name),
         baseUrl,
+        ...(input.capabilities === undefined ? {} : { capabilities: normalizeCapabilities(input.capabilities) }),
         // 地址变化代表旧的第三方凭据不再可信：递增修订号，账号侧读取时据此清理旧 key。
         revision: baseUrl === current.baseUrl ? current.revision : nextRevision(current.revision),
         updatedAt: deps.now(),
@@ -166,4 +170,16 @@ function normalizePresetName(value: string): string {
 
 function invalidPreset(): AccountError {
   return new AccountError('invalid-ai-preset', 'AI preset is invalid');
+}
+
+function normalizeCapabilities(value: AiModelCapabilities): AiModelCapabilities {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.keys(value).some(key => !['thinking', 'reasoningEfforts', 'maxOutputTokens'].includes(key))
+    || typeof value.thinking !== 'boolean' || !Array.isArray(value.reasoningEfforts)
+    || value.reasoningEfforts.length > 3 || new Set(value.reasoningEfforts).size !== value.reasoningEfforts.length
+    || value.reasoningEfforts.some(level => level === 'auto' || !AI_REASONING_EFFORTS.includes(level))
+    || (value.maxOutputTokens !== undefined && (!Number.isSafeInteger(value.maxOutputTokens)
+      || value.maxOutputTokens < 1 || value.maxOutputTokens > MAX_AI_OUTPUT_TOKENS))) throw invalidPreset();
+  return { thinking: value.thinking, reasoningEfforts: [...value.reasoningEfforts],
+    ...(value.maxOutputTokens === undefined ? {} : { maxOutputTokens: value.maxOutputTokens }) };
 }
