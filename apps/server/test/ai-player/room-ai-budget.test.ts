@@ -1,0 +1,70 @@
+import { expect, it, vi } from 'vitest';
+import { createOfficialRegistry } from '@ticktale/characters';
+import { createLlmPlayer } from '@ticktale/llm';
+import { createInitialPlayerState, type PlayerContext } from '@ticktale/llm/player';
+import { loadRoomPlayerContent, playerPublicRoleCards } from '../../src/application/ai-player/runtime/player-content.js';
+import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
+
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+const weight = { estimatedInputTokens: 10, maxOutputTokens: 100 };
+
+it('queues nomination reservations until physical release and admits other eligible mandatory waiters in order', async () => {
+  const budget = createRoomAiBudget({ ...playerTiming, maxConcurrentRequests: 2 });
+  const live = new AbortController(), obsolete = new AbortController();
+  const first = budget.reserve('a', 1, 'nomination', 'first', weight);
+  const busy = budget.reserve('b', 1, 'ability', 'busy', weight);
+  expect(first && busy).toBeTypeOf('function');
+  const second = budget.admit('c', 1, 'nomination', 'second', weight, live.signal);
+  const cancelled = budget.admit('d', 1, 'nomination', 'cancelled', weight, obsolete.signal);
+  const nextVote = vi.fn(), laterVote = vi.fn();
+  void Promise.resolve(budget.admit('e', 1, 'vote', 'vote', weight, live.signal)).then(nextVote);
+  void Promise.resolve(budget.admit('f', 1, 'vote', 'later', weight, live.signal)).then(laterVote);
+  obsolete.abort();
+  expect(await cancelled).toBe(false);
+  if (busy) busy();
+  await flush();
+  expect(nextVote).toHaveBeenCalledOnce();
+  expect(laterVote).not.toHaveBeenCalled();
+  expect(budget.statistics()).toMatchObject({ admitted: 3, queuedRequired: 4, cancelledWaiting: 1, denied: 0 });
+  nextVote.mock.calls[0]![0]();
+  await flush();
+  expect(laterVote).toHaveBeenCalledOnce();
+  if (first) first();
+  expect(await second).toBeTypeOf('function');
+});
+
+it('retains the nomination reservation across an aborted createLlmPlayer call until its HTTP body settles', async () => {
+  const budget = createRoomAiBudget();
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  const seats = [1, 2, 3];
+  const ctx: PlayerContext = { self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, day: 1, phase: 'day',
+    table: seats.map(seat => ({ seat, name: String(seat), alive: true })) }, information: [], actions: [], log: [],
+    ...createInitialPlayerState([2, 3], { cardId: 'pink-elf' }) };
+  let releaseBody!: () => void;
+  const body = new Promise<void>(resolve => { releaseBody = resolve; });
+  const payload = { choices: [{ message: { content: JSON.stringify({ update: {}, answer: { kind: 'skip' } }) } }] };
+  const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => payload }))
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => { await body; return payload; } });
+  const player = createLlmPlayer({ content, scriptRoleIds: ['chef'], scriptRoles: playerPublicRoleCards(['chef']), fetch,
+    loadCredentials: async () => [{ model: 'test-model', baseUrl: 'https://provider.test/chat/completions', apiKey: 'fixture' }],
+    reserveAttempt: (task, id, estimate, signal) => budget.admit('seat', 1, task, id, estimate, signal) });
+  const call = (requestId: string, signal: AbortSignal) => player.decide(ctx, { kind: 'nominate', candidates: [2, 3] },
+    { gameId: 'game', playerId: 'seat', requestId, requestTask: 'nomination', signal });
+  const obsolete = new AbortController(), live = new AbortController();
+  const first = call('first', obsolete.signal);
+  await flush();
+  expect(fetch).toHaveBeenCalledOnce();
+  obsolete.abort();
+  await expect(first).rejects.toThrow();
+  const second = call('second', live.signal);
+  try {
+    await flush();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(budget.statistics()).toMatchObject({ admitted: 1, queuedRequired: 1, denied: 0 });
+  } finally {
+    releaseBody();
+    await second;
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

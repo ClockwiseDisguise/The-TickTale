@@ -13,6 +13,8 @@ const fields = [
   'ambientTurnsPerDay', 'directConversationsPerDay', 'directRequestsPerConversation', 'maxConcurrentRequests',
   'optionalConcurrentRequests', 'optionalRequestsPerDay', 'optionalTokensPerDay',
 ] as const;
+const decisionFields = ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs',
+  'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive'] as const;
 const speechTriggers = ['opening', 'proactive', 'reply', 'prosecute', 'defense'] as const satisfies readonly PlayerSpeechTrigger[];
 
 function exactObject(value: unknown, location: string, requiredFields: readonly string[], optionalFields: readonly string[] = []) {
@@ -66,7 +68,10 @@ function parsePresetTiming(raw: Record<string, unknown>) {
 }
 
 export function parsePlayerTiming(value: unknown) {
-  const raw = exactObject(value, path, fields, ['typingPauseMs']);
+  const raw = exactObject(value, path, fields, ['typingPauseMs', ...decisionFields]);
+  const decision = (field: typeof decisionFields[number], fallback: number | boolean) => Object.hasOwn(raw, field) ? raw[field] : fallback;
+  const earlyDeadVote = decision('voteShortCircuitEarlyDeadVote', true);
+  if (typeof earlyDeadVote !== 'boolean') throw Error(path + ' has an invalid boolean for voteShortCircuitEarlyDeadVote');
   if (Object.hasOwn(raw, 'typingPauseMs')) integer(raw.typingPauseMs, 'typingPauseMs');
   const maxConcurrentRequests = integer(raw.maxConcurrentRequests, 'maxConcurrentRequests', 1);
   return Object.freeze({
@@ -85,6 +90,10 @@ export function parsePlayerTiming(value: unknown) {
     optionalConcurrentRequests: integer(raw.optionalConcurrentRequests, 'optionalConcurrentRequests', 0, maxConcurrentRequests),
     optionalRequestsPerDay: integer(raw.optionalRequestsPerDay, 'optionalRequestsPerDay'),
     optionalTokensPerDay: integer(raw.optionalTokensPerDay, 'optionalTokensPerDay'),
+    nominationMaxAsksPerRound: integer(decision('nominationMaxAsksPerRound', 3), 'nominationMaxAsksPerRound', 1),
+    nominationFallbackWindowMs: integer(decision('nominationFallbackWindowMs', 30000), 'nominationFallbackWindowMs'),
+    voteShortCircuitEarlyDeadVote: earlyDeadVote,
+    voteEarlyDeadVoteMinAlive: integer(decision('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
   });
 }
 

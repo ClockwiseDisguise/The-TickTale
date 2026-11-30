@@ -19,6 +19,7 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   const stats = { admitted: 0, denied: 0, queuedRequired: 0, cancelledWaiting: 0, estimatedInputTokens: 0, maxOutputTokens: 0 };
   let inFlight = 0;
   let optionalInFlight = 0;
+  let nominationInFlight = false;
 
   const publicKey = (actor: string, requestId: string) => JSON.stringify([actor, requestId]);
   function isOptional(actor: string, day: number, task: PlayerRequestTask, requestId: string) {
@@ -28,13 +29,16 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     stats.denied++;
     return false;
   }
+  function hasCapacity(task: PlayerRequestTask) {
+    return inFlight < timing.maxConcurrentRequests && (task !== 'nomination' || !nominationInFlight);
+  }
   function reserve(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight): ModelAttemptReservation {
     const optional = isOptional(actor, day, task, requestId);
     const spent = optionalByDay.get(day) ?? { requests: 0, tokens: 0 };
     const estimate = weight.estimatedInputTokens + weight.maxOutputTokens;
     if (optional && (optionalInFlight >= timing.optionalConcurrentRequests || spent.requests >= timing.optionalRequestsPerDay
       || spent.tokens + estimate > timing.optionalTokensPerDay)) return reject();
-    if (inFlight >= timing.maxConcurrentRequests) return reject();
+    if (!hasCapacity(task)) return reject();
 
     if (task === 'ai-private-chat') {
       const conversation = conversations.get(day)?.find(row =>
@@ -44,6 +48,7 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     }
 
     inFlight++;
+    if (task === 'nomination') nominationInFlight = true;
     stats.admitted++;
     stats.estimatedInputTokens += weight.estimatedInputTokens;
     stats.maxOutputTokens += weight.maxOutputTokens;
@@ -60,7 +65,12 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
       released = true;
       inFlight--;
       if (optional) optionalInFlight--;
-      waiting.values().next().value?.();
+      if (task === 'nomination') nominationInFlight = false;
+      // A nomination waiting for its dedicated slot cannot block another required task.
+      for (const ready of waiting) {
+        if (inFlight >= timing.maxConcurrentRequests) break;
+        ready();
+      }
     };
   }
 
@@ -95,7 +105,7 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     },
     admit(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight, signal: AbortSignalLike) {
       if (signal.aborted) return false;
-      if (inFlight < timing.maxConcurrentRequests || isOptional(actor, day, task, requestId)) return reserve(actor, day, task, requestId, weight);
+      if (hasCapacity(task) || isOptional(actor, day, task, requestId)) return reserve(actor, day, task, requestId, weight);
 
       stats.queuedRequired++;
       return new Promise<ModelAttemptReservation>(resolve => {
@@ -109,8 +119,10 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
           resolve(false);
         }
         function ready() {
+          if (signal.aborted) return cancel();
+          if (!hasCapacity(task)) return;
           remove();
-          resolve(signal.aborted ? false : reserve(actor, day, task, requestId, weight));
+          resolve(reserve(actor, day, task, requestId, weight));
         }
         waiting.add(ready);
         signal.addEventListener?.('abort', cancel, { once: true });

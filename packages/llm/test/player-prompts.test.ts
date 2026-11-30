@@ -92,6 +92,7 @@ it('expands night asterisks only in copied prompt ability text and reuses the no
 });
 const vote: PlayerTask = { kind: 'vote', nominator: 1, nominee: 2, canRaise: true, isDead: false,
   deadVoteAvailable: false, prompt: '请就本次提名投票。\n原文仍保留。' };
+const nominate: PlayerTask = { kind: 'nominate', candidates: [2] };
 const context: PlayerContext = {
   self: { seat: 1, name: '一号', role: 'soldier', alignment: 'good', alive: true, day: 1, phase: 'day',
     table: [{ seat: 1, name: '一号', alive: true }, { seat: 2, name: '二号', alive: true }] },
@@ -143,7 +144,7 @@ it('groups only the perceived and current bluff strategies at the end of the sys
       expect(fixed.key).toBe(base.key);
     }
     expect(Object.keys(user)).toEqual([
-      'persona', 'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'task', 'contract',
+      'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'persona', 'task', 'contract',
     ]);
     expect(messages.map(message => message.content).join('\n')).not.toContain('厨师打法');
     if (roleId !== 'imp') expect(messages[0].content).not.toContain('小恶魔打法');
@@ -224,7 +225,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const user = JSON.parse(messages[1].content);
   const voteUser = JSON.parse(voteMessages[1].content);
   expect(Object.keys(user)).toEqual([
-    'persona', 'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'task', 'contract',
+    'standardSetup', 'information', 'actions', 'log', 'myPastStatements', 'self', 'memory', 'strategy', 'mood', 'persona', 'task', 'contract',
   ]);
   expect(Object.keys(voteUser)).toEqual(Object.keys(user));
   const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements, ...blocks } = user;
@@ -242,16 +243,31 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual(cardProjection);
   expect(moodBlock).toEqual({ kind: 'calm', intensity: 1 });
-  expect(votePersonaBlock).toEqual(personaBlock);
+  expect(votePersonaBlock).toEqual({ summary: personaCard.summary, traits: personaCard.traits, stress: personaCard.stress });
   expect(voteMoodBlock).toEqual(moodBlock);
   expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
   expect(voteTask).toEqual({ ...vote, instruction: content.prompts.tasks.vote });
   expect(fixed.version).toBe('player-turn-v5');
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(2);
-  expect(voteContract.properties.update).toEqual(contract.properties.update);
+  expect(voteContract.properties.update).toEqual({ type: 'object', additionalProperties: false, properties: {
+    strategy: contract.properties.update.properties.strategy, persona: contract.properties.update.properties.persona,
+  } });
   expect(voteContract.properties.answer.oneOf[0].properties.kind.const).toBe('vote');
   expect(voteContract.properties.answer).not.toEqual(contract.properties.answer);
+});
+
+it.each([vote, nominate])('gives $kind a compact user contract and shares the speech system message', async task => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const input = { ...context, memory: { notebook: '既有推演线索' } };
+  const messages = buildPlayerMessages(content, fixed, input, task, { repair: true });
+  const user = JSON.parse(messages[1].content);
+  expect(messages[0]).toEqual(buildPlayerMessages(content, fixed, input, speech)[0]);
+  expect(user.persona).toEqual({ summary: personaCard.summary, traits: personaCard.traits, stress: personaCard.stress });
+  expect(user.memory).toEqual(input.memory);
+  expect(Object.keys(user.contract.properties.update.properties)).toEqual(['strategy', 'persona']);
+  expect(user.task.instruction).toMatch(/极简 JSON.*`update`.*\{\}.*不要重写或复述 `notebook`/);
 });
 
 it('keeps chat out of the fixed system and changes keys for every fixed input', async () => {
@@ -359,7 +375,7 @@ it('extracts myPastStatements mechanically across channels and keeps the static/
     { id: 'c3', day: 1, phase: 'day', kind: 'chat', from: 1, to: { kind: 'storyteller', id: 'secret-host', name: '说书人' }, text: '私聊说书人' },
     { id: 'c4', day: 2, phase: 'night', kind: 'chat', channel: 'evil', from: 1, text: '邪恶阵营密聊' },
   ];
-  const turn1 = buildPlayerMessages(content, fixed, { ...context, log }, speech)[1].content;
+  const turn1 = buildPlayerMessages(content, fixed, { ...context, log }, nominate)[1].content;
   const turn2 = buildPlayerMessages(content, fixed, {
     ...context, log,
     memory: { notebook: '更新后的笔记' },
@@ -373,6 +389,18 @@ it('extracts myPastStatements mechanically across channels and keeps the static/
   ]);
   const volatileMarker = ',"self":';
   expect(turn1.slice(0, turn1.indexOf(volatileMarker))).toBe(turn2.slice(0, turn2.indexOf(volatileMarker)));
+});
+
+it('keeps shared history ahead of the task-specific persona when switching from speech to decisions', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const messages = [speech, nominate, vote].map(task => buildPlayerMessages(content, fixed, context, task));
+  const prefixes = messages.map(pair => pair[1].content.split(',"persona":')[0]);
+  expect(new Set(prefixes).size).toBe(1);
+  expect(prefixes[0]).toContain('"information":');
+  expect(prefixes[0]).toContain('"log":');
+  expect(prefixes[0]).not.toContain('"task":');
+  expect(messages.every(pair => pair[0].content === fixed.system)).toBe(true);
 });
 
 it('uses the neutral prefix only for formally unknown recognition and diagnoses missing known role cards', async () => {

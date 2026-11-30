@@ -3,6 +3,7 @@ import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
 import { buildTurnContract } from './contract.js';
 import { extractOwnStatements, groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
+import { isLightweightDecisionTask } from './task-policy.js';
 import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -92,15 +93,17 @@ export function buildPlayerMessages(
   });
   const repairReason = options?.repair && options.repairReason?.replace(/[\s\u0085]+/gu, ' ').trim();
   const repair = repairReason ? `${content.prompts.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : content.prompts.repair;
+  const { maxBubbles, summary, traits, style, stress, rewrites, avoid } = card;
+  const promptPersona = isLightweightDecisionTask(task) ? { summary, traits, stress }
+    : { maxBubbles, summary, traits, style, stress, rewrites, avoid };
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
-      persona: { maxBubbles: card.maxBubbles, summary: card.summary, traits: card.traits, style: card.style,
-        stress: card.stress, rewrites: card.rewrites, avoid: card.avoid },
       standardSetup: baseSetupComposition(self.table.length),
       information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log),
       myPastStatements: extractOwnStatements(log, self.seat),
       self, memory, strategy, mood: persona.mood,
+      persona: promptPersona,
       task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract,
     }) },
   ];
