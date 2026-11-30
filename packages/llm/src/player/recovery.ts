@@ -2,6 +2,7 @@ import { parseSpeechAnswer } from './chat.js';
 import { parseTurnOutput } from './contract.js';
 import { parseDecisionAnswer } from './decision.js';
 import { parseStatePatch } from './state.js';
+import { isLightweightDecisionTask } from './task-policy.js';
 import type {
   PlayerActionAnswer, PlayerState, PlayerStatePatch, PlayerTask, SpeechAnswer, StateScope, TurnOutput,
 } from './types.js';
@@ -164,7 +165,7 @@ function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixe
 }
 
 /** State is ancillary: validate each independent field with the existing parser. */
-function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fixes: Set<string>): PlayerStatePatch {
+function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fixes: Set<string>, allowMemory: boolean): PlayerStatePatch {
   if (!isRow(value)) { fixes.add('update'); return {}; }
   const row = pick(value, ['memory', 'strategy', 'persona'], 'update', fixes);
   const result: Row = {};
@@ -178,7 +179,8 @@ function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fix
     return pick(row[key], allowed, `update.${key}`, fixes);
   };
 
-  const memory = section('memory', ['notebook']);
+  if (!allowMemory && Object.hasOwn(row, 'memory')) fixes.add('update.memory');
+  const memory = allowMemory ? section('memory', ['notebook']) : undefined;
   if (memory !== undefined && Object.hasOwn(memory, 'notebook')) {
     const patch = validate({ memory: { notebook: memory.notebook } }, 'update.memory.notebook');
     if (patch?.memory !== undefined) result.memory = patch.memory;
@@ -239,6 +241,6 @@ export function recoverTurnOutput(
     if (hasAnswer && JSON.stringify(answer) !== JSON.stringify(nestedAnswer)) throw new Error('answer 存在歧义');
     fixes.add(hasAnswer ? 'answer.duplicate_location' : 'answer.from_update');
   }
-  const update = recoverPatch(row.update, state, scope, fixes);
+  const update = recoverPatch(row.update, state, scope, fixes, !isLightweightDecisionTask(task));
   return { output: parseTurnOutput({ update, answer }, task, state, scope), fixes: [...fixes] };
 }

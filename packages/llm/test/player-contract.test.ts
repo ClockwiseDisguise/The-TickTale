@@ -8,6 +8,7 @@ const initial = () => createInitialPlayerState([2, 4], { cardId: 'pink-elf' });
 const speech: PlayerSpeechTask = { kind: 'speech', channel: 'direct', to: 4, trigger: 'reply' };
 const publicSpeech: PlayerSpeechTask = { kind: 'speech', channel: 'public', trigger: 'opening' };
 const vote: PlayerActionTask = { kind: 'vote', nominator: 2, nominee: 4, canRaise: true, isDead: true, deadVoteAvailable: true };
+const nominate: PlayerActionTask = { kind: 'nominate', candidates: [4] };
 const planned = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
 
 describe('parseTurnOutput', () => {
@@ -26,9 +27,17 @@ describe('parseTurnOutput', () => {
     expect(draft.update.memory?.notebook).toBe('[D1公聊] 4号认领小恶魔');
   });
 
-  it('accepts the full wrapper for a qualified action', () => {
-    const answer = { kind: 'vote', raised: true, useDeadVote: true };
-    expect(parseTurnOutput({ update: {}, answer }, vote, initial(), scope)).toEqual({ update: {}, answer });
+  it.each([
+    { task: vote, answer: { kind: 'vote', raised: true, useDeadVote: true } },
+    { task: nominate, answer: { kind: 'nominate', targetSeat: 4 } },
+  ])('allows an empty update and refuses memory changes for $task.kind', ({ task, answer }) => {
+    const before = { ...initial(), memory: { notebook: '旧笔记' } };
+    const draft = parseTurnOutput({ update: {}, answer }, task, before, scope);
+    expect(draft).toStrictEqual({ update: {}, answer });
+    expect(applyStatePatch(before, draft.update, scope).memory.notebook).toBe('旧笔记');
+    for (const memory of [{ notebook: '新内容' }, {}]) {
+      expect(() => parseTurnOutput({ update: { memory }, answer }, task, before, scope)).toThrow(/memory/);
+    }
   });
 
   it('copies each bubble and public seat mention into the validated draft', () => {
@@ -111,7 +120,7 @@ describe('parseTurnOutput', () => {
   it('rejects an unauthorized action even when its patch would be valid', () => {
     const before = initial();
     expect(() => parseTurnOutput({
-      update: { memory: { notebook: '4号有矛盾' } },
+      update: { strategy: { push: { target: 4 } } },
       answer: { kind: 'vote', raised: true, useDeadVote: false },
     }, vote, before, scope)).toThrow();
     expect(before).toEqual(initial());

@@ -1,10 +1,11 @@
 import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
 import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
-import type { PlayerActionTask, PlayerActionAnswer } from '@ticktale/llm/player';
+import type { PlayerActionTask, PlayerActionAnswer, PlayerState } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
 import { mapGameSnapshot } from '../../rooms/view-mapper.js';
 import { optionalWindow, running } from './room-ai-player-reference.js';
+import { playerTiming, type PlayerTiming } from './player-timing.js';
 
 export function createSeatActionBindings(manager: RoomManager) {
   const games = new Map<string, Map<string, BoundSeatActions>>();
@@ -187,10 +188,47 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   }
   if (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday && own.alive && !game.nominations.some(n => n.nominator === self.seat)) {
     const candidates = game.players.filter(p => !game.nominations.some(n => n.nominee === p.seat)).map(p => p.seat);
-    if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber + '-' + game.nominations.length, deadlineAt: game.phaseDeadline,
+    if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber, deadlineAt: game.phaseDeadline,
       task: { kind: 'nominate', candidates } });
   }
   return plans;
+}
+
+// An explicit exception for a perceived role with an execution-win condition.
+const modelSelfVoteRoles = new Set(['goblin']);
+
+/** Local policy uses only this seat's authorized snapshot and accepted strategy. */
+export function shortcutVoteAnswer(
+  snapshot: SnapshotDto | undefined, plan: ActionPlan, state: Pick<PlayerState, 'strategy'>,
+  timing: Pick<PlayerTiming, 'voteShortCircuitEarlyDeadVote' | 'voteEarlyDeadVoteMinAlive'> = playerTiming,
+): PlayerActionAnswer | undefined {
+  const { task } = plan;
+  const game = snapshot?.game;
+  const self = game?.self;
+  if (task.kind !== 'vote' || !game || !self) return;
+  const noVote = { kind: 'vote', raised: false, useDeadVote: false } as const;
+  if (!task.canRaise) return noVote;
+  if (modelSelfVoteRoles.has(self.role ?? '') && task.nominee === self.seat) return;
+  if (task.nominator === self.seat) return { kind: 'vote', raised: true, useDeadVote: task.isDead };
+  if (task.nominee === self.seat) return noVote;
+  const living = game.players.filter(player => player.alive).length;
+  if (!task.isDead || !task.deadVoteAvailable || !timing.voteShortCircuitEarlyDeadVote
+    || living < timing.voteEarlyDeadVoteMinAlive || task.nominee === state.strategy.push?.target) return;
+  const vote = game.voting;
+  // Without a matching public ballot, avoid a speculative tactical shortcut.
+  if (!vote || vote.id !== plan.voteId) return;
+  const settledSeats = new Set(vote.order.slice(0, vote.cursor));
+  const votes = vote.ballots.filter(ballot => ballot.seat !== self.seat && ballot.raised
+    && (ballot.counted === true || (ballot.counted === undefined && settledSeats.has(ballot.seat)))).length;
+  const remaining = vote.order.slice(vote.cursor).filter(seat => seat !== self.seat
+    && !vote.ballots.some(ballot => ballot.seat === seat && ballot.counted !== undefined)).length;
+  const threshold = vote.threshold ?? Math.ceil(living / 2);
+  const best = Math.max(0, ...game.nominations.map(nomination => nomination.votes));
+  const outcome = (count: number) => count < threshold || count < best ? 'rejected' : count === best ? 'tied' : 'passed';
+  for (let pending = 0; pending <= remaining; pending++) {
+    if (outcome(votes + pending) !== outcome(votes + pending + 1)) return;
+  }
+  return noVote;
 }
 
 export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, operationId: string): SeatActionCommand {

@@ -4,7 +4,7 @@
 
 ~~~text
 system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
-user   = persona + standardSetup + information + actions + log + myPastStatements + self + memory + strategy + mood + task + contract
+user   = standardSetup + information + actions + log + myPastStatements + self + memory + strategy + mood + persona + task + contract
 ~~~
 
 本页定义消息与操作契约。[玩家状态](player-state.md) 定义三个可回写状态块及其更新规则，[策略与表达](strategy-model.md) 说明模型如何使用它们。
@@ -39,15 +39,15 @@ user   = persona + standardSetup + information + actions + log + myPastStatement
 
 固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色 ID 与卡片内容（含 `category`）、规则资料版本、本席认知角色、认知阵营和不同伪装角色 ID 复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。已接受的伪装角色切换或清空时，下一请求重建 system。无伪装与伪装为本角色都按 `bluff: null` 复用相同前缀。任务切换、聊天增长、笔记、姿态和情绪变化只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
 
-服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志，输出预算为 4096 tokens。
+服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志。普通任务默认输出预算为 4096 tokens，思考模式默认为 8192；提名和投票最多 512，并遵守更小的显式与预设上限。支持思考开关的预设对提名、投票强制关闭思考。
 
 ## user
 
-`PlayerContext` 包含以下七块。`task` 单独传给 `speak` 或 `decide`，拼装成同一份 `user` JSON。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
+`PlayerContext` 包含以下内容。`task` 单独传给 `speak` 或 `decide`，拼装成同一份 `user` JSON。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
 
 | 字段 | 来源与含义 |
 | --- | --- |
-| `persona` | 静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`（不含易变 `mood`，置于 `user` 最前端以利于前缀缓存）。 |
+| `persona` | 普通任务提供静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`；提名、投票只提供 `summary`、`traits`、`stress`。人设置于共享事实与历史之后、任务之前，避免裁剪人设时过早打断共同缓存前缀。 |
 | `standardSetup` | 按公开 `table` 总席位数（含死亡席位）查得的标准初始配比（5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其余返回 `null`）。 |
 | `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ text }] }`。 |
 | `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。待发送草稿不会进入。 |
@@ -77,7 +77,7 @@ user   = persona + standardSetup + information + actions + log + myPastStatement
 ]
 ~~~
 
-`contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；`memory` 仅含自由文本字符串字段 `notebook`。
+`contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；普通任务的 `update.memory` 仅含自由文本字符串字段 `notebook`。提名、投票仍能读取已有笔记，但输出契约只允许更新 `strategy`、`persona`；弹性解析可舍弃违规的记忆更新并保留合法动作，不清空已有笔记。
 
 房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
 

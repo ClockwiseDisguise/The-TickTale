@@ -27,5 +27,9 @@
   "maxConcurrentRequests": 6,
   "optionalConcurrentRequests": 2,
   "optionalRequestsPerDay": 120,
-  "optionalTokensPerDay": 3000000
+  "optionalTokensPerDay": 3000000,
+  "nominationMaxAsksPerRound": 3,
+  "nominationFallbackWindowMs": 30000,
+  "voteShortCircuitEarlyDeadVote": true,
+  "voteEarlyDeadVoteMinAlive": 5
 }

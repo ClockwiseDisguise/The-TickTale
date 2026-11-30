@@ -10,6 +10,28 @@ const balancedSpeechDelaysMs = {
   prosecute: [1000, 2000], defense: [1000, 2000],
 };
 
+it('defaults omitted nomination and vote policy fields and preserves explicit room overrides', () => {
+  const legacy = { ...timing } as Record<string, unknown>;
+  for (const key of ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs', 'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive']) delete legacy[key];
+  expect(parsePlayerTiming(legacy)).toMatchObject({
+    nominationMaxAsksPerRound: 3, nominationFallbackWindowMs: 30000,
+    voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 5,
+  });
+  const overrides = { nominationMaxAsksPerRound: 1, nominationFallbackWindowMs: 0,
+    voteShortCircuitEarlyDeadVote: false, voteEarlyDeadVoteMinAlive: 3 };
+  expect(startupPlayerTiming(overrides)).toMatchObject(overrides);
+  expect(resolveRoomPlayerTiming(playerTiming, { preset: 'brisk' }, 8, overrides)).toMatchObject(overrides);
+});
+
+it.each([
+  ['nominationMaxAsksPerRound', 0], ['nominationMaxAsksPerRound', 1.5],
+  ['nominationFallbackWindowMs', -1], ['nominationFallbackWindowMs', null],
+  ['voteShortCircuitEarlyDeadVote', 'true'], ['voteShortCircuitEarlyDeadVote', null],
+  ['voteEarlyDeadVoteMinAlive', 0], ['voteEarlyDeadVoteMinAlive', Infinity],
+] as const)('rejects invalid nomination/vote policy %s=%s', (field, value) => {
+  expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(new RegExp(`timing\\.json.*${field}`));
+});
+
 it('ships and freezes the balanced timing defaults used in release fingerprints', () => {
   expect(playerTiming).toEqual(timing);
   expect(playerTiming).toMatchObject({
@@ -174,6 +196,8 @@ it('binds registered player cards and the published full rules source into the e
   expect(stamped).toMatchObject({ rulesDigest: content.rulesSource.digest, contentDigest: content.strategies.digest });
   const differentTiming = parsePlayerTiming({ ...playerTiming, humanPauseMs: playerTiming.humanPauseMs + 1 });
   expect(roomPlayerBundle(content, differentTiming).playerBundleSha256).not.toBe(stamped.playerBundleSha256);
+  const differentDecisions = parsePlayerTiming({ ...playerTiming, nominationMaxAsksPerRound: 1 });
+  expect(roomPlayerBundle(content, differentDecisions).playerBundleSha256).not.toBe(stamped.playerBundleSha256);
 });
 
 it.each([{ value: null }, { value: [] }])('rejects a malformed host trigger map at startup ($value)', ({ value }) => {
