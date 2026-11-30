@@ -5,7 +5,8 @@ import type { PlayerStatus } from '../domain/status.js';
 export type IdentityReading = 'role' | 'alignment';
 /** Consequence of an identity read, visible only to trusted plugins/storytellers. */
 export type RegistrationPurpose = 'demonAmongTwo' | 'slayerShot' | 'firstNightInformation'
-  | 'evilPairCount' | 'evilNeighborCount' | 'nominationTrigger' | 'executedRole' | 'selectedRole';
+  | 'evilPairCount' | 'evilNeighborCount' | 'nominationTrigger' | 'executedRole' | 'selectedRole'
+  | 'balloonistPrevious' | 'balloonistCandidate';
 export interface RegistrationQuery {
   readonly askerSeat: number | null;
   readonly abilityRole?: RoleId;

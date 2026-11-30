@@ -135,6 +135,44 @@ function isAdjacent(left: number, right: number, count: number) {
 }
 
 describe('final setup configuration', () => {
+  it('shows a pending outsider adjustment and the resolved zero adjustment in private configuration', () => {
+    const registry = choiceRegistry();
+    registry.register({ id: 'variable', team: 'townsfolk', hooks: {}, setup: { outsiderDelta: [0, 1] } });
+    const room = craftRoom({ seat: 1, role: 'drunk', choices: { disguise: 'monk' } });
+    room.script = { ...CHOICE_SCRIPT, roles: [...CHOICE_SCRIPT.roles, 'variable'] };
+    room.rolePresets[2] = { seat: 3, role: 'variable' };
+    const pending = roomConfigurationView(room, registry);
+    expect(pending.rolePresets[2]).toMatchObject({ outsiderAdjustmentOptions: [0, 1] });
+    expect(pending.pendingChoices).toContainEqual(expect.objectContaining({ seat: 3, requirementId: 'outsider-adjustment' }));
+    expect(pending.readiness).toMatchObject({ assignmentValid: true, canStart: false });
+
+    room.rolePresets[2] = { ...room.rolePresets[2]!, outsiderAdjustment: 0 };
+    const ready = roomConfigurationView(room, registry);
+    expect(ready.rolePresets[2]).toMatchObject({ outsiderAdjustment: 0 });
+    expect(ready.pendingChoices).toEqual([]);
+    expect(ready.distribution.target?.outsider).toBe(1);
+    expect(ready.readiness.canStart).toBe(true);
+  });
+
+  it.each([0, 1])('requires and applies a numeric outsider adjustment of %i through RoomManager', async adjustment => {
+    const registry = choiceRegistry();
+    registry.register({ id: 'variable', team: 'townsfolk', hooks: {}, setup: { outsiderDelta: [0, 1] } });
+    const presets = ['variable', 'washerwoman', adjustment === 0 ? 'librarian' : 'butler', 'drunk', 'poisoner', 'imp'];
+    const script = { ...CHOICE_SCRIPT, roles: [...CHOICE_SCRIPT.roles, 'variable', 'butler'] };
+    const { manager, roomId, configuration } = await prepare({ deps: { registry }, presets, script });
+    try {
+      configuration.rolePresets[3]!.choices.disguise = 'monk';
+      await expect(manager.startGame(roomId, host.accountId, configuration).completed).rejects.toThrow('explicit outsider adjustment');
+      await expect(manager.startGame(roomId, host.accountId, {
+        ...configuration, rolePresets: configuration.rolePresets.map((preset, i) => i ? preset : { ...preset, outsiderAdjustment: 2 }),
+      }).completed).rejects.toThrow('outside the declared alternatives');
+      const configured = configuration.rolePresets.map((preset, i) => i ? preset : { ...preset, outsiderAdjustment: adjustment });
+      await manager.startGame(roomId, host.accountId, { ...configuration, rolePresets: configured }).completed;
+      expect((await manager.getGameView(roomId, host.accountId)).players[0]).toMatchObject({ role: 'variable' });
+      expect(await manager.getSetup(roomId, players[0]!.accountId)).not.toHaveProperty('rolePresets');
+    } finally { manager.dispose(); }
+  });
+
   it('submits a complete choice through the engine and keeps it out of player views', async () => {
     const { manager, roomId, configuration } = await prepare();
     try {

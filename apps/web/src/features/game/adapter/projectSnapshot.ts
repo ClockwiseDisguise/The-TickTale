@@ -157,6 +157,9 @@ export function projectSnapshot({
     deadline: game?.manualProgression ? undefined : voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
     checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
     setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
+    outsiderAdjustments: !game && isStoryteller ? configuration?.rolePresets.flatMap(preset => preset.outsiderAdjustmentOptions ? [{
+      seat: preset.seat, options: preset.outsiderAdjustmentOptions, value: preset.outsiderAdjustment,
+    }] : []) : undefined,
     ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), ...(game.self.role==='philosopher' && game.self.dayAbilities?.[0] ? {abilityRoleId:uiRole(game.self.dayAbilities[0].role)} : {}), faction: game.self.alignment ?? 'good' } } : {}),
     myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat)) ?? history.findLast(action => action.actorId === String(selfSeat) && action.round === round) : undefined,
     actionHistory: viewer === 'player' ? history : undefined,

@@ -1,4 +1,4 @@
-import { publicRoleDescriptions, publicRoleNameAliases } from '@ticktale/content/roles';
+import { allRoleDescriptions, publicRoleNameAliases } from '@ticktale/content/roles';
 
 export interface SpeechWakeCandidate {
   readonly playerId: string;
@@ -29,7 +29,7 @@ export interface SpeechWakeEvent extends SpeechWakeInput {
 
 const roleKey = (id: string) => id.replaceAll('-', '').toLowerCase();
 const roleTerms = [
-  ...publicRoleDescriptions.flatMap(role => [role.name, ...publicRoleNameAliases(role.id)]
+  ...allRoleDescriptions.flatMap(role => [role.name, ...publicRoleNameAliases(role.id)]
     .map(name => [name, roleKey(role.id)] as const)),
   ...Object.entries({
     共情: 'empath', 占卜: 'fortuneteller', 红唇: 'scarletwoman', 钟表: 'clockmaker', 守鸦: 'ravenkeeper',

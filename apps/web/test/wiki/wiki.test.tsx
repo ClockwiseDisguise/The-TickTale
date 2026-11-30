@@ -38,12 +38,12 @@ it('keeps references to other roles inside the local wiki and supports browser h
 it('renders all roles grouped by category', () => {
   openWiki();
   expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toContain('72');
+  expect(screen.getByRole('status').textContent).toContain('73');
   expect(screen.getByRole('heading', { name: /镇民/ })).toBeTruthy();
   expect(screen.getByRole('heading', { name: /外来者/ })).toBeTruthy();
   expect(screen.getByRole('heading', { name: /爪牙/ })).toBeTruthy();
   expect(screen.getByRole('heading', { name: /恶魔/ })).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(72);
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(73);
 });
 
 it('filters by name and folds punctuation in search', () => {
@@ -55,7 +55,7 @@ it('filters by name and folds punctuation in search', () => {
   fireEvent.change(search, { target: { value: '诺达鲺' } });
   expect(screen.getByText('诺·达鲺')).toBeTruthy();
   fireEvent.change(search, { target: { value: '' } });
-  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(72);
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(73);
 });
 
 it('filters by category, combines with search and clears an empty result', () => {
@@ -67,7 +67,7 @@ it('filters by category, combines with search and clears an empty result', () =>
   fireEvent.change(screen.getByLabelText(/搜索角色/), { target: { value: '占卜' } });
   expect(screen.getByText('没有找到匹配的角色')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
-  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(72);
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(73);
   expect((screen.getByLabelText(/搜索角色/) as HTMLInputElement).value).toBe('');
 });
 
@@ -104,7 +104,7 @@ it('switches between role index, rule summary and important details tabs', async
   expect(location.hash).toBe('#wiki/details');
   fireEvent.click(screen.getByRole('tab', { name: /角色索引/ }));
   expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(72);
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(73);
   expect(location.hash).toBe('#wiki');
 });
 

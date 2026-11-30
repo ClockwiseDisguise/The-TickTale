@@ -12,6 +12,7 @@ export interface RoleDescription {
 
 const role = (id: string, name: string, category: Category, text: string): RoleDescription => ({ id, name, category, text });
 
+/** Catalogue snapshot covered by the licensed Wiki mirror. */
 export const publicRoleDescriptions: readonly RoleDescription[] = [
   role('Washerwoman', '洗衣妇', 'townsfolk', '在你的首个夜晚，你会得知两名玩家和一个镇民角色：这两名玩家之一是该角色。'),
   role('Librarian', '图书管理员', 'townsfolk', '在你的首个夜晚，你会得知两名玩家和一个外来者角色：其中一人是该角色（或者没有外来者在场）。'),
@@ -87,10 +88,16 @@ export const publicRoleDescriptions: readonly RoleDescription[] = [
   role('Vortox', '涡流', 'demon', '每个夜晚*，选择一名玩家：他死亡。镇民获得错误信息。如果白天无人被处决，邪恶获胜。'),
 ];
 
+export const experimentalRoleDescriptions: readonly RoleDescription[] = [
+  role('Balloonist', '气球驾驶员', 'townsfolk', '每个夜晚，你会得知一名玩家，其角色类型与上次告知的玩家不同。[+0 或 +1 外来者]'),
+];
+
+export const allRoleDescriptions: readonly RoleDescription[] = [...publicRoleDescriptions, ...experimentalRoleDescriptions];
+
 export { editionRoles } from './edition-roles.js';
 export const ROLE_CATALOGUE_VERSION = 'roles-2026-11-21.3';
 
-const byId = new Map(publicRoleDescriptions.map(row => [row.id.toLowerCase(), row]));
+const byId = new Map(allRoleDescriptions.map(row => [row.id.toLowerCase(), row]));
 /** The engine and illustrated catalogue use different casing and hyphenation. */
 export const publicRoleDescription = (id: string) => byId.get(id.replaceAll('-', '').toLowerCase());
 /** Accepted local rule names; keep the versioned source catalogue unchanged. */

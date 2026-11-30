@@ -111,7 +111,7 @@ function scenario(spec: Case) {
   const input = {
     players,
     scriptRoles: [...plugins.keys()],
-    ...(spec.id === 'godfather' ? {
+    ...(spec.id === 'godfather' || spec.id === 'balloonist' ? {
       outsiderChoices: new Map([[owner.seat, 1]])
     } : {}),
   };

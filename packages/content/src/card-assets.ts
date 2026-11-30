@@ -3,7 +3,8 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentAssetPaths } from './assets.mjs';
-import { ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
+import { experimentalRoleDescriptions, ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
+import { repositoryRoleArticles } from './knowledge/repository-roles.js';
 
 export interface CardSnapshot<T> {
   readonly version: string;
@@ -182,6 +183,9 @@ export async function loadContentCards(root = contentAssetPaths().root) {
   for (const [index, id] of strategyIds.entries()) strategies[id] = strategyText[index]!.trim();
   for (const card of personaCards) personas[card.id] = card;
 
+  // Repository extensions are live rules, separate from the pinned Wiki mirror.
+  contents.set('repository/role-descriptions', JSON.stringify(experimentalRoleDescriptions));
+  contents.set('repository/role-articles', JSON.stringify(repositoryRoleArticles));
   const digest = hash(JSON.stringify([...contents].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
   return { version, digest, rulesSource, strategies, personas };
 }

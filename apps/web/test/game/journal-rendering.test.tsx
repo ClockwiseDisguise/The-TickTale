@@ -126,6 +126,7 @@ it.each([
 });
 const messages: Array<[GameInformation, string]> = [
   [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔'],
+  [{ type: 'balloonistPlayer', player: { seat: 2 } }, '得知的玩家是2号'],
   [{ type: 'abilityMalfunctionCount', count: 2 }, '2 名玩家的能力'],
   [{ type: 'demonVoted', yes: true }, '有恶魔投过票'],
   [{ type: 'minionNominated', yes: false }, '没有爪牙发起过提名'],

@@ -25,6 +25,7 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('balloonistPlayer'), player: ref }),
     z.strictObject({ type: z.literal('dreamerRoles'), player: ref, goodRole: role, evilRole: role }),
     z.strictObject({ type: z.literal('abilityMalfunctionCount'), count: z.number().int().nonnegative() }),
     z.strictObject({ type: z.literal('demonVoted'), yes: z.boolean() }),
@@ -230,7 +231,8 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             askerSeat: seat.nullable(), abilityRole: role.optional(), abilityInstanceId: z.string().max(4096).optional(),
             abilityMode: z.enum(['actual', 'simulated']).optional(), actionId: z.string().max(4096).optional(),
             actionKey: z.string().max(4096).optional(), purpose: z.enum(['demonAmongTwo', 'slayerShot', 'firstNightInformation',
-                'evilPairCount', 'evilNeighborCount', 'nominationTrigger', 'executedRole', 'selectedRole']).optional(),
+                'evilPairCount', 'evilNeighborCount', 'nominationTrigger', 'executedRole', 'selectedRole',
+                'balloonistPrevious', 'balloonistCandidate']).optional(),
             targetSeat: seat, reading: z.enum(['role', 'alignment']),
         }).optional(), reading: z.enum([
             'role', 'alignment', 'status'

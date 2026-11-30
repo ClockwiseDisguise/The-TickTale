@@ -92,7 +92,7 @@ export function WikiPage({ onHome }: { onHome?(): void }) {
     <div className="wiki-heading">
       <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
       <h1>钟楼百科</h1>
-      <p className="muted">{article ? article.summary : `${ROLES.length} 个角色 · 暗流涌动 / 黯月初升 / 梦殒春宵`}</p>
+      <p className="muted">{article ? article.summary : `${ROLES.length} 个角色 · 三套基础剧本及实验性角色`}</p>
     </div>
     <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
       <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
@@ -133,7 +133,7 @@ export function WikiPage({ onHome }: { onHome?(): void }) {
             </div>
           </section>)}
         <footer className="wiki-footer">
-          <p>共收录 {ROLES.length} 个角色；规则细节与攻略整理自社区钟楼百科（与本站无隶属关系），能力描述以游戏内为准。</p>
+          <p>各角色页面标注规则与游玩建议的来源。能力描述以游戏内为准。</p>
         </footer>
       </>}
     </div>

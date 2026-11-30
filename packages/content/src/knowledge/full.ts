@@ -1,4 +1,5 @@
 import { roleDocument, articleDocument } from './loaders.js';
+import { repositoryRoleArticles } from './repository-roles.js';
 import { publicRoleDescription } from '../role-catalogue.js';
 import { wikiSectionUrl, wikiUrl } from '../wiki-reference.js';
 import manifest from '../../knowledge/manifest.json' with { type: 'json' };
@@ -7,10 +8,15 @@ import { paragraphId, roleParagraphs, type FullSection, type Purpose, type RoleW
 export { type FullSection, type Purpose, type ReadingSection, type RoleWikiDetail, type RoleWikiBlock, type RuleArticle, type RuleBlock, type SourceNode } from './types.js';
 export const KNOWLEDGE_VERSION = manifest.version;
 export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> = manifest.roles;
+export const repositoryRoleSource = (id: string) => repositoryRoleArticles[id]?.source.url;
+
+const repositorySectionTitles = {
+  ability: '角色能力', overview: '角色简介', rules: '规则细节', play: '游玩建议', bluff: '伪装建议', counter: '对抗建议',
+};
 
 export async function readRoleArticle(version: string, subject: string) {
   const role = publicRoleDescription(subject);
-  if (version !== KNOWLEDGE_VERSION || !role) return;
+  if (version !== KNOWLEDGE_VERSION || !role || !Object.hasOwn(sourceMetadata, role.id)) return;
   return (await roleDocument(role.id)).readingSections;
 }
 
@@ -26,6 +32,13 @@ export async function readFull(version: string, subject: string, section: Purpos
   }
   const role = publicRoleDescription(subject);
   if (!role) return;
+  const repositoryArticle = repositoryRoleArticles[role.id];
+  if (repositoryArticle) {
+    const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }] : repositoryArticle.sections[section] ?? [];
+    const paragraphs = roleParagraphs(role.id, section, blocks);
+    return { version, section, title: repositorySectionTitles[section], status: blocks.length ? 'available' : 'absent',
+      source: { origin: 'repository', ...repositoryArticle.source }, paragraphs, paragraphRefs: paragraphs.map(p => p.id), blocks };
+  }
   const detail: RoleWikiDetail = await roleDocument(role.id);
   const title = section === 'overview' ? '角色简介' : section === 'ability' ? '角色能力' : detail.source.sections[section];
   const saved = detail.readingSections?.find(row => row.heading === title);

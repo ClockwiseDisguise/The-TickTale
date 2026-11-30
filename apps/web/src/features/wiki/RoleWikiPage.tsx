@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
+import { repositoryRoleSource, sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
@@ -20,7 +20,8 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
   role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void;
 }) {
   const source = ROLE_WIKI_SOURCES[role.id];
-  const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
+  const repositorySource = repositoryRoleSource(role.id);
+  const scripts = SCRIPTS.filter(script => !script.experimental && script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
     { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与能力互动', anchor: source?.sections.rules },
     { id: 'play', label: '游玩建议', title: '游玩建议', description: '思路与配合要点', anchor: source?.sections.play },
@@ -42,7 +43,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
     <header className="wiki-role-hero">
       <RoleIcon role={role} size={76} />
       <div className="wiki-role-hero__body">
-        <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts}</p>
+        <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts || '实验性角色'}</p>
         <h1>{role.name}</h1>
         <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} /></p>
       </div>
@@ -67,9 +68,9 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>正文整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系。</p>
-      <a className="button button--secondary" href={wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
-        查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
+      <p>{repositorySource ? '规则与游玩建议由本站撰写，规则依据见官方 Wiki。' : '正文整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系。'}</p>
+      <a className="button button--secondary" href={repositorySource ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
+        {repositorySource ? '查看官方 Wiki 原文' : '查看社区 Wiki 原文'}<ExternalLink size={16} aria-hidden="true" />
       </a>
     </footer>
   </main>;

@@ -45,11 +45,27 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute }: Pa
   const changeScript = (id: string) => { const action = () => send({ type: 'script', id }); if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action); else action(); };
   return <div className="game-panel-body game-stack settings-panel">
     <h2 className="sr-only">对局设置</h2>
-    <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => <button key={script.id} className={`script-choice ${selectedScriptId === script.id ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon))} onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong><small>{selectedScriptId === script.id ? '当前剧本' : '选择剧本'}</small></button>)}</div></section>
+    <section className="game-section"><div className="section-heading"><h3>选择剧本</h3>{locked && <span className="pill">本局已锁定</span>}</div><div className="script-choices">{SCRIPTS.map(script => {
+      const available = snapshot.roles.some(role => role.enabled && (script.requiredEnabledRole
+        ? role.icon === script.requiredEnabledRole : script.roles.includes(role.icon)));
+      const selected = selectedScriptId === script.id;
+      return <button key={script.id} className={`script-choice ${selected ? 'is-selected' : ''}`} disabled={locked || writeBlocked || !available}
+        onClick={() => changeScript(script.id)}><img src={script.icon} alt="" /><strong>{script.name}</strong>
+        <small>{selected ? '当前剧本' : script.experimental ? script.subtitle : '选择剧本'}</small></button>;
+    })}</div></section>
     <section className="game-section"><div className="section-heading"><h3>座位与角色</h3><span className="muted">{snapshot.seats.length} / {seatMax} 个座位</span></div>
       <div className="button-row"><SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} /><button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button></div>
       <AllocationCounts snapshot={snapshot} />
       {!locked && snapshot.setupChoices.filter(choice => !perceivedSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
+      {!locked && snapshot.outsiderAdjustments?.map(({ seat, options, value }) => <Field key={seat}
+        label={`${playerName(seat, snapshot.seats.find(item => item.number === seat)?.name)} · 调整外来者数量`}>
+        <select value={value ?? ''} disabled={writeBlocked} onChange={event => {
+          if (event.target.value !== '') send({ type: 'outsiderAdjustment', id: String(seat), value: Number(event.target.value) });
+        }}>
+          <option value="" disabled>请选择调整量</option>
+          {options.map(option => <option key={option} value={option}>{option === 0 ? '不调整（0）' : option > 0 ? `+${option}` : option}</option>)}
+        </select>
+      </Field>)}
     </section>
     <section className="game-section"><div className="section-heading"><h3>时间配置</h3><span className="muted">{locked ? '自动保存' : '分发时生效'}</span></div><div className="time-fields">{TIME_FIELDS.map(field => {
       const disabled = writeBlocked || ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && field.key !== 'night' && !(snapshot.phase === 'day' && (

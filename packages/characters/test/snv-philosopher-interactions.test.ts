@@ -30,6 +30,14 @@ function harness(answers: unknown[], roles = ['philosopher', 'fixture', 'imp', '
   return { registry, state, ctx, memories, factory, bus, claim, received, run, death };
 }
 
+it('acquired Balloonist runs a real persistent information chain without changing the Philosopher identity',async()=>{
+  const h=harness(['balloonist',[2],[3]],undefined,['philosopher','balloonist','imp','fixture']);
+  await h.run();h.state.dayNumber++;await h.run();
+  expect(h.received()).toEqual([{type:'balloonistPlayer',player:{seat:2}},{type:'balloonistPlayer',player:{seat:3}}]);
+  expect(h.state.players[0]!.role).toBe('philosopher');
+  expect((h.memories.get(1)?.philosopherAbility as PluginState).balloonist).toEqual({previousSeat:3});
+});
+
 it('acquiring Monk after night one acts that same night and protects a different player', async () => {
   const h = harness(['monk', [2]]);
   await h.run();

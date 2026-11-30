@@ -30,6 +30,13 @@ async function harness(disguise: string, answers: unknown[] = []) {
   return { state, ctx, bus, run, received, memories };
 }
 
+it('Drunk Balloonist receives private simulated players without exposing their character types', async () => {
+  const h=await harness('balloonist',[[3],[4]]);
+  await h.run();h.state.dayNumber++;await h.run();
+  expect(h.received()).toEqual([{type:'balloonistPlayer',player:{seat:3}},{type:'balloonistPlayer',player:{seat:4}}]);
+  expect(h.state.players[0]!.role).toBe('drunk');
+});
+
 it('Drunk Artist may privately ask a question and receive an impaired answer without changing true identity', async () => {
   const question = '3号是恶魔吗？';
   const h = await harness('artist', [{ type: 'artistAnswer', question, answer: 'yes' }, { type: 'artistAnswer', question, answer: 'no' }]);

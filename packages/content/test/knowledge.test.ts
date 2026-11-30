@@ -6,6 +6,20 @@ import { extractSection, sourceText } from '../scripts/wiki-source.js';
 import { importWiki } from '../scripts/wiki-import.js';
 
 describe('versioned full role knowledge', () => {
+  it('serves Balloonist rules and play advice as repository content with an official citation', async () => {
+    const rules = await readFull(WIKI_VERSION, 'balloonist', 'rules');
+    expect(rules).toMatchObject({
+      status: 'available',
+      source: { origin: 'repository', url: 'https://wiki.bloodontheclocktower.com/index.php?title=Balloonist&oldid=3392' },
+    });
+    expect(rules?.paragraphs.map(p => p.text).join(' ')).toMatch(/死者.*自己/);
+    const advice = await readFull(WIKI_VERSION, 'Balloonist', 'play');
+    expect(advice?.paragraphs).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: expect.stringMatching(/^Balloonist\.play\./), text: expect.stringContaining('角色类型'),
+    })]));
+    expect(await readRoleArticle(WIKI_VERSION, 'Balloonist')).toBeUndefined();
+  });
+
   it('ships all 72 complete articles, with their source advice in the correct role revision', async () => {
     let sections = 0;
     for (const role of publicRoleDescriptions) {

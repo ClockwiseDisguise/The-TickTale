@@ -1135,7 +1135,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           prepared.rolePresets = presets.map(preset => ({ ...preset, ...(preset.choices ? { choices: { ...preset.choices } } : {}) }));
         }
         if (current.storyteller.kind === 'ai') prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
-        const { script, seats, setupChoices } = startSeats(prepared, deps.registry);
+        const { script, seats, setupChoices, outsiderChoices } = startSeats(prepared, deps.registry);
         if (current.storyteller.kind === 'ai' && (!current.aiOwnerId || !await deps.aiAvailable?.(current.aiOwnerId))) {
           throw new RoomError('ai-model-unavailable', '说书人尚未配置可用模型');
         }
@@ -1196,6 +1196,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
             script: { roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
             seats,
             setupChoices,
+            outsiderChoices,
             options: { spectatorVisibility: current.spectatorVisibility },
           }, actorId);
         } catch (cause) {

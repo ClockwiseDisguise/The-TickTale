@@ -188,11 +188,14 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!selected) throw new Error('请选择可用剧本');
         const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
         if (!roles.length) throw new Error('此剧本尚无已启用角色');
-        if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script: { id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 } } });
-        preparation!.script({ id: selected.id, name: selected.name, roles, minPlayers: 5, maxPlayers: 15 }); publish(); return;
+        if (selected.requiredEnabledRole && !roles.some(role => uiRole(role) === selected.requiredEnabledRole)) throw new Error('此剧本的实验角色尚未启用');
+        const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers: selected.maxPlayers };
+        if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script } });
+        preparation!.script(script); publish(); return;
       }
       case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
       case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publish(); return;
+      case 'outsiderAdjustment': requireSetup(); if (command.value !== undefined) preparation!.outsiderAdjustment(numberSeat(command.id), command.value); publish(); return;
       case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
       case 'addAiAtSeat':
         requirePublicSetup();

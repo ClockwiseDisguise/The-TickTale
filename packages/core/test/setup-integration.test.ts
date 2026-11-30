@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { baseSetupComposition, expectedSetupComposition, validateSetup } from '../src/rules/setup.js';
 import { validateGameSetup } from '../src/rules/game-setup.js';
+import { feasibleSetupRoles, randomSetupPresets } from '../src/rules/random-setup.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import { makeRegistry } from './night-test-kit.js';
 
@@ -86,6 +87,20 @@ describe('integrated setup API', () => {
     expect(result.issues.map((issue) => issue.code)).toContain('setup-choice-required');
     expect(expectedSetupComposition(5, ['minion'], registry)).toBeNull();
     expect(validateSetup({ ...request, outsiderChoices: new Map([[4, -1]]) }, { registry }).ok).toBe(true);
+  });
+
+  it.each([0, 1])('generates the explicit variable outsider adjustment %i when its plan is selected', adjustment => {
+    const { registry, request } = standard();
+    registry.register({ id: 'town-1', team: 'townsfolk', hooks: {}, setup: { outsiderDelta: [0, 1] } });
+    registry.register({ id: 'outsider', team: 'outsider', hooks: {} });
+    request.script.roles.push('outsider');
+    expect(feasibleSetupRoles(request.script, 5, registry)).toContain('town-1');
+    const presets = randomSetupPresets(request.script, 5, registry, {
+      next: () => 0, int: min => min, pick: items => items[0]!,
+      shuffle: items => adjustment === 0 ? items : [...items].reverse(),
+    });
+    expect(presets?.find(preset => preset.role === 'town-1')).toMatchObject({ outsiderAdjustment: adjustment });
+    expect(presets?.filter(preset => preset.role === 'outsider')).toHaveLength(adjustment);
   });
 
   it('does not guess a single composition for arbitrary outsiders or majority roles', () => {

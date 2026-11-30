@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { expectedSetupComposition, randomSetupPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { expectedSetupCompositionForSeats, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
@@ -120,15 +120,19 @@ export function evaluateRequirementCandidates(
 }
 
 function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingChoice[] {
-  return sortedPresets(room).flatMap((preset) =>
-    requirementsOf(preset.role, registry)
+  return sortedPresets(room).flatMap((preset) => {
+    const pending = requirementsOf(preset.role, registry)
       .filter((requirement) => preset.choices?.[requirement.id] === undefined)
       .map((requirement) => ({
         seat: preset.seat,
         requirementId: requirement.id,
         prompt: requirement.prompt,
-      })),
-  );
+      }));
+    if (preset.outsiderAdjustment === undefined && outsiderAdjustmentAlternatives(preset.role, registry)) {
+      pending.push({ seat: preset.seat, requirementId: 'outsider-adjustment', prompt: '调整外来者数量' });
+    }
+    return pending;
+  });
 }
 
 function occupiedSeats(room: Room): Set<number> {
@@ -167,13 +171,14 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
   const assignmentValid = script !== null && complete && validateSetup({
     script: toSetupScript(script),
     seats: assignment,
-  }, { registry }).ok;
+  }, { registry }).issues.every(issue => issue.code === 'setup-choice-required');
   const pending = pendingChoices(room, registry);
   const choicesSettled = script !== null && assignmentValid && pending.length === 0
     && validateSetup({
       script: toSetupScript(script),
       seats: assignment,
       setupChoices: setupChoices(room),
+      outsiderChoices: outsiderChoicesFromPresets(room.rolePresets),
     }, { registry }).ok;
   return {
     scriptSelected,
@@ -199,28 +204,35 @@ export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetu
 
 export function roomConfigurationView(room: Room, registry: CharacterRegistry): RoomConfigurationView {
   const view = setupCandidateView(room, registry);
-  const rolePresets: RoomRolePresetView[] = sortedPresets(room).map((preset) => ({
-    seat: preset.seat,
-    role: preset.role,
-    ...(preset.choices ? { choices: { ...preset.choices } } : {}),
-    requirements: requirementsOf(preset.role, registry).map((requirement) => {
-      const value = preset.choices?.[requirement.id];
-      return {
-        id: requirement.id,
-        prompt: requirement.prompt,
-        candidates: evaluateRequirementCandidates(requirement, view),
-        ...(value !== undefined ? { value } : {}),
-      };
-    }),
-  }));
+  const rolePresets: RoomRolePresetView[] = sortedPresets(room).map((preset) => {
+    const options = outsiderAdjustmentAlternatives(preset.role, registry);
+    return {
+      seat: preset.seat,
+      role: preset.role,
+      ...(preset.choices ? { choices: { ...preset.choices } } : {}),
+      ...(preset.outsiderAdjustment === undefined ? {} : { outsiderAdjustment: preset.outsiderAdjustment }),
+      ...(options ? { outsiderAdjustmentOptions: [...options] } : {}),
+      requirements: requirementsOf(preset.role, registry).map((requirement) => {
+        const value = preset.choices?.[requirement.id];
+        return {
+          id: requirement.id,
+          prompt: requirement.prompt,
+          candidates: evaluateRequirementCandidates(requirement, view),
+          ...(value !== undefined ? { value } : {}),
+        };
+      }),
+    };
+  });
   const current = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
   for (const preset of rolePresets) {
     const team = registry.get(preset.role)?.team;
     if (team && team in current) current[team as keyof typeof current]++;
   }
-  const target = expectedSetupComposition(room.seatCount, rolePresets.map(preset => preset.role), registry);
+  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry);
   const setupIssues = room.script && rolePresets.length === room.seatCount
-    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, setupChoices: setupChoices(room) }, { registry }).issues
+    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, setupChoices: setupChoices(room),
+      outsiderChoices: outsiderChoicesFromPresets(rolePresets),
+    }, { registry }).issues
     : [];
   // Candidates are evaluated against the prospective preset, including setup
   // modifiers such as Baron. A modifier remains selectable even when it means
@@ -230,7 +242,7 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
     if (!character || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
     const other = rolePresets.filter(preset => preset.seat !== seat);
     if (other.some(preset => preset.role === role)) return false;
-    const expected = expectedSetupComposition(room.seatCount, [...other.map(preset => preset.role), role], registry);
+    const expected = expectedSetupCompositionForSeats(room.seatCount, [...other, { seat, role }], registry);
     return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
   }) }));
   return {
@@ -259,7 +271,7 @@ export function randomRolePresets(room: Room, registry: CharacterRegistry, rando
 export function startSeats(
   room: Room,
   registry: CharacterRegistry,
-): { readonly script: RoomScript; readonly seats: SetupSeat[]; readonly setupChoices: SetupChoices } {
+): { readonly script: RoomScript; readonly seats: SetupSeat[]; readonly setupChoices: SetupChoices; readonly outsiderChoices: ReadonlyMap<number, number> } {
   const script = room.script;
   if (!script) throw new RoomError('invalid-game-setup', 'select a script before starting');
   if (room.seatCount < script.minPlayers || room.seatCount > script.maxPlayers) {
@@ -281,13 +293,15 @@ export function startSeats(
 
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
   const choices = setupChoices(room);
+  const outsiderChoices = outsiderChoicesFromPresets(room.rolePresets);
   const validation = validateSetup({
     script: toSetupScript(script),
     seats: assignment,
     setupChoices: choices,
+    outsiderChoices,
   }, { registry });
   if (!validation.ok) {
     throw new RoomError('invalid-game-setup', describeIssues(validation.issues));
   }
-  return { script, seats: assignment, setupChoices: choices };
+  return { script, seats: assignment, setupChoices: choices, outsiderChoices };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { officialCharacters, createOfficialRegistry } from '@ticktale/characters';
-import { validateSetup } from '@ticktale/core';
+import { outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
 import { startConfigurationSchema } from '@ticktale/protocol';
 import { createPreparationDraft } from '../../src/features/game/preparation/draft';
 import { networkSnapshot } from '../fixtures/snapshots';
@@ -61,8 +61,7 @@ describe('local preparation boundary', () => {
 
   it.each(Array.from({ length: 11 }, (_, i) => i + 5))('checks %i seats and only generates valid complete assignments', count => {
     const draft = createPreparationDraft(lobby(count));
-    // Full Trouble Brewing pool: 13 townsfolk, 4 outsiders, 4 minions, 1 demon.
-    // Every supported distribution, including Baron's extra outsiders, fits.
+    // The registered role pool includes both fixed and variable setup modifiers.
     expect(draft.inspect().canRandomize).toBe(true);
     for (let i = 0; i < 30; i++) {
       draft.randomize();
@@ -72,7 +71,10 @@ describe('local preparation boundary', () => {
       expect(new Set(config.rolePresets.map(preset => preset.role)).size).toBe(count);
       const payload = draft.submission();
       expect(startConfigurationSchema.safeParse(payload).success).toBe(true);
-      expect(validateSetup({ script: payload.script, seats: payload.rolePresets, setupChoices: new Map(payload.rolePresets.map(preset => [preset.seat, preset.choices ?? {}])) }, { registry: createOfficialRegistry() }).ok).toBe(true);
+      expect(validateSetup({ script: payload.script, seats: payload.rolePresets,
+        setupChoices: new Map(payload.rolePresets.map(preset => [preset.seat, preset.choices ?? {}])),
+        outsiderChoices: outsiderChoicesFromPresets(payload.rolePresets),
+      }, { registry: createOfficialRegistry() }).ok).toBe(true);
     }
   });
 

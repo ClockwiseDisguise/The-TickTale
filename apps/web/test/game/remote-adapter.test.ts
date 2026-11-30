@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, useSyncExternalStore } from 'react';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
+import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
+import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../src/shared/types';
 import { setup, networkSnapshot } from '../fixtures/snapshots';
@@ -917,6 +919,68 @@ it('edits a Drunk perception locally and sends it only with the final draft', as
  await adapter.dispatch({type:'distribute'});
  expect(transport.request).toHaveBeenCalledTimes(1);
  expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
+});
+
+it.each([0, 1])('selects the experimental script and submits numeric outsider adjustment %i from settings', async adjustment => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  initial.room.status = 'lobby';
+  initial.roles = [...initial.roles,
+    { id: 'balloonist', name: '气球驾驶员', icon: 'Balloonist', team: 'townsfolk', enabled: true },
+    { id: 'butler', name: '管家', icon: 'Butler', team: 'outsider', enabled: true },
+  ];
+  transport.receive(initial);
+  function Workbench() {
+    const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+    return createElement(SettingsPanel, { snapshot, room, begin: () => {}, now: 0, confirm: () => {},
+      send: command => { void adapter.dispatch(command); return true; }, distribute: () => { void adapter.dispatch({ type: 'distribute' }); },
+    });
+  }
+  render(createElement(Workbench));
+  fireEvent.click(screen.getByRole('button', { name: /气球驾驶员（实验）/ }));
+  expect(adapter.getSnapshot().scriptId).toBe('tb-balloonist');
+  const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];
+  await act(async () => {
+    for (const [i, role] of roles.entries()) await adapter.dispatch({ type: 'preset', id: String(i + 1), text: role });
+  });
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: /调整外来者数量/ });
+  const distribute = screen.getByRole<HTMLButtonElement>('button', { name: /核对并分发角色/ });
+  expect(Array.from(select.options, option => option.value)).toEqual(['', '0', '1']);
+  expect(distribute.disabled).toBe(true);
+  fireEvent.change(select, { target: { value: String(adjustment) } });
+  expect(adapter.getSnapshot().distribution?.target?.outsider).toBe(adjustment);
+  expect(distribute.disabled).toBe(false);
+  act(() => { transport.receive(structuredClone(initial)); });
+  expect(select.value).toBe(String(adjustment));
+  expect(transport.request).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(distribute); });
+  expect(transport.request.mock.calls[0]![0]).toMatchObject({ type: 'game.start', payload: { configuration: {
+    script: { id: 'tb-balloonist', minPlayers: 5, maxPlayers: 15 },
+    rolePresets: [{ seat: 1, role: 'balloonist', outsiderAdjustment: adjustment }, ...roles.slice(1).map(role => ({ role: role.toLowerCase() }))],
+  } } });
+  adapter.dispose?.();
+});
+
+it('selects the experimental script from the AI storyteller setup', async () => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  initial.room.status = 'lobby';
+  initial.room.storyteller = { kind: 'ai' };
+  initial.configuration = undefined;
+  initial.roles = [...initial.roles, { id: 'balloonist', name: '气球驾驶员', icon: 'Balloonist', team: 'townsfolk', enabled: true }];
+  transport.receive(initial);
+  render(createElement(PublicSetupPanel, {
+    snapshot: adapter.getSnapshot(), send: command => { void adapter.dispatch(command); return true; },
+  }));
+  const select = screen.getByRole('combobox', { name: '公开剧本' });
+  expect(within(select).getByRole('option', { name: '气球驾驶员（实验）' })).toBeTruthy();
+  await act(async () => { fireEvent.change(select, { target: { value: 'tb-balloonist' } }); });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setScript', payload: { roomId: room.id, script: {
+    id: 'tb-balloonist', name: '气球驾驶员（实验）', minPlayers: 5, maxPlayers: 15, roles: initial.roles.map(role => role.id),
+  } } });
+  adapter.dispose?.();
 });
 
 it.each(['push', 'reload'] as const)('keeps presets on renumbered seats after an empty middle seat is removed (%s)', async mode => {

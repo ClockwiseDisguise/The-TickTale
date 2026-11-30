@@ -3,7 +3,7 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
     case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
-    case 'playerRole': case 'executedRole': case 'dreamerRoles': return [message.player.seat];
+    case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
     case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
     default: return [];

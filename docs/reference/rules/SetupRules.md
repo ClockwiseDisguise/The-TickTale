@@ -44,7 +44,7 @@ assertGameSetup(input, registry); // 失败抛 GameSetupError，携带全部 iss
 | 角色 | 声明 | 本轮校验 |
 |---|---|---|
 | 赏金猎人 | `one-evil-townsfolk` | 恰好一名真实镇民以邪恶阵营开局；不把他算成爪牙 |
-| 气球驾驶员 | `outsiderDelta: 1` | 外来者 +1，镇民相应减少 |
+| 气球驾驶员 | `outsiderDelta: [0, 1]` | 宿主选择维持配比，或将一个镇民名额改为外来者 |
 | 巡山人 | `extraRoles: ['damsel']` | 真实落难少女必须在场；必要时提高外来者名额下限，不新增座位 |
 | 唱诗男孩 | `extraRoles: ['king']` | 真实国王必须在场；唱诗男孩本身是镇民 |
 | 无神论者 | `no-evil-characters` | 零爪牙、零恶魔，相应名额转镇民，开局无邪恶阵营 |
@@ -113,7 +113,7 @@ assertGameSetup(input, registry); // 失败抛 GameSetupError，携带全部 iss
 | 哲学家 | CharacterSkills.md:55 | 常规运行时；正文无额外开局配置约束 |
 | 共情者 | CharacterSkills.md:60 | 常规运行时；正文无额外开局配置约束 |
 | 数学家 | CharacterSkills.md:63 | 常规运行时；正文无额外开局配置约束 |
-| 气球驾驶员 | CharacterSkills.md:66 | 外来者 +1 |
+| 气球驾驶员 | CharacterSkills.md:66 | 可选外来者 +0 或 +1 |
 | 将军 | CharacterSkills.md:69 | 常规运行时；正文无额外开局配置约束 |
 | 女祭司 | CharacterSkills.md:72 | 常规运行时；正文无额外开局配置约束 |
 | 占卜师 | CharacterSkills.md:77 | 善良干扰项由插件选择与记账 |

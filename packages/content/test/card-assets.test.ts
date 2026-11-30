@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { expect, it, vi } from 'vitest';
 import { contentAssetPaths } from '../src/assets.mjs';
 import { loadContentCards } from '../src/card-assets.js';
+import { publicRoleDescription } from '../src/role-catalogue.js';
+import { repositoryRoleArticles } from '../src/knowledge/repository-roles.js';
 
 const readOrder = vi.hoisted(() => ({
   track: undefined as ((name: string) => Promise<void>) | undefined,
@@ -41,6 +43,20 @@ it('includes changed card text in the digest and normalizes line endings', () =>
   expect((await loadContentCards(root)).digest).toBe(digest);
   await writeFile(card, text + '\n补问具体的观察。\n');
   expect((await loadContentCards(root)).digest).not.toBe(digest);
+}));
+
+it.each(['ability', 'rules'])('includes repository %s edits without changing the pinned Wiki digest', kind => fixture(async root => {
+  const target = kind === 'ability' ? publicRoleDescription('balloonist')! : repositoryRoleArticles.Balloonist!.sections.rules![0]!;
+  const original = Object.getOwnPropertyDescriptor(target, 'text')!;
+  const before = await loadContentCards(root);
+  try {
+    Object.defineProperty(target, 'text', { ...original, value: original.value + '（规则更新）' });
+    const after = await loadContentCards(root);
+    expect(after.digest).not.toBe(before.digest);
+    expect(after.rulesSource).toEqual(before.rulesSource);
+  } finally {
+    Object.defineProperty(target, 'text', original);
+  }
 }));
 
 it('reports validated rules metadata from the same read and ignores README edits', () => fixture(async root => {

@@ -28,6 +28,24 @@ export interface SetupSeat {
   readonly role: RoleId;
 }
 
+/** An explicit numeric choice belonging to the setup modifier on this seat. */
+export interface SetupSeatWithOutsiderAdjustment extends SetupSeat {
+  readonly outsiderAdjustment?: number;
+}
+
+export function outsiderAdjustmentAlternatives(role: RoleId, registry: CharacterRegistry): readonly number[] | undefined {
+  const delta = registry.get(role)?.setup?.outsiderDelta;
+  return Array.isArray(delta) ? delta : undefined;
+}
+
+export function outsiderChoicesFromPresets(presets: readonly SetupSeatWithOutsiderAdjustment[]): ReadonlyMap<number, number> {
+  const choices = new Map<number, number>();
+  for (const { seat, outsiderAdjustment } of presets) {
+    if (outsiderAdjustment !== undefined) choices.set(seat, outsiderAdjustment);
+  }
+  return choices;
+}
+
 export interface SetupRequest {
   readonly script: SetupScript;
   readonly seats: readonly SetupSeat[];
@@ -78,14 +96,25 @@ export class SetupError extends Error {
 export function expectedSetupComposition(
   playerCount: number, inPlayRoles: Iterable<RoleId>, registry: CharacterRegistry,
 ): SetupComposition | null {
+  return expectedSetupCompositionForSeats(playerCount,
+    [...new Set(inPlayRoles)].map((role, index) => ({ seat: index + 1, role })), registry);
+}
+
+/** Uses numbered presets, including any explicit outsider adjustment already chosen. */
+export function expectedSetupCompositionForSeats(
+  playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry,
+): SetupComposition | null {
   const base = baseSetupComposition(playerCount);
   if (!base) return null;
   const active: SetupParticipant[] = [];
   const required = new Set<RoleId>();
-  for (const role of new Set(inPlayRoles)) {
+  const seen = new Set<RoleId>();
+  for (const { seat, role } of presets) {
+    if (seen.has(role)) continue;
+    seen.add(role);
     const character = registry.get(role);
     if (!character || !validateCharacterContract(character).ok) return null;
-    active.push({ player: { seat: active.length + 1, role, alignment: 'good' }, character });
+    active.push({ player: { seat, role, alignment: 'good' }, character });
     for (const extra of character.setup?.extraRoles ?? []) {
       const target = registry.get(extra);
       if (!target || !validateCharacterContract(target).ok) return null;
@@ -94,7 +123,7 @@ export function expectedSetupComposition(
   }
   const issues: GameSetupIssue[] = [];
   const options = setupDistributions({
-    count: playerCount, active, required, base, choices: undefined, registry,
+    count: playerCount, active, required, base, choices: outsiderChoicesFromPresets(presets), registry,
     participants: active,
     report: (code, path, message) => { issues.push({ code, path, message }); },
   });
@@ -154,7 +183,7 @@ export function validateSetup(request: SetupRequest, { registry }: SetupDeps): S
       : current.code === 'impossible-composition' ? 'invalid-composition'
       : current.code === 'unknown-extra-role' ? 'unknown-role' : current.code;
     const index = /^players\[(\d+)\]/.exec(current.path);
-    const seatMatch = /^(?:players\[seat=|setup\[)(\d+)\]/.exec(current.path);
+    const seatMatch = /^(?:players\[seat=|setup\[|outsiderChoices\[)(\d+)\]/.exec(current.path);
     const entry = index ? request.seats[Number(index[1])]
       : seatMatch ? request.seats.find((seat) => seat.seat === Number(seatMatch[1])) : undefined;
     issues.push({

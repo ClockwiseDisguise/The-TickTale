@@ -1,6 +1,7 @@
 import type { CharacterHooks, DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
+import { balloonist } from '../townsfolk/balloonist.js';
 import { dreamer } from '../townsfolk/dreamer.js';
 import { mathematician } from '../townsfolk/mathematician.js';
 import { flowergirl } from '../townsfolk/flower-girl.js';
@@ -55,6 +56,7 @@ interface DrunkRecord {
 * 否则说书人无法把他当作「不在场镇民」的伪装。实际候选还要再按剧本过滤。
 */
 const TOWNSFOLK = [
+  balloonist,
   dreamer,
   mathematician,
   flowergirl,

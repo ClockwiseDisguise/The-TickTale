@@ -64,7 +64,7 @@ it('rejects a declared strategy card whose role is absent from the registry', as
 });
 
 it('uses the catalogue’s public ability and category in script order and omits unknown cards', () => {
-  const scriptIds = ['washerwoman', 'saint', 'scarlet-woman', 'imp'];
+  const scriptIds = ['washerwoman', 'balloonist', 'saint', 'scarlet-woman', 'imp'];
   expect(playerPublicRoleCards([...scriptIds, 'custom-role'])).toEqual(scriptIds.map(id => {
     const { name, text, category } = publicRoleDescription(id)!;
     return { id, name, ability: text, category };

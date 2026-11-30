@@ -9,7 +9,7 @@ import type { SetupModifier } from '@ticktale/core';
  */
 export const characterSetupModifiers = {
   bountyhunter: { rules: ['one-evil-townsfolk'] }, // 赏金猎人
-  balloonist: { outsiderDelta: 1 }, // 气球驾驶员
+  balloonist: { outsiderDelta: [0, 1] }, // 气球驾驶员，由宿主显式选择
   huntsman: { extraRoles: ['damsel'] }, // 巡山人
   choirboy: { extraRoles: ['king'] }, // 唱诗男孩（镇民）
   atheist: { rules: ['no-evil-characters'] }, // 无神论者

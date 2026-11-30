@@ -60,6 +60,16 @@ it('wakes own and bluff roles from AI text without structured mentions', () => {
   ] });
 });
 
+it.each([false, true])('routes experimental Balloonist mentions to real and bluff roles (AI: %s)', ai => {
+  const seats = candidates.map(row => row.playerId === 'a' ? { ...row, roleId: 'balloonist' }
+    : row.playerId === 'b' ? { ...row, bluffRoleId: 'balloonist' } : row);
+  expect(planSpeechWake(event('气球驾驶员请按顺序报一下读数。', { ai }), seats, roster)).toEqual({
+    anchored: true, parallel: false, wakes: [
+      { playerId: 'a', priority: 1, reason: 'role' }, { playerId: 'b', priority: 1, reason: 'role' },
+    ],
+  });
+});
+
 it('deduplicates AI mentions in order before role wakes and excludes the sender', () => {
   const plan = planSpeechWake(event('共情者和占卜都来。', { ai: true, senderId: 'd', mentions: [5, 3, 5, 99, 11] }), candidates, roster);
   expect(plan.wakes).toEqual([

@@ -13,6 +13,11 @@ export interface RegisterAsRoleOptions {
   /** 阵营查询可登记成的另一阵营。 */
   readonly alignment: Alignment;
 }
+function characterQueryPrompt(prompt: string, event: IdentityRegistrationEvent): string {
+  const stage = event.query?.purpose === 'balloonistPrevious' ? '上次告知的玩家'
+    : event.query?.purpose === 'balloonistCandidate' ? '本次候选玩家' : undefined;
+  return stage ? `气球驾驶员判定${stage}：${prompt}` : prompt;
+}
 /**
 * 间谍 / 陌客共用的登记流程。
 *
@@ -84,7 +89,7 @@ async function registerCharacter(ctx: PluginContext, event: IdentityRegistration
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
     ...(event.query ? {registrationQuery: event.query} : {}),
-    prompt: options.prompt,
+    prompt: characterQueryPrompt(options.prompt, event),
     player: {
       seat: ctx.self.seat, alive: ctx.self.alive
     },
@@ -112,7 +117,7 @@ async function registerCharacter(ctx: PluginContext, event: IdentityRegistration
   const picked = await ctx.storyteller.decide({
     type: 'chooseRole',
     ...(event.query ? {registrationQuery: event.query} : {}),
-    prompt: options.rolePrompt,
+    prompt: characterQueryPrompt(options.rolePrompt, event),
     candidates,
   });
   return {

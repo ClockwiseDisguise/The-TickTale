@@ -34,6 +34,7 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
   const { actualMessage: message, displayRole, channel } = entry.event;
   const base: NightInformation = { id: `${epoch}:${entry.id}`, channel, messageType: message.type, ...(entry.actionId ? { actionId: entry.actionId } : {}), sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '当时角色未知', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
   switch (message.type) {
+    case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
     case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
     case 'demonVoted': case 'minionNominated': return { ...base, value: message.yes };

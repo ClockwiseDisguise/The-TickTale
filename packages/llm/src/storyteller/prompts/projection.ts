@@ -165,6 +165,8 @@ const REGISTRATION_CONSEQUENCES: Record<NonNullable<RegistrationQuery['purpose']
   nominationTrigger: '可能影响提名触发条件和后续公开结算。',
   executedRole: '影响向查验者告知的被处决者身份。',
   selectedRole: '影响向查验者告知的所选目标身份。',
+  balloonistPrevious: '确定气球驾驶员上次告知玩家的当前角色类型，作为本次比较基准。',
+  balloonistCandidate: '确定本次候选玩家的角色类型，与上次告知玩家的登记分别裁定。',
 };
 
 function projectRegistrationQuery(query: RegistrationQuery): Record<string, unknown> {

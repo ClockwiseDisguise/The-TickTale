@@ -8,6 +8,7 @@ const defaultName = (seat: number) => `${seat}号`;
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'balloonistPlayer': return `你得知的玩家是${name(message.player.seat)}。`;
     case 'dreamerRoles': return `${name(message.player.seat)}是${roleName(message.goodRole)}或${roleName(message.evilRole)}。`;
     case 'abilityMalfunctionCount': return `自上个黎明到现在，有 ${message.count} 名玩家的能力因其他角色而未正常生效。`;
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票。`;

@@ -1,4 +1,5 @@
 import { pukka } from './demons/pukka.js';
+import { balloonist } from './townsfolk/balloonist.js';
 import { dreamer } from './townsfolk/dreamer.js';
 import { mathematician } from './townsfolk/mathematician.js';
 import { flowergirl } from './townsfolk/flower-girl.js';
@@ -96,6 +97,7 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  balloonist,
   dreamer,
   mathematician,
   flowergirl,

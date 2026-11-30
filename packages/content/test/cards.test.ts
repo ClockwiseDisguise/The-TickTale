@@ -2,6 +2,12 @@ import { expect, it } from 'vitest';
 import { loadPersonas } from '../src/personas.js';
 import { loadRoleStrategies } from '../src/role-strategies.js';
 
+it('loads a registered Balloonist strategy covering the current nightly rule', async () => {
+  const { cards } = await loadRoleStrategies(['balloonist']);
+  expect(cards.balloonist).toContain('上一次');
+  expect(cards.balloonist).toContain('外来者');
+});
+
 it('loads immutable snapshots with a single digest for the shared content release', async () => {
   const strategies = await loadRoleStrategies(['washerwoman', 'fortuneteller', 'scarlet-woman', 'tealady', 'fool', 'assassin']);
   const personas = await loadPersonas();

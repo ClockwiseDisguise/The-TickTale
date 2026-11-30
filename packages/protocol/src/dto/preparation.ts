@@ -44,12 +44,14 @@ export const setupSchema = z.strictObject({
   script: scriptSchema.nullable(), seatCount: seatSchema,
   readiness: z.strictObject({ scriptSelected: z.boolean(), seatCountInRange: z.boolean(), allSeatsOccupied: z.boolean(), allSeatsPreset: z.boolean(), assignmentValid: z.boolean(), canStart: z.boolean() }),
 });
+const rolePresetSchema = z.strictObject({ seat: seatSchema, role: identifierSchema,
+  choices: z.record(identifierSchema, identifierSchema).optional(),
+  outsiderAdjustment: z.number().int().optional(),
+});
 /** Only sent on formal distribution; preparation edits stay in the browser. */
 export const startConfigurationSchema = z.strictObject({
   seatCount: seatSchema, script: scriptSchema, times: gameTimesSchema,
-  rolePresets: z.array(z.strictObject({ seat: seatSchema, role: identifierSchema,
-    choices: z.record(identifierSchema, identifierSchema).optional(),
-  })).min(1).max(20),
+  rolePresets: z.array(rolePresetSchema).min(1).max(20),
 });
 export type StartConfigurationDto = z.infer<typeof startConfigurationSchema>;
 export const configurationSchema = z.strictObject({
@@ -57,8 +59,8 @@ export const configurationSchema = z.strictObject({
   distribution: z.strictObject({ current: compositionSchema, target: compositionSchema.nullable() }).optional(),
   setupIssues: z.array(setupIssueSchema).max(200).optional(),
   presetCandidates: z.array(z.strictObject({ seat: seatSchema, roles: z.array(identifierSchema).max(100) })).max(20).optional(),
-  rolePresets: z.array(z.strictObject({ seat: seatSchema, role: identifierSchema,
-    choices: z.record(identifierSchema, identifierSchema).optional(),
+  rolePresets: z.array(rolePresetSchema.extend({
+    outsiderAdjustmentOptions: z.array(z.number().int()).optional(),
     requirements: z.array(z.strictObject({ id: identifierSchema, prompt: z.string().max(8000), candidates: z.array(identifierSchema).max(100), value: identifierSchema.optional() })).max(100),
   })).max(20),
   pendingChoices: z.array(z.strictObject({ seat: seatSchema, requirementId: identifierSchema, prompt: z.string().max(8000) })).max(100),

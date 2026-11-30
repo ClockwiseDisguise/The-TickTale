@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
 import { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
+import { publicRoleDescriptions } from '@ticktale/content/roles';
 import { wikiSectionUrl } from '@ticktale/content/wiki-reference';
-import { ROLES } from '../../src/shared/roles/catalog';
 import { wikiRoleHash, wikiRoleSectionFromHash } from '../../src/features/wiki/wikiLinks';
 
 beforeEach(() => {
@@ -23,7 +23,7 @@ it('separates investigator play advice from its exact source-specific bluff refe
 
 it('has a distinct source advice perspective for all 72 roles without inventing bluff sections for evil roles', () => {
   let bluffs = 0, counters = 0;
-  for (const role of ROLES) {
+  for (const role of publicRoleDescriptions) {
     const detail = ROLE_WIKI_SOURCES[role.id]!;
     expect(detail.sections.play, role.id).toBe('提示与技巧');
     expect(detail.revisionId, role.id).toBeGreaterThan(0);
@@ -33,6 +33,18 @@ it('has a distinct source advice perspective for all 72 roles without inventing 
     if (bluff) bluffs++; else counters++;
   }
   expect([bluffs, counters]).toEqual([51, 21]);
+});
+
+it('opens Balloonist as an experimental role with repository advice and the official source', async () => {
+  history.replaceState({}, '', '#wiki/Balloonist');
+  render(<WikiPage onHome={() => {}} />);
+  expect(screen.getByRole('heading', { name: '气球驾驶员' })).toBeTruthy();
+  expect(screen.getByText('镇民 · 实验性角色')).toBeTruthy();
+  expect(screen.getByText(/每个夜晚.*角色类型.*上次告知.*不同/)).toBeTruthy();
+  expect(await screen.findByText(/死者.*自己/)).toBeTruthy();
+  const source = screen.getByRole('link', { name: '查看官方 Wiki 原文' });
+  expect(source.getAttribute('href')).toBe('https://wiki.bloodontheclocktower.com/index.php?title=Balloonist&oldid=3392');
+  expect(screen.queryByText('完整角色原文')).toBeNull();
 });
 
 it('renders distinct play and bluff reading sections with direct source links', () => {

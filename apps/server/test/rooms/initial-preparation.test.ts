@@ -58,3 +58,27 @@ it('publishes host speech settings in lobby snapshots after a successful request
     expect(await runtime.application.snapshot(host, room.id)).toMatchObject({ setup: { aiSpeech }, configuration: { aiSpeech } });
   } finally { unsubscribe(); runtime.dispose(); }
 });
+
+it.each([0, 1])('deals the official Balloonist through the room protocol with adjustment %i', async adjustment => {
+  const { runtime, host, request } = testApplication();
+  try {
+    const room = await request('room.create', { title: 'Balloonist', roomKey: 'Night-26' }) as RoomViewDto;
+    const players = Array.from({ length: 5 }, (_, i) => ({ ...host, id: `p${i + 1}`, displayName: `Player ${i + 1}` }));
+    for (const [i, player] of players.entries()) {
+      await request('room.join', { roomId: room.id, roomKey: 'Night-26' }, player);
+      await request('room.sit', { roomId: room.id, seat: i + 1 }, player);
+    }
+    const snapshot = await runtime.application.snapshot(host, room.id);
+    const roles = ['balloonist', 'soldier', adjustment === 0 ? 'mayor' : 'butler', 'poisoner', 'imp'];
+    const configuration = {
+      seatCount: 5, times: snapshot.setup.times,
+      script: { id: 'tb-balloonist', name: '气球驾驶员（实验）', roles, minPlayers: 5, maxPlayers: 15 },
+      rolePresets: roles.map((role, i) => ({ seat: i + 1, role, ...(i === 0 ? { outsiderAdjustment: adjustment } : {}) })),
+    };
+    await request('game.start', { roomId: room.id, configuration });
+    await expect.poll(async () => (await runtime.application.snapshot(players[0]!, room.id)).game?.self?.role).toBe('balloonist');
+    const publicSnapshot = await runtime.application.snapshot(players[1]!, room.id);
+    expect(publicSnapshot.configuration).toBeUndefined();
+    expect(publicSnapshot.game?.players[0]?.role).toBeUndefined();
+  } finally { runtime.dispose(); }
+});

@@ -25,6 +25,7 @@ export interface RoomScript {
 export interface RoomRolePreset {
   readonly seat: number;
   readonly role: RoleId;
+  readonly outsiderAdjustment?: number;
   /** 角色 `setup.requirements` 的值，按 requirement id 保存。 */
   readonly choices?: Readonly<Record<string, RoleId>>;
 }
@@ -46,10 +47,8 @@ export interface RoomSetupRequirementView {
 }
 
 /** 预设角色加角色声明的选择器；候选与当前值只说书人可见。 */
-export interface RoomRolePresetView {
-  readonly seat: number;
-  readonly role: RoleId;
-  readonly choices?: Readonly<Record<string, RoleId>>;
+export interface RoomRolePresetView extends RoomRolePreset {
+  readonly outsiderAdjustmentOptions?: readonly number[];
   readonly requirements: readonly RoomSetupRequirementView[];
 }
 

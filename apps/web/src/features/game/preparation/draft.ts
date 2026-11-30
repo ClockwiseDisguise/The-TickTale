@@ -1,4 +1,4 @@
-import { randomSetupPresets } from '@ticktale/core';
+import { outsiderAdjustmentAlternatives, randomSetupPresets } from '@ticktale/core';
 import type { RandomSource } from '@ticktale/core';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import type { ScriptDto, SnapshotDto, StartConfigurationDto } from '@ticktale/protocol';
@@ -29,7 +29,9 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     seatIds: initial.room.seatIds ? [...initial.room.seatIds] : undefined,
     script: initial.setup.script ? structuredClone(initial.setup.script) : null,
     times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
-    rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices }) => ({ seat, role, ...(choices ? { choices: { ...choices } } : {}) })),
+    rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices, outsiderAdjustment }) => ({
+      seat, role, ...(choices ? { choices: { ...choices } } : {}), ...(outsiderAdjustment === undefined ? {} : { outsiderAdjustment }),
+    })),
   };
   const inspect = () => ({
     ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry),
@@ -73,6 +75,12 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
       const requirement = preparationChoices(draft, registry).find(item => item.seat === seat)?.requirements.find(item => item.id === key);
       if (!preset || !requirement?.candidates.includes(value)) return;
       preset.choices = { ...preset.choices, [key]: value };
+    },
+    outsiderAdjustment(seat: number, value: number) {
+      const index = draft.rolePresets.findIndex(item => item.seat === seat);
+      const preset = draft.rolePresets[index];
+      if (!preset || !outsiderAdjustmentAlternatives(preset.role, registry)?.includes(value)) return;
+      draft.rolePresets[index] = { ...preset, outsiderAdjustment: value };
     },
     time(key: string, value: number) {
       const field = TIME_FIELDS.find(field => field.key === key);

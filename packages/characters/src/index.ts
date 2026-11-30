@@ -86,3 +86,4 @@ export { fangGu } from './demons/fang-gu.js';
 export { vigormortis } from './demons/vigormortis.js';
 export { noDashii } from './demons/no-dashii.js';
 export { vortox } from './demons/vortox.js';
+export { balloonist } from './townsfolk/balloonist.js';

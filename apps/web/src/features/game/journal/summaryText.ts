@@ -85,6 +85,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'deadEvilCount': return message.count ? `死者中有${message.count}名邪恶玩家` : '死者中没有邪恶玩家';
     case 'twoPlayersOneRole': return `${names(message.players.map(player => player.seat))}之中有一人是${journalRoleName(message.role)}`;
     case 'demonAmongTwo': return `${names(message.players.map(player => player.seat))}之中${message.yes ? '有' : '没有'}恶魔`;
+    case 'balloonistPlayer': return `${isSelf ? '你' : name(recipient)}得知的玩家是${name(message.player.seat)}`;
     case 'playerRole': return `${name(message.player.seat)}的角色是${journalRoleName(message.role)}`;
     case 'executedRole': return `今天死于处决的${name(message.player.seat)}是${journalRoleName(message.role)}`;
     case 'noTownsfolk': return '没有可告知的镇民';
