@@ -559,15 +559,6 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     return reducedMotion ? 1 : ease(clamp01((elapsed - delay) / duration));
   }
 
-  // 前段用 ease-out 胀开（burstShare 的行程），后段用 sineInOut 慢速收口。
-  // 纯 ease-out 的末段行程趋近于零，看不出"还在长"，必须单独留一段可见的长尾。
-  function burstCreep(elapsed: number, start: number, burstDur: number, dur: number, burstShare: number) {
-    if (reducedMotion) return 1;
-    const burst = cubicOut(clamp01((elapsed - start) / burstDur));
-    const creep = sineInOut(clamp01((elapsed - start - burstDur) / (dur - burstDur)));
-    return burstShare * burst + (1 - burstShare) * creep;
-  }
-
   function resize() {
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
