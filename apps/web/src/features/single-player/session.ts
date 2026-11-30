@@ -37,7 +37,7 @@ export class SimulationSession {
     this.publish({ selectedActorId: actorId, error: '' });
   }
   private async operation(operation: SimulationOperation, actorId: string): Promise<unknown> {
-    if (this.disposed || this.view.restarting) throw new Error('模拟正在重新开始，请稍候');
+    if (this.disposed || this.view.restarting) throw new Error('对局正在重新开始，请稍候');
     const generation = this.generation;
     const id = this.view.state.id;
     const ticket = ++this.ticket;
@@ -47,7 +47,7 @@ export class SimulationSession {
       return response.result;
     } catch (error) {
       if (!this.disposed && generation === this.generation) {
-        const message = error instanceof Error ? error.message : '读取模拟失败，请重试';
+        const message = error instanceof Error ? error.message : '读取演练对局失败，请重试';
         if (operation.type === 'snapshot') this.observers.get(actorId)?.forEach(observer => observer.status('disconnected'));
         if (this.view.selectedActorId === actorId) this.publish({ error: message });
       }
@@ -91,7 +91,7 @@ export class SimulationSession {
     try {
       const { state } = await this.execute(id, { type: 'restart' });
       if (this.disposed || generation !== this.generation) return;
-      if (!state) throw new Error('模拟未能重新创建，请重试');
+      if (!state) throw new Error('演练对局未能重新创建，请重试');
       this.snapshots.clear(); this.actorTickets.clear(); this.appliedTicket = 0;
       this.snapshots.set(state.hostId, state.snapshot);
       this.clockReceivedAt = this.clientNow();
@@ -115,7 +115,7 @@ export class SimulationSession {
       });
       return {
         request: request => {
-          if (disposed || this.disposed) return Promise.reject(new Error('已离开模拟身份'));
+          if (disposed || this.disposed) return Promise.reject(new Error('已离开当前身份'));
           return this.operation({ type: 'request', actorId, request: { ...request, kind: 'request', version: PROTOCOL_VERSION, requestId: crypto.randomUUID() } }, actorId);
         },
         dispose: () => { disposed = true; observers.delete(observer); if (!observers.size) this.observers.delete(actorId); },

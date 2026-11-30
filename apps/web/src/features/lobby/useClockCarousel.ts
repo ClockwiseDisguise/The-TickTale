@@ -16,6 +16,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const reduced = useRef(false);
   const hand = useRef({ angle: 0, velocity: 0 });
   const cards = useRef<HTMLElement[]>([]);
+  const navigation = useRef<{ marker: HTMLElement | null; centers: number[]; cycle: number; startIndex: number }>({ marker: null, centers: [], cycle: 0, startIndex: 0 });
 
   const paint = useCallback((value: number) => {
     position.current = value;
@@ -30,6 +31,16 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       card.style.setProperty('--distance', String(Math.abs(offset)));
       card.style.zIndex = String(10 - Math.round(Math.abs(offset) * 3));
     });
+    const { marker, centers, cycle, startIndex } = navigation.current;
+    if (marker && centers.length === count) {
+      // Navigation starts at play while the mounted card cycle starts at Wiki.
+      const phase = modulo(value - startIndex, count);
+      const from = Math.floor(phase);
+      const next = (from + 1) % count;
+      const start = centers[from]!;
+      const end = centers[next]! + (next === 0 ? cycle : 0);
+      marker.style.transform = `translate3d(${start + (end - start) * (phase - from)}px, 0, 0)`;
+    }
     const next = modulo(Math.round(value), count);
     if (next !== selectedRef.current) { selectedRef.current = next; setSelected(next); }
   }, [count, root]);
@@ -70,7 +81,33 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
 
   useLayoutEffect(() => {
     cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);
-    paint(position.current);
+    const list = root.current?.querySelector<HTMLElement>('[data-clock-navigation]');
+    const marker = list?.querySelector<HTMLElement>('[data-clock-indicator]') ?? null;
+    const tabs = Array.from(list?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+    const measure = () => {
+      const bounds = tabs.map(tab => ({ left: tab.offsetLeft, width: tab.offsetWidth }));
+      const first = bounds[0], last = bounds.at(-1);
+      const gap = bounds[1] && first ? Math.max(0, bounds[1].left - first.left - first.width) : 0;
+      const cycle = first && last ? last.left + last.width - first.left + gap : 0;
+      navigation.current = { marker, cycle, startIndex: Number(tabs[0]?.dataset.clockIndex ?? 0), centers: bounds.map(tab => tab.left + tab.width / 2 - (marker?.offsetWidth ?? 0) / 2) };
+      if (marker) {
+        marker.style.setProperty('--clock-rail-cycle', `${cycle}px`);
+        marker.style.opacity = bounds.some(tab => tab.width > 0) ? '1' : '0';
+      }
+      paint(position.current);
+    };
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (list) observer?.observe(list);
+    tabs.forEach(tab => observer?.observe(tab));
+    document.fonts?.addEventListener('loadingdone', measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener('loadingdone', measure);
+      window.removeEventListener('resize', measure);
+      navigation.current = { marker: null, centers: [], cycle: 0, startIndex: 0 };
+    };
   }, [paint, root]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');

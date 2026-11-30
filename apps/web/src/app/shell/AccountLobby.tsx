@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import type { SimulationMode } from '@ticktale/protocol';
-import { SimulationModePage } from '../../features/single-player/SimulationModePage';
 import { AppHeader } from './AppHeader';
 import { Modal } from '../../shared/ui/Modal';
 import { useToast } from '../../shared/ui/useToast';
@@ -27,9 +25,9 @@ import '../../styles/account.css';
 const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
 const LobbyPage3D = lazy(() => import('../../features/lobby3d/LobbyPage3D').then(module => ({ default: module.LobbyPage3D })));
-export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'simulation-modes' | 'about' | 'welcome';
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'simulation-modes', 'about', 'welcome'];
-const protectedPages: AccountPage[] = ['lobby', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'simulation-modes', 'welcome'];
+export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'about' | 'welcome';
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'about', 'welcome'];
+const protectedPages: AccountPage[] = ['lobby', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'welcome'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 function pageHash(target: AccountPage, requestedWikiHash?: string | null): string {
   const raw = location.hash.slice(1);
@@ -44,7 +42,7 @@ function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'wiki' | 'simulation-modes' | 'about' | 'welcome'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'wiki' | 'about' | 'welcome'>;
 /** 首次登录自动引导：只拦大厅落地页，未读教程的账号进入欢迎页；深链与进行中的对局不打断。 */
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (target !== 'lobby' || current.tutorialSeen !== false) return target;
@@ -52,7 +50,7 @@ function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (hashInvitationCode() !== null || readAuthorizedRoom()) return target;
   return 'welcome';
 }
-export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(mode: SimulationMode): void; initialPage?: HubPage }) {
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(): void; initialPage?: HubPage }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);
@@ -167,9 +165,8 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   return <div className="account-shell">
     {profile && page !== 'welcome' && page !== 'lobby-3d' && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
     {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : page === 'about' ? <AboutPage onBack={() => navigate(profile ? 'lobby' : 'login')} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
-      {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer ? () => navigate('simulation-modes') : undefined} activeRoom={activeRoom} onResume={resume} />}
-      {page === 'lobby-3d' && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在进入星空大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer ? () => navigate('simulation-modes') : undefined} onLogout={() => setLogoutStep(1)} /></Suspense>}
-      {page === 'simulation-modes' && onEnterSinglePlayer && <SimulationModePage onBack={() => navigate('lobby')} onSelect={onEnterSinglePlayer} />}
+      {page === 'lobby' && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} />}
+      {page === 'lobby-3d' && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在进入星空大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
       {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
         onBack={() => finishWelcome('lobby')} onStart={() => finishWelcome('identity')} onStay={() => finishWelcome('lobby')}
         onWiki={() => finishWelcome('wiki')} onFriends={() => finishWelcome('friends')} onSettings={() => finishWelcome('settings')} />}

@@ -1,17 +1,17 @@
 import { memo, useEffect, useId, useRef } from 'react';
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const ROMAN_NUMBERS: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III' };
 // Static engine-turned lines; generated once rather than on animation frames.
 const ENGINE_LINES = Array.from({ length: 7 }, (_, band) => Array.from({ length: 241 }, (_, point) => {
   const angle = point * Math.PI / 120;
   const radius = 680 + Math.sin(angle * 36 + band * .5) * 7 + band * 4;
   return `${point ? 'L' : 'M'} ${(Math.cos(angle) * radius).toFixed(2)} ${(Math.sin(angle) * radius).toFixed(2)}`;
 }).join(' ') + ' Z');
-/** Every ring and the image hand are registered to the same off-screen center.
+/** Every ring and the vector hand are registered to the same off-screen center.
  * Rotate full-size HTML wrappers: SVG view-box origins can be displaced when
  * the viewBox begins at negative coordinates, as this dial's does.
  */
-export const ClockDial = memo(function ClockDial({ vertical = false }: { vertical?: boolean }) {
+export const ClockDial = memo(function ClockDial({ vertical = false, entryNumbers = '312' }: { vertical?: boolean; entryNumbers?: string }) {
   const dial = useRef<HTMLDivElement>(null);
   const metalId = useId();
   useEffect(() => {
@@ -96,15 +96,29 @@ export const ClockDial = memo(function ClockDial({ vertical = false }: { vertica
             x2={-Math.cos(angle) * 946} y2={Math.sin(angle) * 946}
             stroke={major ? '#fff0bf' : '#bda675'} strokeWidth={major ? 3 : 1.3} />;
         })}
-        {ROMAN.map((label, index) => {
+        {Array.from({ length: 12 }, (_, index) => {
+          const label = ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
           const angle = index * Math.PI / 6 - (vertical ? Math.PI / 2 : 0);
-          return <g key={label} transform={`translate(${-Math.cos(angle) * 837} ${Math.sin(angle) * 837}) rotate(${-index * 30})`}>
+          return <g key={index} transform={`translate(${-Math.cos(angle) * 837} ${Math.sin(angle) * 837}) rotate(${-index * 30})`}>
             <text textAnchor="middle" dominantBaseline="central" className="clock-dial__numeral">{label}</text>
             <path d="M -5 77 L 0 70 L 5 77 L 0 84 Z" fill="var(--clock-copper)" />
           </g>;
         })}
       </svg>
     </div>
-    <img className="clock-dial__hand" src="/clock-lobby/hand1.png" alt="" draggable={false} />
+    <svg className="clock-dial__hand" viewBox="0 0 67 445" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+      <g fill="currentColor">
+        <path fillRule="evenodd" d="M33.5 0 49 32l8 5.5-9 6L42 31l-8.5 9-8.5-9-6 12.5-9-6 8-5.5ZM33.5 15l-4.8 7 4.8 6.5 4.8-6.5Z" />
+        <path d="M33.5 27c-3 7-9 14-9 20s5 12 9 16c4-4 9-10 9-16s-6-13-9-20Z" fill="none" stroke="currentColor" strokeWidth="3.8" />
+        <circle cx="33.5" cy="67.5" r="4" fill="none" stroke="currentColor" strokeWidth="2.4" />
+        <path d="M33.5 72c1 9 1.5 13 4 15l10 3-10 3c-2.5 3-3 12-3.2 17h-1.6c-.2-5-.7-14-3.2-17l-10-3 10-3c2.5-2 3-6 4-15Z" />
+        <path d="M32.6 105h1.8l2.1 184h-6Z" />
+        <path d="m49 334 8-13-23.5-29L10 321l23.5 30 4-5" fill="none" stroke="currentColor" strokeWidth="7" strokeLinejoin="miter" />
+        <path d="m20.5 344-16 20 29 38 29-38-29-37-5 8" fill="none" stroke="currentColor" strokeWidth="7" strokeLinejoin="miter" />
+        <path d="m33.5 398 3 10h-6Zm-3 43 3 4 3-4Z" />
+        <circle cx="33.5" cy="422.75" r="17" fill="none" stroke="currentColor" strokeWidth="5" />
+        <path fillRule="evenodd" d="M44.3 422.75a10.8 10.8 0 1 1-21.6 0 10.8 10.8 0 1 1 21.6 0Zm-8.8 0a2 2 0 1 0-4 0 2 2 0 1 0 4 0Z" />
+      </g>
+    </svg>
   </div>;
 });

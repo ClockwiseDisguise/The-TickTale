@@ -5,7 +5,7 @@ import { AccountLobby } from '../../src/app/shell/AccountLobby';
 import { profile } from '../fixtures/snapshots';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); });
-it('branches from the lobby into two simulation modes before creating a simulation', async () => {
+it('opens the storyteller assistant directly without an AI mode selection', async () => {
   history.replaceState({}, '', '#lobby');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('fetch', async (url: string) => {
@@ -14,17 +14,12 @@ it('branches from the lobby into two simulation modes before creating a simulati
     if (url === '/api/friends/pending-count') return new Response(JSON.stringify({ requests: 0, invitations: 0 }));
     throw new Error(`Unexpected request ${url}`);
   });
-  const modes: string[] = [];
-  render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={mode => modes.push(mode)} />);
-  fireEvent.click(await screen.findByRole('tab', { name: '拟想对决' }));
-  fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
-  expect(modes).toEqual([]);
-  expect(location.hash).toBe('#simulation-modes');
-  expect(screen.getByRole('heading', { name: '选择模拟方式' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'AI说书' }));
-  expect(modes).toEqual(['ai-storyteller']);
-  fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
-  expect(modes).toEqual(['ai-storyteller', 'manual']);
-  fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
-  expect(location.hash).toBe('#lobby');
+  const enter = vi.fn();
+  render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={enter} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
+  expect(enter).toHaveBeenCalledOnce();
+  expect(enter).toHaveBeenCalledWith();
+  expect(screen.queryByRole('heading', { name: '选择模拟方式' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'AI说书' })).toBeNull();
 });

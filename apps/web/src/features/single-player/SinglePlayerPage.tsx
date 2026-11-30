@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ListTodo, RotateCcw, Users, X } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { simulationResponseSchema, type SimulationMode, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
+import { simulationResponseSchema, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
 import { GameRoom } from '../game/GameRoom';
 import { createRemoteAdapter } from '../game/adapter/createRemoteAdapter';
 import { remoteLogout } from '../account/remoteTransport';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
-import { http, HttpFailure } from '../../shared/network';
+import { http } from '../../shared/network';
 import { saveSession, SESSION_KEY } from '../../shared/session';
 import { AppHeader } from '../../app/shell/AppHeader';
 import type { AccountMenuProps } from '../../app/shell/AppHeader';
@@ -24,40 +24,36 @@ async function execute(id: string, operation: SimulationOperation) {
   return simulationResponseSchema.parse(await http(`/single-player/${encodeURIComponent(id)}`, operation));
 }
 
-export function SinglePlayerPage({ onLeave, mode = 'manual' }: { onLeave(): void; mode?: SimulationMode }) {
+export function SinglePlayerPage({ onLeave }: { onLeave(): void }) {
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession }>();
   const [error, setError] = useState('');
-  const [needsModel, setNeedsModel] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     let session: SimulationSession | undefined;
     setError('');
-    setNeedsModel(false);
     void (async () => {
       const owner = await remoteCurrentProfile();
       if (!active) return;
       saveSession(owner);
-      const current = simulationResponseSchema.parse(await http(mode === 'manual' ? '/single-player' : `/single-player?mode=${mode}`));
+      const current = simulationResponseSchema.parse(await http('/single-player'));
       if (!active) return;
-      const state = current.state ?? simulationResponseSchema.parse(await http('/single-player', { mode })).state;
+      const state = current.state ?? simulationResponseSchema.parse(await http('/single-player', { mode: 'manual' })).state;
       if (!active) return;
-      if (!state) throw new Error('模拟尚未创建，请重试');
+      if (!state) throw new Error('演练对局尚未创建，请重试');
       session = new SimulationSession(state, execute, savedActor(owner.id, state));
       setLoaded({ owner, session });
     })().catch(failure => {
       if (!active) return;
-      setError(failure instanceof Error ? failure.message : '暂时无法打开单人模拟');
-      setNeedsModel(failure instanceof HttpFailure && failure.code === 'ai-model-unavailable');
+      setError(failure instanceof Error ? failure.message : '暂时无法打开说书助手');
     });
     return () => { active = false; session?.dispose(); };
-  }, [attempt, mode]);
-  if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在创建模拟对局…" /></main>;
-  if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1>
+  }, [attempt]);
+  if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在准备说书助手…" /></main>;
+  if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>说书助手</h1>
     <p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
-      {needsModel ? <button className="button button--primary" onClick={() => { location.hash = 'settings/ai'; }}>配置 AI 模型</button>
-        : <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>}
+      <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>
     </div>
   </main>;
   return <SimulationWorkspace session={loaded.session} owner={loaded.owner} onLeave={onLeave} onReconnect={() => { setLoaded(undefined); setAttempt(value => value + 1); }} />;
@@ -119,8 +115,8 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     if (lastId.current !== state.id) { setVisited(new Set([selectedActorId])); setFocus(undefined); lastId.current = state.id; }
     else setVisited(previous => previous.has(selectedActorId) ? previous : new Set([...previous, selectedActorId]));
     try { sessionStorage.setItem(actorStorageKey(owner.id, state.id), selectedActorId); } catch { /* Selection still works without browser storage. */ }
-    history.replaceState({ surface: 'single-player' }, '', `#single-player/${state.mode === 'ai-storyteller' ? 'ai-storyteller/' : ''}${encodeURIComponent(state.id)}`);
-    document.title = `${state.mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'} · The TickTale`;
+    history.replaceState({ surface: 'single-player' }, '', `#single-player/${encodeURIComponent(state.id)}`);
+    document.title = '说书助手 · The TickTale';
   }, [state.id, selectedActorId, owner.id]);
   useEffect(() => {
     if (restarting) return;
@@ -171,10 +167,10 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     {!compact && <div className="single-player-header" inert={controlsOpen}><AppHeader {...account} onHome={onLeave} /></div>}
     <div className="single-player-layout">
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
-      <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
+      <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="说书助手控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
         <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>{state.mode === 'ai-storyteller' ? 'AI说书' : '自由模拟'}</h1></div><p>{state.mode === 'ai-storyteller' ? '由 AI 担任说书人，你操控全部玩家；切换至房主视角可配置对局或重试 AI。' : '自由切换说书人与各座位视角，独立推演完整对局。'}模拟对局不计入战绩。</p></div>
+        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>说书助手</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = state.tasks.filter(task => task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{actor.name}</strong><small>{actor.storyteller ? '说书人视角' : actor.id === state.hostId ? '房主管理视角' : actor.seat === null ? '观众视角' : `${actor.seat} 号玩家视角`}</small></span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
@@ -189,14 +185,14 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
           onDeclarationAdjudicate={declarationNeedsHost && !actor.storyteller ? () => select(state.hostId, true, 'decisions') : undefined} /></div>)}
       </div>
     </div>
-    {restartOpen && <Modal title="重新开始单人模拟？" onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。</p></Modal>}
-    {logoutOpen && <Modal title="确认退出登录？" onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>取消</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>单人模拟会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
+    {restartOpen && <Modal title="重新开始演练对局？" onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。</p></Modal>}
+    {logoutOpen && <Modal title="确认退出登录？" onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>取消</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>演练对局会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
   </div>;
 }
 
 type Actor = SimulationState['actors'][number];
 function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onDeclarationAdjudicate, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onDeclarationAdjudicate?(): void; roomHeadingControl?: ReactNode; mobileAccount: AccountMenuProps }) {
-  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '自由模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
+  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '说书助手', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, { connectionFactory: session.connectionFactory(actor.id), now: session.now }), [session, actor.id]);
   return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory} now={session.now} active={active} hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onDeclarationAdjudicate={onDeclarationAdjudicate} onLeave={onLeave} onProfile={mobileAccount.onProfile} />;
 }

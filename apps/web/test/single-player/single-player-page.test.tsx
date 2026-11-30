@@ -19,7 +19,7 @@ beforeEach(() => {
     if (input === '/api/auth/me') return json({ ...profile, id: 'real-owner', displayName: '真实账号', avatar: null });
     if (input === '/api/rooms/mine') return json({ activeRoom: null });
     if (input === '/api/friends/pending-count') return json({ requests: 0, invitations: 0 });
-    if (input === '/api/single-player' || input === '/api/single-player?mode=ai-storyteller') return json({ state });
+    if (input === '/api/single-player') return json({ state });
     const operation = JSON.parse(String(init!.body)) as SimulationOperation;
     operations.push(operation);
     if (operation.type === 'advance') state = { ...state, clockNow: state.clockNow + operation.seconds * 1_000 };
@@ -37,16 +37,15 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   history.replaceState({}, '', '#lobby');
   const first = render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  fireEvent.click(await screen.findByRole('tab', { name: '拟想对决' }));
-  fireEvent.click(await screen.findByRole('button', { name: /单人模拟/ }));
-  fireEvent.click(screen.getByRole('button', { name: '自由模拟' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
   await screen.findByRole('button', { name: '切换到说书人' });
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
   first.unmount();
   render(<App />);
   await screen.findByRole('button', { name: '切换到说书人' });
   expect(location.hash).toBe('#single-player/simulation-one');
-  const controls = screen.getByRole('complementary', { name: '单人模拟控制' });
+  const controls = screen.getByRole('complementary', { name: '说书助手控制' });
   fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
   expect(await screen.findByRole('button', { name: /开始游戏/ })).toBeTruthy();
   expect(location.hash).toBe('#lobby');
@@ -60,31 +59,39 @@ it('executes a progress task directly while leaving ordinary identity tasks as n
   expect(operations.some(operation => operation.type === 'advance')).toBe(false);
 });
 
-it('opens AI mode with room management and player switching, without a human storyteller entry', async () => {
-  state = { ...state, mode: 'ai-storyteller', actors: state.actors.map(actor => actor.id === 'host' ? { ...actor, name: '房主管理', storyteller: false } : actor),
-    snapshot: { ...state.snapshot, configuration: undefined, room: { ...state.snapshot.room, storyteller: { kind: 'ai' } } } };
-  render(<SinglePlayerPage mode="ai-storyteller" onLeave={() => {}} />);
-  await screen.findByRole('heading', { name: 'AI说书' });
-  expect(reads).toContain('/api/single-player?mode=ai-storyteller');
-  expect(screen.getByRole('button', { name: /切换到房主管理/ })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /切换到说书人/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: '收回说书人，由我主持' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /切换到玩家1/ }));
-  await waitFor(() => expect(operations).toContainEqual({ type: 'snapshot', actorId: 'p1' }));
-  expect(location.hash).toBe('#single-player/ai-storyteller/simulation-one');
-});
-
-it('offers account settings when AI mode has no configured model', async () => {
+it('creates only a manual game when the storyteller assistant has no saved game', async () => {
   const original = globalThis.fetch;
+  const created: unknown[] = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-    if (input === '/api/single-player?mode=ai-storyteller') return json({ state: null });
-    if (input === '/api/single-player' && init?.method === 'POST') return new Response(JSON.stringify({ error: { code: 'ai-model-unavailable', message: '请先配置 AI 模型' } }), { status: 400 });
+    if (input === '/api/single-player') {
+      if (init?.method === 'POST') { created.push(JSON.parse(String(init.body))); return json({ state }); }
+      return json({ state: null });
+    }
     return original(input, init);
   });
-  render(<SinglePlayerPage mode="ai-storyteller" onLeave={() => {}} />);
-  expect(await screen.findByRole('alert')).toHaveProperty('textContent', '请先配置 AI 模型');
-  fireEvent.click(screen.getByRole('button', { name: '配置 AI 模型' }));
-  expect(location.hash).toBe('#settings/ai');
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  await screen.findByRole('button', { name: '切换到说书人' });
+  expect(created).toEqual([{ mode: 'manual' }]);
+  expect(document.title).toBe('说书助手 · The TickTale');
+  expect(screen.queryByRole('button', { name: '配置 AI 模型' })).toBeNull();
+});
+
+it.each(['#simulation-modes', '#single-player/ai-storyteller'])('opens the manual assistant from former bookmark %s', async hash => {
+  history.replaceState({}, '', hash);
+  render(<App />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await screen.findByRole('button', { name: '切换到说书人' });
+  await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
+  expect(document.title).toBe('说书助手 · The TickTale');
+  expect(reads).not.toContain('/api/single-player?mode=ai-storyteller');
+});
+
+it('returns a removed nested AI bookmark to the lobby without opening an AI game', async () => {
+  history.replaceState({}, '', '#single-player/ai-storyteller/old-game');
+  render(<App />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await screen.findByRole('tab', { name: '说书助手' });
+  expect(reads.some(read => read.includes('/single-player'))).toBe(false);
 });
 
 it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
@@ -98,7 +105,7 @@ it('opens mobile controls and closes them after changing identity while preservi
   fireEvent.change(count, { target: { value: '9' } });
   toggle.focus();
   fireEvent.click(toggle);
-  const controls = screen.getByRole('dialog', { name: '单人模拟控制' });
+  const controls = screen.getByRole('dialog', { name: '说书助手控制' });
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   fireEvent.keyDown(controls, { key: 'Escape' });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');

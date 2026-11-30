@@ -9,7 +9,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 16));
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(simulation = true) {
   const navigate = vi.fn();
   const simulate = vi.fn();
@@ -18,6 +18,79 @@ function setup(simulation = true) {
 }
 const settle = () => act(() => vi.advanceTimersByTime(1800));
 const selected = () => screen.getByRole('tab', { selected: true });
+
+it.each([true, false])('starts the visible navigation with play (assistant available: %s)', simulation => {
+  setup(simulation);
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(
+    simulation ? ['开始游戏', '说书助手', '钟楼 Wiki'] : ['开始游戏', '钟楼 Wiki'],
+  );
+});
+
+it('slides one underline continuously with the cards and reconnects it across the loop', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute('role') === 'tab'
+      ? Array.from(this.parentElement!.querySelectorAll('[role="tab"]')).indexOf(this) * 100 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute('role') === 'tab' ? 80 : this.classList.contains('clock-navigation__indicator') ? 18 : 0;
+  });
+  setup();
+  const marker = document.querySelector<HTMLElement>('[data-clock-indicator]')!;
+  expect(marker).not.toBeNull();
+  expect(marker.style.transform).toBe('translate3d(31px, 0, 0)');
+  const lobby = screen.getByRole('main');
+  fireEvent.wheel(lobby, { deltaY: 200 });
+  act(() => vi.advanceTimersByTime(80));
+  const intermediate = Number(marker.style.transform.match(/translate3d\(([^p]+)px/)?.[1]);
+  expect(intermediate).toBeGreaterThan(31);
+  expect(intermediate).toBeLessThan(131);
+  settle();
+  expect(marker.style.transform).toBe('translate3d(131px, 0, 0)');
+  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
+  expect(selected().textContent).toContain('钟楼 Wiki');
+  expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
+  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
+  expect(selected().textContent).toContain('开始游戏');
+  expect(marker.style.transform).toBe('translate3d(31px, 0, 0)');
+  expect(marker.style.getPropertyValue('--clock-rail-cycle')).toBe('300px');
+  expect(document.querySelector('[data-clock-indicator]')).toBe(marker);
+  fireEvent.wheel(lobby, { deltaY: -120 }); settle();
+  expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
+});
+
+function pointedNumber() {
+  const lobby = screen.getByRole('main');
+  const numerals = lobby.querySelectorAll('.clock-dial__numeral');
+  const station = Math.round(parseFloat(lobby.style.getPropertyValue('--clock-turn')) / 30);
+  return numerals[((station % numerals.length) + numerals.length) % numerals.length]?.textContent;
+}
+
+it('repeats I–III on the dial and keeps I aligned with play through both loop directions', () => {
+  setup();
+  expect([...document.querySelectorAll('.clock-dial__numeral')].map(node => node.textContent)).toEqual([
+    'III', 'I', 'II', 'III', 'I', 'II', 'III', 'I', 'II', 'III', 'I', 'II',
+  ]);
+  expect(pointedNumber()).toBe('I');
+  for (const [name, number] of [['说书助手', 'II'], ['钟楼 Wiki', 'III'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
+    fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
+    expect(selected().textContent).toContain(name);
+    expect(pointedNumber()).toBe(number);
+  }
+  for (const [name, number] of [['开始游戏', 'I'], ['钟楼 Wiki', 'III'], ['说书助手', 'II']]) {
+    fireEvent.click(screen.getByRole('button', { name: '上一个入口' })); settle();
+    expect(selected().textContent).toContain(name);
+    expect(pointedNumber()).toBe(number);
+  }
+});
+
+it('keeps the play number aligned when the optional simulation entry is absent', () => {
+  setup(false);
+  expect(pointedNumber()).toBe('I');
+  for (const number of ['III', 'I', 'III', 'I']) {
+    fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
+    expect(pointedNumber()).toBe(number);
+  }
+});
 
 it('moves mounted cards continuously before snapping and keeps dial and active action synchronized', () => {
   const { simulate } = setup();
@@ -37,18 +110,18 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
   expect(Number(lobby.getAttribute('data-position'))).toBe(2);
   expect(lobby.style.getPropertyValue('--clock-turn')).toBe('60deg');
   expect(lobby.style.getPropertyValue('--hand-deflection')).toBe('0deg');
-  expect(selected().textContent).toContain('拟想对决');
-  fireEvent.click(screen.getByRole('button', { name: /单人模拟/ }));
+  expect(selected().textContent).toContain('说书助手');
+  fireEvent.click(screen.getByRole('button', { name: /打开说书助手/ }));
   expect(simulate).toHaveBeenCalledOnce();
 });
 it('continues through both ends instead of freezing on the last entry', () => {
   setup();
   const lobby = screen.getByRole('main');
-  for (const name of ['拟想对决', '钟楼 Wiki', '开始游戏', '拟想对决']) {
+  for (const name of ['说书助手', '钟楼 Wiki', '开始游戏', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: 120 }); settle();
     expect(selected().textContent).toContain(name);
   }
-  for (const name of ['开始游戏', '钟楼 Wiki', '拟想对决']) {
+  for (const name of ['开始游戏', '钟楼 Wiki', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: -120 }); settle();
     expect(selected().textContent).toContain(name);
   }
@@ -57,9 +130,9 @@ it('accepts horizontal trackpad input and ignores browser zoom gestures', () => 
   setup();
   const lobby = screen.getByRole('main');
   fireEvent.wheel(lobby, { deltaX: 180, deltaY: 0 }); settle();
-  expect(selected().textContent).toContain('拟想对决');
+  expect(selected().textContent).toContain('说书助手');
   fireEvent.wheel(lobby, { deltaY: 200, ctrlKey: true }); settle();
-  expect(selected().textContent).toContain('拟想对决');
+  expect(selected().textContent).toContain('说书助手');
 });
 it('shares the continuous position with horizontal touch drags, including cancellation', () => {
   setup();
@@ -67,19 +140,35 @@ it('shares the continuous position with horizontal touch drags, including cancel
   fireEvent.touchStart(surface, { touches: [{ clientX: 340, clientY: 400, identifier: 1 }] });
   fireEvent.touchMove(surface, { touches: [{ clientX: 120, clientY: 400, identifier: 1 }] });
   fireEvent.touchCancel(surface, { touches: [] }); settle();
-  expect(selected().textContent).toContain('拟想对决');
+  expect(selected().textContent).toContain('说书助手');
 });
 it('supports keyboard navigation, immediate reduced-motion selection and explicit activation', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   const { navigate } = setup(false);
   expect(screen.getAllByRole('tab')).toHaveLength(2);
   fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
+  expect(selected().textContent).toContain('开始游戏');
+  expect(document.activeElement).toBe(selected());
+  fireEvent.keyDown(selected(), { key: 'End' });
   expect(selected().textContent).toContain('钟楼 Wiki');
   expect(document.activeElement).toBe(selected());
   expect(screen.getByRole('main').style.getPropertyValue('--hand-deflection')).toBe('0deg');
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /打开钟楼百科/ }));
   expect(navigate).toHaveBeenCalledWith('wiki');
+});
+
+it('moves keyboard focus in visible navigation order across both ends', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  setup();
+  for (const [key, name] of [
+    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼 Wiki'], ['ArrowRight', '开始游戏'],
+    ['ArrowLeft', '钟楼 Wiki'], ['Home', '开始游戏'], ['End', '钟楼 Wiki'],
+  ]) {
+    fireEvent.keyDown(selected(), { key });
+    expect(selected().textContent).toBe(name);
+    expect(document.activeElement).toBe(selected());
+  }
 });
 
 it('settles an interrupted one-finger drag when a second finger starts a pinch', () => {

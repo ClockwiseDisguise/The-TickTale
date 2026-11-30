@@ -18,7 +18,7 @@ const go = (page: string) => { location.href = `/#${page}`; };
 function Preview() {
   return <div className="account-shell">
     <AppHeader profile={profile} onHome={() => location.reload()} onProfile={() => go('profile')} onSettings={() => go('settings')} onLogout={() => go('login')} />
-    <ClockLobby profile={profile} activeRoom={null} onResume={() => go('lobby')} onNavigate={go} onEnterSinglePlayer={() => go('simulation-modes')} />
+    <ClockLobby profile={profile} activeRoom={null} onResume={() => go('lobby')} onNavigate={go} onEnterSinglePlayer={() => go('single-player')} />
   </div>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Preview /></StrictMode>);

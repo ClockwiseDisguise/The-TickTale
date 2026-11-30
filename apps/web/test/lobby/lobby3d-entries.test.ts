@@ -4,6 +4,12 @@ import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries } from '../../src/f
 const all = { hasActiveRoom: true, isAdmin: true, canSimulate: true };
 
 describe('lobby 3d entries', () => {
+  it('offers the manual storyteller assistant without AI mode copy', () => {
+    const entry = entryById('simulation');
+    expect(entry.title).toBe('说书助手');
+    expect(entry.cta).toBe('打开说书助手');
+    expect(entry.description).not.toMatch(/AI|模拟方式/);
+  });
   it('keeps fixed inner and outer slot counts', () => {
     const { inner, outer } = resolveEntries(all);
     expect(inner).toHaveLength(3);

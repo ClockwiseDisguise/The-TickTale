@@ -20,10 +20,11 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'wiki', name: '钟楼 Wiki', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: BookOpen, open: () => onNavigate('wiki') },
-    { id: 'play', name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
-    ...(onEnterSinglePlayer ? [{ id: 'simulation', name: '拟想对决', english: 'THE OTHER SIDE', caption: '一人，演绎万千可能', description: '自由模拟或 AI 说书。切换不同玩家的视角，推演每一种可能。', detail: '自由模拟 / AI 说书', action: '进入拟想', label: '单人模拟，选择自由模拟或AI说书', icon: Feather, open: onEnterSinglePlayer }] : []),
+    { id: 'wiki', dialNumber: 3, name: '钟楼 Wiki', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: BookOpen, open: () => onNavigate('wiki') },
+    { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
+    ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
   ];
+  const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
   const { selected, select, step } = useClockCarousel(entries.length, root);
   const entry = entries[selected]!;
   const Icon = entry.icon;
@@ -54,8 +55,9 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     if (!direction && !['Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const focused = tabRefs.current.indexOf(event.target as HTMLButtonElement);
-    const base = focused < 0 ? selected : focused;
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? entries.length - 1 : (base + direction + entries.length) % entries.length;
+    const base = navigationOrder.indexOf(focused < 0 ? selected : focused);
+    const nextPosition = event.key === 'Home' ? 0 : event.key === 'End' ? entries.length - 1 : (base + direction + entries.length) % entries.length;
+    const next = navigationOrder[nextPosition]!;
     select(next);
     tabRefs.current[next]?.focus({ preventScroll: true });
   }
@@ -112,8 +114,9 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
 
       <nav className="clock-navigation" aria-label="卡片导航">
         <button type="button" className="clock-navigation__arrow" aria-label="上一个入口" onClick={() => step(-1)}><ChevronLeft size={20} /></button>
-        <div role="tablist" aria-label="选择大厅入口" aria-orientation="horizontal" onKeyDown={keyboard}>
-          {entries.map((item, index) => <button type="button" key={item.id} role="tab" id={`${id}-tab-${index}`} aria-selected={selected === index} aria-controls={`${id}-panel-${index}`} tabIndex={selected === index ? 0 : -1} ref={element => { tabRefs.current[index] = element; }} onClick={() => select(index)}><span aria-hidden="true" />{item.name}</button>)}
+        <div data-clock-navigation role="tablist" aria-label="选择大厅入口" aria-orientation="horizontal" onKeyDown={keyboard}>
+          <span className="clock-navigation__rail" aria-hidden="true"><span className="clock-navigation__indicator" data-clock-indicator /></span>
+          {navigationOrder.map(index => <button type="button" key={entries[index]!.id} role="tab" data-clock-index={index} id={`${id}-tab-${index}`} aria-selected={selected === index} aria-controls={`${id}-panel-${index}`} tabIndex={selected === index ? 0 : -1} ref={element => { tabRefs.current[index] = element; }} onClick={() => select(index)}>{entries[index]!.name}</button>)}
         </div>
         <button type="button" className="clock-navigation__arrow" aria-label="下一个入口" onClick={() => step(1)}><ChevronRight size={20} /></button>
       </nav>
@@ -121,7 +124,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     </div>
 
     <div ref={stage} className="clock-stage" data-clock-gesture="dial">
-      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} /></div>
+      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} entryNumbers={entries.map(item => item.dialNumber).join('')} /></div>
       <div className="clock-focus" style={focusStyle} aria-hidden="true">
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
         <img src="/clock-lobby/divider-right.png" alt="" />
