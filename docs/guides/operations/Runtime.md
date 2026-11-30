@@ -67,6 +67,8 @@ pnpm dev
 
 ### AI 模型配置
 
+提名与投票使用轻量决策：输出最多 512 tokens，同时遵守更小的宿主、账号与预设上限；预设声明支持思考开关时，这两类任务强制关闭思考，默认单次和回合时限为 30 秒。模型仍可读取已有笔记，决策契约禁止重写笔记；附带的违规笔记可由弹性校验舍弃，合法动作继续严格校验。决策请求精简人设话术字段，并保持同席位的 `system` 前缀一致。
+
 AI 玩家会先尝试在本地恢复回复格式：保留合法答案，按字段舍弃无效的记忆、策略或情绪更新；支持完整 JSON 围栏、误放在 `update.answer` 的唯一答案，以及完整答案之后漏写的外层对象右括号。无法明确恢复时才使用原有格式重试。请求详情中的解析结果以 `recovery.fixes` 记录恢复原因。恢复后的内容仍经过严格动作、候选和发言边界校验，过期或阶段不符的行为仍会拒绝。
 
 每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`、`thinking`、`reasoningEffort`、`maxTokens`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。

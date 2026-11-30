@@ -1,6 +1,7 @@
 import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './chat.js';
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
+import { isLightweightDecisionTask } from './task-policy.js';
 import {
   bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
@@ -13,6 +14,9 @@ export function parseTurnOutput(
 ): TurnOutput<SpeechAnswer | PlayerActionAnswer> {
   const row = object(value);
   keys(row, ['update', 'answer']);
+  if (isLightweightDecisionTask(task) && Object.hasOwn(object(row.update), 'memory')) {
+    throw new Error('提名和投票任务不可更新 memory');
+  }
   return {
     update: parseStatePatch(row.update, state, scope),
     answer: task.kind === 'speech' ? parseSpeechAnswer(row.answer, {
@@ -47,9 +51,7 @@ const seatSchema = { $ref: '#/$defs/seat' } as const;
 const roleIdSchema = { $ref: '#/$defs/roleId' } as const;
 const nullSchema = { type: 'null' } as const;
 
-function patchSchema(state: PlayerState, roleIds: readonly string[]) {
-  const memory = shape({ notebook: stringSchema });
-
+function patchSchema(state: PlayerState, roleIds: readonly string[], { allowMemory }: { allowMemory: boolean }) {
   const priorRole = state.strategy.bluff?.roleId;
   const bluffFields = {
     why: choice(bluffReasons), stage: choice(bluffStages), reading: alternatives(nullSchema, stringSchema),
@@ -68,7 +70,7 @@ function patchSchema(state: PlayerState, roleIds: readonly string[]) {
     disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seatSchema }, ['target'])), note: stringSchema,
   });
   const persona = shape({ mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }) });
-  return shape({ memory, strategy, persona });
+  return shape({ ...(allowMemory ? { memory: shape({ notebook: stringSchema }) } : {}), strategy, persona });
 }
 
 function actionShape(kind: PlayerActionAnswer['kind'], fields: Properties = {}): JsonSchema {
@@ -127,6 +129,6 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
     $defs: {
       seat: choice(scope.seats), roleId: choice(roleIds),
     },
-    ...shape({ update: patchSchema(state, roleIds), answer }, ['update', 'answer']),
+    ...shape({ update: patchSchema(state, roleIds, { allowMemory: !isLightweightDecisionTask(task) }), answer }, ['update', 'answer']),
   };
 }

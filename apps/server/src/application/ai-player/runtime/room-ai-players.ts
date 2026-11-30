@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Application, BoundSeatActions, SeatActionCommand } from '@ticktale/communication';
+import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand } from '@ticktale/communication';
 import type { LlmPlayer, PlayerActionAnswer, PlayerActionTask } from '@ticktale/llm/player';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
-import { actionCommand, defaultAnswer, planPlayerActions, type ActionPlan } from './room-ai-actions.js';
+import { playerTiming } from './player-timing.js';
+import { actionCommand, defaultAnswer, planPlayerActions, shortcutVoteAnswer, type ActionPlan } from './room-ai-actions.js';
 import { createRoomAiDelivery, type RoomSpeechSeat } from './room-ai-delivery.js';
 import { phaseKey, running } from './room-ai-player-reference.js';
 import type { SeatEffect } from './room-ai-turns.js';
+import { randomIndex } from './speech-timing.js';
 
 export interface RoomActionSeat extends RoomSpeechSeat {
   readonly seat: number;
@@ -25,7 +27,7 @@ interface Opportunity {
   tried: boolean;
   reviewed: boolean;
   acceptedVote: boolean;
-  voteAttempt?: 'initial' | 'review';
+  voteAttempt?: 'initial' | 'review' | 'unlock';
   resume?: boolean;
   optional?: {
     revision: string;
@@ -35,8 +37,14 @@ interface Opportunity {
     cancelled: boolean;
   };
   needsDefault?: boolean;
-  cursor?: string;
+  retryLocalVote?: boolean;
   qualification?: string;
+  wasUnableToRaise?: boolean;
+  nomineeSpeechSeq?: number;
+  consideredSpeechSeq?: number;
+  // The opportunity key already scopes this accepted skip to its game day.
+  lastSkip?: { at: number; pushTarget: number | null };
+  cancelledNominationRound?: string;
   active?: AbortController;
   checkDraft?(): void;
 }
@@ -45,18 +53,53 @@ interface Host {
   actions: BoundSeatActions;
   opportunities: Map<string, Opportunity>;
 }
+type Nomination = { host: Host; game: GameDto; plan: ActionPlan & { task: Extract<PlayerActionTask, { kind: 'nominate' }> } };
+interface NominationFlight {
+  round: string;
+  beginAsk(): void;
+  providerDone?: Promise<void>;
+}
 const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate';
 const paused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
+const voteQualification = (task: PlayerActionTask) => task.kind === 'vote'
+  ? JSON.stringify([task.canRaise, task.deadVoteAvailable, task.isDead]) : undefined;
+const beforeVoteCursor = (game: GameDto | null | undefined, seat: number) =>
+  !!game?.voting && game.voting.order.indexOf(seat) > game.voting.cursor;
 
 export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
-  const { roomId, gameId, now = Date.now } = options;
-  const delivery = createRoomAiDelivery(options);
+  const { roomId, gameId, now = Date.now, timing = playerTiming, random = Math.random } = options;
   const hosts: Host[] = [...options.seats.values()].map(seat => ({ seat, opportunities: new Map(),
     actions: options.application.bindSeatActions(seat.actor, roomId, gameId, seat.seat) }));
+  let disposed = false;
+  const publicSpeechDays = new Map<string, number>();
+  const mentionedOnDay = new Map<number, number>();
+  const delivery = createRoomAiDelivery({ ...options, application: {
+    bindSeatChat: (...args) => options.application.bindSeatChat(...args),
+    subscribeChatEvents: listener => options.application.subscribeChatEvents(event => {
+      if (!disposed) observeDefense(event);
+      listener(event);
+    }),
+  }, onSchedule(event) {
+    if (event.task.channel === 'public') {
+      const day = options.seats.get(event.playerId)?.snapshot()?.game?.dayNumber;
+      if (day !== undefined) publicSpeechDays.set(event.requestId, day);
+    }
+    options.onSchedule?.(event);
+  }, onComplete(event) {
+    const day = publicSpeechDays.get(event.requestId);
+    publicSpeechDays.delete(event.requestId);
+    if (day !== undefined && event.kind === 'speech-ready' && event.receipt.channel === 'public') {
+      for (const seat of event.result.answer.mentions ?? []) {
+        mentionedOnDay.set(seat, Math.max(mentionedOnDay.get(seat) ?? -1, day));
+      }
+    }
+    options.onComplete?.(event);
+  } });
   const work = new Set<Promise<void>>();
   const committing = new Map<string, RoomActionSeat>();
   const liveReceiptReads = new Set<string>();
-  let disposed = false;
+  const nominationRounds = new Map<string, { asks: number; usedFallback: boolean }>();
+  let activeNomination: NominationFlight | undefined;
   let ticking: Promise<void> | undefined;
   let drain: Promise<void> | undefined;
 
@@ -91,73 +134,99 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     return !!candidate && (candidate.deadlineAt === undefined || candidate.deadlineAt > now())
       && JSON.stringify(candidate.task) === JSON.stringify(plan.task);
   }
-  async function runDefault(host: Host, key: string, state: Opportunity, abort: AbortController) {
+  async function runAnswer(host: Host, plan: ActionPlan, answer: PlayerActionAnswer, state: Opportunity, abort: AbortController,
+    stillApplies: (game?: GameDto) => boolean = () => true) {
     const { seat } = host;
-    await seat.refresh();
-    const plan = planPlayerActions(current(seat), seat.diedToday(), now()).find(candidate => candidate.key === key);
-    if (!plan || disposed || abort.signal.aborted) return;
-    const answer = defaultAnswer(plan.task);
-    if (!answer) return;
     const id = randomUUID();
-    const valid = (game?: GameDto) => !disposed && matches(seat, plan, game);
+    const valid = (game?: GameDto) => !disposed && stillApplies(game) && matches(seat, plan, game);
     const effect: SeatEffect = { requestId: id, signal: abort.signal, priority: 'mandatory', deadlineAt: plan.deadlineAt,
       refresh: () => seat.refresh(), valid: () => valid(), lookup: () => host.actions.lookup(id),
       write: canPublish => write(host, id, actionCommand(plan, answer, id), game => canPublish() && valid(game)) };
-    if (await settled(id, seat, seat.turns.runEffect(effect)) === 'accepted') {
+    const result = await settled(id, seat, seat.turns.runEffect(effect));
+    if (result === 'accepted') {
       state.needsDefault = false;
       if (plan.voteId) { state.acceptedVote = true; state.resume = false; }
     }
+    return result;
   }
-  async function runPlan(host: Host, plan: ActionPlan, state: Opportunity, abort: AbortController) {
+  async function runDefault(host: Host, key: string, state: Opportunity, abort: AbortController) {
+    await host.seat.refresh();
+    const plan = planPlayerActions(current(host.seat), host.seat.diedToday(), now()).find(candidate => candidate.key === key);
+    if (!plan || disposed || abort.signal.aborted) return;
+    if (plan.voteId && voteQualification(plan.task) !== state.qualification) {
+      state.needsDefault = false;
+      return;
+    }
+    const answer = defaultAnswer(plan.task);
+    if (answer) await runAnswer(host, plan, answer, state, abort);
+  }
+  async function runPlan(host: Host, plan: ActionPlan, state: Opportunity, abort: AbortController, nomination?: NominationFlight) {
     const { seat } = host;
     let deniedByPause = false;
+    let startedModel = false;
     const match = (game?: GameDto) => {
       const view = game ?? current(seat)?.game;
       if (plan.voteId && view?.voting?.id === plan.voteId && paused(view)) {
         deniedByPause = true;
         return false;
       }
+      if (plan.voteId && state.voteAttempt === 'review' && !startedModel && !beforeVoteCursor(view, seat.seat)) return false;
       return matches(seat, plan, game);
     };
     const id = randomUUID();
     let revision: string | undefined;
+    const trackJournal = plan.task.kind !== 'nominate' && plan.task.kind !== 'vote';
+    const currentRevision = () => !trackJournal || revision === undefined || seat.revision() === revision;
+    let submitted = false;
     const deadlineAt = Math.min(plan.deadlineAt ?? Infinity, state.optional?.deadlineAt ?? now() + 30_000);
     const draft = new AbortController();
     const stopDraft = () => draft.abort();
     abort.signal.addEventListener('abort', stopDraft, { once: true });
     state.checkDraft = () => {
-      if (now() >= deadlineAt || !match() || (revision !== undefined && revision !== seat.revision())) draft.abort();
+      if (now() >= deadlineAt || !match() || !currentRevision()) draft.abort();
     };
     const common = { requestId: id, priority: forced(plan.task) ? 'mandatory' as const : 'optional' as const,
       signal: abort.signal, refresh: () => seat.refresh(), lookup: () => host.actions.lookup(id) };
     const result = await settled(id, seat, seat.turns.run({ ...common, signal: draft.signal, task: plan.task, deadlineAt,
       requestTask: plan.task.kind === 'vote' ? 'vote' : plan.task.kind === 'nominate' ? 'nomination' : 'ability',
-      valid: () => !disposed && match() && (revision === undefined || seat.revision() === revision),
+      valid: () => !disposed && match() && currentRevision(),
       generate(snapshot, call) {
         const facts = seat.facts();
+        // Authorized seat facts receive committed chat before its room notification.
+        if (plan.voteId) state.consideredSpeechSeq = state.nomineeSpeechSeq;
         revision = facts.revision;
         if (state.optional) {
           state.optional.revision = revision;
           state.optional.phase = phaseKey(current(seat)!.game!);
         }
         const { self, information, actions, log } = facts;
-        return seat.decide({ self, information, actions, log, ...snapshot.state }, plan.task, call);
+        nomination?.beginAsk();
+        startedModel = true;
+        const request = seat.decide({ self, information, actions, log, ...snapshot.state }, plan.task, call);
+        if (nomination) nomination.providerDone = request.then(() => {}, () => {});
+        return request;
       },
-      write: (answer, canPublish) => write(host, id, actionCommand(plan, answer as PlayerActionAnswer, id),
-        game => match(game) && canPublish() && game.journalHead === seat.snapshot()?.game?.journalHead),
+      write: (answer, canPublish) => {
+        submitted = true;
+        return write(host, id, actionCommand(plan, answer as PlayerActionAnswer, id),
+          game => match(game) && canPublish() && (!trackJournal || game.journalHead === seat.snapshot()?.game?.journalHead));
+      },
     }));
     state.checkDraft = undefined;
     abort.signal.removeEventListener('abort', stopDraft);
     if (result === 'accepted') {
       if (plan.voteId) { state.acceptedVote = true; state.resume = false; }
+      if (nomination && !submitted) state.lastSkip = { at: now(), pushTarget: seat.turns.read().state.strategy.push?.target ?? null };
       return;
     }
+    if (nomination?.providerDone && result === 'cancelled') state.cancelledNominationRound = nomination.round;
     if (result === 'cancelled' && state.optional) state.optional.cancelled = true;
     if (deniedByPause) {
       state.resume = state.voteAttempt === 'initial' && !state.acceptedVote;
       return;
     }
     if (disposed || abort.signal.aborted || !forced(plan.task) || (plan.voteId && state.acceptedVote)) return;
+    if (plan.voteId && !match()) return;
     state.needsDefault = true;
     await runDefault(host, plan.key, state, abort);
   }
@@ -166,9 +235,66 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     if (!state) { state = { tried: false, reviewed: false, acceptedVote: false }; host.opportunities.set(key, state); }
     return state;
   }
+  function scheduleNomination(entries: Nomination[]) {
+    if (activeNomination || !entries.length) return;
+    // Polls may straddle a transition. Only the newest observed window can compete.
+    const newest = entries.reduce((a, b) => b.game.dayNumber > a.game.dayNumber ||
+      (b.game.dayNumber === a.game.dayNumber && b.game.nominations.length > a.game.nominations.length) ? b : a);
+    const { dayNumber, nominations, players, phaseDeadline } = newest.game;
+    const round = JSON.stringify([dayNumber, nominations.length]);
+    const count = nominationRounds.get(round) ?? { asks: 0, usedFallback: false };
+    const living = new Set(players.filter(player => player.alive).map(player => player.seat));
+    const limit = Math.min(timing.nominationMaxAsksPerRound, hosts.filter(host => living.has(host.seat.seat)).length);
+    const fallback = !count.usedFallback && !nominations.length && phaseDeadline !== undefined &&
+      now() < phaseDeadline && phaseDeadline - now() <= timing.nominationFallbackWindowMs;
+    if (count.asks >= limit && !fallback) return;
+    const candidates = entries.flatMap(entry => {
+      const { game, host, plan } = entry;
+      if (game.dayNumber !== dayNumber || game.nominations.length !== nominations.length ||
+        (plan.deadlineAt !== undefined && plan.deadlineAt <= now())) return [];
+      const state = opportunity(host, plan.key);
+      if (state.active || !host.seat.turns.canStartOptional()) return [];
+      const push = host.seat.turns.read().state.strategy.push?.target;
+      const legalPush = push !== undefined && plan.task.candidates.includes(push);
+      const eligible = !state.tried || (state.lastSkip !== undefined && legalPush && push !== state.lastSkip.pushTarget)
+        || (state.cancelledNominationRound !== undefined && state.cancelledNominationRound !== round);
+      const extra = !eligible || count.asks >= limit;
+      if (extra && (!fallback || (!eligible && !state.lastSkip))) return [];
+      const priority = legalPush ? 0 : game.self?.role === 'undertaker' || mentionedOnDay.get(host.seat.seat) === dayNumber ? 1 : 2;
+      return [{ host, plan, state, extra, priority }];
+    });
+    if (!candidates.length) return;
+    // Exhaust ordinary opportunities before spending the day's single fallback.
+    const ordinary = candidates.filter(candidate => !candidate.extra);
+    const pool = ordinary.length ? ordinary : candidates;
+    const priority = Math.min(...pool.map(candidate => candidate.priority));
+    const peers = pool.filter(candidate => candidate.priority === priority);
+    const { host, plan, state, extra } = peers[randomIndex(peers.length, random)]!;
+    const abort = new AbortController();
+    state.active = abort;
+    const flight: NominationFlight = { round, beginAsk() {
+      if (extra) count.usedFallback = true;
+      else count.asks++;
+      nominationRounds.set(round, count);
+      state.tried = true;
+      state.lastSkip = undefined;
+      state.cancelledNominationRound = undefined;
+    } };
+    activeNomination = flight;
+    track(runPlan(host, plan, state, abort, flight).finally(() => {
+      state.active = undefined;
+      // Seat settlement may precede an abort-ignoring provider's actual return.
+      if (flight.providerDone) void flight.providerDone.then(() => { activeNomination = undefined; });
+      else activeNomination = undefined;
+    }));
+  }
   function offer(host: Host, plan: ActionPlan) {
     const state = opportunity(host, plan.key);
     if (state.active) return;
+    let localVote: PlayerActionAnswer | undefined;
+    const shortcut = (game?: GameDto) => shortcutVoteAnswer(current(host.seat, game), plan, host.seat.turns.read().state, timing);
+    const qualification = voteQualification(plan.task);
+    if (qualification !== state.qualification) state.needsDefault = false;
     if (state.needsDefault) {
       const abort = new AbortController();
       state.active = abort;
@@ -176,16 +302,27 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       return;
     }
     if (plan.task.kind === 'vote') {
-      const cursor = host.seat.publicCursor();
-      const qualification = JSON.stringify([plan.task.canRaise, plan.task.deadVoteAvailable, plan.task.isDead]);
-      if (state.tried && !state.resume) {
-        if (state.reviewed || (state.cursor === cursor && state.qualification === qualification)) return;
-        state.reviewed = true;
-        state.voteAttempt = 'review';
-      } else state.voteAttempt = 'initial';
+      if (!(state.retryLocalVote && state.qualification === qualification)) {
+        if (state.tried && !state.resume) {
+          if (state.reviewed) return;
+          const justUnlocked = state.wasUnableToRaise && plan.task.canRaise;
+          if (!justUnlocked && !beforeVoteCursor(current(host.seat)?.game, host.seat.seat)) return;
+          if (state.qualification === qualification) {
+            if (state.nomineeSpeechSeq === state.consideredSpeechSeq) return;
+            state.consideredSpeechSeq = state.nomineeSpeechSeq;
+            // A deterministic ballot cannot change its answer to a speech.
+            if (shortcut()) return;
+          }
+          state.reviewed = true;
+          state.voteAttempt = justUnlocked ? 'unlock' : 'review';
+        } else state.voteAttempt = 'initial';
+      }
+      state.retryLocalVote = false;
       state.resume = false;
-      state.cursor = cursor;
       state.qualification = qualification;
+      state.wasUnableToRaise = !plan.task.canRaise;
+      state.consideredSpeechSeq = state.nomineeSpeechSeq;
+      localVote = shortcut();
     } else if (!forced(plan.task)) {
       const revision = host.seat.revision();
       const phase = phaseKey(current(host.seat)!.game!);
@@ -201,7 +338,18 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     state.tried = true;
     const abort = new AbortController();
     state.active = abort;
-    track(runPlan(host, plan, state, abort).finally(() => { state.active = undefined; }));
+    let deniedByPause = false;
+    const job = localVote ? runAnswer(host, plan, localVote, state, abort, game => {
+      if (paused(game ?? current(host.seat)?.game)) {
+        deniedByPause = true;
+        state.resume = state.voteAttempt === 'initial' && !state.acceptedVote;
+        return false;
+      }
+      return JSON.stringify(localVote) === JSON.stringify(shortcut(game));
+    }).then(result => {
+      if (result !== 'accepted' && !abort.signal.aborted && !deniedByPause) state.retryLocalVote = true;
+    }) : runPlan(host, plan, state, abort);
+    track(job.finally(() => { state.active = undefined; }));
   }
   function grimoire(host: Host, game: GameDto) {
     const grant = game.grimoire;
@@ -229,8 +377,23 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       void reconcile(id).catch(() => report('AI 玩家回执等待下次核对')).finally(() => reading.delete(id));
     }
   }
+  function observeDefense(event: ChatEvent) {
+    if (event.roomId !== roomId || event.gameId !== gameId || event.channel !== 'public') return;
+    for (const host of hosts) {
+      if (!event.recipients.includes(host.seat.actor.id)) continue;
+      const view = current(host.seat);
+      const game = view?.game;
+      if (!view || !game?.voting || game.phase !== 'day' || game.dayStage !== 'vote') continue;
+      if (event.position && (event.position.phase !== 'day' || event.position.day !== game.dayNumber)) continue;
+      const sender = view.room.members.find(member => member.accountId === event.entry.sender.accountId);
+      if (sender?.seat !== game.voting.nominee) continue;
+      const state = opportunity(host, 'vote-' + game.voting.id);
+      state.nomineeSpeechSeq = Math.max(state.nomineeSpeechSeq ?? 0, event.entry.seq);
+    }
+  }
   async function tick() {
     reconcilePending(liveReceiptReads);
+    const nominations: Nomination[] = [];
     await Promise.all(hosts.map(async host => {
       try {
         await host.seat.poll();
@@ -248,10 +411,16 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         }
         for (const state of host.opportunities.values()) state.checkDraft?.();
         grimoire(host, game);
-        for (const plan of planPlayerActions(snapshot, host.seat.diedToday(), now())) offer(host, plan);
+        for (const plan of planPlayerActions(snapshot, host.seat.diedToday(), now())) {
+          if (plan.task.kind === 'nominate') nominations.push({ host, game, plan: { ...plan, task: plan.task } });
+          else offer(host, plan);
+        }
       } catch { if (!disposed) report('AI 玩家座位等待下次刷新'); }
     }));
-    if (!disposed) delivery.tick();
+    if (!disposed) {
+      scheduleNomination(nominations);
+      delivery.tick();
+    }
   }
   return {
     tick() {

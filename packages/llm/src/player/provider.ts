@@ -8,6 +8,7 @@ import { snapshotPlayerContext, snapshotPlayerTask } from './context.js';
 import { parseTurnOutput } from './contract.js';
 import { decodePlayerResponse, recoverTurnOutput } from './recovery.js';
 import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
+import { isLightweightDecisionTask } from './task-policy.js';
 import type {
   LlmPlayer, PlayerActionAnswer, PlayerActionTask, PlayerCallOptions, PlayerContext, PlayerRequestTask,
   PlayerSpeechTask, PlayerTask, PlayerTurnResult, PublicRoleCard, SpeechAnswer,
@@ -15,6 +16,8 @@ import type {
 
 export const DEFAULT_PLAYER_MAX_TOKENS = 4096;
 const DEFAULT_PLAYER_THINKING_MAX_TOKENS = 8192;
+const DEFAULT_PLAYER_DECISION_MAX_TOKENS = 512;
+const DEFAULT_PLAYER_TURN_BUDGET_MS = 30_000;
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'capacity'
   | 'no-credentials' | 'unavailable' | 'budget' | 'failed';
@@ -194,9 +197,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const { gameId, playerId, requestId, requestTask, deadlineAt } = call;
       if ([gameId, playerId, requestId].some(id => typeof id !== 'string' || !id.length)
         || (deadlineAt !== undefined && !Number.isFinite(deadlineAt))) throw error('invalid-request');
-      const defaultBudgetMs = thinking === 'enabled' ? 60_000 : 30_000;
-      const initialDeadline = Math.min(started + (explicitTotalBudgetMs ?? defaultBudgetMs), deadlineAt ?? Infinity);
-      ensureActive(initialDeadline);
+      const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
+        Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled' ? 60_000 : DEFAULT_PLAYER_TURN_BUDGET_MS)), deadlineAt ?? Infinity);
+      const requestedDeadline = turnDeadlineFor(thinking);
+      ensureActive(requestedDeadline);
 
       let context: PlayerContext, task: PlayerTask, fixed: FixedPrompt, initialMessages: readonly PromptMessage[];
       try {
@@ -208,6 +212,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         fixed = fixedPrompt(context);
         initialMessages = buildPlayerMessages(content, fixed, context, task);
       } catch { throw error('invalid-request'); }
+      const lightweightDecision = isLightweightDecisionTask(task);
+      const initialDeadline = lightweightDecision ? turnDeadlineFor('disabled') : requestedDeadline;
       ensureActive(initialDeadline);
       const initialSize = checkCapacity(initialMessages);
       const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds,
@@ -236,23 +242,28 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       let repairReason: string | undefined;
       let credential = credentials[0]!;
       let lastStartedCredential: LlmModelCredential | undefined;
-      const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
-        Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled' ? 60_000 : 30_000)), deadlineAt ?? Infinity);
-      let deadline = turnDeadlineFor(resolveChatThinking({ ...credential, thinking: thinking ?? credential.thinking }));
+      let deadline = initialDeadline;
       for (let turn = 0; turn < 2; turn++) {
-        const effectiveThinking = resolveChatThinking({ ...credential, thinking: thinking ?? credential.thinking });
+        const canDisableThinking = credential.capabilities?.thinking;
+        const effectiveThinking = resolveChatThinking({ ...credential,
+          thinking: lightweightDecision && canDisableThinking ? 'disabled' : thinking ?? credential.thinking,
+        });
         deadline = turnDeadlineFor(effectiveThinking);
         ensureActive(deadline);
         const isRepair = attempt === 'repair';
         // A format retry needs final JSON, not a second full reasoning trace. Keep
         // the original turn deadline even though this physical attempt is faster.
-        const attemptThinking = isRepair && effectiveThinking === 'enabled' && credential.capabilities?.thinking ? 'disabled' : effectiveThinking;
-        const maxTokens = resolveMaxOutputTokens({ ...credential, maxTokens: explicitMaxTokens ?? credential.maxTokens },
+        const attemptThinking = isRepair && effectiveThinking === 'enabled' && canDisableThinking ? 'disabled' : effectiveThinking;
+        const maxTokens = lightweightDecision ? Math.min(
+          DEFAULT_PLAYER_DECISION_MAX_TOKENS, explicitMaxTokens ?? Infinity,
+          credential.maxTokens ?? Infinity, credential.capabilities?.maxOutputTokens ?? Infinity,
+        ) : resolveMaxOutputTokens({ ...credential, maxTokens: explicitMaxTokens ?? credential.maxTokens },
           attemptThinking === 'enabled' ? DEFAULT_PLAYER_THINKING_MAX_TOKENS : DEFAULT_PLAYER_MAX_TOKENS);
         const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
-        const attemptTimeoutMs = explicitTimeoutMs ?? (attemptThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
+        const nonThinkingTimeoutMs = lightweightDecision ? DEFAULT_PLAYER_TURN_BUDGET_MS : DEFAULT_CHAT_TIMEOUT_MS;
+        const attemptTimeoutMs = explicitTimeoutMs ?? (attemptThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : nonThinkingTimeoutMs);
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
           const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);

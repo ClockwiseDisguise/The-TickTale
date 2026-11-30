@@ -214,6 +214,7 @@ export function createSeatTurns(options: {
   }
   return {
     read: store.read,
+    canStartOptional: () => !disposed && !owner && queue.length === 0,
     run(input: SeatTurn) {
       return enqueue({ ...input, task: structuredClone(input.task), chat: structuredClone(input.chat) });
     },

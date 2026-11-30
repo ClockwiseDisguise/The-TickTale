@@ -300,12 +300,12 @@ export async function runFiveSeat() {
       const voteId = started.voting!.id;
       await table.send(human, 'vote.set', { voteId, raised: true, useDeadVote: false });
       const withBallots = await table.until(view => !!view.voting && view.voting.order.every(seat =>
-        view.voting!.ballots.some(ballot => ballot.seat === seat && ballot.raised)), 'authorized ballots ' + day, 20);
+        view.voting!.ballots.some(ballot => ballot.seat === seat && ballot.raised === (seat !== nomination.nominee))), 'authorized ballots ' + day, 20);
       const votes = withBallots.voting!;
       for (const _seat of votes.order) await table.send(table.owner, 'vote.advance', { voteId });
       const tallied = await table.until(view => !view.voting && !view.busy, 'tally ' + day);
       record(day, 'vote', { target: nomination.nominee, ballots: votes.ballots });
-      if (tallied.pendingExecution !== nomination.nominee || tallied.nominations.at(-1)?.votes !== votes.order.length) {
+      if (tallied.pendingExecution !== nomination.nominee || tallied.nominations.at(-1)?.votes !== votes.order.length - 1) {
         throw Error('Native tally did not count the scripted ballots');
       }
       await table.command('endNominations');

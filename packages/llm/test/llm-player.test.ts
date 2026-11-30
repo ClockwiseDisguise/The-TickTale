@@ -7,12 +7,15 @@ import { completion, context, credentials, expandHistory, model, personaCard, sc
 
 const speech = { kind: 'speech', channel: 'public', trigger: 'opening', prompt: ' 开场原文 ' } as const satisfies PlayerSpeechTask;
 const vote = { kind: 'vote', nominator: 1, nominee: 3, canRaise: true, isDead: false, deadVoteAvailable: false } as const satisfies PlayerActionTask;
+const nominate = { kind: 'nominate', candidates: [3, 4] } as const satisfies PlayerActionTask;
 const binding = { gameId: 'game-one', playerId: 'p2', requestId: 'host-1' };
 const speechCall = { ...binding, requestTask: 'public-chat' } as const;
 const voteCall = { ...binding, requestTask: 'vote' } as const;
+const nominationCall = { ...binding, requestTask: 'nomination' } as const;
 const abilityCall = { ...binding, requestTask: 'ability' } as const;
 const silent = { update: {}, answer: { silent: true } };
 const presetCapabilities = { thinking: true, reasoningEfforts: ['low', 'high', 'max'] as const };
+const loweredVote = { update: {}, answer: { kind: 'vote', raised: false, useDeadVote: false } };
 const confirm = { update: {}, answer: { kind: 'confirm' } };
 let content: PlayerContent;
 
@@ -184,14 +187,80 @@ it('omits internal record, account and persona IDs from every physical request w
   expect(task.to.id).toBe(peer.id);
 });
 
-it('gives speech, votes and confirmations the 4096-token update and answer budget', async () => {
+it('caps nomination and voting at 512 tokens while speech and confirmation keep their default budget', async () => {
   const voting = { update: { persona: { mood: { kind: 'uneasy' } } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
-  const fake = model(silent, voting, confirm);
+  const nomination = { update: {}, answer: { kind: 'nominate', targetSeat: 4 } };
+  const fake = model(silent, voting, nomination, confirm);
   const provider = player({ fetch: fake.fetch });
   await provider.speak(context(), speech, speechCall);
   await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...voting, ...binding });
+  await expect(provider.decide(context(), nominate, nominationCall)).resolves.toEqual({ ...nomination, ...binding });
   await expect(provider.decide(context(), { kind: 'confirm' }, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
-  expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 4096, 4096]);
+  expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 512, 512, 4096]);
+});
+
+it.each([
+  { optionLimit: 256, credentialLimit: 384, presetLimit: 640, expected: 256 },
+  { optionLimit: 700, credentialLimit: 384, presetLimit: 800, expected: 384 },
+  { optionLimit: 900, credentialLimit: 640, presetLimit: 320, expected: 320 },
+])('uses the smallest decision ceiling and disables explicit thinking in both attempts %#', async ({
+  optionLimit, credentialLimit, presetLimit, expected,
+}) => {
+  const fake = model({ update: {}, answer: { kind: 'confirm' } }, loweredVote);
+  const reserved: number[] = [];
+  const provider = player({ fetch: fake.fetch, thinking: 'enabled', maxTokens: optionLimit,
+    loadCredentials: async () => [{ ...((await credentials())[0]!), thinking: 'enabled', reasoningEffort: 'high',
+      maxTokens: credentialLimit, capabilities: { ...presetCapabilities, maxOutputTokens: presetLimit } }],
+    reserveAttempt: (_task, _id, weight) => { reserved.push(weight.maxOutputTokens); return () => {}; },
+  });
+  await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...loweredVote, ...binding });
+  expect(fake.calls.map(({ max_tokens, thinking, reasoning_effort }) => ({ max_tokens, thinking, reasoning_effort })))
+    .toEqual(Array.from({ length: 2 }, () => ({ max_tokens: expected, thinking: { type: 'disabled' }, reasoning_effort: undefined })));
+  expect(reserved).toEqual([expected, expected]);
+});
+
+it.each([{ supported: ['high'] as const, effort: 'high' }, { supported: ['low'] as const, effort: undefined }])(
+  'keeps only supported configured effort when there is no thinking switch %#', async ({ supported, effort }) => {
+    const fake = model(loweredVote);
+    const provider = player({ fetch: fake.fetch, thinking: 'enabled', loadCredentials: async () => [{
+      ...((await credentials())[0]!), reasoningEffort: 'high', capabilities: { thinking: false, reasoningEfforts: supported },
+    }] });
+    await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...loweredVote, ...binding });
+    expect(fake.calls[0]).not.toHaveProperty('thinking');
+    expect(fake.calls[0]!.reasoning_effort).toBe(effort);
+    expect(fake.calls[0]!.max_tokens).toBe(512);
+  },
+);
+
+it('uses a 30-second non-thinking timeout for lightweight decisions even with explicit thinking enabled', async () => {
+  vi.useFakeTimers();
+  const fetch: ChatFetch = () => new Promise(resolve => setTimeout(() => resolve(completion(loweredVote)), 20_000));
+  const provider = player({ fetch, thinking: 'enabled' });
+  const pending = provider.decide(context(), vote, voteCall);
+  await vi.advanceTimersByTimeAsync(20_000);
+  await expect(pending).resolves.toEqual({ ...loweredVote, ...binding });
+
+  const stalled = player({ fetch: () => new Promise(() => {}), thinking: 'enabled' });
+  let failure: unknown;
+  const timedOut = stalled.decide(context(), vote, voteCall).catch(error => { failure = error; });
+  try {
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(failure).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failure).toMatchObject({ reason: 'timeout', requests: 1 });
+  } finally {
+    await vi.advanceTimersByTimeAsync(30_000);
+    await timedOut;
+  }
+});
+
+it('keeps a legal decision and existing notebook when the model returns a well-formed forbidden memory patch', async () => {
+  const input = { ...context(), memory: { notebook: '已有线索' } };
+  const fake = model({ update: { memory: { notebook: '试图覆盖' }, strategy: { stance: 'watch' } }, answer: loweredVote.answer });
+  const output = await player({ fetch: fake.fetch }).decide(input, vote, voteCall);
+  expect(output).toEqual({ ...binding, update: { strategy: { stance: 'watch' } }, answer: loweredVote.answer });
+  expect(applyStatePatch(input, output.update, { seats: [1, 2, 3, 4, 5], roleIds: scriptRoleIds }).memory.notebook).toBe('已有线索');
+  expect(fake.calls).toHaveLength(1);
 });
 
 it('sends the credential thinking mode and lets the provider option override it', async () => {

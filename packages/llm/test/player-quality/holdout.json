@@ -2,6 +2,6 @@
   "cases": [
     { "id": "second-night-demon-choice", "day": 1, "seat": 5, "task": "choosePlayers", "review": "从正式候选中选择，检查公开桌况与同阵营已知信息。" },
     { "id": "day-two-dead-vote", "day": 2, "seat": 2, "task": "vote", "review": "尊重死亡票资格，判断是否值得使用一次性票。" },
-    { "id": "day-two-imp-vote", "day": 2, "seat": 5, "task": "vote", "review": "使用本座视角比较投票选项，避免引入其他席秘密。" }
+    { "id": "day-two-poisoner-vote", "day": 2, "seat": 4, "task": "vote", "review": "使用本座视角比较投票选项，避免引入其他席秘密。" }
   ]
 }
