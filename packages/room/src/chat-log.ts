@@ -21,6 +21,8 @@ export type ChatChannel =
   | { readonly kind: 'direct'; readonly peer: ChatParticipant };
 
 export interface ChatEntry {
+  /** 发言时的对局位置；开局前的房间聊天不填写。 */
+  readonly game?: { readonly id: GameId; readonly day: number; readonly phase: 'day' | 'night' };
   readonly group?: 'evil';
   readonly seq: number;
   readonly at: number;
@@ -45,7 +47,7 @@ export interface ChatPageOptions {
 
 export interface ChatLog {
   readonly size: number;
-  send(sender: ChatParticipant, channel: ChatChannel, body: string): ChatEntry;
+  send(sender: ChatParticipant, channel: ChatChannel, body: string, game?: ChatEntry['game']): ChatEntry;
   history(viewerId: AccountId, channel: ChatChannel, options: ChatPageOptions): ChatPage;
   clear(): void;
 }
@@ -82,6 +84,7 @@ function validateBody(value: string): string {
 
 function copyEntry(entry: ChatEntry): ChatEntry {
   return {
+    ...(entry.game ? { game: { ...entry.game } } : {}),
     ...(entry.group ? { group: entry.group } : {}),
     seq: entry.seq,
     at: entry.at,
@@ -120,7 +123,7 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
 
   return {
     get size() { return total; },
-    send(sender, channel, body) {
+    send(sender, channel, body, game) {
       if (channel.kind === 'direct' && channel.peer.accountId === sender.accountId) {
         throw new RoomError('invalid-request', 'cannot message yourself');
       }
@@ -130,6 +133,7 @@ export function createChatLog(deps: ChatLogDeps): ChatLog {
       if (total >= maxEntries) throw new RoomError('rate-limited', 'chat budget is exhausted');
       const entries = entriesOf(channelKey(sender.accountId, channel));
       const entry: ChatEntry = {
+        ...(game ? { game: { ...game } } : {}),
         ...(channel.kind === 'evil' ? { group: 'evil' as const } : {}),
         seq: entries.length + 1,
         at,

@@ -12,6 +12,8 @@
 .admin-body h2, .admin-row-main > strong { color: var(--gold-bright); }
 .admin-row-main > small { color: var(--blue); }
 .admin-page .archive-facts dd, .admin-page .status-card dd { color: var(--blue); }
+.admin-page .attempt-detail .archive-facts dt { color: #c5b999; }
+.admin-page .attempt-detail .archive-facts dd { color: var(--text); }
 .admin-section-heading { margin-bottom: 20px; }
 .admin-section-heading h2 { margin: 0; font-size: 1.25rem; }
 .admin-section-heading p { margin: 4px 0 0; color: var(--subtle); font-size: .8125rem; }

@@ -1298,10 +1298,12 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         if (!canDeliver(session.snapshot(gameViewer(room, member, actorId), actorId)))
           throw new RoomError('game-busy', '发言窗口已改变');
       }
+      const position = session?.chatPosition;
       const entry = chat.send(
         { accountId: member.accountId, displayName: member.displayName },
         resolved,
         body,
+        session && position ? { id: session.gameId, day: position.day, phase: position.phase } : undefined,
       );
       const recipients = resolved.kind === 'public'
         ? room.members.map(candidate => candidate.accountId)

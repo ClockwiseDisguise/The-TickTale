@@ -51,7 +51,7 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
       else setDownloadError('下载失败，请重试。');
     } finally { if (mounted.current) setDownloading(false); }
   }
-  return <section className="archive-workspace"><button type="button" className="back-link" autoFocus onClick={back}><ArrowLeft size={16} />返回请求列表</button>
+  return <section className="archive-workspace attempt-detail"><button type="button" className="back-link" autoFocus onClick={back}><ArrowLeft size={16} />返回请求列表</button>
     <ReadState loading={!attempt && read.loading} error={read.error} retry={read.refresh} />
     {attempt && <>
       <div className="records-toolbar"><h2>请求详情</h2><button type="button" className="button button--secondary" disabled={downloading}

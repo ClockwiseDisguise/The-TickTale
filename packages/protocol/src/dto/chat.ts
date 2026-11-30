@@ -27,6 +27,8 @@ export const chatHistoryRequestSchema = z.discriminatedUnion('channel', [
 
 /** 频道内 seq 从 1 递增；一对一消息带 recipient，邪恶方群消息带 group。 */
 export const chatEntrySchema = z.strictObject({
+  /** 服务端记录的发言时对局位置；旧记录及开局前聊天可缺省。 */
+  game: z.strictObject({ id: identifierSchema, day: z.number().int().nonnegative(), phase: z.enum(['day', 'night']) }).optional(),
   group: z.literal('evil').optional(),
   seq: sequenceSchema,
   at: timestampSchema,

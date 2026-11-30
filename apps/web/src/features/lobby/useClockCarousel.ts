@@ -46,6 +46,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   }, [count, root]);
 
   const finishEntrance = useCallback(() => {
+    if (root.current) root.current.dataset.contentEntered = 'true';
     const enteringDial = root.current?.querySelector<HTMLElement>('.clock-dial:not([data-entered])');
     if (enteringDial) enteringDial.dataset.entered = 'true';
   }, [root]);

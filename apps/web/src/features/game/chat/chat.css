@@ -42,6 +42,8 @@
 .chat-compose__feedback { display: flex; align-items: center; margin-top: 5px; font-size: .8125rem; color: var(--warning); }
 .chat-status { color: var(--muted); }
 .chat-status, .chat-older { font-size: .8125rem; }
+.chat-day-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--muted); font-size: .75rem; line-height: 1.5; white-space: nowrap; }
+.chat-day-divider::before, .chat-day-divider::after { content: ''; flex: 1; min-width: 0; height: 1px; background: var(--line); }
 .room-chat .chat-older { display: flex; justify-content: center; align-items: center; gap: 6px; min-width: 8.5em; min-height: 32px; margin: 0 auto 14px; }
 
 @media (max-width: 900px) {

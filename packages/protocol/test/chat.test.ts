@@ -64,6 +64,17 @@ describe('chat request contracts', () => {
 });
 
 describe('chat payload contracts', () => {
+  it('preserves optional send-time game context in history and pushes without trusting it on send requests', () => {
+    const message = { ...entry(1), game: { id: 'game-1', day: 1, phase: 'day' } };
+    expect(chatViewSchema.parse(page([message]))).toEqual(page([message]));
+    expect(serverMessageSchema.parse({ version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message', roomId: '123456', sequence: 1,
+      payload: { channel: 'public', entry: message } })).toMatchObject({ payload: { entry: message } });
+    for (const game of [{ ...message.game, day: -1 }, { ...message.game, day: 1.5 }, { ...message.game, phase: 'morning' }]) {
+      expect(chatViewSchema.safeParse(page([{ ...message, game }])).success).toBe(false);
+    }
+    expect(clientRequestSchema.safeParse(envelope('chat.send', { roomId: '123456', channel: 'public', body: 'hello', game: message.game })).success).toBe(false);
+  });
+
   it('keeps chat participants identity-only and rejects avatar resources', () => {
     expect(chatViewSchema.parse(page([entry(1)]))).toEqual(page([entry(1)]));
     expect(chatViewSchema.safeParse(page([{ ...entry(1), sender: { ...alice, avatar: '/api/avatars/alice/0123456789abcdef.png' } }])).success).toBe(false);

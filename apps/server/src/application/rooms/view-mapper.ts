@@ -7,6 +7,7 @@ export function mapJournalPage(page: GameJournalPage): JournalPageDto {
 
 export function mapChatEntry(entry: ChatEntry): ChatEntryDto {
   return {
+    ...(entry.game ? { game: { ...entry.game } } : {}),
     ...(entry.group ? { group: entry.group } : {}),
     seq: entry.seq,
     at: entry.at,

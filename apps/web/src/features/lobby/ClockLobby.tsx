@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Clock3, Feather, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { ClockDial } from './ClockDial';
+import { CLOCK_RIM_EXTENT } from './ClockRingArtwork';
 import { useClockCarousel } from './useClockCarousel';
 import './clock-lobby.css';
 
@@ -29,6 +30,19 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const entry = entries[selected]!;
   const Icon = entry.icon;
   const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const arrival = element.querySelector<HTMLElement>('.clock-deck__arrival');
+    const finish = (event: AnimationEvent) => {
+      if (event.target === arrival && event.animationName === 'clock-cards-arrive') element.dataset.contentEntered = 'true';
+    };
+    const update = () => element.style.setProperty('--clock-content-play-state', document.hidden ? 'paused' : 'running');
+    update();
+    document.addEventListener('visibilitychange', update);
+    arrival?.addEventListener('animationend', finish);
+    return () => { document.removeEventListener('visibilitychange', update); arrival?.removeEventListener('animationend', finish); };
+  }, []);
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
@@ -38,7 +52,8 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
       // Match the CSS viewport breakpoint, including when a scrollbar narrows the stage.
       const compact = window.innerWidth <= 900;
       const radius = compact ? Math.max(300, width / 2) : width * .61;
-      const x = compact ? width / 2 : width + radius * .2;
+      // Compensate for the extended rim so the card deck keeps its original space.
+      const x = compact ? width / 2 : width + radius * (CLOCK_RIM_EXTENT - .8);
       // The mobile dial rises from below the stage; its pivot stays outside the crop.
       const y = compact ? height + 20 : height * .48;
       setGeometry({ x, y, radius, compact });
@@ -63,7 +78,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   }
   const dialStyle = { width: geometry.radius * 2, height: geometry.radius * 2, left: geometry.x - geometry.radius, top: geometry.y - geometry.radius };
   // Reserve space for the entire carousel, including its clipped side previews.
-  const contentWidth = Math.min(900, Math.max(0, geometry.x - geometry.radius - 28));
+  const contentWidth = Math.min(900, Math.max(0, geometry.x - geometry.radius * CLOCK_RIM_EXTENT - 28));
   const deckStyle = geometry.compact ? undefined : { '--card-width': `${Math.min(490, contentWidth * .7)}px` } as CSSProperties;
   const focusStyle = { left: geometry.compact ? geometry.x + 24 : geometry.x - geometry.radius * .77, top: geometry.compact ? geometry.y - geometry.radius * .53 : geometry.y + 70 };
 
@@ -77,6 +92,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
       </div>
 
       <section className="clock-deck" style={deckStyle} role="region" aria-roledescription="轮播" aria-label="大厅卡片轮播" data-clock-gesture="cards">
+        <div className="clock-deck__arrival">
         <div className="clock-deck__perspective">
           {entries.map((item, index) => {
             const active = selected === index;
@@ -109,6 +125,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
               </div>
             </article>;
           })}
+        </div>
         </div>
       </section>
 

@@ -206,6 +206,14 @@ it('projects public and direct chat pages without adding private fields', () => 
   expect(publicView).not.toHaveProperty('peerAccountId');
 });
 
+it('preserves the recorded game day when projecting chat history', () => {
+  const game = { id: 'game-1' as import('@ticktale/core').GameId, day: 2, phase: 'day' as const };
+  const view = mapChatPage({ entries: [{ seq: 1, at: 1000, body: '第二天发言',
+    sender: { accountId: 'alice' as AccountId, displayName: 'Alice' }, game }], head: 1, hasMore: false }, { channel: 'public' });
+  expect(view.entries[0]).toMatchObject({ game });
+  expect(view.entries[0]?.game).not.toBe(game);
+});
+
 it('projects chat participants without avatar resources', () => {
   const view = mapChatPage({
     entries: [{ seq: 1, at: 1000, body: 'hello',

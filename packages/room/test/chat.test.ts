@@ -52,6 +52,29 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('stores authoritative game days in live delivery and paged history across day transitions', async () => {
+    const f = await setup();
+    const { manager, roomId } = f;
+    try {
+      await manager.chatSend(roomId, HOST, { kind: 'public' }, '开局前');
+      expect(f.events.at(-1)?.entry.game).toBeUndefined();
+      await start(f);
+      const gameId = (await manager.getGameSnapshot(roomId, HOST)).gameId;
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      await manager.chatSend(roomId, player(1), { kind: 'public' }, '第一天');
+      expect(f.events.at(-1)?.entry.game).toEqual({ id: gameId, day: 1, phase: 'day' });
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      await manager.chatSend(roomId, HOST, { kind: 'public' }, '夜间提醒');
+      expect(f.events.at(-1)?.entry.game?.phase).toBe('night');
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      await manager.chatSend(roomId, player(2), { kind: 'public' }, '第二天');
+      expect(f.events.at(-1)?.entry.game).toEqual({ id: gameId, day: 2, phase: 'day' });
+      const page = await manager.getChatHistory(roomId, HOST, { kind: 'public' }, 1, CHAT_PAGE);
+      expect(page.entries.map(entry => entry.game)).toEqual(f.events.map(event => event.entry.game));
+    } finally { manager.dispose(); }
+  });
+
   it('creates the evil group on the first day and keeps its messages private to its fixed members and storyteller', async () => {
     const f = await setup();
     const { manager, roomId } = f;

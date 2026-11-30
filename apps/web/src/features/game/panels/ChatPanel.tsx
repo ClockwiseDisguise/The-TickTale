@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal, UsersRound } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
 import { ChatAvatar } from '../chat/ChatAvatar';
@@ -20,6 +20,12 @@ type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & {
   chat?: RoomChat; visible?: boolean; active?: boolean; onUnreadChange?(unread: boolean): void;
 };
 const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+const dayDigits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+function chatDayLabel(day: number) {
+  const number = day < 10 ? dayDigits[day] : day < 100
+    ? `${day < 20 ? '' : dayDigits[Math.floor(day / 10)]}十${dayDigits[day % 10]}` : String(day);
+  return `第${number}天`;
+}
 
 export function ChatPanel({ chat, snapshot, room, now, visible = true, active = true, onUnreadChange }: ChatProps) {
   if (!chat) return visible && <div className="game-panel-body">
@@ -209,7 +215,11 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
       {history.error && <div role="alert" className="chat-status">{history.error} <button className="text-button" type="button" disabled={!connected} onClick={history.refresh}>重新加载</button></div>}
       {!history.entries.length && !history.initialLoading && !history.error && connected && <EmptyState icon={<MessageCircle size={24} />}
         title={peer === null ? '还没有人发言' : evil ? '暂无群聊记录' : '暂无私聊记录'} description={departed ? undefined : peer === null ? '在下方写下第一条公聊消息。' : evil ? '在下方与群成员交流。' : '在下方向对方发送消息。'} />}
-      <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map(entry => {
+      <div role="log" aria-label="消息" aria-live="polite" aria-relevant="additions">{history.entries.map((entry, index) => {
+        const game = entry.game;
+        const previous = history.entries[index - 1]?.game;
+        const dayLabel = peer === null && game?.phase === 'day' && game.day > 0
+          && (previous?.id !== game.id || previous.day !== game.day || previous.phase !== 'day') ? chatDayLabel(game.day) : undefined;
         const mine = entry.sender.accountId === room.profile.id;
         const member = members.find(person => person.id === entry.sender.accountId);
         const sender = member ? undefined : archived.get(entry.sender.accountId);
@@ -217,7 +227,9 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
         const themeId = member?.bubbleThemeId ?? (mine ? room.profile.bubbleThemeId : undefined) ?? sender?.bubbleThemeId;
         const theme = themeId ? themes?.get(themeId) : undefined;
         const date = new Date(entry.at);
-        return <div key={entry.seq} className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
+        return <Fragment key={entry.seq}>
+        {dayLabel && <div className="chat-day-divider" role="separator" aria-label={dayLabel}>{dayLabel}</div>}
+        <div className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
           <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
             frame={frameId ? frames?.get(frameId) : undefined}
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
@@ -227,7 +239,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
               {theme ? <span className="bubble-art__text">{entry.body}</span> : entry.body}
             </p>
           </div>
-        </div>;
+        </div></Fragment>;
       })}</div>
     </div>
     <form className={`chat-compose${length >= Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * .8) || feedback ? ' chat-compose--count-visible' : ''}`} onSubmit={event => { event.preventDefault(); void submit(); }}>

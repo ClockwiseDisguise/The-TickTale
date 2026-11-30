@@ -24,11 +24,25 @@ it('finishes the clock entrance when the carousel is used and preserves the dial
   const dial = document.querySelector<HTMLElement>('.clock-dial')!;
   fireEvent.wheel(screen.getByRole('main'), { deltaY: 120 }); settle();
   expect(dial.dataset.entered).toBe('true');
+  expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
   expect(selected().textContent).toBe('说书助手');
   fireEvent.click(screen.getByRole('tab', { name: '开始游戏' })); settle();
   expect(document.querySelector('.clock-dial')).toBe(dial);
   expect(dial.dataset.entered).toBe('true');
   expect(pointedNumber()).toBe('I');
+});
+
+it('finishes the card and title entrance on play without consuming the separate clock entrance', () => {
+  setup();
+  const arrival = document.querySelector('.clock-deck__arrival');
+  expect(arrival).not.toBeNull();
+  const finish = new Event('animationend', { bubbles: true });
+  Object.defineProperty(finish, 'animationName', { value: 'clock-cards-arrive' });
+  fireEvent(arrival!, finish);
+  expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
+  expect(selected().textContent).toBe('开始游戏');
+  expect(pointedNumber()).toBe('I');
+  expect(document.querySelector<HTMLElement>('.clock-dial')!.dataset.entered).toBeUndefined();
 });
 
 it('keeps the mobile clock entrance available while ordinary page gestures scroll toward it', () => {
@@ -70,13 +84,16 @@ it('waits for clock visibility, pauses while hidden and cleans up the observer o
   setup();
   const dial = document.querySelector<HTMLElement>('.clock-dial')!;
   expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('paused');
+  expect(screen.getByRole('main').style.getPropertyValue('--clock-content-play-state')).toBe('running');
   visibility([{ isIntersecting: true }]);
   expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('running');
   hidden.mockReturnValue(true);
   fireEvent(document, new Event('visibilitychange'));
   expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('paused');
+  expect(screen.getByRole('main').style.getPropertyValue('--clock-content-play-state')).toBe('paused');
   hidden.mockReturnValue(false);
   fireEvent(document, new Event('visibilitychange'));
+  expect(screen.getByRole('main').style.getPropertyValue('--clock-content-play-state')).toBe('running');
   const finish = new Event('animationend', { bubbles: true });
   Object.defineProperty(finish, 'animationName', { value: 'clock-hand-arrive' });
   fireEvent(dial, finish);

@@ -21,6 +21,7 @@ it('omits the public visibility hint while retaining a labelled public countdown
 const snapshot = hostSnapshot({ gameId });
 const sender = { accountId: 'p1', displayName: '玩家1' };
 const entry = (seq: number, body: string): ChatEntryDto => ({ seq, at: 1000, sender, body });
+const dayEntry = (seq: number, body: string, day: number, id = gameId): ChatEntryDto => ({ ...entry(seq, body), game: { id, day, phase: 'day' } });
 function fixture() {
   const listeners = new Set<(event: ChatMessagePayloadDto) => void>();
   const chat = {
@@ -36,6 +37,36 @@ function fixture() {
   };
   return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
 }
+
+it('separates public daytime messages by their recorded game day, including live messages and a new game', async () => {
+  const { chat, push } = fixture();
+  chat.history.mockResolvedValueOnce({ channel: 'public', entries: [entry(1, '旧记录'),
+    { ...dayEntry(2, '夜间提醒', 1), game: { id: gameId, day: 1, phase: 'night' } },
+    dayEntry(3, '首日第一条', 1), dayEntry(4, '首日第二条', 1), dayEntry(5, '次日第一条', 2)], head: 5, hasMore: false });
+  render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, round: 9 })} chat={chat} now={1000} />);
+  await screen.findByText('次日第一条');
+  expect(screen.getAllByRole('separator').map(separator => separator.textContent)).toEqual(['第一天', '第二天']);
+  expect(screen.getByRole('separator', { name: '第一天' }).nextElementSibling?.textContent).toContain('首日第一条');
+  push({ channel: 'public', entry: dayEntry(6, '次日补充', 2) });
+  push({ channel: 'public', entry: dayEntry(6, '次日补充', 2) });
+  expect(screen.getAllByRole('separator')).toHaveLength(2);
+  expect(screen.getAllByText('次日补充')).toHaveLength(1);
+  push({ channel: 'public', entry: dayEntry(7, '第十一日发言', 11) });
+  expect(screen.getByRole('separator', { name: '第十一天' })).toBeTruthy();
+  push({ channel: 'public', entry: dayEntry(8, '新对局的首日', 1, 'another-game') });
+  expect(screen.getAllByRole('separator', { name: '第一天' })).toHaveLength(2);
+});
+
+it('does not add public day separators to private conversations', async () => {
+  const { chat } = fixture();
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  await screen.findByText('还没有人发言');
+  chat.history.mockResolvedValueOnce({ channel: 'direct', peerAccountId: 'p1',
+    entries: [{ ...dayEntry(1, '私聊内容', 1), recipient: { accountId: room.profile.id, displayName: room.profile.displayName } }], head: 1, hasMore: false });
+  fireEvent.click(screen.getByRole('button', { name: /玩家1/ }));
+  await screen.findByText('私聊内容');
+  expect(screen.queryByRole('separator')).toBeNull();
+});
 
 it('tracks unread channels while the panel is hidden and clears only the channel opened', async () => {
   const { chat, push } = fixture();
@@ -79,12 +110,13 @@ it('reveals the authorized evil group and isolates its messages and draft from p
   expect(screen.queryByRole('button', { name: /邪恶方群组/ })).toBeNull();
   const evilChat = { members: [{ accountId: 'p1', displayName: '玩家1' }, { accountId: 'p2', displayName: '玩家2' }] };
   view.rerender(<ChatPanel {...props} snapshot={{ ...snapshot, evilChat }} />);
-  const groupEntry: ChatEntryDto = { ...entry(1, '群内计划'), group: 'evil' };
+  const groupEntry: ChatEntryDto = { ...dayEntry(1, '群内计划', 1), group: 'evil' };
   push({ channel: 'evil', entry: groupEntry });
   expect(screen.queryByText('群内计划')).toBeNull();
   chat.history.mockResolvedValueOnce({ channel: 'evil', entries: [groupEntry], head: 1, hasMore: false });
   fireEvent.click(screen.getByRole('button', { name: /邪恶方群组/ }));
   expect(await screen.findByText('群内计划')).toBeTruthy();
+  expect(screen.queryByRole('separator')).toBeNull();
   expect(screen.getByText('仅首日群成员与说书人可见')).toBeTruthy();
   const input = screen.getByRole('textbox', { name: '发给邪恶方群组' });
   fireEvent.change(input, { target: { value: '群内回复' } });
@@ -177,18 +209,21 @@ it('merges push received during history, scopes private messages and recovers th
 
 it('opens the latest page of a long conversation and prepends earlier messages without duplicates', async () => {
   const { chat } = fixture();
-  const all = Array.from({ length: 204 }, (_, i) => entry(i + 1, '发言 ' + (i + 1)));
+  const all = Array.from({ length: 204 }, (_, i) => dayEntry(i + 1, '发言 ' + (i + 1), i < 160 ? 1 : 2));
   chat.history.mockImplementation(async (_peer, offset) => ({
     channel: 'public', entries: all.slice(offset, offset + 100), head: 204, hasMore: offset + 100 < 204,
   }));
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
   expect(await screen.findByText('发言 204')).toBeTruthy();
+  expect(screen.getAllByRole('separator').map(separator => separator.textContent)).toEqual(['第一天', '第二天']);
   expect(screen.queryByText('发言 104')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '查看更早消息' }));
   expect(await screen.findByText('发言 104')).toBeTruthy();
   expect(screen.getAllByText('发言 105')).toHaveLength(1);
+  expect(screen.getAllByRole('separator', { name: '第一天' })).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: '查看更早消息' }));
   expect(await screen.findByText('发言 1')).toBeTruthy();
+  expect(screen.getAllByRole('separator', { name: '第一天' })).toHaveLength(1);
   expect(screen.queryByRole('button', { name: '查看更早消息' })).toBeNull();
 });
 

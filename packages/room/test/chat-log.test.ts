@@ -23,6 +23,19 @@ function fixture(options: { maxEntries?: number; clock?: { value: number } } = {
 }
 
 describe('chat log', () => {
+  it('keeps the send-time game day immutable across returned entries and history pages', () => {
+    const { log } = fixture();
+    const game = { id: 'game-1' as import('@ticktale/core').GameId, day: 1, phase: 'day' as const };
+    const sent = log.send(alice, PUBLIC, '第一天发言', game);
+    game.day = 2;
+    expect(sent.game).toEqual({ id: 'game-1', day: 1, phase: 'day' });
+    const first = log.history(bob.accountId, PUBLIC, { afterOffset: 0, limit: 10 });
+    expect(first.entries[0]?.game).toEqual(sent.game);
+    expect(first.entries[0]?.game).not.toBe(sent.game);
+    if (sent.game) Object.assign(sent.game, { day: 9 });
+    expect(log.history(bob.accountId, PUBLIC, { afterOffset: 0, limit: 10 }).entries[0]?.game?.day).toBe(1);
+  });
+
   it('stores only the identity snapshot and copies it at send time', () => {
     const { log } = fixture();
     const sender = { ...alice };
