@@ -14,7 +14,6 @@ import { FramedAvatar } from '../account/FramedAvatar';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { useAvatarFrames } from '../account/useAvatarFrames';
 import { friendsApi, friendsChanged } from './remoteTransport';
-import './friends.css';
 
 type Tab = 'friends' | 'requests' | 'search' | 'invitations';
 type Snapshot = { list: Awaited<ReturnType<typeof friendsApi.list>>; requests: Awaited<ReturnType<typeof friendsApi.requests>>; invitations: Awaited<ReturnType<typeof friendsApi.invitations>> };

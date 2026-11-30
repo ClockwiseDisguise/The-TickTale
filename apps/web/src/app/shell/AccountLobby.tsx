@@ -20,7 +20,6 @@ import { remoteLogout, remoteMarkTutorialSeen, remoteUpdateProfile } from '../..
 import { remoteActiveRoom } from '../../features/lobby/roomsApi';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
-import '../../styles/account.css';
 
 const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));

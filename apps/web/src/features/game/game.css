@@ -103,7 +103,7 @@
   background:var(--surface-raised)
 }
 .game-box__content{
-  background:var(--surface-elevated);
+  background:var(--surface);
   border:1px solid var(--line);
   border-radius:7px
 }
@@ -346,7 +346,7 @@
   color:var(--muted)
 }
 .table-config__popover{
-  background:var(--surface-elevated);
+  background:var(--surface);
   border:1px solid var(--line);
   border-radius:5px;
   box-shadow:var(--shadow-popover)

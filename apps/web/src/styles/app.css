@@ -1,0 +1,16 @@
+/* Keep the global cascade in one stylesheet so production chunks preserve its order. */
+@import './base.css';
+@import './account.css';
+@import '../features/game/game.css';
+@import './fonts.css';
+@import './fonts-text-400.css';
+@import './fonts-text-500.css';
+@import './atmosphere.css';
+@import '../features/game/night/night-actions.css';
+@import '../features/game/deal/deal.css';
+@import './room-entry.css';
+@import '../shared/bubbleArt.css';
+@import '../features/friends/friends.css';
+@import './mobile.css';
+@import './layouts/index.css';
+@import '../features/live2d/live2d.css';
