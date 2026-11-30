@@ -34,6 +34,37 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   const old = await stampRelease(live, 'a'.repeat(40));
   assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','playerProtocol','playerBundleSha256'].sort());
   await verifyRelease(live, old.revision);
+  const served = join(stage, 'served');
+  cpSync(join(live, 'apps/web/dist'), served, { recursive: true });
+  mkdirSync(join(served, 'lobby-demo'));
+  writeFileSync(join(served, 'lobby-demo/index.html'), '<main>independent preview</main>');
+  writeFileSync(join(served, 'new-lobby.html'), '<main>another preview</main>');
+  writeFileSync(join(served, 'assets/game.js'), 'let edition = 99;');
+  await assert.rejects(verifyRelease(live, old.revision, served), error => {
+    assert.equal(error.code, 'RELEASE_MISMATCH');
+    assert.deepEqual(error.fields.map(row => row.field), ['webSha256']);
+    assert.deepEqual(error.webDifferences.added, ['lobby-demo/index.html', 'new-lobby.html']);
+    assert.deepEqual(error.webDifferences.changed, ['assets/game.js']);
+    assert.deepEqual(error.webDifferences.removed, []);
+    assert.match(error.message, /webSha256/);
+    assert.match(error.message, /lobby-demo\/index\.html/);
+    return true;
+  });
+  rmSync(join(served, 'assets/game.js'));
+  await assert.rejects(verifyRelease(live, old.revision, served), error => {
+    assert.deepEqual(error.webDifferences.removed, ['assets/game.js']);
+    assert.deepEqual(error.webDifferences.changed, []);
+    return true;
+  });
+  set('apps/web/dist/assets/game.js', 'let edition = 88;');
+  await assert.rejects(verifyRelease(live, old.revision, served), error => {
+    assert.equal(error.code, 'RELEASE_MISMATCH');
+    assert.equal(error.webDifferences, null);
+    return true;
+  });
+  set('apps/web/dist/assets/game.js', 'let edition = 1;');
+  assert.deepEqual(JSON.parse(readFileSync(join(served, 'release.json'), 'utf8')), old);
+  assert.deepEqual(await verifyRelease(live, old.revision), old);
   const timingPath = 'apps/server/src/application/ai-player/config/timing.json';
   const originalTiming = readFileSync(join(live, timingPath), 'utf8');
   const { typingPauseMs, ...timing } = JSON.parse(originalTiming);

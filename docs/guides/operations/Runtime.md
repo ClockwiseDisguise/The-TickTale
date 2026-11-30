@@ -201,6 +201,16 @@ bash /home/admin/.ticktale-deploy.sh rollback <deployment_id>
 
 工作流先启用排空，暂停普通房间与拟想对决启动新局。已开始的对局继续运行，待局级操作、已接受的写入和模型请求结算后，`/api/health?release=1` 才报告两类在途局为零且 `drained: true`。接着验证服务器与 Web 产物的发布清单、协议、完整资料与玩家 bundle 指纹，成功后恢复新局。回退以整版本为单位并沿用排空门禁。
 
+### 发布指纹不匹配
+
+`scripts/ai-release.mjs verify` 失败时会列出不匹配字段及记录值、重算值。若公开 Web 的 `webSha256` 不一致，而部署目录内 `apps/web/dist` 仍匹配原清单，还会列出公开目录新增、缺失和内容变化的文件；参考副本本身不匹配时不作文件归因。诊断不会改写清单或放行失败的校验。
+
+2026-11-30 排查的两次发布失败由正式 Web 根之外的手工上传引起：原产物有 437 个文件，公开目录多出 `new-lobby.html` 及 `lobby-demo/` 的 14 个预览文件。只有 `webSha256` 变化，服务器、知识与玩家 bundle 指纹均一致。这些额外文件被保留并移到 `/srv/ticktale/previews`，正式目录恢复原始指纹，未重新盖章。
+
+独立预览使用 [Nginx 预览片段](../../../deploy/nginx/ticktale-previews.conf)：在现有站点的 `server` 块内包含 `/etc/nginx/snippets/ticktale-previews.conf`，保留 `/new-lobby.html` 和 `/lobby-demo/` 原 URL。路由先检查正式发布目录，再读取独立预览目录；不遮蔽后续发布中同名的正式文件，也保留点文件拒绝规则。修改后先执行 `nginx -t`，再平滑重载并逐项核对预览响应内容。
+
+手工预览不得直接上传到 `/srv/ticktale/apps/web/dist`。发生漂移时先保留额外文件和站点配置的独立备份，核对原有正式文件均未变化，再恢复目录边界；不要通过重盖现有清单或排除未知文件来绕过校验。排空、候选验收和配套回滚流程保持原样。
+
 ## 检查与服务运行
 
 ```powershell

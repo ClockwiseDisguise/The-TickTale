@@ -272,4 +272,22 @@ node "$root/scripts/ai-release.mjs" verify "$candidate" "$web" >/dev/null
 [ "$(cat "$web/index.html")" = candidate ]
 [ ! -e "$drain" ] && [ ! -e "$root/.data/.release-verify" ]
 
+# Out-of-band previews invalidate the old Web release before stopping or rotating backups.
+mkdir "$web/lobby-demo"
+echo preview > "$web/lobby-demo/index.html"
+echo preview > "$web/new-lobby.html"
+num_stops=$(wc -l < "$tmp/stops")
+reject run prepare 26-1
+[ "$(wc -l < "$tmp/stops")" = "$num_stops" ]
+[ ! -e "$TICKTALE_DEPLOY_HOME/.ticktale-deploy-owner" ]
+# Hosting those same files outside the managed Web root restores the original stamp.
+mkdir "$tmp/previews"
+mv "$web/lobby-demo" "$web/new-lobby.html" "$tmp/previews/"
+node "$root/scripts/ai-release.mjs" verify "$candidate" "$web" >/dev/null
+run prepare 27-1
+run rollback 27-1
+[ "$(cat "$root/.data/ticktale/record")" = original ]
+[ "$(cat "$web/index.html")" = candidate ]
+[ -f "$tmp/previews/lobby-demo/index.html" ] && [ -f "$tmp/previews/new-lobby.html" ]
+
 echo 'Verified direct stamped/unstamped upgrades, exact previous-release recovery, stopped bootstrap, admission and physical-request draining, current candidate validation, and transaction ownership.'

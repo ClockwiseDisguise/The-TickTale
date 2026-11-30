@@ -11,7 +11,7 @@ async function fileHash(path) {
   for await (const bytes of createReadStream(path)) result.update(bytes);
   return result.digest('hex');
 }
-async function digestTree(root, exclude) {
+async function digestTree(root, exclude, fileDigests) {
   const hash = createHash('sha256');
   async function visit(dir, relative) {
     const files = await readdir(dir, { withFileTypes: true });
@@ -20,7 +20,11 @@ async function digestTree(root, exclude) {
       if (name === exclude) continue;
       const path = join(dir, file.name);
       if (file.isDirectory()) await visit(path, name);
-      else if (file.isFile()) hash.update(JSON.stringify([name, await fileHash(path)]) + '\n');
+      else if (file.isFile()) {
+        const digest = await fileHash(path);
+        hash.update(JSON.stringify([name, digest]) + '\n');
+        fileDigests?.set(name, digest);
+      }
       else throw new Error('Unexpected non-regular release file: ' + name);
     }
   }
@@ -118,11 +122,45 @@ export async function stampRelease(root, revision) {
   await writeFile(join(web, 'release.json'), text);
   return result;
 }
+async function webDifferences(root, web, recordedHash) {
+  const reference = join(root, 'apps/web/dist');
+  if (resolve(reference) === resolve(web)) return null;
+  try {
+    const before = new Map(), after = new Map();
+    // Only diagnose against an independent copy that still matches the recorded release.
+    if (await digestTree(reference, 'release.json', before) !== recordedHash) return null;
+    await digestTree(web, 'release.json', after);
+    return {
+      reference,
+      added: [...after.keys()].filter(path => !before.has(path)).sort(),
+      removed: [...before.keys()].filter(path => !after.has(path)).sort(),
+      changed: [...before.keys()].filter(path => after.has(path) && before.get(path) !== after.get(path)).sort(),
+    };
+  } catch {
+    // Diagnostics are optional; an unreadable or invalid reference never makes verification pass.
+    return null;
+  }
+}
 export async function verifyRelease(root, revision, web = join(root, 'apps/web/dist')) {
   const expected = await describe(root, revision, web);
   for (const file of [join(root, 'apps/server/release.json'), join(web, 'release.json')]) {
     const observed = JSON.parse(await readFile(file, 'utf8'));
-    if (!isDeepStrictEqual(expected, observed)) throw new Error('Release mismatch: ' + file);
+    if (!isDeepStrictEqual(expected, observed)) {
+      const stamp = observed && typeof observed === 'object' ? observed : {};
+      const fields = [...new Set([...Object.keys(expected), ...Object.keys(stamp)])]
+        .filter(field => !isDeepStrictEqual(expected[field], stamp[field]))
+        .map(field => ({ field, recorded: stamp[field], calculated: expected[field] }));
+      const differences = fields.some(row => row.field === 'webSha256')
+        ? await webDifferences(root, web, stamp.webSha256) : null;
+      const lines = ['Release mismatch: ' + file, ...fields.map(row =>
+        `  ${row.field}: recorded=${JSON.stringify(row.recorded) ?? '<missing>'}, calculated=${JSON.stringify(row.calculated) ?? '<missing>'}`)];
+      if (differences) for (const kind of ['added', 'removed', 'changed']) {
+        if (differences[kind].length) lines.push(`  Web files ${kind}: ${differences[kind].join(', ')}`);
+      }
+      const error = new Error(lines.join('\n'));
+      Object.assign(error, { code: 'RELEASE_MISMATCH', fields, webDifferences: differences });
+      throw error;
+    }
   }
   return expected;
 }
