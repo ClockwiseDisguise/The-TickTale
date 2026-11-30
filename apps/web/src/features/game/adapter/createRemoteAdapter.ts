@@ -188,7 +188,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!selected) throw new Error('请选择可用剧本');
         const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
         if (!roles.length) throw new Error('此剧本尚无已启用角色');
-        if (selected.requiredEnabledRole && !roles.some(role => uiRole(role) === selected.requiredEnabledRole)) throw new Error('此剧本的实验角色尚未启用');
         const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers: selected.maxPlayers };
         if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script } });
         preparation!.script(script); publish(); return;

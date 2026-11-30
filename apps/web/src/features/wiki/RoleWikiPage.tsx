@@ -21,7 +21,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
 }) {
   const source = ROLE_WIKI_SOURCES[role.id];
   const repositorySource = repositoryRoleSource(role.id);
-  const scripts = SCRIPTS.filter(script => !script.experimental && script.roles.includes(role.id)).map(script => script.name).join(' / ');
+  const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
     { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与能力互动', anchor: source?.sections.rules },
     { id: 'play', label: '游玩建议', title: '游玩建议', description: '思路与配合要点', anchor: source?.sections.play },

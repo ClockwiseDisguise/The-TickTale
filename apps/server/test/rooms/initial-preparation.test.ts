@@ -72,7 +72,7 @@ it.each([0, 1])('deals the official Balloonist through the room protocol with ad
     const roles = ['balloonist', 'soldier', adjustment === 0 ? 'mayor' : 'butler', 'poisoner', 'imp'];
     const configuration = {
       seatCount: 5, times: snapshot.setup.times,
-      script: { id: 'tb-balloonist', name: '气球驾驶员（实验）', roles, minPlayers: 5, maxPlayers: 15 },
+      script: { id: 'setup-fixture', name: '设置测试', roles, minPlayers: 5, maxPlayers: 15 },
       rolePresets: roles.map((role, i) => ({ seat: i + 1, role, ...(i === 0 ? { outsiderAdjustment: adjustment } : {}) })),
     };
     await request('game.start', { roomId: room.id, configuration });

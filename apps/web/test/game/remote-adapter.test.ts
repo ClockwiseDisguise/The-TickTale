@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createElement, useSyncExternalStore } from 'react';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
-import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../src/shared/types';
@@ -921,7 +920,7 @@ it('edits a Drunk perception locally and sends it only with the final draft', as
  expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
 });
 
-it.each([0, 1])('selects the experimental script and submits numeric outsider adjustment %i from settings', async adjustment => {
+it.each([0, 1])('submits numeric outsider adjustment %i without adding a script preset', async adjustment => {
   const adapter = start();
   const initial = live();
   initial.game = null;
@@ -930,6 +929,9 @@ it.each([0, 1])('selects the experimental script and submits numeric outsider ad
     { id: 'balloonist', name: '气球驾驶员', icon: 'Balloonist', team: 'townsfolk', enabled: true },
     { id: 'butler', name: '管家', icon: 'Butler', team: 'outsider', enabled: true },
   ];
+  initial.setup = { ...initial.setup, script: {
+    id: 'setup-fixture', name: '设置测试', roles: initial.roles.map(role => role.id), minPlayers: 5, maxPlayers: 15,
+  } };
   transport.receive(initial);
   function Workbench() {
     const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
@@ -938,8 +940,9 @@ it.each([0, 1])('selects the experimental script and submits numeric outsider ad
     });
   }
   render(createElement(Workbench));
-  fireEvent.click(screen.getByRole('button', { name: /气球驾驶员（实验）/ }));
-  expect(adapter.getSnapshot().scriptId).toBe('tb-balloonist');
+  const scriptChoices = within(screen.getByRole('heading', { name: '选择剧本' }).closest('section')!).getAllByRole('button');
+  expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
+  expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];
   await act(async () => {
     for (const [i, role] of roles.entries()) await adapter.dispatch({ type: 'preset', id: String(i + 1), text: role });
@@ -956,13 +959,13 @@ it.each([0, 1])('selects the experimental script and submits numeric outsider ad
   expect(transport.request).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(distribute); });
   expect(transport.request.mock.calls[0]![0]).toMatchObject({ type: 'game.start', payload: { configuration: {
-    script: { id: 'tb-balloonist', minPlayers: 5, maxPlayers: 15 },
+    script: { id: 'setup-fixture', minPlayers: 5, maxPlayers: 15 },
     rolePresets: [{ seat: 1, role: 'balloonist', outsiderAdjustment: adjustment }, ...roles.slice(1).map(role => ({ role: role.toLowerCase() }))],
   } } });
   adapter.dispose?.();
 });
 
-it('selects the experimental script from the AI storyteller setup', async () => {
+it('rejects the removed experimental script preset', async () => {
   const adapter = start();
   const initial = live();
   initial.game = null;
@@ -971,15 +974,8 @@ it('selects the experimental script from the AI storyteller setup', async () => 
   initial.configuration = undefined;
   initial.roles = [...initial.roles, { id: 'balloonist', name: '气球驾驶员', icon: 'Balloonist', team: 'townsfolk', enabled: true }];
   transport.receive(initial);
-  render(createElement(PublicSetupPanel, {
-    snapshot: adapter.getSnapshot(), send: command => { void adapter.dispatch(command); return true; },
-  }));
-  const select = screen.getByRole('combobox', { name: '公开剧本' });
-  expect(within(select).getByRole('option', { name: '气球驾驶员（实验）' })).toBeTruthy();
-  await act(async () => { fireEvent.change(select, { target: { value: 'tb-balloonist' } }); });
-  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setScript', payload: { roomId: room.id, script: {
-    id: 'tb-balloonist', name: '气球驾驶员（实验）', minPlayers: 5, maxPlayers: 15, roles: initial.roles.map(role => role.id),
-  } } });
+  expect(() => adapter.dispatch({ type: 'script', id: 'tb-balloonist' })).toThrow('请选择可用剧本');
+  expect(transport.request).not.toHaveBeenCalled();
   adapter.dispose?.();
 });
 

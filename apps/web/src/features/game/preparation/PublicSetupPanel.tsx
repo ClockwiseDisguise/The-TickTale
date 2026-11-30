@@ -21,9 +21,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers }: { snapshot: 
     {snapshot.isRoomHost && snapshot.phase === 'setup' && !snapshot.rolesDealt && <>
       <Field label="剧本"><select aria-label="公开剧本" value={snapshot.scriptId} disabled={disabled} onChange={event => send({ type: 'script', id: event.target.value })}>
         <option value="">请选择剧本</option>
-        {SCRIPTS.filter(script => script.requiredEnabledRole
-          ? snapshot.network.enabledRoleIds.includes(script.requiredEnabledRole)
-          : script.roles.every(role => snapshot.network.enabledRoleIds.includes(role)))
+        {SCRIPTS.filter(script => script.roles.every(role => snapshot.network.enabledRoleIds.includes(role)))
           .map(script => <option key={script.id} value={script.id}>{script.name}</option>)}
       </select></Field>
       <Field label="玩家人数"><input aria-label="玩家人数" type="number" min={5} max={15} value={seatCount} onChange={event => setSeatCount(Number(event.target.value))} /></Field>
