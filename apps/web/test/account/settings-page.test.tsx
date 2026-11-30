@@ -61,6 +61,17 @@ it('keeps the Live2D mascot preference in this browser from the appearance tab',
   expect(screen.getByRole('radio', { name: '模型 3' }).getAttribute('aria-checked')).toBe('true');
 });
 
+it('keeps the default lobby view preference in this browser from the appearance tab', () => {
+  stubSettingsFetch();
+  render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
+
+  expect(screen.getByRole('radio', { name: '经典大厅' }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('radio', { name: '星空大厅' }));
+
+  expect(localStorage.getItem('ticktale.lobby.view')).toBe('3d');
+  expect(screen.getByRole('radio', { name: '星空大厅' }).getAttribute('aria-checked')).toBe('true');
+});
+
 it('loads AI settings only after the AI tab is opened and keeps the password action disabled', async () => {
   const fetcher = stubSettingsFetch();
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);

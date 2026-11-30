@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -161,7 +161,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       case 'settings': onNavigate('settings'); break;
       case 'admin': onNavigate('admin'); break;
       case 'about': onNavigate('about'); break;
-      case 'classic': onNavigate('lobby'); break;
+      case 'classic': onNavigate('lobby-2d'); break;
     }
   }, [closeDialog, onNavigate, onEnterSimulation, onResume]);
 
@@ -170,9 +170,9 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   return <main className={pageClass}>
     <div className="lobby3d-stage" ref={hostRef} aria-hidden="true" />
+    <div className="lobby3d-stars" aria-hidden="true" />
     <header className="lobby3d-topbar">
-      <button type="button" className="lobby3d-back" onClick={() => onNavigate('lobby')}><ArrowLeft size={17} />返回大厅</button>
-      <div className="lobby3d-brand" aria-hidden="true"><span>The TickTale</span><em>星空大厅</em></div>
+      <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
       <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onWelcome={() => onNavigate('welcome')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>
 

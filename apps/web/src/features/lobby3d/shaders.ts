@@ -99,7 +99,7 @@ export function createStarRingMaterial({ opacity, pixelRatio, size = 10 }: { opa
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
     vertexColors: true,
   }) as StarRingMaterial;
 }

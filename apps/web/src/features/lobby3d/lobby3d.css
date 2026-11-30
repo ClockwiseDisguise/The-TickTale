@@ -15,6 +15,20 @@
 .lobby3d-stage { position: absolute; inset: 0; }
 .lobby3d-canvas { display: block; width: 100%; height: 100%; }
 
+.lobby3d-stars {
+  position: absolute;
+  top: 13vh;
+  left: 1vw;
+  z-index: 2;
+  width: clamp(96px, 8vw, 140px);
+  aspect-ratio: 129 / 353;
+  background: url('/lobby3d/stars-10x4.webp') top left / 100% auto no-repeat;
+  opacity: 0.65;
+  -webkit-mask-image: linear-gradient(135deg, #000 30%, transparent 85%);
+  mask-image: linear-gradient(135deg, #000 30%, transparent 85%);
+  pointer-events: none;
+}
+
 .lobby3d-topbar {
   position: absolute;
   inset: 0 0 auto;
@@ -27,34 +41,16 @@
   pointer-events: none;
 }
 .lobby3d-topbar > * { pointer-events: auto; }
-.lobby3d-back {
+.lobby3d-logo {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 40px;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid rgba(247, 242, 230, 0.18);
-  border-radius: 999px;
-  background: rgba(10, 8, 18, 0.45);
-  color: #f4ecdb;
-  font-size: 0.875rem;
-  backdrop-filter: blur(10px);
-  transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease, color var(--duration-fast) ease;
+  gap: 0.55rem;
+  color: var(--gold-bright);
+  font-family: Dumbledor, var(--font-display);
+  font-size: 1.0625rem;
+  letter-spacing: 0.14em;
 }
-.lobby3d-back:hover:not(:disabled) { border-color: rgba(246, 197, 101, 0.6); background: rgba(24, 18, 38, 0.66); color: var(--gold-bright); }
-.lobby3d-brand {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  pointer-events: none;
-}
-.lobby3d-brand span { font-family: Dumbledor, var(--font-display); font-size: 1.0625rem; letter-spacing: 0.14em; color: var(--gold-bright); }
-.lobby3d-brand em { font-style: normal; font-size: 0.6875rem; letter-spacing: 0.42em; color: rgba(247, 242, 230, 0.6); }
+.lobby3d-logo img { display: block; width: 28px; height: 28px; border-radius: 50%; }
 .lobby3d-topbar .account-menu__trigger { border-radius: 999px; padding: 4px 8px 4px 4px; background: rgba(10, 8, 18, 0.45); color: #f4ecdb; backdrop-filter: blur(10px); }
 
 .lobby3d-hover {
@@ -201,7 +197,6 @@
 .lobby3d-page.is-fallback .lobby3d-hover { display: none; }
 
 @media (max-width: 900px) {
-  .lobby3d-brand { display: none; }
   .lobby3d-note { white-space: normal; text-align: center; max-width: calc(100% - 40px); }
   .lobby3d-entrynav {
     top: auto;

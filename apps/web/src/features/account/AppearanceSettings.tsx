@@ -9,6 +9,7 @@ import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
 import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
 import { CardBackOptions, cardBackSaveError } from './CardBackOptions';
 import { FramedAvatar } from './FramedAvatar';
+import { LobbyViewSettings } from './LobbyViewSettings';
 import { MascotSettings } from './MascotSettings';
 import type { ProfileTransport } from './profileTransport';
 import { listAvatarFrames, listBubbleThemes, listCardBacks } from './remoteTransport';
@@ -146,6 +147,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
         : <CardBackOptions cardBacks={cardBacks.items} selected={cardBackSelected} busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} />}
     </section>
 
+    <LobbyViewSettings />
     <MascotSettings />
 
     {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} notify={notify}

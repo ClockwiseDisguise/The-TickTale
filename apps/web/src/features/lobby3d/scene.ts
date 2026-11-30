@@ -12,43 +12,30 @@ const STAR_COLOR = new THREE.Color(0.59, 0.70, 0.85);
 // after the linework settles, then a light sweep rides the rim.
 const INTRO = {
   wheelAt: 0.3,
-  wheelDur: 1.05,
-  rise: 1.05,
-  nebulaAt: 0.15,
-  nebulaDur: 1,
+  wheelDur: 1.9,
+  rise: 1.3,
+  nebulaAt: 0.1,
+  nebulaDur: 0.85,
   decoAt: 0.3,
-  decoStep: 0.105,
-  decoDur: 0.65,
-  decoFrom: 0.05,
-  starAt: 0.55,
-  starStep: 0.14,
-  starDur: 0.9,
-  starFrom: 0.15,
-  axisAt: 1.05,
-  axisDur: 0.8,
-  iconAt: 1.45,
-  iconStep: 0.03,
-  iconDur: 0.5,
-  sweepAt: 1.7,
-  sweepDur: 1.3,
-  sweepTurns: 0.58,
+  decoStep: 0.095,
+  decoDur: 2,
+  decoFrom: 0.03,
+  starAt: 0.5,
+  starStep: 0.11,
+  starDur: 0.85,
+  starFrom: 0.1,
+  axisAt: 0.9,
+  axisDur: 0.9,
+  iconAt: 1.5,
+  iconStep: 0.055,
+  iconDur: 0.45,
+  sweepAt: 1.55,
+  sweepDur: 1.05,
+  sweepTurns: 0.42,
   flourishAt: 1.6,
   flourishDur: 1.3,
 } as const;
 const INTERACTIVE_AT = 2.6;
-// After this moment every intro beat has settled at its base value. The per-frame
-// intro writes must stop here: otherwise they overwrite the values the collapse
-// tweens are driving (e.g. the axis stars would pop back after fading out).
-const INTRO_END = Math.max(
-  INTERACTIVE_AT,
-  INTRO.wheelAt + INTRO.wheelDur,
-  INTRO.nebulaAt + INTRO.nebulaDur,
-  INTRO.decoAt + INTRO.decoDur,
-  INTRO.starAt + INTRO.starDur,
-  INTRO.axisAt + INTRO.axisDur,
-  INTRO.iconAt + INTRO.iconDur,
-  INTRO.flourishAt + INTRO.flourishDur,
-);
 const ICON_ORBIT_SPEED = 0.06;
 // Icons fade back in as the collapsed dial slides home; they finish just before the
 // resetting mode hands control back at 2.5s.
@@ -185,7 +172,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
 
   const twinkleMaterials: StarRingMaterial[] = [];
   function addStarRing(parent: THREE.Object3D, inner: number, outer: number, count: number, opacity: number, color: THREE.Color, renderOrder: number) {
-    const material = track(createStarRingMaterial({ opacity, pixelRatio }));
+    const material = track(createStarRingMaterial({ opacity, pixelRatio, size: 8 }));
     const points = new THREE.Points(starRingGeometry(inner, outer, starCount(count), color), material);
     points.frustumCulled = false;
     points.renderOrder = renderOrder;
@@ -284,6 +271,21 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     .sort((a, b) => b.size - a.size)
     .forEach((entry, rank) => decoRank.set(entry.index, rank));
 
+  // After this moment every intro beat has settled at its base value. The per-frame
+  // intro writes must stop here: otherwise they overwrite the values the collapse
+  // tweens are driving (e.g. the axis stars would pop back after fading out).
+  // Deco pieces start at staggered ranks, so the last one ends decoDur after its own start.
+  const INTRO_END = Math.max(
+    INTERACTIVE_AT,
+    INTRO.wheelAt + INTRO.wheelDur,
+    INTRO.nebulaAt + INTRO.nebulaDur,
+    INTRO.starAt + INTRO.starDur,
+    INTRO.axisAt + INTRO.axisDur,
+    INTRO.iconAt + INTRO.iconDur,
+    INTRO.flourishAt + INTRO.flourishDur,
+    INTRO.decoAt + (decoFades.length - 1) * INTRO.decoStep + INTRO.decoDur,
+  );
+
   const sweepMaterial = track(createSweepMaterial(0.47));
   const sweep = new THREE.Mesh(circleGeometry, sweepMaterial);
   sweep.scale.setScalar(5.5);
@@ -306,8 +308,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     nebulaLayer.add(mesh);
     nebulaFades.push({ mesh, material, baseOpacity: opacity, baseScale: scale });
   }
-  addNebula(5, 0.95, 2.8, -0.35, 0);
-  addNebula(2.8, 0.9, 2, -0.5, 0.1);
+  addNebula(5, 0.95, 2, -0.35, 0);
+  addNebula(2.8, 0.9, 1.8, -0.5, 0.1);
 
   const axisGeometry = track(new THREE.BufferGeometry());
   {
@@ -557,6 +559,15 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     return reducedMotion ? 1 : ease(clamp01((elapsed - delay) / duration));
   }
 
+  // 前段用 ease-out 胀开（burstShare 的行程），后段用 sineInOut 慢速收口。
+  // 纯 ease-out 的末段行程趋近于零，看不出"还在长"，必须单独留一段可见的长尾。
+  function burstCreep(elapsed: number, start: number, burstDur: number, dur: number, burstShare: number) {
+    if (reducedMotion) return 1;
+    const burst = cubicOut(clamp01((elapsed - start) / burstDur));
+    const creep = sineInOut(clamp01((elapsed - start - burstDur) / (dur - burstDur)));
+    return burstShare * burst + (1 - burstShare) * creep;
+  }
+
   function resize() {
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
@@ -581,14 +592,14 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       mode = 'idle';
     }
 
-    const backgroundProgress = reducedMotion ? 1 : power1Out(clamp01(elapsed / 1.8));
+    const backgroundProgress = reducedMotion ? 1 : power1Out(clamp01(elapsed / 1.2));
     background.position.y = 10 * (1 - backgroundProgress);
     backgroundMaterial.opacity = 0.3 * backgroundProgress;
     moonMaterial.opacity = 0.3 * backgroundProgress;
 
     // The wheel itself does not zoom in one piece: its center rises out of the low
     // anchor while every ring grows on its own staggered start (outermost first).
-    const riseProgress = introEase(elapsed, INTRO.wheelAt, INTRO.wheelDur, sineInOut);
+    const riseProgress = introEase(elapsed, INTRO.wheelAt, INTRO.wheelDur);
     wheelRoot.position.y = -INTRO.rise * (1 - riseProgress);
 
     if (!reducedMotion) {
@@ -606,7 +617,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       node.mesh.position.x = Math.cos(angle) * node.radius;
       node.mesh.position.y = Math.sin(angle) * node.radius;
       node.scale = readTween(node.key, now, node.scale);
-      node.mesh.scale.setScalar(node.scale);
+      const pop = introActive ? 0.82 + 0.18 * introEase(elapsed, INTRO.iconAt + index * INTRO.iconStep, INTRO.iconDur) : 1;
+      node.mesh.scale.setScalar(node.scale * pop);
       const settled = introActive ? introEase(elapsed, INTRO.iconAt + index * INTRO.iconStep, INTRO.iconDur) : 1;
       node.material.uniforms.u_opacity.value = settled * iconFade;
       node.spin = readTween(`${node.key}.spin`, now, node.spin);
@@ -625,7 +637,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     starRings.forEach((ring, index) => {
       const rank = starRings.length - 1 - index; // outermost ring appears first
       const start = INTRO.starAt + rank * INTRO.starStep;
-      ring.points.scale.setScalar(INTRO.starFrom + (1 - INTRO.starFrom) * introEase(elapsed, start, INTRO.starDur, sineInOut));
+      ring.points.scale.setScalar(INTRO.starFrom + (1 - INTRO.starFrom) * introEase(elapsed, start, INTRO.starDur));
       const material = ring.material;
       if (introActive) material.uniforms.opacity.value = starBase[index]! * starGain * introEase(elapsed, start, INTRO.starDur);
       material.uniforms.opacity.value = readTween(`star.${index}`, now, material.uniforms.opacity.value);
@@ -633,7 +645,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     decoFades.forEach((entry, index) => {
       const rank = decoRank.get(index) ?? index;
       const start = INTRO.decoAt + rank * INTRO.decoStep;
-      entry.mesh.scale.setScalar(entry.baseScale * (INTRO.decoFrom + (1 - INTRO.decoFrom) * introEase(elapsed, start, INTRO.decoDur, sineInOut)));
+      entry.mesh.scale.setScalar(entry.baseScale * (INTRO.decoFrom + (1 - INTRO.decoFrom) * introEase(elapsed, start, INTRO.decoDur)));
       if (introActive) entry.material.opacity = entry.baseOpacity * introEase(elapsed, start, 0.18);
       entry.material.opacity = readTween(`deco.${index}`, now, entry.material.opacity);
     });
@@ -650,7 +662,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     for (const material of twinkleMaterials) material.uniforms.time.value = shaderTime;
 
     let cameraZ = baseCameraZ;
-    if (!reducedMotion) cameraZ += 0.5 * (1 - introEase(elapsed, 0, 2, cubicOut));
+    if (!reducedMotion) cameraZ += 0.5 * (1 - introEase(elapsed, 0, 2.6, cubicOut));
     if (pulseStart !== null) {
       cameraZ += pulseOffset(now - pulseStart);
       if (now - pulseStart >= 2) pulseStart = null;

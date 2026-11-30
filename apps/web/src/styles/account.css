@@ -206,6 +206,8 @@
 .settings-body .ai-settings .section-heading h2 svg { width: 18px; height: 18px; color: var(--gold); }
 .settings-body .ai-settings .section-heading p { font-size: 0.8125rem; }
 .settings-body .mascot-settings { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.settings-body .lobby-view-settings { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.lobby-view-settings__note { margin-top: 3px; color: var(--subtle); font-size: 0.75rem; }
 .settings-body .nickname-view { margin-top: 0; }
 .settings-appearance, .settings-account { display: grid; gap: 22px; }
 .settings-account > .profile-security { margin-top: 0; }
