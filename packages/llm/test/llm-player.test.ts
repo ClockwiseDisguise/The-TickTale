@@ -89,7 +89,6 @@ it.each([
   { say: '旧协议', suspect: { 3: 0.8 } },
   { update: {}, answer: { say: '旧协议' } },
   { update: {}, answer: { say: '旧协议', followUps: [] } },
-  { update: { memory: { suspicion: { 3: 0.8 } } }, answer: { silent: true } },
   { ...silent, requestId: 'model-created-id' },
 ])('rejects legacy or unauthorized output %# after one format retry', async output => {
   const fake = model(output);
@@ -239,7 +238,7 @@ it('leaves output room for final JSON after a 4096-token thinking trace', async 
 });
 
 it('keeps an explicit output limit and its reservations when switching format repair out of thinking mode', async () => {
-  const fake = model({ update: { extra: true }, answer: { silent: true } }, silent);
+  const fake = model({ update: {}, answer: { say: 'invalid-answer-shape' } }, silent);
   const reservations: number[] = [];
   await expect(player({ fetch: fake.fetch, thinking: 'enabled', maxTokens: 9000,
     reserveAttempt: (_task, _id, weight) => { reservations.push(weight.maxOutputTokens); return () => {}; },
@@ -274,7 +273,7 @@ it.each(['syntax', 'reasoning-only'] as const)('repairs %s without a second thin
   expect(sent.map(row => row.thinking?.type)).toEqual(['enabled', 'disabled']);
 });
 
-it('identifies the invalid update location on repair without echoing rejected values', async () => {
+it('keeps a valid answer without another request when an advisory update has an unknown field', async () => {
   const privateValue = 'untrusted-private-value';
   const accepted = { update: {}, answer: { say: ['结构修好后继续。'] } };
   const invalid = { update: { strategy: { stage: privateValue } }, answer: accepted.answer };
@@ -286,8 +285,8 @@ it('identifies the invalid update location on repair without echoing rejected va
     return completion(prompt.task.repair.includes('update.strategy') ? accepted : invalid);
   };
   await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
-  expect(sent[1]).not.toContain(privateValue);
-  expect(sent).toHaveLength(2);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).not.toContain(privateValue);
 });
 
 it('reports configured capacity before sending any truncated request', async () => {
@@ -297,22 +296,42 @@ it('reports configured capacity before sending any truncated request', async () 
   expect(fake.calls).toHaveLength(0);
 });
 
-it('retries a contract failure with the missing bluff field diagnostic and the original prompt', async () => {
+it('drops an incomplete advisory bluff instead of retrying a valid silent answer', async () => {
   const secret = 'storyteller-private-secret';
   const fake = model({ ...silent, update: { strategy: { bluff: {
     roleId: 'imp', stage: 'planned', exit: { when: secret },
   } } } }, silent);
   const input = context();
   await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
-  expect(fake.calls).toHaveLength(2);
-  const [first, retry] = fake.calls;
-  expect(retry!.messages.map(message => message.role)).toEqual(['system', 'user']);
-  expect(retry!.messages[0]).toEqual(first!.messages[0]);
-  const original = JSON.parse(first!.messages[1]!.content);
-  const corrected = JSON.parse(retry!.messages[1]!.content);
-  expect(corrected).toEqual({ ...original, task: { ...original.task,
-    repair: `${content.prompts.repair}\n校验错误：新假跳需提供 roleId、why、stage` } });
-  expect(retry!.messages[1]!.content).not.toContain(secret);
+  expect(fake.calls).toHaveLength(1);
+  expect(fake.calls[0]!.messages[1]!.content).not.toContain(secret);
+});
+
+it('delivers a complete speech with a missing outer brace and records only canonical recovery diagnostics', async () => {
+  const parsed: unknown[] = [];
+  const response = { update: { memory: { notebook: '保留的记录', notebook_note: 'discard-private-value' } }, answer: { say: ['合法发言。'] } };
+  let calls = 0;
+  const output = await player({ fetch: async () => {
+    calls++;
+    return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(response).slice(0, -1) } }] }));
+  }, onTrace: () => ({ complete() {}, parsed(event) { parsed.push(event); } }) }).speak(context(), speech, speechCall);
+  expect(output).toEqual({ ...binding, update: { memory: { notebook: '保留的记录' } }, answer: { say: ['合法发言。'] } });
+  expect(calls).toBe(1);
+  expect(parsed).toEqual([expect.objectContaining({ status: 'succeeded', result: expect.objectContaining({ recovery: expect.any(Object) }) })]);
+  expect(JSON.stringify(parsed)).not.toContain('discard-private-value');
+});
+
+it('uses a valid action while discarding invalid advisory state', async () => {
+  const fake = model({ update: { memory: { notebook: 9 } }, answer: { kind: 'vote', raised: false, useDeadVote: false } });
+  await expect(player({ fetch: fake.fetch }).decide(context(), vote, voteCall)).resolves.toEqual({ ...binding,
+    update: {}, answer: { kind: 'vote', raised: false, useDeadVote: false } });
+  expect(fake.calls).toHaveLength(1);
+});
+
+it('still rejects an illegal vote even when the advisory state is also invalid', async () => {
+  const fake = model({ update: { memory: { notebook: 9 } }, answer: { kind: 'vote', raised: true, useDeadVote: false } });
+  await expect(player({ fetch: fake.fetch }).decide(context(), { ...vote, canRaise: false }, voteCall))
+    .rejects.toMatchObject({ reason: 'failed', requests: 2 });
 });
 
 it.each([{}, { exit: { how: 'jam' } }] as const)('accepts a bluff without a complete exit on the first attempt and sends it on the next turn %#', async metadata => {

@@ -6,6 +6,7 @@ import {
 } from '../client/chat-completion.js';
 import { snapshotPlayerContext, snapshotPlayerTask } from './context.js';
 import { parseTurnOutput } from './contract.js';
+import { decodePlayerResponse, recoverTurnOutput } from './recovery.js';
 import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
 import type {
   LlmPlayer, PlayerActionAnswer, PlayerActionTask, PlayerCallOptions, PlayerContext, PlayerRequestTask,
@@ -310,11 +311,14 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         }
 
         let output: ReturnType<typeof parseTurnOutput>;
+        let recoveryFixes: readonly string[] = [];
         let parsedJson = false;
         try {
-          const value: unknown = JSON.parse(raw);
+          const decoded = decodePlayerResponse(raw);
           parsedJson = true;
-          output = parseTurnOutput(value, task, context, scope);
+          const recovered = recoverTurnOutput(decoded.value, task, context, scope);
+          output = recovered.output;
+          recoveryFixes = [...new Set([...decoded.fixes, ...recovered.fixes])];
         } catch (cause) {
           const reason = cause instanceof Error ? cause.message : undefined;
           // Contract validators use fixed diagnostics that do not quote rejected values.
@@ -324,7 +328,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           attempt = 'repair';
           continue;
         }
-        trace?.parsed('succeeded', output);
+        trace?.parsed('succeeded', recoveryFixes.length ? { ...output, recovery: { fixes: recoveryFixes } } : output);
         ensureActive(attemptDeadline);
         return { ...output, gameId, playerId, requestId };
       }

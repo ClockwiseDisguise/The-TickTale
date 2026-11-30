@@ -1,0 +1,244 @@
+import { parseSpeechAnswer } from './chat.js';
+import { parseTurnOutput } from './contract.js';
+import { parseDecisionAnswer } from './decision.js';
+import { parseStatePatch } from './state.js';
+import type {
+  PlayerActionAnswer, PlayerState, PlayerStatePatch, PlayerTask, SpeechAnswer, StateScope, TurnOutput,
+} from './types.js';
+import { object } from './validation.js';
+
+type Row = Record<string, unknown>;
+
+function isRow(value: unknown): value is Row {
+  if (value === null || typeof value !== 'object') return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** Scan actual JSON paths; text containing the word answer is never an answer. */
+function inspectJson(source: string): { missingClosers: number; completeAnswer: boolean } {
+  let offset = 0;
+  let missingClosers = 0;
+  let completeAnswer = false;
+  let incompleteAnswer = false;
+  const answerPath = (path: readonly string[]) => (path.length === 1 && path[0] === 'answer')
+    || (path.length === 2 && path[0] === 'update' && path[1] === 'answer');
+  const answerSubtree = (path: readonly string[]) => path[0] === 'answer'
+    || (path[0] === 'update' && path[1] === 'answer');
+  const incompleteObject = (path: readonly string[]) => {
+    missingClosers++;
+    if (answerPath(path)) incompleteAnswer = true;
+  };
+  const fail = (): never => { throw new SyntaxError('JSON 结构无法安全恢复'); };
+  const whitespace = () => { while (/[\x20\t\r\n]/.test(source[offset] ?? '') && offset < source.length) offset++; };
+  const string = (): string => {
+    const start = offset++;
+    while (offset < source.length) {
+      const char = source[offset++];
+      if (char === '\\') { offset++; continue; }
+      if (char === '"') return JSON.parse(source.slice(start, offset)) as string;
+    }
+    return fail();
+  };
+  const value = (path: readonly string[], depth: number): void => {
+    if (depth > 64) fail();
+    whitespace();
+    const start = offset;
+    const char = source[offset];
+    if (char === '{') {
+      offset++;
+      whitespace();
+      const seen = new Set<string>();
+      let canClose = true;
+      while (source[offset] !== '}') {
+        if (offset === source.length && canClose) { incompleteObject(path); return; }
+        if (source[offset] !== '"') fail();
+        const key = string();
+        // Do not let JSON.parse choose between duplicate answers or answer fields.
+        // Keys are decoded before comparison, including escaped spellings.
+        if ((path.length === 0 && (key === 'answer' || key === 'update'))
+          || (path.length === 1 && path[0] === 'update' && key === 'answer') || answerSubtree(path)) {
+          if (seen.has(key)) fail();
+          seen.add(key);
+        }
+        whitespace();
+        if (source[offset++] !== ':') fail();
+        value([...path, key], depth + 1);
+        whitespace();
+        canClose = true;
+        if (offset === source.length) { incompleteObject(path); return; }
+        if (source[offset] === '}') break;
+        if (source[offset++] !== ',') fail();
+        whitespace();
+        canClose = false;
+      }
+      if (!canClose) fail();
+      offset++;
+      if (answerPath(path)) {
+        object(JSON.parse(source.slice(start, offset)) as unknown);
+        completeAnswer = true;
+      }
+      return;
+    }
+    if (char === '[') {
+      offset++;
+      whitespace();
+      if (source[offset] === ']') { offset++; return; }
+      while (offset < source.length) {
+        value([...path, '[]'], depth + 1);
+        whitespace();
+        if (source[offset] === ']') { offset++; return; }
+        if (source[offset++] !== ',') fail();
+        whitespace();
+      }
+      return fail();
+    }
+    if (char === '"') { string(); return; }
+    while (offset < source.length && !/[\x20\t\r\n,\]}]/.test(source[offset]!)) offset++;
+    if (offset === start) fail();
+    const scalar: unknown = JSON.parse(source.slice(start, offset));
+    if (scalar !== null && typeof scalar !== 'boolean' && typeof scalar !== 'number') fail();
+  };
+  value([], 0);
+  whitespace();
+  if (offset !== source.length) fail();
+  return { missingClosers, completeAnswer: completeAnswer && !incompleteAnswer };
+}
+
+export function decodePlayerResponse(raw: string): { value: unknown; fixes: readonly string[] } {
+  let originalError: unknown;
+  try {
+    const value: unknown = JSON.parse(raw);
+    inspectJson(raw);
+    return { value, fixes: [] };
+  } catch (error) { originalError = error; }
+
+  let source = raw.trim();
+  const fixes: string[] = source === raw ? [] : ['json.trim'];
+  const fence = /^```(?:json)?[\t ]*\r?\n([\s\S]*?)\r?\n```$/i.exec(source);
+  if (fence !== null) { source = fence[1]!; fixes.push('json.strip_markdown_fence'); }
+  try {
+    const scan = inspectJson(source);
+    if (scan.missingClosers === 0) return { value: JSON.parse(source) as unknown, fixes };
+    if (!scan.completeAnswer) throw originalError;
+    const value: unknown = JSON.parse(source + '}'.repeat(scan.missingClosers));
+    object(value);
+    fixes.push('json.close_objects');
+    return { value, fixes };
+  } catch { throw originalError; }
+}
+
+function pick(row: Row, allowed: readonly string[], location: string, fixes: Set<string>): Row {
+  if (Reflect.ownKeys(row).some(key => typeof key !== 'string' || !allowed.includes(key))) fixes.add(`${location}.extra_fields`);
+  return Object.fromEntries(allowed.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]));
+}
+
+function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixes: Set<string>): SpeechAnswer | PlayerActionAnswer {
+  const row = object(value);
+  if (task.kind === 'speech') {
+    if (Object.hasOwn(row, 'silent')) {
+      if (Object.hasOwn(row, 'say')) throw new Error('silent 与 say 不可同时提供');
+      return parseSpeechAnswer(pick(row, ['silent'], 'answer', fixes));
+    }
+    const answer = pick(row, ['say', 'mentions'], 'answer', fixes);
+    const say = Array.isArray(answer.say) ? answer.say.map((bubble: unknown) => {
+      if (typeof bubble !== 'string') return bubble;
+      const normalized = bubble.normalize('NFC').replace(/\r\n|[\r\n\t]/g, ' ').trim();
+      if (normalized !== bubble) fixes.add('answer.say');
+      return normalized;
+    }) : answer.say;
+    const options = { maxBubbles: scope.maxBubbles, mentionSeats: task.channel === 'public' ? scope.seats : undefined };
+    const withoutMentions = parseSpeechAnswer({ say }, options);
+    if (!Object.hasOwn(answer, 'mentions')) return withoutMentions;
+    try { return parseSpeechAnswer({ say, mentions: answer.mentions }, options); }
+    catch { fixes.add('answer.mentions'); return withoutMentions; }
+  }
+
+  if (Object.hasOwn(row, 'silent')) throw new Error('行动不可使用 silent');
+  const fields = {
+    choosePlayers: ['seats'], chooseRole: ['roleId'], chooseAlignment: ['alignment'], nominate: ['targetSeat'],
+    vote: ['raised', 'useDeadVote'], ability: ['optionId'], confirm: [],
+  } as const;
+  const allowed = row.kind === 'skip' ? ['kind'] : ['kind', ...fields[task.kind]];
+  return parseDecisionAnswer(pick(row, allowed, 'answer', fixes), task);
+}
+
+/** State is ancillary: validate each independent field with the existing parser. */
+function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fixes: Set<string>): PlayerStatePatch {
+  if (!isRow(value)) { fixes.add('update'); return {}; }
+  const row = pick(value, ['memory', 'strategy', 'persona'], 'update', fixes);
+  const result: Row = {};
+  const validate = (patch: Row, path: string): PlayerStatePatch | undefined => {
+    try { return parseStatePatch(patch, state, scope); }
+    catch { fixes.add(path); return undefined; }
+  };
+  const section = (key: string, allowed: readonly string[]): Row | undefined => {
+    if (!Object.hasOwn(row, key)) return undefined;
+    if (!isRow(row[key])) { fixes.add(`update.${key}`); return undefined; }
+    return pick(row[key], allowed, `update.${key}`, fixes);
+  };
+
+  const memory = section('memory', ['notebook']);
+  if (memory !== undefined && Object.hasOwn(memory, 'notebook')) {
+    const patch = validate({ memory: { notebook: memory.notebook } }, 'update.memory.notebook');
+    if (patch?.memory !== undefined) result.memory = patch.memory;
+  }
+
+  const strategy = section('strategy', ['bluff', 'stance', 'disclose', 'push', 'note']);
+  if (strategy !== undefined) {
+    const accepted: Row = {};
+    for (const key of ['bluff', 'stance', 'disclose', 'push', 'note'] as const) {
+      if (!Object.hasOwn(strategy, key)) continue;
+      let candidate = strategy[key];
+      if (key === 'bluff' && isRow(candidate)) {
+        candidate = pick(candidate, ['roleId', 'why', 'stage', 'reading', 'exit'], 'update.strategy.bluff', fixes);
+        const bluff = candidate as Row;
+        if (isRow(bluff.exit)) bluff.exit = pick(bluff.exit, ['when', 'line', 'how'], 'update.strategy.bluff.exit', fixes);
+      }
+      if (key === 'push' && isRow(candidate)) candidate = pick(candidate, ['target'], 'update.strategy.push', fixes);
+      const patch = validate({ strategy: { [key]: candidate } }, `update.strategy.${key}`);
+      if (patch?.strategy !== undefined) Object.assign(accepted, patch.strategy);
+    }
+    if (Object.keys(accepted).length > 0) result.strategy = accepted;
+  }
+
+  const persona = section('persona', ['mood']);
+  if (persona !== undefined && Object.hasOwn(persona, 'mood')) {
+    if (!isRow(persona.mood)) fixes.add('update.persona.mood');
+    else {
+      const mood = pick(persona.mood, ['kind', 'intensity'], 'update.persona.mood', fixes);
+      const accepted: Row = {};
+      for (const key of ['kind', 'intensity'] as const) {
+        if (!Object.hasOwn(mood, key)) continue;
+        const patch = validate({ persona: { mood: { [key]: mood[key] } } }, `update.persona.mood.${key}`);
+        if (patch?.persona?.mood !== undefined) Object.assign(accepted, patch.persona.mood);
+      }
+      if (Object.keys(accepted).length > 0) result.persona = { mood: accepted };
+    }
+  }
+  return parseStatePatch(result, state, scope);
+}
+
+export function recoverTurnOutput(
+  value: unknown, task: PlayerTask, state: PlayerState, scope: StateScope,
+): { output: TurnOutput<SpeechAnswer | PlayerActionAnswer>; fixes: readonly string[] } {
+  try { return { output: parseTurnOutput(value, task, state, scope), fixes: [] }; }
+  catch { /* The strict contract stays the fast path and the final gate. */ }
+  const row = object(value);
+  for (const key of ['gameId', 'playerId', 'requestId', 'requestTask', 'deadlineAt', 'signal']) {
+    if (Object.hasOwn(row, key)) throw new Error('模型回复不可提供宿主绑定字段');
+  }
+  const fixes = new Set<string>();
+  pick(row, ['update', 'answer'], 'envelope', fixes);
+  const nested = isRow(row.update) && Object.hasOwn(row.update, 'answer');
+  const hasAnswer = Object.hasOwn(row, 'answer');
+  if (!hasAnswer && !nested) throw new Error('缺少 answer');
+  const answer = recoverAnswer(hasAnswer ? row.answer : (row.update as Row).answer, task, scope, fixes);
+  if (nested) {
+    const nestedAnswer = recoverAnswer((row.update as Row).answer, task, scope, fixes);
+    if (hasAnswer && JSON.stringify(answer) !== JSON.stringify(nestedAnswer)) throw new Error('answer 存在歧义');
+    fixes.add(hasAnswer ? 'answer.duplicate_location' : 'answer.from_update');
+  }
+  const update = recoverPatch(row.update, state, scope, fixes);
+  return { output: parseTurnOutput({ update, answer }, task, state, scope), fixes: [...fixes] };
+}

@@ -67,6 +67,8 @@ pnpm dev
 
 ### AI 模型配置
 
+AI 玩家会先尝试在本地恢复回复格式：保留合法答案，按字段舍弃无效的记忆、策略或情绪更新；支持完整 JSON 围栏、误放在 `update.answer` 的唯一答案，以及完整答案之后漏写的外层对象右括号。无法明确恢复时才使用原有格式重试。请求详情中的解析结果以 `recovery.fixes` 记录恢复原因。恢复后的内容仍经过严格动作、候选和发言边界校验，过期或阶段不符的行为仍会拒绝。
+
 每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`、`thinking`、`reasoningEffort`、`maxTokens`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。
 
 模型能力由管理员在“后台管理 → AI 服务预设”中声明，适用于引用该预设的所有模型；同一地址下的模型能力不同时，可以拆成多个预设。系统不再依据域名或模型名推断能力。`capabilities.thinking` 表示支持 `thinking.type` 开关；`capabilities.reasoningEfforts` 列出支持的 `low`、`high`、`max` 档位，可独立于开关配置；可选的 `capabilities.maxOutputTokens` 声明模型最大输出，范围 1–393216。创建或修改预设时可传完整 `capabilities` 对象，仅修改能力不递增地址修订号、不清除账号密钥。账号页、连接测试、AI 玩家与说书人请求都使用该预设的声明，账号不能自行提交能力覆盖。
