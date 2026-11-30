@@ -73,7 +73,7 @@ it('introduces the game and keeps every exit on the prologue', () => {
   expect(handlers.onStart).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: '直接进入大厅' }));
   expect(handlers.onStay).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
   expect(handlers.onBack).toHaveBeenCalledOnce();
 });
 
@@ -205,7 +205,7 @@ it('links to friends, settings and the wiki, then closes the guide', () => {
 it('locks every exit until the first-visit guide reaches the last step', () => {
   const handlers = renderWelcome(true);
   expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '返回大厅' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
   expect(screen.queryByRole('button', { name: '开始游戏' })).toBeNull();
   expect(screen.queryByRole('button', { name: '直接进入大厅' })).toBeNull();
 

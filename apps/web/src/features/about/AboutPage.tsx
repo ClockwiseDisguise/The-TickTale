@@ -24,7 +24,7 @@ const principles = [
 
 export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome?: () => void }) {
   return <main className="account-main about-page">
-    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回大厅</button>
+    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>
     <header className="about-hero">
       <div className="about-hero__art" aria-hidden="true"><img src="/art/clocktower-poster.webp" alt="" /></div>
       <div className="about-hero__copy">

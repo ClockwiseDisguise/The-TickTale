@@ -36,15 +36,15 @@
 .single-player-heading>p:last-of-type,.single-player-controls section>p{font-size:.78rem;line-height:1.6;color:var(--muted);margin:0}
 .single-player-controls h2{display:flex;align-items:center;gap:7px;font-size:.85rem;font-weight:600;margin:0 0 12px;color:var(--text)}
 .single-player-controls h2>span{margin-left:auto;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.single-player-actor-list{display:grid;gap:4px;max-height:375px;overflow:auto;padding-right:3px}
+.single-player-identities{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.single-player-actor-list{display:grid;align-content:start;gap:4px;flex:1 1 auto;min-height:120px;overflow:auto;padding-right:3px}
 .single-player-actor{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);padding:9px 8px;min-height:49px;cursor:pointer}
 .single-player-actor:hover{background:#ffffff06}
 .single-player-actor.is-selected{border-color:#c7a56a66;background:#c7a56a10}
 .single-player-seat{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:1px solid #475569;border-radius:50%;font-size:.75rem;font-variant-numeric:tabular-nums;color:#b5c2d3}
 .single-player-seat.is-storyteller{border-radius:5px;border-color:#c7a56a66;color:var(--gold)}
-.single-player-actor-name{display:flex;flex-direction:column;gap:4px;min-width:0}
+.single-player-actor-name{display:flex;align-items:baseline;gap:3px;min-width:0;font-size:.78rem}
 .single-player-actor-name strong{font-size:.78rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.single-player-actor-name small{font-size:.65rem;color:var(--muted)}
 .single-player-pending-count{display:grid;place-items:center;flex-shrink:0;margin-left:auto;min-width:18px;height:18px;padding:0 4px;background:#c7a56a24;border-radius:4px;font-size:.67rem;color:var(--gold)}
 .single-player-tasks ul{list-style:none;display:grid;gap:5px;padding:0;margin:0;max-height:300px;overflow:auto}
 .single-player-tasks li button{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-left:2px solid #c7a56a55;background:#c7a56a08;color:var(--text);text-align:left;width:100%;padding:10px;font-size:.76rem;line-height:1.6;cursor:pointer}
@@ -118,12 +118,12 @@
   .single-player-heading > p:last-of-type, .single-player-controls section > p { font-size: .8125rem; }
   .single-player-controls h2 { margin-bottom: 8px; font-size: .875rem; }
   .single-player-controls h2 > span { font-size: .75rem; }
-  .single-player-actor-list, .single-player-tasks ul { max-height: none; overflow: visible; }
-  .single-player-actor-list { padding-right: 0; }
+  .single-player-tasks ul { max-height: none; overflow: visible; }
+  .single-player-identities { flex: none; }
+  .single-player-actor-list { flex: none; min-height: 0; overflow: visible; padding-right: 0; }
   .single-player-actor { gap: 8px; min-height: 44px; padding: 6px 8px; }
-  .single-player-actor-name { gap: 2px; line-height: 1.35; }
+  .single-player-actor-name { gap: 2px; line-height: 1.35; font-size: .8125rem; }
   .single-player-actor-name strong { font-size: .8125rem; }
-  .single-player-actor-name small { font-size: .75rem; }
   .single-player-pending-count { min-width: 20px; height: 20px; font-size: .75rem; }
   .single-player-tasks ul { gap: 8px; }
   .single-player-tasks li button { min-height: 40px; padding: 6px 8px; font-size: .75rem; line-height: 1.55; }

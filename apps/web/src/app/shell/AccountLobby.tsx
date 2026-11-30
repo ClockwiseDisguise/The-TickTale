@@ -21,6 +21,7 @@ import { remoteLogout, remoteMarkTutorialSeen, remoteUpdateProfile } from '../..
 import { remoteActiveRoom } from '../../features/lobby/roomsApi';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
+import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory';
 
 const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
@@ -76,10 +77,15 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (target !== 'settings') setRequestedSettingsTab(undefined);
     setInvitationCode(null);
     setPage(target);
-    history[replace ? 'replaceState' : 'pushState']({ accountPage: target }, '', `#${target}`);
+    (replace ? replaceView : pushView)({ accountPage: target }, `#${target}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = welcomeTarget(intendedPage.current, next); setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current)); }
+  // 子页面左上角“返回上一页”；直接打开或刷新进来的页没有应用内上一页，退回大厅。
+  function goBack() {
+    if (hasPreviousView()) history.back();
+    else navigate('lobby', true);
+  }
+  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = welcomeTarget(intendedPage.current, next); setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedWikiHash.current)); }
   function finishWelcome(next: AccountPage) {
     // 只有从页内 CTA 离开才算读完；标记失败不阻挡去向，下次登录会再次提示。
     if (profile && profile.tutorialSeen !== true) void remoteMarkTutorialSeen().then(updateProfile).catch(() => {});
@@ -110,7 +116,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (revoke && profile) {
       try { await remoteLogout(); } catch (error) { notify(error instanceof Error ? error.message : '退出失败，请重试', 'error'); return; }
     }
-    onNavigateAway?.(); browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setCheckingSession(false); setLogoutStep(0); setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); if (broadcast) channelRef.current?.postMessage('logout');
+    onNavigateAway?.(); browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setCheckingSession(false); setLogoutStep(0); setPage('login'); replaceView({ accountPage: 'login' }, '#login'); if (broadcast) channelRef.current?.postMessage('logout');
   }
   useEffect(() => {
     let active = true;
@@ -122,13 +128,13 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       // The loading shell may temporarily route to login before the Cookie is checked.
       // Keep the originally requested protected page even without a local session cache.
       const target = welcomeTarget(initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : intendedPage.current, current);
-      setPage(target); history.replaceState({ accountPage: target }, '', pageHash(target, requestedWikiHash.current));
+      setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedWikiHash.current));
     }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); const landing = hashPage(); setPage(landing === 'register' || landing === 'about' ? landing : 'login'); setInvitationCode(hashInvitationCode()); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; history.replaceState({ accountPage: page }, '', page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedWikiHash.current)); }
-    const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); setInvitationCode(hashInvitationCode()); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); history.replaceState({ accountPage: 'login' }, '', '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { if (hashInvitationCode() !== null) notify('当前已登录，如需通过邀请链接注册新账号，请先退出登录。'); setInvitationCode(null); setPage('lobby'); history.replaceState({ accountPage: 'lobby' }, '', '#lobby'); } else setPage(next); };
+    if (firstRender.current) { firstRender.current = false; replaceView({ accountPage: page }, page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedWikiHash.current)); }
+    const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); setInvitationCode(hashInvitationCode()); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); replaceView({ accountPage: 'login' }, '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { if (hashInvitationCode() !== null) notify('当前已登录，如需通过邀请链接注册新账号，请先退出登录。'); setInvitationCode(null); setPage('lobby'); replaceView({ accountPage: 'lobby' }, '#lobby'); } else setPage(next); };
     window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
   }, []);
@@ -167,19 +173,19 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const lobby3D = page === 'lobby-3d' || (page === 'lobby' && lobbyView === '3d');
   return <div className="account-shell">
     {profile && page !== 'welcome' && !lobby3D && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
-    {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : page === 'about' ? <AboutPage onBack={() => navigate(profile ? 'lobby' : 'login')} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
+    {page === 'login' || page === 'register' ? <AuthForm key={`${page}:${invitationCode ?? ''}`} registration={page === 'register'} invitationCode={invitationCode} onLogin={login} onNavigate={navigate} notify={notify} /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
       {(page === 'lobby-2d' || (page === 'lobby' && !lobby3D)) && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} />}
-      {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在进入星空大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
+      {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
       {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
-        onBack={() => finishWelcome('lobby')} onStart={() => finishWelcome('identity')} onStay={() => finishWelcome('lobby')}
+        onBack={goBack} onStart={() => finishWelcome('identity')} onStay={() => finishWelcome('lobby')}
         onWiki={() => finishWelcome('wiki')} onFriends={() => finishWelcome('friends')} onSettings={() => finishWelcome('settings')} />}
-      {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={() => navigate('lobby')} /></Suspense>}
-      {page === 'identity' && <IdentityPage onNavigate={navigate} />}
-      {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={() => navigate('lobby')} onResume={resume} onEnterRoom={enterRoom} />}
-      {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onHome={() => navigate('lobby')} /></Suspense>}
+      {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={goBack} /></Suspense>}
+      {page === 'identity' && <IdentityPage onNavigate={navigate} onBack={goBack} />}
+      {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
+      {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
-      {page === 'profile' && <ProfilePage profile={profile} onHome={() => navigate('lobby')} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
-      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={() => navigate('lobby')} notify={notify} initialTab={requestedSettingsTab} />}
+      {page === 'profile' && <ProfilePage profile={profile} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
+      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} initialTab={requestedSettingsTab} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="对局尚未结束" onClose={stayInLobby} footer={<><button type="button" className="button button--ghost" onClick={stayInLobby}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>你有一场进行中的对局，是否立即返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">暂留大厅不会退出房间，随时可重返对局。</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '你正在对局中，此时登出将视为离线。确认退出？' : '确认退出当前账号？'}</p></Modal>}

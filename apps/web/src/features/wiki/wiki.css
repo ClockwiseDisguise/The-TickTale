@@ -90,7 +90,7 @@
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 120px; }
 }
 @media (max-width: 600px) {
-  .wiki-tabs { top: calc(48px + env(safe-area-inset-top)); }
+  .wiki-tabs { top: calc(40px + env(safe-area-inset-top)); }
 }
 @media (max-width: 540px) {
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 112px; }

@@ -258,7 +258,7 @@ it('restores the friends route after validating the login session', async () => 
     render(<App />);
     await screen.findByRole('heading', { name: '钟楼好友' }, { timeout: 5000 });
     await screen.findByText('还没有好友');
-    fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
     await screen.findByRole('button', { name: /开始游戏，/ });
     fireEvent.click(screen.getByRole('button', { name: '钟楼旅人，个人菜单' }));
     fireEvent.click(await screen.findByRole('button', { name: '好友' }));

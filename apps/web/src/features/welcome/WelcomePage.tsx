@@ -177,7 +177,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStart, onS
       <div className="welcome-page__vignette" />
     </div>
     <div className="welcome-chrome">
-      {!locked && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回大厅</button>}
+      {!locked && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
       {index > 0 && <div className="welcome-chrome__right">
         <span className="welcome-chrome__step-name" aria-hidden="true">{STEP_NAMES[step]}</span>
         <ol className="welcome-progress" aria-label="向导进度">

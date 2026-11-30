@@ -37,7 +37,7 @@ type LoadState =
   | { status: 'error'; resource: string; message: string; data?: Data };
 
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回大厅</button></main>;
+  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
   return <AdminWorkspace key={profile.id} profile={profile} onHome={onHome} />;
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {

@@ -315,7 +315,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   {
     const vertices: number[] = [];
     const length = 5.5;
-    const spacing = 0.02;
+    const spacing = 0.04;
     const pointCount = Math.floor(length / spacing);
     for (let axis = 0; axis < 3; axis++) {
       for (let index = 0; index < pointCount; index++) {

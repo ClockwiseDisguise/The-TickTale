@@ -39,7 +39,7 @@ it('opens a locked guide for an unseen account and marks it seen only after fini
   expect(location.hash).toBe('#welcome');
   expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
   expect(document.querySelector('.app-header')).toBeNull();
-  expect(screen.queryByRole('button', { name: '返回大厅' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
   expect(screen.queryByRole('button', { name: '直接进入大厅' })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));

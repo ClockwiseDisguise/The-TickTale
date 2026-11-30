@@ -9,6 +9,7 @@ import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { http } from '../../shared/network';
 import { saveSession, SESSION_KEY } from '../../shared/session';
 import { AppHeader } from '../../app/shell/AppHeader';
+import { replaceView } from '../../shared/viewHistory';
 import type { AccountMenuProps } from '../../app/shell/AppHeader';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { Modal } from '../../shared/ui/Modal';
@@ -115,7 +116,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     if (lastId.current !== state.id) { setVisited(new Set([selectedActorId])); setFocus(undefined); lastId.current = state.id; }
     else setVisited(previous => previous.has(selectedActorId) ? previous : new Set([...previous, selectedActorId]));
     try { sessionStorage.setItem(actorStorageKey(owner.id, state.id), selectedActorId); } catch { /* Selection still works without browser storage. */ }
-    history.replaceState({ surface: 'single-player' }, '', `#single-player/${encodeURIComponent(state.id)}`);
+    replaceView({ surface: 'single-player' }, `#single-player/${encodeURIComponent(state.id)}`);
     document.title = '说书助手 · The TickTale';
   }, [state.id, selectedActorId, owner.id]);
   useEffect(() => {
@@ -173,7 +174,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
         <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>说书助手</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = state.tasks.filter(task => task.actorId === actor.id).length;
-          return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{actor.name}</strong><small>{actor.storyteller ? '说书人视角' : actor.id === state.hostId ? '房主管理视角' : actor.seat === null ? '观众视角' : `${actor.seat} 号玩家视角`}</small></span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
+          return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>视角</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
         })}</div></section>
         <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>当前暂无待办，可分发角色或继续推进阶段。</p>}</section>
         <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>

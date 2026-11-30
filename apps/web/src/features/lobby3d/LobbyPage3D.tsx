@@ -179,7 +179,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     <nav className="lobby3d-entrynav" aria-label="星空大厅入口" inert={selected !== null}>
       <p className="lobby3d-entrynav__title">星空大厅入口</p>
       <ul>
-        {available.map(entry => <li key={entry.id}>
+        {available.map(entry => <li key={entry.id} className={`lobby3d-entrynav__item lobby3d-entrynav__item--${entry.ring}`}>
           <button type="button" onClick={() => openEntry(entry)} onFocus={() => setHovered(entry.id)} onBlur={() => setHovered(null)}>
             <EntryGlyph id={entry.id} size={20} />
             <span>{entry.title}</span>
@@ -194,13 +194,16 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     {loading && <div className="lobby3d-loading"><LoadingDots label="正在点亮星环…" /></div>}
 
     {cardVisible && selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title">
-      <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}><X size={18} /></button>
-      <span className="eyebrow">{selected.ring === 'inner' ? '主入口' : '快捷入口'}</span>
-      <EntryGlyph id={selected.id} size={46} />
-      <h2 id="lobby3d-detail-title">{selected.title}</h2>
+      <header className="lobby3d-detail__head">
+        <EntryGlyph id={selected.id} size={32} />
+        <div className="lobby3d-detail__heading">
+          <span className="eyebrow">{selected.ring === 'inner' ? '主入口' : '快捷入口'}</span>
+          <h2 id="lobby3d-detail-title">{selected.title}</h2>
+        </div>
+        <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}><X size={16} /></button>
+      </header>
       <p>{selected.description}</p>
       <button type="button" ref={ctaRef} className="button button--primary lobby3d-detail__cta" onClick={() => run(selected)}>{selected.cta}<ArrowRight size={17} /></button>
-      <button type="button" className="lobby3d-detail__back" onClick={closeDialog}>返回星环</button>
     </section>}
   </main>;
 }

@@ -40,7 +40,6 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: inherit;
   background: #0b1e2a;
   backface-visibility: hidden;
   box-shadow: 0 18px 38px #03091080, inset 0 0 0 1px #f6c5652b;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
 
@@ -32,11 +32,11 @@ it('opens create or join directly and returns to the lobby through the room entr
   fireEvent.click(screen.getByRole('button', { name: '创建房间' }));
   expect(location.hash).toBe('#create');
   fireEvent.click(screen.getByRole('button', { name: '返回进入方式' }));
-  fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
+  fireEvent.click(await screen.findByRole('button', { name: '加入房间' }));
   expect(location.hash).toBe('#join');
   fireEvent.click(screen.getByRole('button', { name: '返回进入方式' }));
-  fireEvent.click(screen.getByRole('button', { name: '返回大厅' }));
-  expect(location.hash).toBe('#lobby');
+  fireEvent.click(await screen.findByRole('button', { name: '返回上一页' }));
+  await waitFor(() => expect(location.hash).toBe('#lobby'));
 });
 
 it('offers to resume an active room while keeping the independent simulator available', async () => {
