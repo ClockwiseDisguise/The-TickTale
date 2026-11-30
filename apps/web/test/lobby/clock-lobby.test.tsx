@@ -19,6 +19,75 @@ function setup(simulation = true) {
 const settle = () => act(() => vi.advanceTimersByTime(1800));
 const selected = () => screen.getByRole('tab', { selected: true });
 
+it('finishes the clock entrance when the carousel is used and preserves the dial through later selections', () => {
+  setup();
+  const dial = document.querySelector<HTMLElement>('.clock-dial')!;
+  fireEvent.wheel(screen.getByRole('main'), { deltaY: 120 }); settle();
+  expect(dial.dataset.entered).toBe('true');
+  expect(selected().textContent).toBe('说书助手');
+  fireEvent.click(screen.getByRole('tab', { name: '开始游戏' })); settle();
+  expect(document.querySelector('.clock-dial')).toBe(dial);
+  expect(dial.dataset.entered).toBe('true');
+  expect(pointedNumber()).toBe('I');
+});
+
+it('keeps the mobile clock entrance available while ordinary page gestures scroll toward it', () => {
+  vi.stubGlobal('innerWidth', 390);
+  setup();
+  const welcome = screen.getByRole('heading', { level: 1 });
+  const dial = document.querySelector<HTMLElement>('.clock-dial')!;
+  fireEvent.touchStart(welcome, { touches: [{ clientX: 100, clientY: 200, identifier: 1 }] });
+  fireEvent.wheel(welcome, { deltaY: 120 });
+  expect(dial.dataset.entered).toBeUndefined();
+  fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
+  expect(dial.dataset.entered).toBe('true');
+});
+
+it.each(['touchEnd', 'touchCancel'] as const)('preserves the entrance after native vertical scrolling over cards (%s)', ending => {
+  vi.stubGlobal('innerWidth', 390);
+  setup();
+  const surface = screen.getByRole('region', { name: '大厅卡片轮播' });
+  const dial = document.querySelector<HTMLElement>('.clock-dial')!;
+  fireEvent.touchStart(surface, { touches: [{ clientX: 250, clientY: 500, identifier: 1 }] });
+  expect(fireEvent.touchMove(surface, { touches: [{ clientX: 250, clientY: 250, identifier: 1 }], cancelable: true })).toBe(true);
+  fireEvent[ending](surface, { touches: [] }); settle();
+  expect(selected().textContent).toBe('开始游戏');
+  expect(dial.dataset.entered).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
+  expect(dial.dataset.entered).toBe('true');
+  expect(selected().textContent).toBe('说书助手');
+});
+
+it('waits for clock visibility, pauses while hidden and cleans up the observer on leaving', () => {
+  let visibility!: (entries: { isIntersecting: boolean }[]) => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: typeof visibility) { visibility = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  setup();
+  const dial = document.querySelector<HTMLElement>('.clock-dial')!;
+  expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('paused');
+  visibility([{ isIntersecting: true }]);
+  expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('running');
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event('visibilitychange'));
+  expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('paused');
+  hidden.mockReturnValue(false);
+  fireEvent(document, new Event('visibilitychange'));
+  const finish = new Event('animationend', { bubbles: true });
+  Object.defineProperty(finish, 'animationName', { value: 'clock-hand-arrive' });
+  fireEvent(dial, finish);
+  expect(dial.dataset.entered).toBe('true');
+  expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('running');
+  visibility([{ isIntersecting: false }]);
+  expect(dial.style.getPropertyValue('--clock-ambient-play-state')).toBe('paused');
+  cleanup();
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+
 it.each([true, false])('starts the visible navigation with play (assistant available: %s)', simulation => {
   setup(simulation);
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(

@@ -45,6 +45,10 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     if (next !== selectedRef.current) { selectedRef.current = next; setSelected(next); }
   }, [count, root]);
 
+  const finishEntrance = useCallback(() => {
+    const enteringDial = root.current?.querySelector<HTMLElement>('.clock-dial:not([data-entered])');
+    if (enteringDial) enteringDial.dataset.entered = 'true';
+  }, [root]);
   const animate = useCallback(() => {
     if (reduced.current) { hand.current = { angle: 0, velocity: 0 }; paint(target.current); return; }
     if (frame.current) return;
@@ -70,10 +74,11 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   }, [paint]);
 
   const moveTo = useCallback((value: number) => {
+    finishEntrance();
     clearTimeout(idle.current); idle.current = undefined;
     target.current = value;
     animate();
-  }, [animate]);
+  }, [animate, finishEntrance]);
   const select = useCallback((index: number) => {
     moveTo(target.current + wrappedOffset(index - target.current, count));
   }, [count, moveTo]);
@@ -139,6 +144,8 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       target.current = nearest; animate();
     };
     const push = (delta: number, sensitivity = 520) => {
+      // Internal settling after a native page scroll must not consume the entrance.
+      if (delta) finishEntrance();
       target.current += delta / sensitivity;
       animate();
     };
@@ -222,6 +229,6 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       element.removeEventListener('pointercancel', mouseUp);
       element.removeEventListener('click', click, true);
     };
-  }, [animate, root]);
+  }, [animate, finishEntrance, root]);
   return { selected, select, step };
 }

@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useRef } from 'react';
+import { ClockOuterRing, ClockRadialRing, ClockTextureRing } from './ClockRingArtwork';
 
 const ROMAN_NUMBERS: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III' };
 // Static engine-turned lines; generated once rather than on animation frames.
@@ -17,6 +18,9 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
   useEffect(() => {
     const element = dial.current;
     if (!element) return;
+    const finishEntrance = () => { element.dataset.entered = 'true'; };
+    const onAnimationEnd = (event: AnimationEvent) => { if (event.animationName === 'clock-hand-arrive') finishEntrance(); };
+    element.addEventListener('animationend', onAnimationEnd);
     let visible = typeof IntersectionObserver === 'undefined';
     const update = () => element.style.setProperty('--clock-ambient-play-state', visible && !document.hidden ? 'running' : 'paused');
     const observer = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(([entry]) => {
@@ -26,9 +30,10 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     observer?.observe(element);
     document.addEventListener('visibilitychange', update);
     update();
-    return () => { observer?.disconnect(); document.removeEventListener('visibilitychange', update); };
+    return () => { observer?.disconnect(); document.removeEventListener('visibilitychange', update); element.removeEventListener('animationend', onAnimationEnd); };
   }, []);
   return <div ref={dial} className="clock-dial" aria-hidden="true">
+    <div className="clock-dial__face-arrival">
     <div className="clock-dial__enamel" />
     <div className="clock-dial__rim">
     <svg className="clock-dial__bezel" viewBox="-1000 -1000 2000 2000" focusable="false">
@@ -51,9 +56,9 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
         <path d="M -1.5 -978.5 L 1.5 -975.5" stroke="#59452d" strokeWidth=".9" />
       </g>)}
     </svg>
-    <img className="clock-dial__outer" src="/clock-lobby/circle-ext-large-whole.png" alt="" draggable={false} />
+    <ClockOuterRing />
     </div>
-    <img className="clock-dial__texture" src="/clock-lobby/circle-texture-whole.png" alt="" draggable={false} />
+    <ClockTextureRing />
     <div className="clock-dial__inner clock-dial__inner--engine">
     <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">
       <g className="clock-dial__engine-work">{ENGINE_LINES.map((path, index) => <path key={index} d={path} />)}</g>
@@ -62,19 +67,19 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     <div className="clock-dial__inner clock-dial__inner--chapter">
     <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">
       <g className="clock-dial__chapter-ring">
-        <circle r="726" strokeWidth="1.5" /><circle r="716" strokeWidth=".7" /><circle r="657" strokeWidth="1" />
+        <circle r="726" strokeWidth="2.4" /><circle r="716" strokeWidth="1.4" /><circle r="657" strokeWidth="1.8" />
         {Array.from({ length: 72 }, (_, index) => <g key={index} transform={`rotate(${index * 5})`}>
-          <path d={index % 6 === 0 ? 'M 0 -716 L 0 -729 M -3 -733 L 0 -737 L 3 -733' : 'M 0 -719 L 0 -725'} strokeWidth={index % 6 === 0 ? 1.8 : .8} />
+          <path d={index % 6 === 0 ? 'M 0 -716 L 0 -729 M -3 -733 L 0 -737 L 3 -733' : 'M 0 -719 L 0 -725'} strokeWidth={index % 6 === 0 ? 2.5 : 1.4} />
         </g>)}
       </g>
     </svg>
     </div>
     <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">
       <g className="clock-dial__subdial" transform="translate(-375 -310)">
-        <circle r="145" fill="#112731" fillOpacity=".55" stroke="currentColor" strokeWidth="1.5" />
-        <circle r="138" fill="none" stroke="currentColor" strokeWidth=".8" />
-        <circle r="100" fill="none" stroke="currentColor" strokeWidth=".7" />
-        {Array.from({ length: 60 }, (_, index) => <path key={index} d={`M 0 -${index % 5 === 0 ? 117 : 127} L 0 -135`} transform={`rotate(${index * 6})`} stroke="currentColor" strokeWidth={index % 5 === 0 ? 2 : .8} />)}
+        <circle r="145" fill="#112731" fillOpacity=".55" stroke="currentColor" strokeWidth="2.2" />
+        <circle r="138" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <circle r="100" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        {Array.from({ length: 60 }, (_, index) => <path key={index} d={`M 0 -${index % 5 === 0 ? 117 : 127} L 0 -135`} transform={`rotate(${index * 6})`} stroke="currentColor" strokeWidth={index % 5 === 0 ? 2.5 : 1.4} />)}
         <text y="-72" textAnchor="middle">60</text><text x="78" y="7" textAnchor="middle">15</text><text y="85" textAnchor="middle">30</text><text x="-78" y="7" textAnchor="middle">45</text>
         <path d="M 0 24 L 0 -94 M -4 -86 L 0 -101 L 4 -86" transform="rotate(38)" fill="none" stroke="var(--clock-accent)" strokeWidth="2" />
         <circle r="7" fill="var(--clock-copper)" /><circle r="3" fill="#172c37" />
@@ -83,7 +88,7 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
       </g>
     </svg>
     <div className="clock-dial__rotor">
-      <img className="clock-dial__radial" src="/clock-lobby/circle-radial-whole.png" alt="" draggable={false} />
+      <ClockRadialRing />
       <svg viewBox="-1000 -1000 2000 2000" focusable="false">
         <circle r="952" fill="none" stroke="var(--clock-metal)" strokeWidth="2" />
         <circle r="938" fill="none" stroke="var(--clock-metal)" strokeOpacity=".3" />
@@ -94,7 +99,7 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
           const inner = major ? 899 : index % 5 === 0 ? 915 : 925;
           return <line key={index} x1={-Math.cos(angle) * inner} y1={Math.sin(angle) * inner}
             x2={-Math.cos(angle) * 946} y2={Math.sin(angle) * 946}
-            stroke={major ? '#fff0bf' : '#bda675'} strokeWidth={major ? 3 : 1.3} />;
+            stroke={major ? '#fff0bf' : '#bda675'} strokeWidth={major ? 4 : 1.8} />;
         })}
         {Array.from({ length: 12 }, (_, index) => {
           const label = ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
@@ -106,6 +111,8 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
         })}
       </svg>
     </div>
+    </div>
+    <div className="clock-dial__hand-arrival">
     <svg className="clock-dial__hand" viewBox="0 0 67 445" preserveAspectRatio="none" focusable="false" aria-hidden="true">
       <g fill="currentColor">
         <path fillRule="evenodd" d="M33.5 0 49 32l8 5.5-9 6L42 31l-8.5 9-8.5-9-6 12.5-9-6 8-5.5ZM33.5 15l-4.8 7 4.8 6.5 4.8-6.5Z" />
@@ -120,5 +127,6 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
         <path fillRule="evenodd" d="M44.3 422.75a10.8 10.8 0 1 1-21.6 0 10.8 10.8 0 1 1 21.6 0Zm-8.8 0a2 2 0 1 0-4 0 2 2 0 1 0 4 0Z" />
       </g>
     </svg>
+    </div>
   </div>;
 });
