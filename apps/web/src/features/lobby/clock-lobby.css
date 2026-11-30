@@ -122,6 +122,8 @@
 .clock-dial__subdial { opacity: .72; }
 .clock-dial__subdial text { fill: #a6c9d7; font-family: Georgia, serif; font-size: 19px; letter-spacing: .12em; }
 .clock-dial__subdial .clock-dial__maker { font-size: 14px; letter-spacing: .25em; }
+.clock-dial__subdial-hand { transform-box: view-box; transform-origin: 50% 50%; animation: clock-subdial-sweep 60s linear infinite; animation-play-state: var(--clock-ambient-play-state, paused); }
+@keyframes clock-subdial-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .clock-dial__rotor { position: absolute; inset: 0; transform: rotate(var(--clock-turn)); }
 .clock-dial__rotor > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .clock-dial__rotor > .clock-dial__radial { inset: 2%; width: 96%; height: 96%; color: var(--clock-metal); opacity: .68; }
@@ -259,6 +261,7 @@
   .clock-dial__face-arrival, .clock-dial__hand-arrival { animation: none; }
   .clock-dial__rim, .clock-dial__texture, .clock-dial__inner { animation: none; }
   .clock-dial__hand { transform: rotate(var(--hand-bearing)); }
+  .clock-dial__subdial-hand { animation-timing-function: steps(60, end); }
   .clock-story__bottom button { transition: none; }
   .clock-story { will-change: auto; }
   .clock-dial__rotor { will-change: auto; }

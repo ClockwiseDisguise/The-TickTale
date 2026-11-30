@@ -21,8 +21,22 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     const finishEntrance = () => { element.dataset.entered = 'true'; };
     const onAnimationEnd = (event: AnimationEvent) => { if (event.animationName === 'clock-hand-arrive') finishEntrance(); };
     element.addEventListener('animationend', onAnimationEnd);
+    const secondHand = element.querySelector<SVGGElement>('.clock-dial__subdial-hand');
+    // CSS drives the sweep; re-anchor its phase to the wall clock whenever it becomes visible.
+    const align = () => {
+      if (!secondHand) return;
+      const now = new Date();
+      const phase = (now.getSeconds() + now.getMilliseconds() / 1000) * 1000;
+      const animations = typeof secondHand.getAnimations === 'function' ? secondHand.getAnimations() : [];
+      if (animations.length) { animations.forEach(animation => { animation.currentTime = phase; }); }
+      else { secondHand.style.animationDelay = `-${phase / 1000}s`; }
+    };
     let visible = typeof IntersectionObserver === 'undefined';
-    const update = () => element.style.setProperty('--clock-ambient-play-state', visible && !document.hidden ? 'running' : 'paused');
+    const update = () => {
+      const active = visible && !document.hidden;
+      element.style.setProperty('--clock-ambient-play-state', active ? 'running' : 'paused');
+      if (active) align();
+    };
     const observer = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? false;
       update();
@@ -81,7 +95,13 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
         <circle r="100" fill="none" stroke="currentColor" strokeWidth="1.2" />
         {Array.from({ length: 60 }, (_, index) => <path key={index} d={`M 0 -${index % 5 === 0 ? 117 : 127} L 0 -135`} transform={`rotate(${index * 6})`} stroke="currentColor" strokeWidth={index % 5 === 0 ? 2.5 : 1.4} />)}
         <text y="-72" textAnchor="middle">60</text><text x="78" y="7" textAnchor="middle">15</text><text y="85" textAnchor="middle">30</text><text x="-78" y="7" textAnchor="middle">45</text>
-        <path d="M 0 24 L 0 -94 M -4 -86 L 0 -101 L 4 -86" transform="rotate(38)" fill="none" stroke="var(--clock-accent)" strokeWidth="2" />
+        <svg x="-145" y="-145" width="290" height="290" viewBox="0 0 290 290">
+          <g className="clock-dial__subdial-hand">
+            <g transform="translate(145 145)">
+              <path d="M 0 24 L 0 -94 M -4 -86 L 0 -101 L 4 -86" fill="none" stroke="var(--clock-accent)" strokeWidth="2" />
+            </g>
+          </g>
+        </svg>
         <circle r="7" fill="var(--clock-copper)" /><circle r="3" fill="#172c37" />
         <text className="clock-dial__maker" y="182" textAnchor="middle">THE TICKTALE</text>
         <path d="M -52 199 H -8 M 8 199 H 52 M 0 195 L 4 199 L 0 203 L -4 199 Z" fill="none" stroke="currentColor" />
