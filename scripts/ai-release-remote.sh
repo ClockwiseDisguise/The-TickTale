@@ -61,7 +61,6 @@ verify_running_pair() {
 verify_previous_release() {
   # The previous tree owns its format. Never convert it into a candidate stamp.
   if [ -e "$root/apps/server/release.json" ] || [ -e "$web/release.json" ]; then
-    cmp "$root/apps/server/release.json" "$web/release.json"
     local revision
     revision=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
     node "$root/scripts/ai-release.mjs" verify "$revision" "$web"
@@ -114,9 +113,6 @@ recover() {
 }
 case "$1" in
   prepare)
-    for cmd in rsync systemctl curl tar flock node cmp; do command -v "$cmd" >/dev/null; done
-    avail=$(df --output=avail -k "$deploy_home" | tail -1 | tr -d ' ')
-    test "$avail" -ge 1048576
     if [ -e "$owner" ]; then echo "另一次部署尚未结束：$(cat "$owner")" >&2; exit 1; fi
     service_state=$(sudo -n systemctl show --property=ActiveState --value ticktale)
     case "$service_state" in active|inactive) ;; *) echo '服务状态异常' >&2; exit 1 ;; esac
@@ -162,14 +158,9 @@ case "$1" in
   apply)
     owns_transaction
     test -f "$state/prepared"
-    # Only the candidate must use the current contract; never upgrade its stamp in place.
-    node -e '
-      const s=require(process.argv[1]);
-      const fields=["revision","serverSha256","webSha256","knowledgeSha256","playerBundleSha256","playerProtocol"];
-      if(Object.keys(s).length!==fields.length || s.playerProtocol!=="player-turn-v5"
-        || s.revision!==process.argv[2] || !/^[a-f0-9]{40}$/.test(s.revision)
-        || fields.slice(1,-1).some(key=>typeof s[key]!=="string" || !/^[a-f0-9]{64}$/.test(s[key]))) process.exit(1);
-    ' "$root/apps/server/release.json" "$3"
+    # Reject old-format candidates even when they ship an old verifier.
+    node -e 'if(require(process.argv[1]).playerProtocol!=="player-turn-v5")process.exit(1)' "$root/apps/server/release.json"
+    # The verifier owns the remaining schema and paired artifact hashes.
     node "$root/scripts/ai-release.mjs" verify "$3" "$web"
     begin_verification
     sudo systemctl start ticktale

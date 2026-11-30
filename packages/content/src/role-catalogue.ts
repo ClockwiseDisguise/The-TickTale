@@ -1,3 +1,5 @@
+import repositoryRoles from '../repository/roles.json' with { type: 'json' };
+
 export type Category = 'townsfolk' | 'outsider' | 'minion' | 'demon';
 export const roleCategoryNames: Readonly<Record<Category, string>> = {
   townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔',
@@ -88,9 +90,7 @@ export const publicRoleDescriptions: readonly RoleDescription[] = [
   role('Vortox', '涡流', 'demon', '每个夜晚*，选择一名玩家：他死亡。镇民获得错误信息。如果白天无人被处决，邪恶获胜。'),
 ];
 
-export const experimentalRoleDescriptions: readonly RoleDescription[] = [
-  role('Balloonist', '气球驾驶员', 'townsfolk', '每个夜晚，你会得知一名玩家，其角色类型与上次告知的玩家不同。[+0 或 +1 外来者]'),
-];
+export const experimentalRoleDescriptions: readonly RoleDescription[] = repositoryRoles.descriptions as readonly RoleDescription[];
 
 export const allRoleDescriptions: readonly RoleDescription[] = [...publicRoleDescriptions, ...experimentalRoleDescriptions];
 

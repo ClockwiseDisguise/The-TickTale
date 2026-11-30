@@ -27,7 +27,7 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     mkdirSync(dirname(target), { recursive: true });
     cpSync(new URL('../' + path, import.meta.url), target, { recursive: true });
   };
-  for (const path of ['packages/llm/content/player', 'packages/content/role-strategies', 'packages/content/personas',
+  for (const path of ['packages/llm/content/player', 'packages/content/role-strategies', 'packages/content/personas', 'packages/content/repository',
     'packages/content/manifest.json', 'packages/content/knowledge', 'apps/server/src/application/ai-player/config/timing.json']) copyAsset(path);
   const rolePath = 'packages/content/knowledge/full/roles/Saint.json';
   const roleBytes = readFileSync(join(live, rolePath));
@@ -64,6 +64,22 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   });
   set('apps/web/dist/assets/game.js', 'let edition = 1;');
   assert.deepEqual(JSON.parse(readFileSync(join(served, 'release.json'), 'utf8')), old);
+  assert.deepEqual(await verifyRelease(live, old.revision), old);
+  const repositoryPath = 'packages/content/repository/roles.json';
+  const repositoryText = readFileSync(join(live, repositoryPath), 'utf8');
+  for (const mutate of [
+    repository => { repository.descriptions[0].text += ' Changed release rule.'; },
+    repository => { repository.articles.Balloonist.sections.rules[0].text += ' Changed release article.'; },
+  ]) {
+    const repository = JSON.parse(repositoryText);
+    mutate(repository);
+    set(repositoryPath, JSON.stringify(repository));
+    await assert.rejects(verifyRelease(live, old.revision));
+    assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
+  }
+  rmSync(join(live, repositoryPath));
+  await assert.rejects(stampRelease(live, old.revision));
+  set(repositoryPath, repositoryText);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   const timingPath = 'apps/server/src/application/ai-player/config/timing.json';
   const originalTiming = readFileSync(join(live, timingPath), 'utf8');

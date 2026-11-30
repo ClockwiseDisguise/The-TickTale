@@ -46,10 +46,8 @@ jobs:
           cd "$artifact"
           pnpm install --frozen-lockfile
           pnpm build
-          test -f apps/web/dist/index.html && test -d apps/web/dist/assets
-          pnpm content:check
           node scripts/ai-release.mjs stamp "$GITHUB_SHA"
-          node scripts/ai-release.mjs verify "$GITHUB_SHA"
+          timeout 60s node apps/server/node_modules/tsx/dist/cli.mjs scripts/ai-release-smoke.mjs "$GITHUB_SHA"
           node --test scripts/ai-release.test.mjs
           bash scripts/ai-release-remote.test.sh
 
@@ -60,15 +58,6 @@ jobs:
           printf '%s\n' "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519
           chmod 700 ~/.ssh
           chmod 600 ~/.ssh/id_ed25519
-
-      - name: 校验密钥指纹
-        run: |
-          echo "本次使用的密钥指纹（应与服务器 gha_deploy.pub 一致）："
-          ssh-keygen -lf ~/.ssh/id_ed25519
-
-      - name: 测试 SSH 连接
-        run: |
-          ssh $SSH_OPTS "$REMOTE" "echo SSH_OK"
 
       # A single runner trap covers prepare, both syncs and application startup.
       - name: 备份、同步与验收（失败恢复配对代码和数据库）

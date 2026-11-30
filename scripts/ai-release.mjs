@@ -76,7 +76,13 @@ export async function describePlayerBundle(root) {
       ids.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))) throw new Error('Invalid card list: ' + directory);
     entries.push(...ids.map(id => directory + '/' + id + suffix));
   }
-  const contentDigest = fingerprint(await Promise.all(entries.sort().map(async path => [path, await assetText(content, path)])));
+  const contentEntries = await Promise.all(entries.map(async path => [path, await assetText(content, path)]));
+  const repository = JSON.parse(await assetText(content, 'repository/roles.json'));
+  if (!Array.isArray(repository.descriptions) || !repository.articles || typeof repository.articles !== 'object'
+    || Array.isArray(repository.articles)) throw new Error('Invalid repository role assets');
+  contentEntries.push(['repository/role-descriptions', JSON.stringify(repository.descriptions)],
+    ['repository/role-articles', JSON.stringify(repository.articles)]);
+  const contentDigest = fingerprint(contentEntries.sort(compareKeys));
   const rules = JSON.parse(await assetText(content, 'knowledge/manifest.json'));
   if (rules.version !== manifest.knowledge.version || rules.sha256 !== manifest.knowledge.digest ||
       rules.sha256 !== fingerprint(rules.files)) throw new Error('Rules manifest mismatch');
