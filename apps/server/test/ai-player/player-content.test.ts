@@ -39,9 +39,13 @@ it('loads one frozen snapshot with exactly the registered role strategies and th
   expect(Object.keys(content!.strategies.cards).sort()).toEqual([...roleIds, 'unknown'].sort());
   expect(content).toEqual(reordered);
   expect(content!.strategies.digest).toBe(content!.personas.digest);
+  expect(content!.roleActions.digest).toBe(content!.strategies.digest);
+  expect(content!.roleActions.cards).toHaveProperty('imp');
+  expect(content!.roleActions.cards).not.toHaveProperty('soldier');
   expect(content!.rulesSource).toEqual(content!.strategies.rulesSource);
   expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'nickname', 'rewrites', 'stress', 'style', 'summary', 'traits']);
-  for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards, content!.personas,
+  for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards,
+    content!.roleActions, content!.roleActions.cards, content!.personas,
     content!.personas.cards, content!.personas.cards['pink-elf']]) expect(Object.isFrozen(item)).toBe(true);
 });
 
@@ -59,8 +63,8 @@ it('requires a strategy for registered IDs and never substitutes the unknown car
 });
 
 it('rejects a declared strategy card whose role is absent from the registry', async () => {
-  const registeredWithoutImp = roleIds.filter(id => id !== 'imp');
-  await expect(loadRoomPlayerContent(registeredWithoutImp)).rejects.toThrow(/role-strategies\/imp\.md/);
+  const registeredWithoutSoldier = roleIds.filter(id => id !== 'soldier');
+  await expect(loadRoomPlayerContent(registeredWithoutSoldier)).rejects.toThrow(/role-strategies\/soldier\.md/);
 });
 
 it('uses the catalogue’s public ability and category in script order and omits unknown cards', () => {

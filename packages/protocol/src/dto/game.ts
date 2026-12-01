@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { chatParticipantSchema } from './chat.js';
-import { gameInformationSchema, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES } from '@ticktale/core';
+import { gameInformationSchema, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, validPlayerCountRange } from '@ticktale/core';
 import { nominationRecordSchema, publicClaimCommandSchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
@@ -55,6 +55,8 @@ export const decisionSchema = z.strictObject({
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
+  allowedCounts: z.array(z.number().int().min(0).max(20)).max(21).optional(),
+  grantedByOther: z.literal(true).optional(),
   roles: z.array(identifierSchema).max(100), pairs: z.array(pairChoiceSchema).max(400),
   information: informationFormSchema.optional(),
   dreamerInformation: dreamerInformationFormSchema.optional(),
@@ -65,9 +67,10 @@ export const decisionSchema = z.strictObject({
   grimoire: grimoireFormSchema.optional(),
   registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
-}).refine(decision => decision.min <= decision.max
+}).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
   if ((decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
+    || (decision.grantedByOther && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
     || (decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire
     || (decision.type === 'dreamerInformation') !== !!decision.dreamerInformation || (decision.type === 'savantInformation') !== !!decision.savantInformation
     || (decision.type === 'artistInformation') !== !!decision.artistInformation || (decision.type === 'madness') !== !!decision.madness

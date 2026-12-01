@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { baron, gossip, moonchild, spy, recluse, slayer } from '@ticktale/characters';
+import { barber, baron, gossip, imp, moonchild, spy, recluse, slayer } from '@ticktale/characters';
 import { createDecisionGateway, type DecisionGateway } from '@ticktale/core';
 import type { RoomId, AccountId, RoleId } from '@ticktale/core';
 import { createInMemoryRoomRepository, createInMemoryJoinThrottle, createRoomManager, type RoomManager } from '@ticktale/room';
 import { createTestRandom, createTestRegistry, createTestRoomKeyHasher, createHumanRoom, setTestPreset, startTestGame, createTestGameIds } from '../../../../packages/room/test/test-kit.js';
-import { planPlayerActions, actionCommand, createSeatActionBindings, shortcutVoteAnswer } from '../../src/application/ai-player/runtime/room-ai-actions.js';
-import { createInitialPlayerState } from '@ticktale/llm/player';
+import { planPlayerActions, actionCommand, createSeatActionBindings, defaultAnswer, shortcutVoteAnswer } from '../../src/application/ai-player/runtime/room-ai-actions.js';
+import { buildTurnContract, createInitialPlayerState, parseTurnOutput } from '@ticktale/llm/player';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
 import type { SnapshotDto } from '@ticktale/protocol';
@@ -34,6 +34,23 @@ it('keeps nomination opportunity keys stable for the day while refreshing candid
   expect(before.key).toBe('nominate-2');
   expect(after.key).toBe(before.key);
   expect(after.task).toMatchObject({ candidates: [1, 2, 4, 5] });
+});
+
+it('labels ability targets from the generated action commands instead of option text', () => {
+  const snapshot = voteFixture({ alive: true }).snapshot;
+  Object.assign(snapshot.game!, { dayNumber: 1, dayStage: 'chat', voting: null });
+  Object.assign(snapshot.game!.self!, { role: 'slayer', remaining: 1, dayAbilities: [
+    { role: 'artist', epoch: 'a', remaining: 1 }, { role: 'juggler', epoch: 'j', remaining: 1, firstDay: 1 },
+  ] });
+  snapshot.setup.script = { id: 's', name: 's', minPlayers: 5, maxPlayers: 5, roles: ['slayer', 'imp'] };
+  const plans = planPlayerActions(snapshot, false, 1000);
+  const options = (ability: string) => {
+    const plan = plans.find(plan => plan.ability === ability)!;
+    return plan.task.kind === 'ability' ? plan.task.options : [];
+  };
+  expect(options('slayer').find(option => option.id === '3')).toMatchObject({ targetSeats: [3] });
+  expect(options('artist').find(option => option.id === 'seat-3-good')).toMatchObject({ targetSeats: [3] });
+  expect(options('juggler').find(option => option.id === 'g3r0')).toMatchObject({ targetSeats: [3] });
 });
 
 it.each([
@@ -120,11 +137,16 @@ it('passes optional role and empty targets through the real player decision gate
     const read = async () => ({ room: { status: 'playing' }, setup: {}, game: mapGameSnapshot(await manager.getGameSnapshot(rid, actor)) }) as SnapshotDto;
     for (const kind of ['chooseRole', 'choosePlayers', 'chooseAlignment'] as const) {
       await expect.poll(async () => (await read()).game?.decisions[0]?.type).toBe(kind === 'choosePlayers' ? 'choosePlayer' : kind);
-      const plan = planPlayerActions(await read(), false, 1000)[0]!;
+      const snapshot = await read();
+      const plan = planPlayerActions(snapshot, false, 1000)[0]!;
       const answer = kind === 'chooseRole' ? { kind, roleId: null } as const : kind === 'choosePlayers' ? { kind, seats: [] } as const : { kind, alignment: 'evil' } as const;
       if (kind === 'chooseRole') expect(plan.task).toMatchObject({ prompt: '原始问题', allowSkip: true });
       const command = actionCommand(plan, answer, kind);
-      if (kind === 'choosePlayers') for (const seats of [[1, 1], [1, 2, 3], [9]]) {
+      if (kind === 'choosePlayers') {
+        snapshot.game!.decisions[0]!.allowedCounts!.push(1);
+        expect(plan.task).toMatchObject({ min: 0, max: 2, allowedCounts: [0, 2] });
+      }
+      if (kind === 'choosePlayers') for (const seats of [[1], [1, 1], [1, 2, 3], [9]]) {
         await expect(bound.execute('invalid-' + seats.join('-'), { type: 'decision.answer', decisionId: plan.decisionId!, answer: seats }, () => true).accepted).rejects.toThrow();
       }
       const denied = createSeatActionBindings(manager).bind(actor, rid, 'old-game', 1).execute('late', command, () => true);
@@ -135,6 +157,40 @@ it('passes optional role and empty targets through the real player decision gate
     }
     await night.completed;
     expect(results).toEqual([undefined, undefined, 'evil']);
+  } finally { manager.dispose(); }
+});
+
+it('projects a real Barber swap and the Imp attack as distinct choices for the same authorized Demon', async () => {
+  const registry = createTestRegistry();
+  for (const plugin of [barber, baron, { ...imp, firstNightOrder: undefined, hooks: { onNight: imp.hooks.onNight } }]) registry.register(plugin);
+  const manager = managerFor(registry);
+  const demon = 'p5' as AccountId;
+  try {
+    await startRoom(manager, ['barber', 'butler', 'washerwoman', 'baron', 'imp']);
+    await manager.dispatch(rid, host, { type: 'enterNight' }).completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    const night = manager.dispatch(rid, host, { type: 'enterNight' });
+    const pending = async (viewer: AccountId) => {
+      await expect.poll(async () => (await manager.getGameSnapshot(rid, viewer)).decisions.length).toBeGreaterThan(0);
+      return (await manager.getGameSnapshot(rid, viewer)).decisions[0]!.decision.id;
+    };
+    const read = async () => ({ room: { status: 'playing' }, setup: {}, game: mapGameSnapshot(await manager.getGameSnapshot(rid, demon)) }) as SnapshotDto;
+    const ownId = await pending(demon);
+    const own = planPlayerActions(await read(), false, 1000)[0]!;
+    expect(own.task).toMatchObject({ kind: 'choosePlayers', min: 1, max: 1 });
+    expect(own.task).not.toHaveProperty('grantedByOther');
+    await manager.answerDecision(rid, demon, ownId, [1]);
+    await manager.answerDecision(rid, host, await pending(host), { confirmed: true });
+    const giftId = await pending(demon);
+    const snapshot = await read();
+    const gift = planPlayerActions(snapshot, false, 1000)[0]!;
+    expect(snapshot.game!.decisions[0]).toMatchObject({ roleId: 'imp', actorSeat: 5, ownerSeat: 5 });
+    expect((await manager.getGameSnapshot(rid, actor)).decisions).toEqual([]);
+    expect(gift.task).toMatchObject({ kind: 'choosePlayers', grantedByOther: true, allowedCounts: [0, 2] });
+    expect(gift.task).not.toHaveProperty('roleId');
+    await expect(manager.answerDecision(rid, demon, giftId, [2])).rejects.toThrow();
+    await manager.answerDecision(rid, demon, giftId, []);
+    await night.completed;
   } finally { manager.dispose(); }
 });
 
@@ -178,6 +234,8 @@ it('keeps the real nomination, vote and declaration acceptance independent of st
     await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
     const snapshot = { room: { status: 'playing' }, setup: {}, game: mapGameSnapshot(await manager.getGameSnapshot(rid, actor)) } as SnapshotDto;
     const slayerPlan = planPlayerActions(snapshot, false, 1000).find(p => p.ability === 'slayer')!;
+    expect(slayerPlan.task).toMatchObject({ allowSkip: true });
+    expect(defaultAnswer(slayerPlan.task)).toBeUndefined();
     await manager.chatSend(rid, actor, { kind: 'public' }, '我开枪');
     expect((await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeUndefined();
     await manager.dispatch(rid, host, { type: 'nominations' }).completed;
@@ -241,9 +299,14 @@ it.each(['day', 'night'])('offers the real Moonchild declaration on the day of i
     if (when === 'night') expect(snapshot.game?.dawn?.deaths).toContain(1);
     else expect(death).toBe(true);
     const plan = planPlayerActions(snapshot, when === 'day' && death, 1000).find(p => p.ability === 'moonchild')!;
-    expect(plan.task).toMatchObject({ kind: 'ability', options: expect.arrayContaining([{ id: '2', description: expect.any(String) }]) });
+    expect(plan.task).toMatchObject({ kind: 'ability', allowSkip: false, options: expect.arrayContaining([{ id: '2', description: expect.any(String), targetSeats: [2] }]) });
+    const state = createInitialPlayerState([2, 3, 4, 5], { cardId: 'test' });
+    const scope = { seats: [1, 2, 3, 4, 5], roleIds: ['moonchild'] };
+    expect(buildTurnContract(plan.task, state, scope).properties.answer).toMatchObject({ properties: { kind: { const: 'ability' } } });
+    expect(() => parseTurnOutput({ update: {}, answer: { kind: 'skip' } }, plan.task, state, scope)).toThrow();
     const bound = createSeatActionBindings(manager).bind(actor, rid, gameId, 1);
-    const op = bound.execute('moon', actionCommand(plan, { kind: 'ability', optionId: '2' }, 'moon'), () => true);
+    const fallback = defaultAnswer(plan.task, undefined, () => 0)!;
+    const op = bound.execute('moon', actionCommand(plan, fallback, 'moon'), () => true);
     await op.accepted;
     await expect.poll(async () => (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeTruthy();
     const review = (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview!;

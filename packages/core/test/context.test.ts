@@ -578,6 +578,20 @@ describe('context factory choose wiring', () => {
     await expect(pending).resolves.toEqual(ref(2));
   });
 
+  it('keeps the pending display counts separate from the gateway answer constraint', async () => {
+    const { factory, state, gateway } = setup([testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp' })], [washerwoman, imp]);
+    const context = factory.buildContext(state.players[0]!);
+    const candidates = [ref(1), ref(2)];
+    const result = context.choose.players({ prompt: 'pick a pair or pass', candidates, count: 2, optional: true });
+    const pending = gateway.pending()[0]!;
+    const display = pending.question as { count: { allowedCounts: number[] } };
+    display.count.allowedCounts.push(1);
+    expect(() => gateway.answer(pending.id, [1])).toThrow(DecisionGatewayError);
+    expect(gateway.pending()[0]?.id).toBe(pending.id);
+    gateway.answer(pending.id, [1, 2]);
+    await expect(result).resolves.toEqual(candidates);
+  });
+
   it('supports counted and optional player choices', async () => {
     const { state, factory, gateway } = setup(
       [

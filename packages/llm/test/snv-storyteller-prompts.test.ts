@@ -5,6 +5,13 @@ import { projectQuestion, renderAnswerContract } from '../src/storyteller/prompt
 const question = (form: QuestionForm): FreeformQuestion<unknown> => ({ type: 'freeform', prompt: '私密说书裁定', actorSeat: 1, roleId: 'artist', form, schema: { parse: value => value } });
 const answer = (form: QuestionForm) => JSON.parse(renderAnswerContract(question(form)).example).answer;
 
+it('preserves explicit count alternatives when a player choice is rendered for the storyteller', () => {
+  const choice = { type: 'choosePlayer', prompt: '选择', candidates: [1, 2].map(seat => ({ seat, alive: true })),
+    count: { min: 0, max: 2, allowedCounts: [0, 2] } } as const;
+  expect(projectQuestion(choice).question.count).toEqual(choice.count);
+  expect(renderAnswerContract(choice).instructions).toContain('0 或 2');
+});
+
 it('Dreamer contract selects a permitted pair for the exact target and excludes unknown private fields', () => {
   const form = { type: 'dreamerInformation', targetSeat: 2, goodRoles: ['monk'], evilRoles: ['imp'], pairs: [{ goodRole: 'monk', evilRole: 'imp', internalTruth: 'private-marker' }], privateCache: 'private-marker' } as unknown as QuestionForm;
   expect(answer(form)).toEqual({ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' });

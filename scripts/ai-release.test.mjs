@@ -27,7 +27,8 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     mkdirSync(dirname(target), { recursive: true });
     cpSync(new URL('../' + path, import.meta.url), target, { recursive: true });
   };
-  for (const path of ['packages/llm/content/player', 'packages/content/role-strategies', 'packages/content/personas', 'packages/content/repository',
+  for (const path of ['packages/llm/content/player', 'packages/llm/content/storyteller', 'packages/content/role-strategies', 'packages/content/role-actions',
+    'packages/content/storyteller-roles', 'packages/content/personas', 'packages/content/repository',
     'packages/content/manifest.json', 'packages/content/knowledge', 'apps/server/src/application/ai-player/config/timing.json']) copyAsset(path);
   const rolePath = 'packages/content/knowledge/full/roles/Saint.json';
   const roleBytes = readFileSync(join(live, rolePath));
@@ -111,7 +112,8 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   await assert.rejects(verifyRelease(live, old.revision));
   set(rolePath, roleBytes);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
-  for (const path of ['packages/llm/content/player/common.md', 'packages/content/role-strategies/imp.md',
+  for (const path of ['packages/llm/content/player/shared/common.md', 'packages/llm/content/player/action/common-rules.md',
+    'packages/content/role-strategies/imp.md', 'packages/content/role-actions/imp.md', 'packages/content/storyteller-roles/imp.md',
     'packages/content/personas/cold-recorder.json', 'apps/server/src/application/ai-player/config/timing.json']) {
     const original = readFileSync(join(live, path), 'utf8');
     rmSync(join(live, path));
@@ -120,6 +122,15 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     await assert.rejects(verifyRelease(live, old.revision));
     const changed = await stampRelease(live, old.revision);
     assert.notEqual(changed.playerBundleSha256, old.playerBundleSha256);
+    set(path, original);
+    assert.deepEqual(await stampRelease(live, old.revision), old);
+  }
+  for (const path of ['packages/llm/content/storyteller/system.md', 'packages/llm/content/storyteller/scenarios/bluffs.md']) {
+    const original = readFileSync(join(live, path), 'utf8');
+    set(path, original + '\nChanged storyteller asset.\n');
+    await assert.rejects(verifyRelease(live, old.revision));
+    const changed = await stampRelease(live, old.revision);
+    assert.notEqual(changed.serverSha256, old.serverSha256);
     set(path, original);
     assert.deepEqual(await stampRelease(live, old.revision), old);
   }

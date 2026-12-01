@@ -1,12 +1,14 @@
 import type { StorytellerQuestion } from '@ticktale/core';
 import type { PromptMessage } from '../../client/chat-completion.js';
-import { renderAnswerContract } from './contract.js';
+import type { StorytellerScenario } from '../content.js';
+import { renderAnswerContract, type AnswerContract } from './contract.js';
 import type { StorytellerPromptContext } from './context.js';
-import { projectQuestion } from './projection.js';
-import { STORYTELLER_PROMPT_VERSION, STORYTELLER_SYSTEM_PROMPT } from './system.js';
+import { projectPresentedQuestion, questionForDisplay } from './projection.js';
+import { STORYTELLER_PROMPT_TEXT, STORYTELLER_PROMPT_VERSION, STORYTELLER_SYSTEM_PROMPT } from './system.js';
 
 export interface StorytellerPrompt {
   readonly version: number;
+  readonly promptDigest: string;
   readonly messages: readonly PromptMessage[];
 }
 
@@ -41,16 +43,40 @@ function truncatePrevious(previous: string): string {
   return truncateMiddle(previous, MAX_REPAIR_PREVIOUS_CHARS);
 }
 
-function renderQuestionBlock(question: StorytellerQuestion, context?: StorytellerPromptContext): string {
-  const projected = projectQuestion(question, context);
-  const contract = renderAnswerContract(question);
+export function resolveStorytellerScenario(question: StorytellerQuestion): StorytellerScenario | undefined {
+  if (question.type === 'registerPlayer') return 'registration';
+  if (question.type === 'choosePlayer') return 'choose-player';
+  if (question.type !== 'freeform') return undefined;
+  switch (question.form?.type) {
+    case 'bluffs': return 'bluffs';
+    case 'information': return question.form.editable && question.form.shape !== 'none' ? 'fake-info' : undefined;
+    case 'pairInformation': case 'dreamerInformation': {
+      const reference = question.reference;
+      return reference && typeof reference === 'object' && 'reason' in reference
+        && (reference.reason === 'malady' || reference.reason === 'vortox') ? 'fake-info' : undefined;
+    }
+    case 'madness': return 'madness';
+    case 'savantInformation': case 'artistInformation': return 'special-info';
+    default: return undefined;
+  }
+}
+
+function renderQuestionBlock(question: StorytellerQuestion, contract: AnswerContract, context?: StorytellerPromptContext): string {
+  const projected = projectPresentedQuestion(question, context);
   const sections: string[] = [];
   sections.push(`【当前决策】\n${JSON.stringify(projected.question, null, 2)}`);
+  const scenario = resolveStorytellerScenario(question);
+  const guides = scenario ? [STORYTELLER_PROMPT_TEXT.scenarios[scenario]] : [];
+  const cards = context?.directorGuides?.cards;
+  for (const role of new Set([question.roleId, question.registrationQuery?.abilityRole])) {
+    if (role && cards && Object.hasOwn(cards, role)) guides.push(`${role}\n${cards[role]}`);
+  }
+  if (guides.length) sections.push('【裁决指引】\n' + guides.join('\n\n'));
   sections.push(`【回答契约】\n${contract.instructions}\n示例信封：\n${contract.example}`);
   sections.push('【输出】\n只输出一个 JSON 对象，且顶层只有 "answer" 字段。不要输出 Markdown、代码围栏、解释或思考过程。');
   // Reserve the same room in ordinary requests so a repair retains identical evidence.
   const repairReserve = MAX_REPAIR_PREVIOUS_CHARS + MAX_REPAIR_ERROR_CHARS
-    + contract.instructions.length + contract.example.length + 1000;
+    + STORYTELLER_PROMPT_TEXT.repair.length + contract.instructions.length + contract.example.length + 1000;
   const budget = MAX_STORYTELLER_PROMPT_CHARS - STORYTELLER_SYSTEM_PROMPT.length
     - repairReserve - sections.join('\n\n').length - 20;
   if (budget < 0) throw new Error('当前题目与回答契约超出提示词预算');
@@ -101,11 +127,13 @@ export function buildStorytellerPrompt(
   question: StorytellerQuestion,
   context?: StorytellerPromptContext,
 ): StorytellerPrompt {
+  const displayed = questionForDisplay(question, context);
   return {
     version: STORYTELLER_PROMPT_VERSION,
+    promptDigest: STORYTELLER_PROMPT_TEXT.digest,
     messages: [
       { role: 'system', content: STORYTELLER_SYSTEM_PROMPT },
-      { role: 'user', content: renderQuestionBlock(question, context) },
+      { role: 'user', content: renderQuestionBlock(displayed, renderAnswerContract(displayed), context) },
     ],
   };
 }
@@ -119,20 +147,19 @@ export function buildStorytellerRepairPrompt(
   const previous = repair.previous.trim().length === 0 ? '（空）' : truncatePrevious(repair.previous);
   const errorText = repair.error.trim();
   const error = errorText.length === 0 ? '（未提供）' : truncateMiddle(errorText, MAX_REPAIR_ERROR_CHARS);
-  const contract = renderAnswerContract(question);
+  const displayed = questionForDisplay(question, context);
+  const contract = renderAnswerContract(displayed);
   const instruction = [
-    '上一次回答无法解析或不符合约束。',
-    '上一次输出见上一条 assistant 消息（过长时仅保留头尾）。',
+    STORYTELLER_PROMPT_TEXT.repair,
     `错误：${error}`,
-    '请保持原裁决意图，只修正格式或约束。',
     `【回答契约】\n${contract.instructions}\n示例信封：\n${contract.example}`,
-    '只输出一个 JSON 对象，且顶层只有 "answer" 字段。不要输出其他内容。',
   ].join('\n\n');
   return {
     version: STORYTELLER_PROMPT_VERSION,
+    promptDigest: STORYTELLER_PROMPT_TEXT.digest,
     messages: [
       { role: 'system', content: STORYTELLER_SYSTEM_PROMPT },
-      { role: 'user', content: renderQuestionBlock(question, context) },
+      { role: 'user', content: renderQuestionBlock(displayed, contract, context) },
       { role: 'assistant', content: previous },
       { role: 'user', content: instruction },
     ],

@@ -14,6 +14,11 @@ const vote: PlayerActionTask = {
 const recover = (value: unknown, task: PlayerSpeechTask | PlayerActionTask = speech) =>
   recoverTurnOutput(value, task, initial(), scope);
 
+it('rejects a half-pair even when recovering the output envelope', () => {
+  const task = { kind: 'choosePlayers', min: 0, max: 2, candidates: [1, 2], allowedCounts: [0, 2] } as const;
+  expect(() => recover({ answer: { kind: 'choosePlayers', seats: [1] } }, task)).toThrow();
+});
+
 describe('decodePlayerResponse', () => {
   it('keeps ordinary valid JSON untouched', () => {
     expect(decodePlayerResponse('{"update":{},"answer":{"silent":true}}')).toEqual({
@@ -196,6 +201,14 @@ describe('recoverTurnOutput', () => {
     }, vote).output).toEqual({
       update: { strategy: { stance: 'watch' } }, answer: { kind: 'vote', raised: true, useDeadVote: true },
     });
+  });
+
+  it('retains a legal target and strategy change when discarding a forbidden notebook rewrite', () => {
+    const answer = { kind: 'choosePlayers', seats: [4] };
+    const strategy = { note: '核对四号线索' };
+    expect(recover({ update: { memory: { notebook: '试图重写旧笔记' }, strategy }, answer }, {
+      kind: 'choosePlayers', candidates: [2, 4], min: 1, max: 1,
+    })).toEqual({ output: { update: { strategy }, answer }, fixes: ['update.memory'] });
   });
 
   it.each([

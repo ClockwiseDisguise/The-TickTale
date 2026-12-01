@@ -2,19 +2,22 @@ import { createHash } from 'node:crypto';
 import { parsePlayerTiming, type PlayerTiming } from './player-timing.js';
 import { characterName } from '@ticktale/characters';
 import { loadPersonas } from '@ticktale/content/personas';
+import { loadRoleActions } from '@ticktale/content/role-actions';
 import { loadRoleStrategies } from '@ticktale/content/role-strategies';
 import { publicRoleDescription, publicRoleNameAliases } from '@ticktale/content/roles';
 import type { PlayerContent, PublicRoleCard } from '@ticktale/llm/player';
 import { loadPlayerPromptText } from '@ticktale/llm/player-content';
 
 export async function loadRoomPlayerContent(registeredRoleIds: readonly string[]): Promise<PlayerContent> {
-  const [prompts, strategies, personas] = await Promise.all([
-    loadPlayerPromptText(), loadRoleStrategies(registeredRoleIds), loadPersonas(),
+  const [prompts, strategies, personas, roleActions] = await Promise.all([
+    loadPlayerPromptText(), loadRoleStrategies(registeredRoleIds), loadPersonas(), loadRoleActions(registeredRoleIds),
   ]);
   const rulesSource = strategies.rulesSource;
-  if (strategies.version !== personas.version || strategies.digest !== personas.digest ||
-      rulesSource.version !== personas.rulesSource.version || rulesSource.digest !== personas.rulesSource.digest) {
-    throw Error('@ticktale/content/manifest.json produced inconsistent card snapshots');
+  for (const cards of [personas, roleActions]) {
+    if (strategies.version !== cards.version || strategies.digest !== cards.digest ||
+        rulesSource.version !== cards.rulesSource.version || rulesSource.digest !== cards.rulesSource.digest) {
+      throw Error('@ticktale/content/manifest.json produced inconsistent card snapshots');
+    }
   }
   const registeredIds = new Set(registeredRoleIds);
   for (const id of Object.keys(strategies.cards)) {
@@ -23,7 +26,7 @@ export async function loadRoomPlayerContent(registeredRoleIds: readonly string[]
     const role = publicRoleDescription(id);
     if (!role || ![role.name,...publicRoleNameAliases(id)].includes(characterName(id)??'')) throw Error('@ticktale/content/roles has a missing or mismatched role name for ' + id);
   }
-  return Object.freeze({ prompts, strategies, personas, rulesSource });
+  return Object.freeze({ prompts, strategies, personas, roleActions, rulesSource });
 }
 
 export function roomPlayerBundle(content: PlayerContent, timing: PlayerTiming) {

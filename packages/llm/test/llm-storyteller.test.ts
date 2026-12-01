@@ -54,6 +54,36 @@ const playerChoice: StorytellerQuestion = {
 };
 
 describe('LLM storyteller provider', () => {
+  it.each([
+    { name: 'default budget permits a 16-second decision', delay: 15_827, timeoutMs: undefined, abortAt: undefined },
+    { name: 'explicit timeout stops the request', delay: 15_827, timeoutMs: 12_000, abortAt: 12_000 },
+    { name: 'total budget caps a longer explicit timeout', delay: 30_100, timeoutMs: 60_000, abortAt: 30_000 },
+  ])('$name', async ({ delay, timeoutMs, abortAt }) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    try {
+      const aborted: number[] = [];
+      const provider = createLlmStoryteller({ timeoutMs, thinking: 'enabled', loadCredentials: async () => [credentials[0]!],
+        fetch: (_url, init) => new Promise((resolve, reject) => {
+          const response = setTimeout(() => resolve(completion('{"answer":"good"}')), delay);
+          init.signal.addEventListener?.('abort', () => {
+            aborted.push(Date.now());
+            clearTimeout(response);
+            reject(new Error('Request was aborted'));
+          });
+        }),
+      });
+      const result = provider.decide(alignment).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(Math.max(delay, abortAt ?? 0));
+      if (abortAt === undefined) {
+        expect(aborted).toEqual([]);
+        expect(await result).toBe('good');
+      } else {
+        expect(aborted).toEqual([abortAt]);
+        expect(await result).toBeInstanceOf(LlmStorytellerError);
+      }
+    } finally { vi.useRealTimers(); }
+  });
   it('adapts its default output budget to the live preset maximum', async () => {
     const fake = recorder(completion('{"answer":"good"}'));
     const provider = createLlmStoryteller({ fetch: fake.fetch, loadCredentials: async () => [{
@@ -350,6 +380,14 @@ describe('LLM storyteller provider', () => {
     await expect(provider.decide(playerChoice)).resolves.toEqual([{ seat: 1, alive: true }]);
     expect(calls).toHaveLength(2);
     expect(calls[1]!.messages[3]!.content).toContain('seat 99 不在 candidates 中');
+  });
+
+  it('repairs a disallowed intermediate count before returning an optional pair', async () => {
+    const { fetch, calls } = recorder(completion('{"answer":[1]}'), completion('{"answer":[1,2]}'));
+    const provider = createLlmStoryteller({ loadCredentials: async () => credentials, fetch });
+    await expect(provider.decide({ ...playerChoice, count: { min: 0, max: 2, allowedCounts: [0, 2] } }))
+      .resolves.toEqual(playerChoice.candidates);
+    expect(calls).toHaveLength(2);
   });
 
   it('repairs an invalid registration team even when allowed is empty', async () => {

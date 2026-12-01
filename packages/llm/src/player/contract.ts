@@ -1,7 +1,6 @@
 import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './chat.js';
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
-import { isLightweightDecisionTask } from './task-policy.js';
 import {
   bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
@@ -14,8 +13,8 @@ export function parseTurnOutput(
 ): TurnOutput<SpeechAnswer | PlayerActionAnswer> {
   const row = object(value);
   keys(row, ['update', 'answer']);
-  if (isLightweightDecisionTask(task) && Object.hasOwn(object(row.update), 'memory')) {
-    throw new Error('提名和投票任务不可更新 memory');
+  if (task.kind !== 'speech' && Object.hasOwn(object(row.update), 'memory')) {
+    throw new Error('行动任务不可更新 memory');
   }
   return {
     update: parseStatePatch(row.update, state, scope),
@@ -82,7 +81,8 @@ function actionSchema(task: PlayerActionTask): JsonSchema {
   switch (task.kind) {
     case 'choosePlayers':
       return actionShape(task.kind, {
-        seats: { type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true },
+        seats: { type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true,
+          ...(task.allowedCounts && { anyOf: task.allowedCounts.map(count => ({ minItems: count, maxItems: count })) }) },
       });
     case 'chooseRole':
       return actionShape(task.kind, { roleId: choice(roleChoices(task)) });
@@ -129,6 +129,6 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
     $defs: {
       seat: choice(scope.seats), roleId: choice(roleIds),
     },
-    ...shape({ update: patchSchema(state, roleIds, { allowMemory: !isLightweightDecisionTask(task) }), answer }, ['update', 'answer']),
+    ...shape({ update: patchSchema(state, roleIds, { allowMemory: task.kind === 'speech' }), answer }, ['update', 'answer']),
   };
 }

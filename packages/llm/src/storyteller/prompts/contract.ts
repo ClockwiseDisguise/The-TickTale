@@ -49,8 +49,9 @@ function pickRole(value: JsonValue | undefined, roles: readonly string[]): strin
 
 function playerContract(question: Extract<StorytellerQuestion, { type: 'choosePlayer' }>): AnswerContract {
   const seats = question.candidates.slice(0, question.count.min).map((candidate) => candidate.seat);
+  const lengths = question.count.allowedCounts?.join(' 或 ') ?? `${question.count.min}–${question.count.max}`;
   const instruction = [
-    `answer 必须是候选座位数组，长度 ${question.count.min}–${question.count.max}，座位不能重复，且只能取自 candidates。`,
+    `answer 必须是候选座位数组，长度 ${lengths}，座位不能重复，且只能取自 candidates。`,
     question.count.min === 0 ? '允许空数组 []。' : '不能返回空数组。',
     question.candidates.length === 0 ? '当前 candidates 为空。' : '',
   ].filter(Boolean).join(' ');

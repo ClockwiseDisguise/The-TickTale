@@ -217,6 +217,25 @@ describe('麻脸巫婆角色变化', () => {
 });
 
 describe('理发师死亡后的恶魔选择', () => {
+  it.each(['barber', 'seamstress'])('rejects one target at the gateway before %s can consume the selection', async role => {
+    const h = harness([role, 'fanggu', 'villager', 'villager'], [[3]]);
+    if (role === 'barber') await h.ctx(2).kill(h.player(1));
+    await expect(h.act()).rejects.toThrow(/scripted answer did not pass validation/);
+    expect(h.state.journal.entries.some(entry => entry.event.type === 'choice.made')).toBe(false);
+    expect(h.pluginStates.get(1)?.usesRemaining?.seamstress).toBeUndefined();
+  });
+
+  it('preserves the real Seamstress use on pass and resolves an exact pair', async () => {
+    const h = harness(['seamstress', 'fanggu', 'villager', 'villager'], [[], [3, 4]]);
+    await h.act();
+    expect(h.pluginStates.get(1)?.usesRemaining?.seamstress).toBeUndefined();
+    await h.act();
+    expect(h.pluginStates.get(1)?.usesRemaining?.seamstress).toBe(0);
+    expect(h.messages(1)).toContainEqual(expect.objectContaining({ actualMessage: {
+      type: 'sameAlignment', players: [{ seat: 3 }, { seat: 4 }], yes: true,
+    } }));
+  });
+
   it('白天死亡当晚让恶魔交换两人的角色，阵营保留并可选择死者', async () => {
     const h = harness(['barber', 'fanggu', 'assassin', 'villager'], [[3, 4]]);
     h.state.phase = 'day';

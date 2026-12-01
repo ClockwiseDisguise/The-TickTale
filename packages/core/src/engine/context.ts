@@ -48,6 +48,7 @@ import type { AbilityIdentity, AbilityInstanceId } from '../status/status-effect
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
 import type { Storyteller } from '../ports/storyteller.js';
+import { allowsPlayerCount } from '../storyteller/decision-point.js';
 import { createRevivalActions } from '../revival/revival-actions.js';
 import { changePlayerRole, RoleChangeError } from '../rules/role-change.js';
 import { abilityIdentityFor, createEffectRuntime } from '../status/effect-runtime.js';
@@ -59,6 +60,7 @@ import type {
   ChooseRoleQuestion,
   FreeformQuestion,
   PlayerCountRange,
+  PlayerChoiceOrigin,
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../storyteller/decision-point.js';
@@ -498,7 +500,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           recordGameEvent(state, { audience: {kind:'seat',seat:player.seat}, actorSeat:player.seat, event: selection
             ? {type:'choice.made',chooserSeat:player.seat,displayRole:ability.role,choiceKind,selection}
             : {type:'choice.passed',chooserSeat:player.seat,displayRole:ability.role,choiceKind} });
-        }, async () => {});
+        }, async () => {}, player.seat !== self.seat ? { grantedByOther: true } : {});
       },
       gameFlags: {
         get: key => readonlySnapshot(state.ruleState?.[key] as unknown) as import('../domain/json.js').JsonValue | undefined,
@@ -700,6 +702,7 @@ function createChooseContext(
   nextDecisionId: () => DecisionId,
   record: (kind:'player'|'role',selection:{seats:number[]}|{role:string}|undefined)=>void,
   selected: (targets: readonly PlayerRef[]) => Promise<void>,
+  origin: PlayerChoiceOrigin = {},
 ): ChooseContext {
   async function openPlayerChoice(
     prompt: string,
@@ -707,11 +710,12 @@ function createChooseContext(
     count: PlayerCountRange,
   ): Promise<readonly PlayerRef[]> {
     const question: ChoosePlayerQuestion = {
+      ...origin,
       actorSeat: self.seat, roleId: self.role,
       type: 'choosePlayer',
       prompt,
       candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
-      count,
+      count: structuredClone(count),
     };
     const picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
       kind: 'choose',
@@ -749,6 +753,7 @@ function createChooseContext(
     const count: PlayerCountRange = {
       min: options.optional ? 0 : options.count,
       max: options.count,
+      ...(options.optional && options.count > 1 ? { allowedCounts: [0, options.count] } : {}),
     };
     const picked = await openPlayerChoice(options.prompt, options.candidates, count);
     return picked.length === 0 && options.optional ? undefined : picked;
@@ -762,6 +767,7 @@ function createChooseContext(
     options: ChooseRoleOptions & { readonly optional?: boolean },
   ): Promise<Role | undefined> {
     const question: ChooseRoleQuestion = {
+      ...origin,
       actorSeat: self.seat, roleId: self.role,
       type: 'chooseRole',
       optional: options.optional === true,
@@ -798,9 +804,9 @@ function parsePlayerChoices(
   if (!Array.isArray(answer)) {
     throw new EngineContextError('player choice must be an array of seats');
   }
-  if (answer.length < count.min || answer.length > count.max) {
+  if (!allowsPlayerCount(count, answer.length)) {
     throw new EngineContextError(
-      `player choice takes ${count.min}..${count.max} players, got ${answer.length}`,
+      `player choice takes ${count.allowedCounts?.join(' or ') ?? `${count.min}..${count.max}`} players, got ${answer.length}`,
     );
   }
   const picked = answer.map((entry) => canonicalPlayer(entry, candidates));

@@ -1,25 +1,32 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
+import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildTurnContract } from './contract.js';
 import { extractOwnStatements, groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
-import { isLightweightDecisionTask } from './task-policy.js';
-import type { PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
+import type { PlayerActionTask, PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
   readonly protocolVersion: string;
   readonly contentVersion: string;
   readonly digest: string;
-  readonly common: string;
-  readonly output: string;
-  readonly repair: string;
-  readonly alignments: Readonly<Record<PlayerAlignment | 'unknown', string>>;
-  readonly tasks: Readonly<Record<PlayerTask['kind'], string>>;
+  readonly shared: Readonly<{
+    common: string;
+    repair: string;
+    alignments: Readonly<Record<PlayerAlignment | 'unknown', string>>;
+  }>;
+  readonly speech: Readonly<{ output: string; guide: string }>;
+  readonly action: Readonly<{
+    output: string;
+    commonRules: string;
+    tasks: Readonly<Record<PlayerActionTask['kind'], string>>;
+  }>;
 }
 
 export interface PlayerContent {
   readonly prompts: PlayerPromptText;
   readonly strategies: CardSnapshot<string>;
+  readonly roleActions: CardSnapshot<string>;
   readonly personas: CardSnapshot<PersonaCard>;
   readonly rulesSource: Readonly<{ version: string; digest: string }>;
 }
@@ -29,6 +36,10 @@ export interface FixedPrompt {
   readonly key: string;
   readonly system: string;
   readonly scriptRoleIds: readonly string[];
+  readonly roleStrategies: Readonly<{
+    own: Readonly<{ roleId: string | null; text: string }>;
+    bluff: Readonly<{ roleId: string; text: string }> | null;
+  }>;
 }
 
 export function buildFixedPrompt(content: PlayerContent, input: {
@@ -38,7 +49,7 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   readonly scriptRoleIds: readonly string[];
   readonly scriptRoles: readonly PublicRoleCard[];
 }): FixedPrompt {
-  const { prompts, strategies, personas, rulesSource } = content;
+  const { prompts, strategies, personas, roleActions, rulesSource } = content;
   const { perceivedRole, perceivedAlignment } = input;
   const strategyId = perceivedRole ?? 'unknown';
   if (perceivedRole === 'unknown' || !Object.hasOwn(strategies.cards, strategyId)) {
@@ -63,20 +74,20 @@ export function buildFixedPrompt(content: PlayerContent, input: {
     }
     bluff = { roleId: bluffRoleId, text: strategies.cards[bluffRoleId]! };
   }
-  const roleStrategies = { own: { roleId: perceivedRole, text: strategies.cards[strategyId]! }, bluff };
+  const roleStrategies = Object.freeze({ own: Object.freeze({ roleId: perceivedRole, text: strategies.cards[strategyId]! }),
+    bluff: bluff && Object.freeze(bluff) });
   const version = prompts.protocolVersion;
   const key = JSON.stringify([
     version, prompts.contentVersion, prompts.digest, strategies.version, strategies.digest, personas.version, personas.digest,
+    roleActions.version, roleActions.digest,
     rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, bluffRoleId, scriptRoleIds, scriptRoles,
   ]);
   const system = [
-    '## 规则与认知边界', prompts.common,
-    '## 阵营目标与策略', prompts.alignments[perceivedAlignment ?? 'unknown'],
-    '## 状态与输出契约', prompts.output,
-    '## 本局剧本与角色打法参考',
-    JSON.stringify({ scriptRoleIds, scriptRoles, roleStrategies }),
+    '## 规则与认知边界', prompts.shared.common,
+    '## 阵营目标与策略', prompts.shared.alignments[perceivedAlignment ?? 'unknown'],
+    '## 本局公开剧本', JSON.stringify({ scriptRoleIds, scriptRoles }),
   ].join('\n\n');
-  return Object.freeze({ version, key, system, scriptRoleIds: Object.freeze(scriptRoleIds) });
+  return Object.freeze({ version, key, system, scriptRoleIds: Object.freeze(scriptRoleIds), roleStrategies });
 }
 
 export function buildPlayerMessages(
@@ -86,25 +97,39 @@ export function buildPlayerMessages(
   const { self, information, actions, log, memory, strategy, persona } = context;
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
-  const instruction = content.prompts.tasks[task.kind];
+  const { shared, speech, action } = content.prompts;
+  const isSpeech = task.kind === 'speech';
+  const instruction = isSpeech ? speech.guide : action.tasks[task.kind];
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const contract = buildTurnContract(task, context, {
     seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds, maxBubbles: card.maxBubbles,
   });
   const repairReason = options?.repair && options.repairReason?.replace(/[\s\u0085]+/gu, ' ').trim();
-  const repair = repairReason ? `${content.prompts.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : content.prompts.repair;
+  const repair = repairReason ? `${shared.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : shared.repair;
   const { maxBubbles, summary, traits, style, stress, rewrites, avoid } = card;
-  const promptPersona = isLightweightDecisionTask(task) ? { summary, traits, stress }
-    : { maxBubbles, summary, traits, style, stress, rewrites, avoid };
+  const granted = (task.kind === 'choosePlayers' || task.kind === 'chooseRole') && task.grantedByOther;
+  const roleAction = !isSpeech && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
+    ? { roleId: self.role, text: content.roleActions.cards[self.role]! } : undefined;
+  const candidateHints = task.kind === 'choosePlayers' || task.kind === 'ability' ? buildActionCandidateHints(context, task) : [];
+  const guidance = isSpeech ? {
+    persona: { maxBubbles, summary, traits, style, stress, rewrites, avoid },
+    output: speech.output,
+    roleStrategies: fixed.roleStrategies,
+    myPastStatements: extractOwnStatements(log, self.seat),
+  } : {
+    persona: { summary, traits },
+    output: action.output,
+    actionGuide: { commonRules: action.commonRules, ...(roleAction && { roleAction }) },
+  };
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
       standardSetup: baseSetupComposition(self.table.length),
       information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log),
-      myPastStatements: extractOwnStatements(log, self.seat),
       self, memory, strategy, mood: persona.mood,
-      persona: promptPersona,
-      task: { ...promptTask, instruction, ...(options?.repair ? { repair } : {}) }, contract,
+      ...guidance,
+      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }),
+        ...(options?.repair ? { repair } : {}) }, contract,
     }) },
   ];
 }

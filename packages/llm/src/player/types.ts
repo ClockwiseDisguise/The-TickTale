@@ -1,5 +1,6 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { Category } from '@ticktale/content/roles';
+import type { PlayerChoiceOrigin, PlayerCountRange } from '@ticktale/core';
 import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js';
 
 export type PlayerPhase = 'setup' | 'night' | 'day';
@@ -39,8 +40,21 @@ interface PlayerDeliveredText {
   readonly text: string;
 }
 
-export type PlayerInformation = PlayerDeliveredText;
-export type PlayerActionRecord = PlayerDeliveredText;
+export interface PlayerInformation extends PlayerDeliveredText {
+  /** Formal recognition delivered to this seat, never inferred from prose. */
+  readonly recognition?: { readonly demon: number; readonly minions: readonly number[] };
+}
+export interface PlayerActionRecord extends PlayerDeliveredText {
+  readonly targetSeats?: readonly number[];
+  readonly abilityRole?: string;
+}
+export interface ActionCandidateHint {
+  readonly seat: number;
+  readonly alive: boolean;
+  readonly isSelf?: true;
+  readonly knownTeammate?: 'demon' | 'minion';
+  readonly priorTargetDays?: readonly number[];
+}
 export type PlayerChatSpeaker = number | {
   readonly kind: 'storyteller' | 'spectator';
   readonly id: string;
@@ -136,13 +150,13 @@ export type PlayerSpeechTask = TaskInstruction & {
 );
 
 export type PlayerActionTask = TaskInstruction & (
-  | { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly min: number; readonly max: number }
-  | { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean }
+  | (PlayerChoiceOrigin & PlayerCountRange & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[] })
+  | (PlayerChoiceOrigin & { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean })
   | { readonly kind: 'chooseAlignment'; readonly candidates: readonly PlayerAlignment[] }
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
       readonly isDead: boolean; readonly deadVoteAvailable: boolean }
-  | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string }[];
+  | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string; readonly targetSeats?: readonly number[] }[];
       readonly allowSkip?: boolean }
   | { readonly kind: 'confirm' }
 );

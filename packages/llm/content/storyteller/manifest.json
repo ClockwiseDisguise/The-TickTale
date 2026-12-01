@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 3,
+  "contentVersion": "storyteller-2026-11-30.1",
+  "system": "system.md",
+  "repair": "repair.md",
+  "scenarios": {
+    "bluffs": "scenarios/bluffs.md",
+    "fake-info": "scenarios/fake-info.md",
+    "registration": "scenarios/registration.md",
+    "choose-player": "scenarios/choose-player.md",
+    "madness": "scenarios/madness.md",
+    "special-info": "scenarios/special-info.md"
+  }
+}

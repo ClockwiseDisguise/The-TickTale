@@ -2,6 +2,7 @@ import { useActionDraft } from './useActionDraft';
 import { TypedDecisionAction } from './TypedDecisionAction';
 import { RoundOptions } from './RoundOptions';
 import { useState } from 'react';
+import { allowsPlayerCount } from '@ticktale/core';
 import { Moon } from 'lucide-react';
 import { PairInformationAction } from './PairInformationAction';
 import { DirectTargetAction } from './DirectTargetAction';
@@ -32,8 +33,7 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     return [snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat)];
   }) : action.targets;
   const blocked = draft.blocked;
-  const incompletePlayers = choosingPlayers && decision.kind === 'choose' && decision.min === 0
-    && draft.picks.length > 0 && draft.picks.length !== decision.max;
+  const incompletePlayers = choosingPlayers && decision.allowedCounts && !allowsPlayerCount(decision, draft.picks.length);
   const submit = (answer: Command['answer']) => send({ type: 'answer', actionId: action.id, answer });
   if (draft.submittedPicks && (choosingPlayers || decision?.type === 'chooseRole' || decision?.type === 'bluffs')) return <section className="action-card game-stack">
     <h3>{nightActionName(action)}</h3>
@@ -48,10 +48,10 @@ function ChoiceCard({ action, snapshot, begin, send, now }: Props) {
     {action.status === 'delegated' && <p className="muted">行动已超时，当前由说书人托管选择。</p>}
     {decision?.type === 'recognition' ? <><InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} /><button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>发送信息</button></> : choosingPlayers || decision?.type === 'chooseRole' || decision?.type === 'bluffs' ? <>
       <Picker snapshot={snapshot} begin={begin} eligible={choosingPlayers ? action.eligiblePlayers : action.eligibleRoles}
-        selected={draft.picks} count={decision.max} min={decision.min} label={`选择 ${decision.max} ${choosingPlayers ? '名玩家' : '个角色'}`}
+        selected={draft.picks} count={decision.max} min={decision.min} allowedCounts={decision.allowedCounts} label={`选择 ${decision.max} ${choosingPlayers ? '名玩家' : '个角色'}`}
         title={decision.prompt} decisionId={action.id} disabled={blocked} onChange={draft.choose} onCancel={draft.restore} />
       {draft.hasChoice && !draft.picks.length && <p role="status">{choosingPlayers ? '已选择不指定玩家。' : '已选择不指定角色。'}</p>}
-      {incompletePlayers && <p role="status">请选满 {decision.max} 名玩家，或清空选择以保留能力。</p>}
+      {incompletePlayers && <p role="status">可选择 {decision.allowedCounts?.join(' 或 ')} 名玩家。</p>}
       <button className="button button--primary" data-selection-submit disabled={blocked || incompletePlayers || draft.picks.length < decision.min}
         onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id, ...(choosingPlayers ? { ids: draft.picks } : { roleIds: draft.picks }) }))}>确认选择</button>
     </> : decision?.type === 'chooseAlignment' ? <div className="button-row"><button disabled={blocked} className="button button--secondary" onClick={() => submit('good')}>善良</button><button disabled={blocked} className="button button--secondary" onClick={() => submit('evil')}>邪恶</button></div> : typeof truth.count === 'number' ? <>

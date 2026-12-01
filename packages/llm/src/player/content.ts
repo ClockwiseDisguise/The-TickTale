@@ -3,12 +3,13 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PlayerPromptText } from './prompts.js';
-import { PLAYER_TURN_PROTOCOL_VERSION, type PlayerTask } from './types.js';
+import { PLAYER_TURN_PROTOCOL_VERSION, type PlayerActionTask } from './types.js';
 
 const root = new URL('../../content/player/', import.meta.url);
 const manifestPath = 'manifest.json';
 const alignments = ['good', 'evil', 'unknown'] as const;
-const tasks = ['speech', 'choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm'] as const satisfies readonly PlayerTask['kind'][];
+const speech = ['output', 'guide'] as const;
+const actions = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm'] as const satisfies readonly PlayerActionTask['kind'][];
 
 function record(value: unknown, fields: readonly string[], location: string): Record<string, unknown> {
   if (typeof value !== 'object' || !value || Array.isArray(value)) throw Error('Expected JSON object: ' + location);
@@ -44,7 +45,7 @@ export async function loadPlayerPromptText(): Promise<PlayerPromptText> {
   }
 
   const manifest = record(parseManifest(await readAsset(manifestPath)),
-    ['protocolVersion', 'contentVersion', 'common', 'output', 'repair', 'alignments', 'tasks'], manifestPath);
+    ['protocolVersion', 'contentVersion', 'shared', 'speech', 'action'], manifestPath);
   const { protocolVersion, contentVersion } = manifest;
   if (protocolVersion !== PLAYER_TURN_PROTOCOL_VERSION) throw Error(manifestPath + ' has an unsupported protocolVersion');
   if (typeof contentVersion !== 'string' || !/^player-\d{4}-\d{2}-\d{2}\.\d+$/.test(contentVersion)) {
@@ -61,25 +62,33 @@ export async function loadPlayerPromptText(): Promise<PlayerPromptText> {
     return value;
   }
 
-  const commonPath = promptPath(manifest.common, 'common');
-  const outputPath = promptPath(manifest.output, 'output');
-  const repairPath = promptPath(manifest.repair, 'repair');
   function promptPaths<K extends string>(value: unknown, keys: readonly K[], field: string) {
     const row = record(value, keys, manifestPath + '/' + field);
     return keys.map(key => [key, promptPath(row[key], `${field}.${key}`)] as const);
   }
-  const alignmentPaths = promptPaths(manifest.alignments, alignments, 'alignments');
-  const taskPaths = promptPaths(manifest.tasks, tasks, 'tasks');
+  const shared = record(manifest.shared, ['common', 'repair', 'alignments'], manifestPath + '/shared');
+  const action = record(manifest.action, ['output', 'commonRules', 'tasks'], manifestPath + '/action');
+  const commonPath = promptPath(shared.common, 'shared.common');
+  const repairPath = promptPath(shared.repair, 'shared.repair');
+  const alignmentPaths = promptPaths(shared.alignments, alignments, 'shared.alignments');
+  const speechPaths = promptPaths(manifest.speech, speech, 'speech');
+  const actionOutputPath = promptPath(action.output, 'action.output');
+  const actionCommonRulesPath = promptPath(action.commonRules, 'action.commonRules');
+  const actionTaskPaths = promptPaths(action.tasks, actions, 'action.tasks');
   const texts = new Map(await Promise.all([...paths].sort().map(async path => [path, await readAsset(path)] as const)));
   const digest = createHash('sha256').update(JSON.stringify([
-    protocolVersion, contentVersion, commonPath, outputPath, repairPath, alignmentPaths, taskPaths, [...texts],
+    protocolVersion, contentVersion, commonPath, repairPath, alignmentPaths, speechPaths,
+    actionOutputPath, actionCommonRulesPath, actionTaskPaths, [...texts],
   ])).digest('hex');
   const text = (path: string) => texts.get(path)!.trim();
   function promptTexts<K extends string>(entries: readonly (readonly [K, string])[]): Readonly<Record<K, string>> {
     return Object.freeze(Object.fromEntries(entries.map(([key, path]) => [key, text(path)])) as Record<K, string>);
   }
   return Object.freeze({
-    protocolVersion, contentVersion, digest, common: text(commonPath), output: text(outputPath), repair: text(repairPath),
-    alignments: promptTexts(alignmentPaths), tasks: promptTexts(taskPaths),
+    protocolVersion, contentVersion, digest,
+    shared: Object.freeze({ common: text(commonPath), repair: text(repairPath), alignments: promptTexts(alignmentPaths) }),
+    speech: promptTexts(speechPaths),
+    action: Object.freeze({ output: text(actionOutputPath), commonRules: text(actionCommonRulesPath),
+      tasks: promptTexts(actionTaskPaths) }),
   });
 }

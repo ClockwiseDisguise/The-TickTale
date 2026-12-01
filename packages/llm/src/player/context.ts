@@ -1,9 +1,10 @@
 import {
   bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, strategyStances,
-  type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
+  type PlayerActionRecord, type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
   type PlayerTask,
 } from './types.js';
 import { array, boolean, integer, member, text, unique } from './validation.js';
+import { validPlayerCountRange } from '@ticktale/core';
 
 const phases = ['setup', 'night', 'day'] as const;
 const dayStages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'] as const;
@@ -41,6 +42,25 @@ function snapshotSelf(self: PlayerSelf): PlayerSelf {
 
 function snapshotRecord(row: PlayerInformation): PlayerInformation {
   return { id: text(row.id), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text) };
+}
+
+function snapshotSeats(seats: readonly number[]): number[] {
+  const result = array(seats, seat => integer(seat));
+  unique(result);
+  return result;
+}
+
+function snapshotInformation(row: PlayerInformation): PlayerInformation {
+  return { ...snapshotRecord(row), ...(row.recognition === undefined ? {} : { recognition: {
+    demon: integer(row.recognition.demon), minions: snapshotSeats(row.recognition.minions),
+  } }) };
+}
+
+function snapshotAction(row: PlayerActionRecord): PlayerActionRecord {
+  return { ...snapshotRecord(row),
+    ...(row.targetSeats === undefined ? {} : { targetSeats: snapshotSeats(row.targetSeats) }),
+    ...(row.abilityRole === undefined ? {} : { abilityRole: text(row.abilityRole) }),
+  };
 }
 
 function snapshotSpeaker(speaker: PlayerChatSpeaker): PlayerChatSpeaker {
@@ -89,8 +109,8 @@ function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState 
 export function snapshotPlayerContext(input: PlayerContext): PlayerContext {
   return {
     self: snapshotSelf(input.self),
-    information: input.information.map(snapshotRecord),
-    actions: input.actions.map(snapshotRecord),
+    information: input.information.map(snapshotInformation),
+    actions: input.actions.map(snapshotAction),
     log: input.log.map(snapshotLog),
     ...snapshotState(input),
   };
@@ -99,6 +119,8 @@ export function snapshotPlayerContext(input: PlayerContext): PlayerContext {
 /** Detach the formal task from host metadata and caller-owned references. */
 export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
   const instruction = task.prompt === undefined ? {} : { prompt: text(task.prompt) };
+  const origin = (task.kind === 'choosePlayers' || task.kind === 'chooseRole') && task.grantedByOther !== undefined
+    ? { grantedByOther: member(task.grantedByOther, [true] as const) } : {};
   switch (task.kind) {
     case 'speech': {
       const trigger = member(task.trigger, ['opening', 'proactive', 'prosecute', 'defense', 'reply'] as const);
@@ -108,10 +130,13 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
     case 'choosePlayers': {
       const min = integer(task.min, 0);
       const max = integer(task.max, min);
-      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)), min, max };
+      const allowedCounts = task.allowedCounts === undefined ? undefined : array(task.allowedCounts, count => integer(count, min));
+      if (!validPlayerCountRange({ min, max, allowedCounts })) throw new Error('无效的目标数量约束');
+      return { ...instruction, ...origin, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)), min, max,
+        ...(allowedCounts && { allowedCounts }) };
     }
     case 'chooseRole':
-      return { ...instruction, kind: task.kind, candidates: array(task.candidates, text),
+      return { ...instruction, ...origin, kind: task.kind, candidates: array(task.candidates, text),
         ...(task.allowSkip === undefined ? {} : { allowSkip: boolean(task.allowSkip) }) };
     case 'chooseAlignment':
       return { ...instruction, kind: task.kind, candidates: array(task.candidates, alignment => member(alignment, ['good', 'evil'] as const)) };
@@ -121,7 +146,8 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
       return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
         canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };
     case 'ability':
-      return { ...instruction, kind: task.kind, options: task.options.map(option => ({ id: text(option.id), description: text(option.description) })),
+      return { ...instruction, kind: task.kind, options: task.options.map(option => ({ id: text(option.id), description: text(option.description),
+        ...(option.targetSeats === undefined ? {} : { targetSeats: snapshotSeats(option.targetSeats) }) })),
         ...(task.allowSkip === undefined ? {} : { allowSkip: boolean(task.allowSkip) }) };
     case 'confirm':
       return { ...instruction, kind: task.kind };

@@ -7,8 +7,10 @@
     "./assets": "./src/assets.mjs",
     "./knowledge/full": "./src/knowledge/full.ts",
     "./personas": "./src/personas.ts",
+    "./role-actions": "./src/role-actions.ts",
     "./role-strategies": "./src/role-strategies.ts",
     "./roles": "./src/role-catalogue.ts",
+    "./storyteller-roles": "./src/storyteller-roles.ts",
     "./wiki-reference": "./src/wiki-reference.ts"
   },
   "scripts": {

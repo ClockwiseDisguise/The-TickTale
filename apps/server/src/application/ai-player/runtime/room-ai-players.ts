@@ -157,7 +157,8 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       state.needsDefault = false;
       return;
     }
-    const answer = defaultAnswer(plan.task);
+    const facts = host.seat.facts();
+    const answer = defaultAnswer(plan.task, { ...facts, ...host.seat.turns.read().state }, options.random);
     if (answer) await runAnswer(host, plan, answer, state, abort);
   }
   async function runPlan(host: Host, plan: ActionPlan, state: Opportunity, abort: AbortController, nomination?: NominationFlight) {

@@ -1,4 +1,5 @@
 import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
+import { allowsPlayerCount } from '@ticktale/core';
 import type {
   RegistrationOption,
   Storyteller,
@@ -11,7 +12,6 @@ import {
   type ModelRequestObserver,
   DEFAULT_CHAT_MAX_TOKENS,
   MIN_MAX_TOKENS_WITH_THINKING,
-  DEFAULT_CHAT_TIMEOUT_MS,
   requestChatCompletion,
   resolveChatThinking,
   resolveMaxOutputTokens,
@@ -39,7 +39,7 @@ export interface LlmStorytellerOptions {
   /** 默认 0.7；说书人裁决需要一定变化，可按模型表现调整。 */
   readonly temperature?: number;
   /** 可选的对局上下文；传函数时每次裁决重新求值，便于跟随阶段变化。 */
-  readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion) =>
+  readonly context?: StorytellerPromptContext | ((question: StorytellerQuestion, decisionId?: string) =>
     StorytellerPromptContext | undefined | Promise<StorytellerPromptContext | undefined>);
   /** 供应商扩展字段；省略时依次回退到凭据条目的选择与端点默认，未知端点不发送。 */
   readonly thinking?: ChatThinkingMode;
@@ -104,8 +104,8 @@ const runtime = globalThis as unknown as {
  */
 export function createLlmStoryteller(options: LlmStorytellerOptions): Storyteller {
   const now = options.now ?? Date.now;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
   const totalBudgetMs = options.totalBudgetMs ?? DEFAULT_LLM_TOTAL_BUDGET_MS;
+  const timeoutMs = options.timeoutMs ?? totalBudgetMs;
   const maxTokens = options.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
   assertPositive('timeoutMs', timeoutMs);
   assertPositive('totalBudgetMs', totalBudgetMs);
@@ -170,7 +170,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     let prompt: ReturnType<typeof buildStorytellerPrompt>;
     try {
       context = await prepare(() => {
-        const liveContext = typeof options.context === 'function' ? options.context(question) : options.context;
+        const liveContext = typeof options.context === 'function' ? options.context(question, requestId) : options.context;
         const capture = (value: StorytellerPromptContext | undefined) => {
           ensureActive();
           return value === undefined ? undefined : freezeContext(structuredClone(value));
@@ -225,7 +225,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
         const attempt = repair ? 'repair' : attempts > 1 ? 'fallback' : 'initial';
         const trace = requestId && options.onTrace ? createModelTrace(options.onTrace, { model: credential.model,
           task: 'storyteller', attempt, requestId, day: context?.day ?? 0, roleId,
-          promptDigest: String(prompt.version), contentDigest: context?.ruleKnowledge?.version }, credentials.map(row => row.apiKey)) : undefined;
+          promptDigest: prompt.promptDigest, contentDigest: context?.directorGuides?.contentDigest }, credentials.map(row => row.apiKey)) : undefined;
         try {
           const current = repair ? buildStorytellerRepairPrompt(question, { previous: previousText, error: lastError }, context) : prompt;
           requests++;
@@ -308,8 +308,8 @@ function normalizeAnswer(question: StorytellerQuestion, answer: unknown): unknow
   switch (question.type) {
     case 'choosePlayer': {
       if (!Array.isArray(answer)) throw new Error('答案必须是候选座位数组');
-      if (answer.length < question.count.min || answer.length > question.count.max) {
-        throw new Error(`答案需要 ${question.count.min}–${question.count.max} 个座位`);
+      if (!allowsPlayerCount(question.count, answer.length)) {
+        throw new Error(`答案需要 ${question.count.allowedCounts?.join(' 或 ') ?? `${question.count.min}–${question.count.max}`} 个座位`);
       }
       const picked = answer.map((entry) => {
         const seat = typeof entry === 'number'

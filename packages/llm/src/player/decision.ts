@@ -1,5 +1,6 @@
 import type { PlayerActionAnswer, PlayerActionTask } from './types.js';
 import { array, boolean, keys, member, object, unique } from './validation.js';
+import { allowsPlayerCount } from '@ticktale/core';
 
 type VoteTask = Extract<PlayerActionTask, { kind: 'vote' }>;
 type RoleTask = Extract<PlayerActionTask, { kind: 'chooseRole' }>;
@@ -29,7 +30,7 @@ export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): Pla
       keys(answer, ['kind', 'seats']);
       const seats = array(answer.seats, seat => member(seat, task.candidates));
       unique(seats);
-      if (seats.length < task.min || seats.length > task.max) throw new Error('目标数量不符合约束');
+      if (!allowsPlayerCount(task, seats.length)) throw new Error('目标数量不符合约束');
       return { kind: 'choosePlayers', seats };
     }
     case 'chooseRole':

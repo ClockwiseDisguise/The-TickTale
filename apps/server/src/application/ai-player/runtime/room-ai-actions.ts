@@ -1,11 +1,12 @@
 import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
 import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
-import type { PlayerActionTask, PlayerActionAnswer, PlayerState } from '@ticktale/llm/player';
+import { buildActionCandidateHints, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext, type PlayerState } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
 import { mapGameSnapshot } from '../../rooms/view-mapper.js';
 import { optionalWindow, running } from './room-ai-player-reference.js';
 import { playerTiming, type PlayerTiming } from './player-timing.js';
+import { randomIndex } from './speech-timing.js';
 
 export function createSeatActionBindings(manager: RoomManager) {
   const games = new Map<string, Map<string, BoundSeatActions>>();
@@ -95,7 +96,7 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
   for (const ability of game.self.dayAbilities ?? []) {
     if (ability.remaining <= 0 || ability.usedToday) continue;
     const key = JSON.stringify(['day-ability', ability.role, ability.epoch, game.dayNumber, ability.remaining]);
-    const options: { id: string; description: string }[] = [];
+    const options: { id: string; description: string; targetSeats?: readonly number[] }[] = [];
     const commands: Record<string, PlannedAbilityCommand> = Object.create(null);
     let prompt: string | undefined;
     if (ability.role === 'artist' && alive && ordinaryStage) {
@@ -103,7 +104,7 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
       for (const player of game.players) for (const alignment of ['good', 'evil'] as const) {
         const id = `seat-${player.seat}-${alignment}`;
         const question = `${player.seat}号玩家是${alignment === 'good' ? '善良' : '邪恶'}阵营吗？`;
-        options.push({ id, description: question });
+        options.push({ id, description: question, targetSeats: [player.seat] });
         commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
       }
     } else if (ability.role === 'savant' && alive && ordinaryStage) {
@@ -118,14 +119,14 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
       prompt = `杂耍艺人：公开提交一次角色猜测，本次最多还可猜${ability.remaining}次。选项“座位·R编号”表示该座位是对应角色。角色索引：${roles.map((role, index) => `R${index}=${names.get(role) ?? role}`).join('；')}。`;
       for (const player of game.players) for (const [index, role] of roles.entries()) {
         const id = `g${player.seat}r${index}`;
-        options.push({ id, description: `${player.seat}号·R${index}` });
+        options.push({ id, description: `${player.seat}号·R${index}`, targetSeats: [player.seat] });
         commands[id] = { type: 'publicClaim', claim: { type: 'roleGuess', guesses: [{ target: player.seat, role }] } };
       }
     } else if (ability.role === 'klutz' && !alive && ability.publiclyDead === true && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) {
       prompt = '呆瓜：你已公开获知自己的死亡，必须公开选择一名存活玩家；优先选择你认为善良的玩家。';
       for (const player of game.players.filter(player => player.alive)) {
         const id = String(player.seat);
-        options.push({ id, description: `呆瓜：公开选择${player.seat}号存活玩家` });
+        options.push({ id, description: `呆瓜：公开选择${player.seat}号存活玩家`, targetSeats: [player.seat] });
         commands[id] = { type: 'publicClaim', claim: { type: 'custom', tag: 'klutz', text: id } };
       }
     }
@@ -143,10 +144,12 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   for (const decision of game.decisions) {
     if (decision.kind !== 'choose' || decision.ownerSeat !== self.seat || !decision.canAnswer || decision.delegated) continue;
     const { prompt, candidates, min, max } = decision;
+    const origin = decision.grantedByOther ? { grantedByOther: true as const } : {};
     let task: PlayerActionTask;
     switch (decision.type) {
-      case 'chooseRole': task = { kind: 'chooseRole', prompt, candidates: decision.roles, allowSkip: decision.allowNone }; break;
-      case 'choosePlayer': task = { kind: 'choosePlayers', prompt, candidates, min, max }; break;
+      case 'chooseRole': task = { kind: 'chooseRole', ...origin, prompt, candidates: decision.roles, allowSkip: decision.allowNone }; break;
+      case 'choosePlayer': task = { kind: 'choosePlayers', ...origin, prompt, candidates, min, max,
+        ...(decision.allowedCounts ? { allowedCounts: [...decision.allowedCounts] } : {}) }; break;
       case 'chooseAlignment': task = { kind: 'chooseAlignment', prompt, candidates: ['good', 'evil'] }; break;
       default: continue;
     }
@@ -172,16 +175,16 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   const moonchild = role === 'moonchild' && !own.alive && (ownDeathToday || (game.dawn?.day === game.dayNumber && game.dawn.deaths.includes(self.seat)))
     && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '');
   if ((slayer || moonchild) && !self.usedDeclarationsToday?.includes(role)) {
-    const options = game.players.filter(p => p.alive && p.seat !== self.seat).map(p => ({ id: String(p.seat), description: (slayer ? '猎手' : '月之子') + ' · ' + p.seat + '号' }));
+    const options = game.players.filter(p => p.alive && p.seat !== self.seat).map(p => ({ id: String(p.seat), description: (slayer ? '猎手' : '月之子') + ' · ' + p.seat + '号', targetSeats: [p.seat] }));
     if (options.length) plans.push({ key: role + '-' + game.dayNumber, ability: role, deadlineAt: game.phaseDeadline,
-      task: { kind: 'ability', options, allowSkip: true } });
+      task: { kind: 'ability', options, allowSkip: slayer } });
   }
   if (role === 'gossip' && own.alive && ['chat', 'nominations'].includes(game.dayStage ?? '')
     && !self.usedDeclarationsToday?.includes('gossip')) {
     // 两种阵营命题都只由公开座位生成；选择哪条交给模型根据公开线索判断。
     const options = game.players.filter(player => player.seat !== self.seat).flatMap(player => [
-      { id: `seat-${player.seat}-evil`, description: `${player.seat}号是邪恶阵营。` },
-      { id: `seat-${player.seat}-good`, description: `${player.seat}号是善良阵营。` },
+      { id: `seat-${player.seat}-evil`, description: `${player.seat}号是邪恶阵营。`, targetSeats: [player.seat] },
+      { id: `seat-${player.seat}-good`, description: `${player.seat}号是善良阵营。`, targetSeats: [player.seat] },
     ]);
     if (options.length) plans.push({ key: 'gossip-' + game.dayNumber, ability: 'gossip', deadlineAt: game.phaseDeadline,
       task: { kind: 'ability', options, allowSkip: true } });
@@ -254,12 +257,53 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
   }
 }
 
-export function defaultAnswer(task: PlayerActionTask): PlayerActionAnswer | undefined {
+const hostileFallbackRoles = new Set(['imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
+  'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus']);
+const carefulFallbackRoles = new Set(['fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
+  'monk', 'innkeeper', 'exorcist', 'butler', 'sailor', 'devilsadvocate', 'philosopher']);
+
+/** Failure recovery only: rank authorized candidates without restricting a valid model decision. */
+export function defaultAnswer(task: PlayerActionTask, context?: PlayerContext, random: () => number = Math.random): PlayerActionAnswer | undefined {
+  const pick = <T>(values: readonly T[]): T | undefined => values.length ? values[randomIndex(values.length, random)] : undefined;
   switch (task.kind) {
-    case 'ability': return task.allowSkip === false && task.options[0] ? { kind: 'ability', optionId: task.options[0].id } : undefined;
+    case 'ability': {
+      const option = task.allowSkip === false ? pick(task.options) : undefined;
+      return option ? { kind: 'ability', optionId: option.id } : undefined;
+    }
     case 'vote': return { kind: 'vote', raised: false, useDeadVote: false };
-    case 'choosePlayers': return task.candidates.length >= task.min ? { kind: 'choosePlayers', seats: task.candidates.slice(0, task.min) } : undefined;
-    case 'chooseRole': return task.allowSkip ? { kind: 'chooseRole', roleId: null } : task.candidates.length ? { kind: 'chooseRole', roleId: task.candidates[0]! } : undefined;
-    case 'chooseAlignment': return task.candidates.length ? { kind: 'chooseAlignment', alignment: task.candidates[0]! } : undefined;
+    case 'choosePlayers': {
+      const candidates = [...new Set(task.candidates)];
+      if (candidates.length < task.min || task.min > task.max) return;
+      const hints = context ? new Map(buildActionCandidateHints(context, task).map(hint => [hint.seat, hint])) : undefined;
+      const rank = (seat: number) => {
+        if (!context) return 0;
+        const hint = hints?.get(seat);
+        const self = seat === context.self.seat;
+        const dead = hint?.alive === false;
+        if (hostileFallbackRoles.has(context.self.role ?? '')) return self ? 4 + Number(dead)
+          : hint?.knownTeammate ? (dead ? 2 : 3) : Number(dead);
+        if (carefulFallbackRoles.has(context.self.role ?? '')) {
+          const previousNight = hint?.priorTargetDays?.includes(context.self.day) === true;
+          return self ? 4 : Number(dead) * 2 + Number(previousNight);
+        }
+        return 0;
+      };
+      const seats: number[] = [];
+      while (seats.length < task.min) {
+        const best = Math.min(...candidates.map(rank));
+        const seat = pick(candidates.filter(seat => rank(seat) === best))!;
+        seats.push(seat);
+        candidates.splice(candidates.indexOf(seat), 1);
+      }
+      return { kind: 'choosePlayers', seats };
+    }
+    case 'chooseRole': {
+      const roleId = task.allowSkip ? null : pick(task.candidates);
+      return roleId === undefined ? undefined : { kind: 'chooseRole', roleId };
+    }
+    case 'chooseAlignment': {
+      const alignment = pick(task.candidates);
+      return alignment ? { kind: 'chooseAlignment', alignment } : undefined;
+    }
   }
 }

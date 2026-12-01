@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   BluffsForm,
   ConfirmationForm,
@@ -21,6 +22,22 @@ type RecognitionForm = Extract<QuestionForm, { type: 'recognition' }>;
 export interface ProjectedStorytellerInput {
   readonly context?: Readonly<Record<string, unknown>>;
   readonly question: Readonly<Record<string, unknown>>;
+}
+
+/** Rank explicit candidate identities so neither engine insertion order nor previous renders affect the view. */
+export function questionForDisplay(question: StorytellerQuestion, context?: StorytellerPromptContext): StorytellerQuestion {
+  const seed = JSON.stringify([context?.gameId, context?.day, question.roleId, context?.decisionId ?? context?.history?.coverage.lastSeq,
+    question.type, question.actorSeat, question.registrationQuery?.actionId, question.prompt]);
+  function ordered<T>(candidates: readonly T[], id: (candidate: T) => string | number): T[] {
+    return candidates.map(candidate => ({ candidate, rank: createHash('sha256').update(JSON.stringify([seed, id(candidate)])).digest() }))
+      .sort((a, b) => a.rank.compare(b.rank)).map(row => row.candidate);
+  }
+  if (question.type === 'choosePlayer') return { ...question, candidates: ordered(question.candidates, player => player.seat) };
+  if (question.type === 'chooseRole') return { ...question, candidates: ordered(question.candidates, role => role.id) };
+  if (question.type === 'freeform' && question.form?.type === 'bluffs') {
+    return { ...question, form: { ...question.form, roles: ordered(question.form.roles, role => role.id) } };
+  }
+  return question;
 }
 
 function cloneJson<T extends JsonValue>(value: T): T {
@@ -192,7 +209,8 @@ function projectQuestionBody(question: StorytellerQuestion): Record<string, unkn
         prompt: question.prompt,
         ...source,
         candidates: question.candidates.map(projectPlayer),
-        count: { min: question.count.min, max: question.count.max },
+        count: { min: question.count.min, max: question.count.max,
+          ...(question.count.allowedCounts && { allowedCounts: [...question.count.allowedCounts] }) },
       };
     case 'chooseAlignment':
       return { type: 'chooseAlignment', prompt: question.prompt, ...source };
@@ -227,6 +245,10 @@ export function projectQuestion(
   question: StorytellerQuestion,
   context?: StorytellerPromptContext,
 ): ProjectedStorytellerInput {
+  return projectPresentedQuestion(questionForDisplay(question, context), context);
+}
+
+export function projectPresentedQuestion(question: StorytellerQuestion, context?: StorytellerPromptContext): ProjectedStorytellerInput {
   const projectedContext = projectPromptContext(context);
   return {
     ...(projectedContext === undefined ? {} : { context: projectedContext }),
