@@ -68,9 +68,16 @@ function projectEvent(event: AuthorizedSeatEvent, seat: number): ProjectedEvent 
       log: { ...record, kind: publicJournalKind(entry) }, ...(text === undefined ? {} : { action: { ...record, text } }) };
   }
   switch (entry.event.type) {
-    case 'choice.made':
+    case 'choice.made': return { action: { ...record,
+      ...(entry.event.chooserSeat === seat && entry.event.choiceKind === 'player' && 'seats' in entry.event.selection
+        ? { targetSeats: [...entry.event.selection.seats], abilityRole: entry.event.displayRole } : {}),
+    } };
     case 'choice.passed': return { action: record };
-    case 'information.received': return { information: record };
+    case 'information.received': return { information: { ...record,
+      ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'evilRecognition' ? { recognition: {
+        demon: entry.event.actualMessage.demon.seat, minions: entry.event.actualMessage.minions.map(player => player.seat),
+      } } : {}),
+    } };
     case 'grimoire.display':
       return { action: record, ...(entry.event.state === 'opened' && event.grimoire
         ? { information: { ...record, text: JSON.stringify({ type: 'grimoire.displayed', players: event.grimoire }) } } : {}) };

@@ -1,4 +1,5 @@
 import type { RoomSnapshot } from '../model';
+import { allowsPlayerCount } from '@ticktale/core';
 
 export interface Selection {
   trigger?: HTMLElement;
@@ -10,6 +11,7 @@ export interface Selection {
   eligible: string[];
   count: number;
   min?: number;
+  allowedCounts?: readonly number[];
   initialSelected?: string[];
   allowedGroups?: string[][];
   currentCandidates?(snapshot: RoomSnapshot): string[];
@@ -28,8 +30,8 @@ export function canPick(selection: Selection, id: string) {
   return selection.allowedGroups.some(group => group.includes(id) && selection.selected.every(pick => group.includes(pick)));
 }
 
-export function selectionReady(selection: Pick<Selection, 'selected' | 'eligible' | 'count' | 'min' | 'allowedGroups'>) {
-  const { selected, eligible, count, min = count, allowedGroups } = selection;
-  return selected.length >= min && selected.length <= count && new Set(selected).size === selected.length && selected.every(id => eligible.includes(id))
+export function selectionReady(selection: Pick<Selection, 'selected' | 'eligible' | 'count' | 'min' | 'allowedCounts' | 'allowedGroups'>) {
+  const { selected, eligible, count, min = count, allowedCounts, allowedGroups } = selection;
+  return allowsPlayerCount({ min, max: count, allowedCounts }, selected.length) && new Set(selected).size === selected.length && selected.every(id => eligible.includes(id))
     && (!allowedGroups || allowedGroups.some(group => selected.every(id => group.includes(id))));
 }

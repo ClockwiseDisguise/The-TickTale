@@ -6,13 +6,15 @@
 
 `createLlmPlayer(options)` 接收本局已加载的 `PlayerContent`、公开剧本角色 ID 和角色卡，从其绑定的账号加载模型凭据。普通房间使用 [createRoomPlayerModel](../../apps/server/src/application/ai-player/runtime/room-player-model.ts) 创建每席 provider。请求由 `speak(context, task, call)` 或 `decide(context, task, call)` 发出，返回带 `gameId`、`playerId`、`requestId` 的 `PlayerTurnResult`。
 
-- 每次请求两条消息。固定 `system` 包含共用提示、认知阵营说明、输出约束、公开剧本角色表，末尾为只读 `roleStrategies: { own, bluff }`，统一提供本席认知角色和当前不同伪装角色的打法卡。最多两张，无不同伪装时 `bluff` 为 `null`。认知角色、阵营或不同伪装角色变化时重建前缀；聊天、笔记和情绪变化不重建。动态 `user` 按前缀缓存友好顺序排布：静态段（`persona`、`standardSetup`）→ 仅追加段（`information`、`actions`、`log`、`myPastStatements`）→ 每轮易变段（`self`、`memory`、`strategy`、`mood`、`task`、`contract`）。本席可见的原始记录完整发送。
+- 每次请求两条消息。固定 `system` 只包含 `shared/common.md`、认知阵营说明与公开剧本角色表，同一阵营与剧本下跨发言、行动共享相同字节。输出约束、任务指引和角色卡放在动态 `user`。发言发送完整人设、本席过往发言及 `roleStrategies: { own, bluff }`；行动只发送人设的 `summary`、`traits`，挂载本席认知角色的行动卡与结构化 `candidateHints`。两条轨道均保留本席授权的原始历史记录。
 - 当前协议 `player-turn-v5` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
-- 模型维护三个状态块：`memory` 精简为自由文本推理笔记本 `notebook: string`，保留 `strategy` 与 `persona.mood`。状态解析校验结构、枚举与注册范围，再按约定局部合并；不映射数值或归一化。
+- 模型维护三个状态块：`memory.notebook`、`strategy` 与 `persona.mood`。只有发言可更新笔记；全部行动任务（含确认）禁止 `update.memory`，可返回 `update: {}`。弹性恢复会丢弃行动中多余的笔记更新，保留合法答案。状态解析仍校验结构、枚举与注册范围，再按约定局部合并。
 - 每泡聊天正文通过单行可见传输校验后原样交付。单次最多两泡；首泡接受后保留同席锁，尾泡在合法频道窗口内发完或结束后统一提交状态，并从结束时刻计算间隔与冷却。服务端根据公开座号、昵称、静态角色词和模型的 `mentions` 路由唤醒，语义与战术判断由模型完成。
 - 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。格式错误最多重试一次，保持两条消息，重试说明置于 `user.task`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
 
 [提示文案](content/player/)由本包发布。[角色打法、人设与完整知识](../content/README.md)由共享内容包发布。 [运行架构](AIPlayerPlan.md)、[回合协议](../../docs/design/ai/prompt.md)和[当前离线评测](test/player-quality/README.md)提供接口和复核入口。
+
+候选提示只使用正式送达的队友认识、本人能力选择及公开生死，不从聊天或笔记猜测。模型失败后的宿主回退按角色用途优先避开自身、已知队友、死者或上夜重复目标，再在同级候选中随机抽取；强制选人只有人数不足时才逐级放宽，可选技能默认放弃。
 
 ```powershell
 pnpm --filter @ticktale/llm typecheck
@@ -20,6 +22,8 @@ pnpm --filter @ticktale/llm test
 ```
 
 ## 说书人提示词
+
+玩家固定人数的可选选择携带 `allowedCounts`（如 `[0,2]`），从引擎网关到界面、模型契约及严格解析共同校验；连续范围保留 `min`、`max` 语义。由另一玩家授予的选择只通过 `grantedByOther: true` 标明，本次省略无关的本席行动卡，不暴露实际能力来源。
 
 `src/storyteller/prompts` 提供真实模型 provider 所需的消息生成与输出解析，本身不发起网络请求：
 
@@ -39,8 +43,10 @@ const answer = parseStorytellerResponse(modelText); // 只取出 answer 原值
 - 模型只应返回 `{"answer": ...}`。`parseStorytellerResponse` 允许一个完整代码围栏，但拒绝前后散文；它不做领域校验或规范化，freeform 的 schema 与其余答案仍由原网关最终裁定。
 - `buildStorytellerRepairPrompt(question, { previous, error })` 在解析或约束失败后生成一次纠错请求，复用原题、上次输出和回答契约；上次输出超过 4000 字符、错误文本超过 500 字符时保留头尾截断，不会截掉末尾的 JSON 主体。
 - `projectQuestion` 只投影可序列化字段，不会把 `schema`、函数或引擎对象发给模型；`reference` 和 `form.value` 会做 JSON 深拷贝。
+- `content/storyteller/` 的严格清单提供独立静态 `system.md`、纠错指令和六张场景卡。场景卡与命中的角色导演卡只注入 `user` 的「裁决指引」。无序选人、选角色、三伪装候选按对局和决策身份确定性重排，初次请求与纠错保持一致，不修改引擎候选和答案映射。
+- `balanceSummary` 保留真实存活与阵营人数、恶魔存活状态、有限死人余票、天数、处决次数及终盘标记，超长上下文裁剪时仍完整保留。生产主持快照区分真实生死、公开生死和僵怖假死后的有限票。请求 trace 携带实际使用的 `promptDigest` 与 `contentDigest`。
 - `StorytellerPromptContext` 是可选的游戏上下文（阶段、夜晚/白天、座位真相、剧本角色、公开事实），由调用方提供；`createLlmStoryteller` 可通过 `context` 选项注入静态对象或每次裁决求值的函数。AI 房间通过服务端的 room-llm-storyteller 工厂提供当前引擎工作状态的只读说书人投影，包含同一夜前序行动已改变的状态；客户端快照仍使用已提交基线。房间按裁决的正式角色提供完整的能力、运作方式和规则细节，采用 `ruleKnowledge.sections`。
-- 提示词包含说书人可见的角色真相，这是功能必需；接入 provider 时必须按账号配置、出站地址与日志脱敏规则处理，不能记录 prompt、答案或密钥。
+- 提示词包含说书人可见的角色真相；宿主仅将提示和答案写入受权限、保留期控制的请求记录，不向普通日志或未授权客户端暴露，密钥始终脱敏。
 
 ## 模型调用
 
@@ -54,9 +60,9 @@ const provider = createLlmStoryteller({
 });
 ```
 
-- 请求直接发往预设中的完整接口地址（例如 `POST https://api.deepseek.com/chat/completions`），请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2），`max_tokens` 默认 1024。`thinking` 是供应商扩展字段，未知端点默认不发送；官方 `https://api.deepseek.com` 的 `deepseek-flash`、`deepseek-v4-flash` 和 `deepseek-v4-pro` 默认发送 `thinking: { type: 'disabled' }`，避免思考内容耗尽短裁决输出预算后返回空答案。凭据可带 `thinking: 'enabled' | 'disabled'`，优先于端点默认值；provider 级选项又优先于凭据值。`thinking: 'enabled'` 时 `max_tokens` 自动抬到至少 `MIN_MAX_TOKENS_WITH_THINKING`（4096），无需调用方自行调整。行为依据 [DeepSeek 思考模式文档](https://api-docs.deepseek.com/guides/thinking_mode/)。
+- 请求直接发往管理员预设中的完整接口地址，请求体为 JSON mode：`stream: false`、`response_format: { type: 'json_object' }`；`temperature` 默认 0.7（可配置，0–2）。思考开关、思考强度选项及输出最大值按预设的模型能力适配，不使用域名或模型名白名单。默认输出上限为 1024，开启思考时默认 4096；显式 `maxTokens` 优先，并按预设能力上限校验。总输出额度包含思考，过小仍可能没有完整答案。提名和投票使用既有的 512 上限及能力允许时关闭思考，其他角色行动与主持保留凭据配置。
 - 大剧本的魔典类问题可能超过默认 `max_tokens`，会以 invalid-json 触发纠错并最终失败；按剧本规模调高 `maxTokens`。
-- 按凭据顺序回退。单条请求默认 15 秒超时，单次裁决总预算默认 30 秒；网络错误、超时与 HTTP 非 2xx 换下一条，外部取消立即终止。
+- 按凭据顺序回退。单次裁决总预算默认 30 秒，未配置 `timeoutMs` 时单条请求可使用剩余裁决预算；显式单条超时仍受剩余总预算约束。网络错误、超时与 HTTP 非 2xx 换下一条，外部取消立即终止。
 - 模型输出无法解析或不符合问题形状时，同一条目只纠错一次；仍失败再换下一条。凭据读取失败抛 `reason: 'unavailable'`，全部条目失败抛 `'failed'` 或 `'timeout'`，外部取消抛 `'cancelled'`，无可用条目抛 `'no-credentials'`；`LlmStorytellerError` 同时带 `attempts`（尝试的条目数）与 `requests`（实际出站请求数，含纠错）。由控制面按失败暂停自动主持。
 - 返回前把答案收敛到 `Storyteller` 端口承诺的形状：`choosePlayer` 返回 candidates 中的 `PlayerRef`，`chooseRole` 返回 candidates 中的 `Role`，`freeform` 返回 `schema.parse` 的结果；领域校验与再次规范化仍由引擎网关负责。
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTurnContract, parseTurnOutput } from '../src/player/contract.js';
+import { snapshotPlayerTask } from '../src/player/context.js';
 import { applyStatePatch, createInitialPlayerState } from '../src/player/state.js';
 import type { PlayerActionTask, PlayerSpeechTask } from '../src/player/types.js';
 
@@ -12,6 +13,25 @@ const nominate: PlayerActionTask = { kind: 'nominate', candidates: [4] };
 const planned = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
 
 describe('parseTurnOutput', () => {
+  it('preserves disjoint counts in snapshots, the contract and strict parsing', () => {
+    const range = { kind: 'choosePlayers', min: 0, max: 2, candidates: [1, 2] } as const;
+    const counts = [0, 2];
+    const task = snapshotPlayerTask({ ...range, allowedCounts: counts });
+    counts.pop();
+    expect(task).toMatchObject({ allowedCounts: [0, 2] });
+    expect(buildTurnContract(task, initial(), scope).properties.answer).toMatchObject({
+      properties: { seats: { anyOf: [{ minItems: 0, maxItems: 0 }, { minItems: 2, maxItems: 2 }] } },
+    });
+    const parse = (seats: number[], rule = task) => parseTurnOutput({ update: {}, answer: { kind: 'choosePlayers', seats } }, rule, initial(), scope);
+    expect(() => parse([1])).toThrow();
+    expect(() => parse([1], range)).not.toThrow();
+    expect(() => parse([])).not.toThrow();
+    expect(() => parse([1, 2])).not.toThrow();
+    for (const allowedCounts of [[], [0], [0, 2, 2], [0, 2, 3], [0, 1.5, 2]]) {
+      expect(() => snapshotPlayerTask({ ...range, allowedCounts })).toThrow();
+    }
+  });
+
   it('returns a detached draft without advancing any state', () => {
     const before = initial();
     const raw = {
@@ -27,11 +47,17 @@ describe('parseTurnOutput', () => {
     expect(draft.update.memory?.notebook).toBe('[D1公聊] 4号认领小恶魔');
   });
 
-  it.each([
+  it.each<{ task: PlayerActionTask; answer: object }>([
     { task: vote, answer: { kind: 'vote', raised: true, useDeadVote: true } },
     { task: nominate, answer: { kind: 'nominate', targetSeat: 4 } },
+    { task: { kind: 'choosePlayers', candidates: [4], min: 1, max: 1 }, answer: { kind: 'choosePlayers', seats: [4] } },
+    { task: { kind: 'chooseRole', candidates: ['imp'] }, answer: { kind: 'chooseRole', roleId: 'imp' } },
+    { task: { kind: 'chooseAlignment', candidates: ['good'] }, answer: { kind: 'chooseAlignment', alignment: 'good' } },
+    { task: { kind: 'ability', options: [{ id: '4', description: '四号' }] }, answer: { kind: 'ability', optionId: '4' } },
+    { task: { kind: 'confirm' }, answer: { kind: 'confirm' } },
   ])('allows an empty update and refuses memory changes for $task.kind', ({ task, answer }) => {
     const before = { ...initial(), memory: { notebook: '旧笔记' } };
+    expect(buildTurnContract(task, before, scope).properties.update.properties).not.toHaveProperty('memory');
     const draft = parseTurnOutput({ update: {}, answer }, task, before, scope);
     expect(draft).toStrictEqual({ update: {}, answer });
     expect(applyStatePatch(before, draft.update, scope).memory.notebook).toBe('旧笔记');

@@ -14,6 +14,7 @@ type ChoiceProps = {
   selected?: readonly string[];
   count?: number;
   min?: number;
+  allowedCounts?: readonly number[];
   allowedGroups?: string[][];
   currentCandidates?: Selection['currentCandidates'];
   label: string;
@@ -25,7 +26,7 @@ type ChoiceProps = {
   onChange(ids: string[]): void;
 };
 
-function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedGroups, currentCandidates,
+function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedCounts, allowedGroups, currentCandidates,
   label, title = label, decisionId, roleField, disabled = false, onChange, onCancel, connected, renderToken
 }: Omit<ChoiceProps, 'snapshot'> & { kind: Selection['kind']; connected: boolean; renderToken(id: string | undefined, index: number): ReactNode }) {
   const descriptionId = useId();
@@ -36,7 +37,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       (!allowedGroups || allowedGroups.some(group => group.includes(id) && valid.every(other => group.includes(other))))) valid.push(id);
   }
   const picks = !disabled && count === 1 && min === 1 && candidates.length === 1 ? candidates : valid;
-  const request = { kind, count, min, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
+  const request = { kind, count, min, allowedCounts, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
   const latest = useRef({ request, disabled, onChange, picks, connected });
   latest.current = { request, disabled, onChange, picks, connected };
   const previous = selected.filter(Boolean);
@@ -61,7 +62,8 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       complete(ids) {
         const current = latest.current;
         if (current.disabled || current.request.decisionId !== decisionId) return;
-        if (selectionReady({ ...current.request, min: 0, selected: ids })) current.onChange(ids);
+        // Individual picks update the draft before it reaches a submittable count.
+        if (selectionReady({ ...current.request, min: 0, allowedCounts: undefined, selected: ids })) current.onChange(ids);
       },
       cancel() {
         const current = latest.current;

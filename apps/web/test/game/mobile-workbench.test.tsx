@@ -135,6 +135,21 @@ it('maps AI-host preparation and reveals More destinations with Escape and curre
   expect(selected.getAttribute('aria-current') === 'page' || selected.getAttribute('aria-pressed') === 'true').toBe(true);
 });
 
+it('only finishes a mobile optional pair at an allowed count and respects refreshed bounds', () => {
+  const action = targetAction('Seamstress');
+  const decision = { ...action.decision!, min: 0, max: 2, allowedCounts: [0, 2] };
+  const snapshot = playerSnapshot({ myRole: { roleId: 'Seamstress', faction: 'good' }, myAction: { ...action, decision } });
+  const store = mount(snapshot);
+  navigate('角色');
+  fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
+  const finish = screen.getByRole<HTMLButtonElement>('button', { name: '完成返回' });
+  expect(finish.disabled).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  expect(finish.disabled).toBe(true);
+  act(() => store.replace({ ...snapshot, myAction: { ...action, decision: { ...decision, allowedCounts: undefined } } }));
+  expect(finish.disabled).toBe(false);
+});
+
 it('returns a completed player selection to the retained action card and submits only there', async () => {
   const store = mount(playerSnapshot({ myRole: { roleId: 'Fortuneteller', faction: 'good' }, myAction: targetAction() }));
   navigate('角色');

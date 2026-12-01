@@ -34,10 +34,24 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
   const application: Pick<Application, 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'> = {
     bindSeatActions: () => bound, bindSeatChat: speech?.bindSeatChat ?? (() => { throw Error('unexpected speech'); }),
     subscribeChatEvents(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
-  const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, budget: createRoomAiBudget() });
+  const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget() });
   return { controller, game, seat, commands, log, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
     at: (n: number) => { clock = n; }, async tick() { await controller.tick(); await flush(); } };
 }
+
+it('uses delivered teammate hints when a failed mandatory Imp choice falls back', async () => {
+  const f = fixture(async () => { throw Error('offline'); });
+  Object.assign(f.game, { phase: 'night', voting: null, dayStage: undefined, decisions: [{ kind: 'choose', id: 'imp-choice',
+    ownerSeat: 1, canAnswer: true, type: 'choosePlayer', prompt: '选择', candidates: [1, 2, 3], min: 1, max: 1 }] });
+  const read = f.seat.facts();
+  f.seat.facts = () => ({ ...read, self: { ...read.self, role: 'imp', alignment: 'evil', alive: true, phase: 'night',
+    table: [1, 2, 3].map(seat => ({ seat, name: String(seat), alive: true })) },
+    information: [{ id: 'recognition', day: 0, phase: 'night', text: '正式认识', recognition: { demon: 1, minions: [2] } }] });
+  await f.tick();
+  expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'imp-choice', answer: [3] }]);
+  expect(f.seat.turns.read().revision).toBe(0);
+  await f.controller.dispose();
+});
 
 it.each(['我退水', '普通消息'])('preserves an accepted dead vote without a public event review (%s)', async body => {
   const decide = vi.fn<LlmPlayer['decide']>().mockImplementationOnce(async (_, __, call) => ({ ...call,
@@ -79,6 +93,36 @@ it('holds a paused ballot and defaults a failed initial vote without a state pat
   await f.controller.dispose();
 });
 
+it.each([false, true])('refreshes the Moonchild death window after provider failure (closed=%s)', async closed => {
+  const decide = vi.fn<LlmPlayer['decide']>();
+  const f = fixture(decide);
+  Object.assign(f.game, { dayStage: 'chat', voting: null, dawn: { day: 1, deaths: [1] } });
+  Object.assign(f.game.self!, { role: 'moonchild' });
+  decide.mockImplementation(async () => {
+    f.game.players[1]!.alive = false;
+    f.game.players[2]!.alive = true;
+    if (closed) f.game.phase = 'night';
+    throw Error('offline');
+  });
+  await f.tick();
+  expect(decide).toHaveBeenCalledOnce();
+  expect(f.commands).toEqual(closed ? [] : [{ type: 'publicClaim', claim: { type: 'moonchild', target: 3, intentId: expect.any(String) } }]);
+  expect(f.seat.turns.read().revision).toBe(0);
+  await f.controller.dispose();
+});
+
+it.each(['open', 'phaseChanged', 'deadlinePassed'])('checks the current Moonchild window at model expiry (%s)', async status => {
+  const f = fixture(() => new Promise(() => {}));
+  Object.assign(f.game, { dayStage: 'chat', voting: null, phaseDeadline: status === 'deadlinePassed' ? 1000 : 60_000, dawn: { day: 1, deaths: [1] } });
+  Object.assign(f.game.self!, { role: 'moonchild' });
+  await f.tick();
+  if (status === 'phaseChanged') f.game.phase = 'night';
+  f.at(30_001);
+  await f.tick();
+  expect(f.commands).toEqual(status === 'open' ? [{ type: 'publicClaim', claim: { type: 'moonchild', target: 2, intentId: expect.any(String) } }] : []);
+  await f.controller.dispose();
+});
+
 it('completes a mandatory Klutz choice with a listed living target when generation fails', async () => {
   const f = fixture(async () => { throw Error('offline'); });
   Object.assign(f.game, { dayStage: 'chat', voting: null });
@@ -90,12 +134,12 @@ it('completes a mandatory Klutz choice with a listed living target when generati
 });
 
 
-it('expires an unresponsive forced choice on the host clock and uses current formal candidate order', async () => {
+it('expires an unresponsive forced choice on the host clock and prefers a non-self legal candidate', async () => {
   const f = fixture(() => new Promise(() => {}));
   Object.assign(f.game, { voting: null, phase: 'night', dayStage: undefined, decisions: [{ kind: 'choose', id: 'night',
     ownerSeat: 1, canAnswer: true, type: 'choosePlayer', prompt: '原文', candidates: [1, 2], min: 1, max: 1 }] });
   await f.tick(); f.at(30_001); await f.tick();
-  expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'night', answer: [1] }]);
+  expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'night', answer: [2] }]);
   expect(f.seat.turns.read().revision).toBe(0);
   await f.controller.dispose();
 });

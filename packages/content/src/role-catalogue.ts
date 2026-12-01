@@ -94,6 +94,14 @@ export const experimentalRoleDescriptions: readonly RoleDescription[] = reposito
 
 export const allRoleDescriptions: readonly RoleDescription[] = [...publicRoleDescriptions, ...experimentalRoleDescriptions];
 
+const engineRoleIdOverrides = new Map([
+  ['Scarletwoman', 'scarlet-woman'],
+  ['Nodashii', 'no-dashii'],
+]);
+export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescriptions.map(({ id }) =>
+  engineRoleIdOverrides.get(id) ?? id.toLowerCase(),
+));
+
 export { editionRoles } from './edition-roles.js';
 export const ROLE_CATALOGUE_VERSION = 'roles-2026-11-21.3';
 

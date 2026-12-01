@@ -85,6 +85,9 @@ it('publishes dawn death and a declined declaration only through their result ba
     const dawn = game.dispatch({ type: 'enterDay' }, st);
     await flush();
     const victim = { kind: 'player', seat: 2 } as const;
+    const truth = game.getStorytellerContext();
+    expect(truth.players.find(row => row.seat === 2)).toMatchObject({ alive: false, publicAlive: true });
+    expect(truth.deadVotesRemaining).toBe(1);
     expect(game.snapshot(victim).view?.players[1]?.alive).toBe(true);
     expect(game.snapshot(victim).deadVoteAvailable).toBe(false);
     now += 1_000_000; game.tick(); await dawn;

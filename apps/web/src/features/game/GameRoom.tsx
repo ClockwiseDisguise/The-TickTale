@@ -459,15 +459,16 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     const pureChoice = bounds && ['choosePlayer', 'chooseRole', 'bluffs'].includes(bounds.type);
     const count = pureChoice ? bounds.max : selection.count;
     const min = pureChoice ? bounds.min : selection.min;
+    const allowedCounts = pureChoice ? bounds.allowedCounts : selection.allowedCounts;
     const eligible = groups || pureChoice || action.informationChoice ? [...new Set(allowed)] : selection.eligible.filter(id => allowed.includes(id));
     const selected: string[] = [];
     for (const id of selection.selected) {
       if (selected.length < count && canPick({ ...selection, eligible, allowedGroups: groups, selected }, id)) selected.push(id);
     }
-    if (min !== selection.min || count !== selection.count || eligible.length !== selection.eligible.length ||
+    if (min !== selection.min || count !== selection.count || JSON.stringify(allowedCounts) !== JSON.stringify(selection.allowedCounts) || eligible.length !== selection.eligible.length ||
         eligible.some((id, index) => id !== selection.eligible[index]) || selected.length !== selection.selected.length ||
         JSON.stringify(groups) !== JSON.stringify(selection.allowedGroups)) {
-      setSelection({ ...selection, min, count, eligible, selected, allowedGroups: groups }); setSelectionNotice('可选范围已更新。');
+      setSelection({ ...selection, min, count, allowedCounts, eligible, selected, allowedGroups: groups }); setSelectionNotice('可选范围已更新。');
     }
   }, [snapshot]);
   useEffect(() => {

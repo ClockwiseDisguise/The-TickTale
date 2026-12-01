@@ -119,6 +119,9 @@ describe('temporary Spy authorization',()=>{
    expect(()=>game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},'replacement' as AccountId)).toThrow();
    game.grimoireOperation('open',ready.id!,{kind:'player',seat:1},owner);
    expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players?.[4]).toMatchObject({role:'imp',alive:true});
+   game.state.players[4]!.registeredDead=true;
+   expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players?.[4]?.alive).toBe(false);
+   expect(game.getStorytellerContext().players[4]?.alive).toBe(true);
    game.state.players[4]!.alive=false;
    expect(game.snapshot({kind:'player',seat:1},owner).grimoire?.players?.[4]?.alive).toBe(false);
    expect(game.snapshot({kind:'player',seat:2},'p2' as AccountId).view?.players[4]?.alive).toBe(true);

@@ -20,8 +20,8 @@ it('offers a living perceived Gossip a stable daytime ability task using only pu
   expect(plan).toBeDefined();
   expect(plan!.task).toMatchObject({ kind: 'ability', allowSkip: true });
   if (plan!.task.kind !== 'ability') throw Error('expected ability');
-  expect(plan!.task.options).toContainEqual({ id: 'seat-2-evil', description: '2号是邪恶阵营。' });
-  expect(plan!.task.options).toContainEqual({ id: 'seat-2-good', description: '2号是善良阵营。' });
+  expect(plan!.task.options).toContainEqual({ id: 'seat-2-evil', description: '2号是邪恶阵营。', targetSeats: [2] });
+  expect(plan!.task.options).toContainEqual({ id: 'seat-2-good', description: '2号是善良阵营。', targetSeats: [2] });
   // 公开座位不含身份；提供同一座位的两个命题，不由真实阵营决定哪个选项出现。
   expect(plan!.task.options.some(option => option.description.includes('undefined'))).toBe(false);
   current.game!.dayStage = 'nominations';

@@ -2,7 +2,6 @@ import { parseSpeechAnswer } from './chat.js';
 import { parseTurnOutput } from './contract.js';
 import { parseDecisionAnswer } from './decision.js';
 import { parseStatePatch } from './state.js';
-import { isLightweightDecisionTask } from './task-policy.js';
 import type {
   PlayerActionAnswer, PlayerState, PlayerStatePatch, PlayerTask, SpeechAnswer, StateScope, TurnOutput,
 } from './types.js';
@@ -241,6 +240,6 @@ export function recoverTurnOutput(
     if (hasAnswer && JSON.stringify(answer) !== JSON.stringify(nestedAnswer)) throw new Error('answer 存在歧义');
     fixes.add(hasAnswer ? 'answer.duplicate_location' : 'answer.from_update');
   }
-  const update = recoverPatch(row.update, state, scope, fixes, !isLightweightDecisionTask(task));
+  const update = recoverPatch(row.update, state, scope, fixes, task.kind === 'speech');
   return { output: parseTurnOutput({ update, answer }, task, state, scope), fixes: [...fixes] };
 }

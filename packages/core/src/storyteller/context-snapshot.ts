@@ -21,7 +21,10 @@ export interface StorytellerContextSnapshot {
   readonly gameId: string;
   readonly phase: 'night' | 'day';
   readonly day: number;
+  /** alive is actual life, even when a living Zombuul registers as dead. */
   readonly players: readonly (GrimoireSeat & { readonly publicAlive: boolean })[];
+  /** Remaining finite vote tokens, including those held by a registered-dead living seat. */
+  readonly deadVotesRemaining?: number;
   readonly scriptRoles: readonly { readonly id: string; readonly name?: string; readonly team?: Team }[];
   readonly journal: readonly JournalEntry[];
   readonly releasedJournalSeqs: readonly number[];

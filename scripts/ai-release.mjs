@@ -59,19 +59,23 @@ export async function describePlayerBundle(root) {
   const promptRoot = join(root, 'packages/llm/content/player');
   const prompt = JSON.parse(await assetText(promptRoot, 'manifest.json'));
   if (prompt.protocolVersion !== currentProtocol) throw new Error('Unsupported player protocol');
-  const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.alignments[key]]);
-  const tasks = ['speech', 'choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm']
-    .map(key => [key, prompt.tasks[key]]);
-  const paths = [prompt.common, prompt.output, prompt.repair, ...alignments.map(row => row[1]), ...tasks.map(row => row[1])];
+  const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.shared.alignments[key]]);
+  const speech = ['output', 'guide'].map(key => [key, prompt.speech[key]]);
+  const tasks = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm']
+    .map(key => [key, prompt.action.tasks[key]]);
+  const paths = [prompt.shared.common, prompt.shared.repair, ...alignments.map(row => row[1]),
+    ...speech.map(row => row[1]), prompt.action.output, prompt.action.commonRules, ...tasks.map(row => row[1])];
   if (paths.some(path => typeof path !== 'string' || !/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\.md$/.test(path))
     || new Set(paths).size !== paths.length) throw new Error('Invalid player prompt paths');
   const texts = await Promise.all(paths.sort().map(async path => [path, await assetText(promptRoot, path)]));
-  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.common, prompt.output, prompt.repair, alignments, tasks, texts]);
+  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.shared.common, prompt.shared.repair,
+    alignments, speech, prompt.action.output, prompt.action.commonRules, tasks, texts]);
 
   const content = join(root, 'packages/content');
   const manifest = JSON.parse(await assetText(content, 'manifest.json'));
   const entries = ['manifest.json', 'knowledge/manifest.json'];
-  for (const [ids, directory, suffix] of [[manifest.roleStrategies, 'role-strategies', '.md'], [manifest.personas, 'personas', '.json']]) {
+  for (const [ids, directory, suffix] of [[manifest.roleStrategies, 'role-strategies', '.md'],
+    [manifest.roleActions, 'role-actions', '.md'], [manifest.storytellerRoles, 'storyteller-roles', '.md'], [manifest.personas, 'personas', '.json']]) {
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
       ids.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))) throw new Error('Invalid card list: ' + directory);
     entries.push(...ids.map(id => directory + '/' + id + suffix));
@@ -107,6 +111,7 @@ async function describe(root, revision, web) {
     sources.push([file, await fileHash(join(root, file))]);
   for (const path of ['apps/server/src', 'packages/persistence/migrations'])
     sources.push([path, await digestTree(join(root, path))]);
+  sources.push(['packages/llm/content/storyteller', await digestTree(join(root, 'packages/llm/content/storyteller'))]);
   const packages = await readdir(join(root, 'packages'), { withFileTypes: true });
   for (const pkg of packages.filter(row => row.isDirectory()).map(row => row.name).sort()) {
     const manifest = 'packages/' + pkg + '/package.json';

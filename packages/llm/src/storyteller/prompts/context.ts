@@ -6,6 +6,17 @@ export type { StorytellerContextSnapshot } from '@ticktale/core';
 
 export type PromptScriptRole = StorytellerContextSnapshot['scriptRoles'][number];
 
+export interface StorytellerBalanceSummary {
+  readonly aliveTotal: number;
+  readonly aliveGood: number;
+  readonly aliveEvil: number;
+  readonly demonAlive: boolean;
+  readonly deadVotesRemaining: number;
+  readonly day: number;
+  readonly executedCount: number;
+  readonly finalThreeApproaching: boolean;
+}
+
 export interface FullRuleKnowledge {
   readonly version: string;
   readonly sections: readonly {
@@ -23,6 +34,11 @@ export interface FullRuleKnowledge {
  * 所有字段都会经过白名单投影，不能直接传入引擎对象。
  */
 export interface StorytellerPromptContext {
+  /** Stable engine decision identity for candidate ordering; never serialized into model input. */
+  readonly decisionId?: string;
+  readonly balanceSummary?: StorytellerBalanceSummary;
+  /** Host-selected director cards and their pinned content revision; only the guide text is rendered. */
+  readonly directorGuides?: { readonly contentDigest: string; readonly cards: Readonly<Record<string, string>> };
   readonly ruleKnowledge?: FullRuleKnowledge;
   readonly gameId?: string;
   readonly phase?: 'setup' | 'night' | 'day';
@@ -66,6 +82,7 @@ export function buildStorytellerContext(snapshot: StorytellerContextSnapshot, qu
   }
   return {
     gameId: snapshot.gameId, phase: snapshot.phase, day: snapshot.day, night: snapshot.day + 1,
+    balanceSummary: summarizeBalance(snapshot),
     players: snapshot.players, scriptRoles: snapshot.scriptRoles, history, ongoingChoices: [...persistent.values()],
     ...(snapshot.script ? {script: snapshot.script} : {}),
     ...(snapshot.knownIdentities ? {knownIdentities: snapshot.knownIdentities} : {}),
@@ -75,6 +92,18 @@ export function buildStorytellerContext(snapshot: StorytellerContextSnapshot, qu
     ...(snapshot.pendingInformation ? { pendingInformation: snapshot.pendingInformation.map(projectPendingInformation) } : {}),
     ...(snapshot.pendingNomination ? { pendingNomination: snapshot.pendingNomination } : {}),
     ...(snapshot.pendingExecution === undefined ? {} : { pendingExecution: snapshot.pendingExecution }),
+  };
+}
+
+function summarizeBalance(snapshot: StorytellerContextSnapshot): StorytellerBalanceSummary {
+  const alive = snapshot.players.filter(player => player.alive);
+  const demons = new Set(snapshot.scriptRoles.filter(role => role.team === 'demon').map(role => role.id));
+  return {
+    aliveTotal: alive.length, aliveGood: alive.filter(player => player.alignment === 'good').length,
+    aliveEvil: alive.filter(player => player.alignment === 'evil').length, demonAlive: alive.some(player => demons.has(player.role)),
+    deadVotesRemaining: snapshot.deadVotesRemaining ?? snapshot.players.filter(player => !player.alive && player.deadVoteAvailable).length,
+    day: snapshot.day, executedCount: snapshot.journal.filter(entry => entry.event.type === 'execution.resolved').length,
+    finalThreeApproaching: alive.length <= 4,
   };
 }
 
@@ -117,6 +146,10 @@ function projectRuleKnowledge(knowledge: FullRuleKnowledge): FullRuleKnowledge {
 export function projectPromptContext(context?: StorytellerPromptContext): Record<string, unknown> | undefined {
   if (!context) return undefined;
   const data: Record<string, unknown> = {};
+  if (context.balanceSummary) {
+    const { aliveTotal, aliveGood, aliveEvil, demonAlive, deadVotesRemaining, day, executedCount, finalThreeApproaching } = context.balanceSummary;
+    data.balanceSummary = { aliveTotal, aliveGood, aliveEvil, demonAlive, deadVotesRemaining, day, executedCount, finalThreeApproaching };
+  }
   if (context.ruleKnowledge !== undefined) data.ruleKnowledge = projectRuleKnowledge(context.ruleKnowledge);
   for (const key of ['gameId', 'phase', 'night', 'day', 'pendingExecution'] as const) {
     if (context[key] !== undefined) data[key] = context[key];

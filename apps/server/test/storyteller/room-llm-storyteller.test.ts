@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
-import type { AccountId, StorytellerQuestion } from '@ticktale/core';
-import type { StorytellerContextSnapshot } from '@ticktale/room';
-import type { FullRuleKnowledge, LlmStorytellerCallMetrics } from '@ticktale/llm';
+import { loadStorytellerRoles } from '@ticktale/content/storyteller-roles';
+import { createOfficialRegistry, zombuul } from '@ticktale/characters';
+import type { AccountId, GameId, RoomId, StorytellerQuestion } from '@ticktale/core';
+import { createGameSession, type StorytellerContextSnapshot } from '@ticktale/room';
+import { buildStorytellerContext, loadStorytellerPromptText, type FullRuleKnowledge, type LlmStorytellerCallMetrics } from '@ticktale/llm';
+import { createTestRandom, createTestRegistry } from '../../../../packages/room/test/test-kit.js';
+import { nominateForTest } from '../../../../packages/room/test/day-test-helpers.js';
 import { createRoomLlmStoryteller } from '../../src/application/storyteller/room-llm-storyteller.js';
 import type { AccountServices } from '../../src/application/accounts/services.js';
 import { createRoomGameUsage } from '../../src/application/rooms/room-game-usage.js';
@@ -33,6 +37,61 @@ function promptContext(prompt: string): { day: number; ruleKnowledge: FullRuleKn
 }
 
 describe('room LLM storyteller context and routing', () => {
+  it('keeps a registered-dead Zombuul alive in the director balance and counts its vote exactly until it is cast', async () => {
+    const registry = createTestRegistry();
+    registry.register({ ...zombuul, hooks: { onDeath: zombuul.hooks.onDeath } });
+    const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'zombuul'];
+    const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'balance' as GameId, registry, random: createTestRandom() });
+    const host = { kind: 'storyteller' } as const;
+    const balance = () => buildStorytellerContext(game.getStorytellerContext(), question).balanceSummary;
+    try {
+      await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
+        seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+      await game.dispatch({ type: 'enterNight' }, host);
+      await game.dispatch({ type: 'enterDay' }, host);
+      expect(balance()?.deadVotesRemaining).toBe(0);
+      await game.dispatch({ type: 'storytellerKill', target: 5 }, host);
+      expect(game.getStorytellerContext().players.find(player => player.seat === 5)).toMatchObject({ alive: true, publicAlive: false });
+      expect(balance()).toMatchObject({ aliveTotal: 5, aliveGood: 3, aliveEvil: 2, demonAlive: true,
+        finalThreeApproaching: false, deadVotesRemaining: 1 });
+      await game.dispatch({ type: 'nominations' }, host);
+      await nominateForTest(game, { type: 'nominate', nominee: 3 }, { kind: 'player', seat: 1 });
+      const ballot = game.dispatch({ type: 'startVote' }, host);
+      await expect.poll(() => game.snapshot(host).voting?.id).toBeTruthy();
+      const vote = game.snapshot(host).voting!;
+      game.setVote(5, vote.id, true, true);
+      for (const _seat of vote.order) game.advanceVote(vote.id);
+      await ballot;
+      expect(balance()).toMatchObject({ aliveTotal: 5, demonAlive: true, deadVotesRemaining: 0 });
+    } finally { game.close(); }
+  });
+  it('attaches only both requested director cards in the user guide and records the asset digests for initial and repair', async () => {
+    const cards = await loadStorytellerRoles(createOfficialRegistry().all().map(role => role.id));
+    const traces: { contentDigest?: string; promptDigest?: string; requestBody: string }[] = [];
+    const services = { aiSettings: { credentials: async () => credentials } } as unknown as AccountServices;
+    let calls = 0;
+    const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: snapshot,
+      traceRequestId: () => 'q', onTrace: start => {
+        traces.push(start); return { complete() {}, parsed() {} };
+      }, fetch: async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: {
+        content: ++calls === 1 ? 'bad' : '{"answer":{"role":"imp"}}',
+      } }] }) }) });
+    await provider.decide({ type: 'registerPlayer', prompt: '登记', roleId: 'recluse', player: { seat: 2, alive: true },
+      allowed: [{ role: 'imp' }], registrationQuery: { askerSeat: 1, targetSeat: 2, abilityRole: 'fortuneteller', reading: 'role' } });
+    expect(traces).toHaveLength(2);
+    const assets = loadStorytellerPromptText();
+    for (const trace of traces) {
+      expect(trace.contentDigest).toBe(cards.digest);
+      expect(trace.promptDigest).toBe(assets.digest);
+      const [system, user] = JSON.parse(trace.requestBody).messages as { content: string }[];
+      expect(system!.content).toBe(assets.system);
+      const guide = user!.content.split('【裁决指引】\n')[1]!;
+      expect(guide).toContain(assets.scenarios.registration);
+      expect(guide).toContain(cards.cards.recluse);
+      expect(guide).toContain(cards.cards.fortuneteller);
+      expect(guide).not.toContain(cards.cards.spy);
+    }
+  });
   it('cancels pending credential loading before a restarted game can start a paid request', async () => {
     let release!: (value: { apiKey: string; baseUrl: string; model: string }[]) => void;
     let started!: () => void;
@@ -92,6 +151,15 @@ describe('room LLM storyteller context and routing', () => {
     const services = { aiSettings: { credentials: async () => [] } } as unknown as AccountServices;
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: () => undefined });
     await expect(provider.decide({type: 'chooseAlignment', prompt: 'choose'})).rejects.toMatchObject({ reason: 'failed', requests: 0 });
+  });
+  it('rejects a pinned rules revision different from the director snapshot before requesting credentials', async () => {
+    const loadCredentials = vi.fn(async () => credentials);
+    const services = { aiSettings: { credentials: loadCredentials } } as unknown as AccountServices;
+    const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: snapshot, knowledgeVersion: 'other-version' });
+    await expect(provider.decide({ type: 'chooseAlignment', prompt: 'choose' })).rejects.toMatchObject({
+      reason: 'failed', message: expect.stringContaining('other-version'), requests: 0,
+    });
+    expect(loadCredentials).not.toHaveBeenCalled();
   });
   it('sends the working snapshot rather than the fallback committed view and keeps retries pinned', async () => {
     const current: StorytellerContextSnapshot = { gameId: 'g', day: 1, phase: 'night', scriptRoles: [{ id: 'empath' }],

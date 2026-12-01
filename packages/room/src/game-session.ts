@@ -1,6 +1,6 @@
 import type { AutomatedDecision } from './storyteller-control.js';
 import {
-  statusOf, isAliveForRules, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
+  statusOf, isAliveForRules, UNLIMITED_VOTES, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
   resolveJournalViewer,
   type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type JournalEntry,
@@ -891,12 +891,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     getStorytellerContext() {
       captureDeliveries();
       const state = engine.state;
+      const actualLife = new Map(state.players.map(player => [player.seat, player.alive]));
       return {
         gameId: state.gameId, phase: state.phase, day: state.dayNumber, scriptRoles,
         script: { ...deps.script },
         knownIdentities: [...knowledge].map(([seat, identity]) => ({ seat, ...identity })),
         publicStatements: publicStatements.map(statement => ({ ...statement })),
-        players: grimoire.truthfulPlayers().map(row => ({ ...row, publicAlive: publicAlive.get(row.seat) ?? true })),
+        players: grimoire.truthfulPlayers().map(row => ({ ...row, alive: actualLife.get(row.seat)!, publicAlive: publicAlive.get(row.seat) ?? true })),
+        deadVotesRemaining: state.players.reduce((sum, player) => player.votes === UNLIMITED_VOTES ? sum : sum + player.votes, 0),
         journal: [...state.journal.entries], releasedJournalSeqs: [...fullStream],
         pendingInformation: Object.freeze([...pendingInformation.values()]),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),

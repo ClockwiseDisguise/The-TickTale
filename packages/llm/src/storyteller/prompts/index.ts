@@ -1,6 +1,6 @@
 export type { AnswerContract } from './contract.js';
 export { renderAnswerContract } from './contract.js';
-export type { FullRuleKnowledge, PromptScriptRole, StorytellerPromptContext, StorytellerContextSnapshot } from './context.js';
+export type { FullRuleKnowledge, PromptScriptRole, StorytellerBalanceSummary, StorytellerPromptContext, StorytellerContextSnapshot } from './context.js';
 export { buildStorytellerContext } from './context.js';
 export type { PromptHistory, PromptHistoryEntry } from './history.js';
 export type { StorytellerResponseFailureReason } from './envelope.js';
@@ -8,5 +8,5 @@ export { parseAnswerEnvelope, parseStorytellerResponse, StorytellerResponseError
 export type { ProjectedStorytellerInput } from './projection.js';
 export { projectQuestion } from './projection.js';
 export type { StorytellerPrompt } from './prompt.js';
-export { buildStorytellerPrompt, buildStorytellerRepairPrompt, MAX_REPAIR_ERROR_CHARS, MAX_REPAIR_PREVIOUS_CHARS } from './prompt.js';
+export { buildStorytellerPrompt, buildStorytellerRepairPrompt, resolveStorytellerScenario, MAX_REPAIR_ERROR_CHARS, MAX_REPAIR_PREVIOUS_CHARS } from './prompt.js';
 export { STORYTELLER_PROMPT_VERSION, STORYTELLER_SYSTEM_PROMPT } from './system.js';

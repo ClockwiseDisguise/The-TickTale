@@ -26,7 +26,7 @@ async function fixture(run: (root: URL, outside: string) => Promise<void>) {
   try {
     const root = pathToFileURL(join(directory, 'content') + sep);
     await mkdir(new URL('knowledge/', root), { recursive: true });
-    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'README.md']) {
+    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'README.md']) {
       await cp(new URL(path, contentAssetPaths().root), new URL(path, root), { recursive: true });
     }
     await run(root, directory);
@@ -34,6 +34,105 @@ async function fixture(run: (root: URL, outside: string) => Promise<void>) {
     await rm(directory, { recursive: true, force: true });
   }
 }
+
+const roleCardFamilies = [
+  ['roleActions', 'role-actions', 'imp'],
+  ['storytellerRoles', 'storyteller-roles', 'mayor'],
+] as const;
+
+function roleCardFixture(run: (root: URL) => Promise<void>) {
+  return fixture(async root => {
+    const manifestPath = new URL('manifest.json', root);
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    for (const [field, directory, id] of roleCardFamilies) {
+      manifest[field] = [id];
+      await mkdir(new URL(directory + '/', root), { recursive: true });
+      await writeFile(new URL(directory + '/' + id + '.md', root), '第一行\n第二行\n');
+    }
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    await run(root);
+  });
+}
+
+it.each(roleCardFamilies)('includes all %s text in the same digest and normalizes line endings', (field, directory, id) => roleCardFixture(async root => {
+  const path = new URL(directory + '/' + id + '.md', root);
+  const before = await loadContentCards(root, ['imp', 'mayor', 'soldier']);
+  expect(before[field]).toEqual({ [id]: '第一行\n第二行' });
+  await writeFile(path, '第一行\r\n第二行\r\n');
+  expect((await loadContentCards(root, ['imp', 'mayor', 'soldier'])).digest).toBe(before.digest);
+  await writeFile(path, '第一行\n改写\n');
+  const after = await loadContentCards(root, ['imp', 'mayor', 'soldier']);
+  expect(after.digest).not.toBe(before.digest);
+  expect(after.rulesSource).toEqual(before.rulesSource);
+}));
+
+it.each(roleCardFamilies)('requires unique registered IDs and valid files for %s', (field, directory, id) => roleCardFixture(async root => {
+  const manifestPath = new URL('manifest.json', root);
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  async function rejectIds(ids: unknown, error: RegExp) {
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, [field]: ids }));
+    await expect(loadContentCards(root, ['imp', 'mayor', 'soldier'])).rejects.toThrow(error);
+  }
+  await rejectIds(undefined, /Unexpected JSON fields/);
+  await rejectIds([], /Invalid card ID list/);
+  await rejectIds(['../outside'], /Invalid card ID list/);
+  await rejectIds([id, id], /Duplicate card ID/);
+  await rejectIds(['unknown'], /Unregistered role card.*unknown/);
+  await rejectIds(['unregistered'], /Unregistered role card.*unregistered/);
+  await rejectIds(['soldier'], /Cannot load content asset.*soldier\.md/);
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  await writeFile(new URL(directory + '/' + id + '.md', root), ' \r\n\t');
+  await expect(loadContentCards(root, ['imp', 'mayor', 'soldier'])).rejects.toThrow(new RegExp(id + '\\.md.*Empty asset'));
+}));
+
+it('validates declared role cards against the supplied registry', () => roleCardFixture(async root => {
+  await expect(loadContentCards(root, ['imp', 'soldier'])).rejects.toThrow(/Unregistered role card.*mayor/);
+  await expect(loadContentCards(root, ['imp', 'imp', 'mayor'])).rejects.toThrow(/Duplicate registered role ID/);
+}));
+
+it('accepts a role registered by the caller outside the public catalogue', () => roleCardFixture(async root => {
+  const path = new URL('manifest.json', root);
+  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  manifest.roleActions = ['custom-role'];
+  await Promise.all([
+    writeFile(path, JSON.stringify(manifest)),
+    writeFile(new URL('role-actions/custom-role.md', root), '自定义角色行动指引\n'),
+  ]);
+  await expect(loadContentCards(root, ['custom-role', 'mayor'])).resolves.toMatchObject({
+    roleActions: { 'custom-role': '自定义角色行动指引' },
+  });
+}));
+
+it.each(roleCardFamilies)('rejects a catalogue alias declared in both indexes for %s', (field, directory) => fixture(async root => {
+  const path = new URL('manifest.json', root);
+  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  const alias = 'fortune-teller';
+  manifest.roleStrategies.push(alias);
+  manifest[field].push(alias);
+  await Promise.all([
+    writeFile(path, JSON.stringify(manifest)),
+    writeFile(new URL(`role-strategies/${alias}.md`, root), '角色策略\n'),
+    writeFile(new URL(`${directory}/${alias}.md`, root), '角色指引\n'),
+  ]);
+  await expect(loadContentCards(root)).rejects.toThrow(`Unregistered role card: ${directory}/${alias}.md`);
+}));
+
+it('recognizes canonical hyphenated card IDs independently of the strategy index', () => fixture(async root => {
+  const path = new URL('manifest.json', root);
+  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  manifest.roleStrategies = ['unknown'];
+  manifest.roleActions = ['scarlet-woman'];
+  manifest.storytellerRoles = ['no-dashii'];
+  await Promise.all([
+    writeFile(path, JSON.stringify(manifest)),
+    writeFile(new URL('role-actions/scarlet-woman.md', root), '红唇女郎行动指引\n'),
+    writeFile(new URL('storyteller-roles/no-dashii.md', root), '诺·达鲺裁决指引\n'),
+  ]);
+  await expect(loadContentCards(root)).resolves.toMatchObject({
+    roleActions: { 'scarlet-woman': '红唇女郎行动指引' },
+    storytellerRoles: { 'no-dashii': '诺·达鲺裁决指引' },
+  });
+}));
 
 it('includes changed card text in the digest and normalizes line endings', () => fixture(async root => {
   const card = new URL('role-strategies/unknown.md', root);

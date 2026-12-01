@@ -1,4 +1,5 @@
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
+import { allowsPlayerCount } from '@ticktale/core';
 import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
@@ -298,7 +299,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         }
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);
-          if (ids.length < decision.min || ids.length > decision.max || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
+          if (!allowsPlayerCount(decision, ids.length) || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
         }
         if (decision.type === 'chooseRole') {

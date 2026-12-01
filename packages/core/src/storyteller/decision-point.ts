@@ -14,6 +14,19 @@ export interface QuestionSchema<TResult> { // 自定义问题的答案校验器�
 export interface PlayerCountRange {
   readonly min: number;
   readonly max: number;
+  /** Omit for a continuous range. Optional fixed-size picks allow zero or the full count. */
+  readonly allowedCounts?: readonly number[];
+}
+
+export function allowsPlayerCount(range: PlayerCountRange, count: number): boolean {
+  return count >= range.min && count <= range.max && (range.allowedCounts?.includes(count) ?? true);
+}
+
+export function validPlayerCountRange({ min, max, allowedCounts }: PlayerCountRange): boolean {
+  return min <= max && (allowedCounts === undefined || (
+    allowedCounts.includes(min) && allowedCounts.includes(max) && new Set(allowedCounts).size === allowedCounts.length
+    && allowedCounts.every(count => Number.isSafeInteger(count) && count >= min && count <= max)
+  ));
 }
 
 /** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
@@ -24,7 +37,12 @@ export interface QuestionSource {
   readonly roleId?: RoleId;
 }
 
-export interface ChoosePlayerQuestion extends QuestionSource { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
+/** Safe to project to the chooser. Identifies no granting role or seat. */
+export interface PlayerChoiceOrigin {
+  readonly grantedByOther?: true;
+}
+
+export interface ChoosePlayerQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
   readonly type: 'choosePlayer';
   readonly prompt: string;
   readonly candidates: readonly PlayerRef[];
@@ -36,7 +54,7 @@ export interface ChooseAlignmentQuestion extends QuestionSource { // 让说书�
   readonly prompt: string;
 }
 
-export interface ChooseRoleQuestion extends QuestionSource { // 让说书人从候选角色里挑一个，返回 Role
+export interface ChooseRoleQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选角色里挑一个，返回 Role
   readonly type: 'chooseRole';
   readonly optional?: boolean;
   readonly prompt: string;

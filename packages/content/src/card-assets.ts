@@ -3,7 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentAssetPaths } from './assets.mjs';
-import { experimentalRoleDescriptions, ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
+import { canonicalRoleIds, experimentalRoleDescriptions, ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
 import { repositoryRoleArticles } from './knowledge/repository-roles.js';
 
 export interface CardSnapshot<T> {
@@ -125,7 +125,10 @@ function readPersona(text: string, id: string, path: string): PersonaCard {
   });
 }
 
-export async function loadContentCards(root = contentAssetPaths().root) {
+export async function loadContentCards(
+  root = contentAssetPaths().root,
+  registeredRoleIds?: readonly string[],
+) {
   const resolvedRoot = await realpath(fileURLToPath(root));
   const contents = new Map<string, string>();
   async function readAsset(path: string) {
@@ -146,7 +149,10 @@ export async function loadContentCards(root = contentAssetPaths().root) {
 
   const path = 'manifest.json';
   const manifest = record(parseJSON(await readAsset(path), path), path);
-  requireFields(manifest, ['formatVersion', 'version', 'knowledge', 'roleCatalogueVersion', 'roleStrategies', 'personas'], path);
+  requireFields(manifest, [
+    'formatVersion', 'version', 'knowledge', 'roleCatalogueVersion',
+    'roleStrategies', 'roleActions', 'storytellerRoles', 'personas',
+  ], path);
   const { formatVersion, version, knowledge, roleCatalogueVersion } = manifest;
   if (formatVersion !== 1 || typeof version !== 'string' || !/^content-\d{4}-\d{2}-\d{2}\.\d+$/.test(version)) {
     throw Error('Unsupported content manifest version: ' + path);
@@ -170,22 +176,40 @@ export async function loadContentCards(root = contentAssetPaths().root) {
   const strategyIds = readIds(manifest.roleStrategies, path + '/roleStrategies');
   if (!strategyIds.includes('unknown')) throw Error('Missing role strategy: role-strategies/unknown.md');
   const personaIds = readIds(manifest.personas, path + '/personas');
+  const actionIds = readIds(manifest.roleActions, path + '/roleActions');
+  const storytellerIds = readIds(manifest.storytellerRoles, path + '/storytellerRoles');
 
-  const strategies: Record<string, string> = Object.create(null);
+  // Legacy persona and strategy callers use the catalogue's canonical engine IDs.
+  const registry = new Set(registeredRoleIds ?? canonicalRoleIds);
+  if (registeredRoleIds && registry.size !== registeredRoleIds.length) throw Error('manifest.json: Duplicate registered role ID');
+  for (const [directory, ids] of [['role-actions', actionIds], ['storyteller-roles', storytellerIds]] as const) {
+    for (const id of ids) {
+      if (id === 'unknown' || !registry.has(id)) throw Error('Unregistered role card: ' + directory + '/' + id + '.md');
+    }
+  }
+
+  async function readRoleCards(directory: string, ids: readonly string[]) {
+    const cards: Record<string, string> = Object.create(null);
+    const texts = await Promise.all(ids.map(id => readAsset(directory + '/' + id + '.md')));
+    for (const [index, id] of ids.entries()) cards[id] = texts[index]!.trim();
+    return cards;
+  }
+
   const personas: Record<string, PersonaCard> = Object.create(null);
-  const [strategyText, personaCards] = await Promise.all([
-    Promise.all(strategyIds.map(id => readAsset('role-strategies/' + id + '.md'))),
+  const [strategies, roleActions, storytellerRoles, personaCards] = await Promise.all([
+    readRoleCards('role-strategies', strategyIds),
+    readRoleCards('role-actions', actionIds),
+    readRoleCards('storyteller-roles', storytellerIds),
     Promise.all(personaIds.map(async id => {
       const file = 'personas/' + id + '.json';
       return readPersona(await readAsset(file), id, file);
     })),
   ]);
-  for (const [index, id] of strategyIds.entries()) strategies[id] = strategyText[index]!.trim();
   for (const card of personaCards) personas[card.id] = card;
 
   // Repository extensions are live rules, separate from the pinned Wiki mirror.
   contents.set('repository/role-descriptions', JSON.stringify(experimentalRoleDescriptions));
   contents.set('repository/role-articles', JSON.stringify(repositoryRoleArticles));
   const digest = hash(JSON.stringify([...contents].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
-  return { version, digest, rulesSource, strategies, personas };
+  return { version, digest, rulesSource, strategies, roleActions, storytellerRoles, personas };
 }

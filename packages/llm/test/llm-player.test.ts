@@ -42,6 +42,7 @@ beforeAll(async () => {
     prompts: await loadPlayerPromptText(),
     strategies: { version: 'cards-v1', digest: 'cards-digest', rulesSource,
       cards: { empath: '共情者打法', imp: '小恶魔打法', unknown: '未知打法' } },
+    roleActions: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: { imp: '小恶魔行动卡' } },
     personas: { version: 'cards-v1', digest: 'cards-digest', rulesSource, cards: { 'pink-elf': personaCard } },
     rulesSource,
   };
@@ -112,7 +113,8 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements, ...blocks } = JSON.parse(messages[1]!.content);
+  const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements,
+    output, roleStrategies, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, ...stateBlocks } = input;
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
     .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
@@ -121,7 +123,9 @@ it('sends two messages with the complete log and task contract, then binds retur
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual(cardProjection);
   expect(moodBlock).toEqual(input.persona.mood);
-  expect(task).toEqual({ ...speech, instruction: content.prompts.tasks.speech });
+  expect(output).toBe(content.prompts.speech.output);
+  expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
+  expect(task).toEqual({ ...speech, instruction: content.prompts.speech.guide });
   expect(contract.required).toEqual(['update', 'answer']);
   expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
   expect(contract.properties.update.properties.memory.properties.notebook).toEqual({ type: 'string' });
@@ -181,7 +185,7 @@ it('omits internal record, account and persona IDs from every physical request w
     expect(user.persona).not.toHaveProperty('cardId');
     expect(JSON.stringify(user.contract)).not.toContain('claimedAt');
     expect(user.self.role).toBe('empath');
-    expect(messages[0]!.content).toContain('"roleId":"empath"');
+    expect(user.roleStrategies.own.roleId).toBe('empath');
   }
   expect(input).toEqual(saved);
   expect(task.to.id).toBe(peer.id);
@@ -197,6 +201,18 @@ it('caps nomination and voting at 512 tokens while speech and confirmation keep 
   await expect(provider.decide(context(), nominate, nominationCall)).resolves.toEqual({ ...nomination, ...binding });
   await expect(provider.decide(context(), { kind: 'confirm' }, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
   expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 512, 512, 4096]);
+});
+
+it('honors credential reasoning and token settings for a night target selection', async () => {
+  const answer = { kind: 'choosePlayers', seats: [3] } as const;
+  const fake = model({ update: {}, answer });
+  const provider = player({ fetch: fake.fetch, loadCredentials: async () => [{
+    baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'test-key',
+    thinking: 'enabled', reasoningEffort: 'low', maxTokens: 1800, capabilities: presetCapabilities,
+  }] });
+  await expect(provider.decide(context(), { kind: 'choosePlayers', candidates: [3, 4], min: 1, max: 1 }, abilityCall))
+    .resolves.toMatchObject({ answer });
+  expect(fake.calls).toMatchObject([{ max_tokens: 1800, thinking: { type: 'enabled' }, reasoning_effort: 'low' }]);
 });
 
 it.each([
@@ -434,7 +450,7 @@ it.each([
   expect(messages).toHaveLength(2);
   const [first, retry] = messages.map(body => JSON.parse(body).messages);
   expect(retry[0]).toEqual(first[0]);
-  expect(JSON.parse(retry[1].content).task.repair).toBe(`${content.prompts.repair}\n校验错误：${reason}`);
+  expect(JSON.parse(retry[1].content).task.repair).toBe(`${content.prompts.shared.repair}\n校验错误：${reason}`);
   expect(messages[1]).not.toContain(raw);
 });
 
@@ -521,8 +537,8 @@ it('reuses the fixed system across task and history changes and rebuilds it for 
   expect(changedTask).toBe(initial);
   expect(changedLog).toBe(initial);
   expect(currentStrategy).toHaveBeenCalledTimes(1);
-  expect(changedIdentity).toContain('小恶魔打法');
-  expect(changedIdentity).toContain(content.prompts.alignments.evil);
+  expect(JSON.parse(fake.calls[3]!.messages[1]!.content).roleStrategies.own).toEqual({ roleId: 'imp', text: '小恶魔打法' });
+  expect(changedIdentity).toContain(content.prompts.shared.alignments.evil);
   expect(changedIdentity).not.toBe(initial);
 });
 
@@ -540,22 +556,15 @@ it('sends only the perceived-role and current bluff cards as the host changes it
       } } }, speech, speechCall);
   }
   const systems = fake.calls.map(call => call.messages[0]!.content);
-  expect(systems.every(system => system.includes('共情者打法'))).toBe(true);
-  expect(systems[0]).not.toBe(systems[1]);
-  expect(systems[1]).toBe(systems[2]);
-  expect(systems[2]).not.toBe(systems[3]);
-  expect(systems[3]).not.toBe(systems[4]);
-  expect(systems[4]).toBe(systems[0]);
-  expect(systems[5]).toBe(systems[0]);
-  const groups = systems.map(system => JSON.parse(system.split('\n\n').at(-1)!).roleStrategies);
+  expect(new Set(systems).size).toBe(1);
+  expect(systems[0]).not.toMatch(/共情者打法|小恶魔打法|士兵打法/);
+  const users = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
+  const groups = users.map(user => user.roleStrategies);
   expect(groups.every(group => group.own.roleId === 'empath' && group.own.text === '共情者打法')).toBe(true);
   expect(groups.map(group => group.bluff)).toEqual([
     null, { roleId: 'imp', text: '小恶魔打法' }, { roleId: 'imp', text: '小恶魔打法' },
     { roleId: 'soldier', text: '士兵打法' }, null, null,
   ]);
-  const users = fake.calls.map(call => JSON.parse(call.messages[1]!.content));
-  expect(users.every(user => !Object.hasOwn(user, 'bluffStrategy') && !Object.hasOwn(user, 'roleStrategies'))).toBe(true);
-  for (const privateStrategy of ['共情者打法', '小恶魔打法', '士兵打法']) expect(JSON.stringify(users)).not.toContain(privateStrategy);
   expect(JSON.stringify(fake.calls)).not.toContain('厨师打法');
 });
 
@@ -676,7 +685,7 @@ it('uses the host usage bucket for a direct reply without exposing it to the mod
   expect(onRequest.mock.calls).toEqual([
     [{ model: 'test-model', task: 'ai-private-chat', attempt: 'initial' }, { day: 1, speechOpportunityId: binding.requestId }],
   ]);
-  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).task).toEqual({ ...task, instruction: content.prompts.tasks.speech });
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).task).toEqual({ ...task, instruction: content.prompts.speech.guide });
 });
 
 it('rejects missing or mismatched host usage buckets before HTTP', async () => {
@@ -799,7 +808,7 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
   } });
   expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: ['backup-secret'] });
   const kind = status === 200 ? 'repair' : 'fallback';
-  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).task.repair).toBe(content.prompts.repair);
+  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).task.repair).toBe(content.prompts.shared.repair);
   if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
   expect(events).toEqual([
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),

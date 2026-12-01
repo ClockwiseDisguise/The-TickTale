@@ -93,7 +93,7 @@ it('only offers Dreamer good roles that have a legal evil-role partner', () => {
 
 it('lets the Seamstress pass, but prevents submitting a half-filled pair', () => {
   const action = { ...targetAction('Seamstress'), eligiblePlayers: ['s2', 's3'], decision: {
-    ...targetAction().decision!, roleId: 'seamstress', min: 0, max: 2, candidates: [2, 3],
+    ...targetAction().decision!, roleId: 'seamstress', min: 0, max: 2, candidates: [2, 3], allowedCounts: [0, 2],
   } };
   const snapshot = playerSnapshot({ myRole: { roleId: 'Seamstress', faction: 'good' }, myAction: action });
   const store = open(snapshot);
@@ -106,6 +106,17 @@ it('lets the Seamstress pass, but prevents submitting a half-filled pair', () =>
   expect(submit.disabled).toBe(false);
   fireEvent.click(submit);
   expect(store.commands).toEqual([{ type: 'submitAction', actionId: action.id, ids: ['s2', 's3'] }]);
+});
+
+it('accepts one target when the host specifies the full zero-to-two range', () => {
+  const action = { ...targetAction('Seamstress'), eligiblePlayers: ['s2', 's3'], decision: {
+    ...targetAction().decision!, min: 0, max: 2, candidates: [2, 3],
+  } };
+  const store = open(playerSnapshot({ myRole: { roleId: 'Seamstress', faction: 'good' }, myAction: action }));
+  fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
+  fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+  expect(store.commands).toEqual([{ type: 'submitAction', actionId: action.id, ids: ['s2'] }]);
 });
 
 it('updates Klutz living targets while its public-claim picker remains open', () => {

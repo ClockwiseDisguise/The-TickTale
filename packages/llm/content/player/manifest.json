@@ -1,22 +1,30 @@
 {
   "protocolVersion": "player-turn-v5",
-  "contentVersion": "player-2026-11-27.5",
-  "common": "common.md",
-  "output": "output.md",
-  "repair": "repair.md",
-  "alignments": {
-    "good": "alignments/good.md",
-    "evil": "alignments/evil.md",
-    "unknown": "alignments/unknown.md"
+  "contentVersion": "player-2026-11-30.1",
+  "shared": {
+    "common": "shared/common.md",
+    "repair": "shared/repair.md",
+    "alignments": {
+      "good": "shared/alignments/good.md",
+      "evil": "shared/alignments/evil.md",
+      "unknown": "shared/alignments/unknown.md"
+    }
   },
-  "tasks": {
-    "speech": "tasks/speech.md",
-    "choosePlayers": "tasks/choose-players.md",
-    "chooseRole": "tasks/choose-role.md",
-    "chooseAlignment": "tasks/choose-alignment.md",
-    "nominate": "tasks/nominate.md",
-    "vote": "tasks/vote.md",
-    "ability": "tasks/ability.md",
-    "confirm": "tasks/confirm.md"
+  "speech": {
+    "output": "speech/output.md",
+    "guide": "speech/guide.md"
+  },
+  "action": {
+    "output": "action/output.md",
+    "commonRules": "action/common-rules.md",
+    "tasks": {
+      "choosePlayers": "action/choose-players.md",
+      "chooseRole": "action/choose-role.md",
+      "chooseAlignment": "action/choose-alignment.md",
+      "nominate": "action/nominate.md",
+      "vote": "action/vote.md",
+      "ability": "action/ability.md",
+      "confirm": "action/confirm.md"
+    }
   }
 }

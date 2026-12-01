@@ -1,6 +1,6 @@
 # AI 玩家运行架构
 
-2026-11-26。本文描述当前工作树的运行边界，发布状态以[部署记录](../../guides/operations/Runtime.md#手动部署)为准。
+2026-11-26 架构记录。后续发言/行动双轨、角色卡注入与固定前缀调整以 [2026-11-30 行动卡设计](../../ai-action-cards-261130/design.md) 和[当前回合协议](prompt.md)为准；本文保留此前重构的结构与实施过程。发布状态以[部署记录](../../guides/operations/Runtime.md#手动部署)为准。
 
 本方案说明运行时边界。[回合协议](prompt.md)、[玩家状态](player-state.md) 与 [策略与表达](strategy-model.md) 共同定义当前唯一玩家协议。[二期执行计划](../../ai-player-optimize-261125/plan2.md) 给出多气泡与唤醒路由的实施范围，[三期执行计划](../../ai-player-optimize-261125/plan3.md) 收紧双泡上限并调整投递锁与公聊节奏，[四期执行计划](../../ai-player-optimize-261125/plan4.md) 补齐未发声席轮转、伪装可选资料与 AI 角色词唤醒；[一期执行记录](player-refactor-plan.md) 保留早期重构过程。
 

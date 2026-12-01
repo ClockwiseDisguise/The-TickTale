@@ -1,5 +1,7 @@
 import type { AccountId, Storyteller, StorytellerQuestion } from '@ticktale/core';
+import { createOfficialRegistry } from '@ticktale/characters';
 import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
+import { loadStorytellerRoles, type CardSnapshot } from '@ticktale/content/storyteller-roles';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { buildStorytellerContext, createLlmStoryteller,
   type FullRuleKnowledge, type LlmStorytellerOptions, type StorytellerPromptContext } from '@ticktale/llm';
@@ -10,14 +12,23 @@ export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions, '
   readonly services: AccountServices;
   readonly ownerId: AccountId;
   readonly knowledgeVersion?: string;
+  readonly registeredRoleIds?: readonly string[];
   readonly getSnapshot: (question: StorytellerQuestion) => StorytellerContextSnapshot | undefined;
 }
 
 export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): Storyteller {
   // Retain the first authorized snapshot even when loading its context fails.
-  const snapshots = new WeakMap<StorytellerQuestion, StorytellerContextSnapshot>();
+  const snapshots = new WeakMap<StorytellerQuestion, { snapshot: StorytellerContextSnapshot; decisionId?: string }>();
   const contexts = new WeakMap<StorytellerQuestion, Promise<StorytellerPromptContext>>();
   const version = options.knowledgeVersion ?? KNOWLEDGE_VERSION;
+  let directors: Promise<CardSnapshot<string>> | undefined;
+  function directorCards() {
+    directors ??= loadStorytellerRoles(options.registeredRoleIds ?? officialRoleIds()).catch(error => {
+      directors = undefined;
+      throw error;
+    });
+    return directors;
+  }
   return createLlmStoryteller({
     fetch: options.fetch,
     onCall: options.onCall, onTrace: options.onTrace, traceRequestId: options.traceRequestId,
@@ -25,17 +36,17 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
     signal: options.signal,
     now: options.now,
     loadCredentials: () => options.services.aiSettings.credentials(options.ownerId),
-    context: question => {
+    context: (question, decisionId) => {
       const existing = contexts.get(question);
       if (existing) return existing;
-      let snapshot = snapshots.get(question);
-      if (!snapshot) {
+      let pinned = snapshots.get(question);
+      if (!pinned) {
         const authorized = options.getSnapshot(question);
         if (!authorized) throw new Error('主持工作快照不可用');
-        snapshot = structuredClone(authorized);
-        snapshots.set(question, snapshot);
+        pinned = { snapshot: structuredClone(authorized), decisionId };
+        snapshots.set(question, pinned);
       }
-      const context = loadRoomStorytellerContext(snapshot, question, version).catch(error => {
+      const context = loadRoomStorytellerContext(pinned.snapshot, question, version, directorCards(), pinned.decisionId).catch(error => {
         contexts.delete(question);
         throw error;
       });
@@ -45,12 +56,19 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
   });
 }
 
+const officialRoleIds = () => createOfficialRegistry().all().map(role => role.id);
+
 export async function loadRoomStorytellerContext(snapshot: StorytellerContextSnapshot, question: StorytellerQuestion,
-  version = KNOWLEDGE_VERSION): Promise<StorytellerPromptContext> {
+  version = KNOWLEDGE_VERSION, directors = loadStorytellerRoles(officialRoleIds()), decisionId?: string): Promise<StorytellerPromptContext> {
   const roleIds = [...new Set([question.roleId, question.registrationQuery?.abilityRole])]
     .filter((roleId): roleId is string => roleId !== undefined);
-  const sections = (await Promise.all(roleIds.map(roleId => loadRoleSections(version, roleId)))).flat();
+  const [cards, sectionsByRole] = await Promise.all([directors, Promise.all(roleIds.map(roleId => loadRoleSections(version, roleId)))]);
+  if (cards.rulesSource.version !== version) throw new Error(`主持规则版本与导演卡来源不一致：${version} / ${cards.rulesSource.version}`);
+  const sections = sectionsByRole.flat();
+  const selected = Object.fromEntries(roleIds.filter(roleId => Object.hasOwn(cards.cards, roleId)).map(roleId => [roleId, cards.cards[roleId]!]));
   return { ...buildStorytellerContext(snapshot, question),
+    ...(decisionId ? { decisionId } : {}),
+    directorGuides: { contentDigest: cards.digest, cards: selected },
     ...(sections.length ? { ruleKnowledge: { version, sections } } : {}) };
 }
 

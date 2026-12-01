@@ -3,21 +3,23 @@
 每次发言或游戏操作使用 `player-turn-v5`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
-system = 共用提示 + 认知阵营指引 + 输出说明 + 公开剧本角色表 + roleStrategies（本角色与当前伪装角色）
-user   = standardSetup + information + actions + log + myPastStatements + self + memory + strategy + mood + persona + task + contract
+system = 共用提示 + 认知阵营指引 + 公开剧本角色表
+user   = standardSetup + information + actions + log + self + memory + strategy + mood + persona + output + task + contract
+speech user += roleStrategies（本角色与当前伪装角色）+ myPastStatements
+action user += actionGuide；选人或带座位的能力 task 可附 candidateHints
 ~~~
 
 本页定义消息与操作契约。[玩家状态](player-state.md) 定义三个可回写状态块及其更新规则，[策略与表达](strategy-model.md) 说明模型如何使用它们。
 
 ## system
 
-固定内容按四个二级标题组织，依次为「规则与认知边界」「阵营目标与策略」「状态与输出契约」「本局剧本与角色打法参考」。最后一节以独立的 JSON 块提供 `scriptRoleIds`、`scriptRoles` 和 `roleStrategies`。
+固定内容按三个二级标题组织，依次为「规则与认知边界」「阵营目标与策略」「本局公开剧本」。最后一节以独立的 JSON 块提供 `scriptRoleIds` 与 `scriptRoles`。任务输出约束和角色卡均放在 user。
 
 模型以本席认知中的阵营为目标，用中文参与血染钟楼。白天讨论、提名、投票与处决，夜晚依能力顺序行动。说书人与引擎负责结算。醉酒、中毒或身份登记会干扰读数，正式送达的信息也要结合其他线索判断。
 
 - 阵营指引随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
 - `scriptRoleIds` 保留全部公开允许角色的注册 ID。`scriptRoles` 列出有公开资料的角色，每张卡提供注册 ID、名称、公开能力简介和 `category`。`townsfolk`、`outsider`、`minion`、`demon` 分别对应镇民、外来者、爪牙、恶魔。正式操作的允许选项来自本次任务。
-- system 末尾的只读 `roleStrategies` 统一提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡，不提供其他角色的打法卡。卡片用白话说明局势、真话与假跳的取舍、收场和转折。
+- 发言 user 的只读 `roleStrategies` 提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡。行动 user 改用 `actionGuide.commonRules` 与可用时的 `actionGuide.roleAction`，不发送伪装打法卡。
 
 伪装角色须在公开剧本中且有对应策略卡，缺卡明确报错；不依据聊天中的声明选卡。切换或清空伪装时替换或移除旧卡。`roleStrategies` 不属于 `PlayerContext` 或可回写的 `update`，实际能力与操作资格仍由 `self`、`task` 给出。
 
@@ -37,7 +39,9 @@ user   = standardSetup + information + actions + log + myPastStatements + self +
 
 ### 固定前缀与容量
 
-固定前缀按协议版本、提示摘要 `promptDigest`、共享内容摘要 `contentDigest`、公开剧本角色 ID 与卡片内容（含 `category`）、规则资料版本、本席认知角色、认知阵营和不同伪装角色 ID 复用。任一项改变都需要新前缀。正式送达的认知角色或阵营变化使依赖旧认知的未提交请求失效，使用本局绑定的内容快照重建。已接受的伪装角色切换或清空时，下一请求重建 system。无伪装与伪装为本角色都按 `bluff: null` 复用相同前缀。任务切换、聊天增长、笔记、姿态和情绪变化只改变 `user`。实际缓存命中与计费以模型供应商回报为准。
+引擎代其他玩家发起的选择可附 `grantedByOther: true`。该标志不含来源角色或来源席位，仍保留本席认知角色投影；本次输入省略本席角色行动卡，避免把本职能力建议套到获赠选择上。
+
+固定提示快照的缓存键仍包含协议、提示与内容摘要、公开剧本、规则来源、本席认知角色及阵营、不同伪装角色。system 文本只依赖共用提示、阵营和公开剧本：同阵营换角色或切换伪装时，重建的快照可以保留相同的 system 字节，角色资料在 user 更新。正式认知变化仍使旧的未提交请求失效。任务切换、聊天增长、笔记、姿态和情绪变化只改变 user。实际缓存命中与计费以供应商回报为准。
 
 服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志。普通任务默认输出预算为 4096 tokens，思考模式默认为 8192；提名和投票最多 512，并遵守更小的显式与预设上限。支持思考开关的预设对提名、投票强制关闭思考。
 
@@ -47,12 +51,12 @@ user   = standardSetup + information + actions + log + myPastStatements + self +
 
 | 字段 | 来源与含义 |
 | --- | --- |
-| `persona` | 普通任务提供静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`；提名、投票只提供 `summary`、`traits`、`stress`。人设置于共享事实与历史之后、任务之前，避免裁剪人设时过早打断共同缓存前缀。 |
+| `persona` | 发言提供完整静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`；全部行动任务（含确认）只提供 `summary`、`traits`。 |
 | `standardSetup` | 按公开 `table` 总席位数（含死亡席位）查得的标准初始配比（5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其余返回 `null`）。 |
-| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组为 `{ day, phase, entries: [{ text }] }`。 |
-| `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。待发送草稿不会进入。 |
+| `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组。正式队友认识可附 `recognition`，不从正文猜测。 |
+| `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。本人正式选人回执可附 `targetSeats`、`abilityRole`；待发送草稿不会进入。 |
 | `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `kind`、`text`，不带记录 ID，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
-| `myPastStatements` | 从 `log` 中按 `kind === 'chat' && from === self.seat` 纯机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径一致性，零语义解析。 |
+| `myPastStatements` | 仅发言发送，从 `log` 中按 `kind === 'chat' && from === self.seat` 机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径。 |
 | `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
 | `memory` | 模型跨轮保留的自由文本推理笔记 `{ notebook }`。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
@@ -77,7 +81,7 @@ user   = standardSetup + information + actions + log + myPastStatements + self +
 ]
 ~~~
 
-`contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；普通任务的 `update.memory` 仅含自由文本字符串字段 `notebook`。提名、投票仍能读取已有笔记，但输出契约只允许更新 `strategy`、`persona`；弹性解析可舍弃违规的记忆更新并保留合法动作，不清空已有笔记。
+`contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；只有发言可输出 `update.memory.notebook`。全部行动任务仍能读取已有笔记，但输出契约只允许更新 `strategy`、`persona`，也允许 `update: {}`；弹性解析舍弃违规的记忆更新并保留合法动作，不清空已有笔记。
 
 房间现有聊天允许说书人和观战者参与。上述身份标识来自正式成员与消息元数据；不能因发送者没有座位而丢弃本席可见消息，也不能伪造座位号。历史中的离席成员仍保留其发送时身份。
 
@@ -134,12 +138,12 @@ type SpeechAnswer = { readonly say: readonly string[]; readonly mentions?: reado
 
 | `task.kind` | 任务给出的参数 | `answer` 与正式执行 |
 | --- | --- | --- |
-| `choosePlayers` | `candidates` 座位、`min`、`max` | `{"kind":"choosePlayers","seats":[2,5]}`。列表内座位须唯一、属于候选且数量合法。`min` 为 0 时，`seats: []` 是有效选择，实际调用 `decision.answer` 提交空数组。 |
+| `choosePlayers` | `candidates` 座位、`min`、`max`、可选 `allowedCounts` | `{"kind":"choosePlayers","seats":[2,5]}`。列表内座位须唯一、属于候选且数量合法。存在 `allowedCounts` 时，数量还须在该集合中，例如 `[0,2]` 表示跳过或恰好选两人；没有该字段时仍是连续范围。空数组通过同一 `decision.answer` 正式提交。 |
 | `chooseRole` | `candidates` 注册 ID、`allowSkip` 可空资格 | `{"kind":"chooseRole","roleId":"empath"}`。ID 必须在候选中。仅当原能力明确允许为空且任务带 `allowSkip: true` 时，接受 `{"kind":"chooseRole","roleId":null}` 并用 `decision.answer` 提交 `null`。该资格从引擎贯穿授权 DTO。 |
 | `chooseAlignment` | `candidates` 阵营 | `{"kind":"chooseAlignment","alignment":"good"}`。从候选的 `good`、`evil` 中选择，用 `decision.answer` 提交。 |
 | `nominate` | `candidates` 座位 | `{"kind":"nominate","targetSeat":4}`，按当前窗口和资格执行 `game.command / nominate`。可用 `{"kind":"skip"}` 放弃本次机会。 |
 | `vote` | `nominator`、`nominee`、`canRaise`、`isDead`、`deadVoteAvailable` | `{"kind":"vote","raised":true,"useDeadVote":false}` 为存活且有资格的举手。执行 `vote.set`。资格限制和死亡票见下文。 |
-| `ability` | `options` 数组，每项为 `{ id, description }`，以及 `allowSkip` | `{"kind":"ability","optionId":"slayer-4"}`。只能选列出的 ID，执行 `game.command / publicClaim`。获准放弃时答 `{"kind":"skip"}`。 |
+| `ability` | `options` 数组，每项为 `{ id, description, targetSeats? }`，以及 `allowSkip` | `{"kind":"ability","optionId":"slayer-4"}`。只能选列出的 ID，执行 `game.command / publicClaim`。获准放弃时答 `{"kind":"skip"}`；月之子公开选择为必选，猎手继续可跳。 |
 | `confirm` | 正式向本席授权且可答的确认 | `{"kind":"confirm"}`。当前普通玩家宿主没有该任务的生产入口，保留结构契约与授权校验。说书人的确认由其本人路径处理。 |
 
 投票受时限、游标、写入暂停与当前资格限制，包括管家解锁。举手要求 `canRaise: true`。亡者举手还要求 `isDead: true`、`deadVoteAvailable: true`，并显式答 `useDeadVote: true`。存活玩家举手和任何不举手都用 `useDeadVote: false`。例如当前任务为

@@ -4,6 +4,8 @@ export function contentAssetPaths() {
   const knowledgeDirectory = new URL('knowledge/', root);
   return {
     root,
+    roleActionsDirectory: new URL('role-actions/', root),
+    storytellerRolesDirectory: new URL('storyteller-roles/', root),
     knowledgeDirectory,
     knowledgeManifest: new URL('manifest.json', knowledgeDirectory),
     fullRoleDirectory: new URL('full/roles/', knowledgeDirectory),

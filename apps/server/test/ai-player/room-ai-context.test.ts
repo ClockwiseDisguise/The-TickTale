@@ -28,6 +28,23 @@ function journal(publishOrder: number, seq: number, event: JournalEvent,
 const spectator = { kind: 'spectator', id: 'spec', name: '已离开的观众' } as const;
 const storyteller = { kind: 'storyteller', id: 'host', name: '主持' } as const;
 
+it('preserves structured recognition and own choice targets only from authorized formal events', async () => {
+  const audience = { kind: 'seat', seat: 1 } as const;
+  const recognition = journal(1, 1, { type: 'information.received', recipientSeat: 1, channel: 'setup',
+    actualMessage: { type: 'evilRecognition', demon: { seat: 1 }, minions: [{ seat: 2 }] } }, audience);
+  const selected = journal(2, 2, { type: 'choice.made', chooserSeat: 1, displayRole: 'imp', choiceKind: 'player', selection: { seats: [3] } }, audience);
+  const wrong = journal(3, 3, { type: 'information.received', recipientSeat: 2, channel: 'setup',
+    actualMessage: { type: 'evilRecognition', demon: { seat: 3 }, minions: [] } }, { kind: 'seat', seat: 2 });
+  const fixture = historyBinding(seatHistory([recognition, selected, wrong]));
+  const store = createSeatFactsStore(fixture.binding);
+  try {
+    await store.initialize();
+    expect(store.read().information).toHaveLength(1);
+    expect(store.read().information[0]).toMatchObject({ recognition: { demon: 1, minions: [2] } });
+    expect(store.read().actions[0]).toMatchObject({ targetSeats: [3], abilityRole: 'imp' });
+  } finally { store.dispose(); }
+});
+
 function chat(publishOrder: number, seq: number, body: string, to?: AuthorizedSeatEventChat['to'],
   from: AuthorizedSeatEventChat['from'] = spectator): AuthorizedSeatEventChat {
   return { kind: 'chat', id: `chat:${JSON.stringify(['game', to === undefined ? 'public' : ['recipient', 'sender'], seq])}`,

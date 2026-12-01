@@ -23,7 +23,7 @@ export type { Alignment, Team } from './domain/alignment.js';
 export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
-export { isAliveForRules } from './domain/player.js';
+export { isAliveForRules, UNLIMITED_VOTES } from './domain/player.js';
 export type {
   DayState,
   GameSetup,
@@ -72,12 +72,14 @@ export type {
   ConfirmationForm,
   QuestionSource,
   PlayerCountRange,
+  PlayerChoiceOrigin,
   QuestionSchema,
   RegisterPlayerQuestion,
   StorytellerAnswer,
   StorytellerDecider,
   StorytellerQuestion,
 } from './storyteller/decision-point.js';
+export { allowsPlayerCount, validPlayerCountRange } from './storyteller/decision-point.js';
 
 export type {
   AbilityRef,

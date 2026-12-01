@@ -298,7 +298,7 @@ it('uses independent storyteller and player payers across host transfers before 
   await runTrajectory({ n: 10, a: 4, hosting: 'ai', transferBilling: true });
 }, 45_000);
 
-it('opens the Spy grimoire on the authorized seat and rebuilds its prompt after a native Imp succession', async () => {
+it('opens the Spy grimoire on the authorized seat and changes its speech strategy after a native Imp succession', async () => {
   const table = await createQualityTable({
     roles: ['soldier', 'slayer', 'monk', 'spy', 'imp'],
     humanSeats: [1, 2, 3],
@@ -336,7 +336,8 @@ it('opens the Spy grimoire on the authorized seat and rebuilds its prompt after 
       && call.input.task.channel === 'direct' && call.input.task.trigger === 'reply');
     expect(fromSpy.map(call => call.input.self.role)).toEqual(['spy', 'imp']);
     expect(fromSpy[0]!.binding.playerId).toBe(fromSpy[1]!.binding.playerId);
-    expect(fromSpy[0]!.messages[0]!.content).not.toBe(fromSpy[1]!.messages[0]!.content);
+    expect(fromSpy[0]!.messages[0]!.content).toBe(fromSpy[1]!.messages[0]!.content);
+    expect(fromSpy.map(call => JSON.parse(call.messages[1]!.content).roleStrategies.own.roleId)).toEqual(['spy', 'imp']);
     const seenGrimoire = (call: typeof fromSpy[number]) => call.input.information
       .some(group => group.entries.some(entry => entry.text.startsWith('{"type":"grimoire.displayed",')));
     expect(fromSpy.every(seenGrimoire)).toBe(true);

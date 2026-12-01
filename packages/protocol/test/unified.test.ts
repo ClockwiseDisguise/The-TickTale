@@ -114,6 +114,13 @@ describe('canonical transport', () => {
     expect(gameSchema.safeParse({ ...game, self: { seat: 2, role: null, alignment: null } }).success).toBe(false);
     const decision = { id: 'game:setup:1', kind: 'storyteller', type: 'choosePlayer', prompt: 'Choose', canAnswer: true, candidates: [1], min: 1, max: 1, roles: [], pairs: [], allowNone: false };
     expect(decisionSchema.safeParse(decision).success).toBe(true);
+    const grant = { ...decision, kind: 'choose', ownerSeat: 1, candidates: [1, 2], min: 0, max: 2, allowedCounts: [0, 2], grantedByOther: true };
+    expect(decisionSchema.parse(grant)).toEqual(grant);
+    for (const allowedCounts of [[], [2], [0, 2, 2], [0, 2, 3]]) {
+      expect(decisionSchema.safeParse({ ...grant, allowedCounts }).success).toBe(false);
+    }
+    expect(decisionSchema.safeParse({ ...decision, grantedByOther: true }).success).toBe(false);
+    expect(decisionSchema.safeParse({ ...grant, abilityRole: 'private-marker' }).success).toBe(false);
     const roleChoice = { ...decision, kind: 'choose', type: 'chooseRole', ownerSeat: 1, roles: ['imp'], allowNone: true };
     expect(decisionSchema.parse(roleChoice).allowNone).toBe(true);
     expect(decisionSchema.safeParse({ ...roleChoice, type: 'chooseAlignment' }).success).toBe(false);
