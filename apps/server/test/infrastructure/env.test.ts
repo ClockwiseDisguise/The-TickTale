@@ -111,3 +111,28 @@ it('accepts positive whole trace retention days', () => {
   expect(readServerConfig({ TICKTALE_LLM_TRACE_RETENTION_DAYS: '3' }).llmTraceRetentionDays).toBe(3);
   for (const value of ['0', '1.5', '-5']) expect(() => readServerConfig({ TICKTALE_LLM_TRACE_RETENTION_DAYS: value })).toThrow();
 });
+
+it('reads optional LLM timeout overrides and rejects out-of-range values', () => {
+  const config = readServerConfig({
+    TICKTALE_PLAYER_TIMEOUT_MS: '20000',
+    TICKTALE_PLAYER_THINKING_TIMEOUT_MS: '75000',
+    TICKTALE_PLAYER_TOTAL_BUDGET_MS: '90000',
+    TICKTALE_STORYTELLER_TIMEOUT_MS: '35000',
+    TICKTALE_STORYTELLER_THINKING_TIMEOUT_MS: '80000',
+    TICKTALE_STORYTELLER_TOTAL_BUDGET_MS: '120000',
+    TICKTALE_AI_ACTION_TURN_DEADLINE_MS: '45000',
+    TICKTALE_AI_OPTIONAL_TURN_DEADLINE_MS: '90000',
+  });
+  expect(config.llmTimeouts).toEqual({
+    playerTimeoutMs: 20_000,
+    playerThinkingTimeoutMs: 75_000,
+    playerTotalBudgetMs: 90_000,
+    storytellerTimeoutMs: 35_000,
+    storytellerThinkingTimeoutMs: 80_000,
+    storytellerTotalBudgetMs: 120_000,
+    actionTurnDeadlineMs: 45_000,
+    optionalTurnDeadlineMs: 90_000,
+  });
+  expect(() => readServerConfig({ TICKTALE_STORYTELLER_TOTAL_BUDGET_MS: '500' })).toThrow(/TICKTALE_STORYTELLER_TOTAL_BUDGET_MS/);
+  expect(() => readServerConfig({ TICKTALE_PLAYER_TIMEOUT_MS: '600001' })).toThrow(/TICKTALE_PLAYER_TIMEOUT_MS/);
+});

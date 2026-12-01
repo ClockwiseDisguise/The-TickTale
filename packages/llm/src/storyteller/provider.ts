@@ -12,6 +12,7 @@ import {
   type ModelRequestObserver,
   DEFAULT_CHAT_MAX_TOKENS,
   MIN_MAX_TOKENS_WITH_THINKING,
+  MIN_TIMEOUT_MS_WITH_THINKING,
   requestChatCompletion,
   resolveChatThinking,
   resolveMaxOutputTokens,
@@ -33,6 +34,7 @@ export interface LlmStorytellerOptions {
   /** 每次裁决重新读取，账号改完 key/模型后无需重开对局。 */
   readonly loadCredentials: () => Promise<readonly LlmModelCredential[]>;
   readonly timeoutMs?: number;
+  readonly thinkingTimeoutMs?: number;
   /** 单次裁决所有条目的总预算，避免整桌等待过久。 */
   readonly totalBudgetMs?: number;
   readonly maxTokens?: number;
@@ -51,7 +53,9 @@ export interface LlmStorytellerOptions {
   readonly onCall?: (metrics: LlmStorytellerCallMetrics) => void;
 }
 
-export const DEFAULT_LLM_TOTAL_BUDGET_MS = 30_000;
+export const DEFAULT_STORYTELLER_TIMEOUT_MS = 30_000;
+export const DEFAULT_LLM_TOTAL_BUDGET_MS = 60_000;
+export const DEFAULT_STORYTELLER_THINKING_TOTAL_BUDGET_MS = 90_000;
 
 export type LlmStorytellerFailure = 'cancelled' | 'timeout' | 'no-credentials' | 'unavailable' | 'failed';
 
@@ -104,11 +108,13 @@ const runtime = globalThis as unknown as {
  */
 export function createLlmStoryteller(options: LlmStorytellerOptions): Storyteller {
   const now = options.now ?? Date.now;
-  const totalBudgetMs = options.totalBudgetMs ?? DEFAULT_LLM_TOTAL_BUDGET_MS;
-  const timeoutMs = options.timeoutMs ?? totalBudgetMs;
+  const explicitTimeoutMs = options.timeoutMs;
+  const explicitThinkingTimeoutMs = options.thinkingTimeoutMs;
+  const explicitTotalBudgetMs = options.totalBudgetMs;
   const maxTokens = options.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS;
-  assertPositive('timeoutMs', timeoutMs);
-  assertPositive('totalBudgetMs', totalBudgetMs);
+  if (explicitTimeoutMs !== undefined) assertPositive('timeoutMs', explicitTimeoutMs);
+  if (explicitThinkingTimeoutMs !== undefined) assertPositive('thinkingTimeoutMs', explicitThinkingTimeoutMs);
+  if (explicitTotalBudgetMs !== undefined) assertPositive('totalBudgetMs', explicitTotalBudgetMs);
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
     throw new RangeError('maxTokens 必须是正整数');
   }
@@ -137,7 +143,9 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
       return fixed.answer;
     }
 
-    const deadline = started + totalBudgetMs;
+    const budgetFor = (mode: ChatThinkingMode | undefined) =>
+      explicitTotalBudgetMs ?? (mode === 'enabled' ? DEFAULT_STORYTELLER_THINKING_TOTAL_BUDGET_MS : DEFAULT_LLM_TOTAL_BUDGET_MS);
+    let deadline = started + budgetFor(options.thinking);
     const timeout = () => new LlmStorytellerError('timeout', 'AI 裁决超时', attempts, requests);
     const ensureActive = () => {
       if (options.signal?.aborted) throw cancelled();
@@ -214,9 +222,13 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     let previousText = '';
     for (const credential of credentials) {
       const thinking = resolveChatThinking({ ...credential, thinking: options.thinking ?? credential.thinking });
+      deadline = started + budgetFor(thinking);
       if (options.signal?.aborted) throw cancelled();
       const remaining = deadline - now();
       if (remaining <= 0) break;
+      const attemptTimeoutMs = thinking === 'enabled'
+        ? (explicitThinkingTimeoutMs ?? explicitTimeoutMs ?? MIN_TIMEOUT_MS_WITH_THINKING)
+        : (explicitTimeoutMs ?? DEFAULT_STORYTELLER_TIMEOUT_MS);
       attempts += 1;
       for (const repair of [false, true]) {
         const available = repair ? deadline - now() : remaining;
@@ -236,7 +248,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
             maxTokens: resolveMaxOutputTokens({ ...credential, maxTokens: options.maxTokens ?? credential.maxTokens },
               thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : maxTokens),
             temperature: options.temperature, thinking,
-            timeoutMs: Math.max(1, Math.min(timeoutMs, available)), signal: options.signal, fetch: options.fetch });
+            timeoutMs: Math.max(1, Math.min(attemptTimeoutMs, available)), signal: options.signal, fetch: options.fetch });
         } catch (error) {
           if (isCancelled(error)) throw cancelled();
           lastError = describe(error);

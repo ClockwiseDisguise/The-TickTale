@@ -55,15 +55,17 @@ const playerChoice: StorytellerQuestion = {
 
 describe('LLM storyteller provider', () => {
   it.each([
-    { name: 'default budget permits a 16-second decision', delay: 15_827, timeoutMs: undefined, abortAt: undefined },
-    { name: 'explicit timeout stops the request', delay: 15_827, timeoutMs: 12_000, abortAt: 12_000 },
-    { name: 'total budget caps a longer explicit timeout', delay: 30_100, timeoutMs: 60_000, abortAt: 30_000 },
-  ])('$name', async ({ delay, timeoutMs, abortAt }) => {
+    { name: 'default non-thinking budget permits a 25-second decision', delay: 25_000, thinking: 'disabled' as const, timeoutMs: undefined, thinkingTimeoutMs: undefined, totalBudgetMs: undefined, abortAt: undefined },
+    { name: 'default thinking budget permits a 40-second decision', delay: 40_000, thinking: 'enabled' as const, timeoutMs: undefined, thinkingTimeoutMs: undefined, totalBudgetMs: undefined, abortAt: undefined },
+    { name: 'explicit timeout stops the request', delay: 15_827, thinking: 'enabled' as const, timeoutMs: 12_000, thinkingTimeoutMs: undefined, totalBudgetMs: undefined, abortAt: 12_000 },
+    { name: 'explicit thinkingTimeoutMs overrides MIN_TIMEOUT_MS_WITH_THINKING', delay: 50_000, thinking: 'enabled' as const, timeoutMs: 12_000, thinkingTimeoutMs: 55_000, totalBudgetMs: undefined, abortAt: undefined },
+    { name: 'explicit totalBudgetMs caps a longer explicit timeout', delay: 30_100, thinking: 'enabled' as const, timeoutMs: 60_000, thinkingTimeoutMs: undefined, totalBudgetMs: 30_000, abortAt: 30_000 },
+  ])('$name', async ({ delay, thinking, timeoutMs, thinkingTimeoutMs, totalBudgetMs, abortAt }) => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     try {
       const aborted: number[] = [];
-      const provider = createLlmStoryteller({ timeoutMs, thinking: 'enabled', loadCredentials: async () => [credentials[0]!],
+      const provider = createLlmStoryteller({ timeoutMs, thinkingTimeoutMs, totalBudgetMs, thinking, loadCredentials: async () => [credentials[0]!],
         fetch: (_url, init) => new Promise((resolve, reject) => {
           const response = setTimeout(() => resolve(completion('{"answer":"good"}')), delay);
           init.signal.addEventListener?.('abort', () => {
@@ -146,7 +148,7 @@ describe('LLM storyteller provider', () => {
     });
 
     await expect(provider.decide(alignment)).resolves.toBe('evil');
-    expect(calls[0]!.messages[1]!.content).toContain('"phase": "night"');
+    expect(calls[0]!.messages[1]!.content).toContain('"phase":"night"');
     expect(calls[0]!.thinking).toEqual({ type: 'disabled' });
   });
 
@@ -182,7 +184,7 @@ describe('LLM storyteller provider', () => {
     expect(calls).toHaveLength(0);
     release({ day: 2 });
     await expect(pending).resolves.toBe('good');
-    expect(calls[0]!.messages[1]!.content).toContain('"day": 2');
+    expect(calls[0]!.messages[1]!.content).toContain('"day":2');
   });
 
   it('cancels even if the asynchronous context loader is still pending', async () => {
@@ -255,7 +257,7 @@ describe('LLM storyteller provider', () => {
       },
     });
     await expect(provider.decide(alignment)).resolves.toBe('good');
-    expect(calls[0]!.messages[1]!.content).toContain('"day": 1');
+    expect(calls[0]!.messages[1]!.content).toContain('"day":1');
     expect(calls[1]!.messages[1]!.content).toBe(calls[0]!.messages[1]!.content);
   });
 
@@ -267,7 +269,7 @@ describe('LLM storyteller provider', () => {
     context.day = 2;
 
     await expect(pending).resolves.toBe('good');
-    expect(calls[0]!.messages[1]!.content).toContain('"day": 1');
+    expect(calls[0]!.messages[1]!.content).toContain('"day":1');
   });
 
   it('reports only sanitized numeric call metrics for repair success and credential failure', async () => {

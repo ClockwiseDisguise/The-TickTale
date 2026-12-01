@@ -483,8 +483,64 @@ describe('storyteller prompt assembly', () => {
       publicFacts: ['1 号玩家被提名'],
     }));
     expect(text).toContain('【游戏上下文】');
-    expect(text).toContain('"phase": "day"');
+    expect(text).toContain('"phase":"day"');
     expect(text).toContain('1 号玩家被提名');
+  });
+
+  it('deduplicates repeated history seqs, identical knownIdentities and default player flags without losing facts', () => {
+    const prompt = buildStorytellerPrompt(freeform(numberInfo), {
+      phase: 'night',
+      day: 1,
+      pendingExecution: null,
+      pendingInformation: [],
+      players: [
+        { seat: 1, role: 'imp', alignment: 'evil', alive: true, drunk: false, poisoned: false, perceivedRole: null, deadVoteAvailable: true, publicAlive: true },
+        { seat: 2, role: 'drunk', alignment: 'good', alive: false, drunk: true, poisoned: false, perceivedRole: 'empath', deadVoteAvailable: true, publicAlive: true },
+      ],
+      knownIdentities: [
+        { seat: 1, role: 'imp', alignment: 'evil' },
+        { seat: 2, role: 'empath', alignment: 'good' },
+      ],
+      publicFacts: [
+        JSON.stringify({ seq: 1, day: 0, phase: 'night', event: { type: 'game.started' } }),
+        JSON.stringify({ seq: 99, day: 0, phase: 'night', event: { type: 'life.announced', seat: 2, alive: false } }),
+      ],
+      pastOutcomes: [
+        { seq: 2, day: 0, phase: 'night', delivery: 'private', event: { type: 'information.received', recipientSeat: 2, displayRole: 'empath', channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } } },
+        { seq: 98, day: 0, phase: 'night', delivery: 'private', event: { type: 'information.received', recipientSeat: 2, displayRole: 'empath', channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 1 } } },
+      ],
+      ongoingChoices: [
+        { seq: 3, day: 0, phase: 'night', delivery: 'truth', event: { type: 'setup.applied', role: 'fortuneteller', abilityKey: 'ft', rule: 'red-herring', targetSeat: 2 } },
+      ],
+      publicStatements: { coverage: { total: 0, included: 0, omitted: 0 }, entries: [] },
+      history: {
+        coverage: { firstSeq: 1, lastSeq: 3, firstDay: 0, lastDay: 0, totalEvents: 3, includedEvents: 3, omittedEvents: 0, truncated: false },
+        days: [{ fromDay: 0, throughDay: 0, firstSeq: 1, lastSeq: 3, eventCount: 3, counts: { 'game.started': 1 } }],
+        entries: [
+          { seq: 1, day: 0, phase: 'night', delivery: 'public', event: { type: 'game.started' } },
+          { seq: 2, day: 0, phase: 'night', delivery: 'private', event: { type: 'information.received', recipientSeat: 2, displayRole: 'empath', channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } } },
+          { seq: 3, day: 0, phase: 'night', delivery: 'truth', event: { type: 'setup.applied', role: 'fortuneteller', abilityKey: 'ft', rule: 'red-herring', targetSeat: 2 } },
+        ],
+      },
+    });
+    const user = prompt.messages[1]!.content;
+    const ctxMatch = user.match(/【游戏上下文】\n([^\n]+)\n\n【当前决策】/);
+    expect(ctxMatch).toBeTruthy();
+    const ctx = JSON.parse(ctxMatch![1]!);
+    expect(ctx.players).toEqual([
+      { seat: 1, role: 'imp', alignment: 'evil', alive: true, deadVoteAvailable: true },
+      { seat: 2, role: 'drunk', alignment: 'good', alive: false, deadVoteAvailable: true, drunk: true, perceivedRole: 'empath', publicAlive: true },
+    ]);
+    expect(ctx.knownIdentities).toEqual([{ seat: 2, role: 'empath', alignment: 'good' }]);
+    expect(ctx.publicFacts).toHaveLength(1);
+    expect(ctx.publicFacts[0]).toContain('"seq":99');
+    expect(ctx.pastOutcomes).toHaveLength(1);
+    expect(ctx.pastOutcomes[0].seq).toBe(98);
+    expect(ctx.ongoingChoices).toBeUndefined();
+    expect(ctx.pendingInformation).toBeUndefined();
+    expect(ctx.pendingExecution).toBeUndefined();
+    expect(ctx.publicStatements).toBeUndefined();
+    expect(ctx.history.days).toBeUndefined();
   });
 
   it('builds a bounded repair prompt that repeats the contract', () => {

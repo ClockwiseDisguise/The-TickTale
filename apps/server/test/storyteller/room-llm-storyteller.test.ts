@@ -127,11 +127,11 @@ describe('room LLM storyteller context and routing', () => {
         channel: 'ability', actualMessage: {type: 'demonAmongTwo', players: [{seat: 2}, {seat: 6}], yes: false}}}],
       releasedJournalSeqs: [1], publicStatements: [{seq: 1, journalSeq: 1, day: 1, phase: 'day', seat: 1, speaker: 'player', body: '昨夜查2、6，得到否'}]};
     await provider.decide({type: 'chooseAlignment', prompt: '下一夜裁决', actorSeat: 1});
-    expect(bodies[0]!.messages[1]!.content).toContain('"askerSeat": 1');
+    expect(bodies[0]!.messages[1]!.content).toContain('"askerSeat":1');
     expect(bodies[0]!.messages[1]!.content).toContain('demonAmongTwo');
     expect(bodies[1]!.messages[1]!.content).toContain('information.received');
     expect(bodies[1]!.messages[1]!.content).toContain('昨夜查2、6，得到否');
-    expect(bodies[1]!.messages[1]!.content).toContain('"actionId": "a1"');
+    expect(bodies[1]!.messages[1]!.content).toContain('"actionId":"a1"');
   });
   it('resolves fixed forms without reading credentials, context or network', async () => {
     const metrics: LlmStorytellerCallMetrics[] = [];
@@ -175,16 +175,16 @@ describe('room LLM storyteller context and routing', () => {
     (current as { day: number }).day = 7;
     await provider.decide(discretionary);
     const prompt = JSON.parse(bodies[0]!).messages[1].content as string;
-    expect(prompt).toContain('"day": 1');
-    expect(prompt).toContain('"perceivedRole": "empath"');
-    expect(prompt).toContain('"publicAlive": true');
+    expect(prompt).toContain('"day":1');
+    expect(prompt).toContain('"perceivedRole":"empath"');
+    expect(prompt).toContain('"publicAlive":true');
     expect(prompt).toContain('Investigator.rules');
     expect(prompt).toContain('中毒或醉酒');
     expect(prompt).not.toContain('Investigator.bluff');
     expect(prompt).not.toContain('Empath.rules');
     expect(JSON.parse(bodies[1]!).messages[1].content).toBe(prompt);
     await provider.decide({ ...discretionary });
-    expect(JSON.parse(bodies[2]!).messages[1].content).toContain('"day": 7');
+    expect(JSON.parse(bodies[2]!).messages[1].content).toContain('"day":7');
   });
 
   it.each([

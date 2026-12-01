@@ -21,6 +21,7 @@
   "typingPauseMs": 0,
   "receiptUnknownTimeoutMs": 30000,
   "optionalTurnDeadlineMs": 60000,
+  "actionTurnDeadlineMs": 30000,
   "ambientTurnsPerDay": 24,
   "directConversationsPerDay": 3,
   "directRequestsPerConversation": 3,

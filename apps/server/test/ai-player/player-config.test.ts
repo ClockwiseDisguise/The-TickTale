@@ -12,13 +12,13 @@ const balancedSpeechDelaysMs = {
 
 it('defaults omitted nomination and vote policy fields and preserves explicit room overrides', () => {
   const legacy = { ...timing } as Record<string, unknown>;
-  for (const key of ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs', 'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive']) delete legacy[key];
+  for (const key of ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs', 'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs']) delete legacy[key];
   expect(parsePlayerTiming(legacy)).toMatchObject({
     nominationMaxAsksPerRound: 3, nominationFallbackWindowMs: 30000,
-    voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 5,
+    voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 5, actionTurnDeadlineMs: 30000,
   });
   const overrides = { nominationMaxAsksPerRound: 1, nominationFallbackWindowMs: 0,
-    voteShortCircuitEarlyDeadVote: false, voteEarlyDeadVoteMinAlive: 3 };
+    voteShortCircuitEarlyDeadVote: false, voteEarlyDeadVoteMinAlive: 3, actionTurnDeadlineMs: 45000 };
   expect(startupPlayerTiming(overrides)).toMatchObject(overrides);
   expect(resolveRoomPlayerTiming(playerTiming, { preset: 'brisk' }, 8, overrides)).toMatchObject(overrides);
 });
@@ -28,6 +28,7 @@ it.each([
   ['nominationFallbackWindowMs', -1], ['nominationFallbackWindowMs', null],
   ['voteShortCircuitEarlyDeadVote', 'true'], ['voteShortCircuitEarlyDeadVote', null],
   ['voteEarlyDeadVoteMinAlive', 0], ['voteEarlyDeadVoteMinAlive', Infinity],
+  ['actionTurnDeadlineMs', 0], ['actionTurnDeadlineMs', 1.5],
 ] as const)('rejects invalid nomination/vote policy %s=%s', (field, value) => {
   expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(new RegExp(`timing\\.json.*${field}`));
 });

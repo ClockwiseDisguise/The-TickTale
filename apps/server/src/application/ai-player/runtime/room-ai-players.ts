@@ -179,7 +179,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     const trackJournal = plan.task.kind !== 'nominate' && plan.task.kind !== 'vote';
     const currentRevision = () => !trackJournal || revision === undefined || seat.revision() === revision;
     let submitted = false;
-    const deadlineAt = Math.min(plan.deadlineAt ?? Infinity, state.optional?.deadlineAt ?? now() + 30_000);
+    const deadlineAt = Math.min(plan.deadlineAt ?? Infinity, state.optional?.deadlineAt ?? now() + timing.actionTurnDeadlineMs);
     const draft = new AbortController();
     const stopDraft = () => draft.abort();
     abort.signal.addEventListener('abort', stopDraft, { once: true });
@@ -333,7 +333,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
           || (revision === first.revision && phase === first.phase)) return;
         first.generation = 2;
         first.cancelled = false;
-      } else state.optional = { revision, phase, deadlineAt: Math.min(plan.deadlineAt ?? Infinity, now() + 30_000),
+      } else state.optional = { revision, phase, deadlineAt: Math.min(plan.deadlineAt ?? Infinity, now() + timing.actionTurnDeadlineMs),
         generation: 1, cancelled: false };
     } else if (state.tried) return;
     state.tried = true;

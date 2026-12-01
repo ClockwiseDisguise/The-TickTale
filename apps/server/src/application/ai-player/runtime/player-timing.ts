@@ -14,7 +14,7 @@ const fields = [
   'optionalConcurrentRequests', 'optionalRequestsPerDay', 'optionalTokensPerDay',
 ] as const;
 const decisionFields = ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs',
-  'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive'] as const;
+  'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs'] as const;
 const speechTriggers = ['opening', 'proactive', 'reply', 'prosecute', 'defense'] as const satisfies readonly PlayerSpeechTrigger[];
 
 function exactObject(value: unknown, location: string, requiredFields: readonly string[], optionalFields: readonly string[] = []) {
@@ -94,6 +94,7 @@ export function parsePlayerTiming(value: unknown) {
     nominationFallbackWindowMs: integer(decision('nominationFallbackWindowMs', 30000), 'nominationFallbackWindowMs'),
     voteShortCircuitEarlyDeadVote: earlyDeadVote,
     voteEarlyDeadVoteMinAlive: integer(decision('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
+    actionTurnDeadlineMs: integer(decision('actionTurnDeadlineMs', 30000), 'actionTurnDeadlineMs', 1),
   });
 }
 

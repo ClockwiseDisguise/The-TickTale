@@ -8,7 +8,8 @@ import { buildStorytellerContext, createLlmStoryteller,
 import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
 
-export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions, 'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now' | 'onTrace' | 'traceRequestId'> {
+export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions,
+  'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now' | 'onTrace' | 'traceRequestId' | 'timeoutMs' | 'thinkingTimeoutMs' | 'totalBudgetMs'> {
   readonly services: AccountServices;
   readonly ownerId: AccountId;
   readonly knowledgeVersion?: string;
@@ -35,6 +36,9 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
     onRequest: options.onRequest,
     signal: options.signal,
     now: options.now,
+    timeoutMs: options.timeoutMs,
+    thinkingTimeoutMs: options.thinkingTimeoutMs,
+    totalBudgetMs: options.totalBudgetMs,
     loadCredentials: () => options.services.aiSettings.credentials(options.ownerId),
     context: (question, decisionId) => {
       const existing = contexts.get(question);

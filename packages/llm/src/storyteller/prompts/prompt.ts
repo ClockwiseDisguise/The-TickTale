@@ -64,7 +64,7 @@ export function resolveStorytellerScenario(question: StorytellerQuestion): Story
 function renderQuestionBlock(question: StorytellerQuestion, contract: AnswerContract, context?: StorytellerPromptContext): string {
   const projected = projectPresentedQuestion(question, context);
   const sections: string[] = [];
-  sections.push(`【当前决策】\n${JSON.stringify(projected.question, null, 2)}`);
+  sections.push(`【当前决策】\n${JSON.stringify(projected.question)}`);
   const scenario = resolveStorytellerScenario(question);
   const guides = scenario ? [STORYTELLER_PROMPT_TEXT.scenarios[scenario]] : [];
   const cards = context?.directorGuides?.cards;
@@ -81,13 +81,101 @@ function renderQuestionBlock(question: StorytellerQuestion, contract: AnswerCont
     - repairReserve - sections.join('\n\n').length - 20;
   if (budget < 0) throw new Error('当前题目与回答契约超出提示词预算');
   if (projected.context !== undefined) {
-    sections.unshift(`【游戏上下文】\n${fitContext(projected.context, budget)}`);
+    sections.unshift(`【游戏上下文】\n${fitContext(compactContextForPrompt(projected.context), budget)}`);
   }
   return sections.join('\n\n');
 }
 
+function factSeq(row: unknown): number | undefined {
+  if (typeof row !== 'string') return undefined;
+  try {
+    const parsed = JSON.parse(row) as { seq?: unknown };
+    return typeof parsed.seq === 'number' ? parsed.seq : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 在不丢失信息的前提下移除与 history.entries / players 重复的字段及空容器。 */
+function compactContextForPrompt(raw: Record<string, unknown>): Record<string, unknown> {
+  const context: Record<string, unknown> = { ...raw };
+  const history = context.history as { entries?: { seq?: number }[]; days?: unknown[]; coverage?: { truncated?: boolean } } | undefined;
+  const historySeqs = new Set<number>();
+  if (history?.entries) {
+    for (const entry of history.entries) {
+      if (typeof entry.seq === 'number') historySeqs.add(entry.seq);
+    }
+    if (history.coverage?.truncated === false && Array.isArray(history.days)) {
+      const { days: _days, ...restHistory } = history;
+      context.history = restHistory;
+    }
+  }
+  if (Array.isArray(context.pastOutcomes)) {
+    const filtered = (context.pastOutcomes as { seq?: number }[]).filter(entry => typeof entry.seq !== 'number' || !historySeqs.has(entry.seq));
+    if (filtered.length) context.pastOutcomes = filtered;
+    else delete context.pastOutcomes;
+  }
+  if (Array.isArray(context.ongoingChoices)) {
+    const filtered = (context.ongoingChoices as { seq?: number }[]).filter(entry => typeof entry.seq !== 'number' || !historySeqs.has(entry.seq));
+    if (filtered.length) context.ongoingChoices = filtered;
+    else delete context.ongoingChoices;
+  }
+  if (Array.isArray(context.publicFacts)) {
+    const filtered = context.publicFacts.filter(row => {
+      const seq = factSeq(row);
+      return seq === undefined || !historySeqs.has(seq);
+    });
+    if (filtered.length) context.publicFacts = filtered;
+    else delete context.publicFacts;
+  }
+  if (Array.isArray(context.players)) {
+    const players = context.players as Record<string, unknown>[];
+    if (Array.isArray(context.knownIdentities)) {
+      const bySeat = new Map(players.map(player => [player.seat, player]));
+      const diffs = (context.knownIdentities as { seat?: unknown; role?: unknown; alignment?: unknown }[]).filter(item => {
+        const seat = bySeat.get(item.seat);
+        return !seat || seat.role !== item.role || seat.alignment !== item.alignment;
+      });
+      if (diffs.length) context.knownIdentities = diffs;
+      else delete context.knownIdentities;
+    }
+    context.players = players.map(player => {
+      const compact: Record<string, unknown> = {
+        seat: player.seat,
+        role: player.role,
+        alignment: player.alignment,
+        alive: player.alive,
+        deadVoteAvailable: player.deadVoteAvailable,
+      };
+      if (player.drunk === true) compact.drunk = true;
+      if (player.poisoned === true) compact.poisoned = true;
+      if (player.perceivedRole !== null && player.perceivedRole !== undefined) compact.perceivedRole = player.perceivedRole;
+      if (player.publicAlive !== undefined && player.publicAlive !== player.alive) compact.publicAlive = player.publicAlive;
+      return compact;
+    });
+  }
+  if (Array.isArray(context.pendingInformation) && context.pendingInformation.length === 0) {
+    delete context.pendingInformation;
+  }
+  if (context.pendingExecution === null) {
+    delete context.pendingExecution;
+  }
+  const statements = context.publicStatements as { entries?: unknown[]; coverage?: { total?: number } } | undefined;
+  if (statements && Array.isArray(statements.entries) && statements.entries.length === 0 && statements.coverage?.total === 0) {
+    delete context.publicStatements;
+  }
+  const evidenceCoverage = context.evidenceCoverage as Record<string, { omitted?: number }> | undefined;
+  if (evidenceCoverage) {
+    const kept = Object.fromEntries(Object.entries(evidenceCoverage).filter(([key, value]) =>
+      context[key] !== undefined || (value?.omitted ?? 0) > 0));
+    if (Object.keys(kept).length) context.evidenceCoverage = kept;
+    else delete context.evidenceCoverage;
+  }
+  return context;
+}
+
 function fitContext(context: Record<string, unknown>, budget: number): string {
-  const history = context.history as {entries: unknown[]; days: unknown[]; coverage: {includedEvents: number; omittedEvents: number; truncated: boolean}} | undefined;
+  const history = context.history as {entries: unknown[]; days?: unknown[]; coverage: {includedEvents: number; omittedEvents: number; truncated: boolean}} | undefined;
   const statements = context.publicStatements as {entries: unknown[]; coverage: {included: number; omitted: number}} | undefined;
   const evidenceCoverage = context.evidenceCoverage as Record<string, {included: number; omitted: number}> | undefined;
   const optional = [
@@ -98,7 +186,7 @@ function fitContext(context: Record<string, unknown>, budget: number): string {
     {key: 'pastOutcomes', entries: context.pastOutcomes as unknown[] | undefined},
   ];
   const omitted: Record<string, number> = {};
-  let text = JSON.stringify(context, null, 2);
+  let text = JSON.stringify(context);
   for (const section of optional) {
     while (text.length > budget && section.entries?.length) {
       section.entries.shift();
@@ -115,7 +203,7 @@ function fitContext(context: Record<string, unknown>, budget: number): string {
       const coverage = evidenceCoverage?.[section.key];
       if (coverage) { coverage.included -= 1; coverage.omitted += 1; }
       context.omittedForPrompt = omitted;
-      text = JSON.stringify(context, null, 2);
+      text = JSON.stringify(context);
     }
   }
   if (text.length > budget) throw new Error('当前局面和必要主持状态超出提示词预算');

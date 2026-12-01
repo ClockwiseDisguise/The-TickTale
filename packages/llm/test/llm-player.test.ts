@@ -666,6 +666,29 @@ it('releases a late reservation without starting HTTP after the deadline', async
   expect(metrics[0]).toMatchObject({ outcome: 'timeout', attempts: 0, requests: 0 });
 });
 
+it('supports independent thinkingTimeoutMs override when thinking is enabled', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+  try {
+    const aborted: number[] = [];
+    const provider = player({
+      thinking: 'enabled',
+      timeoutMs: 5_000,
+      thinkingTimeoutMs: 50_000,
+      totalBudgetMs: 60_000,
+      loadCredentials: async () => [{ baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: 'k', capabilities: { thinking: true, reasoningEfforts: [] } }],
+      fetch: (_url, init) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(completion(silent)), 48_000);
+        init.signal.addEventListener?.('abort', () => { aborted.push(Date.now()); clearTimeout(timer); reject(new Error('aborted')); });
+      }),
+    });
+    const pending = provider.speak(context(), speech, speechCall);
+    await vi.advanceTimersByTimeAsync(48_000);
+    await expect(pending).resolves.toEqual({ ...silent, ...binding });
+    expect(aborted).toEqual([]);
+  } finally { vi.useRealTimers(); }
+});
+
 it('rejects a response that arrived after the attempt deadline even if transport ignores abort', async () => {
   let clock = 100;
   const provider = player({ now: () => clock, timeoutMs: 20, fetch: async () => {

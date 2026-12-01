@@ -3,6 +3,17 @@ export type StorageKind = 'memory' | 'pglite' | 'database';
 /** disabled 关闭普通注册（有效管理员邀请仍可使用）；invite 接受邀请码/链接；open 允许无邀请注册。 */
 export type RegistrationMode = 'disabled' | 'invite' | 'open';
 
+export interface LlmTimeoutConfig {
+  readonly playerTimeoutMs?: number;
+  readonly playerThinkingTimeoutMs?: number;
+  readonly playerTotalBudgetMs?: number;
+  readonly storytellerTimeoutMs?: number;
+  readonly storytellerThinkingTimeoutMs?: number;
+  readonly storytellerTotalBudgetMs?: number;
+  readonly actionTurnDeadlineMs?: number;
+  readonly optionalTurnDeadlineMs?: number;
+}
+
 interface BaseServerConfig {
   readonly registrationMode: RegistrationMode;
   readonly host: string;
@@ -21,6 +32,7 @@ interface BaseServerConfig {
   /** 32 字节主密钥的 base64；缺失时 AI 模型配置接口不可用。 */
   readonly aiCredentialKey?: string;
   readonly inputCapacityChars?: number;
+  readonly llmTimeouts?: LlmTimeoutConfig;
   readonly bodyLimitBytes: number;
   /** 头像 Data URL 比普通 JSON 大，单独放开；解码后的图片上限由 accounts 裁定。 */
   readonly avatarBodyLimitBytes: number;
@@ -60,12 +72,14 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
   const aiCredentialKey = readAiCredentialKey(env);
+  const llmTimeouts = readLlmTimeouts(env);
   const base: BaseServerConfig = {
     registrationMode: readRegistrationMode(env),
     llmTraceRetentionDays: readInteger(env, 'TICKTALE_LLM_TRACE_RETENTION_DAYS', 7, 1, Math.floor(Number.MAX_SAFE_INTEGER / 86_400_000)),
     ...(readText(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS') && {
       inputCapacityChars: readInteger(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS', 1, 1, Number.MAX_SAFE_INTEGER),
     }),
+    ...(llmTimeouts && { llmTimeouts }),
     host: readText(env, 'HOST') ?? '127.0.0.1',
     port: readInteger(env, 'PORT', 8787, 1, 65535),
     sessionTtlMs: readInteger(env, 'TICKTALE_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS, 1, MAX_SESSION_TTL_MS),
@@ -157,6 +171,30 @@ function readUrl(env: Env, name: string, protocols: readonly string[]): string {
     throw new ConfigurationError(`${name} must use ${protocols.join(' or ')}`);
   }
   return value;
+}
+
+function readOptionalInteger(env: Env, name: string, min: number, max: number): number | undefined {
+  if (readText(env, name) === undefined) return undefined;
+  return readInteger(env, name, min, min, max);
+}
+
+const LLM_TIMEOUT_ENV_FIELDS = [
+  ['playerTimeoutMs', 'TICKTALE_PLAYER_TIMEOUT_MS'],
+  ['playerThinkingTimeoutMs', 'TICKTALE_PLAYER_THINKING_TIMEOUT_MS'],
+  ['playerTotalBudgetMs', 'TICKTALE_PLAYER_TOTAL_BUDGET_MS'],
+  ['storytellerTimeoutMs', 'TICKTALE_STORYTELLER_TIMEOUT_MS'],
+  ['storytellerThinkingTimeoutMs', 'TICKTALE_STORYTELLER_THINKING_TIMEOUT_MS'],
+  ['storytellerTotalBudgetMs', 'TICKTALE_STORYTELLER_TOTAL_BUDGET_MS'],
+  ['actionTurnDeadlineMs', 'TICKTALE_AI_ACTION_TURN_DEADLINE_MS'],
+  ['optionalTurnDeadlineMs', 'TICKTALE_AI_OPTIONAL_TURN_DEADLINE_MS'],
+] as const;
+
+function readLlmTimeouts(env: Env): LlmTimeoutConfig | undefined {
+  const entries = LLM_TIMEOUT_ENV_FIELDS.flatMap(([key, name]) => {
+    const value = readOptionalInteger(env, name, 1_000, 600_000);
+    return value === undefined ? [] : [[key, value] as const];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 function readInteger(env: Env, name: string, fallback: number, min: number, max: number): number {

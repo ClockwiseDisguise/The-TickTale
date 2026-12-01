@@ -44,6 +44,7 @@ export interface LlmPlayerOptions {
   readonly reserveAttempt?: (task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight,
     signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
   readonly timeoutMs?: number;
+  readonly thinkingTimeoutMs?: number;
   readonly totalBudgetMs?: number;
   readonly maxTokens?: number;
   readonly temperature?: number;
@@ -105,8 +106,10 @@ function jsonSyntaxRepairReason(message: string): string {
 /** The host owns accepted state and supplies the authorized context for every turn. */
 export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
-    timeoutMs: explicitTimeoutMs, totalBudgetMs: explicitTotalBudgetMs, maxTokens: explicitMaxTokens, now = Date.now } = options;
+    timeoutMs: explicitTimeoutMs, thinkingTimeoutMs: explicitThinkingTimeoutMs, totalBudgetMs: explicitTotalBudgetMs,
+    maxTokens: explicitMaxTokens, now = Date.now } = options;
   if (explicitTimeoutMs !== undefined) assertPositiveInteger('timeoutMs', explicitTimeoutMs);
+  if (explicitThinkingTimeoutMs !== undefined) assertPositiveInteger('thinkingTimeoutMs', explicitThinkingTimeoutMs);
   if (explicitTotalBudgetMs !== undefined) assertPositiveInteger('totalBudgetMs', explicitTotalBudgetMs);
   if (explicitMaxTokens !== undefined) assertPositiveInteger('maxTokens', explicitMaxTokens);
   if (inputCapacityChars !== undefined) assertPositiveInteger('inputCapacityChars', inputCapacityChars);
@@ -262,8 +265,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const messages = isRepair ? buildPlayerMessages(content, fixed, context, task, { repair: true, repairReason }) : initialMessages;
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
-        const nonThinkingTimeoutMs = lightweightDecision ? DEFAULT_PLAYER_TURN_BUDGET_MS : DEFAULT_CHAT_TIMEOUT_MS;
-        const attemptTimeoutMs = explicitTimeoutMs ?? (attemptThinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : nonThinkingTimeoutMs);
+        const nonThinkingTimeoutMs = explicitTimeoutMs ?? (lightweightDecision ? DEFAULT_PLAYER_TURN_BUDGET_MS : DEFAULT_CHAT_TIMEOUT_MS);
+        const thinkingTimeoutMs = explicitThinkingTimeoutMs ?? explicitTimeoutMs ?? MIN_TIMEOUT_MS_WITH_THINKING;
+        const attemptTimeoutMs = attemptThinking === 'enabled' ? thinkingTimeoutMs : nonThinkingTimeoutMs;
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
           const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);

@@ -46,17 +46,36 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const registry = options.registry ?? createOfficialRegistry();
     const playerContent = await loadRoomPlayerContent(registry.all().map(role => role.id));
-    const effectiveTiming = startupPlayerTiming(options.playerTiming);
+    const envTiming = {
+      ...(config.llmTimeouts?.actionTurnDeadlineMs !== undefined && { actionTurnDeadlineMs: config.llmTimeouts.actionTurnDeadlineMs }),
+      ...(config.llmTimeouts?.optionalTurnDeadlineMs !== undefined && { optionalTurnDeadlineMs: config.llmTimeouts.optionalTurnDeadlineMs }),
+    };
+    const playerTiming = Object.keys(envTiming).length || options.playerTiming
+      ? { ...envTiming, ...options.playerTiming } : undefined;
+    const effectiveTiming = startupPlayerTiming(playerTiming);
     const build = release.status().build;
     if (build && build.playerBundleSha256 !== roomPlayerBundle(playerContent, effectiveTiming).playerBundleSha256) {
       throw new Error('已加载的玩家资料与发布指纹不一致');
     }
-    const appOptions = { ...options, registry, playerContent, now, logger, ...(build && { releaseBuild: {
-      ...build, protocolVersion: PROTOCOL_VERSION,
-    } }) };
+    const storytellerTimeouts = {
+      ...(config.llmTimeouts?.storytellerTimeoutMs !== undefined && { timeoutMs: config.llmTimeouts.storytellerTimeoutMs }),
+      ...(config.llmTimeouts?.storytellerThinkingTimeoutMs !== undefined && { thinkingTimeoutMs: config.llmTimeouts.storytellerThinkingTimeoutMs }),
+      ...(config.llmTimeouts?.storytellerTotalBudgetMs !== undefined && { totalBudgetMs: config.llmTimeouts.storytellerTotalBudgetMs }),
+    };
+    const appOptions = { ...options, registry, playerContent, now, logger,
+      ...(playerTiming && { playerTiming }),
+      ...((Object.keys(storytellerTimeouts).length || options.storytellerTimeouts) && {
+        storytellerTimeouts: { ...storytellerTimeouts, ...options.storytellerTimeouts },
+      }),
+      ...(build && { releaseBuild: {
+        ...build, protocolVersion: PROTOCOL_VERSION,
+      } }) };
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({
       loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
       scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
+      timeoutMs: config.llmTimeouts?.playerTimeoutMs,
+      thinkingTimeoutMs: config.llmTimeouts?.playerThinkingTimeoutMs,
+      totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
       fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
     }, playerContent));
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
