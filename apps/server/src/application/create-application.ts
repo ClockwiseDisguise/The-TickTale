@@ -42,6 +42,7 @@ export interface ApplicationOptions {
   readonly playerTiming?: RoomAiRuntimeOptions['timing'];
   readonly playerRandom?: () => number;
   readonly storytellerTimeouts?: Pick<import('./storyteller/room-llm-storyteller.js').RoomLlmStorytellerOptions, 'timeoutMs' | 'thinkingTimeoutMs' | 'totalBudgetMs'>;
+  readonly storytellerFetch?: import('@ticktale/llm').ChatFetch;
 }
 
 function mapPublishedChat(publication: PublishedChat): AuthorizedSeatEvent {
@@ -145,7 +146,7 @@ export function createApplication(services: AccountServices, cookieName: string,
           const binding = roomAi.storytellerBinding(id, gameId);
           if (!binding) throw new Error('主持请求所属对局已结束');
           bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId, getSnapshot,
-            ...options.storytellerTimeouts,
+            ...options.storytellerTimeouts, fetch: options.storytellerFetch,
             registeredRoleIds: registry.all().map(role => role.id),
             traceRequestId: () => storytellerOrigin.getStore()?.requestId, onTrace: info => storytellerOrigin.getStore()!.trace.observe(info),
             onRequest: (info, source) => binding.observe('storyteller', source?.day ?? 0)(info), signal: binding.signal,

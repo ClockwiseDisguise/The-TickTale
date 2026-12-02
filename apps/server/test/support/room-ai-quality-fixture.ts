@@ -5,6 +5,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import type { ApplicationActor, ChatEvent } from '@ticktale/communication';
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { AccountId, RandomSource } from '@ticktale/core';
+import type { RoomStartConfiguration } from '@ticktale/room';
 import type { buildDynamicTurnContract, ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerPromptSpeaker, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
 import { clientRequestSchema, journalPageSchema, PROTOCOL_VERSION, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
@@ -39,6 +40,7 @@ export interface QualityCall {
   messages: readonly PromptMessage[];
   model: string;
   maxTokens: number;
+  remainingMs?: number;
   atMs: number;
   durationMs: number;
   output: unknown;
@@ -68,12 +70,14 @@ export async function createQualityTable(options: {
   credentials?: { baseUrl: string; apiKey: string };
   fetch?: ChatFetch;
   answer?: (input: QualityInput) => QualityOutput;
+  automated?: { seatCount: number; times: RoomStartConfiguration['times']; storytellerFetch: ChatFetch; wallClock: boolean };
 }) {
   let at = virtualStart;
   let requests = 0;
-  const start = options.fetch ? Date.now() : virtualStart;
+  const wallClock = options.automated?.wallClock ?? !!options.fetch;
+  const start = wallClock ? Date.now() : virtualStart;
   const startedAt = performance.now();
-  const now = () => options.fetch ? start + Math.floor(performance.now() - startedAt) : at;
+  const now = () => wallClock ? start + Math.floor(performance.now() - startedAt) : at;
   const registry = createOfficialRegistry();
   const content = await loadRoomPlayerContent(registry.all().map(role => role.id));
   const config = readServerConfig({ TICKTALE_STORAGE: 'memory', TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64') });
@@ -86,7 +90,7 @@ export async function createQualityTable(options: {
     bundle: { ...roomPlayerBundle(content, playerTiming), promptVersion: content.prompts.contentVersion,
       cardVersion: content.strategies.version, rulesVersion: content.rulesSource.version, wireProtocol: PROTOCOL_VERSION },
     calls: [] as QualityCall[],
-    metrics: [] as { seat: string; requestId: string; requestTask: PlayerCallOptions['requestTask']; outcome: string; requests: number }[],
+    metrics: [] as { seat: string; requestId: string; requestTask: PlayerCallOptions['requestTask']; day: number; outcome: string; requests: number }[],
     chat: [] as ChatEvent[],
     summaries: [] as RoomGameUsageSummary[],
     warnings, failures,
@@ -95,12 +99,14 @@ export async function createQualityTable(options: {
   try {
     const model = options.model ?? 'scripted';
     const credentials = options.credentials ?? { baseUrl: endpoint, apiKey: 'synthetic' };
-    const preset = await container.aiPresets.create({ name: 'quality fixture', baseUrl: credentials.baseUrl });
-    await container.aiSettings.update(owner.id as AccountId, [{ id: 'only', presetId: preset.id, model, apiKey: credentials.apiKey }]);
-    const bindingContext = new AsyncLocalStorage<PlayerCallOptions>();
+    const preset = await container.aiPresets.create({ name: 'quality fixture', baseUrl: credentials.baseUrl,
+      ...(options.automated && { capabilities: { thinking: true, reasoningEfforts: ['low'] } }) });
+    await container.aiSettings.update(owner.id as AccountId, [{ id: 'only', presetId: preset.id, model, apiKey: credentials.apiKey,
+      ...(options.automated && { thinking: 'enabled', reasoningEffort: 'low' }) }]);
+    const bindingContext = new AsyncLocalStorage<{ call: PlayerCallOptions; day: number }>();
     const fetch: ChatFetch = async (url, init) => {
       const wire = JSON.parse(init.body) as { messages: PromptMessage[]; model: string; max_tokens: number };
-      const binding = bindingContext.getStore();
+      const binding = bindingContext.getStore()?.call;
       if (!binding || wire.messages.length !== 2 || wire.messages[0]?.role !== 'system' || wire.messages[1]?.role !== 'user') {
         throw Error('Expected one bound current two-message player call');
       }
@@ -108,7 +114,7 @@ export async function createQualityTable(options: {
       const started = performance.now();
       const call: QualityCall = { binding: { requestId: binding.requestId, gameId: binding.gameId, playerId: binding.playerId,
         requestTask: binding.requestTask, deadlineAt: binding.deadlineAt }, input, messages: wire.messages, model: wire.model,
-        maxTokens: wire.max_tokens, atMs: now() - start, durationMs: 0, output: null, usage: null };
+        maxTokens: wire.max_tokens, remainingMs: binding.deadlineAt === undefined ? undefined : binding.deadlineAt - now(), atMs: now() - start, durationMs: 0, output: null, usage: null };
       output.calls.push(call);
       try {
         if (options.fetch) {
@@ -137,6 +143,7 @@ export async function createQualityTable(options: {
     };
     runtime = createApplication(container, config.cookieName, {
       now, manualClock: true, random, registry, recordGame: false, playerRandom: () => 0, logger, playerContent: content,
+      storytellerFetch: options.automated?.storytellerFetch,
       onRoomUsage: summary => output.summaries.push(summary),
       createRoomPlayer: binding => {
         const provider = createRoomPlayerModel({ now, fetch,
@@ -144,14 +151,16 @@ export async function createQualityTable(options: {
           scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
           onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
           onCall(metrics) {
-            const call = bindingContext.getStore();
-            if (call) output.metrics.push({ seat: binding.memberId, requestId: call.requestId,
-              requestTask: call.requestTask, outcome: metrics.outcome, requests: metrics.requests });
+            const origin = bindingContext.getStore();
+            if (!origin) return;
+            const { call, day } = origin;
+            output.metrics.push({ seat: binding.memberId, requestId: call.requestId,
+              requestTask: call.requestTask, day, outcome: metrics.outcome, requests: metrics.requests });
           },
         }, content);
         return {
-          speak: (context, task, call) => bindingContext.run(call, () => provider.speak(context, task, call)),
-          decide: (context, task, call) => bindingContext.run(call, () => provider.decide(context, task, call)),
+          speak: (context, task, call) => bindingContext.run({ call, day: context.self.day }, () => provider.speak(context, task, call)),
+          decide: (context, task, call) => bindingContext.run({ call, day: context.self.day }, () => provider.decide(context, task, call)),
         };
       },
     });
@@ -162,7 +171,7 @@ export async function createQualityTable(options: {
     const request = (actor: ApplicationActor, type: ClientRequest['type'], payload: unknown) =>
       app.request(actor, clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: 'fixture-' + ++requests, type, payload }));
     const { id: roomId } = await request(owner, 'room.create', {
-      title: '离线验收', roomKey: 'Fixture', memberLimit: 15, seatCount: options.roles.length,
+      title: options.automated ? '受控验收' : '离线验收', roomKey: 'Fixture', memberLimit: 15, seatCount: options.automated?.seatCount ?? options.roles.length,
     }) as RoomViewDto;
     const send = (actor: ApplicationActor, type: ClientRequest['type'], payload = {}) => request(actor, type, { roomId, ...payload });
     const command = (type: string, payload = {}, actor = owner) => send(actor, 'game.command', { command: { type, ...payload } });
@@ -173,7 +182,7 @@ export async function createQualityTable(options: {
       return value;
     };
     const humans = new Map<number, ApplicationActor>();
-    await send(owner, 'room.chooseStoryteller', { kind: 'human' });
+    await send(owner, 'room.chooseStoryteller', { kind: options.automated ? 'ai' : 'human' });
     for (const seat of options.humanSeats) {
       const actor = { id: 'seat-' + seat, displayName: '真人' + seat };
       humans.set(seat, actor);
@@ -182,19 +191,23 @@ export async function createQualityTable(options: {
     }
     const filled = await send(owner, 'room.fillAiSeats') as RoomViewDto;
     const seatIds = new Map(filled.members.flatMap(member => member.seat === null ? [] : [[member.seat, member.accountId] as const]));
-    const times = { night: 45, chat: 90, nomination: 30, debate: 15, vote: 5 };
+    const times = options.automated?.times ?? { night: 45, chat: 90, nomination: 30, debate: 15, vote: 5 };
     await send(owner, 'room.setDeliveryDelay', { minSeconds: 0, maxSeconds: 0 });
-    await send(owner, 'game.start', { configuration: { seatCount: options.roles.length, times,
-      script: { id: 'quality-fixture', name: '离线验收', minPlayers: 5, maxPlayers: 15,
-        roles: [...new Set([...options.roles, 'chef', 'empath', 'investigator', 'librarian', 'washerwoman', 'fortuneteller'])] },
+    const script = { id: 'quality-fixture', name: '离线验收', minPlayers: 5, maxPlayers: 15,
+      roles: [...new Set([...options.roles, 'chef', 'empath', 'investigator', 'librarian', 'washerwoman', 'fortuneteller'])] };
+    if (options.automated) {
+      await send(owner, 'room.setScript', { script: { ...script, id: 'trouble-brewing', name: '暗流涌动', roles: options.roles } });
+      for (const [key, value] of Object.entries(times)) await send(owner, 'room.setTime', { key, value });
+      await send(owner, 'game.start');
+    } else await send(owner, 'game.start', { configuration: { seatCount: options.roles.length, times, script,
       rolePresets: options.roles.map((role, index) => ({ seat: index + 1, role })),
     } });
     const elapsed = () => now() - start;
     async function pump(count = 1, step = 1000) {
       for (let index = 0; index < count; index++) {
         await active.tick();
-        if (options.fetch) {
-          await delay(25);
+        if (wallClock) {
+          await delay(options.automated ? 250 : 25);
         } else {
           await new Promise<void>(resolve => setImmediate(resolve));
           at += step;
@@ -280,7 +293,8 @@ export async function runFiveSeat() {
   });
   const human = table.humans.get(1)!;
   const actions: {
-    atMs: number; day: number; kind: string; seat?: number; target?: number;
+    remainingMs?: number;
+  atMs: number; day: number; kind: string; seat?: number; target?: number;
     choices?: { seat: number; role: string; targets: readonly number[] }[];
     ballots?: NonNullable<GameDto['voting']>['ballots'];
   }[] = [];
