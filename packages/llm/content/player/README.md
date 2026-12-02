@@ -1,8 +1,8 @@
 # AI 玩家提示
 
-`shared/common.md` 和 `shared/alignments/` 提供共用规则与认知阵营指引。它们和公开剧本角色卡构成每席在各任务间共用的 system 消息。`shared/repair.md` 用于格式重试。
+`shared/common.md` 和公开剧本角色卡构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引进入 user。`shared/repair.md` 用于格式重试。
 
-`speech/` 存放发言指引，`action/` 存放行动通用规则和每类任务的指引。输出说明进入 `user.output`，任务说明进入 `user.task.instruction`，游戏正式送达的原文保存在 `user.task.prompt`。
+`speech/` 存放发言指引，`action/` 存放行动通用规则和每类任务的指引。输出说明进入 `user.output`，行动通则进入 `user.actionCommonRules`，两者均排在公共日志之前。角色专属行动卡仍在公共日志之后的 `user.actionGuide.roleAction`。任务说明仍进入末尾的 `user.task.instruction`，游戏正式送达的原文保存在 `user.task.prompt`。
 
 修改提示后更新 `manifest.json` 的 `contentVersion`。`protocolVersion` 标明 `{ update, answer }` 回合契约，仅随代码协议升级。运行时摘要使用固定顺序的清单声明与 Markdown 正文，换行统一为 LF。README 不计入摘要。Node 加载器 `@ticktale/llm/player-content` 按模块 URL 定位文件。
 

@@ -4,7 +4,7 @@
 
 ~~~text
 system = 共用提示 + 公开剧本角色表
-user   = standardSetup + publicLog + alignmentGuide + persona + output
+user   = standardSetup + output + actionCommonRules（行动）+ publicLog + alignmentGuide + persona
        + roleStrategies（发言）或 actionGuide（行动）
        + privateLog + information + actions + self + memory + strategy + mood
        + myPastStatements（发言）+ contract + task + repair（格式重试）
@@ -20,7 +20,7 @@ user   = standardSetup + publicLog + alignmentGuide + persona + output
 
 - user 中的 `alignmentGuide` 随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
 - `scriptRoleIds` 保留全部公开允许角色的注册 ID。`scriptRoles` 列出有公开资料的角色，每张卡提供注册 ID、名称、公开能力简介和 `category`。`townsfolk`、`outsider`、`minion`、`demon` 分别对应镇民、外来者、爪牙、恶魔。正式操作的允许选项来自本次任务。
-- 发言 user 的只读 `roleStrategies` 提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡。行动 user 改用 `actionGuide.commonRules` 与可用时的 `actionGuide.roleAction`，不发送伪装打法卡。
+- 发言 user 的只读 `roleStrategies` 提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡。行动 user 改用 `actionCommonRules` 与可用时的 `actionGuide.roleAction`，不发送伪装打法卡。
 
 伪装角色须在公开剧本中且有对应策略卡，缺卡明确报错；不依据聊天中的声明选卡。切换或清空伪装时替换或移除旧卡。`roleStrategies` 不属于 `PlayerContext` 或可回写的 `update`，实际能力与操作资格仍由 `self`、`task` 给出。
 
@@ -48,15 +48,17 @@ user   = standardSetup + publicLog + alignmentGuide + persona + output
 
 ## user
 
-`user` 先发送公开配比与日志，再发送本席指引与动态状态。内容由 `PlayerContext`、固定快照和单独传给 `speak` 或 `decide` 的 `task` 组装。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
+`user` 先发送公开配比、当前任务族的输出说明和行动通则，再发送公共日志、本席指引与动态状态。`actionCommonRules` 仅行动任务提供，角色专属行动卡仍放在后段的 `actionGuide.roleAction`。内容由 `PlayerContext`、固定快照和单独传给 `speak` 或 `decide` 的 `task` 组装。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案仍放在末尾的 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
 
 | 字段 | 来源与含义 |
 | --- | --- |
 | `persona` | 发言提供完整静态人设卡的 `maxBubbles`、`summary`、`traits`、`style`、`stress`、`rewrites`、`avoid`；全部行动任务（含确认）只提供 `summary`、`traits`。 |
 | `standardSetup` | 按公开 `table` 总席位数（含死亡席位）查得的标准初始配比（5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其余返回 `null`）。 |
+| `output` | 当前发言或行动任务族的固定输出说明，位于公共日志之前。 |
+| `actionCommonRules` | 仅行动任务提供的通则，位于输出说明之后、公共日志之前；角色专属行动卡仍在后段的 `actionGuide.roleAction`。 |
 | `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组。正式队友认识可附 `recognition`，不从正文猜测。 |
 | `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。本人正式选人回执可附 `targetSeats`、`abilityRole`；待发送草稿不会进入。 |
-| `publicLog` | 全桌公开事件、公开死亡与公聊，采用相同分组。`kind` 为 `public`、`death` 或 `chat`，公聊无 `to` 和邪恶频道标识。同一局面下各席共享截至此字段末尾的 user 前缀。 |
+| `publicLog` | 全桌公开事件、公开死亡与公聊，采用相同分组。`kind` 为 `public`、`death` 或 `chat`，公聊无 `to` 和邪恶频道标识。同一任务族、同一局面下各席共享截至此字段末尾的 user 前缀。 |
 | `privateLog` | 本席可见的私聊和邪恶频道聊天，采用相同分组。私聊带 `to`，邪恶频道带 `channel: "evil"`。两类日志组内条目均保留 `kind` 和 `text`，聊天还带 `from`。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
 | `myPastStatements` | 仅发言发送，从宿主 `PlayerContext.log` 中按 `kind === 'chat' && from === self.seat` 机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径。 |
 | `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |

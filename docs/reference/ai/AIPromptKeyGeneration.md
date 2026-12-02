@@ -8,8 +8,10 @@
 | `user.self` | 按本席权限读取自身认知角色与阵营、公开桌况、当前阶段和可见操作资格。 |
 | `user.information` | 正式送达本席的读数、身份、私密信息和获准查看的魔典，连续同日期、阶段的记录共用 `{ day, phase, entries }` 组头。 |
 | `user.actions` | 本席真实提交的选择、能力与投票记录，采用相同分组。 |
-| `user.publicLog` | 全桌公开事件、死亡与公聊，排在 `standardSetup` 之后，组成同桌各席共享的 user 前缀。 |
-| `user.alignmentGuide` | 本席认知阵营的指引，位于公开日志之后。随后发送人设、输出说明、发言策略卡或行动指引。 |
+| `user.output` | 当前任务族的输出说明，排在 `standardSetup` 之后、公共日志之前。 |
+| `user.actionCommonRules` | 行动通则，仅行动任务提供，排在 `output` 之后、公共日志之前。 |
+| `user.publicLog` | 全桌公开事件、死亡与公聊，排在固定输出说明与行动通则之后，组成同任务族各席共享的 user 前缀。 |
+| `user.alignmentGuide` | 本席认知阵营的指引，位于公开日志之后。随后发送人设、发言策略卡或角色专属行动指引。 |
 | `user.privateLog` | 本席可见的私聊与邪恶频道聊天。两类日志均按正式送达顺序分组，保留原话、座位或身份称呼，移除记录和账号追踪 ID。迟到记录维持送达位置。 |
 | `user.memory`、`strategy`、`persona` | 本席的唯一当前状态。怀疑沿用五档；读数可信度、角色把握和关系强度均为极低、较低、中等、较高、极高标签。 |
 | `user.task` | 当前发言频道与触发条件，或正式操作及其候选范围。任务文案为 `instruction`，正式问题原文为 `prompt`。 |

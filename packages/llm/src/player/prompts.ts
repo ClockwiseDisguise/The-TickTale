@@ -113,19 +113,20 @@ export function buildPlayerMessages(
   const roleAction = !isSpeech && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
     ? { roleId: self.role, text: content.roleActions.cards[self.role]! } : undefined;
   const candidateHints = task.kind === 'choosePlayers' || task.kind === 'ability' ? buildActionCandidateHints(context, task) : [];
+  const output = isSpeech ? speech.output : action.output;
   const guidance = isSpeech ? {
     persona: { maxBubbles, summary, traits, style, stress, rewrites, avoid },
-    output: speech.output,
     roleStrategies: fixed.roleStrategies,
   } : {
     persona: { summary, traits },
-    output: action.output,
-    actionGuide: { commonRules: action.commonRules, ...(roleAction && { roleAction }) },
+    actionGuide: { ...(roleAction && { roleAction }) },
   };
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
       standardSetup: baseSetupComposition(self.table.length),
+      output,
+      ...(!isSpeech && { actionCommonRules: action.commonRules }),
       publicLog,
       alignmentGuide: fixed.alignmentGuide,
       ...guidance,

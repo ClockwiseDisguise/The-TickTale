@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-02",
+  "scope": "仅将output与行动通则移到publicLog前；task.instruction与角色行动卡留在原后段",
+  "sourceSha256": "4bf80bad1440983202b2ec33158688bd240b75f2d35d74a569c430c923d291b3",
+  "contentVersion": "player-2026-12-02.1",
+  "verification": {
+    "llm": {
+      "files": 20,
+      "tests": 584,
+      "passed": true
+    },
+    "serverAi": {
+      "files": 26,
+      "tests": 499,
+      "initialPassed": 498,
+      "initialFailed": 1,
+      "failedCase": "ai-host.test.ts:65 starting→ready timeout",
+      "isolatedRerunPassed": true
+    },
+    "llmTypecheck": true,
+    "serverTypecheck": true,
+    "redGreen": {
+      "addedTests": 2,
+      "failedBefore": true,
+      "passedAfter": true
+    },
+    "structure": {
+      "requests": 155,
+      "systemUnchanged": true,
+      "dataAndContractPreservedAfterFieldPathMapping": true,
+      "outputBeforePublicLog": true,
+      "actionCommonRulesBeforePublicLog": true,
+      "taskInstructionStillAtEnd": true
+    }
+  },
+  "offline": {
+    "kind": "155条历史玩家请求的UTF-16字符前缀池化重合；非供应商token命中率",
+    "baseline": {
+      "requests": 155,
+      "totalChars": 2659397,
+      "sharedChars": 1477388,
+      "ratio": 0.5555349577366598,
+      "byTask": {
+        "ability": {
+          "requests": 10,
+          "totalChars": 141856,
+          "sharedChars": 67769,
+          "ratio": 0.4777309384164223
+        },
+        "public-chat": {
+          "requests": 70,
+          "totalChars": 1290688,
+          "sharedChars": 684995,
+          "ratio": 0.530720824862399
+        },
+        "ai-private-chat": {
+          "requests": 21,
+          "totalChars": 373948,
+          "sharedChars": 207732,
+          "ratio": 0.5555103918191834
+        },
+        "nomination": {
+          "requests": 18,
+          "totalChars": 282715,
+          "sharedChars": 181122,
+          "ratio": 0.6406522469624887
+        },
+        "vote": {
+          "requests": 36,
+          "totalChars": 570190,
+          "sharedChars": 335770,
+          "ratio": 0.5888738841438819
+        }
+      }
+    },
+    "current": {
+      "requests": 155,
+      "totalChars": 2659362,
+      "sharedChars": 1624085,
+      "ratio": 0.6107047479809067,
+      "byTask": {
+        "ability": {
+          "requests": 10,
+          "totalChars": 141796,
+          "sharedChars": 77240,
+          "ratio": 0.5447262264097718
+        },
+        "public-chat": {
+          "requests": 70,
+          "totalChars": 1290688,
+          "sharedChars": 772094,
+          "ratio": 0.5982034387861358
+        },
+        "ai-private-chat": {
+          "requests": 21,
+          "totalChars": 373948,
+          "sharedChars": 216868,
+          "ratio": 0.5799415961577545
+        },
+        "nomination": {
+          "requests": 18,
+          "totalChars": 282722,
+          "sharedChars": 193689,
+          "ratio": 0.685086409971633
+        },
+        "vote": {
+          "requests": 36,
+          "totalChars": 570208,
+          "sharedChars": 364194,
+          "ratio": 0.6387037712554016
+        }
+      }
+    },
+    "ratioDeltaPoints": 5.516979024424684,
+    "inputCharsDelta": -35,
+    "unsharedReduction": 0.12413780267324526
+  },
+  "live": {
+    "provider": "api.deepseek.com",
+    "model": "deepseek-flash",
+    "uniqueSyntheticCases": 7,
+    "physicalRequests": 14,
+    "temperature": 0,
+    "thinking": "disabled",
+    "summary": {
+      "baseline": {
+        "cases": 7,
+        "requests": 7,
+        "strictInitial": 7,
+        "productionInitial": 7,
+        "finalParsed": 7,
+        "repairs": 0,
+        "httpFailures": 0,
+        "inputTokens": 35338,
+        "cachedInputTokens": 34171,
+        "cacheRatio": 0.9669760597656913,
+        "durationMs": 10311
+      },
+      "current": {
+        "cases": 7,
+        "requests": 7,
+        "strictInitial": 7,
+        "productionInitial": 7,
+        "finalParsed": 7,
+        "repairs": 0,
+        "httpFailures": 0,
+        "inputTokens": 35336,
+        "cachedInputTokens": 14208,
+        "cacheRatio": 0.4020828616708173,
+        "durationMs": 7524
+      }
+    },
+    "identicalActionAnswers": 5,
+    "cacheComparisonFair": false,
+    "cacheLimitation": "旧版的同一快照在此前测试已经落盘，旧96.7%与新40.2%并非公平冷暖对照，不能据此判断缓存退化。",
+    "qualityLimitation": "两版各7条都严格通过且无恢复，但不是完整真实模型对局，也不足以证明质量无回归。"
+  },
+  "artifacts": {
+    "localTests": ".data/ai-prompt-cache-261202/two-fixed-front/llm-tests.log",
+    "serverTests": ".data/ai-prompt-cache-261202/two-fixed-front/server-ai-tests.log",
+    "serverRerun": ".data/ai-prompt-cache-261202/two-fixed-front/server-ai-host-rerun.log",
+    "pairedLive": ".data/ai-prompt-cache-261202/two-fixed-front/paired-live.json"
+  }
+}
