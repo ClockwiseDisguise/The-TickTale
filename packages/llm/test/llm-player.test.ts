@@ -60,6 +60,78 @@ function deferred<T>() {
   return { pending, resolve };
 }
 
+const effortCredential = { baseUrl: 'https://model.example/complete', apiKey: 'test', model: 'custom',
+  reasoningEffort: 'low' as const, capabilities: { thinking: false, reasoningEfforts: ['low'] as const } };
+
+it.each([
+  { effort: true, remaining: 11_999, sends: false },
+  { effort: true, remaining: 12_000, sends: true },
+  { effort: false, remaining: 3_999, sends: false },
+  { effort: false, remaining: 4_000, sends: true },
+])('admits speech after credential preparation at the effective mode boundary ($effort, $remaining)', async ({ effort, remaining, sends }) => {
+  let clock = 0;
+  const fake = model(silent);
+  const onRequest = vi.fn();
+  const provider = player({ now: () => clock, fetch: fake.fetch, onRequest, loadCredentials: async () => {
+    clock = 20_000 - remaining;
+    return [{ ...effortCredential, reasoningEffort: effort ? 'low' : undefined }];
+  } });
+  const pending = provider.speak(context(), speech, { ...speechCall, deadlineAt: 20_000 });
+  if (sends) await expect(pending).resolves.toMatchObject(silent);
+  else await expect(pending).rejects.toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
+  expect(fake.calls).toHaveLength(Number(sends));
+  expect(onRequest).toHaveBeenCalledTimes(Number(sends));
+});
+
+it.each([true, false])('checks configured speech windows again after asynchronous reservation (effort=%s)', async effort => {
+  let clock = 0;
+  const fetch = vi.fn<ChatFetch>(async () => completion(silent));
+  const release = vi.fn(), onTrace = vi.fn(), onRequest = vi.fn();
+  const provider = player({ now: () => clock, fetch, onRequest, onTrace, speechMinRemainingMs: 6_000,
+    thinkingSpeechMinRemainingMs: 15_000, loadCredentials: async () => [{ ...effortCredential, reasoningEffort: effort ? 'low' : undefined }],
+    reserveAttempt: async () => { clock = effort ? 5_001 : 14_001; return release; } });
+  await expect(provider.speak(context(), speech, { ...speechCall, deadlineAt: 20_000 }))
+    .rejects.toMatchObject({ reason: 'timeout', requests: 0, attempts: 0 });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(onTrace).not.toHaveBeenCalled();
+  expect(onRequest).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { second: 'effort', elapsed: 9_000, sends: 1 },
+  { second: 'plain', elapsed: 9_000, sends: 2 },
+  { second: 'same', elapsed: 16_001, sends: 1 },
+])('rechecks the speech window for a transport retry ($second)', async ({ second, elapsed, sends }) => {
+  let clock = 0;
+  const plain = { ...effortCredential, reasoningEffort: undefined };
+  const fetch = vi.fn<ChatFetch>(async () => completion(silent)).mockImplementationOnce(async () => {
+    clock = elapsed;
+    return { ok: false, status: 503, json: async () => ({}) };
+  });
+  const provider = player({ fetch, now: () => clock, timeoutMs: 25_000,
+    loadCredentials: async () => second === 'same' ? [plain] : [plain, second === 'effort' ? effortCredential : plain] });
+  const pending = provider.speak(context(), speech, { ...speechCall, deadlineAt: 20_000 });
+  if (sends === 2) await expect(pending).resolves.toMatchObject(silent);
+  else await expect(pending).rejects.toMatchObject({ reason: 'timeout', requests: 1, attempts: 1 });
+  expect(fetch).toHaveBeenCalledTimes(sends);
+});
+
+it.each([
+  { thinkingTimeoutMs: undefined, delay: 59_999, succeeds: true },
+  { thinkingTimeoutMs: undefined, delay: 60_000, succeeds: false },
+  { thinkingTimeoutMs: 75_000, delay: 74_999, succeeds: true },
+])('gives an effort-only action one configured thinking attempt after preparation ($delay)', async ({ thinkingTimeoutMs, delay, succeeds }) => {
+  vi.useFakeTimers();
+  let clock = 0;
+  const provider = player({ now: () => clock, thinkingTimeoutMs,
+    loadCredentials: async () => { clock = 4_000; return [effortCredential]; },
+    fetch: async () => { clock += delay; return completion(confirm); } });
+  const pending = provider.decide(context(), confirmTask, abilityCall);
+  if (succeeds) await expect(pending).resolves.toMatchObject(confirm);
+  else await expect(pending).rejects.toMatchObject({ reason: 'timeout', requests: 1 });
+});
+
 it('uses supported effort to enable thinking with the original budget and disables it only for repair', async () => {
   const fake = model({ invalid: true }, confirm);
   const output = await player({ fetch: fake.fetch, loadCredentials: async () => [{
@@ -700,10 +772,10 @@ it('releases a late reservation without starting HTTP after the deadline', async
   const pending = player({ fetch: fake.fetch, onRequest, onCall: row => metrics.push(row), reserveAttempt: () => {
     started.resolve();
     return admission.pending;
-  } }).speak(context(), speech, { ...speechCall, deadlineAt: Date.now() + 10 });
+  } }).speak(context(), speech, { ...speechCall, deadlineAt: Date.now() + 4_000 });
   const result = pending.catch((error: unknown) => error);
   await Promise.race([started.pending, pending]);
-  await vi.advanceTimersByTimeAsync(11);
+  await vi.advanceTimersByTimeAsync(4_001);
   expect(await result).toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
   admission.resolve(released.resolve);
   await released.pending;
@@ -796,14 +868,14 @@ it('blocks an expired dispatch after admission and releases the unused reservati
   const onTrace = vi.fn();
   const provider = player({ now: () => clock, fetch, onRequest, onTrace, onCall, reserveAttempt: () => {
     // Cross the deadline after the provider's reservation check but before the client dispatches.
-    queueMicrotask(() => queueMicrotask(() => { clock = 111; }));
+    queueMicrotask(() => queueMicrotask(() => { clock = 4_101; }));
     return release;
   } });
-  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
+  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 4_100 })
     .catch((error: unknown) => error);
 
   expect(onTrace).not.toHaveBeenCalled();
-  expect(clock).toBe(111);
+  expect(clock).toBe(4_101);
   expect(fetch.mock.calls).toHaveLength(0);
   expect(onRequest).not.toHaveBeenCalled();
   expect(receipt).not.toHaveBeenCalled();
@@ -820,15 +892,15 @@ it('blocks an expired dispatch after request serialization without an admission 
   const stringify = JSON.stringify;
   const serialization = vi.spyOn(JSON, 'stringify').mockImplementation((...args) => {
     const [value] = args;
-    if (value && typeof value === 'object' && Object.hasOwn(value, 'max_tokens')) clock = 111;
+    if (value && typeof value === 'object' && Object.hasOwn(value, 'max_tokens')) clock = 4_101;
     return Reflect.apply(stringify, JSON, args);
   });
   try {
     const result = await player({ now: () => clock, fetch, onRequest, onTrace })
-      .speak(context(), speech, { ...speechCall, deadlineAt: 110 }).catch((error: unknown) => error);
+      .speak(context(), speech, { ...speechCall, deadlineAt: 4_100 }).catch((error: unknown) => error);
 
     expect(onTrace).not.toHaveBeenCalled();
-    expect(clock).toBe(111);
+    expect(clock).toBe(4_101);
     expect(fetch.mock.calls).toHaveLength(0);
     expect(onRequest).not.toHaveBeenCalled();
     expect(result).toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
@@ -846,10 +918,10 @@ it('dispatches before running the usage observer', async () => {
     return completion(silent);
   };
   const provider = player({ now: () => clock, fetch, onRequest: () => {
-    clock = 111;
+    clock = 4_101;
     return receipt;
   } });
-  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 110 })
+  const result = await provider.speak(context(), speech, { ...speechCall, deadlineAt: 4_100 })
     .catch((error: unknown) => error);
 
   expect(startTimes).toEqual([100]);

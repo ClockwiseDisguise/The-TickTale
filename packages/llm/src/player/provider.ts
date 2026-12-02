@@ -1,6 +1,6 @@
 import { createModelTrace, resolveTraceProvider, type ModelTraceObserver } from '../client/model-trace.js';
 import {
-  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
   type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
 } from '../client/chat-completion.js';
@@ -19,6 +19,8 @@ export const DEFAULT_PLAYER_MAX_TOKENS = 4096;
 const DEFAULT_PLAYER_THINKING_MAX_TOKENS = 8192;
 const DEFAULT_PLAYER_DECISION_MAX_TOKENS = 512;
 const DEFAULT_PLAYER_TURN_BUDGET_MS = 30_000;
+const DEFAULT_PLAYER_THINKING_TIMEOUT_MS = 60_000;
+const THINKING_WINDOW_MARGIN_MS = 5_000;
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'capacity'
   | 'no-credentials' | 'unavailable' | 'budget' | 'failed';
@@ -46,6 +48,8 @@ export interface LlmPlayerOptions {
     signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
   readonly timeoutMs?: number;
   readonly thinkingTimeoutMs?: number;
+  readonly speechMinRemainingMs?: number;
+  readonly thinkingSpeechMinRemainingMs?: number;
   readonly totalBudgetMs?: number;
   readonly maxTokens?: number;
   readonly temperature?: number;
@@ -109,6 +113,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   const { content, inputCapacityChars, loadCredentials, reserveAttempt, onRequest, onCall, fetch, thinking, temperature,
     timeoutMs: explicitTimeoutMs, thinkingTimeoutMs: explicitThinkingTimeoutMs, totalBudgetMs: explicitTotalBudgetMs,
     maxTokens: explicitMaxTokens, now = Date.now } = options;
+  const thinkingTimeoutMs = explicitThinkingTimeoutMs ?? explicitTimeoutMs ?? DEFAULT_PLAYER_THINKING_TIMEOUT_MS;
+  const thinkingWindowMs = thinkingTimeoutMs + THINKING_WINDOW_MARGIN_MS;
+  const { speechMinRemainingMs = 4_000, thinkingSpeechMinRemainingMs = 12_000 } = options;
+  assertPositiveInteger('speechMinRemainingMs', speechMinRemainingMs);
+  assertPositiveInteger('thinkingSpeechMinRemainingMs', thinkingSpeechMinRemainingMs);
   if (explicitTimeoutMs !== undefined) assertPositiveInteger('timeoutMs', explicitTimeoutMs);
   if (explicitThinkingTimeoutMs !== undefined) assertPositiveInteger('thinkingTimeoutMs', explicitThinkingTimeoutMs);
   if (explicitTotalBudgetMs !== undefined) assertPositiveInteger('totalBudgetMs', explicitTotalBudgetMs);
@@ -198,11 +207,13 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
     try {
       if (signal?.aborted) throw error('cancelled');
       if (!call) throw error('invalid-request');
-      const { gameId, playerId, requestId, requestTask, deadlineAt } = call;
+      const { gameId, playerId, requestId, requestTask } = call;
+      let deadlineAt = call.deadlineAt;
       if ([gameId, playerId, requestId].some(id => typeof id !== 'string' || !id.length)
         || (deadlineAt !== undefined && !Number.isFinite(deadlineAt))) throw error('invalid-request');
       const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
-        Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled' ? 60_000 : DEFAULT_PLAYER_TURN_BUDGET_MS)), deadlineAt ?? Infinity);
+        Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled'
+          ? Math.max(60_000, thinkingWindowMs) : DEFAULT_PLAYER_TURN_BUDGET_MS)), deadlineAt ?? Infinity);
       const requestedDeadline = turnDeadlineFor(thinking);
       ensureActive(requestedDeadline);
 
@@ -253,6 +264,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const effectiveThinking = resolveChatThinking({ ...credential,
           thinking: lightweightDecision && canDisableThinking ? 'disabled' : thinking ?? credential.thinking,
         });
+        if (task.kind !== 'speech' && effectiveThinking === 'enabled' && call.requestThinkingWindow) {
+          call.requestThinkingWindow(Math.min(thinkingWindowMs, explicitTotalBudgetMs ?? Infinity));
+          deadlineAt = call.deadlineAt;
+        }
         deadline = turnDeadlineFor(effectiveThinking);
         ensureActive(deadline);
         const isRepair = attempt === 'repair';
@@ -268,18 +283,20 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         ensureActive(deadline);
         const size = isRepair ? checkCapacity(messages) : initialSize;
         const nonThinkingTimeoutMs = explicitTimeoutMs ?? (lightweightDecision ? DEFAULT_PLAYER_TURN_BUDGET_MS : DEFAULT_CHAT_TIMEOUT_MS);
-        const thinkingTimeoutMs = explicitThinkingTimeoutMs ?? explicitTimeoutMs ?? MIN_TIMEOUT_MS_WITH_THINKING;
         const attemptTimeoutMs = attemptThinking === 'enabled' ? thinkingTimeoutMs : nonThinkingTimeoutMs;
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
+        const minRemainingMs = attemptThinking === 'enabled' ? thinkingSpeechMinRemainingMs : speechMinRemainingMs;
+        const speechWindowClosed = () => task.kind === 'speech' && deadlineAt !== undefined && deadlineAt - now() < minRemainingMs;
+        if (speechWindowClosed()) throw error('timeout');
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
           const reservation = await reserveAttempt(requestTask, requestId, weight, attemptSignal);
           try {
             ensureActive(attemptDeadline);
           } catch (failure) {
-            if (reservation) notifySafely(reservation);
+            if (reservation) notifySafely(() => reservation('unused'));
             throw failure;
           }
-          return reservation && (() => notifySafely(reservation));
+          return reservation && (status => notifySafely(() => reservation(status)));
         });
         const observer = observeModelRequest(requestObserver, { model: credential.model, task: requestTask, attempt }, origin);
         const provider = resolveTraceProvider(credential);
@@ -304,7 +321,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         let raw: string;
         try {
           raw = await waitUntil(attemptDeadline, activeSignal => requestChatCompletion({
-            trace, beforeDispatch: signal => ensureActive(attemptDeadline, signal),
+            trace, beforeDispatch: signal => {
+              ensureActive(attemptDeadline, signal);
+              if (speechWindowClosed()) throw new ChatCompletionError('timeout', '发言窗口剩余时间不足');
+            },
             ...credential, messages, maxTokens, temperature, thinking: attemptThinking,
             fetch: guardedFetch, reserveAttempt: reserve,
             timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,

@@ -99,11 +99,12 @@ export interface LlmModelCredential {
 }
 
 export interface ModelAttemptWeight { readonly estimatedInputTokens: number; readonly maxOutputTokens: number }
-export type ModelAttemptReservation = false | (() => void);
+/** Release after settlement. An unused reservation must also refund its request and token allowance. */
+export type ModelAttemptReservation = false | ((status?: 'unused') => void);
 export type ModelAttemptGate = (weight: ModelAttemptWeight, signal: AbortSignalLike) => ModelAttemptReservation | Promise<ModelAttemptReservation>;
 
 export interface ChatCompletionRequest extends LlmModelCredential {
-  /** Synchronous reservation immediately before a physical request. Denial never emits usage. */
+  /** Reserve capacity before a physical request. Denial never emits usage. */
   readonly reserveAttempt?: ModelAttemptGate;
   readonly beforeDispatch?: (signal: AbortSignalLike) => void;
   readonly trace?: ReturnType<typeof createModelTrace>;
@@ -196,7 +197,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   else external?.addEventListener?.('abort', abort, { once: true });
 
   let started: number | undefined;
-  let release: (() => void) | undefined;
+  let release: Exclude<ModelAttemptReservation, false> | undefined;
   let usage: RequestUsage | null = null;
   let receivedBody = false;
   let responseBody: string | undefined;
@@ -235,9 +236,9 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
         if (controller.signal.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
         if (!reserved) throw new ChatCompletionError('budget', '本次模型调用额度已用完');
       }
+      request.beforeDispatch?.(init.signal);
       started = Date.now();
       try { request.onRequestStarted?.(); } catch { /* Telemetry cannot change requests. */ }
-      request.beforeDispatch?.(init.signal);
       let dispatched: Promise<ChatHttpResponse>;
       try { dispatched = fetchImpl(url, init); }
       finally {
@@ -250,7 +251,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       response = await dispatched;
       httpStatus = response.status;
     } catch (error) {
-      if (error instanceof ChatCompletionError && error.reason === 'budget') throw error;
+      if (started === undefined && error instanceof ChatCompletionError) throw error;
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
       throw new ChatCompletionError('network', '模型服务请求失败');
@@ -298,7 +299,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       try { request.onRequestFinished?.(receipt); }
       catch { /* Telemetry cannot mask the result or original error. */ }
     }
-    release?.();
+    release?.(started === undefined ? 'unused' : undefined);
     controller.signal.removeEventListener?.('abort', interruptTrace);
     runtime.clearTimeout(timer);
     external?.removeEventListener?.('abort', abort);

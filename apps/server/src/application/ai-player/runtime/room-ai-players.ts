@@ -21,6 +21,8 @@ type DeliveryOptions = Parameters<typeof createRoomAiDelivery>[0];
 export interface RoomAiPlayersOptions extends Omit<DeliveryOptions, 'application' | 'seats'> {
   application: DeliveryOptions['application'] & Pick<Application, 'bindSeatActions'>;
   seats: ReadonlyMap<string, RoomActionSeat>;
+  /** A fully resolved room timing can contain a default or an operator's explicit action window. */
+  adaptActionDeadline?: boolean;
 }
 
 interface Opportunity {
@@ -29,10 +31,11 @@ interface Opportunity {
   acceptedVote: boolean;
   voteAttempt?: 'initial' | 'review' | 'unlock';
   resume?: boolean;
+  window?: { startedAt: number; deadlineAt: number; nominationRound?: string };
   optional?: {
     revision: string;
     phase: string;
-    deadlineAt: number;
+    hardDeadlineAt: number;
     generation: 1 | 2;
     cancelled: boolean;
   };
@@ -179,16 +182,25 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     const trackJournal = plan.task.kind !== 'nominate' && plan.task.kind !== 'vote';
     const currentRevision = () => !trackJournal || revision === undefined || seat.revision() === revision;
     let submitted = false;
-    const deadlineAt = Math.min(plan.deadlineAt ?? Infinity, state.optional?.deadlineAt ?? now() + timing.actionTurnDeadlineMs);
+    const startedAt = now();
+    if (nomination && state.window?.nominationRound !== nomination.round) state.window = undefined;
+    const window = state.window ??= { startedAt, deadlineAt: startedAt + timing.actionTurnDeadlineMs, nominationRound: nomination?.round };
+    // Resuming a paused ballot uses the new voting clock, while its model budget still starts at the first offer.
+    const deadlineAt = () => Math.min(window.deadlineAt, plan.deadlineAt ?? Infinity, state.optional?.hardDeadlineAt ?? Infinity);
+    const adaptDeadline = options.adaptActionDeadline ?? (options.timing === undefined);
     const draft = new AbortController();
     const stopDraft = () => draft.abort();
     abort.signal.addEventListener('abort', stopDraft, { once: true });
     state.checkDraft = () => {
-      if (now() >= deadlineAt || !match() || !currentRevision()) draft.abort();
+      if (now() >= deadlineAt() || !match() || !currentRevision()) draft.abort();
     };
     const common = { requestId: id, priority: forced(plan.task) ? 'mandatory' as const : 'optional' as const,
       signal: abort.signal, refresh: () => seat.refresh(), lookup: () => host.actions.lookup(id) };
-    const result = await settled(id, seat, seat.turns.run({ ...common, signal: draft.signal, task: plan.task, deadlineAt,
+    const result = await settled(id, seat, seat.turns.run({ ...common, signal: draft.signal, task: plan.task, deadlineAt: deadlineAt(),
+      ...(adaptDeadline && { resolveThinkingDeadline(minimumMs: number) {
+        window.deadlineAt = Math.max(window.deadlineAt, window.startedAt + minimumMs);
+        return deadlineAt();
+      } }),
       requestTask: plan.task.kind === 'vote' ? 'vote' : plan.task.kind === 'nominate' ? 'nomination' : 'ability',
       valid: () => !disposed && match() && currentRevision(),
       generate(snapshot, call) {
@@ -216,6 +228,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     state.checkDraft = undefined;
     abort.signal.removeEventListener('abort', stopDraft);
     if (result === 'accepted') {
+      state.window = undefined;
       if (plan.voteId) { state.acceptedVote = true; state.resume = false; }
       if (nomination && !submitted) state.lastSkip = { at: now(), pushTarget: seat.turns.read().state.strategy.push?.target ?? null };
       return;
@@ -255,6 +268,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         (plan.deadlineAt !== undefined && plan.deadlineAt <= now())) return [];
       const state = opportunity(host, plan.key);
       if (state.active || !host.seat.turns.canStartOptional()) return [];
+      if (state.window?.nominationRound === round && now() >= state.window.deadlineAt) return [];
       const push = host.seat.turns.read().state.strategy.push?.target;
       const legalPush = push !== undefined && plan.task.candidates.includes(push);
       const eligible = !state.tried || (state.lastSkip !== undefined && legalPush && push !== state.lastSkip.pushTarget)
@@ -329,12 +343,11 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       const phase = phaseKey(current(host.seat)!.game!);
       const first = state.optional;
       if (first) {
-        if (!first.cancelled || first.generation === 2 || now() >= first.deadlineAt
+        if (!first.cancelled || first.generation === 2 || !state.window || now() >= Math.min(first.hardDeadlineAt, state.window.deadlineAt)
           || (revision === first.revision && phase === first.phase)) return;
         first.generation = 2;
         first.cancelled = false;
-      } else state.optional = { revision, phase, deadlineAt: Math.min(plan.deadlineAt ?? Infinity, now() + timing.actionTurnDeadlineMs),
-        generation: 1, cancelled: false };
+      } else state.optional = { revision, phase, hardDeadlineAt: plan.deadlineAt ?? Infinity, generation: 1, cancelled: false };
     } else if (state.tried) return;
     state.tried = true;
     const abort = new AbortController();

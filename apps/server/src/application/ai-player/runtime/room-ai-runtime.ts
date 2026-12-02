@@ -135,6 +135,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
           diedToday: facts.diedToday, speak: provider.speak, decide: provider.decide });
       }
       room.player = createRoomAiPlayers({ roomId: view.id, gameId, application: options.application, seats,
+        adaptActionDeadline: overrides?.actionTurnDeadlineMs === undefined,
         budget, now: options.now, random: options.random, timing: roomTiming, onSchedule: usage.onSchedule, onComplete: usage.onComplete,
         onFailure: options.onFailure });
     } catch (error) { void stop(view.id, gameId, 'shutdown'); throw error; }

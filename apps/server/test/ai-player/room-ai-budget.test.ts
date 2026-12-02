@@ -9,6 +9,32 @@ import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const weight = { estimatedInputTokens: 10, maxOutputTokens: 100 };
 
+it('refunds an unsent whisper reservation, keeping the next dispatched request charged', async () => {
+  const budget = createRoomAiBudget({ ...playerTiming, directRequestsPerConversation: 1, optionalRequestsPerDay: 1 });
+  budget.openWhisper(1, 'a', 'b', 'first');
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  const ctx: PlayerContext = { self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, day: 1, phase: 'day',
+    table: [1, 2].map(seat => ({ seat, name: String(seat), alive: true })) }, information: [], actions: [], log: [],
+    ...createInitialPlayerState([2], { cardId: 'pink-elf' }) };
+  let clock = 0;
+  const fetch = vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ update: {}, answer: { silent: true } }) } }] }));
+  const player = createLlmPlayer({ content, now: () => clock, fetch, scriptRoleIds: ['chef'], scriptRoles: playerPublicRoleCards(['chef']),
+    loadCredentials: async () => [{ model: 'fixture', baseUrl: 'https://fixture.invalid/chat', apiKey: 'test' }],
+    reserveAttempt: async (task, id, weight, signal) => {
+      const reservation = await budget.admit('a', 1, task, id, weight, signal);
+      clock = 2_000;
+      return reservation;
+    } });
+  const whisper = (deadlineAt: number) => player.speak(ctx, { kind: 'speech', channel: 'direct', to: 2, trigger: 'proactive' },
+    { gameId: 'g', playerId: 'a', requestId: 'first', requestTask: 'ai-private-chat', deadlineAt });
+  await expect(whisper(5_000)).rejects.toMatchObject({ reason: 'timeout', requests: 0 });
+  expect(budget.statistics()).toMatchObject({ admitted: 0, estimatedInputTokens: 0, maxOutputTokens: 0, aiWhisperAttempts: 0 });
+  await expect(whisper(10_000)).resolves.toMatchObject({ answer: { silent: true } });
+  await expect(whisper(10_000)).rejects.toMatchObject({ reason: 'budget', requests: 0 });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(budget.statistics()).toMatchObject({ admitted: 1, denied: 1, aiWhisperAttempts: 1 });
+});
+
 it('queues nomination reservations until physical release and admits other eligible mandatory waiters in order', async () => {
   const budget = createRoomAiBudget({ ...playerTiming, maxConcurrentRequests: 2 });
   const live = new AbortController(), obsolete = new AbortController();

@@ -40,8 +40,9 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
       || spent.tokens + estimate > timing.optionalTokensPerDay)) return reject();
     if (!hasCapacity(task)) return reject();
 
+    let conversation: Conversation | undefined;
     if (task === 'ai-private-chat') {
-      const conversation = conversations.get(day)?.find(row =>
+      conversation = conversations.get(day)?.find(row =>
         (row.from === actor && row.first === requestId) || (row.to === actor && row.reply === requestId));
       if (!conversation || conversation.attempts >= timing.directRequestsPerConversation) return reject();
       conversation.attempts++;
@@ -60,9 +61,19 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     }
 
     let released = false;
-    return () => {
+    return status => {
       if (released) return;
       released = true;
+      if (status === 'unused') {
+        stats.admitted--;
+        stats.estimatedInputTokens -= weight.estimatedInputTokens;
+        stats.maxOutputTokens -= weight.maxOutputTokens;
+        if (conversation) conversation.attempts--;
+        if (optional) {
+          spent.requests--;
+          spent.tokens -= estimate;
+        }
+      }
       inFlight--;
       if (optional) optionalInFlight--;
       if (task === 'nomination') nominationInFlight = false;

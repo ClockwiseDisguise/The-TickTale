@@ -116,6 +116,8 @@ it('reads optional LLM timeout overrides and rejects out-of-range values', () =>
   const config = readServerConfig({
     TICKTALE_PLAYER_TIMEOUT_MS: '20000',
     TICKTALE_PLAYER_THINKING_TIMEOUT_MS: '75000',
+    TICKTALE_PLAYER_SPEECH_MIN_REMAINING_MS: '6000',
+    TICKTALE_PLAYER_THINKING_SPEECH_MIN_REMAINING_MS: '15000',
     TICKTALE_PLAYER_TOTAL_BUDGET_MS: '90000',
     TICKTALE_STORYTELLER_TIMEOUT_MS: '35000',
     TICKTALE_STORYTELLER_THINKING_TIMEOUT_MS: '80000',
@@ -126,6 +128,8 @@ it('reads optional LLM timeout overrides and rejects out-of-range values', () =>
   expect(config.llmTimeouts).toEqual({
     playerTimeoutMs: 20_000,
     playerThinkingTimeoutMs: 75_000,
+    playerSpeechMinRemainingMs: 6_000,
+    playerThinkingSpeechMinRemainingMs: 15_000,
     playerTotalBudgetMs: 90_000,
     storytellerTimeoutMs: 35_000,
     storytellerThinkingTimeoutMs: 80_000,

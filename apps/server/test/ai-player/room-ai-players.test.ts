@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest';
+import { createOfficialRegistry } from '@ticktale/characters';
+import type { ChatFetch } from '@ticktale/llm';
 import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand, SeatChatReceipt } from '@ticktale/communication';
 import { createInitialPlayerState, type LlmPlayer, type PlayerLogEntry } from '@ticktale/llm/player';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
@@ -6,9 +8,11 @@ import { createRoomAiPlayers, type RoomActionSeat } from '../../src/application/
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
 import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai-turns.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { loadRoomPlayerContent, playerPublicRoleCards } from '../../src/application/ai-player/runtime/player-content.js';
+import { createRoomPlayerModel } from '../../src/application/ai-player/runtime/room-player-model.js';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
-function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Application['bindSeatChat']; speak: LlmPlayer['speak'] }) {
+function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Application['bindSeatChat']; speak: LlmPlayer['speak'] }, actionDeadlineMs?: number) {
   let clock = 0;
   const game = { id: 'g', lifecycle: 'running', dayNumber: 1, phase: 'day', dayStage: 'vote', self: { seat: 1, role: 'butler' },
     players: [{ seat: 1, alive: false, deadVoteAvailable: true }, { seat: 2, alive: true }, { seat: 3, alive: false }], decisions: [], nominations: [], journalHead: 0,
@@ -34,10 +38,85 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
   const application: Pick<Application, 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'> = {
     bindSeatActions: () => bound, bindSeatChat: speech?.bindSeatChat ?? (() => { throw Error('unexpected speech'); }),
     subscribeChatEvents(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
-  const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget() });
+  const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget(),
+    ...(actionDeadlineMs === undefined ? {} : { timing: { ...playerTiming, actionTurnDeadlineMs: actionDeadlineMs } }) });
   return { controller, game, seat, commands, log, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
     at: (n: number) => { clock = n; }, async tick() { await controller.tick(); await flush(); } };
 }
+
+it.each([
+  { effort: true, timeout: undefined, explicit: undefined, hard: undefined, expected: 65_000 },
+  { effort: true, timeout: 75_000, explicit: undefined, hard: undefined, expected: 80_000 },
+  { effort: true, timeout: undefined, explicit: undefined, hard: 45_000, expected: 45_000 },
+  { effort: true, timeout: undefined, explicit: 22_000, hard: undefined, expected: 22_000 },
+  { effort: false, timeout: undefined, explicit: undefined, hard: undefined, expected: 30_000 },
+])('aligns room choice expiry with the effective credential and hard limits ($expected)', async ({ effort, timeout, explicit, hard, expected }) => {
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  const fetch = vi.fn<ChatFetch>(() => new Promise(() => {}));
+  let clock = 0;
+  const provider = createRoomPlayerModel({ now: () => clock, fetch, thinkingTimeoutMs: timeout,
+    scriptRoleIds: ['butler'], scriptRoles: playerPublicRoleCards(['butler']),
+    loadCredentials: async () => [{ baseUrl: 'https://model.invalid/chat', model: 'fixture', apiKey: 'test',
+      reasoningEffort: effort ? 'low' : undefined, capabilities: { thinking: false, reasoningEfforts: ['low'] } }],
+  }, content);
+  const decide = vi.fn(provider.decide);
+  const f = fixture(decide, undefined, explicit);
+  Object.assign(f.game, { voting: null, phase: 'night', dayStage: undefined, decisions: [{ kind: 'choose', id: 'night',
+    ownerSeat: 1, canAnswer: true, type: 'choosePlayer', prompt: '选人', candidates: [1, 2], min: 1, max: 1, deadline: hard }] });
+  const facts = f.seat.facts();
+  f.seat.facts = () => ({ ...facts, self: { ...facts.self, table: [1, 2].map(seat => ({ seat, alive: true, name: String(seat) })) } });
+  try {
+    await f.tick();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(decide.mock.calls[0]![2].deadlineAt).toBe(expected);
+    clock = expected - 1; f.at(clock); await f.tick();
+    expect(f.commands).toEqual([]);
+    clock++; f.at(clock); await f.tick();
+    expect(decide.mock.calls[0]![2].signal?.aborted).toBe(true);
+  } finally { await f.controller.dispose(); }
+});
+
+it('keeps the first thinking action deadline across optional context refreshes', async () => {
+  const deadlines: (number | undefined)[] = [];
+  const f = optionalSeat(async (_, __, call) => {
+    call.requestThinkingWindow?.(65_000);
+    deadlines.push(call.deadlineAt);
+    return new Promise(() => {});
+  });
+  f.game.phaseDeadline = 200_000;
+  try {
+    await f.tick();
+    f.at(40_000); event(f); await f.tick(); await f.tick();
+    expect(deadlines).toEqual([65_000, 65_000]);
+    f.at(65_000); await f.tick();
+    expect(f.seat.turns.canStartOptional()).toBe(true);
+  } finally { await f.controller.dispose(); }
+});
+
+it('accepts a real room model choice arriving after the original 30-second timer', async () => {
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.setSystemTime(0);
+  const provider = createRoomPlayerModel({ scriptRoleIds: ['butler'], scriptRoles: playerPublicRoleCards(['butler']),
+    loadCredentials: async () => [{ baseUrl: 'https://fixture.invalid', apiKey: 'test', model: 'fixture', thinking: 'enabled',
+      capabilities: { thinking: true, reasoningEfforts: [] } }],
+    fetch: async () => {
+      await new Promise(resolve => setTimeout(resolve, 50_000));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ update: { strategy: { note: '已考虑' } },
+        answer: { kind: 'choosePlayers', seats: [1] } }) } }] });
+    } }, content);
+  const f = fixture(provider.decide);
+  Object.assign(f.game, { voting: null, phase: 'night', decisions: [{ kind: 'choose', id: 'night', ownerSeat: 1,
+    canAnswer: true, type: 'choosePlayer', prompt: '选人', candidates: [1, 2], min: 1, max: 1 }] });
+  const facts = f.seat.facts();
+  f.seat.facts = () => ({ ...facts, self: { ...facts.self, table: [1, 2].map(seat => ({ seat, alive: true, name: String(seat) })) } });
+  try {
+    await f.tick();
+    f.at(50_000); await vi.advanceTimersByTimeAsync(50_000); await f.tick();
+    expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'night', answer: [1] }]);
+    expect(f.seat.turns.read().state.strategy.note).toBe('已考虑');
+  } finally { await f.controller.dispose(); vi.useRealTimers(); }
+});
 
 it('uses delivered teammate hints when a failed mandatory Imp choice falls back', async () => {
   const f = fixture(async () => { throw Error('offline'); });
@@ -228,6 +307,19 @@ it('resumes an interrupted initial vote with a fresh deadline and checks Butler 
   expect(decide).toHaveBeenCalledTimes(1);
   expect(f.seat.turns.read().revision).toBe(0);
   await f.controller.dispose();
+});
+
+it('uses a resumed ballot clock within the original model window', async () => {
+  const decide = vi.fn<LlmPlayer['decide']>().mockImplementationOnce(() => new Promise(() => {})).mockImplementation(raised);
+  const f = fixture(decide);
+  try {
+    await f.tick();
+    f.game.voting!.writePaused = true; f.at(5_000); await f.tick();
+    delete f.game.voting!.writePaused; f.game.voting!.deadline = 45_000;
+    f.at(10_000); await f.tick();
+    expect(decide.mock.calls.map(([, , call]) => call.deadlineAt)).toEqual([6_000, 30_000]);
+    expect(f.commands).toEqual([{ type: 'vote.set', voteId: 'v', raised: true, useDeadVote: true }]);
+  } finally { await f.controller.dispose(); }
 });
 
 it('drives only a granted open and viewing finish with no model update', async () => {
@@ -597,6 +689,7 @@ it('holds the physical nomination slot until a cancelled provider call actually 
   expect(decide.mock.calls[0]![2].signal!.aborted).toBe(true);
   f.game.pendingNomination = undefined;
   f.game.nominations.push({ nominator: 4, nominee: 5, votes: 0, result: 'rejected' });
+  f.at(45_000);
   await f.tick(); await f.tick();
   expect(decide).toHaveBeenCalledTimes(1);
   release(); await flush(); await f.tick();

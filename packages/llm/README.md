@@ -12,6 +12,10 @@
 - 每泡聊天正文通过单行可见传输校验后原样交付。单次最多两泡；首泡接受后保留同席锁，尾泡在合法频道窗口内发完或结束后统一提交状态，并从结束时刻计算间隔与冷却。服务端根据公开座号、昵称、静态角色词和模型的 `mentions` 路由唤醒，语义与战术判断由模型完成。
 - 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。格式错误最多重试一次，保持两条消息，重试说明置于 `user.task`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
 
+玩家实际启用思考时，单条请求默认限时 60 秒。普通房间的行动窗口从该机会首次启动计时，默认至少预留单条思考超时加 5 秒，且受阶段和任务截止约束。可用 `TICKTALE_PLAYER_THINKING_TIMEOUT_MS` 指定单条思考超时，`TICKTALE_PLAYER_TIMEOUT_MS` 指定通用玩家请求超时，`TICKTALE_PLAYER_TOTAL_BUDGET_MS` 指定玩家回合总预算，`TICKTALE_AI_ACTION_TURN_DEADLINE_MS` 固定房间行动窗口。
+
+每次发言 HTTP 发送前检查宿主发言窗口。启用思考至少需剩余 12 秒，普通发言至少需 4 秒，等于门槛时可发送。可分别通过 `TICKTALE_PLAYER_THINKING_SPEECH_MIN_REMAINING_MS` 和 `TICKTALE_PLAYER_SPEECH_MIN_REMAINING_MS` 调整，单位为毫秒。凭据回退与同凭据重试均按本次凭据复核。
+
 [提示文案](content/player/)由本包发布。[角色打法、人设与完整知识](../content/README.md)由共享内容包发布。 [运行架构](AIPlayerPlan.md)、[回合协议](../../docs/design/ai/prompt.md)和[当前离线评测](test/player-quality/README.md)提供接口和复核入口。
 
 候选提示只使用正式送达的队友认识、本人能力选择及公开生死，不从聊天或笔记猜测。模型失败后的宿主回退按角色用途优先避开自身、已知队友、死者或上夜重复目标，再在同级候选中随机抽取；强制选人只有人数不足时才逐级放宽，可选技能默认放弃。

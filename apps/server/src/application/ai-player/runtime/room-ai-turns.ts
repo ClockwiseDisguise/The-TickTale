@@ -36,6 +36,7 @@ export interface SeatTurn {
   readonly task: PlayerTask;
   readonly chat?: SeatChatRoute;
   readonly deadlineAt?: number;
+  resolveThinkingDeadline?(minimumMs: number): number;
   readonly signal?: AbortSignal;
   refresh(): Promise<void>;
   valid(): boolean;
@@ -53,6 +54,8 @@ export interface SeatEffect extends Pick<SeatTurn, 'requestId' | 'priority' | 'd
 
 interface Job {
   turn: SeatTurn | SeatEffect;
+  deadlineAt?: number;
+  setDeadline(deadlineAt: number): void;
   controller: AbortController;
   phase: 'queued' | 'draft' | 'committing' | 'unknown' | 'delivering' | 'done';
   patch?: PlayerStatePatch;
@@ -77,7 +80,7 @@ export function createSeatTurns(options: {
   function eligible(job: Job) {
     const { turn } = job;
     return owner === job && !disposed && !job.controller.signal.aborted
-      && (turn.deadlineAt === undefined || now() < turn.deadlineAt) && turn.valid();
+      && (job.deadlineAt === undefined || now() < job.deadlineAt) && turn.valid();
   }
   function pump() {
     if (disposed || owner) return;
@@ -88,7 +91,7 @@ export function createSeatTurns(options: {
     if (job.phase === 'done') return;
     if (outcome === 'accepted' && 'generate' in job.turn) store.commit(job.turn.requestId, job.revision, job.patch!);
     const execution = status ?? (outcome === 'cancelled'
-      ? job.turn.deadlineAt !== undefined && now() >= job.turn.deadlineAt ? 'expired' : 'cancelled'
+      ? job.deadlineAt !== undefined && now() >= job.deadlineAt ? 'expired' : 'cancelled'
       : 'unknown');
     try { options.onSettlement?.(job.turn.requestId, execution, evidence); } catch { /* Observation cannot affect settlement. */ }
     job.phase = 'done';
@@ -159,8 +162,12 @@ export function createSeatTurns(options: {
       }
       const before = store.read();
       job.revision = before.revision;
+      const resolveThinkingDeadline = turn.resolveThinkingDeadline;
       const call = { gameId, playerId, requestId: turn.requestId, requestTask: turn.requestTask,
-        deadlineAt: turn.deadlineAt, signal: job.controller.signal };
+        get deadlineAt() { return job.deadlineAt; }, signal: job.controller.signal,
+        ...(resolveThinkingDeadline && { requestThinkingWindow(minimumMs: number) {
+          if (job.phase === 'draft' && eligible(job)) job.setDeadline(resolveThinkingDeadline(minimumMs));
+        } }) };
       const result = await turn.generate(structuredClone(before), call);
       if (!eligible(job)) return finish(job, 'cancelled');
       if (result.gameId !== gameId || result.playerId !== playerId || result.requestId !== turn.requestId)
@@ -181,7 +188,7 @@ export function createSeatTurns(options: {
       if (owner === job) await lookup(job);
     } catch {
       if (job.phase === 'draft') {
-        const expired = turn.deadlineAt !== undefined && now() >= turn.deadlineAt;
+        const expired = job.deadlineAt !== undefined && now() >= job.deadlineAt;
         finish(job, 'discarded', expired ? 'expired' : undefined);
       } else if (owner === job) await lookup(job);
     }
@@ -197,7 +204,12 @@ export function createSeatTurns(options: {
     const final = new Promise<Settlement>(resolve => { settleFinal = resolve; });
     results.set(turn.requestId, { observed: promise, final });
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const job: Job = { turn, settle, settleFinal, phase: 'queued', revision: 0, controller: new AbortController(),
+    const job: Job = { turn, deadlineAt: turn.deadlineAt, settle, settleFinal, phase: 'queued', revision: 0, controller: new AbortController(),
+      setDeadline(deadlineAt) {
+        clearTimeout(timer);
+        job.deadlineAt = deadlineAt;
+        timer = setTimeout(onAbort, Math.max(0, deadlineAt - now()));
+      },
       cleanup() { clearTimeout(timer); turn.signal?.removeEventListener('abort', onAbort); } };
     const onAbort = () => cancel(job);
     if (turn.signal?.aborted || (turn.deadlineAt !== undefined && turn.deadlineAt <= now())) {
@@ -205,7 +217,7 @@ export function createSeatTurns(options: {
       return promise;
     }
     turn.signal?.addEventListener('abort', onAbort, { once: true });
-    if (turn.deadlineAt !== undefined) timer = setTimeout(onAbort, turn.deadlineAt - now());
+    if (turn.deadlineAt !== undefined) job.setDeadline(turn.deadlineAt);
     queue.push(job);
     queue.sort((a, b) => priority[b.turn.priority] - priority[a.turn.priority]);
     if (owner?.phase === 'draft' && priority[turn.priority] > priority[owner.turn.priority]) cancel(owner);

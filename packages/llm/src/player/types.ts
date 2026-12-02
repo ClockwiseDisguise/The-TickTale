@@ -192,6 +192,8 @@ export interface PlayerCallOptions extends PlayerTurnBinding {
   readonly signal?: AbortSignalLike;
   /** Absolute milliseconds in the same clock as the provider's now(). */
   readonly deadlineAt?: number;
+  /** For adaptive action windows, the host synchronously updates deadlineAt within the original opportunity. */
+  readonly requestThinkingWindow?: (minimumMs: number) => void;
 }
 
 export interface LlmPlayer {

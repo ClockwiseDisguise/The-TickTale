@@ -6,6 +6,8 @@ export type RegistrationMode = 'disabled' | 'invite' | 'open';
 export interface LlmTimeoutConfig {
   readonly playerTimeoutMs?: number;
   readonly playerThinkingTimeoutMs?: number;
+  readonly playerSpeechMinRemainingMs?: number;
+  readonly playerThinkingSpeechMinRemainingMs?: number;
   readonly playerTotalBudgetMs?: number;
   readonly storytellerTimeoutMs?: number;
   readonly storytellerThinkingTimeoutMs?: number;
@@ -181,6 +183,8 @@ function readOptionalInteger(env: Env, name: string, min: number, max: number): 
 const LLM_TIMEOUT_ENV_FIELDS = [
   ['playerTimeoutMs', 'TICKTALE_PLAYER_TIMEOUT_MS'],
   ['playerThinkingTimeoutMs', 'TICKTALE_PLAYER_THINKING_TIMEOUT_MS'],
+  ['playerSpeechMinRemainingMs', 'TICKTALE_PLAYER_SPEECH_MIN_REMAINING_MS'],
+  ['playerThinkingSpeechMinRemainingMs', 'TICKTALE_PLAYER_THINKING_SPEECH_MIN_REMAINING_MS'],
   ['playerTotalBudgetMs', 'TICKTALE_PLAYER_TOTAL_BUDGET_MS'],
   ['storytellerTimeoutMs', 'TICKTALE_STORYTELLER_TIMEOUT_MS'],
   ['storytellerThinkingTimeoutMs', 'TICKTALE_STORYTELLER_THINKING_TIMEOUT_MS'],

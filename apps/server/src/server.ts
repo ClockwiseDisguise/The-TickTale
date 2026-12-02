@@ -75,6 +75,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
       timeoutMs: config.llmTimeouts?.playerTimeoutMs,
       thinkingTimeoutMs: config.llmTimeouts?.playerThinkingTimeoutMs,
+      speechMinRemainingMs: config.llmTimeouts?.playerSpeechMinRemainingMs,
+      thinkingSpeechMinRemainingMs: config.llmTimeouts?.playerThinkingSpeechMinRemainingMs,
       totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
       fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
     }, playerContent));
