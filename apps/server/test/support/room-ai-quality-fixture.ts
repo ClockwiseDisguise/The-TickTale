@@ -21,8 +21,8 @@ const random: RandomSource = { next: () => 0, int: min => min, pick: rows => row
 
 type PromptTask = Exclude<PlayerTask, { kind: 'speech'; channel: 'direct' }>
   | Omit<Extract<PlayerTask, { kind: 'speech'; channel: 'direct' }>, 'to'> & { to: PlayerPromptSpeaker };
-export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory | 'persona'> & PlayerPromptHistory
-  & { persona: Omit<PlayerContext['persona'], 'cardId'>; task: PromptTask; contract: unknown };
+export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory | 'log' | 'persona'> & PlayerPromptHistory
+  & { persona: Omit<PlayerContext['persona'], 'cardId'>; task: PromptTask; contract: unknown; repair?: string };
 export type QualityOutput = TurnOutput<SpeechAnswer | PlayerActionAnswer>;
 export interface QualityCall {
   binding: PlayerCallOptions;

@@ -3,21 +3,22 @@
 每次发言或游戏操作使用 `player-turn-v5`。模型收到两条消息，一条 `system`，一条 `user`。
 
 ~~~text
-system = 共用提示 + 认知阵营指引 + 公开剧本角色表
-user   = standardSetup + information + actions + log + self + memory + strategy + mood + persona + output + task + contract
-speech user += roleStrategies（本角色与当前伪装角色）+ myPastStatements
-action user += actionGuide；选人或带座位的能力 task 可附 candidateHints
+system = 共用提示 + 公开剧本角色表
+user   = standardSetup + publicLog + alignmentGuide + persona + output
+       + roleStrategies（发言）或 actionGuide（行动）
+       + privateLog + information + actions + self + memory + strategy + mood
+       + myPastStatements（发言）+ contract + task + repair（格式重试）
 ~~~
 
 本页定义消息与操作契约。[玩家状态](player-state.md) 定义三个可回写状态块及其更新规则，[策略与表达](strategy-model.md) 说明模型如何使用它们。
 
 ## system
 
-固定内容按三个二级标题组织，依次为「规则与认知边界」「阵营目标与策略」「本局公开剧本」。最后一节以独立的 JSON 块提供 `scriptRoleIds` 与 `scriptRoles`。任务输出约束和角色卡均放在 user。
+固定内容依次为「规则与认知边界」和「本局公开剧本」。最后一节以独立的 JSON 块提供 `scriptRoleIds` 与 `scriptRoles`。认知阵营指引、任务输出约束和本席策略卡均放在 user。
 
 模型以本席认知中的阵营为目标，用中文参与血染钟楼。白天讨论、提名、投票与处决，夜晚依能力顺序行动。说书人与引擎负责结算。醉酒、中毒或身份登记会干扰读数，正式送达的信息也要结合其他线索判断。
 
-- 阵营指引随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
+- user 中的 `alignmentGuide` 随 `self.alignment` 选善良、邪恶或未知版。善良通常在完整报告与部分透露之间权衡，也能假跳挡刀、钓话、掩护或拖延。邪恶通常用假话或只评价别人维持掩护，也能说真话争取信任。认知未知时保留不确定性，从已知线索出发。
 - `scriptRoleIds` 保留全部公开允许角色的注册 ID。`scriptRoles` 列出有公开资料的角色，每张卡提供注册 ID、名称、公开能力简介和 `category`。`townsfolk`、`outsider`、`minion`、`demon` 分别对应镇民、外来者、爪牙、恶魔。正式操作的允许选项来自本次任务。
 - 发言 user 的只读 `roleStrategies` 提供 `own` 和 `bluff`。`own` 为 `{ roleId, text }`，对应本席认知角色；认知未知时 `roleId` 为 `null`，使用未知卡。`bluff` 按当前已接受状态的 `strategy.bluff.roleId` 提供另一张 `{ roleId, text }`；没有伪装或与本角色相同时为 `null`。最多两张卡。行动 user 改用 `actionGuide.commonRules` 与可用时的 `actionGuide.roleAction`，不发送伪装打法卡。
 
@@ -41,13 +42,13 @@ action user += actionGuide；选人或带座位的能力 task 可附 candidateHi
 
 引擎代其他玩家发起的选择可附 `grantedByOther: true`。该标志不含来源角色或来源席位，仍保留本席认知角色投影；本次输入省略本席角色行动卡，避免把本职能力建议套到获赠选择上。
 
-固定提示快照的缓存键仍包含协议、提示与内容摘要、公开剧本、规则来源、本席认知角色及阵营、不同伪装角色。system 文本只依赖共用提示、阵营和公开剧本：同阵营换角色或切换伪装时，重建的快照可以保留相同的 system 字节，角色资料在 user 更新。正式认知变化仍使旧的未提交请求失效。任务切换、聊天增长、笔记、姿态和情绪变化只改变 user。实际缓存命中与计费以供应商回报为准。
+固定提示快照的缓存键仍包含协议、提示与内容摘要、公开剧本、规则来源、本席认知角色及阵营、不同伪装角色。system 文本只依赖共用提示和公开剧本，同桌各席共享相同字节。认知角色、认知阵营及伪装变化时，重建固定快照并在 user 更新本席资料。正式认知变化仍使旧的未提交请求失效。任务切换、聊天增长、笔记、姿态和情绪变化只改变 user。实际缓存命中与计费以供应商回报为准。
 
 服务端可配置 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS`。两条消息的内容总 UTF-16 长度超限时，provider 在出站前报告容量错误。默认发送本席完整可见日志。普通任务默认输出预算为 4096 tokens，思考模式默认为 8192；提名和投票最多 512，并遵守更小的显式与预设上限。支持思考开关的预设对提名、投票强制关闭思考。
 
 ## user
 
-`PlayerContext` 包含以下内容。`task` 单独传给 `speak` 或 `decide`，拼装成同一份 `user` JSON。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
+`user` 先发送公开配比与日志，再发送本席指引与动态状态。内容由 `PlayerContext`、固定快照和单独传给 `speak` 或 `decide` 的 `task` 组装。`contract` 是按任务和当前结构资格生成的输出 JSON Schema。对应任务文案放在 `task.instruction`，正式送达的任务原文放在 `task.prompt`。
 
 | 字段 | 来源与含义 |
 | --- | --- |
@@ -55,8 +56,9 @@ action user += actionGuide；选人或带座位的能力 task 可附 candidateHi
 | `standardSetup` | 按公开 `table` 总席位数（含死亡席位）查得的标准初始配比（5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其余返回 `null`）。 |
 | `information` | 正式送达的信息和当前席位凭 grant 获准看到的魔典信息，按送达顺序分组。正式队友认识可附 `recognition`，不从正文猜测。 |
 | `actions` | 本席已获接受的操作及随后送达的执行状态，采用相同分组。本人正式选人回执可附 `targetSeats`、`abilityRole`；待发送草稿不会进入。 |
-| `log` | 本局全部本席可见聊天、公开事件与公开死亡记录，采用相同分组。组内每条带 `kind`、`text`，不带记录 ID，不重复 `day`、`phase`。`kind` 为 `chat`、`public` 或 `death`。聊天还带 `from`，私聊带 `to`，表示原发送者与收件人。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
-| `myPastStatements` | 仅发言发送，从 `log` 中按 `kind === 'chat' && from === self.seat` 机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径。 |
+| `publicLog` | 全桌公开事件、公开死亡与公聊，采用相同分组。`kind` 为 `public`、`death` 或 `chat`，公聊无 `to` 和邪恶频道标识。同一局面下各席共享截至此字段末尾的 user 前缀。 |
+| `privateLog` | 本席可见的私聊和邪恶频道聊天，采用相同分组。私聊带 `to`，邪恶频道带 `channel: "evil"`。两类日志组内条目均保留 `kind` 和 `text`，聊天还带 `from`。坐席玩家用座位号，未坐席成员用 `{ kind: "storyteller" 或 "spectator", name }`。 |
+| `myPastStatements` | 仅发言发送，从宿主 `PlayerContext.log` 中按 `kind === 'chat' && from === self.seat` 机械提取的本席过往发言清单（`{ day, phase, channel, to?, text }`），供模型核对前后口径。 |
 | `self` | 本席的 `seat`、`name`、认知 `role`、认知 `alignment`、`alive`，以及下列当前授权桌面信息。`role` 是注册 ID 或 `null`，`alignment` 为 `good`、`evil` 或 `null`。 |
 | `memory` | 模型跨轮保留的自由文本推理笔记 `{ notebook }`。 |
 | `strategy` | 模型跨轮保留的假跳、姿态、披露程度、当前关注对象与策略笔记。 |
@@ -66,19 +68,25 @@ action user += actionGuide；选人或带座位的能力 task 可附 candidateHi
 
 顶层 `standardSetup` 按公开 `table` 的总席位数（含死亡席位）查标准初始配比。5–15 席返回 `{ townsfolk, outsider, minion, demon }`，其他人数返回 `null`。配比是按人数固定的公开规则基准，角色能力导致的配比变化仍须结合公开信息推理。
 
-`phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。`log` 先按本席受众授权过滤，再按正式送达顺序排列。公开聊天没有 `to`，本席能看到自己发送和收到的私聊。记录 ID 和内部排序计数仅由宿主管理。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
+`phase` 为 `setup`、`night` 或 `day`。输入字段的正文原样保留。宿主的 `PlayerContext.log` 先按本席受众授权过滤，再按正式送达顺序排列。出站时分别投影公开和私有记录，每条记录保留在所属日志中的送达顺序。本席能看到自己发送和收到的私聊。记录 ID 和内部排序计数仅由宿主管理。模型可以自己引用、比较和解释原文。代码处理授权、标识和顺序，不依据正文归并、去重、挑选证据或校对玩家说法。历史读取在首次请求前补齐，重放以记录标识去重。
 
 宿主内部记录仍逐条保留 ID、日期与阶段。出站组装移除记录和账号的追踪 ID，只把连续同日期、同阶段的记录放在一组。按组再按 `entries` 顺序读取，不对日期重新排序。迟到记录可以形成重复的日期组；正文、说话者身份和收件人称呼保留，不合并或概括原话。空记录块仍为 `[]`。
 
 人设卡的 ID 和名称用于宿主选择与内容管理。角色代码、公开角色卡的 `id` 和能力选项的 `id` 用于游戏判断和合法操作，继续保留。私聊 `task.to` 与日志使用相同的无账号 ID 参与者表达，真实收件账号由宿主预先绑定。旧声明消息引用字段退出状态与输出契约，不提供兼容回写。
 
 ~~~json
-"log": [
-  { "day": 1, "phase": "day", "entries": [
-    { "kind": "chat", "from": 2, "text": "我是共情者。" },
-    { "kind": "chat", "from": 3, "text": "昨晚的数字是多少？" }
-  ] }
-]
+{
+  "publicLog": [
+    { "day": 1, "phase": "day", "entries": [
+      { "kind": "chat", "from": 2, "text": "我是共情者。" }
+    ] }
+  ],
+  "privateLog": [
+    { "day": 1, "phase": "day", "entries": [
+      { "kind": "chat", "from": 3, "to": 2, "text": "昨晚的数字是多少？" }
+    ] }
+  ]
+}
 ~~~
 
 `contract.$defs` 统一声明 `seat` 和 `roleId`，状态补丁通过 `$ref` 引用公开座位及角色范围；只有发言可输出 `update.memory.notebook`。全部行动任务仍能读取已有笔记，但输出契约只允许更新 `strategy`、`persona`，也允许 `update: {}`；弹性解析舍弃违规的记忆更新并保留合法动作，不清空已有笔记。
@@ -181,6 +189,6 @@ type SpeechAnswer = { readonly say: readonly string[]; readonly mentions?: reado
 - 模型完成时只得到草稿。取消、超时、结构失败、无效操作和明确拒绝时丢弃整份草稿。进入提交后先完成本次操作接收和状态提交，再处理下一同席回合。
 - 关联使用局、执行者、操作 ID、频道、收件人与稳定记录 ID 或序号。同一 AI 操作重试使用相同操作 ID，返回同一接受回执，回写至多一次。接受结果不明时先按操作 ID 查回执或刷新正式结构化状态，再决定是否做默认操作。
 - 网络或格式失败在期限和额度内最多按同一协议再尝试一次。可选聊天、提名和技能失败则放弃机会。投票失败保留已获接受的票，尚未投票时使用不举手、不消耗死亡票。强制选择优先正式默认值，再按当前合法候选的稳定顺序取满足最小数量的值。允许空答的选择提交对应正式空值。机械默认操作没有模型 `update`。
-- 格式重试沿用原 `system` 与授权上下文，在 `task.repair` 加入重答指令。模型答复解析失败时，指令附上脱敏的 JSON 语法说明或本地契约校验诊断。诊断规整为单行，最多 160 个 Unicode 码点。
+- 格式重试沿用原 `system`，在 `user` JSON 末尾追加顶层 `repair` 作为重答指令。模型答复解析失败时，指令附上脱敏的 JSON 语法说明或本地契约校验诊断。诊断规整为单行，最多 160 个 Unicode 码点。
 
 运行时使用结构与游戏资格检查、[状态标签与更新规则](player-state.md) 和回执处理。它将原始聊天交给模型，模型自行判断话的可信度、战术意义与连续性。

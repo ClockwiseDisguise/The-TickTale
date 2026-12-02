@@ -16,7 +16,8 @@ export interface PlayerHistoryGroup<T extends PlayerInformation> {
 export interface PlayerPromptHistory {
   readonly information: readonly PlayerHistoryGroup<PlayerInformation>[];
   readonly actions: readonly PlayerHistoryGroup<PlayerActionRecord>[];
-  readonly log: readonly PlayerHistoryGroup<PromptLogEntry>[];
+  readonly publicLog: readonly PlayerHistoryGroup<PromptLogEntry>[];
+  readonly privateLog: readonly PlayerHistoryGroup<PromptLogEntry>[];
 }
 
 export interface PlayerOwnStatement {
@@ -47,7 +48,21 @@ export function extractOwnStatements(records: readonly PlayerLogEntry[], selfSea
   return statements;
 }
 
-export function groupPlayerLog(records: readonly PlayerLogEntry[]): PlayerPromptHistory['log'] {
+export function isPublicPlayerLogEntry(row: PlayerLogEntry): boolean {
+  return row.kind === 'public' || row.kind === 'death'
+    || (row.kind === 'chat' && row.channel !== 'evil' && row.to === undefined);
+}
+
+export function splitPlayerLog(records: readonly PlayerLogEntry[]): Pick<PlayerPromptHistory, 'publicLog' | 'privateLog'> {
+  const publicRows: PlayerLogEntry[] = [];
+  const privateRows: PlayerLogEntry[] = [];
+  for (const row of records) {
+    (isPublicPlayerLogEntry(row) ? publicRows : privateRows).push(row);
+  }
+  return { publicLog: groupPlayerLog(publicRows), privateLog: groupPlayerLog(privateRows) };
+}
+
+export function groupPlayerLog(records: readonly PlayerLogEntry[]): readonly PlayerHistoryGroup<PromptLogEntry>[] {
   const projected: PromptLogEntry[] = records.map(row => row.kind === 'chat' ? {
     ...row, from: promptSpeaker(row.from), ...(row.to === undefined ? {} : { to: promptSpeaker(row.to) }),
   } : row);

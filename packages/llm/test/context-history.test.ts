@@ -2,6 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { journalCategory, type JournalEntry, type JournalEvent, type StorytellerQuestion } from '@ticktale/core';
 import { buildStorytellerContext, projectPromptContext, type StorytellerPromptContext } from '../src/storyteller/prompts/context.js';
 import { buildStorytellerPrompt, MAX_STORYTELLER_PROMPT_CHARS } from '../src/storyteller/prompts/prompt.js';
+import { splitPlayerLog } from '../src/player/history.js';
+
+it('keeps directed chats and evil chats in the private history projection', () => {
+  const entries = [
+    { id: '1', kind: 'public', text: '公开事件' },
+    { id: '2', kind: 'chat', from: 1, to: 0, text: '私聊' },
+    { id: '3', kind: 'chat', from: 2, text: '公聊' },
+    { id: '4', kind: 'chat', channel: 'evil', from: 1, text: '邪恶密谈' },
+    { id: '5', kind: 'death', text: '死亡事件' },
+  ] as const;
+  const { publicLog, privateLog } = splitPlayerLog(entries.map(row => ({ ...row, day: 1, phase: 'day' })));
+  expect(publicLog).toEqual([{ day: 1, phase: 'day', entries: [
+    { kind: 'public', text: '公开事件' }, { kind: 'chat', from: 2, text: '公聊' }, { kind: 'death', text: '死亡事件' },
+  ] }]);
+  expect(privateLog).toEqual([{ day: 1, phase: 'day', entries: [
+    { kind: 'chat', from: 1, to: 0, text: '私聊' }, { kind: 'chat', channel: 'evil', from: 1, text: '邪恶密谈' },
+  ] }]);
+});
 
 function entry(seq: number, day: number, event: JournalEvent, actionId?: string): JournalEntry {
   return { id: `g:j${seq}`, seq, day, phase: day === 1 ? 'day' : 'night', category: journalCategory(event),
