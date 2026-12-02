@@ -381,6 +381,23 @@ function voteChat(sender: string, seq: number): ChatEvent {
     entry: { sender: { accountId: sender, displayName: sender }, body: '发言', seq } as ChatEvent['entry'] };
 }
 
+it.each([[29_000, 59_000], [34_000, 64_000], [40_000, 65_000]])(
+  'opens one fresh review window for a defaulted ballot after a defense at %i', async (at, expectedDeadline) => {
+    const decide = vi.fn<LlmPlayer['decide']>().mockRejectedValueOnce(Error('offline')).mockImplementation(raised);
+    const f = fixture(decide);
+    f.game.voting!.deadline = 60_000;
+    try {
+      await f.tick();
+      f.at(at); f.chat(voteChat('c', 1)); await f.tick();
+      f.chat(voteChat('c', 2)); await f.tick();
+      expect(f.commands).toEqual([
+        { type: 'vote.set', voteId: 'v', raised: false, useDeadVote: false },
+        { type: 'vote.set', voteId: 'v', raised: true, useDeadVote: true },
+      ]);
+      expect(decide.mock.calls.map(([, , call]) => call.deadlineAt)).toEqual([30_000, expectedDeadline]);
+    } finally { await f.controller.dispose(); }
+  });
+
 it('reviews an accepted ballot once after a new public defense from its nominee', async () => {
   const decide = vi.fn<LlmPlayer['decide']>().mockImplementationOnce(raised).mockRejectedValue(Error('failed review'));
   const f = fixture(decide);

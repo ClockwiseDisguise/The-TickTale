@@ -329,6 +329,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
             if (shortcut()) return;
           }
           state.reviewed = true;
+          state.window = undefined;
           state.voteAttempt = justUnlocked ? 'unlock' : 'review';
         } else state.voteAttempt = 'initial';
       }

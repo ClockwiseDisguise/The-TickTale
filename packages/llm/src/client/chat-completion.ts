@@ -251,9 +251,9 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
       response = await dispatched;
       httpStatus = response.status;
     } catch (error) {
-      if (started === undefined && error instanceof ChatCompletionError) throw error;
       if (timedOut) throw new ChatCompletionError('timeout', '模型服务请求超时');
       if (external?.aborted) throw new ChatCompletionError('aborted', '模型服务请求已取消');
+      if (started === undefined && error instanceof ChatCompletionError) throw error;
       throw new ChatCompletionError('network', '模型服务请求失败');
     }
 

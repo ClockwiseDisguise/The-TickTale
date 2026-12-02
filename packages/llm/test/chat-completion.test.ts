@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ChatCompletionError,
   requestChatCompletion,
@@ -253,6 +253,26 @@ describe('OpenAI-compatible chat completion client', () => {
       baseUrl: 'https://api.deepseek.com', apiKey: 'k', model: 'm', messages: [], timeoutMs: 5, fetch, onRequestFinished: receipt => receipts.push(receipt),
     })).rejects.toMatchObject({ reason: 'timeout' });
     expect(receipts).toEqual([{ usage: null, durationMs: expect.any(Number) }]);
+  });
+
+  it.each(['timeout', 'aborted'] as const)('reports %s while waiting for a late reservation and refunds it', async reason => {
+    vi.useFakeTimers();
+    try {
+      const external = new AbortController();
+      const release = vi.fn(), onRequestStarted = vi.fn(), onRequestFinished = vi.fn();
+      const transport = recorder(content('{}'));
+      const result = requestChatCompletion({ baseUrl: 'https://fixture.invalid/chat', apiKey: 'k', model: 'm', messages: [],
+        timeoutMs: reason === 'timeout' ? 5 : 100, signal: external.signal, fetch: transport.fetch, onRequestStarted, onRequestFinished,
+        reserveAttempt: async () => { await new Promise(resolve => setTimeout(resolve, 30)); return release; },
+      }).catch((failure: unknown) => failure);
+      if (reason === 'aborted') external.abort();
+      await vi.advanceTimersByTimeAsync(30);
+      expect(await result).toMatchObject({ reason });
+      expect(release.mock.calls).toEqual([['unused']]);
+      expect(transport.calls).toHaveLength(0);
+      expect(onRequestStarted).not.toHaveBeenCalled();
+      expect(onRequestFinished).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   it('classifies a timeout while reading the body as timeout, not invalid-response', async () => {
