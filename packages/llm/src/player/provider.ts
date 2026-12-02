@@ -317,7 +317,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           if (!(failure instanceof ChatCompletionError)) throw error('failed');
           if (failure.reason === 'budget') throw error('budget');
           if (failure.reason === 'timeout') throw error('timeout');
-          if (failure.reason === 'invalid-response') {
+          if (failure.reason === 'invalid-response' && task.kind !== 'speech') {
             attempt = 'repair';
           } else if (failure.reason === 'network' || failure.reason === 'http') {
             attempt = 'fallback';
@@ -338,11 +338,12 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           output = recovered.output;
           recoveryFixes = [...new Set([...decoded.fixes, ...recovered.fixes])];
         } catch (cause) {
+          trace?.parsed('failed');
+          ensureActive(attemptDeadline);
+          if (task.kind === 'speech') throw error('failed');
           const reason = cause instanceof Error ? cause.message : undefined;
           // Contract validators use fixed diagnostics that do not quote rejected values.
           repairReason = reason === undefined || parsedJson ? reason : jsonSyntaxRepairReason(reason);
-          trace?.parsed('failed');
-          ensureActive(attemptDeadline);
           attempt = 'repair';
           continue;
         }

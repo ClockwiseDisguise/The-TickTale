@@ -16,20 +16,21 @@ const abilityCall = { ...binding, requestTask: 'ability' } as const;
 const silent = { update: {}, answer: { silent: true } };
 const presetCapabilities = { thinking: true, reasoningEfforts: ['low', 'high', 'max'] as const };
 const loweredVote = { update: {}, answer: { kind: 'vote', raised: false, useDeadVote: false } };
-const confirm = { update: {}, answer: { kind: 'confirm' } };
+const confirmTask = { kind: 'confirm' } as const satisfies PlayerActionTask;
+const confirm = { update: {}, answer: confirmTask };
 let content: PlayerContent;
 
 it.each([
   { thinking: true, modes: ['enabled', 'disabled'], efforts: ['low', undefined] },
   { thinking: false, modes: [undefined, undefined], efforts: ['low', 'low'] },
 ])('adapts player defaults and format repair to preset capabilities: thinking=$thinking', async ({ thinking, modes, efforts }) => {
-  const fake = model({ invalid: true }, silent);
+  const fake = model({ invalid: true }, confirm);
   const reservations: number[] = [];
   await player({ fetch: fake.fetch, loadCredentials: async () => [{
     baseUrl: 'https://custom.test/chat/completions', apiKey: 'k', model: 'alias', reasoningEffort: 'low',
     capabilities: { thinking, reasoningEfforts: ['low'], maxOutputTokens: 800 },
   }], reserveAttempt: (_task, _id, weight) => { reservations.push(weight.maxOutputTokens); return () => {}; },
-  }).speak(context(), speech, speechCall);
+  }).decide(context(), confirmTask, abilityCall);
   expect(fake.calls.map(row => row.max_tokens)).toEqual([800, 800]);
   expect(fake.calls.map(row => row.thinking?.type)).toEqual(modes);
   expect(fake.calls.map(row => row.reasoning_effort)).toEqual(efforts);
@@ -60,12 +61,12 @@ function deferred<T>() {
 }
 
 it('uses supported effort to enable thinking with the original budget and disables it only for repair', async () => {
-  const fake = model({ invalid: true }, silent);
+  const fake = model({ invalid: true }, confirm);
   const output = await player({ fetch: fake.fetch, loadCredentials: async () => [{
     baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'test-key', reasoningEffort: 'low',
     capabilities: presetCapabilities,
-  }] }).speak(context(), speech, speechCall);
-  expect(output.answer).toEqual({ silent: true });
+  }] }).decide(context(), confirmTask, abilityCall);
+  expect(output.answer).toEqual(confirm.answer);
   expect(fake.calls).toMatchObject([
     { max_tokens: 8192, thinking: { type: 'enabled' }, reasoning_effort: 'low' },
     { max_tokens: 4096, thinking: { type: 'disabled' } },
@@ -74,14 +75,14 @@ it('uses supported effort to enable thinking with the original budget and disabl
 });
 
 it('keeps the configured credential cap and actual reservations in both player attempts', async () => {
-  const fake = model({ invalid: true }, silent);
+  const fake = model({ invalid: true }, confirm);
   const reserved: number[] = [];
   await player({ fetch: fake.fetch, loadCredentials: async () => [{
     baseUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', apiKey: 'k',
     thinking: 'enabled', reasoningEffort: 'low', maxTokens: 2048,
     capabilities: presetCapabilities,
   }], reserveAttempt: (_task, _id, weight) => { reserved.push(weight.maxOutputTokens); return () => {}; },
-  }).speak(context(), speech, speechCall);
+  }).decide(context(), confirmTask, abilityCall);
   expect(fake.calls.map(row => row.max_tokens)).toEqual([2048, 2048]);
   expect(fake.calls[0]).toHaveProperty('reasoning_effort', 'low');
   expect(reserved).toEqual([2048, 2048]);
@@ -94,11 +95,11 @@ it.each([
   { update: {}, answer: { say: '旧协议' } },
   { update: {}, answer: { say: '旧协议', followUps: [] } },
   { ...silent, requestId: 'model-created-id' },
-])('rejects legacy or unauthorized output %# after one format retry', async output => {
-  const fake = model(output);
+])('rejects legacy or unauthorized speech output %# without a format retry', async output => {
+  const fake = model(output, silent);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall))
-    .rejects.toMatchObject({ reason: 'failed', requests: 2 });
-  expect(fake.calls).toHaveLength(2);
+    .rejects.toMatchObject({ reason: 'failed', requests: 1 });
+  expect(fake.calls).toHaveLength(1);
 });
 
 it('sends two messages with the complete log and task contract, then binds returned IDs locally', async () => {
@@ -142,15 +143,17 @@ it('accepts repeated and contradictory speech and preserves requested notebook t
   expect(fake.calls).toHaveLength(1);
 });
 
-it('uses the selected persona limit for both the model contract and format repair', async () => {
-  const accepted = { update: {}, answer: { say: ['先听我说。', '有一处矛盾。'] } };
-  const fake = model({ update: {}, answer: { say: [...accepted.answer.say, '第三泡。'] } }, accepted);
-  const provider = player({ fetch: fake.fetch });
-  await expect(provider.speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
-  expect(fake.calls).toHaveLength(2);
-  for (const { messages } of fake.calls) {
-    expect(JSON.parse(messages[1]!.content).contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(2);
-  }
+it('uses the selected persona limit for the speech contract and local recovery', async () => {
+  const fake = model({ update: {}, answer: { say: ['先听我说。', '有一处矛盾。'] } });
+  const provider = player({ fetch: fake.fetch, content: {
+    ...content, personas: { ...content.personas, cards: { 'pink-elf': { ...personaCard, maxBubbles: 1 } } },
+  } });
+  await expect(provider.speak(context(), speech, speechCall)).resolves.toEqual({
+    ...binding, update: {}, answer: { say: ['先听我说。 有一处矛盾。'] },
+  });
+  expect(fake.calls).toHaveLength(1);
+  const { messages } = fake.calls[0]!;
+  expect(JSON.parse(messages[1]!.content).contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(1);
 });
 
 it('carries a prosecution task to the model without changing the fixed system', async () => {
@@ -172,8 +175,10 @@ it('omits internal record, account and persona IDs from every physical request w
     actions: [{ id: 'private-action-record-key', day: 1, phase: 'night' as const, text: '正式操作' }], log: [entry, entry] };
   const saved = structuredClone(input);
   const task = { kind: 'speech', channel: 'direct', trigger: 'reply', to: peer } as const;
-  const fake = model({ invalid: true }, silent);
-  await expect(player({ fetch: fake.fetch }).speak(input, task, { ...binding, requestTask: 'human-private-chat' }))
+  const [primary] = await credentials();
+  const fake = model(new Error('offline'), silent);
+  await expect(player({ fetch: fake.fetch, loadCredentials: async () => [primary!, { ...primary!, model: 'backup' }] })
+    .speak(input, task, { ...binding, requestTask: 'human-private-chat' }))
     .resolves.toMatchObject(silent);
   expect(fake.calls).toHaveLength(2);
   for (const { messages } of fake.calls) {
@@ -202,7 +207,7 @@ it('caps nomination and voting at 512 tokens while speech and confirmation keep 
   await provider.speak(context(), speech, speechCall);
   await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...voting, ...binding });
   await expect(provider.decide(context(), nominate, nominationCall)).resolves.toEqual({ ...nomination, ...binding });
-  await expect(provider.decide(context(), { kind: 'confirm' }, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
+  await expect(provider.decide(context(), confirmTask, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
   expect(fake.calls.map(call => call.max_tokens)).toEqual([4096, 512, 512, 4096]);
 });
 
@@ -326,19 +331,18 @@ it('leaves output room for final JSON after a 4096-token thinking trace', async 
 });
 
 it('keeps an explicit output limit and its reservations when switching format repair out of thinking mode', async () => {
-  const fake = model({ update: {}, answer: { say: 'invalid-answer-shape' } }, silent);
+  const fake = model({ update: {}, answer: { kind: 'invalid-answer-shape' } }, confirm);
   const reservations: number[] = [];
   await expect(player({ fetch: fake.fetch, thinking: 'enabled', maxTokens: 9000,
     reserveAttempt: (_task, _id, weight) => { reservations.push(weight.maxOutputTokens); return () => {}; },
-  }).speak(context(), speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  }).decide(context(), confirmTask, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
   expect(fake.calls.map(row => row.max_tokens)).toEqual([9000, 9000]);
   expect(reservations).toEqual([9000, 9000]);
   expect(fake.calls.map(row => row.thinking?.type)).toEqual(['enabled', 'disabled']);
 });
 
-it.each(['syntax', 'reasoning-only'] as const)('repairs %s without a second thinking run or shortening the original turn budget', async failure => {
+it.each(['syntax', 'reasoning-only'] as const)('repairs action %s without a second thinking run or shortening the original turn budget', async failure => {
   vi.useFakeTimers();
-  const accepted = { update: {}, answer: { say: ['请按这条信息继续。'] } };
   const sent: { thinking?: { type: string }; max_tokens: number }[] = [];
   const fetch: ChatFetch = (_url, init) => new Promise((resolve, reject) => {
     const body = JSON.parse(init.body);
@@ -349,16 +353,27 @@ it.each(['syntax', 'reasoning-only'] as const)('repairs %s without a second thin
       else if (first || body.thinking?.type !== 'disabled') resolve(new Response(JSON.stringify({
         choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'thinking' } }],
       })));
-      else resolve(completion(accepted));
+      else resolve(completion(confirm));
     }, first ? 40_000 : 1000);
     init.signal.addEventListener?.('abort', () => { clearTimeout(timer); reject(Error('aborted')); }, { once: true });
   });
   const pending = player({ fetch, loadCredentials: async () => [{ ...((await credentials())[0]!), thinking: 'enabled' }] })
-    .speak(context(), speech, speechCall);
+    .decide(context(), confirmTask, abilityCall);
   const settled = pending.then(value => ({ value }), error => ({ error }));
   await vi.advanceTimersByTimeAsync(41_000);
-  expect(await settled).toEqual({ value: { ...accepted, ...binding } });
+  expect(await settled).toEqual({ value: { ...confirm, ...binding } });
   expect(sent.map(row => row.thinking?.type)).toEqual(['enabled', 'disabled']);
+});
+
+it.each([
+  { message: { content: '{"update":' } },
+  { finish_reason: 'length', message: { content: '', reasoning_content: 'thinking' } },
+])('ends speech after one request when its response cannot be parsed %#', async choice => {
+  const fetch = vi.fn<ChatFetch>().mockResolvedValueOnce(new Response(JSON.stringify({ choices: [choice] })))
+    .mockResolvedValue(completion(silent));
+  await expect(player({ fetch }).speak(context(), speech, speechCall))
+    .rejects.toMatchObject({ reason: 'failed', attempts: 1, requests: 1 });
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it('keeps a valid answer without another request when an advisory update has an unknown field', async () => {
@@ -443,13 +458,13 @@ it.each([
   ['sk-local-raw', 'JSON 语法错误，请检查引号、逗号和括号'],
   ['{"update":', 'JSON 语法错误，答复提前结束'],
   ['{\ninvalid}', 'JSON 语法错误，第 2 行第 1 列'],
-])('retries invalid JSON with a sanitized diagnostic %#', async (raw, reason) => {
+])('retries invalid action JSON with a sanitized diagnostic %#', async (raw, reason) => {
   const messages: string[] = [];
   const fetch: ChatFetch = async (_url, init) => {
     messages.push(init.body);
-    return messages.length === 1 ? new Response(JSON.stringify({ choices: [{ message: { content: raw } }] })) : completion(silent);
+    return messages.length === 1 ? new Response(JSON.stringify({ choices: [{ message: { content: raw } }] })) : completion(confirm);
   };
-  await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
+  await expect(player({ fetch }).decide(context(), confirmTask, abilityCall)).resolves.toEqual({ ...confirm, ...binding });
   expect(messages).toHaveLength(2);
   const [first, retry] = messages.map(body => JSON.parse(body).messages);
   expect(retry[0]).toEqual(first[0]);
@@ -458,11 +473,11 @@ it.each([
 });
 
 it('checks capacity again before appending the format retry instruction', async () => {
-  const first = model(silent);
-  await player({ fetch: first.fetch }).speak(context(), speech, speechCall);
+  const first = model(confirm);
+  await player({ fetch: first.fetch }).decide(context(), confirmTask, abilityCall);
   const capacity = first.calls[0]!.messages.reduce((sum, message) => sum + message.content.length, 0);
-  const fake = model({ invalid: true }, silent);
-  await expect(player({ fetch: fake.fetch, inputCapacityChars: capacity }).speak(context(), speech, speechCall))
+  const fake = model({ invalid: true }, confirm);
+  await expect(player({ fetch: fake.fetch, inputCapacityChars: capacity }).decide(context(), confirmTask, abilityCall))
     .rejects.toMatchObject({ reason: 'capacity', capacityChars: capacity, requests: 1 });
   expect(fake.calls).toHaveLength(1);
 });
@@ -470,13 +485,13 @@ it('checks capacity again before appending the format retry instruction', async 
 it.each([
   [new Error('offline'), { invalid: true }],
   [{ invalid: true }, new Error('offline')],
-])('shares one retry across network and format failures %#', async (first, second) => {
+])('shares one action retry across network and format failures %#', async (first, second) => {
   const fallbackCredentials = async () => {
     const [primary] = await credentials();
     return [primary!, { ...primary!, model: 'second' }, { ...primary!, model: 'third' }];
   };
-  const fake = model(first, second, silent);
-  await expect(player({ loadCredentials: fallbackCredentials, fetch: fake.fetch }).speak(context(), speech, speechCall))
+  const fake = model(first, second, confirm);
+  await expect(player({ loadCredentials: fallbackCredentials, fetch: fake.fetch }).decide(context(), confirmTask, abilityCall))
     .rejects.toMatchObject({ reason: 'failed', requests: 2 });
   expect(fake.calls).toHaveLength(2);
 });
@@ -572,23 +587,23 @@ it('sends only the perceived-role and current bluff cards as the host changes it
 });
 
 it('counts and releases each physical request and blocks quota denial before HTTP', async () => {
-  const fake = model({ invalid: true }, silent);
+  const fake = model({ invalid: true }, confirm);
   const metrics: LlmPlayerCallMetrics[] = [];
   const receipts: RequestReceipt[] = [];
   const release = vi.fn();
   const reserveAttempt = vi.fn(() => release);
   const onRequest = vi.fn(() => (receipt: RequestReceipt) => { receipts.push(receipt); });
   await player({ fetch: fake.fetch, onRequest, reserveAttempt, onCall: value => metrics.push(value) })
-    .speak(context(), speech, speechCall);
+    .decide(context(), confirmTask, abilityCall);
 
   expect(reserveAttempt).toHaveBeenCalledTimes(2);
   expect(reserveAttempt.mock.calls).toEqual([
-    ['public-chat', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
-    ['public-chat', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
+    ['ability', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
+    ['ability', binding.requestId, { estimatedInputTokens: expect.any(Number), maxOutputTokens: 4096 }, expect.any(Object)],
   ]);
   expect(onRequest.mock.calls).toEqual([
-    [{ model: 'test-model', task: 'public-chat', attempt: 'initial' }, { day: 1, speechOpportunityId: binding.requestId }],
-    [{ model: 'test-model', task: 'public-chat', attempt: 'repair' }, { day: 1, speechOpportunityId: binding.requestId }],
+    [{ model: 'test-model', task: 'ability', attempt: 'initial' }, { day: 1 }],
+    [{ model: 'test-model', task: 'ability', attempt: 'repair' }, { day: 1 }],
   ]);
   expect(receipts.map(receipt => receipt.usage)).toEqual(Array(2).fill({ inputTokens: 12, outputTokens: 7 }));
   expect(release).toHaveBeenCalledTimes(2);
@@ -814,7 +829,7 @@ it('dispatches before running the usage observer', async () => {
   expect(receipt).toHaveBeenCalledTimes(1);
 });
 
-it.each([200, 502])('traces exact dispatched bodies, credential echoes and independent retry parsing for HTTP %s', async status => {
+it.each([200, 502])('traces exact dispatched bodies and redacts credential echoes for HTTP %s', async status => {
   const raw = status === 200 ? '  {bad invalid JSON with primary-secret}' : 'upstream primary-secret\n';
   const finalText = JSON.stringify({ update: {}, answer: { say: ['backup-secret'] } });
   const finalBody = '  ' + JSON.stringify({ choices: [{ message: { content: finalText } }] }) + '\n';
@@ -832,14 +847,21 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
     sent.push(init.body);
     return new Response(sent.length === 1 ? raw : finalBody, { status: sent.length === 1 ? status : 200 });
   } });
+  if (status === 200) {
+    await expect(provider.speak(context(), speech, speechCall)).rejects.toMatchObject({ reason: 'failed', requests: 1 });
+    expect(sent).toHaveLength(1);
+    expect(events).toEqual([
+      expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),
+      expect.objectContaining({ responseBody: raw.replace('primary-secret', '[REDACTED]'), reason: 'invalid-response' }),
+    ]);
+    return;
+  }
   expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: ['backup-secret'] });
-  const kind = status === 200 ? 'repair' : 'fallback';
-  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).repair).toBe(content.prompts.shared.repair);
-  if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
+  expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
   expect(events).toEqual([
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),
-    expect.objectContaining({ responseBody: status === 200 ? raw.replace('primary-secret', '[REDACTED]') : undefined, reason: status === 200 ? 'invalid-response' : 'http' }),
-    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: kind }),
+    expect.objectContaining({ responseBody: undefined, reason: 'http' }),
+    expect.objectContaining({ requestId: binding.requestId, requestBody: sent[1], attempt: 'fallback' }),
     expect.objectContaining({ responseBody: finalBody.replace('backup-secret', '[REDACTED]'), responseText: finalText.replace('backup-secret', '[REDACTED]') }),
     { status: 'succeeded', result: { update: {}, answer: { say: ['[REDACTED]'] } } },
   ]);

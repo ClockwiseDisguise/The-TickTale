@@ -73,7 +73,7 @@ describe('decodePlayerResponse', () => {
     '{update:{},"answer":{"silent":true}',
     '```json\n{"answer":{"silent":true}}\n```\n额外说明',
     '{"answer":{"silent":true},"answer":{"say":["甲"]}',
-  ])('leaves unsupported or ambiguous syntax for the existing model repair %#', raw => {
+  ])('rejects unsupported or ambiguous syntax %#', raw => {
     expect(() => decodePlayerResponse(raw)).toThrow();
   });
 
@@ -172,6 +172,51 @@ describe('recoverTurnOutput', () => {
     });
   });
 
+  it.each([
+    { maxBubbles: 1, extra: [], expected: ['先听我说。 核对三号。'] },
+    { maxBubbles: 2, extra: ['最后看投票。'], expected: ['先听我说。', '核对三号。 最后看投票。'] },
+  ] as const)('merges excess speech into the last allowed bubble: $maxBubbles', ({ maxBubbles, extra, expected }) => {
+    const answer = { say: ['先听我说。', ' 核对三号。\n', ...extra] };
+    expect(recoverTurnOutput({ update: {}, answer }, speech, initial(), { ...scope, maxBubbles })).toEqual({
+      output: { update: {}, answer: { say: expected } },
+      fixes: ['answer.say', 'answer.say.merged'],
+    });
+  });
+
+  it.each(['。', '！', '？', '.', '!', '?', '；', ';'])(
+    'truncates at the last sentence end within 300 code points: %s', punctuation => {
+      const complete = `甲。 ${'𠮷'.repeat(288)}${punctuation}`;
+      expect(recover({ update: {}, answer: { say: [`${complete}${'乙'.repeat(10)}？尾句`] } })).toEqual({
+        output: { update: {}, answer: { say: [complete] } },
+        fixes: ['answer.say.truncated'],
+      });
+    },
+  );
+
+  it('hard-truncates speech at 300 code points without a usable sentence end', () => {
+    const limit = '𠮷'.repeat(300);
+    expect(recover({ update: {}, answer: { say: [`${limit}。下一句`] } })).toEqual({
+      output: { update: {}, answer: { say: [limit] } },
+      fixes: ['answer.say.truncated'],
+    });
+  });
+
+  it('applies length recovery to the merged bubble', () => {
+    const complete = `上一句。 ${'乙'.repeat(293)}；`;
+    const answer = { say: ['上一句。', `${'乙'.repeat(293)}；后面的句子很长。`] };
+    expect(recoverTurnOutput({ update: {}, answer }, speech, initial(), { ...scope, maxBubbles: 1 })).toEqual({
+      output: { update: {}, answer: { say: [complete] } },
+      fixes: ['answer.say.merged', 'answer.say.truncated'],
+    });
+  });
+
+  it('rejects conflicting answer locations even when their speech would truncate to the same text', () => {
+    const prefix = '甲'.repeat(299) + '。';
+    expect(() => recover({
+      update: { answer: { say: [`${prefix}乙`] } }, answer: { say: [`${prefix}丙`] },
+    })).toThrow('answer 存在歧义');
+  });
+
   it('removes direct-chat mentions while retaining the say array', () => {
     expect(recover({ update: {}, answer: { say: ['请说。'], mentions: [4, 2] } }).output.answer).toEqual({ say: ['请说。'] });
   });
@@ -188,9 +233,10 @@ describe('recoverTurnOutput', () => {
   });
 
   it.each([
-    { say: [] }, { say: ['甲', '乙', '丙'] }, { say: ['甲'.repeat(301)] },
+    { say: [] }, { say: ['甲', '乙', 2] }, { say: ['甲', '乙', ' \n\t '] },
+    { say: [`${'甲'.repeat(300)}。\u0000`] },
     { say: ['\u200b'] }, { say: ['\u0000甲'] }, { say: [' \n\t '] }, { say: [2] },
-  ])('never truncates or substitutes invalid speech %#', answer => {
+  ])('rejects malformed or invisible speech %#', answer => {
     expect(() => recover({ update: { mood: 'calm' }, answer })).toThrow();
   });
 

@@ -1,11 +1,11 @@
-import { parseSpeechAnswer } from './chat.js';
+import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeechPattern } from './chat.js';
 import { parseTurnOutput } from './contract.js';
 import { parseDecisionAnswer } from './decision.js';
 import { parseStatePatch } from './state.js';
 import type {
   PlayerActionAnswer, PlayerState, PlayerStatePatch, PlayerTask, SpeechAnswer, StateScope, TurnOutput,
 } from './types.js';
-import { object } from './validation.js';
+import { array, object, text } from './validation.js';
 
 type Row = Record<string, unknown>;
 
@@ -133,6 +133,28 @@ function pick(row: Row, allowed: readonly string[], location: string, fixes: Set
   return Object.fromEntries(allowed.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]));
 }
 
+function normalizeSpeechBubble(value: unknown): string {
+  return text(value).normalize('NFC').replace(/\r\n|[\r\n\t]/g, ' ').trim();
+}
+
+function limitSpeechBubbles(bubbles: string[], maxBubbles: number, fixes: Set<string>): string[] {
+  // Let the parser reject invalid bubbles before a limit could hide them.
+  if (!bubbles.every(bubble => visibleSpeechPattern.test(bubble))) return bubbles;
+  if (bubbles.length > maxBubbles) {
+    const lastBubble = maxBubbles - 1;
+    bubbles = [...bubbles.slice(0, lastBubble), bubbles.slice(lastBubble).join(' ')];
+    fixes.add('answer.say.merged');
+  }
+  return bubbles.map(bubble => {
+    const codePoints = [...bubble];
+    if (codePoints.length <= maxSpeechCodePoints) return bubble;
+    fixes.add('answer.say.truncated');
+    const prefix = codePoints.slice(0, maxSpeechCodePoints);
+    const sentenceEnd = prefix.findLastIndex(point => /[。！？.!?；;]/u.test(point));
+    return (sentenceEnd === -1 ? prefix : prefix.slice(0, sentenceEnd + 1)).join('').trimEnd();
+  });
+}
+
 function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixes: Set<string>): SpeechAnswer | PlayerActionAnswer {
   const row = object(value);
   if (task.kind === 'speech') {
@@ -141,13 +163,14 @@ function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixe
       return parseSpeechAnswer(pick(row, ['silent'], 'answer', fixes));
     }
     const answer = pick(row, ['say', 'mentions'], 'answer', fixes);
-    const say = Array.isArray(answer.say) ? answer.say.map((bubble: unknown) => {
-      if (typeof bubble !== 'string') return bubble;
-      const normalized = bubble.normalize('NFC').replace(/\r\n|[\r\n\t]/g, ' ').trim();
+    const bubbles = Array.isArray(answer.say) ? array(answer.say, bubble => {
+      const normalized = normalizeSpeechBubble(bubble);
       if (normalized !== bubble) fixes.add('answer.say');
       return normalized;
-    }) : answer.say;
-    const options = { maxBubbles: scope.maxBubbles, mentionSeats: task.channel === 'public' ? scope.seats : undefined };
+    }) : undefined;
+    const maxBubbles = scope.maxBubbles ?? maxSpeechBubbles;
+    const say = bubbles === undefined ? answer.say : limitSpeechBubbles(bubbles, maxBubbles, fixes);
+    const options = { maxBubbles, mentionSeats: task.channel === 'public' ? scope.seats : undefined };
     const withoutMentions = parseSpeechAnswer({ say }, options);
     if (!Object.hasOwn(answer, 'mentions')) return withoutMentions;
     try { return parseSpeechAnswer({ say, mentions: answer.mentions }, options); }
@@ -231,12 +254,21 @@ export function recoverTurnOutput(
   }
   const fixes = new Set<string>();
   pick(row, ['update', 'answer'], 'envelope', fixes);
-  const nested = isRow(row.update) && Object.hasOwn(row.update, 'answer');
+  const nestedRow = isRow(row.update) && Object.hasOwn(row.update, 'answer') ? row.update : undefined;
   const hasAnswer = Object.hasOwn(row, 'answer');
-  if (!hasAnswer && !nested) throw new Error('缺少 answer');
-  const answer = recoverAnswer(hasAnswer ? row.answer : (row.update as Row).answer, task, scope, fixes);
-  if (nested) {
-    const nestedAnswer = recoverAnswer((row.update as Row).answer, task, scope, fixes);
+  if (!hasAnswer && nestedRow === undefined) throw new Error('缺少 answer');
+  if (hasAnswer && nestedRow !== undefined && task.kind === 'speech') {
+    const rootSay = object(row.answer).say;
+    const nestedSay = object(nestedRow.answer).say;
+    // Check the original normalized bubbles before merging or cutting either answer.
+    if (Array.isArray(rootSay) && Array.isArray(nestedSay)
+      && JSON.stringify(array(rootSay, normalizeSpeechBubble)) !== JSON.stringify(array(nestedSay, normalizeSpeechBubble))) {
+      throw new Error('answer 存在歧义');
+    }
+  }
+  const answer = recoverAnswer(hasAnswer ? row.answer : nestedRow?.answer, task, scope, fixes);
+  if (nestedRow !== undefined) {
+    const nestedAnswer = recoverAnswer(nestedRow.answer, task, scope, fixes);
     if (hasAnswer && JSON.stringify(answer) !== JSON.stringify(nestedAnswer)) throw new Error('answer 存在歧义');
     fixes.add(hasAnswer ? 'answer.duplicate_location' : 'answer.from_update');
   }
