@@ -8,6 +8,17 @@ import {
 } from './types.js';
 import { keys, object } from './validation.js';
 
+export const turnContractOutline = [
+  '只输出 {"update":{…},"answer":{…}}，两键必填，所有对象禁止额外键。update 各项可省略，无变化用 {}。',
+  '座位号取自 self.table，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{notebook:字符串}。',
+  `strategy 可含 stance（${strategyStances.join('|')}）、disclose（${disclosureModes.join('|')}）、push（null 或 {target:座位号}）、note（字符串）、bluff。`,
+  `bluff 为 null 或对象。新建或更换伪装必填 roleId、why（${bluffReasons.join('|')}）、stage（${bluffStages.join('|')}）；延续 contract.priorBluffRole 可局部更新。`,
+  `bluff 可选 reading（字符串或 null）、exit（null 或对象，可含 when、line 字符串及 how：${bluffExitMethods.join('|')}）。`,
+  `persona 仅含 mood 对象，其可选键为 kind（${moodKinds.join('|')}）、intensity（数字 ${moodIntensities.join('|')}）。`,
+  'answer 选用 contract.answer.oneOf 中的一种形状。单值字段列出候选数组时只取其中一项。say、mentions、seats 返回数组。',
+  `say 每条为非空单行 NFC 可见字符串，最多 ${maxSpeechCodePoints} 个 Unicode 码点，无首尾空白、控制字符或不可见格式字符。`,
+].join('\n');
+
 export function parseTurnOutput(
   value: unknown, task: PlayerTask, state: PlayerState, scope: StateScope,
 ): TurnOutput<SpeechAnswer | PlayerActionAnswer> {
@@ -131,4 +142,34 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
     },
     ...shape({ update: patchSchema(state, roleIds, { allowMemory: task.kind === 'speech' }), answer }, ['update', 'answer']),
   };
+}
+
+function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
+  switch (task.kind) {
+    case 'speech':
+      return [{ say: `1..${maxBubbles} 条短句`,
+        ...(task.channel === 'public' && { mentions: '可选 1..2 个互异在场座位号' }) }, { silent: true }];
+    case 'choosePlayers':
+      return [{ kind: task.kind, seats: `从 task.candidates 选互异座位号，数量 ${task.min}..${task.max}`
+        + (task.allowedCounts ? `，且限于 ${JSON.stringify(task.allowedCounts)}` : '') }];
+    case 'chooseRole':
+      return [{ kind: task.kind, roleId: roleChoices(task) }];
+    case 'chooseAlignment':
+      return [{ kind: task.kind, alignment: task.candidates }];
+    case 'nominate':
+      return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates }] : []), { kind: 'skip' }];
+    case 'vote':
+      return [...(canRaiseVote(task) ? [{ kind: task.kind, raised: true, useDeadVote: task.isDead }] : []),
+        { kind: task.kind, raised: false, useDeadVote: false }];
+    case 'ability':
+      return [...(task.options.length ? [{ kind: task.kind, optionId: task.options.map(option => option.id) }] : []),
+        ...(allowsDecisionSkip(task) ? [{ kind: 'skip' }] : [])];
+    case 'confirm':
+      return [{ kind: task.kind }];
+  }
+}
+
+export function buildDynamicTurnContract(task: PlayerTask, state: PlayerState, maxBubbles = maxSpeechBubbles) {
+  return { allowMemory: task.kind === 'speech', priorBluffRole: state.strategy.bluff?.roleId ?? null,
+    answer: { oneOf: turnAnswerChoices(task, maxBubbles) } };
 }

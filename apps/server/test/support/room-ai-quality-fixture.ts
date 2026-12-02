@@ -3,8 +3,9 @@ import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { ApplicationActor, ChatEvent } from '@ticktale/communication';
+import type { PersonaCard } from '@ticktale/content/personas';
 import type { AccountId, RandomSource } from '@ticktale/core';
-import type { ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerPromptSpeaker, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
+import type { buildDynamicTurnContract, ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerPromptSpeaker, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
 import { clientRequestSchema, journalPageSchema, PROTOCOL_VERSION, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
@@ -22,7 +23,15 @@ const random: RandomSource = { next: () => 0, int: min => min, pick: rows => row
 type PromptTask = Exclude<PlayerTask, { kind: 'speech'; channel: 'direct' }>
   | Omit<Extract<PlayerTask, { kind: 'speech'; channel: 'direct' }>, 'to'> & { to: PlayerPromptSpeaker };
 export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory | 'log' | 'persona'> & PlayerPromptHistory
-  & { persona: Omit<PlayerContext['persona'], 'cardId'>; task: PromptTask; contract: unknown; repair?: string };
+  & {
+    persona: Pick<PersonaCard, 'summary' | 'traits'> & Partial<Omit<PersonaCard, 'id' | 'name' | 'nickname'>>;
+    mood: PlayerContext['persona']['mood'];
+    taskGuide: string;
+    roleAction?: { roleId: string; text: string };
+    task: PromptTask;
+    contract: ReturnType<typeof buildDynamicTurnContract>;
+    repair?: string;
+  };
 export type QualityOutput = TurnOutput<SpeechAnswer | PlayerActionAnswer>;
 export interface QualityCall {
   binding: PlayerCallOptions;

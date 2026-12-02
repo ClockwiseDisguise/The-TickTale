@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTurnContract, parseTurnOutput } from '../src/player/contract.js';
+import { buildDynamicTurnContract, buildTurnContract, parseTurnOutput } from '../src/player/contract.js';
 import { snapshotPlayerTask } from '../src/player/context.js';
 import { applyStatePatch, createInitialPlayerState } from '../src/player/state.js';
 import type { PlayerActionTask, PlayerSpeechTask } from '../src/player/types.js';
@@ -11,6 +11,36 @@ const publicSpeech: PlayerSpeechTask = { kind: 'speech', channel: 'public', trig
 const vote: PlayerActionTask = { kind: 'vote', nominator: 2, nominee: 4, canRaise: true, isDead: true, deadVoteAvailable: true };
 const nominate: PlayerActionTask = { kind: 'nominate', candidates: [4] };
 const planned = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
+
+describe('buildDynamicTurnContract', () => {
+  it('reports the current bluff, channel-specific mentions and the persona bubble limit', () => {
+    const state = applyStatePatch(initial(), { strategy: { bluff: planned } }, scope);
+    const direct = buildDynamicTurnContract(speech, state, 1);
+    expect(direct).toEqual({ allowMemory: true, priorBluffRole: 'empath', answer: { oneOf: [
+      { say: '1..1 条短句' }, { silent: true },
+    ] } });
+    expect(buildDynamicTurnContract(publicSpeech, state).answer.oneOf[0]).toEqual({
+      say: '1..2 条短句', mentions: '可选 1..2 个互异在场座位号',
+    });
+  });
+
+  it.each([
+    [nominate, [{ kind: 'nominate', targetSeat: [4] }, { kind: 'skip' }]],
+    [{ ...nominate, candidates: [] }, [{ kind: 'skip' }]],
+    [vote, [{ kind: 'vote', raised: true, useDeadVote: true }, { kind: 'vote', raised: false, useDeadVote: false }]],
+    [{ ...vote, deadVoteAvailable: false }, [{ kind: 'vote', raised: false, useDeadVote: false }]],
+    [{ kind: 'chooseRole', candidates: ['imp'], allowSkip: true }, [{ kind: 'chooseRole', roleId: ['imp', null] }]],
+    [{ kind: 'chooseRole', candidates: ['imp'] }, [{ kind: 'chooseRole', roleId: ['imp'] }]],
+    [{ kind: 'chooseAlignment', candidates: ['evil'] }, [{ kind: 'chooseAlignment', alignment: ['evil'] }]],
+    [{ kind: 'choosePlayers', candidates: [1, 2, 4], min: 0, max: 2, allowedCounts: [0, 2] },
+      [{ kind: 'choosePlayers', seats: '从 task.candidates 选互异座位号，数量 0..2，且限于 [0,2]' }]],
+    [{ kind: 'ability', options: [{ id: 'take', description: '发动' }] }, [{ kind: 'ability', optionId: ['take'] }]],
+    [{ kind: 'ability', options: [], allowSkip: true }, [{ kind: 'skip' }]],
+    [{ kind: 'confirm' }, [{ kind: 'confirm' }]],
+  ] satisfies [PlayerActionTask, unknown[]][])('describes only the authorized answers %#', (task, oneOf) => {
+    expect(buildDynamicTurnContract(task, initial())).toEqual({ allowMemory: false, priorBluffRole: null, answer: { oneOf } });
+  });
+});
 
 describe('parseTurnOutput', () => {
   it('preserves disjoint counts in snapshots, the contract and strict parsing', () => {

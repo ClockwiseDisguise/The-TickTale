@@ -14,7 +14,7 @@ it.each(['cases', 'holdout'] as const)('captures current room requests and outpu
     expect(call.messages.map(message => message.content).join('')).not.toContain(review);
     expect(call.input.self.table.every(player => !('role' in player) && !('alignment' in player))).toBe(true);
     expect(call.input).not.toHaveProperty('historyTruncated');
-    expect(call.input.contract).toMatchObject({ required: ['update', 'answer'], additionalProperties: false });
+    expect(call.input.contract).toMatchObject({ allowMemory: call.input.task.kind === 'speech', answer: { oneOf: expect.any(Array) } });
     expect(JSON.parse(String(call.output))).toEqual({ update: {}, answer: expect.any(Object) });
     expect(call.binding.gameId).toBeTruthy();
     expect(call.binding.requestId).toBeTruthy();

@@ -1,4 +1,4 @@
-先仔细核对 `task.prompt`、`actionCommonRules`、`actionGuide.roleAction`（如有）与 `task.candidateHints`，结合本局 `scriptRoles` 机制和`publicLog` 与 `privateLog` 中暴露的线索、对跳与生死脉络，从 `candidates` 中选出最契合当前局势的目标座位。
+先仔细核对 `task.prompt`、`actionCommonRules`、`roleAction`（如有）与 `task.candidateHints`，结合本局 `scriptRoles` 机制和`publicLog` 与 `privateLog` 中暴露的线索、对跳与生死脉络，从 `candidates` 中选出最契合当前局势的目标座位。
 
 - **按能力类型做红线排查与收益推演**：
   - **击杀与干扰/投毒类**：先核对 `candidateHints` 排除 `knownTeammate`、死人与明显陷阱（疑似免死、反杀或保护位），优先压制高威胁持续信息位与互证铁好人，并让落点服务次日白天的嫁祸或伪装叙事；仅在专属行动卡明确允许且条件成立时才执行自杀传位或特殊杀队友战术。

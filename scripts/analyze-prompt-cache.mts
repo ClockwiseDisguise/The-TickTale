@@ -28,7 +28,10 @@ const expand = (groups: any[]) => groups.flatMap(group => group.entries.map((ent
 const prepared = rows.filter(row => row.actor_kind === 'player').map(row => {
   const old = row.request_body.messages;
   const input = JSON.parse(old[1]!.content);
-  const script = JSON.parse(old[0]!.content.split('## 本局公开剧本\n\n')[1]!);
+  const scriptLine = old[0]!.content.match(/^## 本局公开剧本\n\n([^\n]+)/m)?.[1];
+  if (!scriptLine) throw Error('历史 system 缺少公开剧本 JSON 段');
+  const script = JSON.parse(scriptLine);
+  if (!Array.isArray(input.log)) throw Error('历史重建需要保留送达顺序的 input.log；独立的 publicLog / privateLog 无法恢复交错顺序');
   const persona = Object.entries(content.personas.cards).find(([, card]) => card.summary === input.persona.summary
     && JSON.stringify(card.traits) === JSON.stringify(input.persona.traits));
   if (!persona) throw Error('历史人格卡与当前内容不一致，不能精确重建');
@@ -91,8 +94,12 @@ function diagnosePublicHistory() {
     const text = item.messages.map(message => `<${message.role}>\n${message.content}\n`).join('');
     const shared = Math.max(0, ...earlier.map(prior => prefix(prior, text)));
     const systemEnd = `<system>\n${item.messages[0].content}\n<user>\n`.length;
-    const publicEnd = systemEnd + item.messages[1].content.indexOf(',"alignmentGuide":');
-    const section = shared < systemEnd ? 'system/cold' : shared < publicEnd ? 'publicLog' : 'personalContext';
+    const user = item.messages[1].content;
+    const publicStart = systemEnd + user.indexOf(',"publicLog":');
+    const personalStart = systemEnd + user.indexOf(',"alignmentGuide":');
+    const publicEnd = item.task.kind === 'speech' ? personalStart : systemEnd + user.indexOf(',"taskGuide":');
+    const section = shared < systemEnd ? 'system/cold' : shared < publicStart ? 'taskFamily'
+      : shared < publicEnd ? 'publicLog' : shared < personalStart ? 'taskGuide' : 'personalContext';
     prefixEnds[section] = (prefixEnds[section] ?? 0) + 1;
     earlier.push(text);
   }

@@ -115,7 +115,7 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
   const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements,
-    output, roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
+    output, taskGuide, roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, log, ...stateBlocks } = input;
   expect(alignmentGuide).toBe(content.prompts.shared.alignments.good);
   expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
@@ -129,10 +129,9 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(moodBlock).toEqual(input.persona.mood);
   expect(output).toBe(content.prompts.speech.output);
   expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
-  expect(task).toEqual({ ...speech, instruction: content.prompts.speech.guide });
-  expect(contract.required).toEqual(['update', 'answer']);
-  expect(contract.properties.answer.oneOf[0].required).toEqual(['say']);
-  expect(contract.properties.update.properties.memory.properties.notebook).toEqual({ type: 'string' });
+  expect(taskGuide).toBe(content.prompts.speech.guide);
+  expect(task).toEqual(speech);
+  expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
 });
 
 it('accepts repeated and contradictory speech and preserves requested notebook text', async () => {
@@ -153,7 +152,7 @@ it('uses the selected persona limit for the speech contract and local recovery',
   });
   expect(fake.calls).toHaveLength(1);
   const { messages } = fake.calls[0]!;
-  expect(JSON.parse(messages[1]!.content).contract.properties.answer.oneOf[0].properties.say.maxItems).toBe(1);
+  expect(JSON.parse(messages[1]!.content).contract.answer.oneOf[0].say).toBe('1..1 条短句');
 });
 
 it('carries a prosecution task to the model without changing the fixed system', async () => {
@@ -561,7 +560,7 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   await expect(pending).resolves.toMatchObject({ ...binding, answer: { kind: 'ability', optionId: 'allowed' } });
 
   const messages = fake.calls[0]!.messages;
-  const fixed = JSON.parse(messages[0]!.content.split('\n\n').at(-1)!);
+  const fixed = JSON.parse(messages[0]!.content.split('## 本局公开剧本\n\n')[1]!.split('\n')[0]!);
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
   expect(fixed.scriptRoles).toEqual(expectedRoles);
   const user = JSON.parse(messages[1]!.content);
@@ -755,7 +754,7 @@ it('uses the host usage bucket for a direct reply without exposing it to the mod
   expect(onRequest.mock.calls).toEqual([
     [{ model: 'test-model', task: 'ai-private-chat', attempt: 'initial' }, { day: 1, speechOpportunityId: binding.requestId }],
   ]);
-  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).task).toEqual({ ...task, instruction: content.prompts.speech.guide });
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).task).toEqual(task);
 });
 
 it('rejects missing or mismatched host usage buckets before HTTP', async () => {

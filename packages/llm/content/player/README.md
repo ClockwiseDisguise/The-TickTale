@@ -1,8 +1,8 @@
 # AI 玩家提示
 
-`shared/common.md` 和公开剧本角色卡构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引进入 user。`shared/repair.md` 用于格式重试。
+`shared/common.md` 、公开剧本角色卡和代码声明的输出 JSON 契约骨架构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引进入 user。`shared/repair.md` 用于行动格式重试。
 
-`speech/` 存放发言指引，`action/` 存放行动通用规则和每类任务的指引。输出说明进入 `user.output`，行动通则进入 `user.actionCommonRules`，两者均排在公共日志之前。角色专属行动卡仍在公共日志之后的 `user.actionGuide.roleAction`。任务说明仍进入末尾的 `user.task.instruction`，游戏正式送达的原文保存在 `user.task.prompt`。
+`speech/` 存放发言指引，`action/` 存放行动通用规则和每类任务的指引。输出说明进入 `user.output`，行动通则进入 `user.actionCommonRules`，两者均排在公共日志之前。角色专属行动卡仍在公共日志之后的 `user.roleAction`。任务说明进入 `user.taskGuide`，发言指引位于公共日志之前，行动子类型指引位于公共日志之后，游戏正式送达的原文保存在 `user.task.prompt`。
 
 修改提示后更新 `manifest.json` 的 `contentVersion`。`protocolVersion` 标明 `{ update, answer }` 回合契约，仅随代码协议升级。运行时摘要使用固定顺序的清单声明与 Markdown 正文，换行统一为 LF。README 不计入摘要。Node 加载器 `@ticktale/llm/player-content` 按模块 URL 定位文件。
 
@@ -19,10 +19,10 @@ pnpm --filter @ticktale/server content:preview --role soldier --alignment good -
 
 服务器启动时验证并冻结资产，每局使用绑定的同一份快照。部署和重启后创建的新局使用已通过检查的新版本。预览以合成席位调用正式组装器，无需模型或凭据。
 
-每次调用发送一条 system 消息和一条包含授权上下文的 user 消息。格式重试在 `user.repair` 附加修复指令，沿用同一 system 消息。投票和提名的输出上限是 512 tokens，模型声明支持 thinking 开关时关闭该模式。其余任务按配置使用模型的输出预算与 thinking 模式。
+每次调用发送一条 system 消息和一条包含授权上下文的 user 消息。行动格式重试在 `user.repair` 附加修复指令，沿用同一 system 消息。投票和提名的输出上限是 512 tokens，模型声明支持 thinking 开关时关闭该模式。其余任务按配置使用模型的输出预算与 thinking 模式。
 
 发言载荷包含本席过往发言 `myPastStatements` 和 `roleStrategies: { own, bluff }`。每张策略卡为 `{ roleId, text }`，认知角色未知时 `own.roleId` 为 `null`。伪装使用已接受的 `strategy.bluff.roleId`，没有另选伪装角色时 `bluff` 为 `null`。切换伪装更新发言载荷，system 字节保持一致。
 
-行动载荷从本席认知角色取得 `actionGuide.roleAction`，角色缺少行动卡时使用通用与任务指引。选人和带明确座位目标的能力选项会收到 `task.candidateHints`，提示来自本席正式收到的队友信息、公开生死和已接受的操作元数据。行动契约允许 `update: {}` 或按需更新策略与情绪，已有笔记供查阅。
+行动载荷从本席认知角色取得 `roleAction`，角色缺少行动卡时使用通用与任务指引。选人和带明确座位目标的能力选项会收到 `task.candidateHints`，提示来自本席正式收到的队友信息、公开生死和已接受的操作元数据。行动契约允许 `update: {}` 或按需更新策略与情绪，已有笔记供查阅。
 
 宿主可为 `createLlmPlayer` 设置 `inputCapacityChars`。它按 system 和 user 消息正文的 UTF-16 字符串长度之和计量，涵盖完整历史、任务契约和格式重试提示。设定时，应按部署模型可用输入窗口换算并为输出和协议开销留出空间。超过上限会在发送前得到带输入长度和容量的 `LlmPlayerCapacityError`。未配置时，完整输入直接交给模型服务处理。

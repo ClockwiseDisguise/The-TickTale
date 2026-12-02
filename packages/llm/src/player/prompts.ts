@@ -2,7 +2,7 @@ import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
-import { buildTurnContract } from './contract.js';
+import { buildDynamicTurnContract, turnContractOutline } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
 import { extractOwnStatements, groupPlayerHistory, promptSpeaker, splitPlayerLog } from './history.js';
 import type { PlayerActionTask, PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
@@ -87,6 +87,7 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   const system = [
     '## 规则与认知边界', prompts.shared.common,
     '## 本局公开剧本', JSON.stringify({ scriptRoleIds, scriptRoles }),
+    '## 输出 JSON 契约骨架', turnContractOutline,
   ].join('\n\n');
   const alignmentGuide = prompts.shared.alignments[perceivedAlignment ?? 'unknown'];
   return Object.freeze({ version, key, system, alignmentGuide, scriptRoleIds: Object.freeze(scriptRoleIds), roleStrategies });
@@ -102,13 +103,9 @@ export function buildPlayerMessages(
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const { shared, speech, action } = content.prompts;
   const isSpeech = task.kind === 'speech';
-  const instruction = isSpeech ? speech.guide : action.tasks[task.kind];
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const seats = self.table.map(seat => seat.seat);
   const ineligibleSeats = task.kind === 'nominate' ? seats.filter(seat => !task.candidates.includes(seat)) : [];
-  const contract = buildTurnContract(task, context, {
-    seats, roleIds: fixed.scriptRoleIds, maxBubbles: card.maxBubbles,
-  });
   const repairReason = options?.repair ? options.repairReason : undefined;
   let diagnostic: string | undefined;
   if (repairReason instanceof DecisionCandidateError) diagnostic = repairReason.message;
@@ -127,15 +124,16 @@ export function buildPlayerMessages(
     roleStrategies: fixed.roleStrategies,
   } : {
     persona: { summary, traits },
-    actionGuide: { ...(roleAction && { roleAction }) },
+    ...(roleAction && { roleAction }),
   };
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
       standardSetup: baseSetupComposition(self.table.length),
       output,
-      ...(!isSpeech && { actionCommonRules: action.commonRules }),
+      ...(isSpeech ? { taskGuide: speech.guide } : { actionCommonRules: action.commonRules }),
       publicLog,
+      ...(!isSpeech && { taskGuide: action.tasks[task.kind] }),
       alignmentGuide: fixed.alignmentGuide,
       ...guidance,
       privateLog,
@@ -143,10 +141,10 @@ export function buildPlayerMessages(
       actions: groupPlayerHistory(actions),
       self, memory, strategy, mood: persona.mood,
       ...(isSpeech && { myPastStatements: extractOwnStatements(log, self.seat) }),
-      contract,
-      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }),
+      task: { ...promptTask, ...(candidateHints.length > 0 && { candidateHints }),
         ...(ineligibleSeats.length > 0 && { ineligibleSeats }) },
-      ...(options?.repair && { repair }),
+      contract: buildDynamicTurnContract(task, context, maxBubbles),
+      ...(!isSpeech && options?.repair && { repair }),
     }) },
   ];
 }
