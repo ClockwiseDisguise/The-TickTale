@@ -3,6 +3,7 @@ import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildTurnContract } from './contract.js';
+import { DecisionCandidateError } from './decision.js';
 import { extractOwnStatements, groupPlayerHistory, promptSpeaker, splitPlayerLog } from './history.js';
 import type { PlayerActionTask, PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
@@ -93,7 +94,7 @@ export function buildFixedPrompt(content: PlayerContent, input: {
 
 export function buildPlayerMessages(
   content: PlayerContent, fixed: FixedPrompt, context: PlayerContext, task: PlayerTask,
-  options?: { readonly repair?: boolean; readonly repairReason?: string },
+  options?: { readonly repair?: boolean; readonly repairReason?: string | DecisionCandidateError },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
   const { self, information, actions, log, memory, strategy, persona } = context;
   const { publicLog, privateLog } = splitPlayerLog(log);
@@ -103,11 +104,18 @@ export function buildPlayerMessages(
   const isSpeech = task.kind === 'speech';
   const instruction = isSpeech ? speech.guide : action.tasks[task.kind];
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
+  const seats = self.table.map(seat => seat.seat);
+  const ineligibleSeats = task.kind === 'nominate' ? seats.filter(seat => !task.candidates.includes(seat)) : [];
   const contract = buildTurnContract(task, context, {
-    seats: self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds, maxBubbles: card.maxBubbles,
+    seats, roleIds: fixed.scriptRoleIds, maxBubbles: card.maxBubbles,
   });
-  const repairReason = options?.repair && options.repairReason?.replace(/[\s\u0085]+/gu, ' ').trim();
-  const repair = repairReason ? `${shared.repair}\n校验错误：${[...repairReason].slice(0, 160).join('')}` : shared.repair;
+  const repairReason = options?.repair ? options.repairReason : undefined;
+  let diagnostic: string | undefined;
+  if (repairReason instanceof DecisionCandidateError) diagnostic = repairReason.message;
+  else if (typeof repairReason === 'string') {
+    diagnostic = [...repairReason.replace(/[\s\u0085]+/gu, ' ').trim()].slice(0, 160).join('');
+  }
+  const repair = diagnostic ? `${shared.repair}\n校验错误：${diagnostic}` : shared.repair;
   const { maxBubbles, summary, traits, style, stress, rewrites, avoid } = card;
   const granted = (task.kind === 'choosePlayers' || task.kind === 'chooseRole') && task.grantedByOther;
   const roleAction = !isSpeech && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
@@ -136,7 +144,8 @@ export function buildPlayerMessages(
       self, memory, strategy, mood: persona.mood,
       ...(isSpeech && { myPastStatements: extractOwnStatements(log, self.seat) }),
       contract,
-      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }) },
+      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }),
+        ...(ineligibleSeats.length > 0 && { ineligibleSeats }) },
       ...(options?.repair && { repair }),
     }) },
   ];

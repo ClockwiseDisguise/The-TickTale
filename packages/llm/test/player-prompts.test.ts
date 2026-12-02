@@ -407,6 +407,34 @@ it.each([vote, nominate])('gives $kind a compact user contract and shares the sp
   expect(user.output).toContain('行动禁止输出 `update.memory`');
 });
 
+it('lists nomination exclusions from the full table and steers older plans toward current candidates', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const input = {
+    ...context,
+    self: { ...context.self, table: [
+      { seat: 1, name: '一号', alive: true }, { seat: 3, name: '三号', alive: false },
+      { seat: 4, name: '四号', alive: false }, { seat: 2, name: '二号', alive: true },
+    ] },
+    strategy: { ...context.strategy, note: '继续推 4 号' },
+  };
+  const user = JSON.parse(buildPlayerMessages(content, fixed, input, { ...nominate, candidates: [3, 1] })[1].content);
+  expect(user.task.candidates).toEqual([3, 1]);
+  expect.soft(user.task.ineligibleSeats).toEqual([4, 2]);
+  expect.soft(user.task.instruction).toMatch(/禁止提名 `task\.ineligibleSeats`.*`strategy\.note`.*`task\.candidates`.*\{"kind":"skip"\}/u);
+  expect(user.strategy.note).toBe('继续推 4 号');
+});
+
+it('omits nomination exclusions when every seat is eligible and for other tasks', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const allSeats = { ...nominate, candidates: [1, 2] };
+  for (const task of [allSeats, vote, speech]) {
+    const user = JSON.parse(buildPlayerMessages(content, fixed, context, task)[1].content);
+    expect(user.task).not.toHaveProperty('ineligibleSeats');
+  }
+});
+
 it('keeps chat out of the fixed system and changes keys for every fixed input', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);

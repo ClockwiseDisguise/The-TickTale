@@ -32,10 +32,10 @@
 ### 2.1 提名提示词显式排除不可提名座位
 - **文件**：
   - `packages/llm/src/player/prompts.ts`
-  - `packages/llm/content/player/action/tasks/nomination.md`
+  - `packages/llm/content/player/action/nominate.md`
 - **改动**：
   - 在 `buildPlayerMessages` 构造 `task.kind === 'nominate'` 的提示词任务对象时，基于全桌座位集合与 `task.candidates` 差集计算 `ineligibleSeats`（并在非空时附带于 `task`）。
-  - 在 `nomination.md` 中明确补充：禁止提名 `ineligibleSeats`（今日已上台或不可提名座位），即便 `strategy.note` 计划推该座位也必须改选 `candidates` 中其他座位或输出 `{"kind":"skip"}`。
+  - 在 `nominate.md` 中明确补充：禁止提名 `ineligibleSeats`（今日已上台或不可提名座位），即便 `strategy.note` 计划推该座位也必须改选 `candidates` 中其他座位或输出 `{"kind":"skip"}`。
 
 ### 2.2 行动校验报错带上具体非法值与合法候选
 - **文件**：`packages/llm/src/player/decision.ts`

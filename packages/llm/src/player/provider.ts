@@ -6,6 +6,7 @@ import {
 } from '../client/chat-completion.js';
 import { snapshotPlayerContext, snapshotPlayerTask } from './context.js';
 import { parseTurnOutput } from './contract.js';
+import { DecisionCandidateError } from './decision.js';
 import { decodePlayerResponse, recoverTurnOutput } from './recovery.js';
 import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
 import { isLightweightDecisionTask } from './task-policy.js';
@@ -243,7 +244,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       if (!credentials.length) throw error('no-credentials');
 
       let attempt: RequestAttempt = 'initial';
-      let repairReason: string | undefined;
+      let repairReason: string | DecisionCandidateError | undefined;
       let credential = credentials[0]!;
       let lastStartedCredential: LlmModelCredential | undefined;
       let deadline = initialDeadline;
@@ -342,8 +343,8 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           ensureActive(attemptDeadline);
           if (task.kind === 'speech') throw error('failed');
           const reason = cause instanceof Error ? cause.message : undefined;
-          // Contract validators use fixed diagnostics that do not quote rejected values.
-          repairReason = reason === undefined || parsedJson ? reason : jsonSyntaxRepairReason(reason);
+          if (cause instanceof DecisionCandidateError) repairReason = cause;
+          else repairReason = reason === undefined || parsedJson ? reason : jsonSyntaxRepairReason(reason);
           attempt = 'repair';
           continue;
         }

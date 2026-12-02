@@ -1,9 +1,30 @@
-import type { PlayerActionAnswer, PlayerActionTask } from './types.js';
-import { array, boolean, keys, member, object, unique } from './validation.js';
 import { allowsPlayerCount } from '@ticktale/core';
+import type { PlayerActionAnswer, PlayerActionTask } from './types.js';
+import { keys, object } from './validation.js';
 
 type VoteTask = Extract<PlayerActionTask, { kind: 'vote' }>;
 type RoleTask = Extract<PlayerActionTask, { kind: 'chooseRole' }>;
+
+const skipCorrection = '，可输出 {"kind":"skip"}';
+
+// Only fixed field paths, checked seat numbers and host-provided choices are included.
+export class DecisionCandidateError extends Error {
+  constructor(field: string, candidates: readonly (number | string | null)[], alternative: string) {
+    super(`${field} 不合法，允许值为 ${JSON.stringify(candidates)}${alternative}`);
+  }
+}
+
+function decisionCandidate<T extends string | number | null>(
+  value: unknown, candidates: readonly T[], field: string, alternative = '',
+): T {
+  const selected = candidates.find(candidate => candidate === value);
+  if (selected === undefined) throw new DecisionCandidateError(field, candidates, alternative);
+  return selected;
+}
+
+function seatField(field: string, value: unknown): string {
+  return typeof value === 'number' && Number.isSafeInteger(value) ? `${field} ${value}` : field;
+}
 
 export function allowsDecisionSkip(task: PlayerActionTask): boolean {
   return task.kind === 'nominate' || (task.kind === 'ability' && task.allowSkip === true);
@@ -19,41 +40,60 @@ export function roleChoices(task: RoleTask): readonly (string | null)[] {
 
 export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): PlayerActionAnswer {
   const answer = object(value);
-  if (answer.kind === 'skip' && allowsDecisionSkip(task)) {
+  const canSkip = allowsDecisionSkip(task);
+  if (answer.kind === 'skip' && canSkip) {
     keys(answer, ['kind']);
     return { kind: 'skip' };
   }
-  if (answer.kind !== task.kind) throw new Error('答案种类与任务不匹配');
+  if (answer.kind !== task.kind) {
+    throw new Error(`kind 必须是 "${task.kind}"${canSkip ? ' 或 "skip"' : ''}`);
+  }
 
   switch (task.kind) {
     case 'choosePlayers': {
       keys(answer, ['kind', 'seats']);
-      const seats = array(answer.seats, seat => member(seat, task.candidates));
-      unique(seats);
-      if (!allowsPlayerCount(task, seats.length)) throw new Error('目标数量不符合约束');
+      if (!Array.isArray(answer.seats)) throw new Error('seats 必须是候选座位数组');
+      const seats = Array.from(answer.seats, (seat, index) => decisionCandidate(seat, task.candidates, seatField(`seats[${index}]`, seat)));
+      const seen = new Set<number>();
+      for (const seat of seats) {
+        if (seen.has(seat)) throw new Error(`seats 中的座位 ${seat} 重复，请选择不同座位`);
+        seen.add(seat);
+      }
+      if (!allowsPlayerCount(task, seats.length)) {
+        const allowedCounts = task.allowedCounts ? JSON.stringify(task.allowedCounts) : `从 ${task.min} 到 ${task.max}`;
+        throw new Error(`seats 有 ${seats.length} 个座位，允许数量为 ${allowedCounts}`);
+      }
       return { kind: 'choosePlayers', seats };
     }
     case 'chooseRole':
       keys(answer, ['kind', 'roleId']);
-      return { kind: 'chooseRole', roleId: member(answer.roleId, roleChoices(task)) };
+      return { kind: 'chooseRole', roleId: decisionCandidate(answer.roleId, roleChoices(task), 'roleId') };
     case 'chooseAlignment':
       keys(answer, ['kind', 'alignment']);
-      return { kind: 'chooseAlignment', alignment: member(answer.alignment, task.candidates) };
-    case 'nominate':
+      return { kind: 'chooseAlignment', alignment: decisionCandidate(answer.alignment, task.candidates, 'alignment') };
+    case 'nominate': {
       keys(answer, ['kind', 'targetSeat']);
-      return { kind: 'nominate', targetSeat: member(answer.targetSeat, task.candidates) };
+      const targetSeat = decisionCandidate(answer.targetSeat, task.candidates, seatField('targetSeat', answer.targetSeat), skipCorrection);
+      return { kind: 'nominate', targetSeat };
+    }
     case 'vote': {
       keys(answer, ['kind', 'raised', 'useDeadVote']);
-      const raised = boolean(answer.raised);
-      const useDeadVote = boolean(answer.useDeadVote);
-      if ((raised && !canRaiseVote(task)) || useDeadVote !== (raised && task.isDead)) {
-        throw new Error('举手或死亡票不符合当前资格');
+      const { raised, useDeadVote } = answer;
+      if (typeof raised !== 'boolean') throw new Error('raised 必须是布尔值');
+      if (typeof useDeadVote !== 'boolean') throw new Error('useDeadVote 必须是布尔值');
+      const canRaise = canRaiseVote(task);
+      if ((raised && !canRaise) || useDeadVote !== (raised && task.isDead)) {
+        const lowered = 'raised=false、useDeadVote=false';
+        const allowed = canRaise ? `${lowered} 或 raised=true、useDeadVote=${task.isDead}` : lowered;
+        throw new Error(`raised=${raised}、useDeadVote=${useDeadVote} 不符合资格，允许 ${allowed}`);
       }
       return { kind: 'vote', raised, useDeadVote };
     }
-    case 'ability':
+    case 'ability': {
       keys(answer, ['kind', 'optionId']);
-      return { kind: 'ability', optionId: member(answer.optionId, task.options.map(option => option.id)) };
+      const optionId = decisionCandidate(answer.optionId, task.options.map(option => option.id), 'optionId', canSkip ? skipCorrection : '');
+      return { kind: 'ability', optionId };
+    }
     case 'confirm':
       keys(answer, ['kind']);
       return { kind: 'confirm' };

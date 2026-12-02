@@ -61,4 +61,28 @@ describe('parseDecisionAnswer', () => {
   ] satisfies [PlayerActionTask, unknown][])('rejects an answer outside %j qualifications %#', (task, answer) => {
     expect(() => parseDecisionAnswer(answer, task)).toThrow();
   });
+
+  it.each([
+    [{ ...nomination, candidates: [4, 5] }, { kind: 'nominate', targetSeat: 3 },
+      /targetSeat 3.*\[4,5\].*\{"kind":"skip"\}/u],
+    [{ ...nomination, candidates: [] }, { kind: 'nominate', targetSeat: 3 },
+      /targetSeat 3.*\[\].*\{"kind":"skip"\}/u],
+    [players, { kind: 'choosePlayers', seats: '3' }, /seats.*数组/u],
+    [players, { kind: 'choosePlayers', seats: [5, 3] }, /seats\[1\] 3.*\[2,4,5\]/u],
+    [players, { kind: 'choosePlayers', seats: [2, 2] }, /seats.*2.*重复/u],
+    [players, { kind: 'choosePlayers', seats: [] }, /seats.*0.*1.*2/u],
+    [{ ...players, min: 0, max: 2, allowedCounts: [0, 2] }, { kind: 'choosePlayers', seats: [5] },
+      /seats.*1.*\[0,2\]/u],
+    [{ ...role, allowSkip: true }, { kind: 'chooseRole', roleId: 'imp' }, /roleId.*\["empath",null\]/u],
+    [alignment, { kind: 'chooseAlignment', alignment: 'evil' }, /alignment.*\["good"\]/u],
+    [ability, { kind: 'ability', optionId: 'slayer-2' }, /optionId.*\["slayer-4"\].*\{"kind":"skip"\}/u],
+    [{ ...ability, allowSkip: false }, skip, /kind.*ability/u],
+    [vote, { kind: 'vote', raised: true, useDeadVote: 'true' }, /useDeadVote.*布尔值/u],
+    [vote, { kind: 'vote', raised: true, useDeadVote: false },
+      /raised.*true.*useDeadVote.*false.*raised.*true.*useDeadVote.*true/u],
+    [{ ...vote, deadVoteAvailable: false }, { kind: 'vote', raised: true, useDeadVote: true },
+      /raised.*true.*useDeadVote.*true.*raised.*false.*useDeadVote.*false/u],
+  ] satisfies [PlayerActionTask, unknown, RegExp][])('describes how to correct an unauthorized $kind answer %#', (task, answer, reason) => {
+    expect(() => parseDecisionAnswer(answer, task)).toThrow(reason);
+  });
 });
