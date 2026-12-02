@@ -3,7 +3,7 @@ import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { baseSetupComposition } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildTurnContract } from './contract.js';
-import { extractOwnStatements, groupPlayerHistory, groupPlayerLog, promptSpeaker } from './history.js';
+import { extractOwnStatements, groupPlayerHistory, promptSpeaker, splitPlayerLog } from './history.js';
 import type { PlayerActionTask, PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -35,6 +35,7 @@ export interface FixedPrompt {
   readonly version: string;
   readonly key: string;
   readonly system: string;
+  readonly alignmentGuide: string;
   readonly scriptRoleIds: readonly string[];
   readonly roleStrategies: Readonly<{
     own: Readonly<{ roleId: string | null; text: string }>;
@@ -84,10 +85,10 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   ]);
   const system = [
     '## 规则与认知边界', prompts.shared.common,
-    '## 阵营目标与策略', prompts.shared.alignments[perceivedAlignment ?? 'unknown'],
     '## 本局公开剧本', JSON.stringify({ scriptRoleIds, scriptRoles }),
   ].join('\n\n');
-  return Object.freeze({ version, key, system, scriptRoleIds: Object.freeze(scriptRoleIds), roleStrategies });
+  const alignmentGuide = prompts.shared.alignments[perceivedAlignment ?? 'unknown'];
+  return Object.freeze({ version, key, system, alignmentGuide, scriptRoleIds: Object.freeze(scriptRoleIds), roleStrategies });
 }
 
 export function buildPlayerMessages(
@@ -95,6 +96,7 @@ export function buildPlayerMessages(
   options?: { readonly repair?: boolean; readonly repairReason?: string },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
   const { self, information, actions, log, memory, strategy, persona } = context;
+  const { publicLog, privateLog } = splitPlayerLog(log);
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const { shared, speech, action } = content.prompts;
@@ -115,7 +117,6 @@ export function buildPlayerMessages(
     persona: { maxBubbles, summary, traits, style, stress, rewrites, avoid },
     output: speech.output,
     roleStrategies: fixed.roleStrategies,
-    myPastStatements: extractOwnStatements(log, self.seat),
   } : {
     persona: { summary, traits },
     output: action.output,
@@ -125,11 +126,17 @@ export function buildPlayerMessages(
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
       standardSetup: baseSetupComposition(self.table.length),
-      information: groupPlayerHistory(information), actions: groupPlayerHistory(actions), log: groupPlayerLog(log),
-      self, memory, strategy, mood: persona.mood,
+      publicLog,
+      alignmentGuide: fixed.alignmentGuide,
       ...guidance,
-      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }),
-        ...(options?.repair ? { repair } : {}) }, contract,
+      privateLog,
+      information: groupPlayerHistory(information),
+      actions: groupPlayerHistory(actions),
+      self, memory, strategy, mood: persona.mood,
+      ...(isSpeech && { myPastStatements: extractOwnStatements(log, self.seat) }),
+      contract,
+      task: { ...promptTask, instruction, ...(candidateHints.length > 0 && { candidateHints }) },
+      ...(options?.repair && { repair }),
     }) },
   ];
 }

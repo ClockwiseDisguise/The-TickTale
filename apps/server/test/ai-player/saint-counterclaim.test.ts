@@ -27,10 +27,10 @@ async function runTextVariant(body: string) {
     await table.pump(25);
 
     const publicCall = table.calls.find(call => call.input.task.kind === 'speech' && call.input.task.channel === 'public'
-      && call.input.log.some(group => group.entries.some(entry => entry.text === body)));
-    expect(publicCall?.input.log.flatMap(group => group.entries).filter(entry => entry.kind === 'chat' && entry.from === 1 && entry.text === body)).toHaveLength(2);
+      && call.input.publicLog.some(group => group.entries.some(entry => entry.text === body)));
+    expect(publicCall?.input.publicLog.flatMap(group => group.entries).filter(entry => entry.kind === 'chat' && entry.from === 1 && entry.text === body)).toHaveLength(2);
     const directCall = table.calls.find(call => call.input.task.kind === 'speech' && call.input.task.channel === 'direct');
-    expect(directCall?.input.log.flatMap(group => group.entries)).toContainEqual(expect.objectContaining({ kind: 'chat', from: 1, to: 2, text: '仅一二号可见' }));
+    expect(directCall?.input.privateLog.flatMap(group => group.entries)).toContainEqual(expect.objectContaining({ kind: 'chat', from: 1, to: 2, text: '仅一二号可见' }));
     expect(table.chat.some(row => row.channel === 'public' && row.entry.body === claim),
       JSON.stringify({ metrics: table.metrics, warnings: table.warnings, calls: table.calls.map(call => [call.input.task, call.output]) })).toBe(true);
     const direct = table.chat.find(row => row.entry.body === secret);
@@ -39,7 +39,7 @@ async function runTextVariant(body: string) {
     const outsider = await table.snapshot(table.humans.get(3)!);
     expect(JSON.stringify(outsider)).not.toContain('仅一二号可见');
     expect(JSON.stringify(outsider)).not.toContain(secret);
-    expect(table.calls.every(call => call.messages.length === 2 && !('repair' in call.input.task))).toBe(true);
+    expect(table.calls.every(call => call.messages.length === 2 && !('repair' in call.input))).toBe(true);
     expect(table.failures).toEqual([]);
     await table.close();
     expect(table.summaries[0]?.speechCost.delivered.requests).toBeGreaterThanOrEqual(2);

@@ -487,6 +487,80 @@ describe('storyteller prompt assembly', () => {
     expect(text).toContain('1 号玩家被提名');
   });
 
+  it('keeps script and history in the shared prefix when the current state changes', () => {
+    const stableContext = {
+      script: { id: 'trouble-brewing', name: '暗流涌动', minPlayers: 5, maxPlayers: 15 },
+      scriptRoles: [{ id: 'imp', name: '小恶魔', team: 'demon' as const }],
+      history: {
+        coverage: { firstSeq: 1, lastSeq: 1, firstDay: 0, lastDay: 0, totalEvents: 1, includedEvents: 1, omittedEvents: 0, truncated: false },
+        days: [],
+        entries: [{ seq: 1, day: 0, phase: 'night', delivery: 'public', event: { type: 'game.started' } }],
+      } as const,
+    };
+    const player = { seat: 1, role: 'imp', alignment: 'evil', alive: true, drunk: false, poisoned: false,
+      perceivedRole: null, deadVoteAvailable: true } as const;
+    const before = buildStorytellerPrompt(freeform(numberInfo), {
+      ...stableContext, players: [player], day: 1, phase: 'day',
+    });
+    const after = buildStorytellerPrompt(freeform(numberInfo), {
+      ...stableContext, players: [{ ...player, alive: false }], day: 2, phase: 'night',
+    });
+    const context = /^【游戏上下文】\n([^\n]+)/.exec(before.messages[1]!.content);
+    expect(context).toBeTruthy();
+    expect(Object.keys(JSON.parse(context![1]!))).toEqual([
+      'script', 'scriptRoles', 'history', 'phase', 'day', 'players',
+    ]);
+    const endOfHistory = before.messages[1]!.content.indexOf('"phase":"day"');
+    const sharedPrefix = before.messages[1]!.content.slice(0, endOfHistory);
+    expect(sharedPrefix).toContain('"type":"game.started"');
+    expect(after.messages[1]!.content.startsWith(sharedPrefix)).toBe(true);
+  });
+
+  it('keeps the fixed output format in the system message', () => {
+    const { messages: [system, user] } = buildStorytellerPrompt(freeform(numberInfo));
+    expect(system?.content).toContain('【输出格式】');
+    expect(system?.content).toContain('顶层只能有一个 "answer" 字段');
+    expect(user?.content).not.toContain('【输出】');
+  });
+
+  it('shares existing history entries when new events update coverage', () => {
+    const entries = [
+      { seq: 1, day: 0, phase: 'night', delivery: 'public', event: { type: 'game.started' } },
+      { seq: 2, day: 1, phase: 'day', delivery: 'public', event: { type: 'life.announced', seat: 2, alive: false } },
+    ] as const;
+    const history = {
+      coverage: { firstSeq: 1, lastSeq: 1, firstDay: 0, lastDay: 0, totalEvents: 1, includedEvents: 1, omittedEvents: 0, truncated: false },
+      days: [],
+      entries: entries.slice(0, 1),
+    };
+    const before = buildStorytellerPrompt(freeform(numberInfo), { history });
+    const after = buildStorytellerPrompt(freeform(numberInfo), { history: {
+      ...history,
+      entries,
+      coverage: { ...history.coverage, lastSeq: 2, lastDay: 1, totalEvents: 2, includedEvents: 2 },
+    } });
+    const previous = before.messages[1]!.content;
+    const current = after.messages[1]!.content;
+    const endOfFirstEvent = previous.indexOf('}}]', previous.indexOf('"type":"game.started"')) + 2;
+    expect(endOfFirstEvent).toBeGreaterThan(2);
+    expect(current.startsWith(previous.slice(0, endOfFirstEvent))).toBe(true);
+    expect(current).toContain('"lastSeq":2');
+  });
+
+  it('puts the scenario guide before role cards ordered by role id', () => {
+    const query = { askerSeat: 2, targetSeat: 3, reading: 'role' as const, purpose: 'demonAmongTwo' as const };
+    const question: StorytellerQuestion = {
+      type: 'registerPlayer', prompt: '登记', player: { seat: 3, alive: true }, allowed: [{ role: 'imp' }],
+      roleId: 'recluse', registrationQuery: { ...query, abilityRole: 'fortuneteller' },
+    };
+    const prompt = buildStorytellerPrompt(question, { directorGuides: {
+      contentDigest: 'fixture', cards: { recluse: '陌客指南', fortuneteller: '占卜师指南' },
+    } });
+    expect(prompt.messages[1]!.content).toMatch(
+      /【裁决指引】\n[\s\S]+\n\nfortuneteller\n占卜师指南\n\nrecluse\n陌客指南\n\n【回答契约】/,
+    );
+  });
+
   it('deduplicates repeated history seqs, identical knownIdentities and default player flags without losing facts', () => {
     const prompt = buildStorytellerPrompt(freeform(numberInfo), {
       phase: 'night',

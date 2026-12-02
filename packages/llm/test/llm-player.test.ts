@@ -114,10 +114,13 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
   const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements,
-    output, roleStrategies, ...blocks } = JSON.parse(messages[1]!.content);
-  const { persona: _statePersona, ...stateBlocks } = input;
-  expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions), log: expandHistory(blocks.log) })
-    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions), log: withoutRecordIds(input.log) });
+    output, roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
+  const { persona: _statePersona, log, ...stateBlocks } = input;
+  expect(alignmentGuide).toBe(content.prompts.shared.alignments.good);
+  expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
+  expect(privateLog).toEqual([]);
+  expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
+    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions) });
   expect(standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
   expect(myPastStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
@@ -179,7 +182,7 @@ it('omits internal record, account and persona IDs from every physical request w
       'private-information-record-key','private-action-record-key','pink-elf']) expect(messages[1]!.content).not.toContain(value);
     expect(user.information[0].entries).toEqual([{ text: '正式信息' }]);
     expect(user.actions[0].entries).toEqual([{ text: '正式操作' }]);
-    expect(user.log[0].entries).toEqual(Array.from({ length: 2 }, () => ({ kind: 'chat',
+    expect(user.privateLog[0].entries).toEqual(Array.from({ length: 2 }, () => ({ kind: 'chat',
       from: { kind: 'storyteller', name: '说书人' }, to: { kind: 'spectator', name: '观众' }, text: entry.text })));
     expect(user.task.to).toEqual({ kind: 'spectator', name: '观众' });
     expect(user.persona).not.toHaveProperty('cardId');
@@ -367,7 +370,7 @@ it('keeps a valid answer without another request when an advisory update has an 
     sent.push(init.body);
     if (sent.length === 1) return completion(invalid);
     const prompt = JSON.parse(JSON.parse(init.body).messages[1].content);
-    return completion(prompt.task.repair.includes('update.strategy') ? accepted : invalid);
+    return completion(prompt.repair.includes('update.strategy') ? accepted : invalid);
   };
   await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
   expect(sent).toHaveLength(1);
@@ -450,7 +453,7 @@ it.each([
   expect(messages).toHaveLength(2);
   const [first, retry] = messages.map(body => JSON.parse(body).messages);
   expect(retry[0]).toEqual(first[0]);
-  expect(JSON.parse(retry[1].content).task.repair).toBe(`${content.prompts.shared.repair}\n校验错误：${reason}`);
+  expect(JSON.parse(retry[1].content).repair).toBe(`${content.prompts.shared.repair}\n校验错误：${reason}`);
   expect(messages[1]).not.toContain(raw);
 });
 
@@ -518,12 +521,12 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
   expect(fixed.scriptRoles).toEqual(expectedRoles);
   const user = JSON.parse(messages[1]!.content);
-  expect(expandHistory(user.log)).toEqual(withoutRecordIds(base.log));
+  expect(expandHistory(user.publicLog)).toEqual(withoutRecordIds(base.log));
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
   expect(messages[1]!.content).not.toContain('host-only');
 });
 
-it('reuses the fixed system across task and history changes and rebuilds it for a new perceived identity', async () => {
+it('reuses the shared system through task, history and perceived identity changes', async () => {
   const fake = model(silent, confirm, silent);
   const cards = { ...content.strategies.cards, get empath() { return '共情者打法'; } };
   const currentStrategy = vi.spyOn(cards, 'empath', 'get');
@@ -538,8 +541,8 @@ it('reuses the fixed system across task and history changes and rebuilds it for 
   expect(changedLog).toBe(initial);
   expect(currentStrategy).toHaveBeenCalledTimes(1);
   expect(JSON.parse(fake.calls[3]!.messages[1]!.content).roleStrategies.own).toEqual({ roleId: 'imp', text: '小恶魔打法' });
-  expect(changedIdentity).toContain(content.prompts.shared.alignments.evil);
-  expect(changedIdentity).not.toBe(initial);
+  expect(JSON.parse(fake.calls[3]!.messages[1]!.content).alignmentGuide).toBe(content.prompts.shared.alignments.evil);
+  expect(changedIdentity).toBe(initial);
 });
 
 it('sends only the perceived-role and current bluff cards as the host changes its accepted strategy', async () => {
@@ -831,7 +834,7 @@ it.each([200, 502])('traces exact dispatched bodies, credential echoes and indep
   } });
   expect((await provider.speak(context(), speech, speechCall)).answer).toEqual({ say: ['backup-secret'] });
   const kind = status === 200 ? 'repair' : 'fallback';
-  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).task.repair).toBe(content.prompts.shared.repair);
+  if (status === 200) expect(JSON.parse(JSON.parse(sent[1]!).messages[1].content).repair).toBe(content.prompts.shared.repair);
   if (status !== 200) expect(await pendingBody).toBe(raw.replace('primary-secret', '[REDACTED]'));
   expect(events).toEqual([
     expect.objectContaining({ requestId: binding.requestId, requestBody: sent[0], attempt: 'initial', roleId: 'empath' }),

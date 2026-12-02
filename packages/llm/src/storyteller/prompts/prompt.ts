@@ -68,12 +68,12 @@ function renderQuestionBlock(question: StorytellerQuestion, contract: AnswerCont
   const scenario = resolveStorytellerScenario(question);
   const guides = scenario ? [STORYTELLER_PROMPT_TEXT.scenarios[scenario]] : [];
   const cards = context?.directorGuides?.cards;
-  for (const role of new Set([question.roleId, question.registrationQuery?.abilityRole])) {
+  const guideRoles = [...new Set([question.roleId, question.registrationQuery?.abilityRole])].sort();
+  for (const role of guideRoles) {
     if (role && cards && Object.hasOwn(cards, role)) guides.push(`${role}\n${cards[role]}`);
   }
   if (guides.length) sections.push('【裁决指引】\n' + guides.join('\n\n'));
   sections.push(`【回答契约】\n${contract.instructions}\n示例信封：\n${contract.example}`);
-  sections.push('【输出】\n只输出一个 JSON 对象，且顶层只有 "answer" 字段。不要输出 Markdown、代码围栏、解释或思考过程。');
   // Reserve the same room in ordinary requests so a repair retains identical evidence.
   const repairReserve = MAX_REPAIR_PREVIOUS_CHARS + MAX_REPAIR_ERROR_CHARS
     + STORYTELLER_PROMPT_TEXT.repair.length + contract.instructions.length + contract.example.length + 1000;
@@ -98,17 +98,18 @@ function factSeq(row: unknown): number | undefined {
 
 /** 在不丢失信息的前提下移除与 history.entries / players 重复的字段及空容器。 */
 function compactContextForPrompt(raw: Record<string, unknown>): Record<string, unknown> {
-  const context: Record<string, unknown> = { ...raw };
+  // Serialize stable game metadata and history before the changing game state.
+  const { gameId, script, scriptRoles, history: projectedHistory, ...currentState } = raw;
+  const context: Record<string, unknown> = { gameId, script, scriptRoles, history: projectedHistory, ...currentState };
   const history = context.history as { entries?: { seq?: number }[]; days?: unknown[]; coverage?: { truncated?: boolean } } | undefined;
   const historySeqs = new Set<number>();
   if (history?.entries) {
     for (const entry of history.entries) {
       if (typeof entry.seq === 'number') historySeqs.add(entry.seq);
     }
-    if (history.coverage?.truncated === false && Array.isArray(history.days)) {
-      const { days: _days, ...restHistory } = history;
-      context.history = restHistory;
-    }
+    const { entries, days, coverage } = history;
+    // Appending entries changes coverage, so write that metadata after the event list.
+    context.history = { entries, ...(coverage?.truncated === false ? {} : { days }), coverage };
   }
   if (Array.isArray(context.pastOutcomes)) {
     const filtered = (context.pastOutcomes as { seq?: number }[]).filter(entry => typeof entry.seq !== 'number' || !historySeqs.has(entry.seq));

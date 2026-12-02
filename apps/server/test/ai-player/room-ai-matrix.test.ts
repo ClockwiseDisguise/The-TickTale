@@ -344,7 +344,8 @@ it('opens the Spy grimoire on the authorized seat and changes its speech strateg
     const otherSeat = table.calls.filter(call => call.input.self.seat === 5);
     expect(otherSeat.length).toBeGreaterThan(0);
     expect(otherSeat.some(seenGrimoire)).toBe(false);
-    expect(otherSeat.every(call => call.input.log.every(group => group.entries.every(entry => entry.text !== '只给四号')))).toBe(true);
+    expect(otherSeat.every(call => [...call.input.publicLog, ...call.input.privateLog]
+      .every(group => group.entries.every(entry => entry.text !== '只给四号')))).toBe(true);
     expect(table.failures).toEqual([]);
   } finally { await table.close(); }
 }, 30_000);

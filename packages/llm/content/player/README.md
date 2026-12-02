@@ -19,7 +19,7 @@ pnpm --filter @ticktale/server content:preview --role soldier --alignment good -
 
 服务器启动时验证并冻结资产，每局使用绑定的同一份快照。部署和重启后创建的新局使用已通过检查的新版本。预览以合成席位调用正式组装器，无需模型或凭据。
 
-每次调用发送一条 system 消息和一条包含授权上下文的 user 消息。格式重试在 `user.task.repair` 附加修复指令，沿用同一 system 消息。投票和提名的输出上限是 512 tokens，模型声明支持 thinking 开关时关闭该模式。其余任务按配置使用模型的输出预算与 thinking 模式。
+每次调用发送一条 system 消息和一条包含授权上下文的 user 消息。格式重试在 `user.repair` 附加修复指令，沿用同一 system 消息。投票和提名的输出上限是 512 tokens，模型声明支持 thinking 开关时关闭该模式。其余任务按配置使用模型的输出预算与 thinking 模式。
 
 发言载荷包含本席过往发言 `myPastStatements` 和 `roleStrategies: { own, bluff }`。每张策略卡为 `{ roleId, text }`，认知角色未知时 `own.roleId` 为 `null`。伪装使用已接受的 `strategy.bluff.roleId`，没有另选伪装角色时 `bluff` 为 `null`。切换伪装更新发言载荷，system 字节保持一致。
 
