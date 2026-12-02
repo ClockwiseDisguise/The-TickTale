@@ -84,6 +84,8 @@ export class ChatCompletionError extends Error {
 }
 
 export interface LlmModelCredential {
+  /** 服务预设名或来源标签，仅用于调试记录展示，不参与请求发送。 */
+  readonly provider?: string;
   /** 管理员预设的 OpenAI 兼容接口完整地址，例如 https://api.deepseek.com/chat/completions。 */
   readonly baseUrl: string;
   readonly apiKey: string;

@@ -1,4 +1,4 @@
-import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
+import { createModelTrace, resolveTraceProvider, type ModelTraceObserver } from '../client/model-trace.js';
 import {
   ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, MIN_TIMEOUT_MS_WITH_THINKING, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
@@ -228,6 +228,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       let credentials: readonly LlmModelCredential[];
       try {
         credentials = (await waitUntil(initialDeadline, loadCredentials)).map(row => ({
+          ...(row.provider === undefined ? {} : { provider: row.provider.trim() }),
           baseUrl: row.baseUrl.trim(), apiKey: row.apiKey.trim(), model: row.model.trim(),
           ...(row.thinking === undefined ? {} : { thinking: row.thinking }),
           ...(row.reasoningEffort === undefined ? {} : { reasoningEffort: row.reasoningEffort }),
@@ -280,7 +281,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           return reservation && (() => notifySafely(reservation));
         });
         const observer = observeModelRequest(requestObserver, { model: credential.model, task: requestTask, attempt }, origin);
-        const trace = createModelTrace(options.onTrace, { ...traceOrigin, model: credential.model, attempt },
+        const provider = resolveTraceProvider(credential);
+        const trace = createModelTrace(options.onTrace, { ...traceOrigin, model: credential.model, attempt,
+          ...(provider === undefined ? {} : { provider }) },
           credentials.map(row => row.apiKey));
         const transport = fetch ?? runtime.fetch;
         const guardedFetch: ChatFetch | undefined = transport && ((url, init) => {

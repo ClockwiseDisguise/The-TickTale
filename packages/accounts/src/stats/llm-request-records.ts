@@ -52,6 +52,7 @@ export interface LlmRequestIdentity {
 }
 
 export interface LlmRequestStart extends LlmRequestIdentity {
+  readonly provider?: string | null;
   readonly roleId?: RoleId | null;
   readonly promptDigest?: string | null;
   readonly contentDigest?: string | null;
@@ -78,6 +79,7 @@ export interface LlmRequestOutcome {
 }
 
 export interface LlmRequestMetadata extends LlmRequestIdentity {
+  readonly provider: string | null;
   readonly roleId: RoleId | null;
   readonly promptDigest: string | null;
   readonly contentDigest: string | null;

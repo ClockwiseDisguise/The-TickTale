@@ -6,9 +6,14 @@ import { accessDenied, useArchiveRead } from '../records/useArchiveRead';
 import { readAttempt } from './llmTransport';
 
 export const transportStatus = { pending: '等待响应', succeeded: '成功', failed: '失败', cancelled: '已取消' };
-const parseStatus = { pending: '等待解析', succeeded: '成功', failed: '失败', skipped: '已跳过', interrupted: '进程中断，解析结果未确认' };
-const executionStatus = { unknown: '未确认', accepted: '已采纳', rejected: '已拒绝', cancelled: '已取消', expired: '执行已超时', silent: '静默或跳过' };
-const kind = { initial: '初次请求', repair: '修复请求', fallback: '备用请求' };
+export const parseStatus = { pending: '等待解析', succeeded: '成功', failed: '失败', skipped: '已跳过', interrupted: '进程中断，解析结果未确认' };
+export const executionStatus = { unknown: '未确认', accepted: '已采纳', rejected: '已拒绝', cancelled: '已取消', expired: '执行已超时', silent: '静默或跳过' };
+export const attemptKind = { initial: '初次请求', repair: '修复请求', fallback: '备用请求' };
+const taskNames: Record<string, string> = {
+  'public-chat': '公聊', 'human-private-chat': '真人私聊', 'ai-private-chat': 'AI 私聊',
+  nomination: '提名', vote: '投票', ability: '能力行动', storyteller: '说书人裁决',
+};
+export const taskLabel = (task: string) => taskNames[task] ?? task;
 const json = (value: unknown) => value == null ? null : JSON.stringify(value, null, 2);
 function Body({ title, value }: { title: string; value: string | null }) {
   return <section className="trace-body"><h3>{title}</h3>{value === null ? <p className="records-note">暂无记录</p>
@@ -57,23 +62,31 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
       <div className="records-toolbar"><h2>请求详情</h2><button type="button" className="button button--secondary" disabled={downloading}
         onClick={() => void download()}><Download size={16} />{downloading ? '正在下载…' : '下载 JSON'}</button></div>
       {downloadError && <p className="form-error" role="alert">{downloadError}</p>}
-      <p className="archive-summary"><strong>{attempt.model}</strong> · {attempt.task} · {kind[attempt.kind]}</p>
+      <p className="archive-summary">{attempt.provider && <><span className="admin-badge admin-badge--muted">{attempt.provider}</span>{' '}</>}<strong>{attempt.model}</strong> · {taskLabel(attempt.task)} · {attemptKind[attempt.kind]}</p>
       <dl className="archive-facts">{Object.entries({
-        '传输状态': transportStatus[attempt.status], '解析状态': parseStatus[attempt.parseStatus], '执行状态': executionStatus[attempt.executionStatus],
-        '请求 ID': attempt.requestId, '尝试 ID': id, '房间 ID': attempt.roomId, '对局 ID': attempt.gameId,
-        '操作者': (attempt.actorKind === 'player' ? '玩家 · ' : '说书人 · ') + attempt.actorId,
-        '座位 / 角色': (attempt.seat ?? '—') + ' / ' + (attempt.roleId ?? '—'), '对局天数': attempt.day,
-        '开始时间': time(attempt.startedAt), '完成时间': attempt.completedAt === null ? '—' : time(attempt.completedAt),
+        '服务': attempt.provider ?? '—',
+        '模型': attempt.model,
+        '任务 / 类型': `${taskLabel(attempt.task)} · ${attemptKind[attempt.kind]}`,
+        '传输状态': transportStatus[attempt.status],
+        '解析状态': parseStatus[attempt.parseStatus],
+        '执行状态': executionStatus[attempt.executionStatus],
+        '发起方': attempt.actorKind === 'player' ? (attempt.seat !== null ? `玩家 ${attempt.seat} 号` : '玩家') : '说书人',
+        '角色 / 天数': `${attempt.roleId ?? '—'} / 第 ${attempt.day} 天`,
         '耗时': attempt.durationMs === null ? '—' : attempt.durationMs + ' ms',
         '输入 / 输出 Token': attempt.usage ? attempt.usage.inputTokens + ' / ' + attempt.usage.outputTokens : '未报告',
         '缓存命中 Token': attempt.usage?.cachedInputTokens ?? '未报告',
-        '提示词摘要': attempt.promptDigest ?? '—', '内容摘要': attempt.contentDigest ?? '—',
+        '开始时间': time(attempt.startedAt),
+        '完成时间': attempt.completedAt === null ? '—' : time(attempt.completedAt),
       }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <details className="admin-tech-details"><summary>技术标识与摘要</summary><dl className="archive-facts">{Object.entries({
+        '请求 ID': attempt.requestId, '尝试 ID': id, '房间 ID': attempt.roomId, '对局 ID': attempt.gameId,
+        '操作者 ID': attempt.actorId, '提示词摘要': attempt.promptDigest ?? '—', '内容摘要': attempt.contentDigest ?? '—',
+      }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></details>
       <button className="text-button" type="button" onClick={() => onGame(attempt.gameId)}>查看对应对局</button>
       {attempt.expired || !detail ? <p className="records-message">调试正文已到期，仅保留请求元数据。</p> : <>
-        <Body title="完整请求体" value={detail.requestBody} /><Body title="原始响应体" value={detail.responseBody} />
-        <Body title="模型回复" value={detail.responseText} /><Body title="解析结果" value={json(detail.parsedResult)} />
-        <Body title="执行结果" value={json(detail.executionResult)} /><Body title="错误信息" value={json(detail.error)} />
+        <Body title="错误信息" value={json(detail.error)} /><Body title="完整请求体" value={detail.requestBody} />
+        <Body title="原始响应体" value={detail.responseBody} /><Body title="模型回复" value={detail.responseText} />
+        <Body title="解析结果" value={json(detail.parsedResult)} /><Body title="执行结果" value={json(detail.executionResult)} />
       </>}
     </>}
   </section>;

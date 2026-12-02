@@ -10,6 +10,7 @@ export function llmRequestStart(input: LlmRequestStart): LlmRequestDetail {
   const { attemptId, requestId, kind, gameId, roomId, actorId, actorKind, seat, day, task, model, startedAt } = input;
   return {
     ...emptyLlmBodies, attemptId, requestId, kind, gameId, roomId, actorId, actorKind, seat, day, task, model, startedAt,
+    provider: input.provider ?? null,
     roleId: input.roleId ?? null, promptDigest: input.promptDigest ?? null, contentDigest: input.contentDigest ?? null,
     requestBody: input.requestBody ?? null,
     completedAt: null, durationMs: null, usage: null, status: 'pending',

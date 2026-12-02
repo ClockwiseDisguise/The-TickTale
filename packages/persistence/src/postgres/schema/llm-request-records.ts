@@ -48,6 +48,7 @@ export const llmRequestRecords = pgTable('llm_request_records', {
   day: integer('day').notNull(),
   task: text('task').notNull(),
   model: text('model').notNull(),
+  provider: text('provider'),
   promptDigest: text('prompt_digest'),
   contentDigest: text('content_digest'),
   startedAt: bigint('started_at', { mode: 'number' }).notNull(),

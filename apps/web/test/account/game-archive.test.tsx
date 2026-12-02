@@ -10,7 +10,7 @@ const game = { gameId: 'g1', roomId: 'r1', title: '月下小镇', source: 'room'
   startedAt: 100, endedAt: null, status: 'running', winner: null, revealed: false, incomplete: false };
 const mine = { ...game, canFavorite: false, favorited: false };
 const trace = { attemptId: 'try1', requestId: 'req1', kind: 'initial', gameId: 'g1', roomId: 'r1', actorId: 'actor1',
-  actorKind: 'player', roleId: null, seat: 1, day: 1, task: 'speak', model: 'test-model', startedAt: 100,
+  actorKind: 'player', roleId: null, seat: 1, day: 1, task: 'speak', model: 'test-model', provider: 'ustc', startedAt: 100,
   completedAt: 102, durationMs: 2, promptDigest: null, contentDigest: null, status: 'failed', usage: null,
   parseStatus: 'skipped', executionStatus: 'unknown', expired: false };
 const body = { ...trace, requestBody: '{"prompt":"私有提示"}', responseBody: null, responseText: null, parsedResult: null,

@@ -41,7 +41,7 @@ export function createLlmRequestRecorder(repository: LlmRequestRepository, now: 
       const attempt = { id, parsed: false };
       active.set(info.requestId, attempt);
       enqueue(id, () => repository.start({ ...actor, gameId, roomId: actor.roomId as RoomId, startedAt, attemptId: id,
-        requestId: info.requestId, kind: info.attempt, task: info.task, model: info.model, day: info.day,
+        requestId: info.requestId, kind: info.attempt, task: info.task, model: info.model, provider: info.provider, day: info.day,
         roleId: info.roleId as RoleId | undefined, promptDigest: info.promptDigest, contentDigest: info.contentDigest, requestBody: info.requestBody }));
       let interrupted = false;
       return {

@@ -69,18 +69,27 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
       <button aria-busy={list.loading} className="text-button refresh-button" type="button" disabled={list.loading || writing} onClick={list.refresh}><RefreshCw className={list.loading ? 'spin' : undefined} size={16} />刷新记录</button></div>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
     {list.data && (!list.data.items.length ? <EmptyState icon={<FileClock size={28} />} title={search ? '没有符合条件的对局' : '还没有对局记录'}
-      description={search ? '调整筛选条件后再试。' : '开局后可以在这里查看记录。'} /> : <ul className="record-list">{list.data.items.map(item => {
-      const personal = 'canFavorite' in item ? item as GameRecordSummaryDto : null;
-      return <li key={item.gameId}><button type="button" className="record-open" aria-label={'查看对局 ' + (item.title ?? item.gameId) + ' 详情'} onClick={() => open(item.gameId)}>
-        <span className="record-identity"><strong>{item.title ?? item.gameId}</strong><span className="admin-status">{status[item.status]}</span>
-          <small>{source[item.source]} · {roster[item.roster]}阵容 · {storyteller[item.storytellerType]}说书人</small>
-          <small>{item.startedAt !== null ? '开局 ' + time(item.startedAt) : '结束 ' + time(item.endedAt)}{item.incomplete && ' · 记录可能不完整'}</small>
-        </span><ChevronRight size={18} className="record-open__chevron" /></button>
-        {personal && (personal.canFavorite || personal.favorited) && <button type="button" className="record-favorite icon-button"
-          aria-label={(personal.favorited ? '取消收藏' : '收藏') + '对局 ' + item.gameId} aria-pressed={personal.favorited}
-          disabled={writing || list.loading || !!list.error} onClick={() => void favorite(personal)}><Star size={18} fill={personal.favorited ? 'currentColor' : 'none'} /></button>}
-      </li>;
-    })}</ul>)}
+      description={search ? '调整筛选条件后再试。' : '开局后可以在这里查看记录。'} /> : <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>对局</th><th>状态</th><th>阵容 / 说书人</th><th>来源</th><th>时间</th><th className="admin-table__actions">操作</th></tr></thead>
+      <tbody>{list.data.items.map(item => {
+        const personal = 'canFavorite' in item ? item as GameRecordSummaryDto : null;
+        const badge = item.status === 'running' ? 'admin-badge admin-badge--active'
+          : item.status === 'finished' ? 'admin-badge admin-badge--ok' : 'admin-badge admin-badge--fail';
+        return <tr key={item.gameId}>
+          <td><span className="admin-table__primary">{item.title ?? '未命名对局'}</span>{item.incomplete && <span className="admin-table__muted"> · 不完整</span>}</td>
+          <td className="admin-table__nowrap"><span className={badge}>{status[item.status]}</span></td>
+          <td className="admin-table__nowrap">{roster[item.roster]}<span className="admin-table__muted"> · {storyteller[item.storytellerType]}说书人</span></td>
+          <td className="admin-table__nowrap admin-table__muted">{source[item.source]}</td>
+          <td className="admin-table__nowrap admin-table__muted">{item.startedAt !== null ? time(item.startedAt) : time(item.endedAt)}</td>
+          <td className="admin-table__actions">
+            {personal && (personal.canFavorite || personal.favorited) && <button type="button" className="record-favorite icon-button"
+              aria-label={(personal.favorited ? '取消收藏' : '收藏') + '对局 ' + item.gameId} aria-pressed={personal.favorited}
+              disabled={writing || list.loading || !!list.error} onClick={() => void favorite(personal)}><Star size={15} fill={personal.favorited ? 'currentColor' : 'none'} /></button>}
+            <button type="button" className="admin-table__link" aria-label={'查看对局 ' + (item.title ?? item.gameId) + ' 详情'} onClick={() => open(item.gameId)}>详情<ChevronRight size={14} /></button>
+          </td>
+        </tr>;
+      })}</tbody>
+    </table></div>)}
     <Pager index={index} more={!!list.data?.nextCursor} busy={list.loading || writing} previous={previous}
       next={() => { if (list.data?.nextCursor) next(list.data.nextCursor); }} />
   </div>;

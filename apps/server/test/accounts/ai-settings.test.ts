@@ -170,6 +170,7 @@ describe('account AI settings HTTP API', () => {
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
       id: 'primary',
       presetId: primary.id,
+      provider: primary.name,
       baseUrl: 'https://api.example.com/v1',
       model: 'model-a-v2',
       apiKey: 'sk-secret-one',
@@ -188,6 +189,7 @@ describe('account AI settings HTTP API', () => {
     expect(await server.services.aiSettings.credentials(id as AccountId)).toEqual([{
       id: 'primary',
       presetId: backup.id,
+      provider: backup.name,
       baseUrl: 'https://backup.example.com/v1',
       model: 'model-a-v2',
       apiKey: '',

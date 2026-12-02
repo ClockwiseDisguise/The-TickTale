@@ -1,11 +1,23 @@
 import type { ChatCompletionFailure, ModelRequestInfo, RequestReceipt } from './chat-completion.js';
 
 export interface ModelTraceOrigin extends ModelRequestInfo {
+  readonly provider?: string | null;
   readonly requestId: string;
   readonly day: number;
   readonly roleId?: string | null;
   readonly promptDigest?: string;
   readonly contentDigest?: string;
+}
+
+/** 优先使用预设名；未传入时回退到接口主机名，便于在调试界面识别服务来源。 */
+export function resolveTraceProvider(credential: { readonly provider?: string; readonly baseUrl: string }): string | undefined {
+  const named = credential.provider?.trim();
+  if (named) return named;
+  try {
+    return new URL(credential.baseUrl).host || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface ModelTraceCompletion extends RequestReceipt {
@@ -82,7 +94,15 @@ export function createModelTrace(observer: ModelTraceObserver | undefined, origi
     try { void Promise.resolve(callback()).catch(() => {}); } catch { /* Recording is best effort. */ }
   };
   return {
-    start(body: string) { notify(() => (sink = observer({ ...origin, model: redact(origin.model), requestBody: redact(body) }))); },
+    start(body: string) {
+      const provider = origin.provider == null ? origin.provider : redact(origin.provider);
+      notify(() => (sink = observer({
+        ...origin,
+        ...(provider === undefined ? {} : { provider }),
+        model: redact(origin.model),
+        requestBody: redact(body),
+      })));
+    },
     interrupt(reason: 'aborted' | 'timeout') { notify(() => sink?.interrupted?.(reason)); },
     complete(receipt: ModelTraceCompletion) {
       notify(() => sink?.complete({ ...receipt, usage: receipt.usage && { ...receipt.usage },

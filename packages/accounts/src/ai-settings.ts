@@ -29,6 +29,8 @@ function generationControls(entry: GenerationControls): GenerationControls {
 export interface AiModelEntry extends GenerationControls {
   readonly id: string;
   readonly presetId: string;
+  /** 预设名称，便于在调试日志中区分同模型名下的不同服务来源。 */
+  readonly provider?: string;
   /** 由预设解析出的当前地址；修订号变化后地址更新，但旧 key 同时被清空。 */
   readonly baseUrl: string;
   readonly model: string;
@@ -105,6 +107,7 @@ interface StoredEntry extends GenerationControls {
 interface ResolvedEntry extends StoredEntry {
   /** 预设不可用时为 null，条目的其余信息仍保留。 */
   readonly baseUrl: string | null;
+  readonly provider?: string;
   readonly available: boolean;
   readonly capabilities?: AiModelCapabilities;
 }
@@ -143,6 +146,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
       return {
         ...entry,
         baseUrl,
+        provider: preset.name,
         apiKey: entry.presetRevision === preset.revision ? entry.apiKey : '',
         available: true,
         ...(preset.capabilities === undefined ? {} : { capabilities: structuredClone(preset.capabilities) }),
@@ -238,6 +242,7 @@ export function createAiSettingsService(deps: AiSettingsServiceDeps): AiSettings
           ? [{
             id: entry.id,
             presetId: entry.presetId,
+            ...(entry.provider === undefined ? {} : { provider: entry.provider }),
             baseUrl: entry.baseUrl,
             model: entry.model,
             apiKey: entry.apiKey,

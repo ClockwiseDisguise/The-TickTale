@@ -1,4 +1,4 @@
-import { createModelTrace, type ModelTraceObserver } from '../client/model-trace.js';
+import { createModelTrace, resolveTraceProvider, type ModelTraceObserver } from '../client/model-trace.js';
 import { allowsPlayerCount } from '@ticktale/core';
 import type {
   RegistrationOption,
@@ -197,6 +197,7 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
     try {
       credentials = (await prepare(() => options.loadCredentials()))
         .map((credential) => ({
+          ...(credential.provider === undefined ? {} : { provider: credential.provider.trim() }),
           baseUrl: credential.baseUrl.trim(),
           model: credential.model.trim(),
           apiKey: credential.apiKey.trim(),
@@ -235,7 +236,9 @@ export function createLlmStoryteller(options: LlmStorytellerOptions): Storytelle
         if (available <= 0) break;
         if (options.signal?.aborted) throw cancelled();
         const attempt = repair ? 'repair' : attempts > 1 ? 'fallback' : 'initial';
+        const provider = resolveTraceProvider(credential);
         const trace = requestId && options.onTrace ? createModelTrace(options.onTrace, { model: credential.model,
+          ...(provider === undefined ? {} : { provider }),
           task: 'storyteller', attempt, requestId, day: context?.day ?? 0, roleId,
           promptDigest: prompt.promptDigest, contentDigest: context?.directorGuides?.contentDigest }, credentials.map(row => row.apiKey)) : undefined;
         try {

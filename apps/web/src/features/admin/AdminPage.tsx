@@ -178,14 +178,25 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
       {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />
-        : <ul className="admin-list">{data.kind === 'accounts' ? data.rows.map(account => <li key={account.id}>
+        : data.kind === 'accounts' ? <ul className="admin-list">{data.rows.map(account => <li key={account.id}>
           <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} />
           <div className="admin-row-main"><strong>{account.displayName}<span className="admin-status">{account.role === 'admin' ? '管理员' : '用户'} · {account.status === 'active' ? '正常' : '已停用'}</span></strong><span>@{account.username}</span><small>{account.email}</small></div>
           <div className="admin-row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed(account)}>查看主页</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
-        </li>) : data.rows.map(room => <li key={room.id}><div className="admin-row-main"><strong>{room.title}<span className="admin-status">{roomStatus[room.status]}</span></strong><span>房间 {room.id} · 房主 {room.hostDisplayName ?? '暂无'} · 说书人 {room.storytellerDisplayName ?? '暂无'}</span><small>{room.occupiedSeats} / {room.seatCount} 座 · {room.memberCount} 位成员 · {room.script?.name ?? '未选剧本'}{room.hasActiveGame ? ' · 对局进行中' : ''}</small></div><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></li>)}</ul>}
+        </li>)}</ul>
+        : <div className="admin-table-wrap"><table className="admin-table">
+          <thead><tr><th>房间</th><th>状态</th><th>剧本</th><th>房主 / 说书人</th><th>人数</th><th className="admin-table__actions">操作</th></tr></thead>
+          <tbody>{data.rows.map(room => <tr key={room.id}>
+            <td><span className="admin-table__primary">{room.title}</span></td>
+            <td className="admin-table__nowrap"><span className={`admin-badge ${room.status === 'playing' ? 'admin-badge--active' : room.status === 'closed' ? 'admin-badge--muted' : ''}`}>{roomStatus[room.status]}</span>{room.hasActiveGame && <span className="admin-table__muted"> · 对局中</span>}</td>
+            <td className="admin-table__nowrap">{room.script?.name ?? '未选剧本'}</td>
+            <td className="admin-table__nowrap">{room.hostDisplayName ?? '暂无'}<span className="admin-table__muted"> / {room.storytellerDisplayName ?? '暂无'}</span></td>
+            <td className="admin-table__nowrap">{room.occupiedSeats}/{room.seatCount} 座<span className="admin-table__muted"> · {room.memberCount} 人</span></td>
+            <td className="admin-table__actions"><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></td>
+          </tr>)}</tbody>
+        </table></div>}
         <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={stale || busy || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={stale || busy || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}
       </>}
     </section>

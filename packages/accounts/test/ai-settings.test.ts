@@ -181,7 +181,7 @@ describe('AI settings service', () => {
     expect(stored.payload).not.toContain(key);
     expect(stored.payload).not.toContain('api.example.com');
     expect(await service.credentials(alice)).toEqual([{
-      id: 'entry-1', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: key,
+      id: 'entry-1', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v1', model: 'model-a', apiKey: key,
     }]);
   });
 
@@ -198,11 +198,11 @@ describe('AI settings service', () => {
       .toEqual(['enabled', 'auto', 'disabled']);
     expect(await service.credentials(alice)).toEqual([
       {
-        id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k', thinking: 'enabled',
+        id: 'one', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k', thinking: 'enabled',
       },
-      { id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2' },
+      { id: 'two', presetId: 'backup', provider: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2' },
       {
-        id: 'three', presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', model: 'c', apiKey: 'k3', thinking: 'disabled',
+        id: 'three', presetId: 'local', provider: 'local', baseUrl: 'http://127.0.0.1:11434/v1', model: 'c', apiKey: 'k3', thinking: 'disabled',
       },
     ]);
 
@@ -246,7 +246,7 @@ describe('AI settings service', () => {
       hasKey: true, available: true, thinking: 'auto',
     }]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k',
+      id: 'one', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: 'k',
     }]);
   });
 
@@ -257,7 +257,7 @@ describe('AI settings service', () => {
 
     await service.update(alice, [{ id: 'one', presetId: 'primary', model: 'b', apiKey: '' }]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'b', apiKey: 'first-key',
+      id: 'one', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v1', model: 'b', apiKey: 'first-key',
     }]);
 
     // 更换预设后旧 key 自动失效，条目保留但等待重新填写。
@@ -269,7 +269,7 @@ describe('AI settings service', () => {
       hasKey: false, available: true, thinking: 'auto',
     }]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: '',
+      id: 'one', presetId: 'backup', provider: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: '',
     }]);
 
     await service.update(alice, [{ id: 'one', presetId: 'backup', model: 'b', apiKey: 'second-key' }]);
@@ -288,7 +288,7 @@ describe('AI settings service', () => {
       ...current, baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 2,
     });
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', apiKey: '',
+      id: 'one', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v2', model: 'a', apiKey: '',
     }]);
     expect(await service.get(alice)).toMatchObject({
       entries: [{ id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v2', hasKey: false, available: true }],
@@ -312,7 +312,7 @@ describe('AI settings service', () => {
     const current = presets.rows.get('primary')!;
     presets.rows.set('primary', { ...current, revision: current.revision + 1, updatedAt: 2 });
     expect(await service.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: '',
+      id: 'one', presetId: 'primary', provider: 'primary', baseUrl: 'https://api.example.com/v1', model: 'a', apiKey: '',
     }]);
   });
 
@@ -340,7 +340,7 @@ describe('AI settings service', () => {
       },
     ]);
     expect(await service.credentials(alice)).toEqual([{
-      id: 'two', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2',
+      id: 'two', presetId: 'backup', provider: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'k2',
     }]);
     // 存量条目在禁用期间不能沿用旧 key 保存，新条目也不能引用禁用预设。
     await expect(service.update(alice, [{ id: 'one', presetId: 'primary', model: 'm2', apiKey: '' }]))
@@ -536,7 +536,7 @@ describe('AI settings service', () => {
       hasKey: true, available: true, thinking: 'auto',
     }]);
     expect(await rotated.credentials(alice)).toEqual([{
-      id: 'one', presetId: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'new-key',
+      id: 'one', presetId: 'backup', provider: 'backup', baseUrl: 'https://backup.example.com/v1', model: 'b', apiKey: 'new-key',
     }]);
   });
 });

@@ -17,6 +17,7 @@ export const llmRequestMetadataSchema = z.strictObject({
   attemptId: identifierSchema, requestId: z.string(), kind: z.enum(['initial', 'repair', 'fallback']),
   gameId: identifierSchema, roomId: identifierSchema, actorId: identifierSchema, actorKind, roleId: z.string().nullable(),
   seat: z.number().int().positive().nullable(), day: timestampSchema, task: z.string(), model: z.string(),
+  provider: z.string().nullable(),
   startedAt: timestampSchema, completedAt: timestampSchema.nullable(), durationMs: timestampSchema.nullable(),
   promptDigest: z.string().nullable(), contentDigest: z.string().nullable(), status,
   usage: z.strictObject({ inputTokens: timestampSchema, outputTokens: timestampSchema, cachedInputTokens: timestampSchema.optional() }).nullable(),

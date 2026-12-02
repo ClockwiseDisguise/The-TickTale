@@ -1,14 +1,32 @@
 import { useCallback, useRef, useState } from 'react';
 import { ChevronRight, Search } from 'lucide-react';
-import type { LlmRequestListDto } from '@ticktale/protocol';
+import type { LlmRequestListDto, LlmRequestMetadataDto } from '@ticktale/protocol';
 import { Pager, ReadState, SelectFilter, time } from '../records/controls';
 import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
 import { listAttempts } from './llmTransport';
-import { AttemptDetail, transportStatus } from './AttemptDetail';
+import { AttemptDetail, attemptKind, executionStatus, parseStatus, taskLabel, transportStatus } from './AttemptDetail';
 
 const initial = { gameId: '', actorId: '', actorKind: '', roleId: '', seat: '', task: '', model: '', status: '', startedFrom: '', startedTo: '' };
 const fields = { gameId: '对局 ID', model: '模型', task: '任务', actorId: '发起方 ID', roleId: '角色 ID', seat: '座位' };
+
+function formatDuration(ms: number | null) {
+  if (ms === null) return '—';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+}
+
+function formatUsage(usage: LlmRequestMetadataDto['usage']) {
+  if (!usage) return '—';
+  return `${usage.inputTokens}/${usage.outputTokens}`;
+}
+
+function statusTone(status: LlmRequestMetadataDto['status']) {
+  if (status === 'succeeded') return 'admin-badge admin-badge--ok';
+  if (status === 'failed') return 'admin-badge admin-badge--fail';
+  if (status === 'pending') return 'admin-badge admin-badge--active';
+  return 'admin-badge admin-badge--muted';
+}
+
 export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGame(id: string): void; onDenied(): void }) {
   const [draft, setDraft] = useState({ ...initial, gameId });
   const [filter, setFilter] = useState(draft);
@@ -52,11 +70,21 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
         <button className="text-button" type="button" onClick={() => { setDraft(initial); apply(initial); }}>清空筛选</button></div>
     </form>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
-    {list.data && (list.data.items.length ? <ul className="record-list">{list.data.items.map(item =>
-      <li key={item.attemptId}><button type="button" className="record-open" aria-label={'查看请求 ' + item.attemptId} onClick={() => setSelected(item.attemptId)}>
-        <span className="record-identity"><strong>{item.model}</strong><span className="admin-status">{transportStatus[item.status]}</span>
-          <small>{item.task} · {item.actorKind === 'storyteller' ? '说书人' : '玩家'} {item.seat === null ? item.actorId : item.seat + ' 号'} · {time(item.startedAt)}</small>
-          <small>{item.attemptId}{item.expired && ' · 正文已到期'}</small></span><ChevronRight size={18} className="record-open__chevron" /></button></li>)}</ul>
+    {list.data && (list.data.items.length ? <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>时间</th><th>服务 / 模型</th><th>发起方</th><th>任务</th><th>状态</th><th>耗时 / Token</th><th className="admin-table__actions">操作</th></tr></thead>
+      <tbody>{list.data.items.map(item => <tr key={item.attemptId}>
+        <td className="admin-table__nowrap admin-table__muted">{time(item.startedAt)}</td>
+        <td>{item.provider && <><span className="admin-badge admin-badge--muted">{item.provider}</span>{' '}</>}<span className="admin-table__primary">{item.model}</span>{item.kind !== 'initial' && <span className="admin-table__muted"> · {attemptKind[item.kind]}</span>}</td>
+        <td className="admin-table__nowrap">{item.actorKind === 'storyteller' ? '说书人' : item.seat !== null ? `${item.seat} 号` : '玩家'}{item.roleId ? ` · ${item.roleId}` : ''}</td>
+        <td className="admin-table__nowrap">{taskLabel(item.task)}<span className="admin-table__muted"> · D{item.day}</span></td>
+        <td className="admin-table__nowrap"><span className={statusTone(item.status)}>{transportStatus[item.status]}</span>
+          {item.parseStatus === 'failed' && <span className="admin-table__muted"> · 解析{parseStatus[item.parseStatus]}</span>}
+          {item.executionStatus !== 'unknown' && item.executionStatus !== 'accepted' && <span className="admin-table__muted"> · {executionStatus[item.executionStatus]}</span>}
+          {item.expired && <span className="admin-table__muted"> · 已到期</span>}</td>
+        <td className="admin-table__nowrap">{formatDuration(item.durationMs)}<span className="admin-table__muted"> · {formatUsage(item.usage)}</span></td>
+        <td className="admin-table__actions"><button type="button" className="admin-table__link" aria-label={'查看请求 ' + item.attemptId} onClick={() => setSelected(item.attemptId)}>详情<ChevronRight size={14} /></button></td>
+      </tr>)}</tbody>
+    </table></div>
       : <p className="records-message">没有符合条件的模型请求。</p>)}
     <Pager index={pages.length} more={!!list.data?.nextCursor} busy={list.loading} previous={() => setPages(pages.slice(0, -1))}
       next={() => { if (list.data?.nextCursor) setPages([...pages, list.data.nextCursor]); }} />
