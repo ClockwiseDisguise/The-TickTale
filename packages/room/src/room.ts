@@ -126,7 +126,7 @@ export interface Room {
   aiSpeech?: AiSpeechConfig;
   times?: GameTimes;
   readonly id: RoomId;
-  readonly title: string;
+  title: string;
   status: RoomState;
   hostId: AccountId;
   storyteller: RoomStoryteller;

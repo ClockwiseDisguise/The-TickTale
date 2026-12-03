@@ -186,6 +186,7 @@ export function projectSnapshot({
     roomMembers, memberLimit: latest?.room.memberLimit,
     personas: latest?.personas ?? [],
     storytellerKind: latest?.room.storyteller.kind,
+    roomTitle: latest?.room.title ?? room.title,
     isRoomHost: latest?.room.hostId === room.profile.id,
     canStartGame: latest?.setup.readiness.canStart,
     eventNotice: game?.phase === 'day' ? (() => { const dawn = journal.entries.findLast(entry => entry.event.type === 'phase.changed' && entry.event.stage === 'dawn'); return dawn ? renderJournalEntry(dawn, name) : undefined; })() : undefined,

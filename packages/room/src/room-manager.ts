@@ -202,6 +202,8 @@ export interface RoomManager {
   removeFromSeat(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   transferHost(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   transferStoryteller(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
+  /** 房主改名：准备期与对局中都允许；标题按房间域规则规范化。 */
+  rename(roomId: RoomId, actorId: AccountId, title: string): Promise<RoomView>;
   kick(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   ban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   unban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
@@ -902,6 +904,17 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       requireHumanMember(room, targetId);
       if (room.hostId === targetId) return false;
       room.hostId = targetId;
+      return true;
+    }),
+    rename: (id, actorId, title) => changeIn(async roomId => {
+      const room = await find(roomId);
+      assertRoomAction(room, 'read');
+      return room;
+    }, id, (room) => {
+      requireHost(room, actorId);
+      const next = normalizeTitle(title);
+      if (room.title === next) return false;
+      room.title = next;
       return true;
     }),
     async chooseStoryteller(id, actorId, kind) {

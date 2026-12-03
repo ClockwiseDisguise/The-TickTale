@@ -291,6 +291,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.ban': result = await manager.ban(id!, aid, request.payload.targetId as AccountId); break;
         case 'room.unban': result = await manager.unban(id!, aid, request.payload.targetId as AccountId); break;
         case 'room.setVisibility': result = await manager.setVisibility(id!, aid, request.payload.visibility); break;
+        case 'room.rename': result = await manager.rename(id!, aid, request.payload.title); break;
         case 'room.close': result = await manager.close(id!, aid); break;
 
         case 'room.setScript': result = await manager.setScript(id, aid, { ...request.payload.script, roles: request.payload.script.roles as RoleId[] }); break;

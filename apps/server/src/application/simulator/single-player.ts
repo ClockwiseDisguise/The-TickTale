@@ -37,7 +37,7 @@ interface OwnerSlot {
 }
 
 const blockedRequests = new Set<ClientRequest['type']>([
-  'room.create', 'room.list', 'room.mine', 'room.join', 'room.leave', 'room.close',
+  'room.create', 'room.list', 'room.mine', 'room.join', 'room.leave', 'room.close', 'room.rename',
   'room.kick', 'room.ban', 'room.unban', 'room.transferHost', 'room.transferStoryteller',
   'room.chooseStoryteller',
 ]);
