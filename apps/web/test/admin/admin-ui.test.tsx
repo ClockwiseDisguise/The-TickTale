@@ -31,7 +31,7 @@ it('restores the admin route after validating the actual session', async () => {
 });
 it('hides the admin entry and makes no admin requests for ordinary accounts', () => {
   // 顶栏会同步一次好友备注，除此之外普通账号不应发起任何请求。
-  const fetcher = vi.fn(async () => Response.json({ friends: [], total: 0, limit: 100 }));
+  const fetcher = vi.fn(async (_path: string) => Response.json({ friends: [], total: 0, limit: 100 }));
   vi.stubGlobal('fetch', fetcher);
   render(<><AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} /><AdminPage profile={profile} onHome={() => {}} /></>);
   fireEvent.click(screen.getByRole('button', { name: /个人菜单/ }));
