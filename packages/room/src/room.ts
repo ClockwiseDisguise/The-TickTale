@@ -110,6 +110,8 @@ export interface RoomMember extends RoomActor {
   readonly ai?: true;
   /** AI 座位锁定的人设卡 id；昵称由人设卡提供，入座时写入 displayName。 */
   personaId?: string;
+  /** 独立分配的 AI 头像编号；不随人设变更。 */
+  readonly aiAvatarId?: number;
   /** null 表示未占玩家座位；说书人必须保持 null。 */
   seat: number | null;
   readonly joinedAt: number;
@@ -212,6 +214,7 @@ export function roomView(room: Room): RoomView {
       ...(member.cardBackId ? { cardBackId: member.cardBackId } : {}),
       ...(member.ai === true ? { ai: true as const } : {}),
       ...(member.personaId ? { personaId: member.personaId } : {}),
+      ...(member.aiAvatarId !== undefined ? { aiAvatarId: member.aiAvatarId } : {}),
     })),
     version: room.version, createdAt: room.createdAt, updatedAt: room.updatedAt,
   };

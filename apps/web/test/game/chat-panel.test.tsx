@@ -354,18 +354,18 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
   expect(screen.getByText('真人消息').closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe(humanAvatar);
 });
 
-it('prefers a persona avatar for AI seats and keeps the seat badge when none is mapped', async () => {
+it('shows an independently assigned AI avatar and keeps the seat badge when none is assigned', async () => {
   const { chat } = fixture();
   const members = [
-    { id: 'bot', name: '粉精灵', avatar: '/persona-avatar/pink-elf.webp', seat: 3, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: 'bot', name: '粉精灵', avatar: '/persona-avatar/3.jpg', seat: 3, aiControlled: true, host: false, storyteller: false, self: false },
     { id: 'bot2', name: '旧信使', seat: 4, aiControlled: true, host: false, storyteller: false, self: false },
   ];
   chat.history.mockResolvedValue({ channel: 'public', entries: [
-    { ...entry(1, '人设头像'), sender: { accountId: 'bot', displayName: '粉精灵' } },
+    { ...entry(1, '编号头像'), sender: { accountId: 'bot', displayName: '粉精灵' } },
     { ...entry(2, '无头像'), sender: { accountId: 'bot2', displayName: '旧信使' } },
   ], head: 2, hasMore: false });
   render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
-  expect((await screen.findByText('人设头像')).closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/pink-elf.webp');
+  expect((await screen.findByText('编号头像')).closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/3.jpg');
   const fallback = (await screen.findByText('无头像')).closest('.chat-message')!;
   expect(fallback.querySelector('img')).toBeNull();
   expect(fallback.querySelector('.avatar')?.textContent).toBe('4');

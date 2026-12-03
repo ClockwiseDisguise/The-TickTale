@@ -23,8 +23,10 @@ export const roomMemberSchema = z.strictObject({
   cardBackId: identifierSchema.optional(),
   /** 服务端补位的 AI 座位；只在为 true 时出现，普通成员不带该字段。 */
   ai: z.literal(true).optional(),
-  /** AI 座位锁定的人设卡 id；头像由前端按 id 映射，昵称已写进 displayName。 */
+  /** AI 座位锁定的人设卡 id；昵称已写进 displayName，与头像无关。 */
   personaId: identifierSchema.optional(),
+  /** 服务端独立分配的 AI 头像编号。 */
+  aiAvatarId: z.number().int().positive().optional(),
 });
 
 export const storytellerSchema = z.discriminatedUnion('kind', [
@@ -59,7 +61,7 @@ export const roomViewSchema = z.strictObject({
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
     /** AI 必须占座，且不能同时是房主：AI 不经 join 进入，房主职责仍需真人承担。 */
     || room.members.some((member) => member.ai === true && (member.seat === null || member.accountId === room.hostId))
-    || room.members.some((member) => member.ai !== true && member.personaId !== undefined)
+    || room.members.some((member) => member.ai !== true && (member.personaId !== undefined || member.aiAvatarId !== undefined))
     || (room.status !== 'closed' && (!ids.has(room.hostId)
       || (room.storyteller.kind === 'human' && (!storyteller || storyteller.seat !== null))))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent room snapshot' });

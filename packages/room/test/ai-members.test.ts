@@ -39,6 +39,55 @@ const personas = [
   { id: 'timid-canary', nickname: '怯雀' },
 ];
 
+const aiAvatarIds = Array.from({ length: 11 }, (_, index) => index + 1);
+
+it('assigns avatars independently of personas and keeps both catalogues diverse', async () => {
+  const manager = await lobby({ deps: { personas, aiAvatarIds } });
+  const view = await manager.fillAiSeats(id, owner.accountId);
+  const bots = view.members.filter(member => member.ai);
+  expect(new Set(bots.map(bot => bot.aiAvatarId)).size).toBe(5);
+  expect(new Set(bots.map(bot => bot.personaId)).size).toBe(5);
+  for (const bot of bots) expect(aiAvatarIds).toContain(bot.aiAvatarId);
+  const first = bots[0]!;
+  const replacement = personas.find(persona => persona.id !== first.personaId)!;
+  const changed = await manager.setAiPersona(id, owner.accountId, first.accountId, replacement.id);
+  expect(changed.members.find(member => member.accountId === first.accountId)?.aiAvatarId).toBe(first.aiAvatarId);
+  expect((await manager.peek(id)).members.find(member => member.accountId === first.accountId)?.aiAvatarId).toBe(first.aiAvatarId);
+});
+
+it('balances repeats after either catalogue is exhausted, even with a constant random pick', async () => {
+  const random = { ...createTestRandom(), pick: <T>(items: readonly T[]): T => items[0]! };
+  const manager = await lobby({ seats: 20, limit: 32, deps: { personas, aiAvatarIds, random } });
+  const bots = (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  const counts = (keys: readonly (string | number)[], selected: readonly (string | number | undefined)[]) =>
+    keys.map(key => selected.filter(value => value === key).length);
+  for (const distribution of [counts(aiAvatarIds, bots.map(bot => bot.aiAvatarId)), counts(personas.map(persona => persona.id), bots.map(bot => bot.personaId))]) {
+    expect(Math.max(...distribution) - Math.min(...distribution)).toBeLessThanOrEqual(1);
+  }
+});
+
+it('uses a separate random draw for avatars instead of deriving them from the chosen persona', async () => {
+  const fill = async (lastAvatar: boolean) => {
+    const random = { ...createTestRandom(), pick: <T>(items: readonly T[]): T =>
+      typeof items[0] === 'number' && lastAvatar ? items.at(-1)! : items[0]! };
+    const manager = await lobby({ deps: { personas, aiAvatarIds, random } });
+    return (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  };
+  const first = await fill(false), second = await fill(true);
+  expect(first.map(bot => bot.personaId)).toEqual(second.map(bot => bot.personaId));
+  expect(first.map(bot => bot.aiAvatarId)).not.toEqual(second.map(bot => bot.aiAvatarId));
+});
+
+it('avoids existing avatars during later fills and can assign an avatar without a persona catalogue', async () => {
+  const manager = await lobby({ deps: { aiAvatarIds } });
+  const first = (await manager.addAiAtSeat(id, owner.accountId, 1)).members.find(member => member.ai)!;
+  const bots = (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  expect(new Set(bots.map(bot => bot.aiAvatarId)).size).toBe(5);
+  expect(bots.find(bot => bot.accountId === first.accountId)?.aiAvatarId).toBe(first.aiAvatarId);
+  expect(first.displayName).toBe('AI 玩家 1号');
+  expect(first.personaId).toBeUndefined();
+});
+
 it('assigns each filled AI seat a distinct persona and nickname', async () => {
   const manager = await lobby({ deps: { personas } });
   const view = await manager.fillAiSeats(id, owner.accountId);

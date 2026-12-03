@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { createLlmRequestRecorder } from './records/llm-request-recorder.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
@@ -107,7 +108,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
-    personas,
+    personas, aiAvatarIds: AI_AVATAR_IDS,
     archive: archive.observer, flushArchive: archive.flush,
     beforeGameStarted: async (room, gameId) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');

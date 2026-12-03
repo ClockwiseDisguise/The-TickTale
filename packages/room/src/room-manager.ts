@@ -25,12 +25,12 @@ import {
   takeSeat, vacantAiSeats, addAiMembers, isReturningHuman, requireHumanMember, uniqueMemberName,
 } from './lobby.js';
 import type { JoinThrottle, RoomKeyHasher, RoomRepository } from './ports.js';
-import type { AiSeatProfile } from './lobby.js';
 import {
   normalizeScript, randomRolePresets, roomConfigurationView,
   roomSetupView, sameScript, startSeats,
 } from './preparation.js';
 import { cloneRoom, roomSeatIds, roomSummary, roomView } from './room.js';
+import { aiSeatProfiles } from './ai-profiles.js';
 import type {
   Room, RoomActor, RoomConfigurationView, RoomScript, RoomSetupView, RoomStartConfiguration, RoomSummary, RoomView,
   SpectatorVisibility,
@@ -162,6 +162,8 @@ export interface RoomManagerDeps {
   readonly aiMemberId?: () => AccountId;
   /** 内容包的人设清单；补位时逐席分配，房主也可在准备期改选。 */
   readonly personas?: readonly { readonly id: string; readonly nickname: string }[];
+  /** AI 头像编号目录，与人设分别随机分配。 */
+  readonly aiAvatarIds?: readonly number[];
   readonly archive?: import('./game-session.js').RoomArchiveObserver;
   readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
@@ -420,19 +422,6 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   };
   const change = (id: RoomId, mutate: (draft: Room, now: number) => boolean | 'discard' | Promise<boolean>): Promise<RoomView> =>
     changeIn(loadLobby, id, mutate);
-  /** 未用过的人设优先随机；座位多于人设时允许重复，重名由房间层加后缀。 */
-  const seatProfiles = (room: Room, seats: readonly number[]): AiSeatProfile[] | undefined => {
-    const personas = deps.personas;
-    if (!personas?.length) return undefined;
-    const used = new Set(room.members.flatMap(member => member.personaId ? [member.personaId] : []));
-    const fresh = personas.filter(persona => !used.has(persona.id));
-    return seats.map(() => {
-      const picked = deps.random.pick(fresh.length ? fresh : personas);
-      const index = fresh.indexOf(picked);
-      if (index >= 0) fresh.splice(index, 1);
-      return { personaId: picked.id, nickname: picked.nickname };
-    });
-  };
   const fillVacancies = (id: RoomId, actorId: AccountId, seat?: number) => change(id, async (room, now) => {
     requirePreparationController(room, actorId);
     const newId = deps.aiMemberId;
@@ -440,7 +429,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     const seats = vacantAiSeats(room, seat);
     if (!seats.length) return false;
     if (!await deps.aiAvailable?.(room.hostId)) throw new RoomError('ai-model-unavailable', '房主尚未配置可用的玩家模型');
-    addAiMembers(room, seats, now, newId, seatProfiles(room, seats));
+    addAiMembers(room, seats, now, newId, aiSeatProfiles(room.members, seats.length, deps.personas ?? [], deps.aiAvatarIds ?? [], deps.random));
     return true;
   });
   const loadSession = async (

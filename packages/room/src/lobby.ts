@@ -67,10 +67,11 @@ export function vacantAiSeats(room: Room, requestedSeat?: number): number[] {
   return seats;
 }
 
-/** AI 补位时由内容包投影出的逐席人设；昵称直接成为成员显示名。 */
+/** AI 补位时分别分配的人设与头像；更换人设不改变头像。 */
 export interface AiSeatProfile {
-  readonly personaId: string;
-  readonly nickname: string;
+  readonly personaId?: string;
+  readonly nickname?: string;
+  readonly aiAvatarId?: number;
 }
 
 /** 同一人设被多次补位时追加 `·2`、`·3`，让聊天行仍可区分。 */
@@ -98,9 +99,10 @@ export function addAiMembers(
     const profile = profiles?.[index];
     room.members.push({
       accountId,
-      displayName: profile ? uniqueMemberName(room.members, profile.nickname) : `AI 玩家 ${seat}号`,
+      displayName: profile?.nickname ? uniqueMemberName(room.members, profile.nickname) : `AI 玩家 ${seat}号`,
       joinedAt, seat, ai: true,
-      ...(profile ? { personaId: profile.personaId } : {}),
+      ...(profile?.personaId ? { personaId: profile.personaId } : {}),
+      ...(profile?.aiAvatarId !== undefined ? { aiAvatarId: profile.aiAvatarId } : {}),
     });
   });
 }

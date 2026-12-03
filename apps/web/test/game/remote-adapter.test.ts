@@ -77,13 +77,22 @@ it('projects server-marked AI membership independently of seat, nickname or disc
   next.room.members[2]!.displayName = '普通昵称';
   next.room.members[2]!.ai = true;
   next.room.members[2]!.personaId = 'pink-elf';
+  next.room.members[2]!.aiAvatarId = 7;
   const adapter = start(true);
   transport.receive(next);
   transport.status('disconnected');
   expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p1')?.aiControlled).not.toBe(true);
   expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.aiControlled).toBe(true);
-  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.avatar).toBe('/persona-avatar/pink-elf.webp');
-  expect(adapter.getSnapshot().seats.find(seat => seat.number === 2)?.avatar).toBe('/persona-avatar/pink-elf.webp');
+  expect(adapter.getSnapshot().roomMembers?.find(member => member.id === 'p2')?.avatar).toBe('/persona-avatar/7.jpg');
+  expect(adapter.getSnapshot().seats.find(seat => seat.number === 2)?.avatar).toBe('/persona-avatar/7.jpg');
+  next.room.members[2]!.personaId = 'old-letter';
+  next.room.version += 1;
+  transport.receive({ ...next });
+  expect(adapter.getSnapshot().seats.find(seat => seat.number === 2)?.avatar).toBe('/persona-avatar/7.jpg');
+  next.room.members[2]!.aiAvatarId = undefined;
+  next.room.version += 1;
+  transport.receive({ ...next });
+  expect(adapter.getSnapshot().seats.find(seat => seat.number === 2)?.avatar).toBeUndefined();
   adapter.dispose?.();
 });
 

@@ -46,6 +46,15 @@ it('keeps persona ids on AI seats and rejects them on human members', () => {
   }).success).toBe(false);
 });
 
+it('carries an independent numeric AI avatar and rejects it on human members or with invalid ids', () => {
+  const ai = { accountId: 'ai_0123456789ab', displayName: '旧信使', seat: 2, joinedAt: 0, ai: true, personaId: 'old-letter', aiAvatarId: 3 };
+  expect(roomViewSchema.safeParse({ ...room, members: [...room.members, ai] }).success).toBe(true);
+  expect(roomViewSchema.safeParse({ ...room, members: [{ ...room.members[0], aiAvatarId: 3 }] }).success).toBe(false);
+  for (const aiAvatarId of [0, -1, 1.5, 'old-letter']) {
+    expect(roomViewSchema.safeParse({ ...room, members: [...room.members, { ...ai, aiAvatarId }] }).success).toBe(false);
+  }
+});
+
 it('accepts only a member id and a persona id when switching an AI persona', () => {
   const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'persona', type: 'room.setAiPersona' };
   expect(clientRequestSchema.safeParse({ ...request, payload: { roomId: room.id, memberId: 'ai_bot', personaId: 'cold-recorder' } }).success).toBe(true);

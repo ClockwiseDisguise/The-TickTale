@@ -26,13 +26,13 @@ const base = {
 
 it('lets the preparation controller switch an AI persona from the member roster', () => {
   const onSetPersona = vi.fn();
-  const bot: RoomMember = { id: 'bot', name: '冷面书记', avatar: '/persona-avatar/cold-recorder.webp', seat: 3,
+  const bot: RoomMember = { id: 'bot', name: '冷面书记', avatar: '/persona-avatar/11.webp', seat: 3,
     aiControlled: true, personaId: 'cold-recorder', host: false, storyteller: false, self: false };
   render(<RoomMembersPanel {...base} snapshot={hostSnapshot({ phase: 'setup', roomMembers: [...members, bot] })} onSetPersona={onSetPersona} />);
   fireEvent.click(screen.getByRole('button', { name: '冷面书记的更多操作' }));
   const picker = screen.getByRole('combobox', { name: '冷面书记的人设' });
   const row = picker.closest('li')!;
-  expect(row.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/cold-recorder.webp');
+  expect(row.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/11.webp');
   expect((picker as HTMLSelectElement).value).toBe('cold-recorder');
   fireEvent.change(picker, { target: { value: 'pink-elf' } });
   expect(onSetPersona).toHaveBeenCalledWith(expect.objectContaining({ id: 'bot' }), 'pink-elf');

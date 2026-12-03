@@ -1,4 +1,5 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
+import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
@@ -74,6 +75,8 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const filled = await send('room.fillAiSeats', { roomId }) as RoomViewDto;
   const bots = filled.members.filter(member => member.ai);
   expect(bots.map(member => member.seat).sort()).toEqual([1, 2, 4, 5]);
+  expect(new Set(bots.map(member => member.aiAvatarId)).size).toBe(4);
+  for (const bot of bots) expect(AI_AVATAR_IDS).toContain(bot.aiAvatarId);
   const listed = await send('session.get', { roomId }) as { personas: { id: string; nickname: string }[] };
   expect(listed.personas).toHaveLength(7);
   for (const bot of bots) expect(listed.personas.some(persona => persona.id === bot.personaId)).toBe(true);

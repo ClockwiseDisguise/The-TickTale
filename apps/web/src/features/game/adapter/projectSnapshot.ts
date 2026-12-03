@@ -1,7 +1,7 @@
 import { remarkName } from '../../friends/remarkStore';
 import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
-import { personaAvatar } from '../../../shared/personas';
+import { aiAvatarUrl } from '@ticktale/content/ai-avatars';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
@@ -32,7 +32,7 @@ export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? personaAvatar(member.personaId), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
+    id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
     ...(member.personaId ? { personaId: member.personaId } : {}),
     ...(member.ai ? { aiControlled: true } : {}),
     host: member.accountId === latest!.room.hostId,
@@ -87,7 +87,7 @@ export function projectSnapshot({
     const number = index + 1;
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
-    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? (member?.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
