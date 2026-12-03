@@ -596,23 +596,33 @@ describe('public wake scheduling', () => {
   const members = [...defaultMembers, member('c', 4, true), member('d', 5, true), member('e', 6, true)];
   const wakeId = JSON.stringify(['public', 20]);
 
-  it('gives the second AI wake a fresh 60 seconds after the first listener uses 25 seconds', async () => {
+  it.each([
+    [25_000, [['a', 60_000], ['b', 85_000]]],
+    [40_000, [['a', 60_000]]],
+  ] as const)('applies wake freshness to the queued second listener after %i ms', async (elapsed, calls) => {
     const f = fixture('nominations', undefined, members);
+    const fetch = vi.fn<ChatFetch>(async () => ({ ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: '{}' } }] }) }));
     let finishFirst!: () => void;
-    f.spoke.mockImplementationOnce((_, __, call) => new Promise(resolve => {
-      finishFirst = () => resolve({ ...call, answer: { silent: true }, update: {} });
-    }));
-    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    f.spoke.mockImplementation(async (_, __, call) => {
+      await requestChatCompletion({ baseUrl: 'https://unused.invalid', model: 'm', apiKey: 'fake',
+        messages: [{ role: 'user', content: 'test' }], signal: call.signal, fetch });
+      if (call.playerId === 'a') await new Promise<void>(resolve => { finishFirst = resolve; });
+      return { ...call, answer: { silent: true }, update: {} };
+    });
     f.emit(f.event('2号先说，3号接着说。', 'e', undefined, 20));
     await f.at(0);
-    await f.at(25_000);
+    await f.at(elapsed);
     expect(f.scheduled).toMatchObject([{ playerId: 'a', opportunityId: wakeId, deadlineAt: 60_000 }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
 
     finishFirst();
     await flush();
-    await f.at(25_000);
-    expect(f.scheduled[1]).toMatchObject({ playerId: 'b', opportunityId: wakeId, deadlineAt: 85_000 });
-    expect(f.spoke.mock.calls.map(([, , call]) => [call.playerId, call.deadlineAt])).toEqual([['a', 60_000], ['b', 85_000]]);
+    await f.at(elapsed);
+    expect(f.scheduled.map(row => [row.opportunityId, row.playerId, row.deadlineAt]))
+      .toEqual(calls.map(([playerId, deadlineAt]) => [wakeId, playerId, deadlineAt]));
+    expect(f.spoke.mock.calls.map(([, , call]) => [call.playerId, call.deadlineAt])).toEqual(calls);
+    expect(fetch).toHaveBeenCalledTimes(calls.length);
     await f.delivery.dispose();
   });
 
@@ -1463,6 +1473,46 @@ describe('AI whisper initiation', () => {
     await f.at(5500);
     await f.at(5501);
     expect(f.scheduled.map(row => row.task.channel)).toEqual(['public', 'direct']);
+    await f.delivery.dispose();
+  });
+
+  it('keeps one optional slot for public speech while a whisper is in flight', async () => {
+    const timing = { ...whisperTiming, directStartDelayMs: 0, optionalConcurrentRequests: 2, ambientTurnsPerDay: 2 };
+    const budget = createRoomAiBudget(timing);
+    const f = fixture('chat', budget, [...defaultMembers, member('c', 4, true)], { timing });
+    f.nextDay();
+    const finish = new Map<string, () => void>();
+    f.spoke.mockImplementation(async (_, __, call) => {
+      const release = await budget.admit(call.playerId, 2, call.requestTask, call.requestId,
+        { estimatedInputTokens: 100, maxOutputTokens: 100 }, call.signal ?? new AbortController().signal);
+      if (!release) throw Error('budget denied');
+      try {
+        await new Promise<void>(resolve => { finish.set(call.requestTask, resolve); });
+        return { ...call, answer: { silent: true }, update: {} };
+      } finally {
+        finish.delete(call.requestTask);
+        release();
+      }
+    });
+
+    await f.at(0);
+    await f.at(1);
+    expect(f.scheduled.map(row => row.requestTask)).toEqual(['public-chat']);
+    expect(budget.availableOptionalSlots()).toBe(1);
+    finish.get('public-chat')!();
+    await flush();
+
+    await f.at(2);
+    expect(f.scheduled.map(row => row.requestTask)).toEqual(['public-chat', 'ai-private-chat']);
+    expect(budget.availableOptionalSlots()).toBe(1);
+    f.emit(f.event('3号请说。', 'c', undefined, 20));
+    await f.at(3);
+    expect([...finish.keys()]).toEqual(['ai-private-chat', 'public-chat']);
+    expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'b', opportunityId: JSON.stringify(['public', 20]) });
+    expect(budget.availableOptionalSlots()).toBe(0);
+    expect(budget.statistics()).toMatchObject({ admitted: 3, denied: 0, aiWhisperAttempts: 1 });
+
+    for (const release of finish.values()) release();
     await f.delivery.dispose();
   });
 
