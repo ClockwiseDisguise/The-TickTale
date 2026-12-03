@@ -14,11 +14,13 @@ import type { SpeechCompletion, SpeechScheduled } from '../../src/application/ai
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
 const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
+const ambientOnlyTiming = { ...fixtureTiming, laterDayOpeningSeats: 0 };
 type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'journalHead'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
   { random = () => 0, timing = fixtureTiming }: { random?: () => number; timing?: typeof fixtureTiming } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
+  const dead = new Set<string>();
   let windowFlags: WindowFlags = {}, appendFlags: Partial<GameDto> = {};
   let beforeAppend = async (): Promise<void> => {};
   let afterAppend = async (row: ChatEvent): Promise<void> => { emit(row); };
@@ -63,6 +65,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
     const seat = row.seat!;
     const snapshot = () => ({ room: { status: closed ? 'closed' : 'playing', members: roster, storyteller: { kind: 'human', accountId: 'story' } },
       setup: { times: { vote: 5 } }, game: { id: 'g', lifecycle: 'running', dayNumber: day, phase: 'day', dayStage: stage, self: { seat },
+        players: roster.flatMap(member => member.seat === null ? [] : [{ seat: member.seat, alive: !dead.has(member.accountId) }]),
         journalHead: 0, phaseDeadline: 800_000, nominations: Array(pastNominations), pendingNomination: nomination, ...windowFlags } }) as unknown as SnapshotDto;
     const self: PlayerSelf = { seat, name: row.displayName, role: null, alignment: null, alive: true, day: 1, phase: 'day',
       table: members.flatMap(entry => entry.seat === null ? [] : [{ seat: entry.seat, name: entry.displayName, alive: true }]) };
@@ -88,6 +91,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
     disableLookup: () => { lookupAvailable = false; },
     enableLookup: () => { lookupAvailable = true; },
     failGuard: () => { guardError = true; },
+    markDead: (id: string) => { dead.add(id); },
     nextDay: () => { day++; },
   };
 }
@@ -97,6 +101,38 @@ describe('elastic opening round', () => {
   const clockThrough = async (f: ReturnType<typeof fixture>, start: number, end: number) => {
     for (let t = start; t <= end; t += 100) await f.at(t);
   };
+
+  it('prefetches a capped day-two opening with newly dead seats first and pauses for a human wake', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0, directStartDelayMs: 0 };
+    const f = fixture('chat', createRoomAiBudget(timing), [...members, member('e', 7, true)], { timing });
+    f.nextDay();
+    for (const id of ['b', 'c', 'd']) f.markDead(id);
+    for (const id of ['c', 'd']) Object.assign(f.seats.get(id)!, { diedToday: () => true });
+    let releaseHead!: () => void;
+    f.spoke.mockImplementation(async (_, task, call) => {
+      if (task.trigger === 'opening' && call.playerId === 'c') await new Promise<void>(resolve => { releaseHead = resolve; });
+      return { ...call, update: {}, answer: { say: ['盘点昨夜。'] } };
+    });
+    await clockThrough(f, 0, 1600);
+    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['c', 'd']);
+    expect(f.sends).toEqual([]);
+    expect(f.scheduled.map(row => row.task.channel)).toEqual(['public', 'public']);
+
+    f.emit(f.event('7号请先说。'));
+    releaseHead();
+    await clockThrough(f, 1700, 5300);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['e']);
+    await clockThrough(f, 5400, 15000);
+    expect(f.sends.filter(row => row.receipt.channel === 'public').map(row => row.receipt.playerId)).toEqual(['e', 'c', 'd', 'a']);
+    expect(f.scheduled.filter(row => row.task.trigger === 'opening').map(row => row.playerId)).toEqual(['c', 'd', 'a']);
+
+    f.setStage('nominations');
+    await f.at(15001);
+    f.setStage('chat');
+    await f.at(15002);
+    expect(f.scheduled.filter(row => row.task.trigger === 'opening')).toHaveLength(3);
+    await f.delivery.dispose();
+  });
 
   it('prefetches one seat, publishes clockwise from a random human seat and resumes discussion after the last receipt', async () => {
     const random = vi.fn(() => 0).mockReturnValueOnce(0.51); // Seat 4 of six is human.
@@ -335,8 +371,8 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('gives both newly dead seats their own counted opener on day two', async () => {
-    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, ambientTurnsPerDay: 2 } });
+  it('gives both newly dead seats a counted ambient turn when day-two prefetch is disabled', async () => {
+    const f = fixture('chat', undefined, members, { timing: { ...ambientOnlyTiming, ambientTurnsPerDay: 2 } });
     f.nextDay();
     Object.assign(f.seats.get('c')!, { diedToday: () => true });
     Object.assign(f.seats.get('d')!, { diedToday: () => true });
@@ -346,8 +382,8 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('counts the day-two deceased opener in the four-turn relay and applies the independent breath gap', async () => {
-    const f = fixture('chat', undefined, members, { timing: { ...fixtureTiming, breatheGapMs: [4000, 4000] } });
+  it('counts the day-two deceased ambient starter in the four-turn relay and applies the independent breath gap', async () => {
+    const f = fixture('chat', undefined, members, { timing: { ...ambientOnlyTiming, breatheGapMs: [4000, 4000] } });
     f.nextDay();
     Object.assign(f.seats.get('d')!, { diedToday: () => true });
     const mentions = { d: 2, a: 3, b: 5, c: 6 };
@@ -683,7 +719,7 @@ it.each([false, true])('counts ordered, distinct human lines even during a snaps
 });
 
 it('rotates ambient speech to a seat outside the recent window before applying its normal tie-break', async () => {
-  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing: ambientOnlyTiming });
   f.nextDay();
   for (const [i, id] of ['a', 'b'].entries()) f.emit({ ...f.event('发言', id, undefined, 10 + i), recipients: [id] });
   await f.at(0);
@@ -891,7 +927,7 @@ it('opens nominations for public discussion only while awaiting a nomination and
 });
 
 it('continues ambient opportunities during continuous public typing', async () => {
-  const f = fixture();
+  const f = fixture('chat', undefined, defaultMembers, { timing: ambientOnlyTiming });
   f.nextDay();
   f.delivery.noteHumanTyping('human');
   await f.at(0);
@@ -903,7 +939,7 @@ it('continues ambient opportunities during continuous public typing', async () =
 });
 
 it('keeps rotating ambient opportunities when every candidate stays silent', async () => {
-  const f = fixture();
+  const f = fixture('chat', undefined, defaultMembers, { timing: ambientOnlyTiming });
   f.nextDay();
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
   for (let t = 0; t < 18; t++) {
@@ -917,7 +953,7 @@ it('keeps rotating ambient opportunities when every candidate stays silent', asy
 });
 
 it.each(['silent', 'failed'] as const)('lets a healthy seat speak again after the other seats attempt and remain %s', async outcome => {
-  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing: ambientOnlyTiming });
   f.nextDay();
   // Drive ambient selection without introducing wakes from the completed group.
   f.setAfterAppend(async () => {});
@@ -955,7 +991,7 @@ it('continues public discussion when two seats fail throughout the day-one openi
 });
 
 it('uses attempt order for a cold AI relay instead of repeatedly waking a failed seat', async () => {
-  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)]);
+  const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing: ambientOnlyTiming });
   f.nextDay();
   f.spoke.mockImplementation(async (_, __, call) => {
     if (call.playerId === 'a') throw Error('invalid model output');
@@ -970,7 +1006,7 @@ it('uses attempt order for a cold AI relay instead of repeatedly waking a failed
 });
 
 it('clears the spoken seats on the next day while keeping the public attempt order', async () => {
-  const f = fixture();
+  const f = fixture('chat', undefined, defaultMembers, { timing: ambientOnlyTiming });
   f.nextDay();
   f.setAfterAppend(async () => {});
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
@@ -988,7 +1024,7 @@ it('clears the spoken seats on the next day while keeping the public attempt ord
 });
 
 it('keeps a seat eligible on the next day after its old public write completes late', async () => {
-  const f = fixture();
+  const f = fixture('chat', undefined, defaultMembers, { timing: ambientOnlyTiming });
   f.nextDay();
   let acknowledge!: () => void;
   f.setAfterAppend(() => new Promise(resolve => { acknowledge = resolve; }));
@@ -1029,7 +1065,8 @@ it.each(['direct', 'evil'] as const)('keeps a %s reply speaker eligible for the 
   expect(f.completed).toMatchObject([{ playerId: 'a', kind: 'speech-ready', task: { channel } }]);
   f.setStage('chat');
   await f.at(4001);
-  expect(f.scheduled.at(-1)).toMatchObject({ playerId: 'a', task: { channel: 'public', trigger: 'opening' } });
+  expect(f.scheduled.filter(row => row.task.channel === 'public').map(row => [row.playerId, row.task.trigger]))
+    .toEqual([['a', 'opening'], ['b', 'opening']]);
   await f.delivery.dispose();
 });
 
@@ -1039,7 +1076,8 @@ it.each([
   { channel: 'direct', source: 'refreshed snapshot', flags: { pendingDeclarationReview: { id: 'review', actor: 1, day: 1, claim: { type: 'slayer', target: 2, intentId: 'intent' } } } },
   { channel: 'direct', source: 'append snapshot', flags: { busy: true } },
 ] as const)('does not append a prepared optional $channel turn when its $source closes the window', async ({ channel, source, flags }) => {
-  const f = channel === 'direct' ? fixture('chat', createRoomAiBudget(), defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } }) : fixture();
+  const timing = channel === 'direct' ? { ...ambientOnlyTiming, ambientTurnsPerDay: 0, directStartDelayMs: 0 } : ambientOnlyTiming;
+  const f = fixture('chat', channel === 'direct' ? createRoomAiBudget(timing) : undefined, defaultMembers, { timing });
   f.nextDay();
   await f.at(0);
   expect(f.spoke.mock.calls.map(([, task]) => task.channel)).toEqual([channel]);
@@ -1093,7 +1131,7 @@ it('releases a queued mandatory turn after a local pre-append guard exception', 
 });
 
 it('observes an accepted host push during disposal while the write acknowledgement is pending', async () => {
-  const f = fixture();
+  const f = fixture('chat', undefined, defaultMembers, { timing: ambientOnlyTiming });
   f.nextDay();
   let published!: ChatEvent, finishWrite!: () => void;
   f.setAfterAppend(row => new Promise(resolve => { published = row; finishWrite = resolve; }));
@@ -1139,23 +1177,98 @@ it('replaces an unsent reply to the same private conversation when a newer messa
   f.delivery.dispose();
 });
 
+describe('AI whisper initiation', () => {
+  const whisperTiming = { ...fixtureTiming, ambientTurnsPerDay: 0, laterDayOpeningSeats: 0, directConversationsPerDay: 3 };
+  const whispers = (f: ReturnType<typeof fixture>) => f.scheduled.filter(row => row.requestTask === 'ai-private-chat');
+
+  it('waits 45 seconds from chat entry and 60 seconds between openings across stage changes', async () => {
+    const f = fixture('nominations', createRoomAiBudget(whisperTiming), defaultMembers, { timing: whisperTiming });
+    f.nextDay();
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } }));
+    await f.at(0);
+    f.setStage('chat');
+    await f.at(5000);
+    await f.at(49_999);
+    expect(whispers(f)).toEqual([]);
+    await f.at(50_000);
+    expect(whispers(f)).toHaveLength(1);
+
+    f.setStage('nominations');
+    await f.at(60_000);
+    f.setStage('chat');
+    await f.at(70_000);
+    await f.at(109_999);
+    expect(whispers(f)).toHaveLength(1);
+    await f.at(110_000);
+    expect(whispers(f)).toHaveLength(2);
+
+    f.nextDay();
+    f.setStage('nominations');
+    await f.at(140_000);
+    f.setStage('chat');
+    await f.at(145_000);
+    await f.at(189_999);
+    expect(whispers(f)).toHaveLength(2);
+    await f.at(190_000);
+    expect(whispers(f)).toHaveLength(3);
+    await f.delivery.dispose();
+  });
+
+  it.each(['wake', 'ambient'] as const)('schedules a public %s before an eligible whisper', async source => {
+    const timing = { ...whisperTiming, directStartDelayMs: 0, ambientTurnsPerDay: source === 'ambient' ? 1 : 0 };
+    const f = fixture('chat', createRoomAiBudget(timing), defaultMembers, { timing });
+    f.nextDay();
+    if (source === 'wake') f.emit(f.event('2号请先说。'));
+    await f.at(0);
+    if (source === 'wake') await f.at(1750);
+    expect(f.scheduled.map(row => row.task.channel)).toEqual(['public']);
+    await f.at(5500);
+    await f.at(5501);
+    expect(f.scheduled.map(row => row.task.channel)).toEqual(['public', 'direct']);
+    await f.delivery.dispose();
+  });
+
+  it('keeps the conversation quota available until public concurrency can be reserved', async () => {
+    const timing = { ...whisperTiming, directStartDelayMs: 0, optionalConcurrentRequests: 2, directConversationsPerDay: 1 };
+    const budget = createRoomAiBudget(timing);
+    const release = budget.reserve('a', 2, 'public-chat', 'held', { estimatedInputTokens: 100, maxOutputTokens: 100 });
+    if (!release) throw Error('public budget denied');
+    const f = fixture('chat', budget, defaultMembers, { timing });
+    f.nextDay();
+    await f.at(0);
+    expect(whispers(f)).toEqual([]);
+    expect(budget.canOpenWhisper(2)).toBe(true);
+    release();
+    await f.at(1);
+    expect(whispers(f)).toHaveLength(1);
+    expect(budget.canOpenWhisper(2)).toBe(false);
+    await f.delivery.dispose();
+  });
+
+  it('keeps the conversation quota available when the chat deadline has passed', async () => {
+    const timing = { ...whisperTiming, directStartDelayMs: 0, directConversationsPerDay: 1 };
+    const budget = createRoomAiBudget(timing);
+    const f = fixture('chat', budget, defaultMembers, { timing });
+    f.nextDay();
+    await f.at(800_000);
+    expect(whispers(f)).toEqual([]);
+    expect(budget.canOpenWhisper(2)).toBe(true);
+    await f.delivery.dispose();
+  });
+});
+
 it('rotates legal AI initiation pairs after the day-one opening round and classifies the reply by actual participants', async () => {
   const budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 1 });
-  const f = fixture('chat', budget);
+  const f = fixture('chat', budget, defaultMembers, { timing: { ...fixtureTiming, ambientTurnsPerDay: 0 } });
   const direct = () => f.scheduled.filter(row => row.task.channel === 'direct');
-  await f.at(0);
-  await f.at(1500);
+  for (const at of [0, 1500, 3300, 44_999]) await f.at(at);
   expect(direct()).toEqual([]);
-  await f.at(3300);
-  await f.at(3301);
-  await f.at(6301);
-  await f.at(6302);
-  await f.at(8302);
+  for (const at of [45_000, 46_800, 46_801, 48_801]) await f.at(at);
   expect(direct().map(({ playerId, task, requestTask }) => [playerId, task.trigger, requestTask])).toEqual([
     ['a', 'proactive', 'ai-private-chat'], ['b', 'reply', 'ai-private-chat'],
   ]);
   f.nextDay();
-  await f.at(9302);
+  for (const at of [60_000, 61_500, 63_300, 105_000]) await f.at(at);
   expect(direct().at(-1)).toMatchObject({ playerId: 'b', task: { trigger: 'proactive', channel: 'direct', to: 2 } });
   f.delivery.dispose();
 });
@@ -1192,7 +1305,7 @@ it('completes all five day-one opening seats under real optional concurrency bud
 });
 
 it('reserves three AI private conversations and two physical attempts per conversation', async () => {
-  const budget = createRoomAiBudget(fixtureTiming);
+  const budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 3 });
   expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
   expect(budget.openWhisper(1, 'b', 'c', 'other')).toBe(true);
   expect(budget.openWhisper(1, 'c', 'a', 'third')).toBe(true);

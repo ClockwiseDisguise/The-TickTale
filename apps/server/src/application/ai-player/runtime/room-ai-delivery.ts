@@ -83,6 +83,8 @@ export function createRoomAiDelivery(options: {
   let ambientDay: number | undefined;
   // Includes in-flight seats until completion. An empty round stays closed on reentry.
   let openingQueue: string[] | undefined;
+  let openingDay: number | undefined;
+  let dayChatStartedAt: number | undefined;
   // A prefetch that exhausted its deadline waiting for the channel gets a fresh attempt at the head.
   const retryAtOpeningHead = new Set<string>();
   const missingOpeningDeadlines = new Map<string, number>();
@@ -91,6 +93,7 @@ export function createRoomAiDelivery(options: {
   let ambientSequence = 0;
   let nextAmbientAt = 0;
   let whisperTurn = 0;
+  let lastWhisperOpenedAt = -Infinity;
   let chainDepth = 0;
   let lastCompletedPublicSeq = 0;
   const recentPublicTurns: { seq: number; playerId: string }[] = [];
@@ -173,7 +176,7 @@ export function createRoomAiDelivery(options: {
       publicTurns.delete(requestId);
       releasedGroups.set(requestId, group);
     }
-    finishOpeningSeat(playerId);
+    if (group && group.day === ambientDay) finishOpeningSeat(playerId);
     // A human wake can already be queued behind this seat's unresolved write.
     for (const [id, pending] of publicTurns) if (pending.playerId === playerId) queue.cancel(id);
     options.onFailure?.('AI 玩家发言回执超时，已释放频道，等待核对操作 ' + operationId);
@@ -304,6 +307,11 @@ export function createRoomAiDelivery(options: {
       async lookup(operationId) { return (await chat(operationId).lookup()) ?? 'unknown'; },
     });
     if (!scheduled) return false;
+    if (requestTask === 'ai-private-chat' && route.channel === 'direct' && task.trigger === 'proactive' &&
+      !budget.openWhisper(game.dayNumber, playerId, route.peerAccountId, id)) {
+      queue.cancel(id);
+      return false;
+    }
     if (requiredPublic) budget.registerRequiredPublic(playerId, game.dayNumber, id);
     if (route.channel === 'public') {
       publicTurns.set(id, { playerId, phase, day: game.dayNumber, counted, trigger: task.trigger, opening });
@@ -452,7 +460,10 @@ export function createRoomAiDelivery(options: {
   }
 
   function scheduleWhisper(available: readonly ActiveSeat[], day: number) {
-    if (!budget.canOpenWhisper(day) || budget.availableOptionalSlots() <= 0) return;
+    const at = now();
+    if (openingDay !== day || dayChatStartedAt === undefined || at - dayChatStartedAt < timing.directStartDelayMs ||
+      at - lastWhisperOpenedAt < timing.directOpenGapMs || openingQueue?.length || batches.length || router.hasPending() ||
+      !budget.canOpenWhisper(day) || !budget.canAdmitWhisper()) return;
     const pairs = available.slice(1).flatMap((_, offset) => available.flatMap((from, index) => {
       const to = available[(index + offset + 1) % available.length]!;
       const legal = phaseKey(from.snapshot.game) === phaseKey(to.snapshot.game) &&
@@ -462,12 +473,11 @@ export function createRoomAiDelivery(options: {
     if (!pairs.length) return;
     const { from, to } = pairs[whisperTurn % pairs.length]!;
     const opportunityId = JSON.stringify(['whisper', day, whisperTurn]);
-    const fromId = from.seat.actor.id;
-    const toId = to.seat.actor.id;
-    if (!budget.openWhisper(day, fromId, toId, requestId(fromId, opportunityId))) return;
-    whisperTurn++;
-    schedule(from, opportunityId, { kind: 'speech', channel: 'direct', trigger: 'proactive', to: to.snapshot.game.self.seat },
-      { channel: 'direct', peerAccountId: toId }, 'ai-private-chat', { eligible: chatDiscussionWindow });
+    if (schedule(from, opportunityId, { kind: 'speech', channel: 'direct', trigger: 'proactive', to: to.snapshot.game.self.seat },
+      { channel: 'direct', peerAccountId: to.seat.actor.id }, 'ai-private-chat', { eligible: chatDiscussionWindow })) {
+      whisperTurn++;
+      lastWhisperOpenedAt = at;
+    }
   }
 
   function scheduleCourt(entries: readonly ActiveSeat[]) {
@@ -561,18 +571,37 @@ export function createRoomAiDelivery(options: {
   function updateOpening(entries: readonly ActiveSeat[]) {
     const first = entries[0]?.snapshot;
     if (!first) return;
-    const chat = first.game.dayNumber === 1 && first.game.phase === 'day' && first.game.dayStage === 'chat';
-    if (!chat && openingQueue?.length) {
+    const day = first.game.dayNumber;
+    const chat = first.game.phase === 'day' && first.game.dayStage === 'chat';
+    if ((!chat || day !== openingDay) && openingQueue?.length) {
       openingQueue.length = 0;
       missingOpeningDeadlines.clear();
       retryAtOpeningHead.clear();
       for (const [id, group] of publicTurns) if (group.opening) queue.cancel(id);
     }
-    if (!chat || openingQueue) return;
+    if (!chat || day === openingDay) return;
+    openingDay = day;
+    dayChatStartedAt = now();
+    if (day > 1 && !timing.laterDayOpeningSeats) {
+      openingQueue = undefined;
+      return;
+    }
     const table = first.room.members.filter(member => member.seat !== null).sort((a, b) => a.seat! - b.seat!);
-    const start = randomIndex(table.length, random);
-    openingQueue = [...table.slice(start), ...table.slice(0, start)]
-      .filter(member => member.ai && seats.has(member.accountId) && !spokenToday.has(member.accountId)).map(member => member.accountId);
+    if (day === 1) {
+      const start = randomIndex(table.length, random);
+      openingQueue = [...table.slice(start), ...table.slice(0, start)]
+        .filter(member => member.ai && seats.has(member.accountId) && !spokenToday.has(member.accountId)).map(member => member.accountId);
+      return;
+    }
+    const aliveSeats = new Set(first.game.players.filter(player => player.alive).map(player => player.seat));
+    const newlyDead: string[] = [], alive: string[] = [];
+    for (const { ai, seat, accountId } of table) {
+      const player = ai && seats.get(accountId);
+      if (!player) continue;
+      if (player.diedToday?.()) newlyDead.push(accountId);
+      else if (seat !== null && aliveSeats.has(seat) && !spokenToday.has(accountId)) alive.push(accountId);
+    }
+    openingQueue = [...newlyDead, ...alive].slice(0, timing.laterDayOpeningSeats);
   }
 
   function scheduleOpening(entries: readonly ActiveSeat[]) {
@@ -595,6 +624,18 @@ export function createRoomAiDelivery(options: {
         { channel: 'public' }, 'public-chat', { opening: { playerId }, eligible: chatDiscussionWindow })) finishOpeningSeat(playerId);
       else freeSlots--;
     }
+  }
+
+  function scheduleAmbient(today: readonly ActiveSeat[], day: number | undefined) {
+    if (batches.length || router.hasPending() || now() < Math.max(nextAmbientAt, breatheUntil) || ambientAtLimit() ||
+      budget.availableOptionalSlots() <= 0) return;
+    const entry = chooseSpeaker(today);
+    if (!entry) return;
+    const deadOpener = day !== undefined && day >= 2 && !spokenToday.has(entry.seat.actor.id) && entry.seat.diedToday?.();
+    const trigger = (ambientSequence === 0 && !(openingDay === day && openingQueue)) || deadOpener ? 'opening' : 'proactive';
+    const id = JSON.stringify(['ambient', day, ambientSequence++]);
+    schedule(entry, id, { kind: 'speech', channel: 'public', trigger }, { channel: 'public' }, 'public-chat',
+      { eligible: optionalPublicWindow, counted: true });
   }
 
   function schedulePublic(entries: readonly ActiveSeat[]) {
@@ -621,19 +662,13 @@ export function createRoomAiDelivery(options: {
       scheduleOpening(entries);
       return;
     }
+    if (!publicTurns.size) {
+      scheduleWakes(entries);
+      if (!publicTurns.size) scheduleAmbient(today, day);
+      // A newly queued public turn has not yet acquired its provider slot.
+      if (publicTurns.size) return;
+    }
     if (day !== undefined) scheduleWhisper(today.filter(row => row.snapshot.game.dayStage === 'chat'), day);
-    if (publicTurns.size) return;
-    scheduleWakes(entries);
-    if (publicTurns.size || batches.length || router.hasPending() ||
-      now() < Math.max(nextAmbientAt, breatheUntil) || ambientAtLimit() ||
-      budget.availableOptionalSlots() <= 0) return;
-    const entry = chooseSpeaker(today);
-    if (!entry) return;
-    const deadOpener = day !== undefined && day >= 2 && !spokenToday.has(entry.seat.actor.id) && entry.seat.diedToday?.();
-    const trigger = (ambientSequence === 0 && !(day === 1 && openingQueue)) || deadOpener ? 'opening' : 'proactive';
-    const id = JSON.stringify(['ambient', day, ambientSequence++]);
-    schedule(entry, id, { kind: 'speech', channel: 'public', trigger }, { channel: 'public' }, 'public-chat',
-      { eligible: optionalPublicWindow, counted: true });
   }
 
   return {
