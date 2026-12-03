@@ -435,6 +435,19 @@ describe('rescheduleAfterRoleChange', () => {
 });
 
 describe('awaken', () => {
+  it('retains distinct setup steps at the same slot while deduplicating repeated awaken calls', () => {
+    const game = testState('night', 0, [p(1, 'imp', false)]);
+    const scheduler = createNightScheduler(game, makeRegistry([{ id: 'imp', team: 'demon', hooks: {} }]));
+    game.players[0]!.alive = true;
+    const plans = (['minionRecognition', 'demonRecognition', 'demonBluffs'] as const).map(kind => ({
+      order: 14, action: noOp, setup: { kind, recipientSeats: [1] },
+    }));
+    const control = scheduler.controlFor(1, 'imp');
+    control.awaken({ seat: 1, alive: true }, { plans });
+    control.awaken({ seat: 1, alive: true }, { plans });
+    expect(scheduler.pending().map(action => action.setup?.kind)).toEqual(['minionRecognition', 'demonRecognition', 'demonBluffs']);
+  });
+
   it('adds a revived player’s role action at a slot that is still ahead', () => {
     const { game, scheduler } = schedulerFor('night', 1, [p(1, 'a'), p(2, 'b', false)], {
       a: { order: 10 },

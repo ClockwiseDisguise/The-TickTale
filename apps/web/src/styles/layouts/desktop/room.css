@@ -170,6 +170,16 @@
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
 .game-section > :last-child { margin-bottom: 0; }
 .action-card .game-stack { gap: 12px; }
+.game-app .typed-decision-action > .section-heading, .typed-decision-action > .ability-description { margin: 0; }
+.typed-decision-action > .information-card { margin-block: 0; }
+.confirmation-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+.confirmation-summary > div { display: grid; align-content: start; gap: 4px; }
+.confirmation-summary dt { font-size: .8125rem; }
+.confirmation-summary dd { margin: 0; font-size: .9375rem; overflow-wrap: anywhere; }
+.confirmation-notes { display: grid; gap: 8px; }
+.confirmation-notes p { margin: 0; font-size: .875rem; line-height: 1.7; }
+.confirmation-protection { display: flex; align-items: flex-start; gap: 8px; }
+.confirmation-protection > svg { flex: none; margin-top: 4px; }
 .game-app .action-card .eyebrow { letter-spacing: .04em; }
 .game-app .game-waiting p { letter-spacing: .03em; }
 .script-info__heading { gap: 16px; }

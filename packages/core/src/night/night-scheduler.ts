@@ -37,7 +37,7 @@ export class NightScheduleError extends Error {
  * 插了动作、或删了动作，改动会立刻作用在剩下的表上。
  * 今晚一过这张表就作废，不会带到明天晚上。
  */
-export interface NightProgress {
+export interface NightProgress extends NightInsertOptions {
   readonly id: string;
   readonly night: number;
   readonly actorSeat: number;
@@ -143,6 +143,7 @@ export function createNightScheduler(
   const report = (entry: PendingEntry, status: NightProgress['state']) => observe?.({
     id: `night:${state.dayNumber + 1}:${entry.seq}`, night: state.dayNumber + 1,
     actorSeat: entry.action.owner.seat, roleId: entry.action.role, order: entry.action.order, state: status,
+    ...(entry.action.setup ? { setup: entry.action.setup } : {}),
   });
 
   const enqueue = (action: ScheduledAction): void => {
@@ -221,8 +222,10 @@ export function createNightScheduler(
     );
     for (const plan of options?.plans ?? []) {
       const order = plan.onRevival === 'immediate' ? cursor + 0.5 : plan.order;
-      if (order <= cursor || queue.some(entry => entry.action.owner.seat === player.seat && entry.action.role === player.role && entry.action.order === order)) continue;
-      enqueue({ kind: 'inserted', order, owner: { seat: player.seat, alive: player.alive }, role: player.role, run: plan.action });
+      if (order <= cursor || queue.some(entry => entry.action.owner.seat === player.seat && entry.action.role === player.role
+        && entry.action.order === order && entry.action.setup?.kind === plan.setup?.kind)) continue;
+      enqueue({ kind: 'inserted', order, owner: { seat: player.seat, alive: player.alive }, role: player.role, run: plan.action,
+        ...(plan.setup ? { setup: plan.setup } : {}) });
     }
     if (pending) return;
     const plugin = registry.get(player.role);
@@ -258,6 +261,7 @@ export function createNightScheduler(
       enqueue({
         kind: 'inserted',
         order: options.order,
+        ...(options.setup ? { setup: options.setup } : {}),
         owner: { seat: player.seat, alive: player.alive },
         role,
         run: action,

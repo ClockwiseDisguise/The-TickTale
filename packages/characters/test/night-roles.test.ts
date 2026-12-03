@@ -250,7 +250,8 @@ describe('小恶魔', () => {
   it('首夜只互认和选伪装，其他夜晚才下刀', () => {
     expect(imp.order).toBe(154);
     expect(imp.firstNightOrder).toBe(14);
-    expect(imp.hooks.onFirstNight).toBeTypeOf('function');
+    expect(imp.hooks.onNightSchedule).toBeTypeOf('function');
+    expect(imp.hooks.onFirstNight).toBeUndefined();
   });
   it('选中一名玩家，经 ctx.kill 提交死亡', async () => {
     const harness = impHarness([2]);

@@ -5,6 +5,7 @@ export interface RoleActionSummary {
   readonly night: number;
   readonly actorSeat: number;
   readonly roleId: string;
+  readonly setup?: NightProgress['setup'];
   readonly state: NightProgress['state'] | 'choosing' | 'submitted' | 'received';
   readonly targets: readonly number[];
   readonly roleTargets: readonly string[];
@@ -95,6 +96,10 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       if (question.form && ['confirmation', 'information', 'pairInformation', 'recognition', 'bluffs'].includes(question.form.type ?? '')) {
         // Never copy an arbitrary freeform answer or a grimoire into the ledger.
         action.results.push(structuredClone(answer));
+        if (action.setup?.kind === 'demonBluffs' && question.form.type === 'bluffs'
+          && Array.isArray(answer) && answer.every(role => typeof role === 'string')) {
+          action.roleTargets = [...answer];
+        }
       }
     }
   }
@@ -147,6 +152,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
         state: storyteller ? action.state : action.playerState!,
         targets: [...action.targets], roleTargets: [...action.roleTargets],
         ...(storyteller && action.results.length ? { results: structuredClone(action.results) } : {}),
+        ...(storyteller && action.setup ? { setup: structuredClone(action.setup) } : {}),
       }));
   }
   function identityChanged(seat: number) {

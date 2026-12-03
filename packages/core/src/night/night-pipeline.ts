@@ -112,7 +112,7 @@ export async function runNight(
         nightNumber,
       });
       for (const plan of plans ?? []) {
-        control.insert(plan.action, { order: plan.order });
+        control.insert(plan.action, plan);
       }
     }
   };

@@ -1,3 +1,6 @@
+.action-card__ownership { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.action-card.game-stack > .ability-description { margin: 0; }
+.action-card.game-stack > .button--primary { width: 100%; }
 .information-tokens {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -155,6 +158,9 @@
 }
 .identity-notice > strong { font-size: 1.5rem; color: var(--gold-bright); overflow-wrap: anywhere; }
 .information-tokens--single { grid-template-columns: minmax(0, 1fr); }
+.confirmation-summary dt { color: var(--muted); }
+.confirmation-state--effective { color: var(--success); }
+.confirmation-state--impaired, .confirmation-protection--blocked { color: var(--warning); }
 .information-token--value { font-size: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .answer-option[aria-pressed="true"] .information-token { outline: 3px solid var(--gold-bright); outline-offset: 4px; background: #fff0c8; }
 .night-empty-option { width: 100%; margin-bottom: 16px; }

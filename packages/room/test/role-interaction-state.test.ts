@@ -34,6 +34,18 @@ it('keeps player action IDs independent of hidden progress and other seats', () 
   expect(variant.project(false, 1)).toEqual(baseline.project(false, 1));
 });
 
+it('does not expose Storyteller bluffs through a later player choice in the same Lunatic action', () => {
+  const ledger = createRoleInteractionState(() => 'pukka');
+  ledger.progress({ id: 'lunatic', night: 1, actorSeat: 1, roleId: 'lunatic', state: 'running', order: 28 });
+  const bluffs: PendingDecision = { id: 'bluffs' as DecisionId, kind: 'storyteller',
+    question: { actorSeat: 1, roleId: 'lunatic', form: { type: 'bluffs' } } };
+  ledger.opened(bluffs, 1);
+  ledger.answered(bluffs, ['chef', 'monk', 'butler']);
+  ledger.opened({ ...choice(), question: { type: 'choosePlayer', roleId: 'pukka' } }, 1);
+  expect(ledger.project(false, 1)[0]?.roleTargets).toEqual([]);
+  expect(ledger.project(true, null)[0]?.results).toEqual([['chef', 'monk', 'butler']]);
+});
+
 it('holds the submitted receipt through internal completion until released information or public completion', () => {
   const ledger = createRoleInteractionState(() => 'ravenkeeper');
   ledger.progress({id: 'internal:9', night: 2, actorSeat: 1, roleId: 'ravenkeeper', state: 'running', order: 100});

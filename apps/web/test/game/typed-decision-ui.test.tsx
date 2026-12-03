@@ -126,6 +126,34 @@ it('confirmation describes protection without promising death and sends exact ac
  expect(screen.getByText('当前存在保护效果，本次死亡将被阻止。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
 });
 
+it('previews confirmation targets with shared player tokens and keeps revealed roles out of the preview', () => {
+  const item = { ...targetAction(), roleId: 'Pukka', decision: { ...targetAction().decision!, kind: 'storyteller' as const,
+    type: 'confirmation' as const, reference: { action: 'poison', targets: [2, 7], impaired: false, protected: false } } };
+  const snapshot = hostSnapshot();
+  snapshot.seats[1] = { ...snapshot.seats[1]!, revealedRole: 'Imp' };
+  const send = vi.fn(() => true);
+  render(<ActionCard action={item} snapshot={snapshot} host begin={() => {}} send={send} now={0} />);
+  const targets = screen.getByRole('region', { name: '行动目标' });
+  expect(within(targets).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(targets).getByText('玩家2')).toBeTruthy();
+  expect(within(targets).getByText('玩家7')).toBeTruthy();
+  expect(targets.querySelectorAll('.information-token')).toHaveLength(2);
+  expect(targets.querySelector('img[src*="char-avatar"]')).toBeNull();
+  expect(screen.getAllByRole('definition').map(item => item.textContent)).toContain('施加中毒');
+  expect(screen.getByText('能力当前有效')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: item.id, answer: { confirmed: true } });
+});
+
+it('preserves a confirmation target whose seat profile is unavailable', () => {
+  open({ type: 'confirmation', reference: { action: 'kill', targets: [19], impaired: true, protected: false } });
+  const targets = screen.getByRole('region', { name: '行动目标' });
+  expect(within(targets).getByText('19号')).toBeTruthy();
+  expect(screen.getByText('处于醉酒、中毒或伪装状态，本次不产生实际效果')).toBeTruthy();
+  expect(screen.getByText(/后续替死/)).toBeTruthy();
+});
+
 it('waits for the ruling when the chosen role has multiple permitted registrations', () => {
   const allowed = [
     { role: 'imp', team: 'demon' as const, alignment: 'evil' as const },

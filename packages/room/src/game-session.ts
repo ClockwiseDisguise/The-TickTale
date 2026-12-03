@@ -500,7 +500,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
 
   const source = deps.gateway ?? createDecisionGateway();
-  const grimoire = createGrimoireAccess({ state: () => engine.state, now, duration: () => times.night * 1000, changed,
+  const grimoire = createGrimoireAccess({ registry: deps.registry, state: () => engine.state, now, duration: () => times.night * 1000, changed,
     pending: id => source.pending().some(decision => decision.id === id),
     waitForPublication: (id: DecisionId) => {
       const released = delivery.wait(publicationId('grimoire', id));

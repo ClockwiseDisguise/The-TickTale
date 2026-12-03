@@ -1,5 +1,4 @@
-import { playerName } from '../text/playerName';
-import { Moon, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from './NightInformation';
@@ -7,25 +6,20 @@ import { useActionSubmission } from './useActionDraft';
 import type { BeginSelection } from '../selection/types';
 import type { SendCommand } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
+import { ActionFrame } from './ActionFrame';
 
-export function PairInformationAction({ action, snapshot, host, begin, send }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; }) {
+export function PairInformationAction({ action, snapshot, host, begin, send, now }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; now?: number }) {
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked || snapshot.paused;
   const choice = action.informationChoice;
   const role = roleById(action.roleId);
-  const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const noneLabel = action.roleId === 'Librarian' ? '没有外来者在场' : action.roleId === 'Investigator' ? '没有爪牙在场' : '没有镇民在场';
-  if (host && choice && submission.submitted) return <section className="action-card pair-information-action">
-    <h3>{role?.name}{actor && ` · ${playerName(actor.number, actor.name)}`}</h3>
+  if (host && choice && submission.submitted) return <ActionFrame action={action} snapshot={snapshot} now={now} submitted className="pair-information-action">
     {choice.noneSelected ? <InformationCard label="已提交信息" description={noneLabel} /> :
       <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label="已提交信息" />}
-    <p role="status">信息已提交，等待处理。</p>
-  </section>;
-  return <section className="action-card pair-information-action">
-    {action.draftNotice && <p role="status">{action.draftNotice}</p>}
-    {(host || snapshot.myRole?.roleId !== action.roleId) && <div className="section-heading"><h3>{role?.name}{host && ` · ${actor ? playerName(actor.number, actor.name) : '玩家'}`}</h3></div>}
+  </ActionFrame>;
+  return <ActionFrame action={action} snapshot={snapshot} now={now} className="pair-information-action">
     {host && action.stage === 'decision' ? <>
-      <p className="ability-description">{role?.text}</p>
       {action.canAdjust && <p className="game-callout">该玩家处于醉酒或中毒状态，请选择本次要告知他的信息。</p>}
       {choice ? <>
         <div className="information-tokens" aria-label={`${role?.name}信息选择`}>
@@ -43,6 +37,6 @@ export function PairInformationAction({ action, snapshot, host, begin, send }: {
         {choice.allowNone && <button className="button button--secondary night-empty-option" disabled={blocked} aria-pressed={!!choice.noneSelected} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'none', yes: !choice.noneSelected })}>{noneLabel}</button>}
         <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />发送信息</button>
       </> : <p role="status" className="muted">正在加载可选项…</p>}
-    </> : <div className="game-waiting"><Moon size={24} /><p>等待说书人发送信息…</p></div>}
-  </section>;
+    </> : <p role="status">等待说书人发送信息…</p>}
+  </ActionFrame>;
 }

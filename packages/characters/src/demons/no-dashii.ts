@@ -3,7 +3,7 @@ import { impaired } from '../ability/ability.js';
 import { synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 import { adjacentTownsfolk, snvDemonKill, sourceActive } from '../ability/snv-conditions.js';
 import { defineCharacter } from '../define-character.js';
-import { learnDemonSetup } from './first-night.js';
+import { scheduleDemonSetup } from './first-night.js';
 
 const records = (ctx: PluginContext) => (ctx.state.noDashii as readonly BmrMaladyRecord[] | undefined) ?? [];
 async function clear(ctx: PluginContext): Promise<void> {
@@ -33,7 +33,7 @@ export const noDashii = defineCharacter('no-dashii', '诺 - 达鲺', {
     onSetup: refresh,
     onRoleChanged: refresh,
     onNight: ctx => snvDemonKill(ctx, '诺 - 达鲺'),
-    onNightSchedule: view => view.nightNumber === 1 ? [{ order: 14, action: learnDemonSetup }] : [],
+    onNightSchedule: scheduleDemonSetup,
     onAbilityLost: clear,
     onStatusChanged: async (ctx, event) => { for (const record of records(ctx)) await synchronizeBmrMalady(ctx, event, record); },
   },

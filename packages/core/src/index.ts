@@ -24,6 +24,7 @@ export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
 export { isAliveForRules, UNLIMITED_VOTES } from './domain/player.js';
+export { abilityPresent } from './plugin/ability-presence.js';
 export type {
   DayState,
   GameSetup,
