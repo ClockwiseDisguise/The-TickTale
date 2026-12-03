@@ -6,8 +6,9 @@ import { GameRoom } from '../../src/features/game/GameRoom';
 import { snapshotStore } from '../fixtures/snapshots';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { hostSnapshot, room } from '../fixtures/snapshots';
+import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); clearRemarks(); });
 const gameId = 'game-1';
 it('omits the public visibility hint while retaining a labelled public countdown', async () => {
   const { chat } = fixture();
@@ -37,6 +38,35 @@ function fixture() {
   };
   return { chat, push: (event: ChatMessagePayloadDto) => act(() => listeners.forEach(fn => fn(event))) };
 }
+
+it('labels public speakers with their seats for humans, AI and self, leaving nonplayers unnumbered', async () => {
+  const { chat } = fixture();
+  const members = [
+    { id: 'p1', name: '同名玩家', seat: 1, host: false, storyteller: false, self: false },
+    { id: 'bot', name: '同名玩家', seat: 10, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: room.profile.id, name: room.profile.displayName, seat: 3, host: true, storyteller: false, self: true },
+    { id: 'observer', name: '旁观者', seat: null, host: false, storyteller: false, self: false },
+    { id: 'storyteller', name: '说书人', seat: null, host: false, storyteller: true, self: false },
+  ];
+  chat.history.mockResolvedValue({ channel: 'public', entries: members.map((member, i) => ({
+    ...entry(i + 1, `发言${i + 1}`), sender: { accountId: member.id, displayName: member.name },
+  })), head: members.length, hasMore: false });
+  render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
+  await screen.findByText('发言5');
+  const heading = (body: string) => screen.getByText(body).closest('.chat-message')!.querySelector('.chat-message__body > small')!;
+  expect(heading('发言1').textContent).toMatch(/^1号 同名玩家/);
+  expect(heading('发言2').textContent).toMatch(/^10号 同名玩家/);
+  expect(heading('发言3').textContent).toMatch(/^3号 钟楼旅人（我）/);
+  expect(heading('发言4').textContent).toMatch(/^旁观者/);
+  expect(heading('发言5').textContent).toMatch(/^说书人/);
+  expect(heading('发言1').querySelector('.game-text--seat')?.textContent).toBe('1号');
+  expect(heading('发言4').querySelector('.game-text--seat')).toBeNull();
+  expect(heading('发言5').querySelector('.game-text--seat')).toBeNull();
+  act(() => setRemarkInStore(room.profile.id, 'p1', '好友备注'));
+  expect(heading('发言1').textContent).toMatch(/^1号 好友备注/);
+  act(() => setRemarkInStore(room.profile.id, 'p1', null));
+  expect(heading('发言1').textContent).toMatch(/^1号 同名玩家/);
+});
 
 it('separates public daytime messages by their recorded game day, including live messages and a new game', async () => {
   const { chat, push } = fixture();
