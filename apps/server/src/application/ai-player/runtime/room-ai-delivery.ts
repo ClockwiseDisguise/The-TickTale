@@ -572,11 +572,9 @@ export function createRoomAiDelivery(options: {
     }
   }
 
-  function updateOpening(entries: readonly ActiveSeat[]) {
-    const first = entries[0]?.snapshot;
-    if (!first) return;
-    const day = first.game.dayNumber;
-    const chat = first.game.phase === 'day' && first.game.dayStage === 'chat';
+  function updateOpening(snapshot: ActiveSeat['snapshot']) {
+    const day = snapshot.game.dayNumber;
+    const chat = snapshot.game.phase === 'day' && snapshot.game.dayStage === 'chat';
     if ((!chat || day !== openingDay) && openingQueue?.length) {
       openingQueue.length = 0;
       openingWaitDeadlines.clear();
@@ -590,14 +588,14 @@ export function createRoomAiDelivery(options: {
       openingQueue = undefined;
       return;
     }
-    const table = first.room.members.filter(member => member.seat !== null).sort((a, b) => a.seat! - b.seat!);
+    const table = snapshot.room.members.filter(member => member.seat !== null).sort((a, b) => a.seat! - b.seat!);
     if (day === 1) {
       const start = randomIndex(table.length, random);
       openingQueue = [...table.slice(start), ...table.slice(0, start)]
         .filter(member => member.ai && seats.has(member.accountId) && !spokenToday.has(member.accountId)).map(member => member.accountId);
       return;
     }
-    const aliveSeats = new Set(first.game.players.filter(player => player.alive).map(player => player.seat));
+    const aliveSeats = new Set(snapshot.game.players.filter(player => player.alive).map(player => player.seat));
     const newlyDead: string[] = [], alive: string[] = [];
     for (const { ai, seat, accountId } of table) {
       const player = ai && seats.get(accountId);
@@ -608,27 +606,26 @@ export function createRoomAiDelivery(options: {
     openingQueue = [...newlyDead, ...alive].slice(0, timing.laterDayOpeningSeats);
   }
 
-  function scheduleOpening(entries: readonly ActiveSeat[]) {
-    const first = entries[0]?.snapshot;
-    if (!first || first.game.dayNumber !== openingDay || !openingQueue || openingPaused()) return;
+  function scheduleOpening(entries: readonly ActiveSeat[], snapshot: ActiveSeat['snapshot']) {
+    if (snapshot.game.dayNumber !== openingDay || !openingQueue || openingPaused()) return;
     const turns = [...publicTurns.values()];
     const pending = new Set(turns.filter(group => group.day === openingDay && group.opening).map(group => group.playerId));
     let freeSlots = budget.availableOptionalSlots();
     for (const playerId of openingQueue.slice(0, 2)) {
       const entry = entries.find(row => row.seat.actor.id === playerId);
       const pendingHere = pending.has(playerId);
-      if (!pendingHere && openingWaitExpired(playerId, first.game.phaseDeadline)) {
+      if (!pendingHere && openingWaitExpired(playerId, snapshot.game.phaseDeadline)) {
         finishOpeningSeat(playerId);
         continue;
       }
       const waitingForPriorTurn = turns.some(group => group.day !== openingDay && group.playerId === playerId) || queue.waitingForReceipt(playerId);
       if (waitingForPriorTurn || (entry && entry.snapshot.game.dayNumber !== openingDay)) {
-        if (!waitForOpeningSeat(playerId, first.game.phaseDeadline)) finishOpeningSeat(playerId);
+        if (!waitForOpeningSeat(playerId, snapshot.game.phaseDeadline)) finishOpeningSeat(playerId);
         continue;
       }
       if (!entry) {
-        const seated = first.room.members.some(member => member.accountId === playerId && member.ai && member.seat !== null);
-        if (seated && !seats.get(playerId)?.snapshot() && waitForOpeningSeat(playerId, first.game.phaseDeadline)) return;
+        const seated = snapshot.room.members.some(member => member.accountId === playerId && member.ai && member.seat !== null);
+        if (seated && !seats.get(playerId)?.snapshot() && waitForOpeningSeat(playerId, snapshot.game.phaseDeadline)) return;
         if (pendingHere) return;
         finishOpeningSeat(playerId);
         continue;
@@ -659,7 +656,8 @@ export function createRoomAiDelivery(options: {
   }
 
   function schedulePublic(entries: readonly ActiveSeat[]) {
-    const day = entries[0]?.snapshot.game.dayNumber;
+    // Seats can observe a day change on different polls.
+    const day = entries.length ? Math.max(...entries.map(row => row.snapshot.game.dayNumber)) : undefined;
     if (day !== undefined && ambientDay !== undefined && day < ambientDay) return;
     if (day !== undefined && day !== ambientDay) {
       ambientDay = day;
@@ -670,21 +668,23 @@ export function createRoomAiDelivery(options: {
       nextAmbientAt = now();
       breatheUntil = 0;
     }
-    updateOpening(entries);
+    const currentEntries = entries.filter(row => row.snapshot.game.dayNumber === day);
+    const snapshot = currentEntries[0]?.snapshot;
+    if (snapshot) updateOpening(snapshot);
     for (const [id, group] of lateGroups) {
-      if (entries.length && !entries.some(row => phaseKey(row.snapshot.game) === group.phase)) lateGroups.delete(id);
+      if (currentEntries.length && !currentEntries.some(row => phaseKey(row.snapshot.game) === group.phase)) lateGroups.delete(id);
       else routeGroup(group);
     }
-    if (scheduleCourt(entries)) return;
+    if (scheduleCourt(currentEntries)) return;
     collectWakes();
-    const today = entries.filter(row => !queue.waitingForReceipt(row.seat.actor.id) && optionalPublicWindow(row.snapshot.game) && row.snapshot.game.dayNumber === day);
+    const today = currentEntries.filter(row => !queue.waitingForReceipt(row.seat.actor.id) && optionalPublicWindow(row.snapshot.game));
     if (openingQueue?.length) {
-      if (!otherPublicTurnPending()) scheduleWakes(entries, true);
-      scheduleOpening(entries);
+      if (!otherPublicTurnPending()) scheduleWakes(currentEntries, true);
+      if (snapshot) scheduleOpening(entries, snapshot);
       return;
     }
     if (!publicTurns.size) {
-      scheduleWakes(entries);
+      scheduleWakes(currentEntries);
       if (!publicTurns.size) scheduleAmbient(today, day);
       // A newly queued public turn has not yet acquired its provider slot.
       if (publicTurns.size) return;

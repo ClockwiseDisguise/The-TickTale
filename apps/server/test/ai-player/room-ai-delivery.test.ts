@@ -137,7 +137,7 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
-  it('prefetches only matching-day seats while the head has a newer chat snapshot', async () => {
+  it('prefetches only matching-day seats when one seat sees the new day first', async () => {
     const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
     const table = [member('human', 1), member('b', 3, true), member('a', 2, true), member('c', 4, true)];
     const f = fixture('chat', undefined, table, { timing });
@@ -145,20 +145,38 @@ describe('elastic opening round', () => {
     f.setSnapshotDay('a', 3);
     f.setAppendFlags({ dayNumber: 3 });
     await clockThrough(f, 0, 3000);
-    expect(f.scheduled.map(row => row.playerId)).toEqual(['b']);
-    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['b']);
-    expect(f.sends).toEqual([]);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['a']);
+    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['a']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
 
     f.nextDay();
     await clockThrough(f, 3100, 14000);
-    expect(f.scheduled.map(row => row.playerId)).toEqual(['b', 'a', 'b', 'c']);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b', 'c']);
     expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'c']);
 
     f.setSnapshotDay('b', 2);
     await f.at(14100);
     f.setSnapshotDay('b', 3);
     await f.at(14200);
-    expect(f.scheduled).toHaveLength(4);
+    expect(f.scheduled).toHaveLength(3);
+    await f.delivery.dispose();
+  });
+
+  it('handles a day-three human mention while the first seat still has a day-two snapshot', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
+    const f = fixture('chat', undefined, defaultMembers, { timing });
+    f.nextDay();
+    f.nextDay();
+    await clockThrough(f, 0, 8000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+
+    f.setSnapshotDay('a', 2);
+    f.emit(f.event('3号请再说。', 'human', undefined, 20));
+    await clockThrough(f, 8100, 13000);
+    expect(f.scheduled.map(row => [row.playerId, row.task.trigger])).toEqual([
+      ['a', 'opening'], ['b', 'opening'], ['b', 'proactive'],
+    ]);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'b']);
     await f.delivery.dispose();
   });
 
