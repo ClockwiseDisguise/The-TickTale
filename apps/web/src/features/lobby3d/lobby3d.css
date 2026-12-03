@@ -126,7 +126,7 @@
   overflow: hidden;
   border: 1px solid rgba(247, 242, 230, 0.16);
   border-radius: 18px;
-  background: linear-gradient(160deg, rgba(22, 16, 36, 0.82), rgba(8, 6, 14, 0.92));
+  /* background: linear-gradient(160deg, rgba(22, 16, 36, 0.82), rgba(8, 6, 14, 0.92)); */
   box-shadow: 0 30px 80px #000b, inset 0 1px 0 rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(18px);
   animation: lobby3d-card-in 420ms var(--ease-out) both;

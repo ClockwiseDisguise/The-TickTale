@@ -86,7 +86,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     <div className="clock-lobby__atmosphere" aria-hidden="true" />
     <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
-        <p>欢迎回来，{profile.displayName}<span aria-hidden="true">THE TICKTALE</span></p>
+        <p>欢迎回来，{profile.displayName}</p>
         <h1><span className="clock-heading__lead">每一次钟响，<span className="clock-heading__desktop-join">都是</span></span><br /><span className="clock-heading__end"><span className="clock-heading__mobile-join">都是</span>新故事的开端。</span></h1>
         <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
       </div>

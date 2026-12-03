@@ -26,8 +26,7 @@
 .clock-lobby__content { position: relative; z-index: 2; width: 58%; max-width: 900px; pointer-events: none; }
 .clock-lobby__content > * { pointer-events: auto; }
 .clock-lobby__welcome { margin-left: clamp(40px, 6.2vw, 100px); padding-right: 20px; }
-.clock-lobby__welcome > p:first-child { display: flex; align-items: center; gap: 20px; color: var(--clock-accent); font-size: .875rem; }
-.clock-lobby__welcome > p:first-child > span { color: #bcad8d; font-family: Georgia, serif; font-size: .625rem; letter-spacing: .22em; }
+.clock-lobby__welcome > p:first-child { color: var(--clock-accent); font-size: .875rem; }
 .clock-lobby__welcome h1 { font-family: var(--font-display); font-weight: 900; font-size: clamp(2.5rem, 4.1vw, 4.4rem); line-height: 1.38; letter-spacing: .025em; margin: 22px 0 18px; text-wrap: initial; white-space: nowrap; }
 .clock-heading__lead { color: var(--clock-paper); }
 .clock-heading__end { font-size: .88em; color: var(--clock-accent); }
@@ -203,7 +202,6 @@
   .clock-heading__end { font-size: 1em; }
   .clock-heading__desktop-join { display: none; }
   .clock-heading__mobile-join { display: inline; }
-  .clock-lobby__welcome > p:first-child { justify-content: space-between; }
   .clock-lobby__intro { max-width: 32em; font-size: .875rem; }
   .clock-deck { --card-width: min(72vw, 460px); --stride: calc(var(--card-width) * .97); height: 384px; margin-top: 24px; }
   .clock-story { height: 350px; }
@@ -224,8 +222,7 @@
 @media (max-width: 540px) {
   .clock-lobby { min-height: calc(100dvh - 56px); }
   .clock-lobby__welcome { margin-left: 22px; padding-right: 22px; }
-  .clock-lobby__welcome > p:first-child { font-size: .8125rem; gap: 10px; }
-  .clock-lobby__welcome > p:first-child > span { font-size: .5625rem; letter-spacing: .15em; }
+  .clock-lobby__welcome > p:first-child { font-size: .8125rem; }
   .clock-lobby__welcome h1 { font-size: clamp(1.45rem, 6.6vw, 2rem); }
   .clock-lobby__intro { max-width: 25em; font-size: .8125rem; }
   .clock-deck { --card-width: 78vw; height: 378px; margin-top: 16px; }
