@@ -57,8 +57,12 @@
 .clock-story--simulation { --clock-card-accent: #e9cda0; background: #292536; }
 .clock-story--simulation .clock-story__art { background: radial-gradient(ellipse at 68% 20%, #65516555, transparent 65%); }
 .clock-story--simulation .clock-story__art::after { background: linear-gradient(180deg, #211a2900 0%, #211a2900 26%, #231b31b8 50%, #231b31fa 76%); }
+.clock-story--custom { --clock-card-accent: #e9d6a8; background: #1b2f39; }
+.clock-story--custom .clock-story__art { background: radial-gradient(ellipse at 72% 24%, #2f556455, transparent 62%); }
+.clock-story--custom .clock-story__art::after { background: linear-gradient(180deg, #0d202800 0%, #0e232baa 48%, #102730fa 78%); }
 .clock-story__moon { position: absolute; width: 310px; height: 310px; top: -55px; right: -25px; object-fit: contain; opacity: .6; filter: var(--asset-metal); }
 .clock-story__book { position: absolute; width: 112px; height: 155px; object-fit: cover; top: 34px; right: 80px; transform: rotate(16deg); box-shadow: 8px 12px 20px #0008; }
+.clock-story__box { position: absolute; width: 248px; max-width: none; top: 4px; right: 16px; transform: rotate(-5deg); filter: drop-shadow(0 18px 24px #04121a99); }
 .clock-study { position: absolute; top: 4px; right: 25px; width: 260px; height: 210px; }
 .clock-study__dial { position: absolute; width: 340px; height: 340px; max-width: none; top: -122px; left: -25px; opacity: .26; filter: var(--asset-metal); transform: rotate(-24deg); }
 .clock-study__back { position: absolute; width: 94px; height: 158px; object-fit: cover; top: 28px; left: 42px; transform: rotate(-28deg); filter: saturate(.28) brightness(.9); border-radius: 5px; box-shadow: 7px 12px 17px #080b1555; }
@@ -192,6 +196,7 @@
   .clock-story__bottom { gap: 10px; margin-top: 8px; }
   .clock-story__bottom button { min-height: 36px; padding: 8px 14px; font-size: .8125rem; line-height: 1.5; }
   .clock-story__bottom > span { font-size: .6875rem; line-height: 1.5; }
+  .clock-story__box { width: 190px; top: 0; right: 12px; }
 }
 @media (max-width: 900px) {
   .clock-lobby { display: flex; flex-direction: column; min-height: calc(100dvh - 60px); }
@@ -238,6 +243,7 @@
   .clock-story__bottom > span { max-width: 6em; font-size: .6875rem; }
   .clock-story__moon { width: 270px; height: 270px; }
   .clock-story__book { right: 64px; width: 94px; height: 135px; }
+  .clock-story__box { width: 205px; top: 10px; right: 10px; }
   .clock-navigation, .clock-navigation > div { gap: 12px; }
   .clock-navigation [role=tab] { font-size: .75rem; gap: 5px; }
   .clock-navigation .clock-navigation__arrow { width: 38px; height: 44px; border: 0; }
