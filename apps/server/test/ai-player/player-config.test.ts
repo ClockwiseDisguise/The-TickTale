@@ -33,6 +33,29 @@ it.each([
   expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(new RegExp(`timing\\.json.*${field}`));
 });
 
+it('defaults omitted speech pacing fields and preserves explicit host overrides', () => {
+  const legacy = { ...timing } as Record<string, unknown>;
+  const defaults = { directStartDelayMs: 45_000, directOpenGapMs: 60_000, directMaxConcurrent: 1,
+    wakeStaleMs: 40_000, laterDayOpeningSeats: 3 };
+  for (const field of Object.keys(defaults)) delete legacy[field];
+  expect(parsePlayerTiming(legacy)).toMatchObject(defaults);
+
+  const overrides = { directStartDelayMs: 0, directOpenGapMs: 100, directMaxConcurrent: 0,
+    wakeStaleMs: 30_000, laterDayOpeningSeats: 0 };
+  expect(startupPlayerTiming(overrides)).toMatchObject(overrides);
+  expect(resolveRoomPlayerTiming(playerTiming, { preset: 'brisk' }, 8, overrides)).toMatchObject(overrides);
+  expect(startupPlayerTiming({ optionalConcurrentRequests: 0 })).toMatchObject({
+    directMaxConcurrent: 1, optionalConcurrentRequests: 0,
+  });
+});
+
+it.each([
+  ['directStartDelayMs', -1], ['directOpenGapMs', 1.5], ['directMaxConcurrent', -1],
+  ['wakeStaleMs', 0], ['laterDayOpeningSeats', null],
+] as const)('rejects invalid speech pacing field %s=%s', (field, value) => {
+  expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(`invalid integer for ${field}`);
+});
+
 it('ships and freezes the balanced timing defaults used in release fingerprints', () => {
   expect(playerTiming).toEqual(timing);
   expect(playerTiming).toMatchObject({
@@ -102,16 +125,25 @@ it.each([
 
 it.each([
   [1, { ambientTurnsPerDay: 24, optionalRequestsPerDay: 120, optionalTokensPerDay: 3000000,
-    optionalConcurrentRequests: 2, maxConcurrentRequests: 6, directConversationsPerDay: 3 }],
+    optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
   [6, { ambientTurnsPerDay: 30, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
-    optionalConcurrentRequests: 2, maxConcurrentRequests: 6, directConversationsPerDay: 3 }],
+    optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
   [10, { ambientTurnsPerDay: 50, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
-    optionalConcurrentRequests: 4, maxConcurrentRequests: 10, directConversationsPerDay: 5 }],
+    optionalConcurrentRequests: 4, maxConcurrentRequests: 10 }],
   [20, { ambientTurnsPerDay: 100, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
-    optionalConcurrentRequests: 4, maxConcurrentRequests: 12, directConversationsPerDay: 8 }],
-])('scales balanced quotas for %i seated AI players', (aiCount, expected) => {
+    optionalConcurrentRequests: 4, maxConcurrentRequests: 12 }],
+])('scales balanced public quotas for %i seated AI players while keeping the whisper limits', (aiCount, expected) => {
   expect(resolveRoomPlayerTiming(playerTiming, undefined, aiCount)).toMatchObject({
-    publicGapMs: [2500, 4500], directRequestsPerConversation: 3, ...expected,
+    publicGapMs: [2500, 4500], directConversationsPerDay: 1, directRequestsPerConversation: 2, ...expected,
+  });
+});
+
+it('uses the base whisper quotas unless the host explicitly overrides them', () => {
+  const quotas = { directConversationsPerDay: 2, directRequestsPerConversation: 4 };
+  const base = startupPlayerTiming(quotas);
+  expect(resolveRoomPlayerTiming(base, { preset: 'relaxed' }, 10)).toMatchObject(quotas);
+  expect(resolveRoomPlayerTiming(base, { preset: 'brisk' }, 10, { directConversationsPerDay: 0 })).toMatchObject({
+    ...quotas, directConversationsPerDay: 0,
   });
 });
 

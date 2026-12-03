@@ -13,8 +13,11 @@ const fields = [
   'ambientTurnsPerDay', 'directConversationsPerDay', 'directRequestsPerConversation', 'maxConcurrentRequests',
   'optionalConcurrentRequests', 'optionalRequestsPerDay', 'optionalTokensPerDay',
 ] as const;
-const decisionFields = ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs',
-  'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs'] as const;
+const optionalFields = [
+  'typingPauseMs', 'nominationMaxAsksPerRound', 'nominationFallbackWindowMs',
+  'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs',
+  'directStartDelayMs', 'directOpenGapMs', 'directMaxConcurrent', 'wakeStaleMs', 'laterDayOpeningSeats',
+] as const;
 const speechTriggers = ['opening', 'proactive', 'reply', 'prosecute', 'defense'] as const satisfies readonly PlayerSpeechTrigger[];
 
 function exactObject(value: unknown, location: string, requiredFields: readonly string[], optionalFields: readonly string[] = []) {
@@ -68,9 +71,9 @@ function parsePresetTiming(raw: Record<string, unknown>) {
 }
 
 export function parsePlayerTiming(value: unknown) {
-  const raw = exactObject(value, path, fields, ['typingPauseMs', ...decisionFields]);
-  const decision = (field: typeof decisionFields[number], fallback: number | boolean) => Object.hasOwn(raw, field) ? raw[field] : fallback;
-  const earlyDeadVote = decision('voteShortCircuitEarlyDeadVote', true);
+  const raw = exactObject(value, path, fields, optionalFields);
+  const option = (field: typeof optionalFields[number], fallback: number | boolean) => Object.hasOwn(raw, field) ? raw[field] : fallback;
+  const earlyDeadVote = option('voteShortCircuitEarlyDeadVote', true);
   if (typeof earlyDeadVote !== 'boolean') throw Error(path + ' has an invalid boolean for voteShortCircuitEarlyDeadVote');
   if (Object.hasOwn(raw, 'typingPauseMs')) integer(raw.typingPauseMs, 'typingPauseMs');
   const maxConcurrentRequests = integer(raw.maxConcurrentRequests, 'maxConcurrentRequests', 1);
@@ -86,15 +89,20 @@ export function parsePlayerTiming(value: unknown) {
     ambientTurnsPerDay: integer(raw.ambientTurnsPerDay, 'ambientTurnsPerDay'),
     directConversationsPerDay: integer(raw.directConversationsPerDay, 'directConversationsPerDay'),
     directRequestsPerConversation: integer(raw.directRequestsPerConversation, 'directRequestsPerConversation'),
+    directStartDelayMs: integer(option('directStartDelayMs', 45_000), 'directStartDelayMs'),
+    directOpenGapMs: integer(option('directOpenGapMs', 60_000), 'directOpenGapMs'),
+    directMaxConcurrent: integer(option('directMaxConcurrent', 1), 'directMaxConcurrent'),
+    wakeStaleMs: integer(option('wakeStaleMs', 40_000), 'wakeStaleMs', 1),
+    laterDayOpeningSeats: integer(option('laterDayOpeningSeats', 3), 'laterDayOpeningSeats'),
     maxConcurrentRequests,
     optionalConcurrentRequests: integer(raw.optionalConcurrentRequests, 'optionalConcurrentRequests', 0, maxConcurrentRequests),
     optionalRequestsPerDay: integer(raw.optionalRequestsPerDay, 'optionalRequestsPerDay'),
     optionalTokensPerDay: integer(raw.optionalTokensPerDay, 'optionalTokensPerDay'),
-    nominationMaxAsksPerRound: integer(decision('nominationMaxAsksPerRound', 3), 'nominationMaxAsksPerRound', 1),
-    nominationFallbackWindowMs: integer(decision('nominationFallbackWindowMs', 30000), 'nominationFallbackWindowMs'),
+    nominationMaxAsksPerRound: integer(option('nominationMaxAsksPerRound', 3), 'nominationMaxAsksPerRound', 1),
+    nominationFallbackWindowMs: integer(option('nominationFallbackWindowMs', 30000), 'nominationFallbackWindowMs'),
     voteShortCircuitEarlyDeadVote: earlyDeadVote,
-    voteEarlyDeadVoteMinAlive: integer(decision('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
-    actionTurnDeadlineMs: integer(decision('actionTurnDeadlineMs', 30000), 'actionTurnDeadlineMs', 1),
+    voteEarlyDeadVoteMinAlive: integer(option('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
+    actionTurnDeadlineMs: integer(option('actionTurnDeadlineMs', 30000), 'actionTurnDeadlineMs', 1),
   });
 }
 
@@ -170,8 +178,6 @@ export function resolveRoomPlayerTiming(
     optionalTokensPerDay: Math.max(3000000, aiCount * 500000),
     optionalConcurrentRequests: defaultOptionalConcurrency(Math.min(4, Math.max(2, Math.ceil(aiCount / 3))), explicitOverrides),
     maxConcurrentRequests: Math.min(12, Math.max(6, aiCount)),
-    directConversationsPerDay: Math.min(8, Math.max(3, Math.floor(aiCount / 2))),
-    directRequestsPerConversation: 3,
     ...(aiSpeech.publicGap && { publicGapMs: customGap(aiSpeech.publicGap, 'publicGapMs', 500, 30000) }),
     ...(aiSpeech.ambientGap && { ambientGapMs: customGap(aiSpeech.ambientGap, 'ambientGapMs', 1000, 60000) }),
     ...explicitOverrides,

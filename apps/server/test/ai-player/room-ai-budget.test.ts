@@ -3,11 +3,104 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { createLlmPlayer } from '@ticktale/llm';
 import { createInitialPlayerState, type PlayerContext } from '@ticktale/llm/player';
 import { loadRoomPlayerContent, playerPublicRoleCards } from '../../src/application/ai-player/runtime/player-content.js';
-import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
+import { playerTiming, resolveRoomPlayerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const weight = { estimatedInputTokens: 10, maxOutputTokens: 100 };
+
+it.each([
+  ['optional', { maxConcurrentRequests: 4, optionalConcurrentRequests: 2 }, 'public-chat'],
+  ['global', { maxConcurrentRequests: 2, optionalConcurrentRequests: 2 }, 'ability'],
+] as const)('reserves the last usable public slot when %s concurrency is limiting', (_, limits, task) => {
+  const budget = createRoomAiBudget({ ...playerTiming, ...limits });
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  const busy = budget.reserve('c', 1, task, 'busy', weight);
+  expect(busy).toBeTypeOf('function');
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBe(false);
+  expect(budget.canAdmitWhisper()).toBe(false);
+  expect(budget.statistics().aiWhisperAttempts).toBe(0);
+
+  if (busy) busy();
+  expect(budget.canAdmitWhisper()).toBe(true);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBeTypeOf('function');
+  expect(budget.reserve('c', 1, 'public-chat', 'public', weight)).toBeTypeOf('function');
+});
+
+it('limits in-flight whispers across retries and releases used or unused reservations exactly once', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, optionalConcurrentRequests: 4, directConversationsPerDay: 2 });
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  expect(budget.openWhisper(1, 'c', 'd', 'second')).toBe(true);
+  const first = budget.reserve('a', 1, 'ai-private-chat', 'first', weight);
+  expect(first).toBeTypeOf('function');
+  expect(budget.reserve('c', 1, 'ai-private-chat', 'second', weight)).toBe(false);
+  expect(budget.canAdmitWhisper()).toBe(false);
+
+  if (first) first('unused');
+  expect(budget.statistics().aiWhisperAttempts).toBe(0);
+  expect(budget.canAdmitWhisper()).toBe(true);
+  const retry = budget.reserve('a', 1, 'ai-private-chat', 'first', weight);
+  expect(retry).toBeTypeOf('function');
+  if (first) first('unused');
+  expect(budget.reserve('c', 1, 'ai-private-chat', 'second', weight)).toBe(false);
+
+  if (retry) retry();
+  expect(budget.statistics().aiWhisperAttempts).toBe(1);
+  expect(budget.reserve('c', 1, 'ai-private-chat', 'second', weight)).toBeTypeOf('function');
+});
+
+it('admits whispers above one in-flight request when the configured cap and public capacity permit it', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, optionalConcurrentRequests: 4,
+    directConversationsPerDay: 3, directMaxConcurrent: 2 });
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  expect(budget.openWhisper(1, 'c', 'd', 'second')).toBe(true);
+  expect(budget.openWhisper(1, 'e', 'f', 'third')).toBe(true);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBeTypeOf('function');
+  expect(budget.reserve('c', 1, 'ai-private-chat', 'second', weight)).toBeTypeOf('function');
+  expect(budget.reserve('e', 1, 'ai-private-chat', 'third', weight)).toBe(false);
+});
+
+it('allows a single optional slot to serve whispers only when capacity is free and no public request is in flight', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, maxConcurrentRequests: 2, optionalConcurrentRequests: 1 });
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  budget.registerRequiredPublic('c', 1, 'opening');
+  const opening = budget.reserve('c', 1, 'public-chat', 'opening', weight);
+  expect(opening).toBeTypeOf('function');
+  expect(budget.availableOptionalSlots()).toBe(1);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBe(false);
+
+  if (opening) opening();
+  const firstBusy = budget.reserve('c', 1, 'ability', 'ability', weight);
+  const secondBusy = budget.reserve('d', 1, 'vote', 'vote', weight);
+  expect(budget.canAdmitWhisper()).toBe(false);
+  if (secondBusy) secondBusy();
+  expect(budget.canAdmitWhisper()).toBe(true);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBeTypeOf('function');
+  if (firstBusy) firstBusy();
+});
+
+it('retains capacity for human private chat with AI whispers disabled', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, directMaxConcurrent: 0, optionalConcurrentRequests: 2 });
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'first', weight)).toBe(false);
+  expect(budget.reserve('a', 1, 'human-private-chat', 'human', weight)).toBeTypeOf('function');
+});
+
+it('allows only an opener and reply per day under the default room whisper budget', () => {
+  const budget = createRoomAiBudget(resolveRoomPlayerTiming(playerTiming, undefined, 10));
+  expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
+  expect(budget.openWhisper(1, 'c', 'd', 'other')).toBe(false);
+  const opener = budget.reserve('a', 1, 'ai-private-chat', 'first', weight);
+  expect(opener).toBeTypeOf('function');
+  if (opener) opener();
+  expect(budget.replyWhisper(1, 'b', 'a', 'reply')).toBe(true);
+  const reply = budget.reserve('b', 1, 'ai-private-chat', 'reply', weight);
+  expect(reply).toBeTypeOf('function');
+  if (reply) reply();
+  expect(budget.reserve('b', 1, 'ai-private-chat', 'reply', weight)).toBe(false);
+  expect(budget.statistics().aiWhisperAttempts).toBe(2);
+  expect(budget.openWhisper(2, 'a', 'b', 'next-day')).toBe(true);
+});
 
 it('refunds an unsent whisper reservation, keeping the next dispatched request charged', async () => {
   const budget = createRoomAiBudget({ ...playerTiming, directRequestsPerConversation: 1, optionalRequestsPerDay: 1 });

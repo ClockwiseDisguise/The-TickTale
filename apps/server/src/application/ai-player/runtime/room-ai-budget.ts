@@ -19,6 +19,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   const stats = { admitted: 0, denied: 0, queuedRequired: 0, cancelledWaiting: 0, estimatedInputTokens: 0, maxOutputTokens: 0 };
   let inFlight = 0;
   let optionalInFlight = 0;
+  let publicInFlight = 0;
+  let whisperInFlight = 0;
   let nominationInFlight = false;
 
   const publicKey = (actor: string, requestId: string) => JSON.stringify([actor, requestId]);
@@ -34,6 +36,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   }
   function reserve(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight): ModelAttemptReservation {
     const optional = isOptional(actor, day, task, requestId);
+    const whisper = task === 'ai-private-chat';
+    const publicChat = task === 'public-chat';
     const spent = optionalByDay.get(day) ?? { requests: 0, tokens: 0 };
     const estimate = weight.estimatedInputTokens + weight.maxOutputTokens;
     if (optional && (optionalInFlight >= timing.optionalConcurrentRequests || spent.requests >= timing.optionalRequestsPerDay
@@ -41,7 +45,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     if (!hasCapacity(task)) return reject();
 
     let conversation: Conversation | undefined;
-    if (task === 'ai-private-chat') {
+    if (whisper) {
+      if (!canAdmitWhisper()) return reject();
       conversation = conversations.get(day)?.find(row =>
         (row.from === actor && row.first === requestId) || (row.to === actor && row.reply === requestId));
       if (!conversation || conversation.attempts >= timing.directRequestsPerConversation) return reject();
@@ -49,6 +54,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     }
 
     inFlight++;
+    if (publicChat) publicInFlight++;
+    if (whisper) whisperInFlight++;
     if (task === 'nomination') nominationInFlight = true;
     stats.admitted++;
     stats.estimatedInputTokens += weight.estimatedInputTokens;
@@ -76,6 +83,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
       }
       inFlight--;
       if (optional) optionalInFlight--;
+      if (publicChat) publicInFlight--;
+      if (whisper) whisperInFlight--;
       if (task === 'nomination') nominationInFlight = false;
       // A nomination waiting for its dedicated slot cannot block another required task.
       for (const ready of waiting) {
@@ -93,9 +102,16 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     return Math.max(0, Math.min(timing.optionalConcurrentRequests - optionalInFlight, timing.maxConcurrentRequests - inFlight));
   }
 
+  function canAdmitWhisper() {
+    if (whisperInFlight >= timing.directMaxConcurrent) return false;
+    const available = availableOptionalSlots();
+    return available > 1 || (timing.optionalConcurrentRequests === 1 && available === 1 && publicInFlight === 0);
+  }
+
   return {
     reserve,
     canOpenWhisper,
+    canAdmitWhisper,
     availableOptionalSlots,
     registerRequiredPublic(actor: string, day: number, requestId: string) {
       requiredPublic.set(publicKey(actor, requestId), day);
