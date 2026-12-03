@@ -13,12 +13,12 @@ export interface PlayerPromptText {
   readonly digest: string;
   readonly shared: Readonly<{
     common: string;
+    output: string;
     repair: string;
     alignments: Readonly<Record<PlayerAlignment | 'unknown', string>>;
   }>;
-  readonly speech: Readonly<{ output: string; guide: string }>;
+  readonly speech: Readonly<{ guide: string }>;
   readonly action: Readonly<{
-    output: string;
     commonRules: string;
     tasks: Readonly<Record<PlayerActionTask['kind'], string>>;
   }>;
@@ -50,6 +50,7 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   readonly bluffRoleId: string | null;
   readonly scriptRoleIds: readonly string[];
   readonly scriptRoles: readonly PublicRoleCard[];
+  readonly playerCount: number;
 }): FixedPrompt {
   const { prompts, strategies, personas, roleActions, rulesSource } = content;
   const { perceivedRole, perceivedAlignment } = input;
@@ -78,16 +79,20 @@ export function buildFixedPrompt(content: PlayerContent, input: {
   }
   const roleStrategies = Object.freeze({ own: Object.freeze({ roleId: perceivedRole, text: strategies.cards[strategyId]! }),
     bluff: bluff && Object.freeze(bluff) });
+  const standardSetup = baseSetupComposition(input.playerCount);
   const version = prompts.protocolVersion;
   const key = JSON.stringify([
     version, prompts.contentVersion, prompts.digest, strategies.version, strategies.digest, personas.version, personas.digest,
     roleActions.version, roleActions.digest,
-    rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, bluffRoleId, scriptRoleIds, scriptRoles,
+    rulesSource.version, rulesSource.digest, perceivedRole, perceivedAlignment, bluffRoleId, scriptRoleIds, scriptRoles, standardSetup,
   ]);
   const system = [
     '## 规则与认知边界', prompts.shared.common,
-    '## 本局公开剧本', JSON.stringify({ scriptRoleIds, scriptRoles }),
-    '## 输出 JSON 契约骨架', turnContractOutline,
+    '## 通用发言与行动思路',
+    '### 发言思路（task.kind 为 speech 时）', prompts.speech.guide,
+    '### 行动通则（非 speech 行动任务时）', prompts.action.commonRules,
+    '## 本局公开剧本', JSON.stringify({ scriptRoleIds, scriptRoles, standardSetup }),
+    '## 输出规范与工作流', turnContractOutline, prompts.shared.output,
   ].join('\n\n');
   const alignmentGuide = prompts.shared.alignments[perceivedAlignment ?? 'unknown'];
   return Object.freeze({ version, key, system, alignmentGuide, scriptRoleIds: Object.freeze(scriptRoleIds), roleStrategies });
@@ -101,7 +106,7 @@ export function buildPlayerMessages(
   const { publicLog, privateLog } = splitPlayerLog(log);
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
-  const { shared, speech, action } = content.prompts;
+  const { shared, action } = content.prompts;
   const isSpeech = task.kind === 'speech';
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const seats = self.table.map(seat => seat.seat);
@@ -118,29 +123,25 @@ export function buildPlayerMessages(
   const roleAction = !isSpeech && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
     ? { roleId: self.role, text: content.roleActions.cards[self.role]! } : undefined;
   const candidateHints = task.kind === 'choosePlayers' || task.kind === 'ability' ? buildActionCandidateHints(context, task) : [];
-  const output = isSpeech ? speech.output : action.output;
-  const guidance = isSpeech ? {
-    persona: { maxBubbles, summary, traits, style, stress, rewrites, avoid },
-    roleStrategies: fixed.roleStrategies,
-  } : {
-    persona: { summary, traits },
-    ...(roleAction && { roleAction }),
-  };
+  const personaPayload = isSpeech
+    ? { maxBubbles, summary, traits, style, stress, rewrites, avoid }
+    : { summary, traits };
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
-      standardSetup: baseSetupComposition(self.table.length),
-      output,
-      ...(isSpeech ? { taskGuide: speech.guide } : { actionCommonRules: action.commonRules }),
-      publicLog,
-      ...(!isSpeech && { taskGuide: action.tasks[task.kind] }),
       alignmentGuide: fixed.alignmentGuide,
-      ...guidance,
-      privateLog,
+      publicLog,
+      self,
       information: groupPlayerHistory(information),
+      ...(isSpeech ? { roleStrategies: fixed.roleStrategies } : roleAction ? { roleAction } : {}),
       actions: groupPlayerHistory(actions),
-      self, memory, strategy, mood: persona.mood,
+      privateLog,
       ...(isSpeech && { myPastStatements: extractOwnStatements(log, self.seat) }),
+      memory,
+      strategy,
+      mood: persona.mood,
+      persona: personaPayload,
+      ...(!isSpeech && { taskGuide: action.tasks[task.kind] }),
       task: { ...promptTask, ...(candidateHints.length > 0 && { candidateHints }),
         ...(ineligibleSeats.length > 0 && { ineligibleSeats }) },
       contract: buildDynamicTurnContract(task, context, maxBubbles),

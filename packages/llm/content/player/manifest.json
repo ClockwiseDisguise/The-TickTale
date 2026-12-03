@@ -1,8 +1,9 @@
 {
   "protocolVersion": "player-turn-v5",
-  "contentVersion": "player-2026-12-02.3",
+  "contentVersion": "player-2026-12-03.2",
   "shared": {
     "common": "shared/common.md",
+    "output": "shared/output.md",
     "repair": "shared/repair.md",
     "alignments": {
       "good": "shared/alignments/good.md",
@@ -11,11 +12,9 @@
     }
   },
   "speech": {
-    "output": "speech/output.md",
     "guide": "speech/guide.md"
   },
   "action": {
-    "output": "action/output.md",
     "commonRules": "action/common-rules.md",
     "tasks": {
       "choosePlayers": "action/choose-players.md",

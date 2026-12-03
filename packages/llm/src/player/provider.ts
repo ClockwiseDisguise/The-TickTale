@@ -136,14 +136,16 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
     return receipt => notifySafely(() => finish(receipt));
   });
   let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment'];
-    bluffRoleId: string | null; fixed: FixedPrompt } | undefined;
+    bluffRoleId: string | null; playerCount: number; fixed: FixedPrompt } | undefined;
 
-  function fixedPrompt({ self: { role, alignment }, strategy }: PlayerContext): FixedPrompt {
+  function fixedPrompt({ self: { role, alignment, table }, strategy }: PlayerContext): FixedPrompt {
     const selected = strategy.bluff?.roleId ?? null;
     const bluffRoleId = selected === role ? null : selected;
-    if (cached && cached.role === role && cached.alignment === alignment && cached.bluffRoleId === bluffRoleId) return cached.fixed;
-    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment, bluffRoleId });
-    cached = { role, alignment, bluffRoleId, fixed };
+    const playerCount = table.length;
+    if (cached && cached.role === role && cached.alignment === alignment && cached.bluffRoleId === bluffRoleId
+      && cached.playerCount === playerCount) return cached.fixed;
+    const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment, bluffRoleId, playerCount });
+    cached = { role, alignment, bluffRoleId, playerCount, fixed };
     return fixed;
   }
 

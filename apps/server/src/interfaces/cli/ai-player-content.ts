@@ -53,7 +53,7 @@ async function main() {
     information: [], actions: [], log: [], ...createInitialPlayerState(table.slice(1).map(row => row.seat), { cardId: card.id }),
   };
   const fixed = buildFixedPrompt(content, { perceivedRole, perceivedAlignment, bluffRoleId: null, scriptRoleIds,
-    scriptRoles: playerPublicRoleCards(scriptRoleIds) });
+    scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: table.length });
   const messages = buildPlayerMessages(content, fixed, context, previewTasks[task as keyof typeof previewTasks]);
   console.log(JSON.stringify({ ...metadata, messages }, null, 2));
 }

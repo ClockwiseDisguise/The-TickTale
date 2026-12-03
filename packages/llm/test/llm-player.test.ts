@@ -186,22 +186,23 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, persona: personaBlock, mood: moodBlock, standardSetup, myPastStatements,
-    output, taskGuide, roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
+  const { task, contract, persona: personaBlock, mood: moodBlock, myPastStatements,
+    roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, log, ...stateBlocks } = input;
+  const publicScript = JSON.parse(messages[0]!.content.split('## 本局公开剧本\n\n')[1]!.split('\n')[0]!);
   expect(alignmentGuide).toBe(content.prompts.shared.alignments.good);
   expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
   expect(privateLog).toEqual([]);
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
     .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions) });
-  expect(standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
+  expect(publicScript.standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
   expect(myPastStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual(cardProjection);
   expect(moodBlock).toEqual(input.persona.mood);
-  expect(output).toBe(content.prompts.speech.output);
+  expect(messages[0]!.content).toContain(content.prompts.shared.output);
+  expect(messages[0]!.content).toContain(content.prompts.speech.guide);
   expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
-  expect(taskGuide).toBe(content.prompts.speech.guide);
   expect(task).toEqual(speech);
   expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
 });

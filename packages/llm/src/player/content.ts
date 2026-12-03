@@ -8,7 +8,7 @@ import { PLAYER_TURN_PROTOCOL_VERSION, type PlayerActionTask } from './types.js'
 const root = new URL('../../content/player/', import.meta.url);
 const manifestPath = 'manifest.json';
 const alignments = ['good', 'evil', 'unknown'] as const;
-const speech = ['output', 'guide'] as const;
+const speech = ['guide'] as const;
 const actions = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm'] as const satisfies readonly PlayerActionTask['kind'][];
 
 function record(value: unknown, fields: readonly string[], location: string): Record<string, unknown> {
@@ -66,19 +66,19 @@ export async function loadPlayerPromptText(): Promise<PlayerPromptText> {
     const row = record(value, keys, manifestPath + '/' + field);
     return keys.map(key => [key, promptPath(row[key], `${field}.${key}`)] as const);
   }
-  const shared = record(manifest.shared, ['common', 'repair', 'alignments'], manifestPath + '/shared');
-  const action = record(manifest.action, ['output', 'commonRules', 'tasks'], manifestPath + '/action');
+  const shared = record(manifest.shared, ['common', 'output', 'repair', 'alignments'], manifestPath + '/shared');
+  const action = record(manifest.action, ['commonRules', 'tasks'], manifestPath + '/action');
   const commonPath = promptPath(shared.common, 'shared.common');
+  const outputPath = promptPath(shared.output, 'shared.output');
   const repairPath = promptPath(shared.repair, 'shared.repair');
   const alignmentPaths = promptPaths(shared.alignments, alignments, 'shared.alignments');
   const speechPaths = promptPaths(manifest.speech, speech, 'speech');
-  const actionOutputPath = promptPath(action.output, 'action.output');
   const actionCommonRulesPath = promptPath(action.commonRules, 'action.commonRules');
   const actionTaskPaths = promptPaths(action.tasks, actions, 'action.tasks');
   const texts = new Map(await Promise.all([...paths].sort().map(async path => [path, await readAsset(path)] as const)));
   const digest = createHash('sha256').update(JSON.stringify([
-    protocolVersion, contentVersion, commonPath, repairPath, alignmentPaths, speechPaths,
-    actionOutputPath, actionCommonRulesPath, actionTaskPaths, [...texts],
+    protocolVersion, contentVersion, commonPath, outputPath, repairPath, alignmentPaths, speechPaths,
+    actionCommonRulesPath, actionTaskPaths, [...texts],
   ])).digest('hex');
   const text = (path: string) => texts.get(path)!.trim();
   function promptTexts<K extends string>(entries: readonly (readonly [K, string])[]): Readonly<Record<K, string>> {
@@ -86,9 +86,8 @@ export async function loadPlayerPromptText(): Promise<PlayerPromptText> {
   }
   return Object.freeze({
     protocolVersion, contentVersion, digest,
-    shared: Object.freeze({ common: text(commonPath), repair: text(repairPath), alignments: promptTexts(alignmentPaths) }),
+    shared: Object.freeze({ common: text(commonPath), output: text(outputPath), repair: text(repairPath), alignments: promptTexts(alignmentPaths) }),
     speech: promptTexts(speechPaths),
-    action: Object.freeze({ output: text(actionOutputPath), commonRules: text(actionCommonRulesPath),
-      tasks: promptTexts(actionTaskPaths) }),
+    action: Object.freeze({ commonRules: text(actionCommonRulesPath), tasks: promptTexts(actionTaskPaths) }),
   });
 }
