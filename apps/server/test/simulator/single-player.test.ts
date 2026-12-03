@@ -111,6 +111,8 @@ describe('single player runtime', () => {
       await expect(service.operate(owner, sim.id, { type: 'request', actorId: sim.hostId, request: request(type, {}) })).rejects.toMatchObject({ status: 403 });
     }
     await expect(service.operate(owner, sim.id, { type: 'request', actorId: sim.hostId,
+      request: request('room.setKey', { roomId: sim.snapshot.room.id, roomKey: 'Next-27' }) })).rejects.toMatchObject({ status: 403 });
+    await expect(service.operate(owner, sim.id, { type: 'request', actorId: sim.hostId,
       request: request('room.assignSeat', { roomId: sim.snapshot.room.id, targetId: rival.hostId, seat: 1 }) })).rejects.toMatchObject({ status: 403 });
     const player = sim.actors.find(actor => actor.seat === 1)!;
     await expect(service.operate(owner, sim.id, { type: 'request', actorId: player.id,

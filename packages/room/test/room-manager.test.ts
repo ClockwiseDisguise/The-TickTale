@@ -221,6 +221,29 @@ describe('room lobby', () => {
     await expect(manager.rename(room.id, host.accountId, '')).rejects.toMatchObject({ code: 'invalid-room' });
     expect((await manager.get(room.id, host.accountId)).title).toBe('局中改名');
   });
+
+  it('rotates the room key for the host only in the lobby', async () => {
+    const { manager, repository } = kit();
+    const room = await createHumanRoom(manager, host, { title: '改密钥', roomKey: KEY });
+    await manager.join(room.id, bob, KEY);
+    await expect(manager.setKey(room.id, bob.accountId, 'Next-27')).rejects.toMatchObject({ code: 'forbidden' });
+    const before = await manager.get(room.id, host.accountId);
+    const rotated = await manager.setKey(room.id, host.accountId, 'Next-27');
+    expect(rotated).toMatchObject({ version: before.version + 1 });
+    expect(rotated).not.toHaveProperty('keyHash');
+    const stored = (await repository.find(room.id))!;
+    expect(stored.keyHash).toBe('test-hash:Next-27');
+    expect(stored.keyHash).not.toBe('Next-27');
+    // Argon2 摘要带随机盐，同钥必须靠 verify 判等，保持幂等且不升版本。
+    expect(await manager.setKey(room.id, host.accountId, 'Next-27')).toMatchObject({ version: rotated.version });
+    await expect(manager.join(room.id, charlie, KEY)).rejects.toMatchObject({ code: 'wrong-room-key' });
+    expect((await manager.join(room.id, charlie, 'Next-27')).members).toHaveLength(3);
+    await expect(manager.setKey(room.id, host.accountId, 'bad key')).rejects.toMatchObject({ code: 'invalid-room' });
+    expect((await repository.find(room.id))!.keyHash).toBe('test-hash:Next-27');
+    const playing = (await repository.find(room.id))!;
+    await repository.save({ ...playing, status: 'playing', version: playing.version + 1 }, playing.version);
+    await expect(manager.setKey(room.id, host.accountId, 'Later-28')).rejects.toMatchObject({ code: 'room-started' });
+  });
 });
 
 describe('one active room per account', () => {

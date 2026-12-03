@@ -3,7 +3,7 @@ import { apiErrorSchema } from './errors.js';
 import { roomViewSchema } from './dto/room.js';
 import {
   chooseStorytellerRequestSchema, activeRoomResponseSchema, assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
-  memberRequestSchema, mineRoomRequestSchema, renameRoomRequestSchema, roomRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
+  memberRequestSchema, mineRoomRequestSchema, renameRoomRequestSchema, roomRequestSchema, setRoomKeyRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
 } from './rest/rooms.js';
 import { setupSchema, configurationSchema } from './dto/preparation.js';
 import {
@@ -46,6 +46,7 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('room.unban', memberRequestSchema),
   roomCommand('room.setVisibility', setVisibilityRequestSchema),
   roomCommand('room.rename', renameRoomRequestSchema),
+  roomCommand('room.setKey', setRoomKeyRequestSchema),
   roomCommand('room.close', roomRequestSchema),
   roomCommand('room.getSetup', preparationRequestSchemas['room.getSetup']),
   roomCommand('room.getConfiguration', preparationRequestSchemas['room.getConfiguration']),

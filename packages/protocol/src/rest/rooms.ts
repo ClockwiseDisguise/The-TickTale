@@ -21,6 +21,8 @@ export const joinRoomRequestSchema = z.strictObject({
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
 export const renameRoomRequestSchema = z.strictObject({ roomId: roomCodeSchema, title: roomTitleInput });
+/** 房主轮换房间密钥；仅准备期由房间域校验。 */
+export const setRoomKeyRequestSchema = z.strictObject({ roomId: roomCodeSchema, roomKey: roomKeySchema });
 export const chooseStorytellerRequestSchema = z.strictObject({ roomId: roomCodeSchema, kind: z.enum(['human', 'ai']) });
 /** 查询当前账号所在的未结束房间；没有房间时返回 null。 */
 export const mineRoomRequestSchema = z.strictObject({});
@@ -39,6 +41,7 @@ export const listRoomsResponseSchema = z.array(roomSummarySchema).max(100);
 export type CreateRoomRequest = z.infer<typeof createRoomRequestSchema>;
 export type JoinRoomRequest = z.infer<typeof joinRoomRequestSchema>;
 export type RoomRequest = z.infer<typeof roomRequestSchema>;
+export type SetRoomKeyRequest = z.infer<typeof setRoomKeyRequestSchema>;
 export type MineRoomRequest = z.infer<typeof mineRoomRequestSchema>;
 export type SitRequest = z.infer<typeof sitRequestSchema>;
 export type MemberRequest = z.infer<typeof memberRequestSchema>;

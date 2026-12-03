@@ -139,8 +139,8 @@ export interface Room {
   seatIds?: string[];
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
-  /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。 */
-  readonly keyHash: string;
+  /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。仅准备期可轮换。 */
+  keyHash: string;
   script: RoomScript | null;
   rolePresets: RoomRolePreset[];
   members: RoomMember[];

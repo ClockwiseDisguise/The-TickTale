@@ -321,9 +321,9 @@ packages/protocol/
 
 **账号与大厅首轮（已实现）**：`@ticktale/protocol` 依赖 Zod 与 `@ticktale/core`，schema 与推导出的请求/DTO 类型统一从主出口提供。所有网络对象使用严格字段白名单：请求不接受客户端提供的 actor/account 身份；响应拒绝密码摘要、原始令牌、内部状态、房间黑名单与角色真相。账号输入只做类型、长度与字段检查，规范化/密码强度仍由 accounts 负责；登录 JSON 只返回 profile 与 expiresAt，令牌由 HTTP 宿主写 Cookie。图形验证码契约在 `rest/auth.ts`：登录与注册都带 `captchaId` / `captcha`，挑战响应为 `{ id, image, expiresAt }`，明文只留在服务端。
 
-大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`；已解散房间不保留记录，`closed` 只作为关闭/离开/强制解散响应的投影状态（允许已清空成员）。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及仓库中房间的房主/说书人必须在场且说书人未入座。成员可携带可选的 Data URL 头像 `avatar`，沿用账号头像格式与 2.8M 字符上限。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
+大厅契约覆盖创建、列表、读取、加入/离开、入座/离座、分配/移出座位、房主/说书人转让、踢出/拉黑/解封、旁观可见性与关闭。创建请求必须携带 4–16 位可见 ASCII `roomKey`；加入请求携带六位 `roomId`，`roomKey` 可选——非成员缺钥由房间域拒绝，已是成员的重连只凭房号恢复。密钥只存在于请求体，响应、事件和房间快照都不含摘要；房主可在准备期通过 `room.setKey` 轮换密钥，旧钥随即失效，已在房成员重连不受影响。房号在协议层统一为 `^\d{6}$`，服务端生成值限定 100000–999999。座位容量 1–20、总成员上限 2–64；房间状态为 `lobby | playing | finished | closed`；已解散房间不保留记录，`closed` 只作为关闭/离开/强制解散响应的投影状态（允许已清空成员）。公开快照校验成员与座位唯一、座位范围、容量、时间顺序，以及仓库中房间的房主/说书人必须在场且说书人未入座。成员可携带可选的 Data URL 头像 `avatar`，沿用账号头像格式与 2.8M 字符上限。`packages/room` 领域已覆盖 `lobby | playing | finished | closed`，配置、开局与对局会话已落地（见 §6）。
 
-消息信封版本为 PROTOCOL_VERSION = 8，使用统一账号、房间、准备和游戏契约。session.get/session.updated 发布已授权状态及 journalHead/journalEpoch；session.journal 请求 {roomId,afterOffset,epoch}，返回共享 JournalEntry 页面，固定最多 500 条、262144 字节。epoch 不同时返回当前权限第一页；客户端清空旧流，不跨权限代次合并。decision.answer/decision.abandon 按 decisionId 旁路处理。协议细节见 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md)，完整日志规则见 [Logging.md](../../reference/platform/Logging.md)。
+消息信封版本为 PROTOCOL_VERSION = 12，使用统一账号、房间、准备和游戏契约。session.get/session.updated 发布已授权状态及 journalHead/journalEpoch；session.journal 请求 {roomId,afterOffset,epoch}，返回共享 JournalEntry 页面，固定最多 500 条、262144 字节。epoch 不同时返回当前权限第一页；客户端清空旧流，不跨权限代次合并。decision.answer/decision.abandon 按 decisionId 旁路处理。协议细节见 [通信指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md)，完整日志规则见 [Logging.md](../../reference/platform/Logging.md)。
 
 ## 6. `packages/room`：房间管理器
 

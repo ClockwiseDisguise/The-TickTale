@@ -159,6 +159,8 @@ describe('lobby contracts', () => {
       ['room.setVisibility', { roomId: '123456', visibility: 'storyteller' }],
       ['room.rename', { roomId: '123456', title: '新的钟楼' }],
       ['room.rename', { roomId: '123456', title: '铃'.repeat(64) }],
+      ['room.setKey', { roomId: '123456', roomKey: 'Next-27' }],
+      ['room.setKey', { roomId: '123456', roomKey: 'K'.repeat(16) }],
     ];
     for (const [type, payload] of requests) {
       const request = { kind: 'request', version: VERSION, requestId: 'req-1', type, payload };
@@ -179,6 +181,13 @@ describe('lobby contracts', () => {
     ['room.rename', { roomId: '123456', title: '' }],
     ['room.rename', { roomId: '123456', title: '铃'.repeat(65) }],
     ['room.rename', { roomId: '123456' }],
+    ['room.setKey', { roomId: '123456' }],
+    ['room.setKey', { roomId: '123456', roomKey: 'abc' }],
+    ['room.setKey', { roomId: '123456', roomKey: 'K'.repeat(17) }],
+    ['room.setKey', { roomId: '123456', roomKey: 'key with space' }],
+    ['room.setKey', { roomId: '123456', roomKey: '密码1234' }],
+    ['room.setKey', { roomId: '12345', roomKey: 'Next-27' }],
+    ['room.setKey', { roomId: '123456', roomKey: 'Next-27', extra: true }],
     ['room.list', { offset: -1, limit: 1000 }],
     ['room.join', { roomId: '123456', accountId: 'victim', roomKey: 'Night-26' }],
     ['room.join', { roomId: '123456', roomKey: '' }],

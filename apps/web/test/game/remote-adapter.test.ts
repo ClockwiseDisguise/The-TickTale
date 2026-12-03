@@ -1419,3 +1419,36 @@ it.each([false,true])('gives private grimoire facts readable own-log and dawn-su
  if(player) expect(personalJournalEntries(adapter.getSnapshot().journal,1)).toHaveLength(4);
  adapter.dispose?.();
 });
+
+it('rotates the room key for the host in the lobby without trimming it', async () => {
+  const adapter = start();
+  const lobby = live(); lobby.room.status = 'lobby'; lobby.game = null; transport.receive(lobby);
+  await adapter.dispatch({ type: 'setRoomKey', text: 'Next-27' });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setKey', payload: { roomId: room.id, roomKey: 'Next-27' } });
+  adapter.dispose?.();
+});
+
+it('rejects room key rotation from non-hosts, during play and with invalid keys', () => {
+  const player = start(true);
+  const lobby = live(); lobby.room.status = 'lobby'; lobby.game = null; transport.receive(lobby);
+  expect(() => player.dispatch({ type: 'setRoomKey', text: 'Next-27' })).toThrow('仅房主可以修改房间密钥');
+  player.dispose?.();
+
+  const host = start();
+  transport.receive(live());
+  expect(() => host.dispatch({ type: 'setRoomKey', text: 'Next-27' })).toThrow('仅可在准备阶段修改房间密钥');
+
+  const lobbyHost = start();
+  const open = live(); open.room.status = 'lobby'; open.game = null; transport.receive(open);
+  expect(() => lobbyHost.dispatch({ type: 'setRoomKey', text: ' Next-27 ' })).toThrow('房间密钥需为 4–16 位字母、数字或常用符号');
+
+  const offline = start();
+  const offlineLobby = live(); offlineLobby.room.status = 'lobby'; offlineLobby.game = null; transport.receive(offlineLobby);
+  transport.status('disconnected');
+  expect(() => offline.dispatch({ type: 'setRoomKey', text: 'Next-27' })).toThrow('尚未连接房间，请等待恢复最新状态');
+
+  expect(transport.request).not.toHaveBeenCalled();
+  offline.dispose?.();
+  host.dispose?.();
+  lobbyHost.dispose?.();
+});

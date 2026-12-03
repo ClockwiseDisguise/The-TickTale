@@ -929,3 +929,44 @@ it('lets the host rename the room in the lobby and during play', async () => {
   const updated = await peers[1]!.snapshot(s => s.room.title === '对局中的钟楼', 'playing rename');
   expect(updated.room.status).toBe('playing');
 }, 30_000);
+
+it('lets the host rotate the room key in the lobby only', async () => {
+  const { server, origin, host, peers, cookies, roomId } = await preparedRoom();
+  const before = await host.snapshot(() => true);
+  expect((await peers[1]!.request('room.setKey', { roomId, roomKey: 'Next-27' })).ok).toBe(false);
+  const rotated = await host.request('room.setKey', { roomId, roomKey: 'Next-27' });
+  expect(rotated.ok).toBe(true);
+  if (!rotated.ok) throw new Error('key rotation rejected');
+  const view = rotated.result as { id: string; version: number };
+  expect(view.version).toBe(before.room.version + 1);
+  expect(view).not.toHaveProperty('keyHash');
+  await peers[1]!.snapshot(s => s.room.version === view.version, 'member sees key rotation');
+
+  // 已在房成员重连只凭房号恢复，不带新旧密钥。
+  const reconnect = await fetch(origin + '/api/rooms/' + roomId + '/join', {
+    method: 'POST', headers: { Cookie: cookies[1]!, 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+  });
+  expect(reconnect.status).toBe(200);
+
+  await server.services.accounts.register({ username: 'latecomer', email: 'latecomer@qq.com', displayName: 'Latecomer', password: PASSWORD });
+  const login = await fetch(origin + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'latecomer', password: PASSWORD, ...captchaInput(server) }),
+  });
+  expect(login.status).toBe(200);
+  const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  const join = (roomKey: string) => fetch(origin + '/api/rooms/' + roomId + '/join', {
+    method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ roomKey }),
+  });
+  const wrong = await join(ROOM_KEY);
+  expect(wrong.status).toBe(400);
+  expect(await wrong.json()).toMatchObject({ error: { code: 'wrong-room-key' } });
+  expect((await join('Next-27')).status).toBe(200);
+
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
+  await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  const rejected = await host.request('room.setKey', { roomId, roomKey: 'Later-28' });
+  expect(rejected.ok).toBe(false);
+  if (rejected.ok) throw new Error('rotation accepted after start');
+  expect(rejected.error.code).toBe('room-started');
+}, 30_000);

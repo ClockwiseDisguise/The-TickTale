@@ -8,7 +8,7 @@ import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
 import { SCRIPTS } from '../../../shared/roles/catalog';
-import { validateRoomTitle } from '../../lobby/validation';
+import { validateRoomKey, validateRoomTitle } from '../../lobby/validation';
 import type { Command, GameAdapter } from '../model';
 import { emptyInformation, informationChoice, reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
 import { createJournalSync } from './journalSync';
@@ -154,6 +154,15 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const invalid = validateRoomTitle(title);
         if (invalid) throw new Error(invalid);
         return send({ type: 'room.rename', payload: { roomId: room.id, title } });
+      }
+      case 'setRoomKey': {
+        if (!roomHost()) throw new Error('仅房主可以修改房间密钥');
+        if (latest?.room.status !== 'lobby' || latest.game) throw new Error('仅可在准备阶段修改房间密钥');
+        const roomKey = command.text ?? '';
+        const invalid = validateRoomKey(roomKey);
+        if (invalid) throw new Error(invalid);
+        // 密钥原文不修剪，与房间域的 normalizeRoomKey 口径一致。
+        return send({ type: 'room.setKey', payload: { roomId: room.id, roomKey } });
       }
       case 'chooseStoryteller': {
         if (!roomHost() || (command.key !== 'human' && command.key !== 'ai')) throw new Error('仅房主可以选择说书人');

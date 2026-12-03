@@ -31,6 +31,7 @@ import { RoomMembersPanel } from './room/RoomMembersPanel';
 import { ScriptInfo } from './room/ScriptInfo';
 import { SeatDisplaySettings } from './seats/SeatDisplaySettings';
 import { RenameRoomDialog } from './room/RenameRoomDialog';
+import { SetRoomKeyDialog } from './room/SetRoomKeyDialog';
 import { SeatRing } from './seats/SeatRing';
 import { SelectionBanner } from './selection/SelectionBanner';
 import { StaticSummary } from './room/StaticSummary';
@@ -160,6 +161,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; body: string; action(): void } | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [setKeyOpen, setSetKeyOpen] = useState(false);
   const [distributionOpen, setDistributionOpen] = useState(false);
   const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
@@ -209,7 +211,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   useEffect(() => {
     if (!publicDeclarationOpen) return;
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
-    setConfirmation(null); setDistributionOpen(false); setManagedSeat(null); setViewedMember(null); setRenameOpen(false);
+    setConfirmation(null); setDistributionOpen(false); setManagedSeat(null); setViewedMember(null); setRenameOpen(false); setSetKeyOpen(false);
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [publicDeclarationOpen]);
   const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active, publicDeclarationOpen || !!confirmation || distributionOpen || !!managedSeat || !!viewedMember);
@@ -564,7 +566,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   };
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
-    canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)} />;
+    canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)}
+    canSetRoomKey={roomManagement && snapshot.isRoomHost === true && preparing} onSetRoomKey={() => setSetKeyOpen(true)} />;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
@@ -714,6 +717,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       onDone={() => setRevealedGameId(snapshot.gameId)} />}
     {active && !publicDeclarationOpen && renameOpen && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
       onClose={() => setRenameOpen(false)} onSubmit={title => send({ type: 'renameRoom', text: title }, () => setRenameOpen(false))} />}
+    {active && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)}
+      onClose={() => setSetKeyOpen(false)} onSubmit={roomKey => send({ type: 'setRoomKey', text: roomKey }, () => setSetKeyOpen(false))} />}
     {active && !publicDeclarationOpen && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
     {active && !publicDeclarationOpen && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (readyToDistribute(snapshot)) send({ type: 'distribute' }); }}>确认分发</button></>}><p>请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role?.name ?? '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">认知：{roleById(secret.presetPerceivedRole)?.name}</small>}</span></div>; })}</div></Modal>}
     {active && !publicDeclarationOpen && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}

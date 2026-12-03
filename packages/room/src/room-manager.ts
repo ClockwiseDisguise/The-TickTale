@@ -206,6 +206,8 @@ export interface RoomManager {
   transferStoryteller(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   /** 房主改名：准备期与对局中都允许；标题按房间域规则规范化。 */
   rename(roomId: RoomId, actorId: AccountId, title: string): Promise<RoomView>;
+  /** 房主轮换房间密钥：仅 lobby；与旧钥相同时幂等返回，不升版本。 */
+  setKey(roomId: RoomId, actorId: AccountId, roomKey: string): Promise<RoomView>;
   kick(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   ban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
   unban(roomId: RoomId, actorId: AccountId, targetId: AccountId): Promise<RoomView>;
@@ -904,6 +906,14 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const next = normalizeTitle(title);
       if (room.title === next) return false;
       room.title = next;
+      return true;
+    }),
+    setKey: (id, actorId, roomKey) => change(id, async (room) => {
+      requireHost(room, actorId);
+      const next = normalizeRoomKey(roomKey);
+      // Argon2 摘要带随机盐，不能用 hash 相等判断；同钥时保持幂等、不推版本。
+      if (await deps.keys.verify(next, room.keyHash)) return false;
+      room.keyHash = await deps.keys.hash(next);
       return true;
     }),
     async chooseStoryteller(id, actorId, kind) {
