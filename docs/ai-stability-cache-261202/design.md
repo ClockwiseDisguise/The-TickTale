@@ -50,7 +50,7 @@
 **设计细节**：
 1. **提示词显式排除**：
    - 在 `packages/llm/src/player/prompts.ts`（`buildPlayerMessages`）中，针对 `task.kind === 'nominate'`，根据全桌座位与 `task.candidates` 计算 `ineligibleSeats`（或由上下文传入今日已上台座位列表），在 `task` 中明确标注不可再提名的座位。
-   - 同步在 `packages/llm/content/player/action/tasks/nomination.md` 增加明确约束：不可提名已上台/不在 `candidates` 中的座位，即便计划笔记写着推该座位，也必须改选 `candidates` 中其他座位或输出 `{"kind":"skip"}`。
+   - 同步在 `packages/llm/content/player/action/nominate.md` 增加明确约束：不可提名已上台/不在 `candidates` 中的座位，即便计划笔记写着推该座位，也必须改选 `candidates` 中其他座位或输出 `{"kind":"skip"}`。
 2. **`packages/llm/src/player/decision.ts` 精准校验诊断**：
    - `nominate` 校验失败时，错误消息显式包含非法座位与合法候选列表，例如：`targetSeat 8 不在允许的候选 [1,2,3,4,5,6,7] 中，请改选候选之一或输出 skip`。
    - 其他行动任务（`choosePlayers` / `chooseRole` / `ability`）同理，确保 `repair` 拿到的 `校验错误` 具备直接可执行的修正指令。
