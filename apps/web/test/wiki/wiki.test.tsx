@@ -72,6 +72,7 @@ it('filters by category, combines with search and clears an empty result', () =>
 });
 
 it('opens a role detail page with rules, tips and a safe external link', async () => {
+  history.replaceState({}, '', '#wiki');
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: '查看占卜师的百科详情' }));
   expect(screen.getByRole('heading', { name: '占卜师' })).toBeTruthy();
@@ -84,8 +85,8 @@ it('opens a role detail page with rules, tips and a safe external link', async (
   expect(link.getAttribute('rel')).toContain('noopener');
   expect(link.getAttribute('rel')).toContain('noreferrer');
   expect(link.getAttribute('href')).toContain(encodeURIComponent('占卜师'));
-  fireEvent.click(screen.getByRole('button', { name: '返回钟楼百科' }));
-  expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  expect(await screen.findByRole('heading', { name: '钟楼百科' })).toBeTruthy();
   expect(location.hash).toBe('#wiki');
 });
 
@@ -154,7 +155,7 @@ it('restores a role deep link after validating the login session', async () => {
   render(<App />);
   await screen.findByRole('heading', { name: '占卜师' }, { timeout: 5000 });
   expect(location.hash).toBe('#wiki/Fortuneteller');
-  fireEvent.click(screen.getByRole('button', { name: '返回钟楼百科' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
   await screen.findByRole('heading', { name: '钟楼百科' });
   expect(location.hash).toBe('#wiki');
 });

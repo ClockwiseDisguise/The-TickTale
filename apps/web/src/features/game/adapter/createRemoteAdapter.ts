@@ -8,6 +8,7 @@ import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
 import { SCRIPTS } from '../../../shared/roles/catalog';
+import { validateRoomTitle } from '../../lobby/validation';
 import type { Command, GameAdapter } from '../model';
 import { emptyInformation, informationChoice, reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
 import { createJournalSync } from './journalSync';
@@ -146,6 +147,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'transferHost': {
         if (!roomHost() || !command.id) throw new Error('仅房主可以转让房主身份');
         return send({ type: 'room.transferHost', payload: { roomId: room.id, targetId: command.id } });
+      }
+      case 'renameRoom': {
+        if (!roomHost()) throw new Error('仅房主可以修改房间名称');
+        const title = command.text?.trim() ?? '';
+        const invalid = validateRoomTitle(title);
+        if (invalid) throw new Error(invalid);
+        return send({ type: 'room.rename', payload: { roomId: room.id, title } });
       }
       case 'chooseStoryteller': {
         if (!roomHost() || (command.key !== 'human' && command.key !== 'ai')) throw new Error('仅房主可以选择说书人');

@@ -917,3 +917,15 @@ it('labels a dissolved room notification for remaining members', async () => {
   expect((await host.request('room.close', { roomId })).ok).toBe(true);
   expect(await removed).toBe('closed');
 });
+
+it('lets the host rename the room in the lobby and during play', async () => {
+  const { host, peers, roomId } = await preparedRoom();
+  expect((await peers[1]!.request('room.rename', { roomId, title: '非房主改名' })).ok).toBe(false);
+  expect((await host.request('room.rename', { roomId, title: '新的钟楼' })).ok).toBe(true);
+  await peers[1]!.snapshot(s => s.room.title === '新的钟楼', 'member sees rename');
+  expect((await host.request('game.start', { roomId, configuration: testSetup() })).ok).toBe(true);
+  await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  expect((await host.request('room.rename', { roomId, title: '对局中的钟楼' })).ok).toBe(true);
+  const updated = await peers[1]!.snapshot(s => s.room.title === '对局中的钟楼', 'playing rename');
+  expect(updated.room.status).toBe('playing');
+}, 30_000);

@@ -20,6 +20,7 @@ export const joinRoomRequestSchema = z.strictObject({
   roomKey: roomKeySchema.optional(),
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
+export const renameRoomRequestSchema = z.strictObject({ roomId: roomCodeSchema, title: roomTitleInput });
 export const chooseStorytellerRequestSchema = z.strictObject({ roomId: roomCodeSchema, kind: z.enum(['human', 'ai']) });
 /** 查询当前账号所在的未结束房间；没有房间时返回 null。 */
 export const mineRoomRequestSchema = z.strictObject({});

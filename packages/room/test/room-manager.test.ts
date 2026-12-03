@@ -204,6 +204,23 @@ describe('room lobby', () => {
     expect(closed).toMatchObject({ status: 'closed', members: [], version: 1 });
     expect(await manager.list(host.accountId)).toEqual([]);
   });
+
+  it('renames the room for the host in the lobby and during play', async () => {
+    const { manager, repository } = kit();
+    const room = await createHumanRoom(manager, host, { title: '旧房间', roomKey: KEY });
+    await manager.join(room.id, bob, KEY);
+    await expect(manager.rename(room.id, bob.accountId, '别名')).rejects.toMatchObject({ code: 'forbidden' });
+    const before = await manager.get(room.id, host.accountId);
+    const renamed = await manager.rename(room.id, host.accountId, '  新房间  ');
+    expect(renamed).toMatchObject({ title: '新房间', version: before.version + 1 });
+    expect(roomViewSchema.safeParse(renamed).success).toBe(true);
+    expect(await manager.rename(room.id, host.accountId, '新房间')).toMatchObject({ version: renamed.version });
+    const stored = (await repository.find(room.id))!;
+    await repository.save({ ...stored, status: 'playing', version: stored.version + 1 }, stored.version);
+    expect(await manager.rename(room.id, host.accountId, '局中改名')).toMatchObject({ title: '局中改名', status: 'playing' });
+    await expect(manager.rename(room.id, host.accountId, '')).rejects.toMatchObject({ code: 'invalid-room' });
+    expect((await manager.get(room.id, host.accountId)).title).toBe('局中改名');
+  });
 });
 
 describe('one active room per account', () => {

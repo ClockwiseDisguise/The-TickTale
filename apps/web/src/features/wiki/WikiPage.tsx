@@ -6,7 +6,7 @@ import type { Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
-import { pushView } from '../../shared/viewHistory';
+import { pushView, replaceView } from '../../shared/viewHistory';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
 import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/content/knowledge/full';
@@ -72,8 +72,9 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  // 无应用内上一页（深链/刷新）时的兜底：替换当前条目回到索引，避免与索引的“返回上一页”互相弹跳。
   function backToIndex() {
-    pushView({ accountPage: 'wiki' }, wikiTabHash('roles'));
+    replaceView({ accountPage: 'wiki' }, wikiTabHash('roles'));
     setTab('roles');
     setSelectedId(null);
     window.scrollTo({ top: 0, behavior: 'instant' });

@@ -1,6 +1,4 @@
 /* Full-screen star-wheel lobby. Loaded only with the lazy LobbyPage3D chunk. */
-:root[data-lobby3d] .live2d-dock { display: none !important; }
-
 .lobby3d-page {
   position: fixed;
   inset: 0;
