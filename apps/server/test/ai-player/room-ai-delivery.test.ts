@@ -21,6 +21,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
   const dead = new Set<string>();
+  const snapshotDays = new Map<string, number>();
   let windowFlags: WindowFlags = {}, appendFlags: Partial<GameDto> = {};
   let beforeAppend = async (): Promise<void> => {};
   let afterAppend = async (row: ChatEvent): Promise<void> => { emit(row); };
@@ -64,7 +65,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
   for (const row of members.filter(row => row.ai)) {
     const seat = row.seat!;
     const snapshot = () => ({ room: { status: closed ? 'closed' : 'playing', members: roster, storyteller: { kind: 'human', accountId: 'story' } },
-      setup: { times: { vote: 5 } }, game: { id: 'g', lifecycle: 'running', dayNumber: day, phase: 'day', dayStage: stage, self: { seat },
+      setup: { times: { vote: 5 } }, game: { id: 'g', lifecycle: 'running', dayNumber: snapshotDays.get(row.accountId) ?? day, phase: 'day', dayStage: stage, self: { seat },
         players: roster.flatMap(member => member.seat === null ? [] : [{ seat: member.seat, alive: !dead.has(member.accountId) }]),
         journalHead: 0, phaseDeadline: 800_000, nominations: Array(pastNominations), pendingNomination: nomination, ...windowFlags } }) as unknown as SnapshotDto;
     const self: PlayerSelf = { seat, name: row.displayName, role: null, alignment: null, alive: true, day: 1, phase: 'day',
@@ -92,6 +93,8 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
     enableLookup: () => { lookupAvailable = true; },
     failGuard: () => { guardError = true; },
     markDead: (id: string) => { dead.add(id); },
+    setClock: (value: number) => { clock = value; },
+    setSnapshotDay: (id: string, value: number) => { snapshotDays.set(id, value); },
     nextDay: () => { day++; },
   };
 }
@@ -131,6 +134,69 @@ describe('elastic opening round', () => {
     f.setStage('chat');
     await f.at(15002);
     expect(f.scheduled.filter(row => row.task.trigger === 'opening')).toHaveLength(3);
+    await f.delivery.dispose();
+  });
+
+  it('prefetches only matching-day seats while the head has a newer chat snapshot', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
+    const table = [member('human', 1), member('b', 3, true), member('a', 2, true), member('c', 4, true)];
+    const f = fixture('chat', undefined, table, { timing });
+    f.nextDay();
+    f.setSnapshotDay('a', 3);
+    f.setAppendFlags({ dayNumber: 3 });
+    await clockThrough(f, 0, 3000);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['b']);
+    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['b']);
+    expect(f.sends).toEqual([]);
+
+    f.nextDay();
+    await clockThrough(f, 3100, 14000);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['b', 'a', 'b', 'c']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b', 'c']);
+
+    f.setSnapshotDay('b', 2);
+    await f.at(14100);
+    f.setSnapshotDay('b', 3);
+    await f.at(14200);
+    expect(f.scheduled).toHaveLength(4);
+    await f.delivery.dispose();
+  });
+
+  it.each(['reconciles in time', 'stays unresolved', 'reconciles late'] as const)('retains the day-two opening head up to its deadline when a released day-one receipt %s', async outcome => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0, receiptUnknownTimeoutMs: 4000, optionalTurnDeadlineMs: 12000 };
+    const f = fixture('chat', undefined, defaultMembers, { timing });
+    let oldWrite!: ChatEvent, acknowledge!: () => void;
+    f.setAfterAppend(async event => {
+      if (event.position?.day === 1) {
+        oldWrite = event;
+        await new Promise<void>(resolve => { acknowledge = resolve; });
+      } else f.emit(event);
+    });
+    await f.at(0);
+    await f.at(1500);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+
+    f.nextDay();
+    await clockThrough(f, 2000, 5500);
+    await f.at(5501);
+    expect(f.onFailure).toHaveBeenCalledTimes(1);
+    expect(f.delivery.pendingReceipts()).toEqual([oldWrite.receipt!.operationId]);
+    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['a', 'b', 'b']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+
+    if (outcome === 'reconciles in time') f.emit(oldWrite);
+    await clockThrough(f, 5600, 13900);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(outcome === 'reconciles in time' ? ['a', 'a', 'b'] : ['a']);
+    if (outcome !== 'reconciles in time') {
+      if (outcome === 'reconciles late') {
+        f.setClock(14000);
+        f.emit(oldWrite);
+      }
+      await f.at(14000);
+      expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+      if (outcome === 'stays unresolved') f.emit(oldWrite);
+    }
+    acknowledge();
     await f.delivery.dispose();
   });
 
