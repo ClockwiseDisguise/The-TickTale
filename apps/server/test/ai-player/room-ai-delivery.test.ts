@@ -201,6 +201,24 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
+  it('uses the opening day when death facts lag behind current seat snapshots', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0, laterDayOpeningSeats: 2 };
+    const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing });
+    f.nextDay();
+    f.nextDay();
+    f.markDead('b');
+    f.markDead('c');
+    const diedYesterday = vi.fn((expectedDay = 2) => expectedDay === 2);
+    Object.assign(f.seats.get('b')!, { diedToday: diedYesterday });
+    Object.assign(f.seats.get('c')!, { diedToday: () => false });
+    f.setWindowFlags({ dawn: { day: 3, deaths: [4] } });
+
+    await clockThrough(f, 0, 8000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['c', 'a']);
+    expect(diedYesterday).toHaveBeenCalledWith(3);
+    await f.delivery.dispose();
+  });
+
   it('handles a day-three human mention while the first seat still has a day-two snapshot', async () => {
     const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
     const f = fixture('chat', undefined, defaultMembers, { timing });

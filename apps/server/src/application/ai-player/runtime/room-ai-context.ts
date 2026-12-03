@@ -177,7 +177,7 @@ export function createSeatFactsStore(binding: SeatBinding) {
     refresh() { forceRead = true; return poll(); },
     revision,
     publicCursor: () => lastPublic?.id,
-    diedToday: () => !!self && deathDay === self.day,
+    diedToday: (expectedDay = self?.day) => expectedDay !== undefined && deathDay === expectedDay,
     read(): SeatFacts {
       if (!initialized || !self || disposed) throw new Error('Seat facts are unavailable');
       const information: PlayerInformation[] = [], actions: PlayerActionRecord[] = [], log: PlayerLogEntry[] = [];

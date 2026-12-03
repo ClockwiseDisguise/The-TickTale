@@ -15,7 +15,7 @@ export interface RoomActionSeat extends RoomSpeechSeat {
   readonly decide: LlmPlayer['decide'];
   poll(): Promise<void>;
   publicCursor(): string | undefined;
-  diedToday(): boolean;
+  diedToday(expectedDay?: number): boolean;
 }
 type DeliveryOptions = Parameters<typeof createRoomAiDelivery>[0];
 export interface RoomAiPlayersOptions extends Omit<DeliveryOptions, 'application' | 'seats'> {

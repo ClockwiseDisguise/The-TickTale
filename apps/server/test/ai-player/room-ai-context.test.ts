@@ -210,3 +210,20 @@ it('derives own death today only from authorized public life announcements', asy
   expect(store.diedToday()).toBe(true);
   expect(store.read()).not.toHaveProperty('diedToday');
 });
+
+it('queries a death by the requested day while defaulting to the cached day', async () => {
+  const history = seatHistory([journal(1, 1, { type: 'life.announced', seat: 1, alive: false })]);
+  const fixture = historyBinding(history);
+  const store = createSeatFactsStore(fixture.binding);
+  try {
+    expect(store.diedToday()).toBe(false);
+    await store.initialize();
+    expect(store.diedToday()).toBe(true);
+    expect(store.diedToday(2)).toBe(false);
+
+    fixture.set({ ...history, game: { ...history.game!, dayNumber: 2 } });
+    await store.poll();
+    expect(store.diedToday()).toBe(false);
+    expect(store.diedToday(1)).toBe(true);
+  } finally { store.dispose(); }
+});

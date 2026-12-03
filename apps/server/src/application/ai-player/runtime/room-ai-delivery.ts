@@ -19,7 +19,7 @@ export interface RoomSpeechSeat {
   snapshot(): SnapshotDto | undefined;
   refresh(): Promise<void>;
   facts(): SeatFacts;
-  diedToday?(): boolean;
+  diedToday?(expectedDay?: number): boolean;
 }
 
 type ActiveGame = GameDto & { self: NonNullable<GameDto['self']> };
@@ -602,7 +602,7 @@ export function createRoomAiDelivery(options: {
     for (const { ai, seat, accountId } of table) {
       const player = ai && seats.get(accountId);
       if (!player || seat === null) continue;
-      if (dawnDeaths.has(seat) || (player.snapshot()?.game?.dayNumber === day && player.diedToday?.())) newlyDead.push(accountId);
+      if (dawnDeaths.has(seat) || (player.snapshot()?.game?.dayNumber === day && player.diedToday?.(day))) newlyDead.push(accountId);
       else if (aliveSeats.has(seat) && !spokenToday.has(accountId)) alive.push(accountId);
     }
     openingQueue = [...newlyDead, ...alive].slice(0, timing.laterDayOpeningSeats);
