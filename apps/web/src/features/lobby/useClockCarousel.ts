@@ -33,7 +33,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     });
     const { marker, centers, cycle, startIndex } = navigation.current;
     if (marker && centers.length === count) {
-      // Navigation starts at play while the mounted card cycle starts at Wiki.
+      // Navigation starts at the second mounted card (play); the mounted cycle starts at index 0.
       const phase = modulo(value - startIndex, count);
       const from = Math.floor(phase);
       const next = (from + 1) % count;
