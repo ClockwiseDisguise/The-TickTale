@@ -217,6 +217,15 @@ describe('recoverTurnOutput', () => {
     })).toThrow('answer 存在歧义');
   });
 
+  it('rejects conflicting bubble boundaries even when both answers would merge to the same text', () => {
+    const value = {
+      update: { answer: { say: ['先听我说。 核对三号。', '最后看投票。'] } },
+      answer: { say: ['先听我说。', '核对三号。 最后看投票。'] },
+    };
+    expect(() => recoverTurnOutput(value, speech, initial(), { ...scope, maxBubbles: 1 }))
+      .toThrow('answer 存在歧义');
+  });
+
   it('removes direct-chat mentions while retaining the say array', () => {
     expect(recover({ update: {}, answer: { say: ['请说。'], mentions: [4, 2] } }).output.answer).toEqual({ say: ['请说。'] });
   });

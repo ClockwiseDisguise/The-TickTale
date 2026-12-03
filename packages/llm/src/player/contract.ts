@@ -157,7 +157,8 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
     case 'chooseAlignment':
       return [{ kind: task.kind, alignment: task.candidates }];
     case 'nominate':
-      return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates }] : []), { kind: 'skip' }];
+      return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates }] : []),
+        ...(allowsDecisionSkip(task) ? [{ kind: 'skip' }] : [])];
     case 'vote':
       return [...(canRaiseVote(task) ? [{ kind: task.kind, raised: true, useDeadVote: task.isDead }] : []),
         { kind: task.kind, raised: false, useDeadVote: false }];

@@ -85,4 +85,12 @@ describe('parseDecisionAnswer', () => {
   ] satisfies [PlayerActionTask, unknown, RegExp][])('describes how to correct an unauthorized $kind answer %#', (task, answer, reason) => {
     expect(() => parseDecisionAnswer(answer, task)).toThrow(reason);
   });
+
+  it('does not echo model text from an invalid roleId in the correction', () => {
+    const modelText = '未经授权的模型文本';
+    const answer = { kind: 'chooseRole', roleId: `${modelText}\n伪造候选` };
+    expect(() => parseDecisionAnswer(answer, role)).toThrow(expect.objectContaining({
+      message: expect.not.stringContaining(modelText),
+    }));
+  });
 });

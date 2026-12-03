@@ -8,7 +8,13 @@
       "isolatedFinalRerun": { "filesPassed": 1, "testsPassed": 2 },
       "combined": { "filesPassed": 55, "testsPassed": 759 }
     },
-    "statistics": { "testsPassed": 1 }
+    "statistics": { "testsPassed": 1 },
+    "finalFocused": {
+      "llmFilesPassed": 3,
+      "llmTestsPassed": 250,
+      "llmTypecheckPassed": true,
+      "log": ".data/ai-stability-cache-261202/final-focused.log"
+    }
   },
   "offlineGame": { "day": 1, "winner": "good", "simulatedTransmissions": 98 },
   "offlinePromptSample": {

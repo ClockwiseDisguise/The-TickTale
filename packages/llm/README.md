@@ -6,11 +6,11 @@
 
 `createLlmPlayer(options)` 接收本局已加载的 `PlayerContent`、公开剧本角色 ID 和角色卡，从其绑定的账号加载模型凭据。普通房间使用 [createRoomPlayerModel](../../apps/server/src/application/ai-player/runtime/room-player-model.ts) 创建每席 provider。请求由 `speak(context, task, call)` 或 `decide(context, task, call)` 发出，返回带 `gameId`、`playerId`、`requestId` 的 `PlayerTurnResult`。
 
-- 每次请求两条消息。固定 `system` 只包含 `shared/common.md`、认知阵营说明与公开剧本角色表，同一阵营与剧本下跨发言、行动共享相同字节。输出约束、任务指引和角色卡放在动态 `user`。发言发送完整人设、本席过往发言及 `roleStrategies: { own, bluff }`；行动只发送人设的 `summary`、`traits`，挂载本席认知角色的行动卡与结构化 `candidateHints`。两条轨道均保留本席授权的原始历史记录。
+- 每次请求两条消息。固定 `system` 依次包含 `shared/common.md`、公开剧本角色表和静态输出契约骨架，同一剧本下跨席位、发言与行动共享。动态 `user` 依次放置标准配置、输出要求、发言指引或行动通用规则、公开历史，再按需追加具体行动指引。后段包含本席认知阵营、角色与人设指引、私有历史、状态、当前任务和动态契约。发言发送完整人设、本席过往发言及 `roleStrategies: { own, bluff }`。行动只发送人设的 `summary`、`traits`，按需挂载本席认知角色的行动卡与结构化 `candidateHints`。
 - 当前协议 `player-turn-v5` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
 - 模型维护三个状态块：`memory.notebook`、`strategy` 与 `persona.mood`。只有发言可更新笔记；全部行动任务（含确认）禁止 `update.memory`，可返回 `update: {}`。弹性恢复会丢弃行动中多余的笔记更新，保留合法答案。状态解析仍校验结构、枚举与注册范围，再按约定局部合并。
 - 每泡聊天正文通过单行可见传输校验后原样交付。单次最多两泡；首泡接受后保留同席锁，尾泡在合法频道窗口内发完或结束后统一提交状态，并从结束时刻计算间隔与冷却。服务端根据公开座号、昵称、静态角色词和模型的 `mentions` 路由唤醒，语义与战术判断由模型完成。
-- 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。格式错误最多重试一次，保持两条消息，重试说明置于 `user.task`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
+- 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。仅行动任务可因格式错误重试一次，保持两条消息，重试说明置于 `user.repair`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
 
 玩家实际启用思考时，单条请求默认限时 60 秒。普通房间的行动窗口从该机会首次启动计时，默认至少预留单条思考超时加 5 秒，且受阶段和任务截止约束。可用 `TICKTALE_PLAYER_THINKING_TIMEOUT_MS` 指定单条思考超时，`TICKTALE_PLAYER_TIMEOUT_MS` 指定通用玩家请求超时，`TICKTALE_PLAYER_TOTAL_BUDGET_MS` 指定玩家回合总预算，`TICKTALE_AI_ACTION_TURN_DEADLINE_MS` 固定房间行动窗口。
 
