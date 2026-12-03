@@ -34,7 +34,7 @@ pnpm test
 pnpm build
 ```
 
-部署采用 GitHub Actions 手动触发。发布流程先暂停新局，等普通房间、模拟器及其在途模型请求排空，再核验新产物的协议和玩家资料指纹。操作步骤见 [手动部署](docs/guides/operations/Runtime.md#手动部署)。
+部署采用 GitHub Actions 手动触发。发布流程先暂停新局，直接快照并重启，再核验新产物的协议和玩家资料指纹；进行中的内存对局会随重启结束。操作步骤见 [手动部署](docs/guides/operations/Runtime.md#手动部署)。
 
 ## 项目文档
 
