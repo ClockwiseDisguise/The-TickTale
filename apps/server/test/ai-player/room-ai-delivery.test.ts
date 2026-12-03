@@ -15,7 +15,7 @@ const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
 const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
 const ambientOnlyTiming = { ...fixtureTiming, laterDayOpeningSeats: 0 };
-type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'journalHead'>>;
+type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'journalHead' | 'dawn'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
   { random = () => 0, timing = fixtureTiming }: { random?: () => number; timing?: typeof fixtureTiming } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
@@ -159,6 +159,45 @@ describe('elastic opening round', () => {
     f.setSnapshotDay('b', 3);
     await f.at(14200);
     expect(f.scheduled).toHaveLength(3);
+    await f.delivery.dispose();
+  });
+
+  it('keeps the announced dawn death at the opening head while its own snapshot catches up', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
+    const table = [member('human', 1), member('b', 3, true), member('a', 2, true)];
+    const f = fixture('chat', undefined, table, { timing });
+    f.nextDay();
+    f.markDead('b');
+    f.setSnapshotDay('b', 1);
+    const diedToday = vi.fn(() => false);
+    Object.assign(f.seats.get('b')!, { diedToday });
+    f.setWindowFlags({ dawn: { day: 2, deaths: [3] } });
+
+    await clockThrough(f, 0, 3000);
+    expect(f.spoke.mock.calls.map(([, , call]) => call.playerId)).toEqual(['a']);
+    expect(f.sends).toEqual([]);
+
+    f.setSnapshotDay('b', 2);
+    diedToday.mockReturnValue(true);
+    await clockThrough(f, 3100, 9000);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'b']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b', 'a']);
+    await f.delivery.dispose();
+  });
+
+  it('excludes yesterday’s death from today’s opening even if old seat and dawn records still report it', async () => {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0 };
+    const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing });
+    f.nextDay();
+    f.nextDay();
+    f.markDead('b');
+    f.setSnapshotDay('b', 2);
+    Object.assign(f.seats.get('b')!, { diedToday: () => true });
+    f.setWindowFlags({ dawn: { day: 2, deaths: [3] } });
+
+    await clockThrough(f, 0, 6000);
+    expect(f.scheduled.map(row => row.playerId)).toEqual(['a', 'c']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'c']);
     await f.delivery.dispose();
   });
 

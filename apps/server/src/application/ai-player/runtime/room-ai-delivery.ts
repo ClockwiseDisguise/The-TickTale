@@ -595,13 +595,15 @@ export function createRoomAiDelivery(options: {
         .filter(member => member.ai && seats.has(member.accountId) && !spokenToday.has(member.accountId)).map(member => member.accountId);
       return;
     }
-    const aliveSeats = new Set(snapshot.game.players.filter(player => player.alive).map(player => player.seat));
+    const { dawn, players } = snapshot.game;
+    const dawnDeaths = new Set(dawn?.day === day ? dawn.deaths : []);
+    const aliveSeats = new Set(players.filter(player => player.alive).map(player => player.seat));
     const newlyDead: string[] = [], alive: string[] = [];
     for (const { ai, seat, accountId } of table) {
       const player = ai && seats.get(accountId);
-      if (!player) continue;
-      if (player.diedToday?.()) newlyDead.push(accountId);
-      else if (seat !== null && aliveSeats.has(seat) && !spokenToday.has(accountId)) alive.push(accountId);
+      if (!player || seat === null) continue;
+      if (dawnDeaths.has(seat) || (player.snapshot()?.game?.dayNumber === day && player.diedToday?.())) newlyDead.push(accountId);
+      else if (aliveSeats.has(seat) && !spokenToday.has(accountId)) alive.push(accountId);
     }
     openingQueue = [...newlyDead, ...alive].slice(0, timing.laterDayOpeningSeats);
   }
