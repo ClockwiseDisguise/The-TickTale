@@ -65,6 +65,7 @@ export function createRoomAiDelivery(options: {
   let drained: Promise<void> | undefined;
   const router = createSpeechWakeRouter({ now });
   const batches: WakeBatch[] = [];
+  const requestDays = new Map<string, number>();
   const publicTurns = new Map<string, PublicGroup>();
   const releasedGroups = new Map<string, PublicGroup>();
   const lateGroups = new Map<string, PublicGroup>();
@@ -180,10 +181,14 @@ export function createRoomAiDelivery(options: {
       releasedGroups.set(requestId, group);
     }
     if (group && group.day === openingDay) finishOpeningSeat(playerId);
-    // A human wake can already be queued behind this seat's unresolved write.
-    for (const [id, pending] of publicTurns) if (pending.playerId === playerId) queue.cancel(id);
+    // A newer day's turn can wait for this seat's write until its own deadline.
+    const day = requestDays.get(requestId);
+    for (const [id, pending] of publicTurns) {
+      if (pending.playerId === playerId && pending.day === day) queue.cancel(id);
+    }
     options.onFailure?.('AI 玩家发言回执超时，已释放频道，等待核对操作 ' + operationId);
   }, onComplete(event) {
+    requestDays.delete(event.requestId);
     const released = releasedGroups.get(event.requestId);
     const group = released ?? publicTurns.get(event.requestId);
     releasedGroups.delete(event.requestId);
@@ -311,6 +316,7 @@ export function createRoomAiDelivery(options: {
       async lookup(operationId) { return (await chat(operationId).lookup()) ?? 'unknown'; },
     });
     if (!scheduled) return false;
+    requestDays.set(id, game.dayNumber);
     if (requestTask === 'ai-private-chat' && route.channel === 'direct' && task.trigger === 'proactive' &&
       !budget.openWhisper(game.dayNumber, playerId, route.peerAccountId, id)) {
       queue.cancel(id);
@@ -430,7 +436,7 @@ export function createRoomAiDelivery(options: {
     if (candidates.length === 1) return candidates[0];
     if (!candidates.length) return undefined;
     const unattempted = candidates.filter(entry => !attemptedToday.has(entry.seat.actor.id));
-    const newlyDead = unattempted.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.());
+    const newlyDead = unattempted.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.(entry.snapshot.game.dayNumber));
     const pool = newlyDead.length ? newlyDead : unattempted.length ? unattempted : candidates;
     const lastTurn = (entry: ActiveSeat) => lastAttempt.get(entry.seat.actor.id) ?? 0;
     const oldest = Math.min(...pool.map(lastTurn));
@@ -652,7 +658,7 @@ export function createRoomAiDelivery(options: {
       budget.availableOptionalSlots() <= 0) return;
     const entry = chooseSpeaker(today);
     if (!entry) return;
-    const deadOpener = day !== undefined && day >= 2 && !spokenToday.has(entry.seat.actor.id) && entry.seat.diedToday?.();
+    const deadOpener = day !== undefined && day >= 2 && !spokenToday.has(entry.seat.actor.id) && entry.seat.diedToday?.(day);
     const trigger = (ambientSequence === 0 && !(openingDay === day && openingQueue)) || deadOpener ? 'opening' : 'proactive';
     const id = JSON.stringify(['ambient', day, ambientSequence++]);
     schedule(entry, id, { kind: 'speech', channel: 'public', trigger }, { channel: 'public' }, 'public-chat',
@@ -718,6 +724,7 @@ export function createRoomAiDelivery(options: {
       evilTurns.clear();
       newestDirectSeq.clear();
       directTurns.clear();
+      requestDays.clear();
       publicTurns.clear();
       lateGroups.clear();
       releasedGroups.clear();

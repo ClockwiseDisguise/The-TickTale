@@ -275,6 +275,74 @@ describe('elastic opening round', () => {
     await f.delivery.dispose();
   });
 
+  async function unacknowledgedPrivateReply(channel: 'direct' | 'evil', laterDayOpeningSeats: number) {
+    const timing = { ...fixtureTiming, ambientTurnsPerDay: 0, laterDayOpeningSeats,
+      receiptUnknownTimeoutMs: 4000, optionalTurnDeadlineMs: 12000 };
+    const f = fixture('nominations', undefined, defaultMembers, { timing });
+    f.setWindowFlags({ executionResolved: true,
+      evilChat: { members: [{ accountId: 'human', displayName: 'human' }, { accountId: 'a', displayName: 'a' }] } });
+    let oldWrite!: ChatEvent;
+    f.disableLookup();
+    f.setAfterAppend(async event => {
+      if (event.receipt?.channel === channel) { oldWrite = event; throw Error('lost acknowledgement'); }
+    });
+    const privateMessage = f.event('私下再聊。', 'human', 'a');
+    f.emit(channel === 'direct' ? privateMessage : { ...f.event('群内再聊。'), channel, recipients: ['human', 'a'],
+      entry: { ...f.event('群内再聊。').entry, group: 'evil' } });
+    await f.at(0);
+    await f.at(2000);
+    expect(f.delivery.pendingReceipts()).toEqual([oldWrite.receipt!.operationId]);
+    return { f, oldWrite };
+  }
+
+  it.each(['direct', 'evil'] as const)('cancels a same-day human wake when the earlier %s reply times out', async channel => {
+    const { f, oldWrite } = await unacknowledgedPrivateReply(channel, 0);
+    f.emit(f.event('2号请回答。', 'human', undefined, 20));
+    await clockThrough(f, 2100, 6000);
+    const wake = f.scheduled.find(row => row.task.channel === 'public')!;
+    expect(f.completed).toMatchObject([{ requestId: wake.requestId, playerId: 'a', kind: 'cancelled' }]);
+    f.emit(oldWrite);
+    await f.at(8000);
+    expect(f.sends.map(row => row.receipt.channel)).toEqual([channel]);
+    await f.delivery.dispose();
+  });
+
+  it.each([
+    ['direct', 'opening', 'in time'], ['evil', 'opening', 'late'],
+    ['evil', 'human wake', 'in time'], ['direct', 'human wake', 'late'],
+  ] as const)('handles a day-one %s timeout behind which a day-two %s waits, with acknowledgement %s', async (channel, successor, arrival) => {
+    const opening = successor === 'opening';
+    const { f, oldWrite } = await unacknowledgedPrivateReply(channel, opening ? 2 : 0);
+    f.nextDay();
+    f.setStage('chat');
+    f.setWindowFlags({});
+    f.setClock(2500);
+    if (!opening) f.emit(f.event('2号请回答。', 'human', undefined, 20));
+    await clockThrough(f, 2500, 5900);
+    const queued = f.scheduled.find(row => row.task.channel === 'public' && row.playerId === 'a')!;
+    expect(queued).toMatchObject({ task: { trigger: opening ? 'opening' : 'proactive' } });
+    expect(f.spoke.mock.calls.map(([, task, call]) => [task.channel, call.playerId]))
+      .toEqual(opening ? [[channel, 'a'], ['public', 'b']] : [[channel, 'a']]);
+    await f.at(6000);
+    expect(f.onFailure).toHaveBeenCalledTimes(1);
+    expect(f.completed.find(row => row.requestId === queued.requestId)).toBeUndefined();
+    expect(f.sends.map(row => row.receipt.channel)).toEqual([channel]);
+    expect(f.spoke.mock.calls.filter(([, task, call]) => task.channel === 'public' && call.playerId === 'a')).toHaveLength(0);
+
+    if (arrival === 'late') await f.at(queued.deadlineAt);
+    f.emit(oldWrite);
+    await flush();
+    await clockThrough(f, arrival === 'late' ? queued.deadlineAt + 100 : 6100, 23000);
+    expect(f.completed.find(row => row.requestId === queued.requestId)?.kind)
+      .toBe(arrival === 'late' ? 'expired' : 'speech-ready');
+    const ownPublic = f.sends.filter(row => row.receipt.playerId === 'a' && row.receipt.channel === 'public');
+    expect(ownPublic.map(row => row.receipt.operationId)).toEqual(arrival === 'late' ? [] : [queued.requestId]);
+    expect(f.spoke.mock.calls.filter(([, task, call]) => task.channel === 'public' && call.playerId === 'a'))
+      .toHaveLength(arrival === 'late' ? 0 : 1);
+    if (opening) expect(f.sends.some(row => row.receipt.playerId === 'b')).toBe(true);
+    await f.delivery.dispose();
+  });
+
   it('prefetches one seat, publishes clockwise from a random human seat and resumes discussion after the last receipt', async () => {
     const random = vi.fn(() => 0).mockReturnValueOnce(0.51); // Seat 4 of six is human.
     const f = fixture('chat', undefined, members, { random });
@@ -520,6 +588,21 @@ describe('elastic opening round', () => {
     f.setAfterAppend(async () => {});
     await clockThrough(f, 0, 25000);
     expect(f.completed.map(row => [row.playerId, row.task.trigger])).toEqual([['d', 'opening'], ['c', 'opening']]);
+    await f.delivery.dispose();
+  });
+
+  it('uses the ambient day for selection and the prompt when cached death facts still describe yesterday', async () => {
+    const timing = { ...fixtureTiming, laterDayOpeningSeats: 1, ambientTurnsPerDay: 2 };
+    const f = fixture('chat', undefined, [...defaultMembers, member('c', 4, true)], { timing });
+    f.nextDay();
+    f.nextDay();
+    f.markDead('c');
+    Object.assign(f.seats.get('c')!, { diedToday: (expectedDay = 2) => expectedDay === 2 });
+    f.setAfterAppend(async () => {});
+    await clockThrough(f, 0, 30000);
+    expect(f.completed.map(row => [row.playerId, row.task.trigger])).toEqual([
+      ['a', 'opening'], ['b', 'proactive'], ['c', 'proactive'],
+    ]);
     await f.delivery.dispose();
   });
 
