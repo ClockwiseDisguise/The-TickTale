@@ -1451,8 +1451,3 @@
   }
 }
 .remote-game-notice{position:fixed;bottom:24px;left:50%;z-index:60;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--text);font-size:.875rem;line-height:1.5;text-align:center;overflow-wrap:anywhere;box-shadow:0 8px 24px #070d1647;pointer-events:none}
-
-.confirmation-summary { display: grid; gap: .65rem; margin: 0; }
-.confirmation-summary > div { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 1rem; }
-.confirmation-summary dt { color: var(--muted); }
-.confirmation-summary dd { margin: 0; overflow-wrap: anywhere; }

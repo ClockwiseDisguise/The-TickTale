@@ -5,9 +5,12 @@ import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
 import { journalEntry } from '../fixtures/journal';
+import { ArchiveEvents } from '../../src/features/records/ArchiveEvents';
+import type { AdminGameRecordDetailDto, AdminGameRecordSummaryDto } from '@ticktale/protocol';
+import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
 
 const game = { gameId: 'g1', roomId: 'r1', title: '月下小镇', source: 'room', roster: 'mixed', storytellerType: 'ai',
-  startedAt: 100, endedAt: null, status: 'running', winner: null, revealed: false, incomplete: false };
+  startedAt: 100, endedAt: null, status: 'running', winner: null, revealed: false, incomplete: false } satisfies AdminGameRecordSummaryDto;
 const mine = { ...game, canFavorite: false, favorited: false };
 const trace = { attemptId: 'try1', requestId: 'req1', kind: 'initial', gameId: 'g1', roomId: 'r1', actorId: 'actor1',
   actorKind: 'player', roleId: null, seat: 1, day: 1, task: 'speak', model: 'test-model', provider: 'ustc', startedAt: 100,
@@ -22,11 +25,38 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearRemarks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function own() {
   render(<ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
 }
+it('uses archived player seats in public dialogue, distinguishing namesakes and preserving nonplayer names', async () => {
+  const participants: AdminGameRecordDetailDto['participants'] = ([
+    { actorId: 'human-actor', accountId: 'human-account', kind: 'player', actorType: 'human', seat: 2, displayName: '村民' },
+    { actorId: 'ai-actor', accountId: null, kind: 'player', actorType: 'ai', seat: 10, displayName: '村民' },
+    { actorId: 'storyteller', accountId: 'storyteller', kind: 'storyteller', actorType: 'human', seat: null, displayName: '说书人' },
+  ] as const).map(participant => ({ ...participant, role: null, alignment: null, alive: null, won: null }));
+  const messages = ([
+    ['human-account', '村民', '真人发言'], ['ai-actor', '村民', 'AI 发言'],
+    ['storyteller', '说书人', '白天开始'], ['unknown', '旧友', '旧消息'],
+  ] as const).map(([accountId, displayName, text], i) => ({ ...chat(i + 1, text), payload: { kind: 'chat', entry: {
+    seq: i + 1, at: 120, body: text, sender: { accountId, displayName },
+  } } }));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ scope: 'full', ...page(messages) })));
+  render(<ArchiveEvents admin={false} game={{ ...game, status: 'finished', participants }} onDenied={vi.fn()} />);
+  await screen.findByText('真人发言');
+  const heading = (body: string) => screen.getByText(body).closest('.archive-chat')!.querySelector('header strong')!;
+  expect(heading('真人发言').textContent).toBe('2号 村民');
+  expect(heading('AI 发言').textContent).toBe('10号 村民');
+  expect(heading('白天开始').textContent).toBe('说书人');
+  expect(heading('旧消息').textContent).toBe('旧友');
+  expect(heading('真人发言').querySelector('.game-text--seat')?.textContent).toBe('2号');
+  act(() => setRemarkInStore(profile.id, 'human-account', '好友备注'));
+  expect(heading('真人发言').textContent).toBe('2号 好友备注');
+  act(() => setRemarkInStore(profile.id, 'human-account', null));
+  expect(heading('真人发言').textContent).toBe('2号 村民');
+});
+
 it('pages and filters own independent archives and renders the permitted event stream', async () => {
   const fetcher = vi.fn(async (path: string) => {
     const url = new URL(path, 'http://local');

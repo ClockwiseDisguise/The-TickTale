@@ -23,7 +23,7 @@ echo pinned > "$root/pnpm-lock.yaml"
 cp "$scripts/ai-release.mjs" "$root/scripts/"
 cp "$scripts/../packages/content/package.json" "$root/packages/content/"
 cp "$scripts/../packages/content/src/assets.mjs" "$root/packages/content/src/"
-cp -r "$scripts/../packages/content/"{knowledge,role-strategies,personas,repository,manifest.json} "$root/packages/content/"
+cp -r "$scripts/../packages/content/"{knowledge,role-actions,role-strategies,storyteller-roles,personas,repository,manifest.json} "$root/packages/content/"
 cp -r "$scripts/../packages/llm/content" "$root/packages/llm/"
 cp "$scripts/../apps/server/src/application/ai-player/config/timing.json" "$root/apps/server/src/application/ai-player/config/"
 echo old > "$web/index.html"
@@ -109,14 +109,6 @@ legacy_files() {
   rsync -ac --delete "$root/apps/web/dist/" "$web/"
 }
 
-# A healthy unstamped build that can count rooms must not lose an active room.
-echo monitored > "$tmp/capability"
-echo 1 > "$tmp/games"
-reject run prepare 10-1
-[ ! -e "$tmp/stops" ]
-check_old
-echo 0 > "$tmp/games"
-
 # Basic liveness cannot prove an active, unmonitored instance is drained.
 echo legacy > "$tmp/capability"
 reject run prepare 11-1
@@ -139,12 +131,6 @@ node "$root/scripts/ai-release.mjs" stamp "$old" >/dev/null
 rsync -ac --delete "$root/apps/web/dist/" "$web/"
 run apply 13-1 "$old"
 check_old
-echo monitored > "$tmp/capability"
-echo 1 > "$tmp/games"
-reject run prepare 14-1
-[ "$(cat "$tmp/service")" = active ]
-check_old
-echo 0 > "$tmp/games"
 run prepare 15-1
 candidate_files
 echo migrated > "$root/.data/ticktale/record"
@@ -214,7 +200,7 @@ run rollback 20-1
 [ ! -e "$root/.data" ]
 [ "$(cat "$tmp/service")" = inactive ]
 
-# An active unstamped instance drains, upgrades and restores its exact old files.
+# An active unstamped instance is snapshotted, upgraded and restores its exact old files.
 rsync -ac "$tmp/candidate-root/" "$root/"
 rsync -ac --delete "$root/apps/web/dist/" "$web/"
 echo monitored > "$tmp/capability"
@@ -230,16 +216,6 @@ check_old
 [ "$(cat "$tmp/service")" = active ]
 [ ! -e "$root/apps/server/release.json" ] && [ ! -e "$web/release.json" ]
 [ "$(cat "$root/legacy-version")" = legacy-code ]
-
-# In-flight physical requests still prevent a stamped old instance from stopping.
-legacy_files
-systemctl start ticktale
-echo 1 > "$tmp/physical"
-num_stops=$(wc -l < "$tmp/stops")
-reject run prepare 22-1
-[ "$(wc -l < "$tmp/stops")" = "$num_stops" ]
-check_old
-echo 0 > "$tmp/physical"
 
 # The same workflow transaction installs only the current candidate and keeps data/config.
 run prepare 23-1
@@ -290,4 +266,4 @@ run rollback 27-1
 [ "$(cat "$web/index.html")" = candidate ]
 [ -f "$tmp/previews/lobby-demo/index.html" ] && [ -f "$tmp/previews/new-lobby.html" ]
 
-echo 'Verified direct stamped/unstamped upgrades, exact previous-release recovery, stopped bootstrap, admission and physical-request draining, current candidate validation, and transaction ownership.'
+echo 'Verified direct stamped/unstamped upgrades, exact previous-release recovery, stopped bootstrap, admission control, current candidate validation, and transaction ownership.'

@@ -4,6 +4,11 @@ import type { NightAction, NightSchedulePlan } from '../plugin/hooks.js';
 export interface NightInsertOptions {
   /** 插进来的动作排在今晚哪个时段跑。 */
   readonly order: number;
+  /** 首夜信息步骤的说书人队列标记；不会投影给玩家。 */
+  readonly setup?: {
+    readonly kind: 'minionRecognition' | 'demonRecognition' | 'demonBluffs';
+    readonly recipientSeats: readonly number[];
+  };
 }
 
 /**

@@ -1,8 +1,8 @@
 # AI 玩家提示
 
-`shared/common.md` 、公开剧本角色卡和代码声明的输出 JSON 契约骨架构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引进入 user。`shared/repair.md` 用于行动格式重试。
+`shared/common.md`、`speech/guide.md`、`action/common-rules.md`、公开剧本角色卡与标准配比（`standardSetup`）、代码声明的输出 JSON 契约骨架及 `shared/output.md` 构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引与 `publicLog` 排在 user 最前端作为同阵营跨任务共享热缓存区。`shared/repair.md` 用于行动格式重试。
 
-`speech/` 存放发言指引，`action/` 存放行动通用规则和每类任务的指引。输出说明进入 `user.output`，行动通则进入 `user.actionCommonRules`，两者均排在公共日志之前。角色专属行动卡仍在公共日志之后的 `user.roleAction`。任务说明进入 `user.taskGuide`，发言指引位于公共日志之前，行动子类型指引位于公共日志之后，游戏正式送达的原文保存在 `user.task.prompt`。
+`speech/` 存放发言思路，`action/` 存放行动通则和每类任务的指引。行动子类型指引进入 `user.taskGuide`（紧邻 `task` 与 `contract`），角色专属行动卡位于 `user.roleAction`，游戏正式送达的原文保存在 `user.task.prompt`。
 
 修改提示后更新 `manifest.json` 的 `contentVersion`。`protocolVersion` 标明 `{ update, answer }` 回合契约，仅随代码协议升级。运行时摘要使用固定顺序的清单声明与 Markdown 正文，换行统一为 LF。README 不计入摘要。Node 加载器 `@ticktale/llm/player-content` 按模块 URL 定位文件。
 

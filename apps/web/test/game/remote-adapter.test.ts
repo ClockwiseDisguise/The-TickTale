@@ -5,6 +5,7 @@ import { createElement, useSyncExternalStore } from 'react';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
+import { NightQueue } from '../../src/features/game/night/NightQueue';
 import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../src/shared/types';
 import { setup, networkSnapshot } from '../fixtures/snapshots';
@@ -802,6 +803,30 @@ it('renders successive setup decisions from the server and keeps the active bluf
   expect(isStoryteller(snapshot) && snapshot.queue.map(item => [item.roleId, item.status])).toEqual([
     ['__bluffs', 'active'],
   ]);
+});
+
+it('restores each Demon setup step and its recipient without duplicating the active decision', () => {
+  const adapter = start();
+  const data = live([{ id: 'bluffs', type: 'bluffs', actorSeat: 5, roleId: 'imp', min: 3, max: 3 }]);
+  data.game!.actions = [
+    { id: 'recognize-minions', night: 1, actorSeat: 5, roleId: 'imp', state: 'completed', targets: [], roleTargets: [], setup: { kind: 'minionRecognition', recipientSeats: [4] } },
+    { id: 'recognize-demon', night: 1, actorSeat: 5, roleId: 'imp', state: 'completed', targets: [], roleTargets: [], setup: { kind: 'demonRecognition', recipientSeats: [5] } },
+    { id: 'send-bluffs', night: 1, actorSeat: 5, roleId: 'imp', state: 'running', targets: [], roleTargets: [], setup: { kind: 'demonBluffs', recipientSeats: [5] } },
+    { id: 'other-bluffs', night: 1, actorSeat: 3, roleId: 'imp', state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonBluffs', recipientSeats: [3] } },
+  ];
+  transport.receive(data);
+  const snapshot = adapter.getSnapshot();
+  expect(isStoryteller(snapshot) && snapshot.queue.map(item => [item.roleId, item.status])).toEqual([
+    ['__minions', 'done'], ['__demon', 'done'], ['__bluffs', 'active'], ['__bluffs', 'waiting'],
+  ]);
+  if (!isStoryteller(snapshot)) throw new Error('Expected Storyteller snapshot');
+  const { container } = render(createElement(NightQueue, { snapshot }));
+  const rows = container.querySelectorAll('.queue-item');
+  expect(rows[0]?.textContent).toContain('4号');
+  expect(rows[0]?.textContent).not.toContain('5号');
+  expect(rows[2]?.textContent).toContain('5号');
+  expect(rows[3]?.textContent).toContain('3号');
+  expect(screen.getAllByText('向恶魔发放伪装')).toHaveLength(2);
 });
 
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{

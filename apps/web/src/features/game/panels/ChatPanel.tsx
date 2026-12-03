@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, ChevronUp, LoaderCircle, LockKeyhole, MessageC
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
 import { remarkName, useRemarkVersion } from '../../friends/remarkStore';
 import { ChatAvatar } from '../chat/ChatAvatar';
+import { PlayerLabel } from '../text/PlayerLabel';
 import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { useBubbleThemes } from '../../account/useBubbleThemes';
 import { bubbleThemeChatStyle } from '../../../shared/bubbleThemeStyle';
@@ -241,7 +242,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
             frame={frameId ? frames?.get(frameId) : undefined}
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
           <div className="chat-message__body">
-            <small>{senderName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
+            <small><PlayerLabel name={senderName} seat={peer === null && !member?.storyteller ? member?.seat : undefined} />{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
             <p className={theme ? 'chat-bubble bubble-art' : undefined} style={theme ? bubbleThemeChatStyle(theme) : undefined}>
               {theme ? <span className="bubble-art__text">{entry.body}</span> : entry.body}
             </p>

@@ -38,8 +38,9 @@
 - `room/` 显示房间概况、成员与剧本信息，`seats/` 负责座位布局，`selection/` 处理玩家与角色选择。
 - `preparation/` 管理开局设置，`day/` 处理声明、提名与投票，`journal/` 显示日志，`panels/` 提供角色、决策、魔典和结算面板。
 - `night/ActionCard.tsx`：使用服务端决策类型选择组合信息、目标、角色、阵营或信息答复表单；未授权用户只看到等待。
+- `night/ActionFrame.tsx`：共用标题、操作归属、对应玩家、倒计时与等待/提交反馈。以服务端 `canAnswer` 区分玩家自选、说书人裁定、超时托管；权限撤销时隐藏编辑器，已提交的动作不会误报为等待玩家。
 - `night/PairInformationAction.tsx`：三槽信息表单，候选完全来自服务器的组合列表；本地仅筛选该列表和暂存当前草稿。
-- `night/DirectTargetAction.tsx`、`FortuneTellerAction.tsx`：服务器指定的单目标/占卜师双目标选择，保留提交前草稿与跨面板动线。
+- `night/SelectionAction.tsx`：共用单人、多人、角色及伪装角色的选择、草稿、数量校验和提交回执。`DirectTargetAction.tsx`、`FortuneTellerAction.tsx` 仅提供既有单目标/双目标入口，复用同一实现。
 - `night/NightInformation.tsx`：已发出的私密信息、确认提示和回看，保留 false 和 0。
 - `night/NightQueue.tsx`：展示服务端决策（包括发牌前 players 为空的启动阶段）及本次连接已观察到的行动。
 - `model.ts`：展示模型和受支持命令；`shared/roles/catalog.ts`：角色名称、美术与说明，不包含规则执行逻辑。
@@ -86,6 +87,8 @@ Saint/Mayor条件预览只下发给说书人；executedToday不同于完成白�
 日志唯一模型为 core JournalEntry，经 session.journal 按 epoch/offset 分页；前端保留统一五类筛选与历史 displayRole/recipientSeat。公开猎手声明及结果、间谍授权/打开/收起/结束均使用严格事件。间谍真实与准备座位行不进入日志、历史或终局回放，仅在有效能力授权打开期间渲染，断线及销毁清除。
 
 角色行动队列与本人完成状态由服务端 actions 恢复；管家本轮首次有效举手解锁由私有 butlerVote 恢复。提名先确认受理，触发贞洁者后不制造投票；真假猎手共用声明确认，投票中断保持封票与亡者票授权。信息与效果使用 typed 确认，效果预览不执行机制。聊天与规则 Wiki 沿用独立模块，不改变对局日志协议。
+
+首夜恶魔设置由 `scheduleDemonSetup` 为每名恶魔分别排入爪牙互认、恶魔互认、发放伪装三个步骤；没有爪牙时省略爪牙互认。步骤类型和接收座位通过 `actions.setup` 仅投影给说书人，等待、处理中、已完成的条目均可从服务器快照恢复。前端复用原有互认/伪装卡片，队列不再把已完成步骤合回恶魔角色行。
 
 镇长不再投影日常状态预览。黄昏满足获胜条件时才生成说书人确认，确认后落定胜利；夜间替死仍仅在将死时生成对应选择。通用声明和提名确认卡按本次行动命名，不将其他真实角色当作能力来源。
 

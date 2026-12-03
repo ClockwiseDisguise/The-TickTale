@@ -60,16 +60,16 @@ export async function describePlayerBundle(root) {
   const prompt = JSON.parse(await assetText(promptRoot, 'manifest.json'));
   if (prompt.protocolVersion !== currentProtocol) throw new Error('Unsupported player protocol');
   const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.shared.alignments[key]]);
-  const speech = ['output', 'guide'].map(key => [key, prompt.speech[key]]);
+  const speech = ['guide'].map(key => [key, prompt.speech[key]]);
   const tasks = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm']
     .map(key => [key, prompt.action.tasks[key]]);
-  const paths = [prompt.shared.common, prompt.shared.repair, ...alignments.map(row => row[1]),
-    ...speech.map(row => row[1]), prompt.action.output, prompt.action.commonRules, ...tasks.map(row => row[1])];
+  const paths = [prompt.shared.common, prompt.shared.output, prompt.shared.repair, ...alignments.map(row => row[1]),
+    ...speech.map(row => row[1]), prompt.action.commonRules, ...tasks.map(row => row[1])];
   if (paths.some(path => typeof path !== 'string' || !/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\.md$/.test(path))
     || new Set(paths).size !== paths.length) throw new Error('Invalid player prompt paths');
   const texts = await Promise.all(paths.sort().map(async path => [path, await assetText(promptRoot, path)]));
-  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.shared.common, prompt.shared.repair,
-    alignments, speech, prompt.action.output, prompt.action.commonRules, tasks, texts]);
+  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.shared.common, prompt.shared.output, prompt.shared.repair,
+    alignments, speech, prompt.action.commonRules, tasks, texts]);
 
   const content = join(root, 'packages/content');
   const manifest = JSON.parse(await assetText(content, 'manifest.json'));

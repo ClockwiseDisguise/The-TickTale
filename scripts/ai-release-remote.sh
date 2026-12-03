@@ -38,17 +38,6 @@ begin_verification() {
 finish_verification() {
   if [ -f "$verification" ] && [ "$(cat "$verification")" = "$id" ]; then rm -- "$verification"; fi
 }
-wait_for_drain() {
-  for attempt in $(seq 1 60); do
-    if release_status > "$state/drain.json" && node -e 'const r=JSON.parse(require("node:fs").readFileSync(0,"utf8")).release; process.exit(r?.schema===1 && r.draining===true && r.drained===true && r.active?.ordinary===0 && r.active?.simulator===0 ? 0 : 1)' < "$state/drain.json"; then
-      cat "$state/drain.json"
-      return 0
-    fi
-    sleep 2
-  done
-  echo '尚有进行中的对局或当前服务无法证明已排空。' >&2
-  return 1
-}
 verify_running_pair() {
   local digest file
   for file in release.json index.html; do
@@ -142,7 +131,6 @@ case "$1" in
       (set -C; printf '%s\n' "$id" > "$drain")
     fi
     if [ "$service_state" = active ]; then
-      wait_for_drain
       verify_running_pair false
     fi
     # Keep one previous code/web pair. A snapshot must survive in-place writes.

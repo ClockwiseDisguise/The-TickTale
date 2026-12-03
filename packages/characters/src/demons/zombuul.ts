@@ -1,7 +1,7 @@
 import type { DeathEvent, NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
-import { learnDemonSetup } from './first-night.js';
+import { scheduleDemonSetup } from './first-night.js';
 
 async function surviveFirstDeath(ctx: PluginContext, _event: DeathEvent): Promise<void> {
   if (impaired(ctx) || ctx.self.role !== ctx.ability.role || (ctx.state.usesRemaining?.zombuul ?? 1) <= 0) return;
@@ -42,7 +42,7 @@ export const zombuul = defineCharacter('zombuul', '僵怖', {
   team: 'demon',
   order: 156,
   hooks: {
-    onNightSchedule: view => view.nightNumber === 1 ? [{ order: 14, action: learnDemonSetup }] : [],
+    onNightSchedule: scheduleDemonSetup,
     onNight: killWhenNoDayDeath,
     onDeath: surviveFirstDeath,
   },

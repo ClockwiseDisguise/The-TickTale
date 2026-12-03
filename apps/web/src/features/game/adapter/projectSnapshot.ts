@@ -109,7 +109,9 @@ export function projectSnapshot({
     return previous ? { ...action, targets: previous.targets.map(String) } : action;
   }) ?? [];
   const history: NightAction[] = (game?.actions ?? []).map(summary => ({
-    id: summary.id, actorId: String(summary.actorSeat), roleId: uiRole(summary.roleId), mode: 'M3',
+    id: summary.id, actorId: String(summary.actorSeat),
+    roleId: summary.setup ? { minionRecognition: '__minions', demonRecognition: '__demon', demonBluffs: '__bluffs' }[summary.setup.kind] : uiRole(summary.roleId), mode: 'M3',
+    ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
     stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
     targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
     eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,

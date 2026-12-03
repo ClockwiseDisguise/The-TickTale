@@ -7,16 +7,17 @@ import { RoleSelection } from '../selection/SelectionChoices';
 import { renderInformation } from '../journal/journalRendering';
 import { useActionSubmission } from './useActionDraft';
 import { RoundOptions } from './RoundOptions';
+import { ActionFrame } from './ActionFrame';
 
 /** Storyteller-only bounded editors; truth labels never enter player messages. */
-export function SectsDecisionAction({ action, snapshot, send, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection }) {
+export function SectsDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: number }) {
   const [good, setGood] = useState('');
   const [evil, setEvil] = useState('');
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const [truths, setTruths] = useState<[boolean, boolean]>([true, false]);
   const [answer, setAnswer] = useState('');
-  const { blocked, submit } = useActionSubmission(action, snapshot);
+  const { blocked, submit, submitted } = useActionSubmission(action, snapshot);
   const decision = action.decision!;
   const submitAnswer = (value: Command['answer']) => submit(() => send({ type: 'answer', actionId: action.id, answer: value }));
   const dreamer = decision.dreamerInformation;
@@ -28,9 +29,8 @@ export function SectsDecisionAction({ action, snapshot, send, begin }: { action:
   const choice = decision.information?.shape === 'choice' ? decision.information : undefined;
   const chosen = choice?.choices.find(value => JSON.stringify(value) === answer);
   const labels = { yes: '是', no: '否', unknown: '无法判断' };
-  return <section className="action-card game-stack">
-    <h3>{dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? '死亡裁定' : '告知信息'}</h3>
-    <p className="ability-description">{decision.prompt}</p>
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
+    title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? '死亡裁定' : '告知信息'}>
     {dreamer && <>
       <p>目标：{dreamer.targetSeat}号</p>
       <RoleSelection snapshot={snapshot} begin={begin} eligible={goodRoles} selected={goodRoles.includes(good) ? [good] : []}
@@ -70,5 +70,5 @@ export function SectsDecisionAction({ action, snapshot, send, begin }: { action:
     </>}
     {ruling && <><RoundOptions label="死亡裁定" options={[{id:'true',label:ruling.yesLabel},{id:'false',label:ruling.noLabel}]} selected={answer} disabled={blocked} onChange={setAnswer} />
       <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认裁定</button></>}
-  </section>;
+  </ActionFrame>;
 }

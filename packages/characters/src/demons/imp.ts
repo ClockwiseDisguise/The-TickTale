@@ -2,7 +2,7 @@ import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import type { PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { canInheritDemon } from '../minions/scarlet-woman.js';
-import { learnDemonSetup } from './first-night.js';
+import { scheduleDemonSetup } from './first-night.js';
 /**
 * 小恶魔：每个夜晚（除首夜）选一名玩家，他死亡。
 *
@@ -15,7 +15,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
   firstNightOrder: 14,
   order: 154,
   hooks: {
-    onFirstNight: learnDemonSetup,
+    onNightSchedule: scheduleDemonSetup,
     onNight: async (ctx) => {
       return ctx.action.run('kill', async () => {
         const target = await ctx.choose.player({

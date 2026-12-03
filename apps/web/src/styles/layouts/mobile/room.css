@@ -438,6 +438,17 @@ html:has(.mobile-selection-dock) .toast-viewport { bottom: calc(114px + env(safe
   .game-app .action-card .game-stack { gap: 10px; padding-top: 8px; }
   .game-app .action-card > h3, .game-app .action-card .section-heading h3 { margin-top: 0; font-size: 1rem; }
   .action-card .section-heading { gap: 8px; }
+  .game-app .typed-decision-action > .section-heading, .typed-decision-action > .ability-description { margin: 0; }
+  .game-app .typed-decision-action > .button--wide { min-height: 44px; }
+  .typed-decision-action > .information-card { margin-block: 0; }
+  .confirmation-summary { display: grid; gap: 8px; margin: 0; }
+  .confirmation-summary > div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 12px; }
+  .confirmation-summary dt { font-size: .75rem; line-height: 1.7; }
+  .confirmation-summary dd { margin: 0; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .confirmation-notes { display: grid; gap: 8px; }
+  .confirmation-notes p { margin: 0; font-size: .8125rem; line-height: 1.7; }
+  .confirmation-protection { display: flex; align-items: flex-start; gap: 8px; }
+  .confirmation-protection > svg { flex: none; margin-top: 3px; }
   .game-app .information-card { margin-block: 12px; padding: 16px 12px; }
   .game-app .action-card.game-stack > .information-card,
   .game-app .game-panel-body.game-stack > .information-card,

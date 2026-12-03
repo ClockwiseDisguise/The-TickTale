@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminGameRecordDetailDto, GameRecordEventsDto } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
 import { JournalList } from '../game/journal/JournalList';
+import { PlayerLabel } from '../game/text/PlayerLabel';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { ReadState, time } from './controls';
 import { gameEvents } from './transport';
@@ -66,7 +67,11 @@ function EventStream({ admin, game, onDenied, restart }: {
       {!groups.length && <p className="records-note">暂无记录或公开对话。</p>}
       {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
         : <Disclosure key={group.id} title="公开对话" className="archive-chat-group" headingLevel={4} defaultOpen count={group.entries.length}>
-          {group.entries.map(entry => <article className="archive-chat" key={entry.seq}><header><strong>{remarkName(entry.sender.accountId, entry.sender.displayName)}</strong><small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p></article>)}
+          {group.entries.map(entry => <article className="archive-chat" key={entry.seq}>
+            <header><strong><PlayerLabel name={remarkName(entry.sender.accountId, entry.sender.displayName)} seat={game.participants.find(participant => participant.kind === 'player'
+              && (participant.actorId === entry.sender.accountId || participant.accountId === entry.sender.accountId))?.seat} /></strong>
+              <small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p>
+          </article>)}
         </Disclosure>)}
       {result.data.nextCursor && <button className="button button--secondary" type="button" disabled={result.loading} onClick={result.refresh}>加载更多事件</button>}
     </>}

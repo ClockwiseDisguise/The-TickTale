@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { abilityIdentityFor, createEffectRuntime } from '@ticktale/core';
 import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createGameSession } from '../src/game-session.js';
 import { spy } from '../../characters/src/minions/spy.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 const owner = 'p1' as AccountId;
-async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean; delayed?: boolean } = {}) {
+async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean; delayed?: boolean; retained?: boolean } = {}) {
  let now=1000; let approvals=0;
  const registry = createTestRegistry(); registry.register(spy);
+ if (options.retained) registry.register({ id: 'vigormortis', team: 'demon', hooks: {} });
  registry.register({id:'drunk',team:'outsider',hooks:{}});
  if (options.impaired) registry.register({ ...spy, hooks: { ...spy.hooks, onFirstNight: async ctx => {
    await ctx.update(draft => { draft.effects.create({target:ctx.self,kind:'poisoned',key:'test-poison'}); });
@@ -14,12 +16,50 @@ async function setup(options: { impaired?: boolean; automated?: boolean; seatFie
  } } });
  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'spy-game' as GameId, registry, random: createTestRandom(), members: [{ accountId: owner, seat: 1 }],
    deliveryDelay: options.delayed ? {minSeconds:10,maxSeconds:10} : undefined, now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
- await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator','imp','drunk'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator','imp'].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ const demonRole = options.retained ? 'vigormortis' : 'imp';
+ await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator',demonRole,'drunk'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator',demonRole].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ if (options.retained) {
+  game.state.players[0]!.alive = false;
+  game.state.retainedAbilities = [{ source: 5, sourceRole: 'vigormortis', sourceInstance: abilityIdentityFor(game.state.players[4]!).instanceId, target: 1, teams: ['minion'] }];
+ }
  if(options.seatFields){game.state.players[1]!.role='drunk';game.state.players[1]!.alive=false;game.state.players[1]!.votes=0;game.rememberIdentity(2,{role:'washerwoman',alignment:'good'});}
  const night = game.dispatch({type:'enterNight'},{kind:'storyteller'}); void night.catch(()=>{});
  return { game, night, advance:()=>{now+=100000;game.tick();}, approvals:()=>approvals };
 }
 describe('temporary Spy authorization',()=>{
+ it('lets a dead Spy with a retained ability open and finish its own approved grimoire', async () => {
+  const { game, night } = await setup({ retained: true });
+  try {
+   await expect.poll(() => game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire?.state).toBe('awaiting');
+   game.answer(game.pending[0]!.id, { confirmed: true }, true);
+   const ready = game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire!;
+   expect(ready.state).toBe('ready');
+   expect(() => game.grimoireOperation('open', ready.id!, { kind: 'player', seat: 1 }, 'replacement' as AccountId)).toThrow();
+   expect(game.snapshot({ kind: 'player', seat: 2 }, 'p2' as AccountId).grimoire).toBeUndefined();
+   game.grimoireOperation('open', ready.id!, { kind: 'player', seat: 1 }, owner);
+   expect(game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire?.players?.[0]).toMatchObject({ role: 'spy', alive: false });
+   game.grimoireOperation('finish', ready.id!, { kind: 'player', seat: 1 }, owner);
+   await night;
+   expect(game.snapshot({ kind: 'player', seat: 1 }, owner).grimoireCompleted).toBe(true);
+   game.state.players[4]!.alive = false;
+   expect(game.snapshot({ kind: 'player', seat: 1 }, owner).grimoireCompleted).toBeUndefined();
+  } finally { game.close(); await night.catch(() => {}); }
+ });
+ it('revokes a retained dead Spy display when its provider is poisoned', async () => {
+  const { game, night } = await setup({ retained: true });
+  try {
+   await expect.poll(() => game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire?.state).toBe('awaiting');
+   game.answer(game.pending[0]!.id, { confirmed: true }, true);
+   const id = game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire!.id!;
+   game.grimoireOperation('open', id, { kind: 'player', seat: 1 }, owner);
+   await createEffectRuntime(game.state, async () => {}).update(abilityIdentityFor(game.state.players[1]!), {}, draft => {
+    draft.effects.create({ target: 5, kind: 'poisoned' });
+   });
+   expect(game.snapshot({ kind: 'player', seat: 1 }, owner).grimoire).toBeUndefined();
+   expect(() => game.grimoireOperation('open', id, { kind: 'player', seat: 1 }, owner)).toThrow();
+   await night;
+  } finally { game.close(); await night.catch(() => {}); }
+ });
  it.each([false,true])('preserves Drunk disguise and consumed death vote in the live/prepared display (prepared=%s)',async impaired=>{
   const {game,night}=await setup({impaired,seatFields:true});
   try{

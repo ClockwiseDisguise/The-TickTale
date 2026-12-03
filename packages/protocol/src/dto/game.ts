@@ -109,6 +109,7 @@ export const roleActionSchema = z.strictObject({
   id: z.string().max(200), night: z.number().int().positive(), actorSeat: seatSchema, roleId: identifierSchema,
   state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(100), results: z.array(z.json()).optional(),
+  setup: z.strictObject({ kind: z.enum(['minionRecognition', 'demonRecognition', 'demonBluffs']), recipientSeats: z.array(seatSchema).max(20) }).optional(),
 });
 const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['slayer', 'moonchild']), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });

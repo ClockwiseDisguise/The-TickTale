@@ -1,6 +1,7 @@
 import type { RoleId } from '../domain/role.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { NightAction, NightResolveTrigger } from '../plugin/hooks.js';
+import type { NightInsertOptions } from './night-control.js';
 
 /**
  * 今晚调度表里的一条。
@@ -9,7 +10,7 @@ import type { NightAction, NightResolveTrigger } from '../plugin/hooks.js';
  * 加进来的条目并进去、把 `NightControl.suppress` 删掉的条目去掉。
  * 执行时按 `order` 从小到大跑；`order` 一样的，谁先插进来谁先跑。
  */
-export interface ScheduledAction {
+export interface ScheduledAction extends NightInsertOptions {
   /** 角色自己钩子派生的条目是 `role`；`NightControl.insert` 加进来的是 `inserted`。 */
   readonly kind: 'role' | 'inserted';
   /** 这条动作排在今晚哪个时段跑（行动值，小的先跑）。 */

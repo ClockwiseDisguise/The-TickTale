@@ -1,4 +1,4 @@
-import { statusOf, type AccountId, type DecisionId, type GameState, type GameViewer, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
+import { abilityPresent, statusOf, type AccountId, type CharacterRegistry, type DecisionId, type GameState, type GameViewer, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
 export interface GrimoireView {
@@ -13,6 +13,7 @@ type Member = { readonly accountId: AccountId; readonly seat: number | null };
 
 /** A display is scoped to one pending action, never a durable role permission. */
 export function createGrimoireAccess(deps: {
+  registry: CharacterRegistry;
   state(): GameState; now(): number; duration(): number; changed(): void;
   pending(id: DecisionId): boolean;
   waitForPublication?(id: DecisionId): Promise<void> | undefined;
@@ -30,7 +31,7 @@ export function createGrimoireAccess(deps: {
     if (!completion) return;
     const state = deps.state(), player = state.players.find(row => row.seat === completion!.seat);
     if (state.gameId !== completion.gameId || state.dayNumber !== completion.night || state.phase !== 'night' || state.status === 'ended'
-      || !player?.alive || player.role !== completion.role || player.status.ability?.incarnation !== completion.incarnation
+      || !player || !abilityPresent(state, deps.registry, player) || player.role !== completion.role || player.status.ability?.incarnation !== completion.incarnation
       || !members.some(member => member.accountId === completion!.owner && member.seat === completion!.seat)) completion = undefined;
   }
   function truthfulPlayers(): GrimoireSeat[] {
@@ -54,7 +55,7 @@ export function createGrimoireAccess(deps: {
     if (!active) return;
     const state = deps.state(); const player = state.players.find(row => row.seat === active!.seat);
     if (!deps.pending(active.decisionId) || state.gameId !== active.gameId || state.dayNumber !== active.night || state.phase !== 'night' || state.status === 'ended'
-      || !player?.alive || player.role !== active.role || player.status.ability?.incarnation !== active.incarnation
+      || !player || !abilityPresent(state, deps.registry, player) || player.role !== active.role || player.status.ability?.incarnation !== active.incarnation
       || !members.some(member => member.accountId === active!.owner && member.seat === active!.seat)) end();
   }
   return {
@@ -64,7 +65,7 @@ export function createGrimoireAccess(deps: {
       end(); completion = undefined;
       const state = deps.state(), player = state.players.find(row => row.seat === seat);
       const owner = members.find(member => member.seat === seat)?.accountId;
-      if (!owner || !player?.alive || player.role !== 'spy') { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
+      if (!owner || !player || !abilityPresent(state, deps.registry, player) || player.role !== 'spy') { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
       active = { decisionId, gameId: state.gameId, night: state.dayNumber, role: player.role, incarnation: player.status.ability?.incarnation,
         owner, seat, form, parse, settle, viewing: false }; deps.changed();
     },

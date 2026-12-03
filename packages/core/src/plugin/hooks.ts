@@ -4,6 +4,7 @@ import type { Phase } from '../domain/phase.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { NightContext } from '../night/night-context.js';
+import type { NightInsertOptions } from '../night/night-control.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { IdentityReading, RegisteredIdentity, RegistrationQuery } from '../registration/registration-context.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
@@ -222,10 +223,9 @@ export interface NightScheduleView {
 }
 
 /** 排期钩子要求宿主补插的一条行动；运行上下文是排期者自己的身份。 */
-export interface NightSchedulePlan {
+export interface NightSchedulePlan extends NightInsertOptions {
   readonly onRevival?: 'immediate';
   readonly action: NightAction;
-  readonly order: number;
 }
 
 export type NightSchedulePlanner = (

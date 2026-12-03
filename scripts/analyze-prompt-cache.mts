@@ -41,7 +41,8 @@ const prepared = rows.filter(row => row.actor_kind === 'player').map(row => {
   };
   const { instruction: _instruction, candidateHints: _hints, repair, ...task } = input.task;
   const fixed = buildFixedPrompt(content, { ...script, perceivedRole: context.self.role,
-    perceivedAlignment: context.self.alignment, bluffRoleId: context.strategy.bluff?.roleId ?? null });
+    perceivedAlignment: context.self.alignment, bluffRoleId: context.strategy.bluff?.roleId ?? null,
+    playerCount: context.self.table.length });
   const messages = buildPlayerMessages(content, fixed, context, task, repair ? {
     repair: true, repairReason: repair.split('\n校验错误：')[1],
   } : undefined);
@@ -96,10 +97,9 @@ function diagnosePublicHistory() {
     const systemEnd = `<system>\n${item.messages[0].content}\n<user>\n`.length;
     const user = item.messages[1].content;
     const publicStart = systemEnd + user.indexOf(',"publicLog":');
-    const personalStart = systemEnd + user.indexOf(',"alignmentGuide":');
-    const publicEnd = item.task.kind === 'speech' ? personalStart : systemEnd + user.indexOf(',"taskGuide":');
-    const section = shared < systemEnd ? 'system/cold' : shared < publicStart ? 'taskFamily'
-      : shared < publicEnd ? 'publicLog' : shared < personalStart ? 'taskGuide' : 'personalContext';
+    const personalStart = systemEnd + user.indexOf(',"self":');
+    const section = shared < systemEnd ? 'system/cold' : shared < publicStart ? 'alignmentGuide'
+      : shared < personalStart ? 'publicLog' : 'personalContext';
     prefixEnds[section] = (prefixEnds[section] ?? 0) + 1;
     earlier.push(text);
   }
