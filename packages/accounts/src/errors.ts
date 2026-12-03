@@ -25,6 +25,7 @@ export type AccountErrorCode =
   | 'invalid-configuration'
   | 'invalid-friend-search'
   | 'invalid-friend-request'
+  | 'invalid-friend-remark'
   | 'cannot-add-self'
   | 'account-not-found'
   | 'already-friends'

@@ -4,9 +4,9 @@ import {
   PROTOCOL_VERSION, acceptFriendInvitationResponseSchema, acceptFriendResponseSchema, friendInvitationListResponseSchema,
   friendInvitationResolvedResponseSchema, friendInvitationResponseSchema, friendListResponseSchema,
   friendPendingCountResponseSchema, friendRequestListResponseSchema, friendRequestResolvedResponseSchema,
-  friendSearchRequestSchema, friendSearchResponseSchema, removeFriendResponseSchema, sendFriendInvitationSchema,
-  sendFriendRequestResponseSchema, sendFriendRequestSchema, type AccountEventDto, type FriendSearchRequest,
-  type SendFriendInvitation, type SendFriendRequest,
+  friendRemarkResponseSchema, friendSearchRequestSchema, friendSearchResponseSchema, removeFriendResponseSchema,
+  sendFriendInvitationSchema, sendFriendRequestResponseSchema, sendFriendRequestSchema, updateFriendRemarkRequestSchema,
+  type AccountEventDto, type FriendSearchRequest, type SendFriendInvitation, type SendFriendRequest, type UpdateFriendRemark,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import { authenticate, guardRateLimitKey, parseBody, pathIdentifier, sendJson, type RouteRequest } from '../context.js';
@@ -15,7 +15,7 @@ import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
 
 /** 好友集合下的固定子路径，保留给各自的路由，不能解析成账号 id。 */
-const FRIEND_SUBROUTES = new Set(['search', 'requests', 'invitations']);
+const FRIEND_SUBROUTES = new Set(['search', 'requests', 'invitations', 'pending-count']);
 
 export async function handleFriendsRoutes(
   { req, res, method, path, url }: RouteRequest,
@@ -74,7 +74,7 @@ export async function handleFriendsRoutes(
       // 每一侧收到的都是“对方”的投影，客户端可直接合并进自己的好友列表。
       publish(friend.profile.id, {
         version: PROTOCOL_VERSION, kind: 'event', type: 'friend.request-resolved',
-        payload: { requestId, status: 'accepted', friend: { profile: actorProfile, friendsSince: friend.friendsSince } },
+        payload: { requestId, status: 'accepted', friend: { profile: actorProfile, friendsSince: friend.friendsSince, remark: null } },
       });
       publish(actor.id, {
         version: PROTOCOL_VERSION, kind: 'event', type: 'friend.request-resolved',
@@ -155,6 +155,17 @@ export async function handleFriendsRoutes(
       sendJson(res, 200, friendInvitationResolvedResponseSchema.parse({ ok: true }));
       return true;
     }
+  }
+
+  const remarkMatch = /^\/api\/friends\/([^/]+)\/remark$/.exec(path);
+  if (remarkMatch && method === 'PATCH') {
+    const friendId = pathIdentifier(remarkMatch[1]!);
+    if (FRIEND_SUBROUTES.has(friendId)) throw new HttpError(404, 'invalid-request', 'not found');
+    const input = parseBody<UpdateFriendRemark>(updateFriendRemarkRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+    const result = await deps.friends.setRemark(actor.id, friendId as AccountId, input.remark);
+    // 备注是查看者私有的，不向对方推送事件。
+    sendJson(res, 200, friendRemarkResponseSchema.parse(result));
+    return true;
   }
 
   const friendMatch = /^\/api\/friends\/([^/]+)$/.exec(path);

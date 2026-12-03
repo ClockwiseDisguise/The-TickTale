@@ -3,7 +3,7 @@ import { roomViewSchema } from '../dto/room.js';
 import {
   friendInvitationViewSchema, friendRequestViewSchema, friendSearchResultSchema, friendViewSchema,
 } from '../dto/friend.js';
-import { identifierSchema } from '../schemas/common.js';
+import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
 
 /** 搜索词由账号域再做 NFC/长度/控制符校验；网络层只限制原始体积。 */
 export const friendSearchRequestSchema = z.strictObject({
@@ -17,6 +17,10 @@ export const sendFriendRequestSchema = z.strictObject({
   message: z.string().max(160).optional(),
 });
 export const sendFriendInvitationSchema = z.strictObject({ accountId: identifierSchema });
+/** 原始输入由账号域做 NFC/去空白/长度/控制符校验；网络层只限原始体积。 */
+export const updateFriendRemarkRequestSchema = z.strictObject({
+  remark: z.string().max(48).nullable(),
+});
 
 /** total 与 limit 同口径，都按好友关系条数计；friends 只含仍有效账号的资料。 */
 export const friendListResponseSchema = z.strictObject({
@@ -42,6 +46,10 @@ export const sendFriendRequestResponseSchema = z.strictObject({ request: friendR
 export const acceptFriendResponseSchema = z.strictObject({ friend: friendViewSchema });
 export const friendRequestResolvedResponseSchema = z.strictObject({ ok: z.literal(true) });
 export const removeFriendResponseSchema = z.strictObject({ ok: z.literal(true) });
+export const friendRemarkResponseSchema = z.strictObject({
+  accountId: identifierSchema,
+  remark: visibleTextSchema(24).nullable(),
+});
 
 export const friendInvitationListResponseSchema = z.strictObject({
   incoming: z.array(friendInvitationViewSchema).max(1_000),
@@ -55,3 +63,4 @@ export const acceptFriendInvitationResponseSchema = z.strictObject({ room: roomV
 export type FriendSearchRequest = z.infer<typeof friendSearchRequestSchema>;
 export type SendFriendRequest = z.infer<typeof sendFriendRequestSchema>;
 export type SendFriendInvitation = z.infer<typeof sendFriendInvitationSchema>;
+export type UpdateFriendRemark = z.infer<typeof updateFriendRemarkRequestSchema>;

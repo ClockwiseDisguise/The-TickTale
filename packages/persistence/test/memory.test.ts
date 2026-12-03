@@ -201,6 +201,21 @@ describe('in-memory friend repository', () => {
     expect(await repository.listIncoming('account-5' as AccountId)).toHaveLength(1);
     expect(await repository.deleteRequestsFor('account-1' as AccountId)).toBe(0);
   });
+
+  it('keeps remarks private per viewer and clears them with the relation', async () => {
+    const repository = createInMemoryFriendRepository();
+    await repository.createFriendship('account-1' as AccountId, 'account-2' as AccountId, 1000, 100);
+    expect(await repository.setRemark('account-3' as AccountId, 'account-2' as AccountId, 'x')).toBe(false);
+    expect(await repository.setRemark('account-1' as AccountId, 'account-2' as AccountId, '老B')).toBe(true);
+
+    expect((await repository.listFriends('account-1' as AccountId))[0]?.remark).toBe('老B');
+    expect((await repository.listFriends('account-2' as AccountId))[0]?.remark).toBeNull();
+    expect(await repository.findFriendship('account-1' as AccountId, 'account-2' as AccountId)).not.toHaveProperty('remark');
+
+    await repository.deleteFriendship('account-1' as AccountId, 'account-2' as AccountId);
+    await repository.createFriendship('account-1' as AccountId, 'account-2' as AccountId, 2000, 100);
+    expect((await repository.listFriends('account-1' as AccountId))[0]?.remark).toBeNull();
+  });
 });
 
 describe('in-memory session store', () => {

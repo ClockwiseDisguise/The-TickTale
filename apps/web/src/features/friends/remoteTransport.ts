@@ -1,8 +1,9 @@
 import {
   acceptFriendInvitationResponseSchema, acceptFriendResponseSchema, friendInvitationListResponseSchema,
   friendInvitationResolvedResponseSchema, friendInvitationResponseSchema, friendListResponseSchema,
-  friendPendingCountResponseSchema, friendRequestListResponseSchema, friendRequestResolvedResponseSchema,
-  friendSearchResponseSchema, removeFriendResponseSchema, sendFriendRequestResponseSchema,
+  friendPendingCountResponseSchema, friendRemarkResponseSchema, friendRequestListResponseSchema,
+  friendRequestResolvedResponseSchema, friendSearchResponseSchema, removeFriendResponseSchema,
+  sendFriendRequestResponseSchema,
 } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
@@ -18,6 +19,8 @@ export const friendsApi = {
   decline: async (requestId: string) => friendRequestResolvedResponseSchema.parse(await http(`/friends/requests/${id(requestId)}/decline`, {})),
   cancel: async (requestId: string) => friendRequestResolvedResponseSchema.parse(await http(`/friends/requests/${id(requestId)}`, undefined, 'DELETE')),
   remove: async (accountId: string) => removeFriendResponseSchema.parse(await http(`/friends/${id(accountId)}`, undefined, 'DELETE')),
+  updateRemark: async (accountId: string, remark: string | null) => friendRemarkResponseSchema.parse(
+    await http(`/friends/${id(accountId)}/remark`, { remark }, 'PATCH')),
   invitations: async () => friendInvitationListResponseSchema.parse(await http('/friends/invitations')),
   invite: async (accountId: string) => friendInvitationResponseSchema.parse(await http('/friends/invitations', { accountId })),
   acceptInvitation: async (invitationId: string) => acceptFriendInvitationResponseSchema.parse(await http(`/friends/invitations/${id(invitationId)}/accept`, {})),

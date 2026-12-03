@@ -6,6 +6,7 @@ import { Disclosure } from '../../shared/ui/Disclosure';
 import { ReadState, time } from './controls';
 import { gameEvents } from './transport';
 import { useArchiveRead } from './useArchiveRead';
+import { remarkName, useRemarkVersion } from '../friends/remarkStore';
 
 type EventRow = GameRecordEventsDto['items'][number];
 type ChatEntry = Extract<EventRow['payload'], { kind: 'chat' }>['entry'];
@@ -31,6 +32,7 @@ export function ArchiveEvents({ admin, game, onDenied }: { admin: boolean; game:
 function EventStream({ admin, game, onDenied, restart }: {
   admin: boolean; game: AdminGameRecordDetailDto; onDenied(): void; restart(): void;
 }) {
+  useRemarkVersion();
   const previous = useRef<GameRecordEventsDto & { clipped: boolean } | null>(null);
   const load = useCallback(async (signal: AbortSignal) => {
     const old = previous.current;
@@ -54,7 +56,8 @@ function EventStream({ admin, game, onDenied, restart }: {
   }, [result.data, result.loading, result.refresh, game.status]);
   const groups = useMemo(() => groupEvents(result.data?.items ?? []), [result.data]);
   const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
-    name: p.displayName ?? undefined, online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
+    name: p.accountId ? remarkName(p.accountId, p.displayName ?? p.actorId) : p.displayName ?? undefined,
+    online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>
     {result.data && <span className="records-note">{result.data.scope === 'full' ? '完整记录' : '个人视角'}</span>}</div>
@@ -63,7 +66,7 @@ function EventStream({ admin, game, onDenied, restart }: {
       {!groups.length && <p className="records-note">暂无记录或公开对话。</p>}
       {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
         : <Disclosure key={group.id} title="公开对话" className="archive-chat-group" headingLevel={4} defaultOpen count={group.entries.length}>
-          {group.entries.map(entry => <article className="archive-chat" key={entry.seq}><header><strong>{entry.sender.displayName}</strong><small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p></article>)}
+          {group.entries.map(entry => <article className="archive-chat" key={entry.seq}><header><strong>{remarkName(entry.sender.accountId, entry.sender.displayName)}</strong><small>公开发言 · {time(entry.at)}</small></header><p>{entry.body}</p></article>)}
         </Disclosure>)}
       {result.data.nextCursor && <button className="button button--secondary" type="button" disabled={result.loading} onClick={result.refresh}>加载更多事件</button>}
     </>}

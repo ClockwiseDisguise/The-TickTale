@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FriendsPage } from '../../src/features/friends/FriendsPage';
+import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { App } from '../../src/app/App';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
@@ -19,6 +20,7 @@ let routes: (path: string, init?: RequestInit) => Response | Promise<Response> |
 let calls: { path: string; method: string; body: unknown }[];
 beforeEach(() => {
   friends = []; incoming = []; outgoing = []; invitations = []; calls = []; routes = () => undefined;
+  clearRemarks();
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
@@ -40,7 +42,7 @@ function deferredResponse() {
 }
 
 it.each(['manual', 'focus'] as const)('keeps the friend list mounted without inserting a loading row during a %s refresh', async trigger => {
-  friends = [{ profile: other, friendsSince: 2 }];
+  friends = [{ profile: other, friendsSince: 2, remark: null }];
   const view = open();
   await screen.findByText('@nightowl');
   const list = view.container.querySelector('.friend-list');
@@ -158,7 +160,7 @@ it('searches the server, sends a trimmed request and prevents duplicate submissi
 
 it('accepts a request and refreshes the friend list from the server', async () => {
   incoming = [request];
-  routes = path => { if (path.endsWith('/req1/accept')) { incoming = []; friends = [{ profile: other, friendsSince: 2 }]; return response({ friend: friends[0] }); } };
+  routes = path => { if (path.endsWith('/req1/accept')) { incoming = []; friends = [{ profile: other, friendsSince: 2, remark: null }]; return response({ friend: friends[0] }); } };
   open(); await screen.findByText('还没有好友');
   fireEvent.click(screen.getByRole('tab', { name: /好友申请/ }));
   await screen.findByText('下次一起玩');
@@ -170,7 +172,7 @@ it('accepts a request and refreshes the friend list from the server', async () =
 });
 
 it('requires confirmation before deletion and retains the friend on server failure', async () => {
-  friends = [{ profile: other, friendsSince: 2 }];
+  friends = [{ profile: other, friendsSince: 2, remark: null }];
   routes = path => path === '/api/friends/p1' ? response({ error: { message: '网络繁忙，请重试' } }, 503) : undefined;
   open(); await screen.findByText('@nightowl');
   fireEvent.click(screen.getByRole('button', { name: '删除好友夜行客' }));
@@ -220,7 +222,7 @@ it('prevents duplicate writes while the server is still accepting a request', as
   fireEvent.click(accept); fireEvent.click(accept);
   expect((accept as HTMLButtonElement).disabled).toBe(true);
   expect(calls.filter(call => call.path.endsWith('/req1/accept'))).toHaveLength(1);
-  incoming = []; finish(response({ friend: { profile: other, friendsSince: 2 } }));
+  incoming = []; finish(response({ friend: { profile: other, friendsSince: 2, remark: null } }));
   await screen.findByText('没有待处理的申请');
 });
 
@@ -298,7 +300,7 @@ it('coalesces focus checkpoints but lets local changes refresh the badge', async
 });
 
 it('sends a room invitation to the selected friend without exposing the room key', async () => {
-  friends = [{ profile: other, friendsSince: 2 }];
+  friends = [{ profile: other, friendsSince: 2, remark: null }];
   routes = (path, init) => path === '/api/friends/invitations' && init?.method === 'POST' ? response({ invitation }) : undefined;
   render(<FriendsPage profile={profile} activeRoom={{ id: '731204', title: '鸦影镇', viewer: 'storyteller', mode: 'created', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
   await screen.findByText('@nightowl');
@@ -339,10 +341,78 @@ it('clears a resolved incoming relation from retained search results', async () 
 it('renders the equipped avatar frame from the catalog in the friend list', async () => {
   const frameUrl = '/api/avatar-frames/gold/0123456789abcdef.png';
   const framed = { ...other, id: 'p2', username: 'framed', displayName: '戴框者', avatarFrameId: 'gold' };
-  friends = [{ profile: framed, friendsSince: 2 }];
+  friends = [{ profile: framed, friendsSince: 2, remark: null }];
   routes = path => path === '/api/avatar-frames' ? response({ frames: [{ id: 'gold', name: '鎏金边框', url: frameUrl, disabled: false }] }) : undefined;
   open();
   const name = await screen.findByText('@framed');
   const row = name.closest('.friend-person');
   await waitFor(() => expect(row?.querySelector('.framed-avatar__frame')?.getAttribute('src')).toBe(frameUrl));
+});
+
+it('saves a trimmed private remark and replaces the friend display name', async () => {
+  friends = [{ profile: other, friendsSince: 2, remark: null }];
+  routes = (path, init) => {
+    if (path === '/api/friends/p1/remark' && init?.method === 'PATCH') {
+      expect(JSON.parse(String(init.body))).toEqual({ remark: '老B' });
+      friends = [{ profile: other, friendsSince: 2, remark: '老B' }];
+      return response({ accountId: 'p1', remark: '老B' });
+    }
+  };
+  open(); await screen.findByText('@nightowl');
+  fireEvent.click(screen.getByRole('button', { name: '设置夜行客的备注' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('夜行客')).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText(/备注名称/), { target: { value: '  老B  ' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存备注' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText('老B')).toBeTruthy();
+  expect(screen.queryByText('夜行客')).toBeNull();
+  expect(screen.getByText('@nightowl')).toBeTruthy();
+});
+
+it('filters friends by either the remark or the real name and restores the real name after clearing it', async () => {
+  friends = [{ profile: other, friendsSince: 2, remark: '老B' }];
+  routes = (path, init) => {
+    if (path === '/api/friends/p1/remark' && init?.method === 'PATCH') {
+      const { remark } = JSON.parse(String(init.body));
+      expect(remark).toBeNull();
+      friends = [{ profile: other, friendsSince: 2, remark }];
+      return response({ accountId: 'p1', remark });
+    }
+  };
+  open(); expect(await screen.findByText('老B')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('筛选好友'), { target: { value: '老B' } });
+  expect(screen.getByText('@nightowl')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('筛选好友'), { target: { value: '夜行客' } });
+  expect(screen.getByText('@nightowl')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('筛选好友'), { target: { value: '不存在' } });
+  expect(screen.queryByText('@nightowl')).toBeNull();
+  expect(screen.getByText('没有匹配的好友')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('筛选好友'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: '设置老B的备注' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/备注名称/), { target: { value: '' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存备注' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText('夜行客')).toBeTruthy();
+  expect(screen.queryByText('老B')).toBeNull();
+});
+
+it('blocks an overlong remark locally and keeps the dialog open when the save fails', async () => {
+  friends = [{ profile: other, friendsSince: 2, remark: null }];
+  routes = (path, init) => path === '/api/friends/p1/remark' && init?.method === 'PATCH'
+    ? response({ error: { code: 'invalid-friend-remark', message: '备注不合法' } }, 400) : undefined;
+  open(); await screen.findByText('@nightowl');
+  fireEvent.click(screen.getByRole('button', { name: '设置夜行客的备注' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText(/备注名称/), { target: { value: '一'.repeat(25) } });
+  expect((within(dialog).getByRole('button', { name: '保存备注' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(within(dialog).getByRole('alert')).toBeTruthy();
+  expect(calls.some(call => call.path === '/api/friends/p1/remark')).toBe(false);
+  fireEvent.change(within(dialog).getByLabelText(/备注名称/), { target: { value: '夜猫子' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存备注' }));
+  await within(dialog).findByRole('alert');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(within(document.querySelector('.friend-list') as HTMLElement).getByText('夜行客')).toBeTruthy();
+  expect(screen.queryByText('夜猫子')).toBeNull();
 });

@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import type { RemovalReason } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
 import { journalSeats } from './journal/journalSeats';
+import { useRemarkVersion } from '../friends/remarkStore';
 import { browserStorage } from '../../shared/session';
 import { AppHeader, type AccountMenuProps } from '../../app/shell/AppHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -110,6 +111,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     return () => { lease.active = false; queueMicrotask(() => { if (!lease.active) adapter.dispose?.(); }); };
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  // 备注映射可能晚于首个快照到达；版本变化后重投影，座位与烘焙文案同步刷新。
+  const remarkVersion = useRemarkVersion();
+  useEffect(() => { adapter.refresh?.(); }, [adapter, remarkVersion]);
   // 进房即预取聊天气泡/牌背素材目录，聊天首开不跳动，发牌首帧也不会先回落内置卡背。
   useEffect(() => { prefetchBubbleThemes(); prefetchCardBacks(); }, []);
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, `${room.id}:${room.profile.id}`);

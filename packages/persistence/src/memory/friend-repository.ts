@@ -4,13 +4,18 @@ import type {
   FriendRequest, FriendRequestLimits, Friendship,
 } from '@ticktale/accounts';
 
+interface StoredFriendship extends Friendship {
+  remarkLow: string | null;
+  remarkHigh: string | null;
+}
+
 const pairOf = (left: AccountId, right: AccountId): readonly [AccountId, AccountId] =>
   left < right ? [left, right] : [right, left];
 const pairKey = (left: AccountId, right: AccountId): string => pairOf(left, right).join('\u0000');
 
 /** 单进程内存仓库；判重、计数与写入在同一同步段落内完成。 */
 export function createInMemoryFriendRepository(): FriendRepository {
-  const friendships = new Map<string, Friendship>();
+  const friendships = new Map<string, StoredFriendship>();
   const requests = new Map<string, FriendRequest>();
   const requestByPair = new Map<string, string>();
 
@@ -37,25 +42,35 @@ export function createInMemoryFriendRepository(): FriendRepository {
       return [...friendships.values()]
         .filter((friendship) => friendship.accountId === accountId || friendship.friendId === accountId)
         .sort((left, right) => right.createdAt - left.createdAt)
-        .map((friendship) => ({ ...friendship }));
+        .map((friendship) => ({
+          accountId: friendship.accountId, friendId: friendship.friendId, createdAt: friendship.createdAt,
+          remark: friendship.accountId === accountId ? friendship.remarkLow : friendship.remarkHigh,
+        }));
     },
     async countFriends(accountId) {
       return countFriends(accountId);
     },
     async findFriendship(left, right) {
       const friendship = friendships.get(pairKey(left, right));
-      return friendship && { ...friendship };
+      return friendship && { accountId: friendship.accountId, friendId: friendship.friendId, createdAt: friendship.createdAt };
     },
     async createFriendship(left, right, createdAt, limit): Promise<CreateFriendshipResult> {
       const key = pairKey(left, right);
       if (friendships.has(key)) return 'exists';
       if (countFriends(left) >= limit || countFriends(right) >= limit) return 'limit-reached';
       const [accountId, friendId] = pairOf(left, right);
-      friendships.set(key, { accountId, friendId, createdAt });
+      friendships.set(key, { accountId, friendId, createdAt, remarkLow: null, remarkHigh: null });
       return 'created';
     },
     async deleteFriendship(left, right) {
       return friendships.delete(pairKey(left, right));
+    },
+    async setRemark(ownerId, friendId, remark) {
+      const friendship = friendships.get(pairKey(ownerId, friendId));
+      if (!friendship) return false;
+      if (friendship.accountId === ownerId) friendship.remarkLow = remark;
+      else friendship.remarkHigh = remark;
+      return true;
     },
 
     async relations(accountId, otherIds) {

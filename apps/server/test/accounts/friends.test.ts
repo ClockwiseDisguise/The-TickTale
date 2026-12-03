@@ -136,6 +136,44 @@ describe('friend HTTP API and account events', () => {
     expect((await call(traveler, 'DELETE', `/api/friends/${player.id}`)).status).toBe(409);
   });
 
+  it('sets a viewer-private remark without notifying the other side', async () => {
+    const { login, call } = await startServer();
+    const traveler = await login('traveler');
+    const player = await login('player1');
+    const sent = await call(traveler, 'POST', '/api/friends/requests', { accountId: player.id });
+    await call(player, 'POST', `/api/friends/requests/${(sent.body.request as { id: string }).id}/accept`);
+
+    const updated = await call(traveler, 'PATCH', `/api/friends/${player.id}/remark`, { remark: '  老B  ' });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toEqual({ accountId: player.id, remark: '老B' });
+
+    const travelerFriends = (await call(traveler, 'GET', '/api/friends')).body.friends as Array<{ remark: string | null }>;
+    expect(travelerFriends[0]?.remark).toBe('老B');
+    const playerFriends = (await call(player, 'GET', '/api/friends')).body.friends as Array<{ remark: string | null }>;
+    expect(playerFriends[0]?.remark).toBeNull();
+    await player.events.settle();
+    expect(player.events.count('friend.request-resolved')).toBe(1);
+
+    // 空串清除备注，回到真实昵称。
+    expect((await call(traveler, 'PATCH', `/api/friends/${player.id}/remark`, { remark: '   ' })).body).toEqual({ accountId: player.id, remark: null });
+    expect((await call(traveler, 'GET', '/api/friends')).body.friends).toMatchObject([{ remark: null }]);
+
+    expect((await call(traveler, 'PATCH', `/api/friends/${player.id}/remark`, { remark: 'x'.repeat(25) })).status).toBe(400);
+    expect((await call(traveler, 'PATCH', `/api/friends/${player.id}/remark`, { remark: 'a\u0007b' })).status).toBe(400);
+    expect((await call(traveler, 'PATCH', '/api/friends/invitations/remark', { remark: 'x' })).status).toBe(404);
+    expect((await call(traveler, 'PATCH', '/api/friends/pending-count/remark', { remark: 'x' })).status).toBe(404);
+    expect((await call(traveler, 'DELETE', '/api/friends/pending-count')).status).toBe(404);
+  });
+
+  it('rejects a remark for a non-friend', async () => {
+    const { login, call } = await startServer();
+    const traveler = await login('traveler');
+    const player = await login('player1');
+    const response = await call(traveler, 'PATCH', `/api/friends/${player.id}/remark`, { remark: 'x' });
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ error: { code: 'not-friends' } });
+  });
+
   it('drops a disabled sender from the request list, count and session', async () => {
     const { login, call, server } = await startServer();
     const traveler = await login('traveler');

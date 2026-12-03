@@ -82,9 +82,12 @@ const request: ClientRequest = {
 | POST | `/api/friends/requests/:id/accept` | — | `{ friend }` |
 | POST | `/api/friends/requests/:id/decline` | — | `{ ok: true }` |
 | DELETE | `/api/friends/requests/:id` | — | `{ ok: true }` |
+| PATCH | `/api/friends/:accountId/remark` | `{ remark: string \| null }` | `{ accountId, remark }`；查询者私有，`null` 清除 |
 | DELETE | `/api/friends/:accountId` | — | `{ ok: true }` |
 
 `GET /api/friends/pending-count` 是给红点用的检查点：一次返回待处理的**入站**申请数与对局邀请数，不返回申请人资料、附言或房间信息。`requests` 会批量读取申请人状态，只统计双方都 active 的申请——与 `GET /api/friends/requests` 的 `incoming` 完全同口径，停用账号的申请既不出现在列表也不计入红点；`invitations` 只统计未过期、邀请人仍在可加入房间中的邀请，与邀请列表同口径。账号停用命令会直接删除其双向待处理申请，因此这些申请也不会继续占用 `incomingLimit` / `outgoingLimit` 名额。当前 `incomingLimit` 为 100、`outgoingLimit` 为 20，达到上限时发送返回 `409 friend-request-limit-reached`。常见错误码：`400` 参数错误或自我申请、`404 account-not-found`、`409 already-friends` / `friend-request-exists` / `friend-request-limit-reached`；接受时另有 `404 friend-request-not-found` 与 `409 friend-limit-reached`。
+
+好友备注是**查看者私有**字段：`GET /api/friends` 返回的每一项都带查询者自己的 `remark`（`null` 表示未设置），`PATCH /api/friends/:accountId/remark` 只更新查询者所在的一列。备注按 NFC 规范化、去首尾空白后限 1–24 个码点，空串等同清除；超限或含控制字符返回 `400 invalid-friend-remark`，非好友关系返回 `409 not-friends`。该接口不产生账号级事件，对方无法感知。删除好友行会一并清除两个方向的备注。
 
 对局邀请同在 `/api/friends/invitations`：`GET` 列表、`POST { accountId }` 新建、`POST /:id/accept|decline`、`DELETE /:id`；只有好友可邀请，邀请 10 分钟过期，重复邀请复用原记录且不重复推送。邀请计数并入 `GET /api/friends/pending-count` 的 `invitations`，与列表共用可见性判断，只统计未过期、邀请人仍在可加入房间中的入站邀请。过期邀请在下次访问（列表、计数或任意邀请操作）时被清除，不再返回，也不会产生 `invitation.resolved` 事件；对已过期的邀请执行接受或拒绝按 `404 invitation-not-found` 处理。`invitation.resolved` 的 `status` 只有 `accepted` / `declined` / `cancelled`。
 

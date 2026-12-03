@@ -1,5 +1,5 @@
 import type { AccountId } from '@ticktale/core';
-import type { FriendRelation, FriendRequest, Friendship } from './friendship.js';
+import type { FriendRelation, FriendRequest, Friendship, FriendshipView } from './friendship.js';
 
 export type CreateFriendRequestResult =
   | 'created'
@@ -20,12 +20,15 @@ export interface FriendRequestLimits {
  * 单条原子写（或同一事务）裁决，服务层不得用“先查再写”冒充并发保护。
  */
 export interface FriendRepository {
-  listFriends(accountId: AccountId): Promise<readonly Friendship[]>;
+  /** 返回查询者视角：remark 是查询者自己给对方设的备注。 */
+  listFriends(accountId: AccountId): Promise<readonly FriendshipView[]>;
   countFriends(accountId: AccountId): Promise<number>;
   findFriendship(left: AccountId, right: AccountId): Promise<Friendship | undefined>;
   /** 双方任一侧达到上限即返回 limit-reached；已存在返回 exists。 */
   createFriendship(left: AccountId, right: AccountId, createdAt: number, limit: number): Promise<CreateFriendshipResult>;
   deleteFriendship(left: AccountId, right: AccountId): Promise<boolean>;
+  /** 只改 owner 自己对 friend 的那一列；不是好友或记录不存在返回 false。 */
+  setRemark(ownerId: AccountId, friendId: AccountId, remark: string | null): Promise<boolean>;
 
   /** 批量判断查看者与候选账号的关系；none 不出现在结果里，由服务层补齐。 */
   relations(accountId: AccountId, otherIds: readonly AccountId[]): Promise<ReadonlyMap<AccountId, Exclude<FriendRelation, 'none'>>>;

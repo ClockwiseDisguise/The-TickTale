@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { FriendEntry } from '../../features/friends/FriendEntry';
+import { useRemarkSync } from '../../features/friends/remarkStore';
 import { pendingSummary, useFriendNotifications } from '../../features/friends/useFriendNotifications';
 import type { UserProfile } from '../../shared/types';
 import { Avatar } from '../../shared/ui/Avatar';
@@ -31,6 +32,7 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const counts = useFriendNotifications(!!onFriends);
+  useRemarkSync(profile.id);
   const pendingCount = counts.requests + counts.invitations;
   const pendingLabel = pendingSummary(counts);
   useEffect(() => {

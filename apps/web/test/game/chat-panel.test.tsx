@@ -271,6 +271,7 @@ it('keeps multiplayer public editing local without an optional typing callback',
   const traffic: unknown[] = [];
   vi.stubGlobal('fetch', (...args: unknown[]) => {
     if (args[0] === '/api/avatar-frames' || args[0] === '/api/bubble-themes' || args[0] === '/api/card-backs') return Promise.reject(new Error('catalogs not needed'));
+    if (args[0] === '/api/friends') return Promise.reject(new Error('remarks not needed'));
     traffic.push(args);
     return Promise.reject(new Error('unexpected traffic'));
   });

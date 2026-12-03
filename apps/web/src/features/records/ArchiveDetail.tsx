@@ -6,11 +6,13 @@ import { gameDetail } from './transport';
 import { useArchiveRead } from './useArchiveRead';
 import { ArchiveEvents } from './ArchiveEvents';
 import { GameAiUsage } from '../admin/GameAiUsage';
+import { remarkName, useRemarkVersion } from '../friends/remarkStore';
 
 export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
   gameId: string; onDebug?(id: string): void; back(): void; onDenied(): void;
 }) {
   const admin = !!onDebug;
+  useRemarkVersion();
   const load = useCallback(() => gameDetail(admin, gameId), [admin, gameId]);
   const [live, setLive] = useState(false);
   const detail = useArchiveRead(load, live, onDenied);
@@ -34,7 +36,7 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
         <thead><tr>{['席位', '参与者', '操控方式', '角色', '阵营', '状态', '胜负'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{game.participants.map(p => <tr key={p.actorId}>
           <td>{p.kind === 'controller' ? '模拟控制者' : p.kind === 'storyteller' ? '说书人' : p.seat === null ? '玩家' : p.seat + ' 号'}</td>
-          <td>{p.displayName ?? p.actorId}</td><td>{p.actorType === 'simulated' ? '手动控制' : p.actorType === 'ai' ? 'AI' : '真人'}</td>
+          <td>{p.accountId ? remarkName(p.accountId, p.displayName ?? p.actorId) : p.displayName ?? p.actorId}</td><td>{p.actorType === 'simulated' ? '手动控制' : p.actorType === 'ai' ? 'AI' : '真人'}</td>
           <td>{p.role ? ROLES.find(r => r.id.toLowerCase() === p.role!.replaceAll('-', '').toLowerCase())?.name ?? p.role : '—'}</td>
           <td>{p.alignment === 'good' ? '善良' : p.alignment === 'evil' ? '邪恶' : '—'}</td>
           <td>{p.alive === null ? '—' : p.alive ? '存活' : '出局'}</td><td>{p.won === null ? '—' : p.won ? '胜利' : '落败'}</td>

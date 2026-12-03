@@ -5,6 +5,7 @@ import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Modal } from '../../shared/ui/Modal';
 import type { PublicUserProfile } from '../../shared/types';
+import { useRemarkName } from '../friends/remarkStore';
 import { remotePlayerProfile } from './remoteTransport';
 import { GameStats } from './Records';
 
@@ -38,7 +39,8 @@ export function PlayerProfileModal({ accountId, fallbackName, onClose }: {
   }, [accountId, retry]);
 
   const name = state.status === 'ready' ? state.profile.displayName : fallbackName;
-  return <Modal title={`${name}的主页`} onClose={onClose}
+  const titleName = useRemarkName(accountId, name);
+  return <Modal title={`${titleName}的主页`} onClose={onClose}
     footer={<button type="button" className="button button--secondary" onClick={onClose}>关闭</button>}>
     {state.status === 'loading' && <LoadingDots label="正在读取主页…" />}
     {state.status === 'unavailable' && <EmptyState icon={<UserRound size={30} />} title="暂时无法查看该玩家主页" description="账号不存在或已停用。" />}

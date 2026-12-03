@@ -25,6 +25,9 @@
 .friend-person .avatar { flex-shrink: 0; }
 .friend-person__text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .friend-person__text > span { color: var(--subtle); font-size: .875rem; }
+.friend-remark-target { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.friend-remark-target > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.friend-remark-target > span > span { color: var(--subtle); font-size: .875rem; }
 .friend-row__detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .friend-row__detail > span, .friend-row__detail > p + span { color: var(--subtle); font-size: .875rem; }
 .friend-row__actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }

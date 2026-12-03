@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal, UsersRound } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
+import { remarkName, useRemarkVersion } from '../../friends/remarkStore';
 import { ChatAvatar } from '../chat/ChatAvatar';
 import { useAvatarFrames } from '../../account/useAvatarFrames';
 import { useBubbleThemes } from '../../account/useBubbleThemes';
@@ -51,11 +52,13 @@ function RoomConversations(props: LiveProps) {
   const [drafts, setDrafts] = useState(new Map<string | null, string>());
   const [known, setKnown] = useState(new Map<string, string>());
   const [unread, setUnread] = useState(new Set<string | null>());
+  useRemarkVersion();
   const members = snapshot.roomMembers.filter(member => member.id !== room.profile.id);
   const frames = useAvatarFrames();
   const themes = useBubbleThemes();
   const member = members.find(candidate => candidate.id === peer);
-  const title = peer === null ? '大群聊' : peer === EVIL_CHAT_PEER ? '邪恶方群组' : member?.name ?? known.get(peer) ?? '已离开的成员';
+  const title = peer === null ? '大群聊' : peer === EVIL_CHAT_PEER ? '邪恶方群组'
+    : member?.name ?? (peer ? remarkName(peer, known.get(peer) ?? '已离开的成员') : '已离开的成员');
   const conversationVisible = visible && (!compact || mobileOpen);
   useEffect(() => {
     if (retainConversations.current) setVisited(previous => previous.includes(peer) ? previous : [...previous, peer]);
@@ -121,13 +124,15 @@ function RoomConversations(props: LiveProps) {
         <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>)}
-      {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) =>
-        <button key={id} ref={channelRef(id)} type="button" aria-label={compact ? '进入对话：' + name : undefined} aria-pressed={compact ? undefined : peer === id} className={peer === id ? 'is-active' : ''} onClick={() => open(id)}>
-          <LockKeyhole size={16} /><span className="chat-contact"><span>{name}</span><small>已离开</small></span>{marker(id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
-        </button>)}
+      {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) => {
+        const label = remarkName(id, name);
+        return <button key={id} ref={channelRef(id)} type="button" aria-label={compact ? '进入对话：' + label : undefined} aria-pressed={compact ? undefined : peer === id} className={peer === id ? 'is-active' : ''} onClick={() => open(id)}>
+          <LockKeyhole size={16} /><span className="chat-contact"><span>{label}</span><small>已离开</small></span>{marker(id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
+        </button>;
+      })}
     </nav>
     {conversations.map(id => <Conversation key={id === null ? 'public' : 'direct:' + id} {...props} peer={id}
-      title={id === peer ? title : id === null ? '大群聊' : id === EVIL_CHAT_PEER ? '邪恶方群组' : members.find(member => member.id === id)?.name ?? known.get(id) ?? '已离开的成员'} frames={frames} themes={themes}
+      title={id === peer ? title : id === null ? '大群聊' : id === EVIL_CHAT_PEER ? '邪恶方群组' : members.find(member => member.id === id)?.name ?? (id ? remarkName(id, known.get(id) ?? '已离开的成员') : '已离开的成员')} frames={frames} themes={themes}
       visible={conversationVisible && id === peer} hidden={id !== peer || (compact && !mobileOpen)} onBack={compact ? back : undefined}
       departed={id !== null && id !== EVIL_CHAT_PEER && !members.some(member => member.id === id)} draft={drafts.get(id) ?? ''}
       edit={value => setDrafts(previous => new Map(previous).set(id, value))}
@@ -143,6 +148,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   frames?: Map<string, AvatarFrameDto>; themes?: Map<string, BubbleThemeDto>;
   hidden?: boolean; onBack?(): void;
 }) {
+  useRemarkVersion();
   const connected = snapshot.network.connection === 'connected';
   const evil = peer === EVIL_CHAT_PEER;
   const members = snapshot.roomMembers;
@@ -223,6 +229,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
         const mine = entry.sender.accountId === room.profile.id;
         const member = members.find(person => person.id === entry.sender.accountId);
         const sender = member ? undefined : archived.get(entry.sender.accountId);
+        const senderName = remarkName(entry.sender.accountId, entry.sender.displayName);
         const frameId = member?.avatarFrameId ?? (mine ? room.profile.avatarFrameId : undefined) ?? sender?.avatarFrameId;
         const themeId = member?.bubbleThemeId ?? (mine ? room.profile.bubbleThemeId : undefined) ?? sender?.bubbleThemeId;
         const theme = themeId ? themes?.get(themeId) : undefined;
@@ -230,11 +237,11 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
         return <Fragment key={entry.seq}>
         {dayLabel && <div className="chat-day-divider" role="separator" aria-label={dayLabel}>{dayLabel}</div>}
         <div className={'chat-message' + (mine ? ' chat-message--mine' : '')}>
-          <ChatAvatar name={entry.sender.displayName} seat={member?.seat} aiControlled={member?.aiControlled}
+          <ChatAvatar name={senderName} seat={member?.seat} aiControlled={member?.aiControlled}
             frame={frameId ? frames?.get(frameId) : undefined}
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
           <div className="chat-message__body">
-            <small>{entry.sender.displayName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
+            <small>{senderName}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
             <p className={theme ? 'chat-bubble bubble-art' : undefined} style={theme ? bubbleThemeChatStyle(theme) : undefined}>
               {theme ? <span className="bubble-art__text">{entry.body}</span> : entry.body}
             </p>

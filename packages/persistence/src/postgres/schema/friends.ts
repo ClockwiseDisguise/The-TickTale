@@ -9,11 +9,17 @@ import { bigint, check, index, pgTable, primaryKey, text, uniqueIndex } from 'dr
 export const friendships = pgTable('friendships', {
   accountLow: text('account_low').$type<AccountId>().notNull(),
   accountHigh: text('account_high').$type<AccountId>().notNull(),
+  /** account_low 视角对 account_high 的私有备注。 */
+  remarkLow: text('remark_low'),
+  /** account_high 视角对 account_low 的私有备注。 */
+  remarkHigh: text('remark_high'),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.accountLow, table.accountHigh] }),
   index('friendships_account_high_idx').on(table.accountHigh),
   check('friendships_pair_order', sql`${table.accountLow} < ${table.accountHigh}`),
+  check('friendships_remark_low_length', sql`${table.remarkLow} is null or char_length(${table.remarkLow}) between 1 and 24`),
+  check('friendships_remark_high_length', sql`${table.remarkHigh} is null or char_length(${table.remarkHigh}) between 1 and 24`),
   check('friendships_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
 ]);
 

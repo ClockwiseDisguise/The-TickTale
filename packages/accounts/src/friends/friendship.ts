@@ -6,12 +6,19 @@ export const MAX_FRIENDS = 100;
 /** 待处理的好友申请上限：发出方按账号计，接收方按收件箱计。 */
 export const MAX_OUTGOING_FRIEND_REQUESTS = 20;
 export const MAX_INCOMING_FRIEND_REQUESTS = 100;
+/** 备注与昵称同长上限，替换进座位等窄布局时不至于溢出。 */
+export const MAX_FRIEND_REMARK_CODE_POINTS = 24;
 
 /** 无向关系按账号 id 的字典序存成唯一一对，双方读同一条记录。 */
 export interface Friendship {
   readonly accountId: AccountId;
   readonly friendId: AccountId;
   readonly createdAt: number;
+}
+
+/** 查看者视角下的关系快照：remark 是查询者自己的备注，对对方不可见。 */
+export interface FriendshipView extends Friendship {
+  readonly remark: string | null;
 }
 
 /**
@@ -36,6 +43,7 @@ export interface FriendSearchResult {
 export interface FriendEntry {
   readonly profile: PublicAccountProfile;
   readonly friendsSince: number;
+  readonly remark: string | null;
 }
 
 export interface FriendRequestEntry {

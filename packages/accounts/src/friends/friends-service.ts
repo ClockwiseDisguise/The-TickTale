@@ -11,7 +11,9 @@ import type {
   FriendEntry, FriendList, FriendRequest, FriendRequestEntry, FriendRequestList,
   FriendSearchResult,
 } from './friendship.js';
-import { normalizeFriendRequestMessage, normalizeFriendSearchQuery } from './policies.js';
+import {
+  normalizeFriendRemark, normalizeFriendRequestMessage, normalizeFriendSearchQuery,
+} from './policies.js';
 import type { FriendRepository } from './ports.js';
 
 export const FRIEND_SEARCH_LIMIT = 20;
@@ -38,6 +40,8 @@ export interface FriendsService {
   /** 撤销自己发出的待处理申请。 */
   cancelRequest(viewerId: AccountId, requestId: string): Promise<{ readonly requestId: string; readonly toId: AccountId }>;
   removeFriend(viewerId: AccountId, friendId: AccountId): Promise<void>;
+  /** 设置查看者私有备注；留空清除。非好友抛 not-friends。 */
+  setRemark(viewerId: AccountId, friendId: AccountId, remark: string | null): Promise<{ readonly accountId: AccountId; readonly remark: string | null }>;
   areFriends(left: AccountId, right: AccountId): Promise<boolean>;
 }
 
@@ -86,7 +90,7 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
       const friends = friendships.flatMap((friendship): FriendEntry[] => {
         const otherId = friendship.accountId === viewerId ? friendship.friendId : friendship.accountId;
         const account = accounts.get(otherId);
-        return account ? [{ profile: publicAccountProfile(account), friendsSince: friendship.createdAt }] : [];
+        return account ? [{ profile: publicAccountProfile(account), friendsSince: friendship.createdAt, remark: friendship.remark }] : [];
       }).sort((left, right) => right.friendsSince - left.friendsSince);
       return { friends, total, limit: MAX_FRIENDS };
     },
@@ -157,7 +161,7 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
       // 关系已存在或刚建立，申请都已被满足，不再留在双方的申请列表里。
       await deps.friends.declineRequest(requestId, viewerId);
       if (result === 'exists') throw new AccountError('already-friends', 'accounts are already friends');
-      return { profile: publicAccountProfile(requester), friendsSince: createdAt };
+      return { profile: publicAccountProfile(requester), friendsSince: createdAt, remark: null };
     },
 
     async declineRequest(viewerId, requestId) {
@@ -175,6 +179,13 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
     async removeFriend(viewerId, friendId) {
       const removed = await deps.friends.deleteFriendship(viewerId, friendId);
       if (!removed) throw new AccountError('not-friends', 'accounts are not friends');
+    },
+
+    async setRemark(viewerId, friendId, remark) {
+      const normalized = normalizeFriendRemark(remark);
+      const updated = await deps.friends.setRemark(viewerId, friendId, normalized);
+      if (!updated) throw new AccountError('not-friends', 'accounts are not friends');
+      return { accountId: friendId, remark: normalized };
     },
 
     async areFriends(left, right) {

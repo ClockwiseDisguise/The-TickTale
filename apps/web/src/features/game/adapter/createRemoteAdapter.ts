@@ -392,6 +392,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   return {
     chat,
     getSnapshot: () => snapshot,
+    refresh: () => publish(),
     dispatch,
     subscribe(listener) {
       listeners.add(listener);

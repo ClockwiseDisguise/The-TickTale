@@ -1,4 +1,5 @@
 import { AccountError } from '../errors.js';
+import { MAX_FRIEND_REMARK_CODE_POINTS } from './friendship.js';
 
 const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 
@@ -20,4 +21,15 @@ export function normalizeFriendRequestMessage(value: string | undefined): string
     throw new AccountError('invalid-friend-request', 'invalid friend request message');
   }
   return message;
+}
+
+/** 备注留空即清除；NFC 去空白后最多 24 码点，拒绝控制字符。 */
+export function normalizeFriendRemark(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const remark = value.normalize('NFC').trim();
+  if (remark.length === 0) return null;
+  if ([...remark].length > MAX_FRIEND_REMARK_CODE_POINTS || CONTROL_CHARACTERS.test(remark)) {
+    throw new AccountError('invalid-friend-remark', 'invalid friend remark');
+  }
+  return remark;
 }

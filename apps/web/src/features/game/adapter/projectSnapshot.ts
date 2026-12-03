@@ -1,3 +1,4 @@
+import { remarkName } from '../../friends/remarkStore';
 import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import { personaAvatar } from '../../../shared/personas';
@@ -31,7 +32,7 @@ export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: member.displayName, avatar: member.avatar ?? personaAvatar(member.personaId), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
+    id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? personaAvatar(member.personaId), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
     ...(member.personaId ? { personaId: member.personaId } : {}),
     ...(member.ai ? { aiControlled: true } : {}),
     host: member.accountId === latest!.room.hostId,
@@ -41,7 +42,8 @@ export function projectSnapshot({
   const name = (id: string | number | undefined): string => {
     const seat = Number(id);
     const member = latest?.room.members.find(candidate => candidate.seat === seat);
-    return Number.isSafeInteger(seat) && seat > 0 ? playerName(seat, member?.displayName) : '玩家';
+    return Number.isSafeInteger(seat) && seat > 0
+      ? playerName(seat, member ? remarkName(member.accountId, member.displayName) : undefined) : '玩家';
   };
 
   function actionFor(decision: DecisionDto, game: GameDto): NightAction {
@@ -85,7 +87,7 @@ export function projectSnapshot({
     const number = index + 1;
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
-    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member?.displayName, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? personaAvatar(member?.personaId), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
@@ -132,7 +134,9 @@ export function projectSnapshot({
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
     manualProgression: game?.manualProgression,
-    evilChat: game?.evilChat,
+    evilChat: game?.evilChat && {
+      members: game.evilChat.members.map(member => ({ ...member, displayName: remarkName(member.accountId, member.displayName) })),
+    },
     deliveryDelay: latest?.setup.deliveryDelay ?? { minSeconds: 0, maxSeconds: 0 },
     aiSpeech: structuredClone(latest?.setup.aiSpeech ?? { preset: 'balanced' }),
     grimoire: connectionState === 'connected' ? game?.grimoire : undefined,

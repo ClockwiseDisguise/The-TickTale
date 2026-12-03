@@ -66,11 +66,11 @@ export { createSessionService } from './session/session-service.js';
 export type { SessionService, SessionServiceDeps } from './session/session-service.js';
 export type { SessionGrant, SessionRecord } from './session/session.js';
 export {
-  MAX_FRIENDS, MAX_INCOMING_FRIEND_REQUESTS, MAX_OUTGOING_FRIEND_REQUESTS,
+  MAX_FRIENDS, MAX_FRIEND_REMARK_CODE_POINTS, MAX_INCOMING_FRIEND_REQUESTS, MAX_OUTGOING_FRIEND_REQUESTS,
 } from './friends/friendship.js';
 export type {
   FriendEntry, FriendList, FriendRelation, FriendRequest, FriendRequestEntry, FriendRequestList,
-  FriendSearchResult, Friendship,
+  FriendSearchResult, Friendship, FriendshipView,
 } from './friends/friendship.js';
 export type {
   CreateFriendRequestResult, CreateFriendshipResult, FriendRepository, FriendRequestLimits,

@@ -104,7 +104,8 @@ it('validates the Cookie before restoring a remote room and never trusts a cache
   render(<App />);
   expect(screen.queryByRole('heading', { name: /原对局页面/ })).toBeNull();
   await screen.findByRole('heading', { name: '原对局页面 · player' });
-  expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/api/auth/me', '/api/rooms/123456']);
+  // 房间视图不含顶栏，恢复流程只应有会话校验与房间读取，不夹带其他请求。
+  expect(fetcher.mock.calls.map(call => String(call[0]))).toEqual(['/api/auth/me', '/api/rooms/123456']);
 });
 
 it('shows the original recovery gate when the saved room is no longer available', async () => {

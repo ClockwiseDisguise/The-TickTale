@@ -1,6 +1,6 @@
 import type {
   CreateFriendRequestResult, CreateFriendshipResult, FriendRepository,
-  FriendRequest, FriendRequestLimits, Friendship,
+  FriendRequest, FriendRequestLimits, Friendship, FriendshipView,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
@@ -30,13 +30,17 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
   const toFriendship = (row: typeof friendshipTable.$inferSelect): Friendship => ({
     accountId: row.accountLow, friendId: row.accountHigh, createdAt: row.createdAt,
   });
+  const toView = (row: typeof friendshipTable.$inferSelect, viewerId: AccountId): FriendshipView => ({
+    ...toFriendship(row),
+    remark: row.accountLow === viewerId ? row.remarkLow : row.remarkHigh,
+  });
 
   return {
     async listFriends(accountId) {
       const rows = await database.select().from(friendshipTable)
         .where(or(eq(friendshipTable.accountLow, accountId), eq(friendshipTable.accountHigh, accountId)))
         .orderBy(desc(friendshipTable.createdAt));
-      return rows.map(toFriendship);
+      return rows.map((row) => toView(row, accountId));
     },
     async countFriends(accountId) {
       const rows = await database.select({ value: sql<number>`count(*)::int` }).from(friendshipTable)
@@ -67,6 +71,13 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
     },
     async deleteFriendship(left, right) {
       const rows = await database.delete(friendshipTable).where(friendshipPair(left, right)).returning({ createdAt: friendshipTable.createdAt });
+      return rows.length > 0;
+    },
+    async setRemark(ownerId, friendId, remark) {
+      const [low] = pairOf(ownerId, friendId);
+      const rows = await database.update(friendshipTable)
+        .set(ownerId === low ? { remarkLow: remark } : { remarkHigh: remark })
+        .where(friendshipPair(ownerId, friendId)).returning({ accountLow: friendshipTable.accountLow });
       return rows.length > 0;
     },
 

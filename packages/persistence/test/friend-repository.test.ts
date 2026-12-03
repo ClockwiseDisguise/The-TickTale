@@ -96,6 +96,30 @@ describe('PostgreSQL friend repository', () => {
     expect(await repository.cancelRequest('request-2', id('bob'))).toMatchObject({ id: 'request-2' });
   });
 
+  it('stores a per-viewer private remark on the shared row', async () => {
+    const repository = createPostgresFriendRepository(database.db);
+    await repository.createFriendship(id('alice'), id('bob'), 1_000, 100);
+    expect((await repository.listFriends(id('alice')))[0]).toMatchObject({ remark: null });
+
+    expect(await repository.setRemark(id('alice'), id('bob'), '老B')).toBe(true);
+    expect((await repository.listFriends(id('alice')))[0]?.remark).toBe('老B');
+    expect((await repository.listFriends(id('bob')))[0]?.remark).toBeNull();
+
+    expect(await repository.setRemark(id('alice'), id('bob'), null)).toBe(true);
+    expect((await repository.listFriends(id('alice')))[0]?.remark).toBeNull();
+  });
+
+  it('does not set a remark without a friendship and drops it with the relation', async () => {
+    const repository = createPostgresFriendRepository(database.db);
+    expect(await repository.setRemark(id('alice'), id('bob'), 'x')).toBe(false);
+
+    await repository.createFriendship(id('alice'), id('bob'), 1_000, 100);
+    await repository.setRemark(id('bob'), id('alice'), 'A');
+    await repository.deleteFriendship(id('alice'), id('bob'));
+    await repository.createFriendship(id('alice'), id('bob'), 2_000, 100);
+    expect((await repository.listFriends(id('bob')))[0]?.remark).toBeNull();
+  });
+
   it('removes friendships symmetrically', async () => {
     const repository = createPostgresFriendRepository(database.db);
     await repository.createFriendship(id('alice'), id('bob'), 1_000, 100);

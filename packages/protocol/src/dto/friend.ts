@@ -7,6 +7,8 @@ export const friendRelationSchema = z.enum(['none', 'friend', 'incoming', 'outgo
 export const friendViewSchema = z.strictObject({
   profile: publicAccountProfileSchema,
   friendsSince: timestampSchema,
+  /** 查询者私有备注；无备注时为 null。 */
+  remark: visibleTextSchema(24).nullable(),
 });
 
 /** 申请附言与账号域的规范化一致：已去空白、NFC、无控制符、最多 80 码点。 */

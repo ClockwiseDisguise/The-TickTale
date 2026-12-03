@@ -4,11 +4,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
+import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { profile } from '../fixtures/snapshots';
 
 const admin = { ...profile, role: 'admin' as const };
 const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
 beforeEach(() => {
+  clearRemarks();
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
@@ -28,12 +30,14 @@ it('restores the admin route after validating the actual session', async () => {
   expect(location.hash).toBe('#admin');
 });
 it('hides the admin entry and makes no admin requests for ordinary accounts', () => {
-  const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
+  // 顶栏会同步一次好友备注，除此之外普通账号不应发起任何请求。
+  const fetcher = vi.fn(async () => Response.json({ friends: [], total: 0, limit: 100 }));
+  vi.stubGlobal('fetch', fetcher);
   render(<><AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} /><AdminPage profile={profile} onHome={() => {}} /></>);
   fireEvent.click(screen.getByRole('button', { name: /个人菜单/ }));
   expect(screen.queryByRole('button', { name: '后台管理' })).toBeNull();
   expect(screen.getByText('没有后台管理权限')).toBeTruthy();
-  expect(fetcher).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls.map(([path]) => String(path))).toEqual(['/api/friends']);
 });
 it('filters and paginates accounts and confirms a write before sending it', async () => {
   let disabled = false;

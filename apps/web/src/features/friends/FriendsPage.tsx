@@ -2,7 +2,7 @@ import { isHumanStoryteller } from '../../shared/roomIdentity';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AvatarFrameDto, FriendSearchResultDto, PublicAccountProfileDto } from '@ticktale/protocol';
-import { Check, DoorOpen, Inbox, LoaderCircle, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
+import { Check, DoorOpen, Inbox, LoaderCircle, PencilLine, RefreshCw, Search, UserPlus, Users, Bell } from 'lucide-react';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -13,21 +13,27 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { FramedAvatar } from '../account/FramedAvatar';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { useAvatarFrames } from '../account/useAvatarFrames';
+import { forgetFriendRemark, remarkName, replaceRemarksFromFriends, setRemarkInStore, useRemarkName, useRemarkVersion } from './remarkStore';
 import { friendsApi, friendsChanged } from './remoteTransport';
 
 type Tab = 'friends' | 'requests' | 'search' | 'invitations';
 type Snapshot = { list: Awaited<ReturnType<typeof friendsApi.list>>; requests: Awaited<ReturnType<typeof friendsApi.requests>>; invitations: Awaited<ReturnType<typeof friendsApi.invitations>> };
 type Confirm = { kind: 'send' | 'remove'; profile: PublicAccountProfileDto };
+type Remark = { profile: PublicAccountProfileDto; value: string };
 const date = (time: number) => new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(time);
 const errorText = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请稍后重试。';
+const MAX_REMARK_CODE_POINTS = 24;
+const remarkTooLong = (value: string) => [...value.normalize('NFC').trim()].length > MAX_REMARK_CODE_POINTS;
+const invalidRemark = (value: string) => remarkTooLong(value) || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
 
 function Person({ profile, frames, detail, onView, children }: {
   profile: PublicAccountProfileDto; frames?: Map<string, AvatarFrameDto>; detail?: ReactNode; onView(): void; children: ReactNode;
 }) {
+  const name = useRemarkName(profile.id, profile.displayName);
   return <li className="friend-row">
-    <button type="button" className="friend-person" onClick={onView} aria-label={`查看${profile.displayName}的主页`}>
+    <button type="button" className="friend-person" onClick={onView} aria-label={`查看${name}的主页`}>
       <FramedAvatar profile={{ ...profile, avatar: profile.avatar ?? undefined }} frame={frames?.get(profile.avatarFrameId ?? '')} size={48} />
-      <span className="friend-person__text"><strong>{profile.displayName}</strong><span>@{profile.username}</span></span>
+      <span className="friend-person__text"><strong>{name}</strong><span>@{profile.username}</span></span>
     </button>
     {detail && <div className="friend-row__detail">{detail}</div>}
     <div className="friend-row__actions">{children}</div>
@@ -53,8 +59,10 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
   const [viewed, setViewed] = useState<PublicAccountProfileDto>();
   const [confirm, setConfirm] = useState<Confirm>();
   const [message, setMessage] = useState('');
+  const [remark, setRemark] = useState<Remark>();
   const [now, setNow] = useState(Date.now());
   const frames = useAvatarFrames();
+  useRemarkVersion();
   const alive = useRef(true);
   const loadSequence = useRef(0);
   const searchSequence = useRef(0);
@@ -67,6 +75,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       const [list, requests, invitations] = await Promise.all([friendsApi.list(), friendsApi.requests(), friendsApi.invitations()]);
       if (alive.current && sequence === loadSequence.current) {
         setData({ list, requests, invitations });
+        replaceRemarksFromFriends(profile.id, list.friends);
         // Reconcile retained search cards with this newer authoritative snapshot.
         const friendIds = new Set(list.friends.map(friend => friend.profile.id));
         const incomingIds = new Set(requests.incoming.map(request => request.from.id));
@@ -75,7 +84,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       }
     } catch (failure) { if (alive.current && sequence === loadSequence.current) setLoadError(errorText(failure)); }
     finally { if (alive.current && sequence === loadSequence.current) setLoading(false); }
-  }, []);
+  }, [profile.id]);
   useEffect(() => {
     alive.current = true; void refresh();
     const onFocus = () => { if (!writing.current) void refresh(); };
@@ -123,7 +132,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
     { id: 'search', label: '添加好友', icon: <UserPlus size={17} /> },
     { id: 'invitations', label: '对局邀请', icon: <Bell size={17} />, count: invitations.length },
   ];
-  const visibleFriends = data?.list.friends.filter(friend => `${friend.profile.displayName} ${friend.profile.username}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) ?? [];
+  const visibleFriends = data?.list.friends.filter(friend => `${friend.profile.displayName} ${remarkName(friend.profile.id, friend.profile.displayName)} ${friend.profile.username}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) ?? [];
   const disabled = busy || loading || !!loadError;
   return <main className="account-main friends-page account-section-page">
     <AccountPageHeader title="钟楼好友" description="管理好友、处理申请，或邀请同伴加入房间。" onHome={onHome}
@@ -138,18 +147,19 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
         {loading && !data && <LoadingDots label="正在更新好友信息…" fill />}
         {data && <>
           {tab === 'friends' && <>
-            <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入好友昵称或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
+            <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入昵称、备注或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
             {data.list.friends.length === 0 ? <div className="friends-empty"><EmptyState icon={<Users size={32} />} title="还没有好友" description="搜索熟悉的玩家，发送一份好友申请。" /><button className="button button--primary" type="button" onClick={() => changeTab('search')}><UserPlus size={17} />寻找好友</button></div> : visibleFriends.length === 0 ? <EmptyState title="没有匹配的好友" description="试试其他昵称或用户名。" /> : <ul className="friend-list">{visibleFriends.map(friend => <Person key={friend.profile.id} profile={friend.profile} frames={frames} onView={() => setViewed(friend.profile)} detail={<span>{date(friend.friendsSince)} 成为好友</span>}>
-              {activeRoom && <button className="button button--secondary" disabled={disabled} type="button" onClick={() => void act(() => friendsApi.invite(friend.profile.id), `已邀请${friend.profile.displayName}加入房间`)}>邀请入房</button>}
-              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`删除好友${friend.profile.displayName}`} onClick={() => ask('remove', friend.profile)}>删除好友</button>
+              {activeRoom && <button className="button button--secondary" disabled={disabled} type="button" onClick={() => void act(() => friendsApi.invite(friend.profile.id), `已邀请${remarkName(friend.profile.id, friend.profile.displayName)}加入房间`)}>邀请入房</button>}
+              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`设置${remarkName(friend.profile.id, friend.profile.displayName)}的备注`} onClick={() => setRemark({ profile: friend.profile, value: friend.remark ?? '' })}><PencilLine size={16} />备注</button>
+              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`删除好友${remarkName(friend.profile.id, friend.profile.displayName)}`} onClick={() => ask('remove', friend.profile)}>删除</button>
             </Person>)}</ul>}
             {!activeRoom && data.list.friends.length > 0 && <p className="friends-footnote">创建或加入房间后，即可在这里邀请好友同玩。</p>}
           </>}
           {tab === 'requests' && <>
             <h2>收到的申请 <span className="muted">{incoming.length} / {data.requests.incomingLimit}</span></h2>
             {incoming.length ? <ul className="friend-list">{incoming.map(request => <Person key={request.id} profile={request.from} frames={frames} onView={() => setViewed(request.from)} detail={<><p>{request.message || '想和你成为钟楼好友'}</p><span>{date(request.createdAt)} 发来申请</span></>}>
-              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`拒绝${request.from.displayName}的申请`} onClick={() => void act(() => friendsApi.decline(request.id), '已拒绝好友申请')}>拒绝</button>
-              <button className="button button--primary" type="button" disabled={disabled} aria-label={`接受${request.from.displayName}的申请`} onClick={() => void act(() => friendsApi.accept(request.id), `已和${request.from.displayName}成为好友`)}>接受</button>
+              <button className="button button--ghost" type="button" disabled={disabled} aria-label={`拒绝${remarkName(request.from.id, request.from.displayName)}的申请`} onClick={() => void act(() => friendsApi.decline(request.id), '已拒绝好友申请')}>拒绝</button>
+              <button className="button button--primary" type="button" disabled={disabled} aria-label={`接受${remarkName(request.from.id, request.from.displayName)}的申请`} onClick={() => void act(() => friendsApi.accept(request.id), `已和${remarkName(request.from.id, request.from.displayName)}成为好友`)}>接受</button>
             </Person>)}</ul> : <EmptyState title="没有待处理的申请" description="新的好友申请会出现在这里。" />}
             <h2 className="friends-section-title">已发出的申请 <span className="muted">{data.requests.outgoing.length} / {data.requests.outgoingLimit}</span></h2>
             {data.requests.outgoing.length ? <ul className="friend-list">{data.requests.outgoing.map(request => <Person key={request.id} profile={request.to} frames={frames} onView={() => setViewed(request.to)} detail={<><p>{request.message || '等待对方回应'}</p><span>{date(request.createdAt)} 发出</span></>}><button className="button button--secondary" type="button" disabled={disabled} onClick={() => void act(() => friendsApi.cancel(request.id), '已撤回好友申请', () => setResults(previous => previous?.map(result => result.profile.id === request.to.id ? { ...result, relation: 'none' } : result)))}>撤回申请</button></Person>)}</ul> : <p className="muted">暂无发出的申请。</p>}
@@ -163,7 +173,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
             {results?.length === 0 && <EmptyState title="没有找到这位玩家" description="检查拼写，或换一个昵称再试。" />}
             {!results && !searching && !searchError && <EmptyState icon={<Search size={32} />} title="输入用户名或昵称开始查找" description="找到玩家后，可先查看主页，再发送申请。" />}
             {results && <ul className="friend-list">{results.map(result => <Person key={result.profile.id} profile={result.profile} frames={frames} onView={() => setViewed(result.profile)}>
-              {result.relation === 'none' ? <button className="button button--secondary" type="button" disabled={disabled || searching || data.list.total >= data.list.limit || data.requests.outgoing.length >= data.requests.outgoingLimit} aria-label={`添加${result.profile.displayName}为好友`} onClick={() => ask('send', result.profile)}><UserPlus size={16} />添加好友</button> : result.relation === 'incoming' ? <button className="button button--secondary" type="button" onClick={() => changeTab('requests')}>处理申请</button> : <span className="friend-relation"><Check size={16} />{result.relation === 'friend' ? '已是好友' : '已申请'}</span>}
+              {result.relation === 'none' ? <button className="button button--secondary" type="button" disabled={disabled || searching || data.list.total >= data.list.limit || data.requests.outgoing.length >= data.requests.outgoingLimit} aria-label={`添加${remarkName(result.profile.id, result.profile.displayName)}为好友`} onClick={() => ask('send', result.profile)}><UserPlus size={16} />添加好友</button> : result.relation === 'incoming' ? <button className="button button--secondary" type="button" onClick={() => changeTab('requests')}>处理申请</button> : <span className="friend-relation"><Check size={16} />{result.relation === 'friend' ? '已是好友' : '已申请'}</span>}
             </Person>)}</ul>}
             {data.list.total >= data.list.limit && <p className="inline-error">好友数量已达上限，请先整理好友列表。</p>}
             {data.requests.outgoing.length >= data.requests.outgoingLimit && <p className="inline-error">发出的申请已达上限，可在好友申请中撤回旧申请。</p>}
@@ -187,11 +197,24 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       </div>
     </section>
     {viewed && <PlayerProfileModal accountId={viewed.id} fallbackName={viewed.displayName} onClose={() => setViewed(undefined)} />}
-    {confirm && <Modal title={confirm.kind === 'send' ? `添加${confirm.profile.displayName}为好友` : '删除好友'} onClose={() => { setConfirm(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setConfirm(undefined); setError(''); }}>取消</button><button className={`button button--${confirm.kind === 'send' ? 'primary' : 'danger'}`} type="button" disabled={disabled || (confirm.kind === 'send' && ([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)))} onClick={() => {
+    {remark && <Modal title={`设置「${remarkName(remark.profile.id, remark.profile.displayName)}」的备注`} onClose={() => { setRemark(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setRemark(undefined); setError(''); }}>取消</button><button className="button button--primary" type="button" disabled={disabled || invalidRemark(remark.value)} onClick={() => {
+      const target = remark.profile.id;
+      const value = remark.value.normalize('NFC').trim();
+      void act(() => friendsApi.updateRemark(target, value || null), value ? '备注已更新' : '备注已清除', () => { setRemark(undefined); setRemarkInStore(profile.id, target, value || null); });
+    }}>{busy ? '正在保存…' : '保存备注'}</button></>}>
+      <div className="friend-remark-target"><FramedAvatar profile={{ ...remark.profile, avatar: remark.profile.avatar ?? undefined }} frame={frames?.get(remark.profile.avatarFrameId ?? '')} size={40} /><span><strong>{remark.profile.displayName}</strong><span>@{remark.profile.username}</span></span></div>
+      <Field label="备注名称" hint={`${[...remark.value.normalize('NFC').trim()].length}/${MAX_REMARK_CODE_POINTS} 字`}><input autoFocus value={remark.value} maxLength={48} placeholder="留空恢复显示对方昵称" onChange={event => setRemark({ ...remark, value: event.target.value })} /></Field>
+      {invalidRemark(remark.value) && <p role="alert" className="inline-error">备注不能超过 {MAX_REMARK_CODE_POINTS} 个字符，且不能包含特殊控制字符。</p>}
+      {error && <p role="alert" className="inline-error">{error}</p>}
+    </Modal>}
+    {confirm && <Modal title={confirm.kind === 'send' ? `添加${remarkName(confirm.profile.id, confirm.profile.displayName)}为好友` : '删除好友'} onClose={() => { setConfirm(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setConfirm(undefined); setError(''); }}>取消</button><button className={`button button--${confirm.kind === 'send' ? 'primary' : 'danger'}`} type="button" disabled={disabled || (confirm.kind === 'send' && ([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)))} onClick={() => {
       const target = confirm.profile.id;
-      void act(() => confirm.kind === 'send' ? friendsApi.send(target, message.normalize('NFC').trim()) : friendsApi.remove(target), confirm.kind === 'send' ? '好友申请已发送，等待对方回应' : '已删除好友', () => setResults(previous => previous?.map(result => result.profile.id === target ? { ...result, relation: confirm.kind === 'send' ? 'outgoing' : 'none' } : result)));
+      void act(() => confirm.kind === 'send' ? friendsApi.send(target, message.normalize('NFC').trim()) : friendsApi.remove(target), confirm.kind === 'send' ? '好友申请已发送，等待对方回应' : '已删除好友', () => {
+        if (confirm.kind === 'remove') forgetFriendRemark(profile.id, target);
+        setResults(previous => previous?.map(result => result.profile.id === target ? { ...result, relation: confirm.kind === 'send' ? 'outgoing' : 'none' } : result));
+      });
     }}>{busy ? '正在处理…' : confirm.kind === 'send' ? '发送申请' : '确认删除'}</button></>}>
-      {confirm.kind === 'send' ? <><p>给 {confirm.profile.displayName} 留句话，让对方认出你。</p><Field label="申请附言（选填）" hint={`${[...message.normalize('NFC').trim()].length}/80 字`}><input value={message} maxLength={160} placeholder="你好，我们在钟楼见过…" onChange={event => setMessage(event.target.value)} /></Field>{([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)) && <p role="alert" className="inline-error">附言不能超过 80 个字符，且不能包含特殊控制字符。</p>}</> : <p>确定删除好友「{confirm.profile.displayName}」吗？删除后将解除好友关系并取消待处理的房间邀请，如需恢复需重新申请。</p>}
+      {confirm.kind === 'send' ? <><p>给 {remarkName(confirm.profile.id, confirm.profile.displayName)} 留句话，让对方认出你。</p><Field label="申请附言（选填）" hint={`${[...message.normalize('NFC').trim()].length}/80 字`}><input value={message} maxLength={160} placeholder="你好，我们在钟楼见过…" onChange={event => setMessage(event.target.value)} /></Field>{([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)) && <p role="alert" className="inline-error">附言不能超过 80 个字符，且不能包含特殊控制字符。</p>}</> : <p>确定删除好友「{remarkName(confirm.profile.id, confirm.profile.displayName)}」吗？删除后将解除好友关系并取消待处理的房间邀请，如需恢复需重新申请。</p>}
       {error && <p role="alert" className="inline-error">{error}</p>}
       {loadError && <p role="alert" className="inline-error">{loadError} 请关闭弹窗后重新加载。</p>}
     </Modal>}

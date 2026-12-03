@@ -17,7 +17,7 @@ export const apiErrorCodeSchema = z.enum([
   'invalid-game-command', 'command-not-allowed', 'game-ended', 'wrong-phase', 'day-ended', 'decision-pending',
   'invalid-nomination', 'already-nominated', 'nominator-dead',
   'decision-not-found', 'invalid-decision-answer', 'decision-not-owner', 'decision-closed',
-  'invalid-friend-search', 'invalid-friend-request', 'cannot-add-self', 'account-not-found',
+  'invalid-friend-search', 'invalid-friend-request', 'invalid-friend-remark', 'cannot-add-self', 'account-not-found',
   'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
   'friend-request-limit-reached', 'friend-request-not-found',
   'no-active-room', 'invitation-not-found', 'invitation-limit-reached',
