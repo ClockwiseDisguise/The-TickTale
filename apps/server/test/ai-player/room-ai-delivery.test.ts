@@ -15,7 +15,7 @@ const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
 const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3, true), member('story', null), member('guest', null)];
 const ambientOnlyTiming = { ...fixtureTiming, laterDayOpeningSeats: 0 };
-type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'journalHead' | 'dawn'>>;
+type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'phaseDeadline' | 'journalHead' | 'dawn'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
   { random = () => 0, timing = fixtureTiming }: { random?: () => number; timing?: typeof fixtureTiming } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
@@ -558,6 +558,22 @@ it('replies to human evil-group messages in the same group without waking public
   await f.delivery.dispose();
 });
 
+it.each([
+  ['direct', 59_999, 119_999], ['direct', 60_000, undefined],
+  ['evil', 59_999, 119_999], ['evil', 60_000, undefined],
+] as const)('checks %s reply freshness at age %i ms before setting the inference deadline', async (channel, age, deadlineAt) => {
+  const f = fixture('nominations');
+  f.setWindowFlags({ executionResolved: true,
+    evilChat: { members: [{ accountId: 'human', displayName: 'human' }, { accountId: 'a', displayName: 'a' }] } });
+  const row = f.event('私下再聊。', 'human', 'a');
+  f.emit(channel === 'direct' ? row : { ...row, channel, entry: { ...row.entry, group: 'evil' } });
+  await f.at(age);
+  expect(f.scheduled.map(speech => [speech.task.channel, speech.playerId, speech.deadlineAt]))
+    .toEqual(deadlineAt === undefined ? [] : [[channel, 'a', deadlineAt]]);
+  expect(f.spoke.mock.calls.map(([, , call]) => call.deadlineAt)).toEqual(deadlineAt === undefined ? [] : [deadlineAt]);
+  await f.delivery.dispose();
+});
+
 it('debounces human lines, wakes named listeners in order and keeps routing metadata outside the model context', async () => {
   const f = fixture('nominations');
   f.emit(f.event('3号，', 'human', undefined, 1));
@@ -574,6 +590,87 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
   expect(task).toEqual({ kind: 'speech', channel: 'public', trigger: 'proactive' });
   expect(Object.keys(context).sort()).toEqual(['actions', 'information', 'log', 'memory', 'persona', 'self', 'strategy']);
   await f.delivery.dispose();
+});
+
+describe('public wake scheduling', () => {
+  const members = [...defaultMembers, member('c', 4, true), member('d', 5, true), member('e', 6, true)];
+  const wakeId = JSON.stringify(['public', 20]);
+
+  it('gives the second AI wake a fresh 60 seconds after the first listener uses 25 seconds', async () => {
+    const f = fixture('nominations', undefined, members);
+    let finishFirst!: () => void;
+    f.spoke.mockImplementationOnce((_, __, call) => new Promise(resolve => {
+      finishFirst = () => resolve({ ...call, answer: { silent: true }, update: {} });
+    }));
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    f.emit(f.event('2号先说，3号接着说。', 'e', undefined, 20));
+    await f.at(0);
+    await f.at(25_000);
+    expect(f.scheduled).toMatchObject([{ playerId: 'a', opportunityId: wakeId, deadlineAt: 60_000 }]);
+
+    finishFirst();
+    await flush();
+    await f.at(25_000);
+    expect(f.scheduled[1]).toMatchObject({ playerId: 'b', opportunityId: wakeId, deadlineAt: 85_000 });
+    expect(f.spoke.mock.calls.map(([, , call]) => [call.playerId, call.deadlineAt])).toEqual([['a', 60_000], ['b', 85_000]]);
+    await f.delivery.dispose();
+  });
+
+  it.each([
+    ['e', 39_999, 1, undefined], ['e', 40_000, 0, undefined], ['e', 8000, 0, 8000],
+    ['human', 59_999, 1, undefined], ['human', 60_000, 0, undefined],
+  ] as const)('makes %s wake at age %i ms start %i provider requests', async (sender, age, requests, wakeStaleMs) => {
+    const f = fixture('nominations', undefined, members, { timing: { ...fixtureTiming, retryAmbientGapMs: [120_000, 120_000],
+      ...(wakeStaleMs === undefined ? {} : { wakeStaleMs }) } });
+    const fetch = vi.fn<ChatFetch>(async () => ({ ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: '{}' } }] }) }));
+    f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    await f.at(0); // The initial ambient attempt backs off through the wake window.
+    f.spoke.mockClear();
+    f.spoke.mockImplementation(async (_, __, call) => {
+      await requestChatCompletion({ baseUrl: 'https://unused.invalid', model: 'm', apiKey: 'fake',
+        messages: [{ role: 'user', content: 'test' }], signal: call.signal, fetch });
+      return { ...call, answer: { silent: true }, update: {} };
+    });
+    f.setClock(1000);
+    f.emit(f.event('3号请说。', sender, undefined, 20));
+    await f.at(1000 + age);
+    expect(fetch).toHaveBeenCalledTimes(requests);
+    expect(f.spoke).toHaveBeenCalledTimes(requests);
+    expect(f.scheduled.filter(row => row.opportunityId === wakeId).map(row => row.playerId)).toEqual(requests ? ['b'] : []);
+    await f.delivery.dispose();
+  });
+
+  it.each([
+    ['e', ['d', 'a']], ['human', ['d', 'a', 'c', 'b']],
+  ] as const)('keeps the ordered named listeners allowed for %s', async (sender, listeners) => {
+    const f = fixture('nominations', undefined, members);
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    f.emit(f.event('5号、2号、4号、3号，依次说说。', sender, undefined, 20));
+    for (const time of [1200, 1201, 1202, 1203]) await f.at(time);
+    expect(f.scheduled.filter(row => row.opportunityId === wakeId).map(row => row.playerId)).toEqual(listeners);
+    await f.delivery.dispose();
+  });
+
+  it('caps a freshly scheduled public wake at the phase deadline', async () => {
+    const f = fixture('nominations');
+    f.setWindowFlags({ phaseDeadline: 30_000 });
+    f.emit(f.event('3号请说。'));
+    await f.at(1200);
+    expect(f.scheduled).toMatchObject([{ playerId: 'b', deadlineAt: 30_000 }]);
+    expect(f.spoke.mock.calls[0]?.[2].deadlineAt).toBe(30_000);
+    await f.delivery.dispose();
+  });
+
+  it('caps a defense at the end of voting when there is no phase deadline', async () => {
+    const f = fixture('vote');
+    f.setWindowFlags({ phaseDeadline: undefined,
+      voting: { id: 'v', nominator: 1, nominee: 3, order: [2, 3, 1], cursor: 0, deadline: 10_000, ballots: [] } });
+    await f.at(1200);
+    expect(f.scheduled).toMatchObject([{ playerId: 'b', task: { trigger: 'defense' }, deadlineAt: 25_000 }]);
+    expect(f.spoke.mock.calls[0]?.[2].deadlineAt).toBe(25_000);
+    await f.delivery.dispose();
+  });
 });
 
 it('honors the audience and releases a named seat during continuous typing after the ordinary debounce', async () => {
@@ -678,7 +775,7 @@ it.each(['fresh', 'late'] as const)('handles a %s human question during the four
   await f.delivery.dispose();
 });
 
-it.each(['immediate', 'late', 'late after phase change'] as const)('routes one wake with the final seq and time for %s tail metadata', async mode => {
+it.each(['immediate', 'late', 'late after phase change'] as const)('routes the final seq once with a fresh wake deadline for %s tail metadata', async mode => {
   const f = fixture('nominations');
   const events: ChatEvent[] = [];
   f.setAfterAppend(async row => {
@@ -710,7 +807,7 @@ it.each(['immediate', 'late', 'late after phase change'] as const)('routes one w
   expect(f.scheduled).toHaveLength(2);
   expect(f.scheduled[1]).toMatchObject({
     opportunityId: JSON.stringify(['public', 22]), playerId: 'b',
-    deadlineAt: (mode === 'immediate' ? 5190 : 5191) + fixtureTiming.optionalTurnDeadlineMs,
+    deadlineAt: 5192 + fixtureTiming.optionalTurnDeadlineMs,
   });
   await f.delivery.dispose();
 });
@@ -733,7 +830,7 @@ it('routes a delayed tail on recovery when only the sender snapshot was missing 
   missing.mockRestore();
   await f.at(5192);
   expect(f.scheduled).toHaveLength(2);
-  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 5190 + fixtureTiming.optionalTurnDeadlineMs, playerId: 'b' });
+  expect(f.scheduled[1]).toMatchObject({ opportunityId: JSON.stringify(['public', 22]), deadlineAt: 5192 + fixtureTiming.optionalTurnDeadlineMs, playerId: 'b' });
   await f.delivery.dispose();
 });
 
@@ -759,15 +856,15 @@ it.each(['same phase', 'different phase', 'just before expiry', 'expired', 'no a
     expect(f.scheduled).toHaveLength(1);
     missing[1]!.mockRestore();
     if (recovery === 'different phase') f.setStage('accepting');
-    const deadline = 5200 + fixtureTiming.optionalTurnDeadlineMs;
-    const restoredAt = recovery === 'expired' ? deadline : recovery === 'just before expiry' ? deadline - 1 : 5300;
+    const staleAt = 5200 + fixtureTiming.wakeStaleMs;
+    const restoredAt = recovery === 'expired' ? staleAt : recovery === 'just before expiry' ? staleAt - 1 : 5300;
     await f.at(restoredAt);
     f.setStage('nominations');
     await f.at(restoredAt + 1);
 
     if (recovery === 'same phase' || recovery === 'just before expiry') {
       expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 22]))).toMatchObject([{
-        deadlineAt: deadline, playerId: 'b',
+        deadlineAt: restoredAt + fixtureTiming.optionalTurnDeadlineMs, playerId: 'b',
       }]);
     } else expect(f.scheduled.filter(row => row.opportunityId === JSON.stringify(['public', 22]))).toEqual([]);
     await f.delivery.dispose();
