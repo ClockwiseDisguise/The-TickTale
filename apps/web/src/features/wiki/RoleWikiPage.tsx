@@ -8,6 +8,7 @@ import { repositoryRoleSource, sourceMetadata as ROLE_WIKI_SOURCES } from '@tick
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
+import { hasPreviousView } from '../../shared/viewHistory';
 import { WikiText } from './WikiText';
 
 function focusSection(section: WikiRoleSection) {
@@ -29,6 +30,10 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
     ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与反制思路', anchor: source.sections.counter }] : []),
   ];
   const target = sections.some(item => item.id === section) ? section : null;
+  function goBack() {
+    if (hasPreviousView()) history.back();
+    else onBack();
+  }
   useEffect(() => {
     if (!target) return;
     const frame = requestAnimationFrame(() => focusSection(target));
@@ -37,7 +42,7 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
 
   return <main className="account-main wiki-page wiki-role-page">
     <div className="wiki-role-nav">
-      <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回钟楼百科</button>
+      <button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} />返回上一页</button>
       {onHome && <button type="button" className="back-link" onClick={onHome}><Home size={16} />返回大厅</button>}
     </div>
     <header className="wiki-role-hero">

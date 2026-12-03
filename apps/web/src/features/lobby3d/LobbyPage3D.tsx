@@ -48,11 +48,6 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const cardTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    document.documentElement.dataset.lobby3d = '';
-    return () => { delete document.documentElement.dataset.lobby3d; };
-  }, []);
-
-  useEffect(() => {
     if (compact || icons) return;
     let alive = true;
     void loadIconCanvases(ICON_IDS).then(map => { if (alive) setIcons(map); }).catch(() => { if (alive) setIcons(new Map()); });

@@ -27,7 +27,7 @@
 .wiki-empty { padding: 24px 0 32px; text-align: center; }
 .wiki-empty .empty-state { padding: 24px; }
 .wiki-role-nav { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
-.wiki-role-page { max-width: 920px; }
+.wiki-role-page { max-width: 1160px; }
 .wiki-role-hero { display: flex; align-items: center; gap: 22px; margin: 22px 0 8px; }
 .wiki-role-hero .role-icon { flex: 0 0 auto; }
 .wiki-role-hero__body { min-width: 0; }
