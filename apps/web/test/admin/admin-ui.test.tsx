@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render } from './renderWithToast';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
@@ -93,7 +94,7 @@ it('edits an email and resets a password through the admin forms', async () => {
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/reset-password', expect.objectContaining({ method: 'POST', body: JSON.stringify({ password: 'a long new password' }) })));
   await screen.findByText(/密码已重置/);
 });
-it('prevents disabling admins and shows a failed room close in its confirmation dialog', async () => {
+it('prevents disabling admins and shows a failed room close in a toast while retaining confirmation', async () => {
   const room = { id: '123456', title: '测试房间', status: 'playing', hostId: 'host', hostDisplayName: '房主', storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20, spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
   const fetcher = vi.fn(async (path: string) => path.endsWith('/close') ? Response.json({ error: { message: '失败' } }, { status: 500 })
     : path.includes('/rooms') ? Response.json({ rooms: [room], total: 1 }) : Response.json({ accounts: [{ ...account, role: 'admin' }], total: 1 }));
@@ -107,5 +108,7 @@ it('prevents disabling admins and shows a failed room close in its confirmation 
   expect(screen.getByText(/正在进行的对局也会中断/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '确认操作' }));
   await screen.findByRole('alert');
+  expect(screen.getByText('操作未成功，请刷新后重试。').closest('.toast--error')).not.toBeNull();
+  expect(screen.getByRole('dialog').querySelector('.form-error')).toBeNull();
   expect(screen.getByRole('button', { name: '确认操作' })).toBeTruthy();
 });

@@ -6,6 +6,7 @@ import type { AdminCardBackDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { CARD_BACK_MAX_BYTES, measureCardBackImage, readCardBackFile, validateCardBackFile } from './cardBackImage';
 import { createCardBack, deleteCardBack, listCardBacks, replaceCardBackImage, updateCardBack } from './remoteTransport';
@@ -73,8 +74,6 @@ export function CardBacks() {
   const [imageError, setImageError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const readingImage = useRef(false);
   const imageSequence = useRef(0);
@@ -91,9 +90,7 @@ export function CardBacks() {
     setCardBacks(null);
     setEditor(null);
     setPending(null);
-    setNotice('');
     setSaveError('');
-    setActionError('');
     setLoadError(loadErrorMessage(error));
     setLoading(false);
     return true;
@@ -104,7 +101,6 @@ export function CardBacks() {
     const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError('');
-    setActionError('');
     void listCardBacks().then(data => {
       if (!active || sequence !== loadSequence.current) return;
       setCardBacks(data.cardBacks);
@@ -128,14 +124,10 @@ export function CardBacks() {
     setNameError('');
     setImageError('');
     setSaveError('');
-    setActionError('');
-    setNotice('');
   }
 
   function openAction(next: PendingAction) {
     setPending(next);
-    setActionError('');
-    setNotice('');
   }
 
   function discardImage() {
@@ -176,13 +168,11 @@ export function CardBacks() {
     setNameError(nextNameError ?? '');
     setImageError(nextImageError ?? '');
     setSaveError('');
-    setActionError('');
     if (nextNameError || nextImageError) return;
 
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setNotice('');
     try {
       const normalizedName = name.trim().normalize('NFC');
       const { cardBack } = editor.kind === 'create'
@@ -192,15 +182,19 @@ export function CardBacks() {
           : await replaceCardBackImage(editor.cardBack.id, { image });
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
-      setNotice(editor.kind === 'create'
+      notify(editor.kind === 'create'
         ? `卡背「${cardBack.name}」已创建，尺寸 ${cardBack.width} × ${cardBack.height}px。`
         : editor.kind === 'rename'
           ? `卡背已重命名为「${cardBack.name}」。`
-          : `卡背「${cardBack.name}」的图片已更新，新尺寸 ${cardBack.width} × ${cardBack.height}px。`);
+          : `卡背「${cardBack.name}」的图片已更新，新尺寸 ${cardBack.width} × ${cardBack.height}px。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setSaveError(saveErrorMessage(error));
+      if (!clearForbiddenData(error)) {
+        const message = saveErrorMessage(error);
+        if (error instanceof HttpFailure && error.code === 'invalid-card-back') setSaveError(message);
+        else notify(message, 'error');
+      }
     } finally {
       writing.current = false;
       setBusy(false);
@@ -212,23 +206,21 @@ export function CardBacks() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       if (pending.kind === 'delete') {
         await deleteCardBack(pending.cardBack.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`卡背「${pending.cardBack.name}」已删除，引用它的账号已回落到内置卡背。`);
+        notify(`卡背「${pending.cardBack.name}」已删除，引用它的账号已回落到内置卡背。`, 'success');
       } else {
         const { cardBack } = await updateCardBack(pending.cardBack.id, { disabled: true });
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`卡背「${cardBack.name}」已停用，玩家无法再新选它；已选用它的账号仍保留。`);
+        notify(`卡背「${cardBack.name}」已停用，玩家无法再新选它；已选用它的账号仍保留。`, 'success');
       }
       setPending(null);
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -240,16 +232,14 @@ export function CardBacks() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       const { cardBack: updated } = await updateCardBack(cardBack.id, { disabled: false });
       if (epoch !== permissionEpoch.current) return;
-      setNotice(`卡背「${updated.name}」已启用。`);
+      notify(`卡背「${updated.name}」已启用。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -274,8 +264,6 @@ export function CardBacks() {
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增卡背</button>
       </div>
     </div>
-    {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-    {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
     {!cardBacks && !loadError && <LoadingDots label="正在读取卡背素材…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {cardBacks && (cardBacks.length === 0
@@ -331,7 +319,6 @@ export function CardBacks() {
       <p>{pending.kind === 'delete'
         ? `删除「${pending.cardBack.name}」后，仍选用它的账号会自动回落到内置卡背，图片也不能恢复。`
         : `停用「${pending.cardBack.name}」后，玩家无法再新选它；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;
 }

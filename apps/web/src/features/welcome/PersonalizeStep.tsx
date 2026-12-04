@@ -27,27 +27,23 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
   const currentFrame = frameList?.find(frame => frame.id === profile.avatarFrameId);
   const selectedFrame = currentFrame?.id ?? null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [frameBusy, setFrameBusy] = useState(false);
-  const [frameError, setFrameError] = useState('');
   const [cropFile, setCropFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function choose(next: string | null) {
     if (busy || (profile.bubbleThemeId ?? null) === next) return;
     setBusy(true);
-    setError('');
     try { onUpdate(await transport.updateProfile(profile, { bubbleThemeId: next })); }
-    catch (failure) { setError(bubbleThemeSaveError(failure)); }
+    catch (failure) { notify(bubbleThemeSaveError(failure), 'error'); }
     finally { setBusy(false); }
   }
 
   async function chooseFrame(next: string | null) {
     if (frameBusy || selectedFrame === next) return;
     setFrameBusy(true);
-    setFrameError('');
     try { onUpdate(await transport.updateProfile(profile, { avatarFrameId: next })); }
-    catch (failure) { setFrameError(avatarFrameSaveError(failure)); }
+    catch (failure) { notify(avatarFrameSaveError(failure), 'error'); }
     finally { setFrameBusy(false); }
   }
 
@@ -71,7 +67,6 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
       <div className="welcome-setting-card">
         <div className="welcome-setting-card__heading"><Frame size={17} /><h2>头像框</h2>
           {frameBusy && <span className="welcome-setting-card__saving" role="status">正在保存…</span>}
-          {frameError && <span className="welcome-setting-card__error" role="alert">{frameError}</span>}
         </div>
         <p className="welcome-setting-card__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
         {frameList
@@ -82,7 +77,6 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
       <div className="welcome-setting-card">
         <div className="welcome-setting-card__heading"><MessageSquare size={17} /><h2>气泡主题</h2>
           {busy && <span className="welcome-setting-card__saving" role="status">正在保存…</span>}
-          {error && <span className="welcome-setting-card__error" role="alert">{error}</span>}
         </div>
         <p className="welcome-setting-card__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
         {themeList

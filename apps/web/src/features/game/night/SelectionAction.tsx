@@ -23,7 +23,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const emptyText = players ? '已选择不指定玩家。' : '已选择不指定角色。';
   const valid = allowsPlayerCount({ min, max, allowedCounts: decision?.allowedCounts }, draft.picks.length);
   const waiting = decision?.kind === 'storyteller' ? undefined : playerCount === 2 ? `等待${snapshot.seats.find(seat => seat.id === action.actorId)?.name ?? '玩家'}选择两名玩家…` : undefined;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} notice={draft.notice} submitted={!!draft.submittedPicks} waiting={waiting}>
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} waiting={waiting}>
     {draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={players ? [] : draft.submittedPicks} seats={snapshot.seats} />}

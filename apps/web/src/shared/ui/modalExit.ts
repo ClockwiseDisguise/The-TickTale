@@ -43,6 +43,8 @@ export function animateModalExit(dialog: HTMLDialogElement) {
     if (original instanceof HTMLTextAreaElement && copy instanceof HTMLTextAreaElement) copy.value = original.value;
     if (original instanceof HTMLSelectElement && copy instanceof HTMLSelectElement) copy.selectedIndex = original.selectedIndex;
   });
+  // 通知共用全局出口，不能进入弹窗关闭动画的静态副本。
+  visual.querySelectorAll('.toast-viewport').forEach(element => element.remove());
   const remove = () => { clearTimeout(fallback); layer.remove(); };
   const fallback = setTimeout(remove, 260);
   requestAnimationFrame(() => {

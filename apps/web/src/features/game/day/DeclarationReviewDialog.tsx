@@ -21,6 +21,7 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
   const host = isStoryteller(snapshot);
   const [submitted, setSubmitted] = useState(false);
   useEffect(() => { if (error || snapshot.network.error) setSubmitted(false); }, [error, snapshot.network.error]);
+  useEffect(() => { setSubmitted(false); }, [snapshot.network.commandFailure]);
   useEffect(() => { if (snapshot.network.connection === 'connected') setSubmitted(false); }, [snapshot.network.connection]);
   const seatName = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const claim = review?.claim;

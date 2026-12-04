@@ -46,9 +46,10 @@ export class Connection {
   private disposed = false;
   private sequence = -1;
   private attempt = 0;
+  private operationFailures = new Set<string>();
   constructor(private readonly roomId: string, private readonly onSnapshot: (snapshot: SnapshotDto) => void,
     private readonly onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void,
-    private readonly onError: (message: string) => void,
+    private readonly onError: (message: string, kind?: 'operation') => void,
     private readonly onRemoved?: (reason: RemovalReason) => void,
     private readonly onChat?: (message: ChatMessagePayloadDto) => void) { this.connect(); }
 
@@ -87,7 +88,9 @@ export class Connection {
         if (message.ok) pending.resolve(message.result); else pending.reject(new RequestError(message.error.message, message.error.code));
       } else if (message.kind === 'event' && 'roomId' in message && message.roomId === this.roomId) {
         if (message.type === 'operation.failed') {
-          this.onError(`${message.error.message}（请求 ${message.requestId}）`);
+          if (this.operationFailures.has(message.requestId)) return;
+          this.operationFailures.add(message.requestId);
+          this.onError(message.error.message, 'operation');
           const sequence = this.sequence;
           void this.request({ type: 'session.get', payload: { roomId: this.roomId } }).then(result => {
             if (!this.disposed && this.socket === socket && this.sequence === sequence) this.onSnapshot(result as SnapshotDto);

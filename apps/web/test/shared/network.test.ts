@@ -145,7 +145,9 @@ it('treats a not-member session restore as membership removal', async () => {
 it('reports a request-correlated operation failure, refreshes and never ACKs it',async()=>{
  FakeSocket.instances=[];vi.stubGlobal('WebSocket',FakeSocket);const received=vi.fn();const errors=vi.fn();const connection=new Connection('731204',received,vi.fn(),errors);const socket=FakeSocket.instances[0]!;socket.open();const subscribe=JSON.parse(socket.sent[0]!);socket.message({version:PROTOCOL_VERSION,kind:'response',requestId:subscribe.requestId,ok:true,result:snapshot});await Promise.resolve();
  socket.message({version:PROTOCOL_VERSION,kind:'event',type:'operation.failed',roomId:'731204',requestId:'start-failed',error:{code:'internal-error',message:'首夜无法完成'}});
- expect(errors).toHaveBeenCalledWith(expect.stringContaining('start-failed'));expect(socket.sent.map(value=>JSON.parse(value)).filter(value=>value.kind==='ack')).toEqual([]);const refresh=JSON.parse(socket.sent.at(-1)!);expect(refresh.type).toBe('session.get');socket.message({version:PROTOCOL_VERSION,kind:'response',requestId:refresh.requestId,ok:true,result:snapshot});await Promise.resolve();expect(received).toHaveBeenCalledTimes(2);connection.dispose();
+ expect(errors).toHaveBeenCalledWith('首夜无法完成', 'operation');expect(socket.sent.map(value=>JSON.parse(value)).filter(value=>value.kind==='ack')).toEqual([]);const refresh=JSON.parse(socket.sent.at(-1)!);expect(refresh.type).toBe('session.get');socket.message({version:PROTOCOL_VERSION,kind:'response',requestId:refresh.requestId,ok:true,result:snapshot});await Promise.resolve();expect(received).toHaveBeenCalledTimes(2);
+ socket.message({version:PROTOCOL_VERSION,kind:'event',type:'operation.failed',roomId:'731204',requestId:'start-failed',error:{code:'internal-error',message:'首夜无法完成'}});
+ expect(errors).toHaveBeenCalledTimes(1);connection.dispose();
 });
 
 it('keeps a newer snapshot when an operation-failure refresh responds late',async()=>{

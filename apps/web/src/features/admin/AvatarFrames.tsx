@@ -6,6 +6,7 @@ import type { AdminAvatarFrameDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { AVATAR_FRAME_MAX_BYTES, readAvatarFrameFile, validateAvatarFrameFile } from './avatarFrameImage';
 import { createAvatarFrame, deleteAvatarFrame, listAvatarFrames, replaceAvatarFrameImage, updateAvatarFrame } from './remoteTransport';
@@ -68,8 +69,6 @@ export function AvatarFrames() {
   const [imageError, setImageError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const readingImage = useRef(false);
   const imageSequence = useRef(0);
@@ -86,9 +85,7 @@ export function AvatarFrames() {
     setFrames(null);
     setEditor(null);
     setPending(null);
-    setNotice('');
     setSaveError('');
-    setActionError('');
     setLoadError(loadErrorMessage(error));
     setLoading(false);
     return true;
@@ -99,7 +96,6 @@ export function AvatarFrames() {
     const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError('');
-    setActionError('');
     void listAvatarFrames().then(data => {
       if (!active || sequence !== loadSequence.current) return;
       setFrames(data.frames);
@@ -122,14 +118,10 @@ export function AvatarFrames() {
     setNameError('');
     setImageError('');
     setSaveError('');
-    setActionError('');
-    setNotice('');
   }
 
   function openAction(next: PendingAction) {
     setPending(next);
-    setActionError('');
-    setNotice('');
   }
 
   async function chooseImage(file: File | undefined) {
@@ -159,13 +151,11 @@ export function AvatarFrames() {
     setNameError(nextNameError ?? '');
     setImageError(nextImageError ?? '');
     setSaveError('');
-    setActionError('');
     if (nextNameError || nextImageError) return;
 
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setNotice('');
     try {
       const { frame } = editor.kind === 'create'
         ? await createAvatarFrame({ name: name.trim(), image })
@@ -174,15 +164,19 @@ export function AvatarFrames() {
           : await replaceAvatarFrameImage(editor.frame.id, image);
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
-      setNotice(editor.kind === 'create'
+      notify(editor.kind === 'create'
         ? `头像框「${frame.name}」已创建。`
         : editor.kind === 'rename'
           ? `头像框已重命名为「${frame.name}」。`
-          : `头像框「${frame.name}」的图片已更新。`);
+          : `头像框「${frame.name}」的图片已更新。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setSaveError(saveErrorMessage(error));
+      if (!clearForbiddenData(error)) {
+        const message = saveErrorMessage(error);
+        if (error instanceof HttpFailure && error.code === 'invalid-avatar-frame') setSaveError(message);
+        else notify(message, 'error');
+      }
     } finally {
       writing.current = false;
       setBusy(false);
@@ -194,23 +188,21 @@ export function AvatarFrames() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       if (pending.kind === 'delete') {
         await deleteAvatarFrame(pending.frame.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`头像框「${pending.frame.name}」已删除，正在使用它的账号已切换为无框。`);
+        notify(`头像框「${pending.frame.name}」已删除，正在使用它的账号已切换为无框。`, 'success');
       } else {
         const { frame } = await updateAvatarFrame(pending.frame.id, { disabled: true });
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`头像框「${frame.name}」已停用，玩家端将不再展示该选项。`);
+        notify(`头像框「${frame.name}」已停用，玩家端将不再展示该选项。`, 'success');
       }
       setPending(null);
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -222,16 +214,14 @@ export function AvatarFrames() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       const { frame: updated } = await updateAvatarFrame(frame.id, { disabled: false });
       if (epoch !== permissionEpoch.current) return;
-      setNotice(`头像框「${updated.name}」已启用，玩家可以重新选择。`);
+      notify(`头像框「${updated.name}」已启用，玩家可以重新选择。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -253,8 +243,6 @@ export function AvatarFrames() {
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增头像框</button>
       </div>
     </div>
-    {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-    {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
     {!frames && !loadError && <LoadingDots label="正在读取头像框素材…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {frames && (frames.length === 0
@@ -308,7 +296,6 @@ export function AvatarFrames() {
       <p>{pending.kind === 'delete'
         ? `删除「${pending.frame.name}」后，仍选用它的账号会自动变为无框，图片也不能恢复。`
         : `停用「${pending.frame.name}」后，玩家端将隐藏该选项；已佩戴的账号暂时保留显示，重新启用即可恢复。`}</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;
 }

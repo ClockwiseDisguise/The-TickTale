@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import type { AdminAiPresetDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
+import { clearToasts } from '../../src/shared/ui/useToast';
 import { profile } from '../fixtures/snapshots';
 
 const preset: AdminAiPresetDto = {
@@ -69,7 +71,8 @@ it('creates a preset with trimmed name and baseUrl then refreshes the list', asy
     method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/', capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('已创建');
+  expect(screen.getByText(/已创建/).closest('.toast--success')).not.toBeNull();
+  expect(screen.getByText('AI 预设「新建服务」已创建。').closest('.admin-body')).toBeNull();
 });
 
 it('edits preset connection settings and warns about saved credential invalidation', async () => {
@@ -199,7 +202,7 @@ it('deletes a preset after confirmation and removes it from the list', async () 
   fireEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('还没有 AI 预设')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({ method: 'DELETE' }));
-  expect(screen.getByRole('status').textContent).toContain('已删除');
+  expect(screen.getByText(/已删除/).closest('.toast--success')).not.toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByRole('button', { name: '编辑配置' })).toBeNull();
   expect(screen.queryByRole('button', { name: '禁用预设' })).toBeNull();
@@ -223,7 +226,7 @@ it('disables a preset after confirmation and offers to re-enable it', async () =
   fireEvent.click(within(dialog).getByRole('button', { name: '确认禁用' }));
   expect(await screen.findByText('已禁用')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one/disable', expect.objectContaining({ method: 'POST' }));
-  expect(screen.getByRole('status').textContent).toContain('已禁用');
+  expect(screen.getByText('AI 预设「公共模型」已禁用，未修改地址前重新启用可恢复原有配置。').closest('.toast--success')).not.toBeNull();
   expect(screen.getByRole('button', { name: '启用预设' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '删除预设' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '禁用预设' })).toBeNull();
@@ -242,7 +245,7 @@ it('re-enables a disabled preset and restores it to the available list', async (
   fireEvent.click(await screen.findByRole('button', { name: '启用预设' }));
   expect(await screen.findByText('可用')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one/enable', expect.objectContaining({ method: 'POST' }));
-  expect(screen.getByRole('status').textContent).toContain('已启用');
+  expect(screen.getByText(/已启用/).closest('.toast--success')).not.toBeNull();
   expect(screen.getByRole('button', { name: '禁用预设' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '启用预设' })).toBeNull();
 });
@@ -258,7 +261,7 @@ it('keeps the confirmation open when the preset no longer exists', async () => {
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
-it('clears a stale action error when the editor reopens', async () => {
+it('keeps an operation failure in the toast when another editor opens', async () => {
   const request = fetcher(async (_path, init) => init?.method === 'DELETE'
     ? Response.json({ error: { code: 'ai-preset-not-found', message: 'not found' } }, { status: 404 })
     : Response.json({ presets: [preset] }));
@@ -267,12 +270,13 @@ it('clears a stale action error when the editor reopens', async () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认删除' }));
   await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }));
-  expect(screen.getByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeTruthy();
+  await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
   fireEvent.click(screen.getByRole('button', { name: '新增预设' }));
-  expect(screen.queryByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeNull();
+  expect((await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。')).closest('.toast--error')).not.toBeNull();
+  expect(screen.getByRole('dialog').querySelector('.form-error')).toBeNull();
 });
 
-it('clears a stale action error after the list is refreshed', async () => {
+it('does not replay an expired operation failure when the list is refreshed', async () => {
   const request = fetcher(async (_path, init) => init?.method === 'DELETE'
     ? Response.json({ error: { code: 'ai-preset-not-found', message: 'not found' } }, { status: 404 })
     : Response.json({ presets: [preset] }));
@@ -281,11 +285,12 @@ it('clears a stale action error after the list is refreshed', async () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认删除' }));
   await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }));
-  expect(screen.getByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeTruthy();
+  await screen.findByText('该预设已不存在，请关闭弹窗并刷新列表。');
 
+  act(() => clearToasts());
   fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
-  await waitFor(() => expect(screen.queryByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeNull());
   await waitFor(() => expect(request.mock.calls.filter(([path]) => path === '/api/admin/ai-presets')).toHaveLength(2));
+  expect(screen.queryByText('该预设已不存在，请关闭弹窗并刷新列表。')).toBeNull();
 });
 
 it('rejects malformed baseUrl values before sending a write request', async () => {
@@ -324,6 +329,7 @@ it('keeps the editor intact after a server validation failure and allows retry',
   fillForm('公共模型', 'http://192.0.2.1/v1');
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   expect(await screen.findByText(/公网地址须使用 HTTPS/)).toBeTruthy();
+  expect(screen.getByText(/公网地址须使用 HTTPS/).closest('.toast')).toBeNull();
   expect((screen.getByLabelText(/^接口地址/) as HTMLInputElement).value).toBe('http://192.0.2.1/v1');
   expect(screen.getByRole('dialog')).toBeTruthy();
   fail = false;
@@ -331,6 +337,20 @@ it('keeps the editor intact after a server validation failure and allows retry',
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   await screen.findByText('地址修订：v1');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('shows a failed preset save in a toast and keeps the editor values for retry', async () => {
+  await open(fetcher(async (_path, init) => init?.method === 'POST'
+    ? Response.json({}, { status: 503 })
+    : Response.json({ presets: [] })));
+  fireEvent.click(await screen.findByRole('button', { name: '新增预设' }));
+  fillForm('保留的预设', 'https://api.example.com/v1');
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  expect((await screen.findByText('预设未能保存，请重试。')).closest('.toast--error')).not.toBeNull();
+  expect((screen.getByLabelText(/^预设名称/) as HTMLInputElement).value).toBe('保留的预设');
+  expect((screen.getByLabelText(/^接口地址/) as HTMLInputElement).value).toBe('https://api.example.com/v1');
+  expect(screen.getByRole('dialog').querySelector('.form-error')).toBeNull();
+  expect((screen.getByRole('button', { name: '保存预设' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 it('retries a failed list load', async () => {

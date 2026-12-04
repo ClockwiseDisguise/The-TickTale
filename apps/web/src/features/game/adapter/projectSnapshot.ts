@@ -25,11 +25,12 @@ interface ProjectionInput {
   connectionState: GameSnapshot['network']['connection'];
   busy: boolean;
   error: string | undefined;
+  commandFailure?: number;
   now: () => number;
 }
 
 export function projectSnapshot({
-  latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, now,
+  latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, journal, connectionState, busy, error, commandFailure, now,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
     id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
@@ -135,6 +136,7 @@ export function projectSnapshot({
   } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
+    draftNotices: Object.entries(drafts.noticeVersions).map(([actionId, version]) => ({ actionId, version, message: drafts.notices[actionId]! })),
     manualProgression: game?.manualProgression,
     evilChat: game?.evilChat && {
       members: game.evilChat.members.map(member => ({ ...member, displayName: remarkName(member.accountId, member.displayName) })),
@@ -193,7 +195,7 @@ export function projectSnapshot({
     canStartGame: latest?.setup.readiness.canStart,
     eventNotice: game?.phase === 'day' ? (() => { const dawn = journal.entries.findLast(entry => entry.event.type === 'phase.changed' && entry.event.stage === 'dawn'); return dawn ? renderJournalEntry(dawn, name) : undefined; })() : undefined,
     storytellerControl: game?.storytellerControl,
-    network: { connection: connectionState, busy, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
+    network: { connection: connectionState, busy, commandFailure, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
   };
   return isStoryteller ? { ...snapshot, viewer: 'storyteller', secretSeats, queue } : snapshot;
 }

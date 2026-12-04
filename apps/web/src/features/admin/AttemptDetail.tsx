@@ -4,6 +4,7 @@ import type { LlmRequestMetadataDto } from '@ticktale/protocol';
 import { ReadState, time } from '../records/controls';
 import { accessDenied, useArchiveRead } from '../records/useArchiveRead';
 import { readAttempt } from './llmTransport';
+import { notify } from '../../shared/ui/useToast';
 
 export const transportStatus = { pending: '等待响应', succeeded: '成功', failed: '失败', cancelled: '已取消' };
 export const parseStatus = { pending: '等待解析', succeeded: '成功', failed: '失败', skipped: '已跳过', interrupted: '进程中断，解析结果未确认' };
@@ -36,16 +37,15 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
     if (receipt) { bodyExpired.current = true; setExpiryReceipt(receipt); }
   }, [expired, detail]);
   const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState('');
   const mounted = useRef(false);
   useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function download() {
-    setDownloading(true); setDownloadError('');
+    setDownloading(true);
     try {
       const exported = await readAttempt(id, true);
       if (!mounted.current || !authorized()) return;
       if (exported.expired) setExpiryReceipt(exported);
-      if (bodyExpired.current && !exported.expired) { setDownloadError('调试正文已到期，请重新下载元数据。'); return; }
+      if (bodyExpired.current && !exported.expired) { notify('调试正文已到期，请重新下载元数据。', 'info'); return; }
       const url = URL.createObjectURL(new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url; link.download = 'llm-' + id + '.json'; link.click();
@@ -53,7 +53,7 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
     } catch (error) {
       if (!mounted.current) return;
       if (accessDenied(error)) onDenied();
-      else setDownloadError('下载失败，请重试。');
+      else notify('下载失败，请重试。', 'error');
     } finally { if (mounted.current) setDownloading(false); }
   }
   return <section className="archive-workspace attempt-detail"><button type="button" className="back-link" autoFocus onClick={back}><ArrowLeft size={16} />返回请求列表</button>
@@ -61,7 +61,6 @@ export function AttemptDetail({ id, metadata, back, onGame, onDenied, authorized
     {attempt && <>
       <div className="records-toolbar"><h2>请求详情</h2><button type="button" className="button button--secondary" disabled={downloading}
         onClick={() => void download()}><Download size={16} />{downloading ? '正在下载…' : '下载 JSON'}</button></div>
-      {downloadError && <p className="form-error" role="alert">{downloadError}</p>}
       <p className="archive-summary">{attempt.provider && <><span className="admin-badge admin-badge--muted">{attempt.provider}</span>{' '}</>}<strong>{attempt.model}</strong> · {taskLabel(attempt.task)} · {attemptKind[attempt.kind]}</p>
       <dl className="archive-facts">{Object.entries({
         '服务': attempt.provider ?? '—',

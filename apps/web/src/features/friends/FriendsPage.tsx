@@ -8,6 +8,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { MotionTabs } from '../../shared/motion';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { FramedAvatar } from '../account/FramedAvatar';
@@ -47,8 +48,6 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
   const [data, setData] = useState<Snapshot>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
@@ -110,20 +109,20 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
 
   async function act(operation: () => Promise<unknown>, success: string, after?: () => void) {
     if (writing.current) return;
-    writing.current = true; setBusy(true); setError(''); setNotice('');
+    writing.current = true; setBusy(true);
     // A response to an older search must not replace the newly changed relation.
     searchSequence.current++; setSearching(false);
     try {
       await operation();
       if (!alive.current) return;
-      setConfirm(undefined); setNotice(success); after?.();
+      setConfirm(undefined); notify(success, 'success'); after?.();
       await refresh();
       friendsChanged();
-    } catch (failure) { if (alive.current) setError(errorText(failure)); }
+    } catch (failure) { if (alive.current) notify(errorText(failure), 'error'); }
     finally { writing.current = false; if (alive.current) setBusy(false); }
   }
-  function changeTab(next: Tab) { setTab(next); setError(''); setNotice(''); }
-  function ask(kind: Confirm['kind'], target: PublicAccountProfileDto) { setError(''); setMessage(''); setConfirm({ kind, profile: target }); }
+  function changeTab(next: Tab) { setTab(next); }
+  function ask(kind: Confirm['kind'], target: PublicAccountProfileDto) { setMessage(''); setConfirm({ kind, profile: target }); }
   const incoming = data?.requests.incoming ?? [];
   const invitations = data?.invitations.incoming.filter(item => item.expiresAt > now) ?? [];
   const tabs: { id: Tab; label: string; icon: ReactNode; count?: number }[] = [
@@ -141,8 +140,6 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
     <section className="friends-workspace" aria-label="好友管理">
       <MotionTabs activeKey={tab} label="好友功能" className="friends-tabs">{tabs.map(item => <button type="button" role="tab" id={`friends-tab-${item.id}`} aria-controls={`friends-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} key={item.id} onClick={() => changeTab(item.id)}>{item.icon}<span>{item.label}</span>{!!item.count && <span className="friend-count">{item.count}</span>}</button>)}</MotionTabs>
       <div className="friends-content" role="tabpanel" id={`friends-panel-${tab}`} aria-labelledby={`friends-tab-${tab}`} aria-busy={loading}>
-        {notice && <p className="friends-notice" role="status"><Check size={18} />{notice}</p>}
-        {error && !confirm && <p className="inline-error" role="alert">{error}</p>}
         {loadError && <div className="friends-load-error" role="alert"><p>{loadError}</p><button className="button button--secondary" type="button" onClick={() => void refresh()} disabled={loading || busy}>重新加载</button></div>}
         {loading && !data && <LoadingDots label="正在更新好友信息…" fill />}
         {data && <>
@@ -197,7 +194,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       </div>
     </section>
     {viewed && <PlayerProfileModal accountId={viewed.id} fallbackName={viewed.displayName} onClose={() => setViewed(undefined)} />}
-    {remark && <Modal title={`设置「${remarkName(remark.profile.id, remark.profile.displayName)}」的备注`} onClose={() => { setRemark(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setRemark(undefined); setError(''); }}>取消</button><button className="button button--primary" type="button" disabled={disabled || invalidRemark(remark.value)} onClick={() => {
+    {remark && <Modal title={`设置「${remarkName(remark.profile.id, remark.profile.displayName)}」的备注`} onClose={() => setRemark(undefined)} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => setRemark(undefined)}>取消</button><button className="button button--primary" type="button" disabled={disabled || invalidRemark(remark.value)} onClick={() => {
       const target = remark.profile.id;
       const value = remark.value.normalize('NFC').trim();
       void act(() => friendsApi.updateRemark(target, value || null), value ? '备注已更新' : '备注已清除', () => { setRemark(undefined); setRemarkInStore(profile.id, target, value || null); });
@@ -205,9 +202,8 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       <div className="friend-remark-target"><FramedAvatar profile={{ ...remark.profile, avatar: remark.profile.avatar ?? undefined }} frame={frames?.get(remark.profile.avatarFrameId ?? '')} size={40} /><span><strong>{remark.profile.displayName}</strong><span>@{remark.profile.username}</span></span></div>
       <Field label="备注名称" hint={`${[...remark.value.normalize('NFC').trim()].length}/${MAX_REMARK_CODE_POINTS} 字`}><input autoFocus value={remark.value} maxLength={48} placeholder="留空恢复显示对方昵称" onChange={event => setRemark({ ...remark, value: event.target.value })} /></Field>
       {invalidRemark(remark.value) && <p role="alert" className="inline-error">备注不能超过 {MAX_REMARK_CODE_POINTS} 个字符，且不能包含特殊控制字符。</p>}
-      {error && <p role="alert" className="inline-error">{error}</p>}
     </Modal>}
-    {confirm && <Modal title={confirm.kind === 'send' ? `添加${remarkName(confirm.profile.id, confirm.profile.displayName)}为好友` : '删除好友'} onClose={() => { setConfirm(undefined); setError(''); }} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => { setConfirm(undefined); setError(''); }}>取消</button><button className={`button button--${confirm.kind === 'send' ? 'primary' : 'danger'}`} type="button" disabled={disabled || (confirm.kind === 'send' && ([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)))} onClick={() => {
+    {confirm && <Modal title={confirm.kind === 'send' ? `添加${remarkName(confirm.profile.id, confirm.profile.displayName)}为好友` : '删除好友'} onClose={() => setConfirm(undefined)} dismissible={!busy} footer={<><button className="button button--ghost" type="button" disabled={busy} onClick={() => setConfirm(undefined)}>取消</button><button className={`button button--${confirm.kind === 'send' ? 'primary' : 'danger'}`} type="button" disabled={disabled || (confirm.kind === 'send' && ([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)))} onClick={() => {
       const target = confirm.profile.id;
       void act(() => confirm.kind === 'send' ? friendsApi.send(target, message.normalize('NFC').trim()) : friendsApi.remove(target), confirm.kind === 'send' ? '好友申请已发送，等待对方回应' : '已删除好友', () => {
         if (confirm.kind === 'remove') forgetFriendRemark(profile.id, target);
@@ -215,7 +211,6 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
       });
     }}>{busy ? '正在处理…' : confirm.kind === 'send' ? '发送申请' : '确认删除'}</button></>}>
       {confirm.kind === 'send' ? <><p>给 {remarkName(confirm.profile.id, confirm.profile.displayName)} 留句话，让对方认出你。</p><Field label="申请附言（选填）" hint={`${[...message.normalize('NFC').trim()].length}/80 字`}><input value={message} maxLength={160} placeholder="你好，我们在钟楼见过…" onChange={event => setMessage(event.target.value)} /></Field>{([...message.normalize('NFC').trim()].length > 80 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(message)) && <p role="alert" className="inline-error">附言不能超过 80 个字符，且不能包含特殊控制字符。</p>}</> : <p>确定删除好友「{remarkName(confirm.profile.id, confirm.profile.displayName)}」吗？删除后将解除好友关系并取消待处理的房间邀请，如需恢复需重新申请。</p>}
-      {error && <p role="alert" className="inline-error">{error}</p>}
       {loadError && <p role="alert" className="inline-error">{loadError} 请关闭弹窗后重新加载。</p>}
     </Modal>}
   </main>;

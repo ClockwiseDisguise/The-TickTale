@@ -5,10 +5,10 @@ import { ChatAvatar } from '../game/chat/ChatAvatar';
 import '../game/chat/chat.css';
 
 const MESSAGES = [
-  { name: '冷面书记', seat: 2, time: '10:02', text: '各位，先把昨晚能报的信息都报出来' },
-  { name: '粉精灵', seat: 5, time: '10:03', text: '哎呀~别着急嘛，先藏一手' },
-  { name: '笑面狐', seat: 6, time: '10:05', text: '7 号，你今天的说法和昨天对不上' },
-  { name: '怯雀', seat: 7, time: '10:06', text: '我昨天只是没想好要不要说…' },
+  { name: '阿哲', seat: 2, time: '10:02', text: '各位，先把昨晚能报的信息都报出来' },
+  { name: '小桃子', seat: 5, time: '10:03', text: '哎呀~别着急嘛，先藏一手' },
+  { name: '阿杰同学', seat: 6, time: '10:05', text: '7 号，你今天的说法和昨天对不上' },
+  { name: '小雨点', seat: 7, time: '10:06', text: '我昨天只是没想好要不要说…' },
 ] as const;
 
 /** 欢迎页演示聊天：不连房间、不发消息，只复用真实聊天气泡外观。 */

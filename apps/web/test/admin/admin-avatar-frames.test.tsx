@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import type { AdminAvatarFrameDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
@@ -73,7 +74,7 @@ it('creates a frame from a name and uploaded image then refreshes the list', asy
   expect(body.name).toBe('新框');
   expect(body.image).toMatch(/^data:image\/png;base64,/);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('已创建');
+  expect(screen.getByText(/已创建/).closest('.toast--success')).not.toBeNull();
 });
 
 it('renames a frame and replaces only its image', async () => {
@@ -105,7 +106,7 @@ it('renames a frame and replaces only its image', async () => {
   await waitFor(() => expect(screen.getByAltText('头像框预览')).toBeTruthy());
   fireEvent.click(screen.getByRole('button', { name: '更新图片' }));
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/admin/avatar-frames/frame_one/image', expect.objectContaining({ method: 'PUT' })));
-  expect(screen.getByRole('status').textContent).toContain('图片已更新');
+  expect(screen.getByText(/图片已更新/).closest('.toast--success')).not.toBeNull();
 });
 
 it('disables, enables and deletes frames with confirmation', async () => {
@@ -144,7 +145,7 @@ it('disables, enables and deletes frames with confirmation', async () => {
   fireEvent.click(within(deletion).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('还没有头像框')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/avatar-frames/frame_one', expect.objectContaining({ method: 'DELETE' }));
-  expect(screen.getByRole('status').textContent).toContain('已删除');
+  expect(screen.getByText(/已删除/).closest('.toast--success')).not.toBeNull();
 });
 
 it('rejects missing names and unsupported files before sending a write', async () => {

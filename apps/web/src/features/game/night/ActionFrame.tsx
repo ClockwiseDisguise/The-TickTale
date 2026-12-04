@@ -6,9 +6,9 @@ import { playerName } from '../text/playerName';
 import { nightActionName } from './actionNames';
 
 /** Shared ownership, timing and feedback for role interaction cards. */
-export function ActionFrame({ action, snapshot, now, title, description, notice, submitted = false, waiting, className = '', children }: {
+export function ActionFrame({ action, snapshot, now, title, description, submitted = false, waiting, className = '', children }: {
   action: NightAction; snapshot: RoomSnapshot; now?: number; title?: string; description?: string;
-  notice?: string; submitted?: boolean; waiting?: string; className?: string; children: ReactNode;
+  submitted?: boolean; waiting?: string; className?: string; children: ReactNode;
 }) {
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const actorName = actor ? playerName(actor.number, actor.name) : '对应玩家';
@@ -28,7 +28,6 @@ export function ActionFrame({ action, snapshot, now, title, description, notice,
     <p className="action-card__ownership">{ownership}</p>
     {(description ?? action.decision?.prompt ?? action.trigger) && <p className="ability-description">{description ?? action.decision?.prompt ?? action.trigger}</p>}
     {action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}
-    {(action.draftNotice || notice) && <p role="status">{action.draftNotice || notice}</p>}
     {allowed || (submitted && pending) ? <>{children}{submitted && <p role="status">{submittedText}</p>}</>
       : <div className="game-waiting"><Moon size={24} aria-hidden="true" /><p role="status">{waitingText}</p></div>}
   </section>;

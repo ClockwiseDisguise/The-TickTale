@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import type { AdminAiPresetDto, InvitationCodeDto } from '@ticktale/protocol';
 import { AiPresets } from '../../src/features/admin/AiPresets';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';

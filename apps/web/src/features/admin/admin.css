@@ -36,7 +36,6 @@
 .admin-row-main > span, .admin-row-main > small { display: block; color: var(--subtle); font-size: .8125rem; margin-top: 3px; }
 .admin-status { font-weight: 400; font-size: .8125rem; color: var(--gold); }
 .admin-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.admin-notice { margin-top: 16px; }
 .admin-table-wrap { margin-top: 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
 .admin-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8125rem; }
 .admin-table th { padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--subtle); font-weight: 500; font-size: .75rem; white-space: nowrap; background: color-mix(in srgb, var(--surface-raised) 35%, transparent); }

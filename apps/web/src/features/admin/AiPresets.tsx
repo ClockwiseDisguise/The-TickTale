@@ -6,6 +6,7 @@ import type { AdminAiPresetDto, AiModelCapabilities } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { createAiPreset, deleteAiPreset, disableAiPreset, enableAiPreset, listAiPresets, updateAiPreset } from './remoteTransport';
 
@@ -91,8 +92,6 @@ export function AiPresets() {
   const [maxOutputTokensError, setMaxOutputTokensError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const loadSequence = useRef(0);
@@ -105,9 +104,7 @@ export function AiPresets() {
     setPresets(null);
     setEditor(null);
     setPending(null);
-    setNotice('');
     setSaveError('');
-    setActionError('');
     setLoadError(loadErrorMessage(error));
     setLoading(false);
     return true;
@@ -118,7 +115,6 @@ export function AiPresets() {
     const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError('');
-    setActionError('');
     void listAiPresets().then(data => {
       if (!active || sequence !== loadSequence.current) return;
       setPresets(data.presets);
@@ -144,14 +140,10 @@ export function AiPresets() {
     setBaseUrlError('');
     setMaxOutputTokensError('');
     setSaveError('');
-    setActionError('');
-    setNotice('');
   }
 
   function openAction(next: PendingAction) {
     setPending(next);
-    setActionError('');
-    setNotice('');
   }
 
   async function runAction() {
@@ -159,23 +151,21 @@ export function AiPresets() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       if (pending.kind === 'delete') {
         await deleteAiPreset(pending.preset.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`AI 预设「${pending.preset.name}」已删除，使用该预设的账号配置已失效。`);
+        notify(`AI 预设「${pending.preset.name}」已删除，使用该预设的账号配置已失效。`, 'success');
       } else {
         const { preset } = await disableAiPreset(pending.preset.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`AI 预设「${preset.name}」已禁用，未修改地址前重新启用可恢复原有配置。`);
+        notify(`AI 预设「${preset.name}」已禁用，未修改地址前重新启用可恢复原有配置。`, 'success');
       }
       setPending(null);
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -187,16 +177,14 @@ export function AiPresets() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       const updated = await enableAiPreset(preset.id);
       if (epoch !== permissionEpoch.current) return;
-      setNotice(`AI 预设「${updated.preset.name}」已启用；未变更地址的配置已恢复，变更过地址的需重新填写密钥。`);
+      notify(`AI 预设「${updated.preset.name}」已启用；未变更地址的配置已恢复，变更过地址的需重新填写密钥。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -215,7 +203,6 @@ export function AiPresets() {
     setBaseUrlError(nextBaseUrlError ?? '');
     setMaxOutputTokensError(nextMaxOutputTokensError);
     setSaveError('');
-    setActionError('');
     if (nextNameError || nextBaseUrlError || nextMaxOutputTokensError) return;
 
     const input = {
@@ -228,18 +215,21 @@ export function AiPresets() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setNotice('');
     try {
       const { preset } = editor.kind === 'create'
         ? await createAiPreset(input)
         : await updateAiPreset(editor.preset.id, input);
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
-      setNotice(`AI 预设「${preset.name}」已${editor.kind === 'create' ? '创建' : '更新'}。`);
+      notify(`AI 预设「${preset.name}」已${editor.kind === 'create' ? '创建' : '更新'}。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setSaveError(saveErrorMessage(error));
+      if (!clearForbiddenData(error)) {
+        const message = saveErrorMessage(error);
+        if (error instanceof HttpFailure && ['invalid-ai-preset', 'ai-preset-limit-reached'].includes(error.code ?? '')) setSaveError(message);
+        else notify(message, 'error');
+      }
     } finally {
       writing.current = false;
       setBusy(false);
@@ -254,8 +244,6 @@ export function AiPresets() {
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增预设</button>
       </div>
     </div>
-    {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-    {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
     {!presets && !loadError && <LoadingDots label="正在读取 AI 预设…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {presets && (presets.length === 0
@@ -315,7 +303,6 @@ export function AiPresets() {
       <p>{pending.kind === 'delete'
         ? `删除「${pending.preset.name}」后无法恢复，正在使用该预设的账号配置将立即失效。`
         : `禁用「${pending.preset.name}」后，相关账号将暂时无法使用该预设；已保存的密钥不会丢失，重新启用即可恢复。`}</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;
 }

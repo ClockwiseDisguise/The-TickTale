@@ -6,6 +6,8 @@ import type { ProfileTransport } from '../../src/features/account/profileTranspo
 import { HttpFailure } from '../../src/shared/network';
 import type { UserProfile } from '../../src/shared/types';
 import { profile } from '../fixtures/snapshots';
+import { clearToasts, notify } from '../../src/shared/ui/useToast';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 
 const frames = [
   { id: 'frame_gold', name: '金边', url: '/api/avatar-frames/frame_gold/0123456789abcdef.png', disabled: false },
@@ -29,7 +31,7 @@ const cardBacks = [
   { id: 'back_old', name: '旧卡背', url: '/api/card-backs/back_old/0123456789abcdef.webp', width: 300, height: 420, disabled: true },
 ];
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function stubCatalogs(overrides: { frames?: unknown; themes?: unknown; cardBacks?: unknown } = {}) {
   const fetcher = vi.fn(async (path: string) => {
@@ -44,7 +46,7 @@ function stubCatalogs(overrides: { frames?: unknown; themes?: unknown; cardBacks
 
 function renderSettings(current: UserProfile, updateProfile: ProfileTransport['updateProfile']) {
   const onUpdate = vi.fn();
-  render(<SettingsPage profile={current} transport={{ updateProfile }} onUpdate={onUpdate} onHome={() => {}} notify={() => {}} />);
+  render(<><SettingsPage profile={current} transport={{ updateProfile }} onUpdate={onUpdate} onHome={() => {}} notify={notify} /><ToastViewport /></>);
   return onUpdate;
 }
 
@@ -108,6 +110,7 @@ it('explains a removed theme and reloads the catalog', async () => {
 
   fireEvent.click(await screen.findByRole('radio', { name: /原生气泡/ }));
   expect(await screen.findByText('这个气泡主题已不存在，请重新选择。')).toBeTruthy();
+  expect(within(screen.getByRole('tabpanel')).queryByText('这个气泡主题已不存在，请重新选择。')).toBeNull();
   await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === '/api/bubble-themes')).toHaveLength(2));
 });
 
@@ -145,6 +148,7 @@ it('explains a removed card back and reloads the catalog', async () => {
 
   fireEvent.click(await screen.findByRole('radio', { name: /内置卡背/ }));
   expect(await screen.findByText('这张卡背已不存在，请重新选择。')).toBeTruthy();
+  expect(within(screen.getByRole('tabpanel')).queryByText('这张卡背已不存在，请重新选择。')).toBeNull();
   await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === '/api/card-backs')).toHaveLength(2));
 });
 

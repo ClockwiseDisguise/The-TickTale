@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
+import { notify } from '../../../shared/ui/useToast';
 
 export function useActionSubmission(action: NightAction, snapshot: RoomSnapshot) {
   const [submitted, setSubmitted] = useState(false);
@@ -12,6 +13,10 @@ export function useActionSubmission(action: NightAction, snapshot: RoomSnapshot)
       setSubmitted(false);
     }
   }, [snapshot.network.error]);
+  useEffect(() => {
+    sending.current = false;
+    setSubmitted(false);
+  }, [snapshot.network.commandFailure]);
 
   function submit(send: () => boolean) {
     if (sending.current || blocked) return;
@@ -31,30 +36,29 @@ export function useActionSubmission(action: NightAction, snapshot: RoomSnapshot)
 /** Keep live draft picks local until final submission, including retry and cancellation state. */
 export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, eligible: string[], initial: string[] = [], max = Infinity) {
   const [draft, setDraft] = useState<string[] | undefined>(initial.length ? initial : undefined);
-  const [notice, setNotice] = useState('');
+  const removedDraft = useRef<string[] | undefined>(undefined);
   const { blocked, submit, submitted } = useActionSubmission(action, snapshot);
   const allowed = action.canAnswer !== false && action.decision?.canAnswer !== false;
   const picks = allowed ? [...new Set((draft ?? []).filter(id => eligible.includes(id)))].slice(0, max) : [];
   const removed = draft !== undefined && (picks.length !== draft.length || !allowed);
   useEffect(() => {
-    if (removed && !submitted) {
+    if (removed && !submitted && removedDraft.current !== draft) {
+      removedDraft.current = draft;
       setDraft(current => current === draft ? (picks.length ? picks : undefined) : current);
-      setNotice('可选范围已更新，已清除失效的选择。');
+      notify('可选范围已更新，已清除失效的选择。', 'info');
     }
   }, [removed, submitted, picks.join('|')]);
 
   function choose(ids: string[]) {
     if (blocked) return;
     setDraft(ids);
-    setNotice('');
   }
 
   function restore() {
     if (blocked) return;
     setDraft(draft);
-    setNotice(notice);
   }
 
-  return { picks, choose, restore, submit, blocked, notice, hasChoice: draft !== undefined && !removed,
+  return { picks, choose, restore, submit, blocked, hasChoice: draft !== undefined && !removed,
     submittedPicks: submitted && action.decision?.canAnswer !== false ? draft ?? [] : undefined };
 }

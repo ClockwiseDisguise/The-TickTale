@@ -17,7 +17,7 @@ import { AppHeader, type AccountMenuProps } from '../../app/shell/AppHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
-import { useToast } from '../../shared/ui/useToast';
+import { notify } from '../../shared/ui/useToast';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { createRemoteAdapter } from './adapter/createRemoteAdapter';
@@ -113,6 +113,14 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     return () => { lease.active = false; queueMicrotask(() => { if (!lease.active) adapter.dispose?.(); }); };
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  const announcedDraftNotices = useRef(new Map<string, number>());
+  useEffect(() => {
+    for (const notice of snapshot.draftNotices ?? []) {
+      if (announcedDraftNotices.current.get(notice.actionId) === notice.version) continue;
+      announcedDraftNotices.current.set(notice.actionId, notice.version);
+      if (active) notify(notice.message, 'info');
+    }
+  }, [snapshot.draftNotices, active]);
   const roomTitle = snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
@@ -156,7 +164,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const staticTab = selection ? (selection.kind === 'players' ? 'status' : 'script') : requestedStaticTab;
   const activeMobileView = selection && !publicDeclarationOpen ? 'table' : mobileView;
   const showSelectionDock = isCompactViewport && !!selection && !selection.finishOnPick && selection.presetSeat === undefined && !publicDeclarationOpen;
-  const [selectionNotice, setSelectionNotice] = useState('');
   const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; body: string; action(): void } | null>(null);
@@ -184,12 +191,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   usePanelMotion(dynamicContent, dynamicTab);
   const navigationFrame = useRef<number | undefined>(undefined);
   const selectionOrigin = useRef<SelectionOrigin | null>(null);
-  const { notify, toast } = useToast();
   async function copyRoomCode() {
     try {
       await navigator.clipboard.writeText(room.id);
     } catch {
-      notify(`房间号：${room.id}`, 'info');
+      notify(`复制失败，请手动复制房间号：${room.id}`, 'error');
     }
   }
   const host = isStoryteller(snapshot);
@@ -229,12 +235,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const canTakeStoryteller = preparing && roomHost && !host;
   // 房主兼任说书人时也要保留成员面板入口。
   const canUseAiStoryteller = preparing && roomHost && snapshot.storytellerKind !== 'ai';
-  const [commandError, setCommandError] = useState('');
   const pendingWrite = useRef(false);
   const localCommands = new Set(['selectInformation', 'tick']);
   function send(command: Command, onSuccess?: () => void) { try {
     if (!localCommands.has(command.type) && (remoteWriteBlocked(snapshot) || pendingWrite.current)) throw new Error('请等待连接恢复或上一项操作完成。');
-    setCommandError('');
     const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
     const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
     const result = adapter.dispatch(bounded);
@@ -242,11 +246,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (result && typeof result.then === 'function') {
       pendingWrite.current = true;
       void result.then(() => { onSuccess?.(); if (command.type === 'distribute') setDistributionOpen(false); })
-        .catch(error => { const text = error instanceof Error ? error.message : '操作失败，请重试'; setCommandError(text); notify(text, 'error'); })
+        .catch(error => { notify(error instanceof Error ? error.message : '操作失败，请重试', 'error'); })
         .finally(() => { pendingWrite.current = false; });
     } else { onSuccess?.(); }
     return true;
-  } catch (error) { const text = error instanceof Error ? error.message : '操作失败，请重试'; setCommandError(text); notify(text, 'error'); return false; } }
+  } catch (error) { notify(error instanceof Error ? error.message : '操作失败，请重试', 'error'); return false; } }
   function confirm(title: string, body: string, action: () => void) { setConfirmation({ title, body, action }); }
   function leave() { confirm('返回大厅', '返回大厅不会退出房间，随时可重返本局。', onLeave); }
   function logout() { confirm('登出账号', '当前对局仍会保留，使用同一账号登录即可重返。', () => { (onLogout ?? onLeave)(); }); }
@@ -259,7 +263,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     setMobileView('table');
   }
   function begin(request: Omit<Selection, 'selected'>, source: SelectionSource = {}) {
-    setSelectionNotice('');
     setClosingSelection(null);
     if (request.kind === 'roles') {
       const roles = snapshot.roles;
@@ -410,13 +413,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   }
   function leaveMembership() {
     confirm('离开房间', '离开后将退出本房间，不影响其他成员继续游戏。', () => {
-      if (remoteWriteBlocked(snapshot) || pendingWrite.current) { setCommandError('请等待连接恢复或上一项操作完成。'); return; }
-      setCommandError('');
+      if (remoteWriteBlocked(snapshot) || pendingWrite.current) { notify('请等待连接恢复或上一项操作完成。', 'info'); return; }
       departure.current = 'pending';
       const fail = (error: unknown) => {
         departure.current = 'idle';
         const text = error instanceof Error ? error.message : '离开房间失败，请重试';
-        setCommandError(text); notify(text, 'error');
+        notify(text, 'error');
       };
       try { void Promise.resolve(adapter.dispatch({ type: 'leave' })).then(finishDeparture).catch(fail); }
       catch (error) { fail(error); }
@@ -458,7 +460,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (!selectionOrigin.current || !selection?.decisionId) return;
     const action = host ? snapshot.queue.find(item => item.id === selection.decisionId) : snapshot.myAction;
     if (!action || action.id !== selection.decisionId || action.canAnswer === false || snapshot.network.connection !== 'connected') {
-      cancelSelection(); setSelectionNotice('当前行动已更新，请查看最新提示。'); return;
+      cancelSelection(); notify('当前行动已更新，请查看最新提示。', 'info'); return;
     }
     const groups = selection.allowedGroups ? action.informationChoice?.eligiblePairs ?? [] : undefined;
     const allowed = selection.currentSelection?.().eligible ?? (selection.kind === 'players' ? groups?.flat() ?? action.eligiblePlayers
@@ -480,7 +482,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (min !== selection.min || count !== selection.count || JSON.stringify(allowedCounts) !== JSON.stringify(selection.allowedCounts) || eligible.length !== selection.eligible.length ||
         eligible.some((id, index) => id !== selection.eligible[index]) || selected.length !== selection.selected.length ||
         JSON.stringify(groups) !== JSON.stringify(selection.allowedGroups)) {
-      setSelection({ ...selection, min, count, allowedCounts, eligible, selected, allowedGroups: groups }); setSelectionNotice('可选范围已更新。');
+      setSelection({ ...selection, min, count, allowedCounts, eligible, selected, allowedGroups: groups }); notify('可选范围已更新。', 'info');
     }
   }, [snapshot]);
   useEffect(() => {
@@ -552,7 +554,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
       <button type="button" className="text-button" onClick={onLeave}>返回大厅</button>
     </div></main>
-    {toast}
   </div>;
   const localAccount = {
     profile: room.profile,
@@ -727,9 +728,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
     {active && !publicDeclaration && (declarationReview.review || declarationReview.outcome) && <DeclarationReviewDialog
       key={declarationReview.review?.id ?? declarationReview.outcome?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
-      send={send} error={commandError} onContinue={declarationReview.acknowledge} onAdjudicate={onDeclarationAdjudicate} />}
+      send={send} onContinue={declarationReview.acknowledge} onAdjudicate={onDeclarationAdjudicate} />}
     {active && publicDeclaration && <PublicDeclarationDialog key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}
-      error={commandError}
       snapshot={snapshot} declaration={publicDeclaration.declaration} result={publicDeclaration.result} interrupted={publicDeclaration.interrupted}
       storytellerAction={declarationAction} send={send} begin={begin} now={now}
       onAdjudicate={onDeclarationAdjudicate}
@@ -742,8 +742,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
             : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
         </div>
       </div> : undefined} />}
-    {!publicDeclarationOpen && (snapshot.network.error || commandError) && <div className="remote-game-notice" role="alert">{snapshot.network.error || commandError}</div>}
-    {!publicDeclarationOpen && selectionNotice && <p className="remote-game-notice" role="status">{selectionNotice}</p>}
-    {!publicDeclarationOpen && toast}
+    {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
   </div>;
 }

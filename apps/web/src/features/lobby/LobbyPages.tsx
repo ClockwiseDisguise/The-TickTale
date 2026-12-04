@@ -43,7 +43,8 @@ export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume,
       if (creating) { setCreated(room); setRedirectAt(Date.now() + 5000); } else onEnterRoom(room);
     } catch (error) {
       const failure = error instanceof HttpFailure ? error : new HttpFailure(error instanceof Error ? error.message : '网络异常，请检查网络后重试', 0, 'network');
-      setGlobalError(failure.message);
+      if (['wrong-room-key', 'room-not-found', 'join-cooldown', 'room-key-cooldown', 'active-room', 'invalid-room'].includes(failure.code ?? '')) setGlobalError(failure.message);
+      else notify(failure.message, 'error');
       if (!creating) { const next = joinFailureState(failure.code ?? 'network', values); setValues(current => ({ ...current, code: next.code, key: next.key })); if (next.focus) requestAnimationFrame(() => document.getElementById(`room-${next.focus}`)?.focus()); }
       if ((failure.code === 'join-cooldown' || failure.code === 'room-key-cooldown')) setCooldown({ code: values.code, until: Date.now() + (failure.retryAfterMs ?? 60_000) });
       if (failure.code === 'active-room') { setHasActive(true); await onRefreshActiveRoom?.(); }

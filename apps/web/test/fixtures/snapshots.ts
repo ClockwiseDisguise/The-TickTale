@@ -16,10 +16,10 @@ export const roles: RoleDto[] = [
 ];
 export const setup = { deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' }, script: { id: 'tb', name: '暗流涌动', roles: roles.map(role => role.id), minPlayers: 5, maxPlayers: 15 }, seatCount: 7, readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } } satisfies SnapshotDto['setup'];
 export const personas = [
-  { id: 'cold-recorder', nickname: '冷面书记' }, { id: 'haughty-miss', nickname: '傲娇小姐' },
-  { id: 'lazy-slacker', nickname: '摸鱼懒鬼' }, { id: 'old-letter', nickname: '旧信使' },
-  { id: 'pink-elf', nickname: '粉精灵' }, { id: 'smiling-fox', nickname: '笑面狐' },
-  { id: 'timid-canary', nickname: '怯雀' },
+  { id: 'cold-recorder', nickname: '阿哲' }, { id: 'haughty-miss', nickname: '小夏' },
+  { id: 'lazy-slacker', nickname: '土豆' }, { id: 'old-letter', nickname: '老周' },
+  { id: 'pink-elf', nickname: '小桃子' }, { id: 'smiling-fox', nickname: '阿杰同学' },
+  { id: 'timid-canary', nickname: '小雨点' },
 ];
 export function networkSnapshot(): SnapshotDto { return { room: { id: room.id, title: room.title, status: 'lobby', hostId: 'host', storyteller: { kind: 'human', accountId: 'host' }, seatCount: 7, memberLimit: 20, version: 1, createdAt: 1, updatedAt: 1, spectatorVisibility: 'public', members: [{ accountId: 'host', displayName: profile.displayName, seat: null, joinedAt: 1 }, ...Array.from({ length: 7 }, (_, i) => ({ accountId: `p${i+1}`, displayName: `玩家${i+1}`, seat: i+1, joinedAt: 1 }))] }, roles, personas, serverTime: 1000, game: null, setup, configuration: { ...setup, rolePresets: [], pendingChoices: [] } }; }
 export function hostSnapshot(patch: Partial<StorytellerSnapshot> = {}): StorytellerSnapshot {

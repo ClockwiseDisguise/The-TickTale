@@ -5,6 +5,7 @@ import type { RoomEntry } from '../../src/shared/types';
 import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
 import { SESSION_KEY } from '../../src/shared/session';
 import { App } from '../../src/app/App';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
 vi.mock('../../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave, onRemoved }: { room: RoomEntry; onLeave: () => void; onRemoved: (reason: 'kicked' | 'closed') => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button><button onClick={() => onRemoved('kicked')}>成员移除事件</button><button onClick={() => onRemoved('closed')}>房间解散事件</button></main> }));
 const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user', tutorialSeen: true };
@@ -20,7 +21,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
+afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
 it('uses captcha login, closed registration and room keys in the original account layout', async () => {
  const storage = new Map<string, string>();
@@ -86,7 +87,7 @@ it('returns to login with a visible notice when the next request finds the accou
   replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
-  expect(screen.getByRole('alert').textContent).toContain('账号已在其他地方登录');
+  expect(screen.getByText('账号已在其他地方登录，请重新登录').closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
 
@@ -134,7 +135,7 @@ it('returns to login when restoring a room finds the session no longer valid', a
   }));
   render(<App />);
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
-  expect(screen.getByRole('alert').textContent).toContain('登录已失效');
+  expect(screen.getByText('登录已失效，请重新登录').closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
 
@@ -190,18 +191,16 @@ it('returns removed members to the lobby and explains why',async()=>{
  const cachedProfile={...profile,avatar:undefined};sessionStorage.setItem(SESSION_KEY,JSON.stringify({profile:cachedProfile}));sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({id:room.id,title:room.title,viewer:'player',profile:cachedProfile,mode:'joined'}));history.replaceState({},'','#room/123456');
  vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationMode:'disabled'}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
  render(<App/>);await screen.findByRole('heading',{name:'原对局页面 · player'});fireEvent.click(screen.getByRole('button',{name:'成员移除事件'}));await screen.findByText('欢迎回来，玩家2');
- expect(screen.getByRole('heading',{name:'你已被移出房间'})).toBeTruthy();
- expect(screen.getByText('房主已将你移出房间。你可以在大厅加入或创建其他房间。')).toBeTruthy();
+ expect(screen.getByText('你已被移出房间，可以在大厅加入或创建其他房间。').closest('.toast')).toBeTruthy();
+ expect(screen.queryByRole('dialog')).toBeNull();
  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();expect(JSON.parse(sessionStorage.getItem(SESSION_KEY)!).profile.id).toBe(profile.id);expect(screen.queryByRole('button',{name:'返回房间'})).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'知道了'}));expect(screen.queryByRole('heading',{name:'你已被移出房间'})).toBeNull();
 });
 
 it('tells members when the host dissolves the room',async()=>{
  const cachedProfile={...profile,avatar:undefined};sessionStorage.setItem(SESSION_KEY,JSON.stringify({profile:cachedProfile}));sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({id:room.id,title:room.title,viewer:'player',profile:cachedProfile,mode:'joined'}));history.replaceState({},'','#room/123456');
  vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(path==='/api/auth/me')return new Response(JSON.stringify(profile));if(path==='/api/config')return new Response(JSON.stringify({registrationMode:'disabled'}));if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);}));
  render(<App/>);await screen.findByRole('heading',{name:'原对局页面 · player'});fireEvent.click(screen.getByRole('button',{name:'房间解散事件'}));await screen.findByText('欢迎回来，玩家2');
- expect(screen.getByRole('heading',{name:'房间已解散'})).toBeTruthy();
- expect(screen.getByText('房主已解散房间，所有成员已回到大厅。你可以创建或加入新的房间。')).toBeTruthy();
+ expect(screen.getByText('房间已解散，已返回大厅。').closest('.toast')).toBeTruthy();
+ expect(screen.queryByRole('dialog')).toBeNull();
  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'知道了'}));expect(screen.queryByRole('heading',{name:'房间已解散'})).toBeNull();
 });

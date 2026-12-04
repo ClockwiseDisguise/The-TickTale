@@ -35,8 +35,8 @@
 .friends-empty .empty-state { padding-bottom: 16px; }
 .friends-content .friends-section-title { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
 .friends-footnote { color: var(--subtle); font-size: .875rem; margin: 20px 0 0; }
-.friends-notice, .friends-loading, .friend-relation { display: flex; align-items: center; gap: 8px; }
-.friends-notice, .friend-relation { color: var(--success); }
+.friends-loading, .friend-relation { display: flex; align-items: center; gap: 8px; }
+.friend-relation { color: var(--success); }
 .friends-loading { color: var(--muted); }
 .friends-load-error { padding: 16px; margin-bottom: 20px; border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); }
 .friend-count { font-variant-numeric: tabular-nums; font-size: .8125rem; color: var(--gold-bright); }

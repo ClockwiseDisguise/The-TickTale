@@ -7,6 +7,7 @@ import { TIME_FIELDS, aiSpeechConfigSchema, chatViewSchema, type ChatMessagePayl
 import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
+import { notify } from '../../../shared/ui/useToast';
 import { SCRIPTS } from '../../../shared/roles/catalog';
 import { validateRoomKey, validateRoomTitle } from '../../lobby/validation';
 import type { Command, GameAdapter } from '../model';
@@ -33,6 +34,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let preparation: ReturnType<typeof createPreparationDraft> | undefined;
   let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
   let error: string | undefined;
+  let commandFailure = 0;
   let inFlight = 0;
   let disposed = false;
   let connection: RemoteConnection | undefined;
@@ -67,7 +69,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       return () => { chatListeners.delete(listener); };
     },
   };
-  const drafts: DecisionDrafts = { information: {}, bluffs: {}, notices: {} };
+  const drafts: DecisionDrafts = { information: {}, bluffs: {}, notices: {}, noticeVersions: {} };
   const journal = createJournalSync(
     room.profile.id,
     (afterOffset, epoch) => connection!.request({
@@ -95,7 +97,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function project() {
     return projectSnapshot({
       latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
-      drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, now,
+      drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, commandFailure, now,
     });
   }
 
@@ -122,7 +124,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   }
   function send(request: Request, decisionId?: string): Promise<void> {
     requireConnected();
-    inFlight++; error = undefined;
+    inFlight++;
     if (decisionId) submitted.add(decisionId);
     publish();
     const beforeRequest = latest;
@@ -130,7 +132,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       if (request.type === 'session.get' && latest === beforeRequest) receiveSnapshot(result as SnapshotDto);
     }).catch(cause => {
       if (decisionId) submitted.delete(decisionId);
-      error = cause instanceof Error ? cause.message : '操作失败，请核对最新状态后重试';
+      commandFailure++;
       throw cause;
     }).finally(() => { inFlight--; publish(); });
   }
@@ -377,14 +379,18 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     connection = factory(room.id, receiveSnapshot, status => {
       if (disposed) return;
       connectionState = status;
+      if (status === 'connected') error = undefined;
       if (status !== 'connected') {
         journal.disconnect();
         clearGrimoire();
       }
       publish();
       if (status === 'connected') journal.pull();
-    }, message => {
-      error = message;
+    }, (message, kind) => {
+      if (kind === 'operation') {
+        commandFailure++;
+        notify(message, 'error');
+      } else error = message;
       publish();
     }, reason => {
       if (latest) clearPreparationCache(latest, room.profile.id);

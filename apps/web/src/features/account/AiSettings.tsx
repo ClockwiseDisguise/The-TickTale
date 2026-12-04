@@ -10,6 +10,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
+import { notify } from '../../shared/ui/useToast';
 import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings } from './remoteTransport';
 
 interface TestResult {
@@ -135,8 +136,6 @@ export function AiSettings() {
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,8 +151,6 @@ export function AiSettings() {
     setEntries(null);
     setLoadError('');
     setSaveError('');
-    setActionError('');
-    setNotice('');
     setTestingKey(null);
     setTestResults({});
     testSequence.current += 1;
@@ -181,7 +178,6 @@ export function AiSettings() {
     setEntries(current => current?.map(entry => entry.localKey === localKey ? { ...entry, ...patch } : entry) ?? null);
     setErrors({});
     setSaveError('');
-    setNotice('');
     clearTestResult(localKey);
   }
 
@@ -193,14 +189,12 @@ export function AiSettings() {
       hasKey: false, available: true, thinking: 'auto', reasoningEffort: 'auto', maxTokens: '',
     }]);
     setSaveError('');
-    setNotice('');
   }
 
   function removeEntry(localKey: string) {
     setEntries(current => current?.filter(entry => entry.localKey !== localKey) ?? null);
     setErrors({});
     setSaveError('');
-    setNotice('');
     clearTestResult(localKey);
   }
 
@@ -211,7 +205,6 @@ export function AiSettings() {
     const next = [...entries];
     [next[index], next[target]] = [next[target]!, next[index]!];
     setEntries(next);
-    setNotice('');
   }
 
   async function testEntry(entry: DraftEntry) {
@@ -259,7 +252,6 @@ export function AiSettings() {
     }
     setErrors(nextErrors);
     setSaveError('');
-    setNotice('');
     if (Object.keys(nextErrors).length > 0) return;
 
     writing.current = true;
@@ -277,9 +269,11 @@ export function AiSettings() {
       setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
       setTestResults({});
       testSequence.current += 1;
-      setNotice('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+      notify('AI 设置已保存。', 'success');
     } catch (error) {
-      setSaveError(saveErrorMessage(error));
+      const message = saveErrorMessage(error);
+      if (error instanceof HttpFailure && (error.code === 'invalid-ai-settings' || error.code === 'ai-settings-unreadable')) setSaveError(message);
+      else notify(message, 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -290,17 +284,15 @@ export function AiSettings() {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       await clearAiSettings();
       setEntries([]);
       setTestResults({});
       testSequence.current += 1;
       setConfirmClear(false);
-      setNotice('AI 设置与已保存的 API Key 已清空。');
+      notify('AI 设置与已保存的 API Key 已清空。', 'success');
     } catch (error) {
-      setActionError(saveErrorMessage(error));
+      notify(saveErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -313,7 +305,6 @@ export function AiSettings() {
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
-    {notice && <p className="text-success" role="status">{notice}</p>}
     {!entries && !loadError && <LoadingDots label="正在读取 AI 设置…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {entries && <form className="ai-settings__form" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -380,14 +371,13 @@ export function AiSettings() {
       <div className="ai-settings__footer">
         <span>最多配置 {MAX_AI_MODEL_ENTRIES} 条，调用失败时将按顺序切换下一条。</span>
         <div className="button-row">
-          {entries.length > 0 && <button type="button" className="button button--ghost" disabled={busy} onClick={() => { setConfirmClear(true); setActionError(''); setNotice(''); }}>清空配置</button>}
+          {entries.length > 0 && <button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirmClear(true)}>清空配置</button>}
           <button type="submit" className="button button--primary" disabled={busy || entries.length === 0}>{busy && !confirmClear ? <LoaderCircle className="spin" size={16} /> : null}{busy && !confirmClear ? '正在保存…' : '保存 AI 设置'}</button>
         </div>
       </div>
     </form>}
     {confirmClear && <Modal title="确认清空 AI 设置？" dismissible={!busy} onClose={() => { if (!busy) setConfirmClear(false); }} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirmClear(false)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void clear()}>{busy ? '正在清空…' : '确认清空'}</button></>}>
       <p>将删除全部模型条目及已保存的 API Key，不影响管理员维护的服务预设。</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </section>;
 }

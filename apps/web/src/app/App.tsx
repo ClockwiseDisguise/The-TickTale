@@ -8,13 +8,12 @@ import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { pushView, replaceView } from '../shared/viewHistory';
 import { setAuthNotice } from '../shared/authNotice';
-import { Modal } from '../shared/ui/Modal';
-import { useToast } from '../shared/ui/useToast';
+import { notify } from '../shared/ui/useToast';
+import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
 import { MascotLayer } from '../features/live2d/MascotLayer';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
-import type { RemovalReason } from '@ticktale/protocol';
 import type { HubPage } from './shell/AccountLobby';
 
 const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
@@ -101,11 +100,9 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   const [preparedRoom, setPreparedRoom] = useState<PreparedRoom | null>(null);
   const [entering, setEntering] = useState(false);
   const entrySequence = useRef(0);
-  const { notify, toast } = useToast();
   useEffect(() => () => { entrySequence.current++; }, []);
   const [page, setPage] = useState<HubPage>(hubPage);
   const [sessionEpoch, setSessionEpoch] = useState(0);
-  const [removalNotice, setRemovalNotice] = useState<RemovalReason | null>(null);
   const forceLogin = useCallback((message: string, broadcast = false) => {
     setAuthNotice(message);
     try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
@@ -114,7 +111,6 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       channel.postMessage('session-replaced'); channel.close();
     }
     setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
-    setRemovalNotice(null);
     replaceView({ accountPage: 'login' }, '#login');
     document.title = 'The TickTale · 血染钟楼';
   }, []);
@@ -181,7 +177,6 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     setSinglePlayer(null);
     setPreparedRoom(null);
     setPage('lobby');
-    setRemovalNotice(null);
     replaceView({ accountPage: 'lobby' }, '#lobby');
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
@@ -197,13 +192,12 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }
     replaceView({ accountPage: 'login' }, '#login');
     setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
-    setRemovalNotice(null);
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {singlePlayer ? <SinglePlayerPage key={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); setRemovalNotice(reason); }} onLogout={() => void logout()} onFriends={() => {
+    {singlePlayer ? <SinglePlayerPage key={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
       pushView({ accountPage: 'friends' }, '#friends');
       setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
     }} onProfile={() => {
@@ -213,13 +207,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       pushView({ accountPage: 'settings' }, '#settings');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer('manual'); pushView({ surface: 'single-player' }, '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
-  </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}{toast}
+  </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
-    {removalNotice && <Modal title={removalNotice === 'kicked' ? '你已被移出房间' : '房间已解散'} onClose={() => setRemovalNotice(null)}
-      footer={<button className="button button--primary" onClick={() => setRemovalNotice(null)}>知道了</button>}>
-      <p>{removalNotice === 'kicked'
-        ? '房主已将你移出房间。你可以在大厅加入或创建其他房间。'
-        : '房主已解散房间，所有成员已回到大厅。你可以创建或加入新的房间。'}</p>
-    </Modal>}
   </ErrorBoundary>;
 }

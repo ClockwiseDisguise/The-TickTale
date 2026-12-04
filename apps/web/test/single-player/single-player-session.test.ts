@@ -8,6 +8,16 @@ function state(id = 'simulation-one', viewer = 'host', clockNow = 1_000): Simula
 function deferred() { let resolve!: (value: SimulationResponse) => void; const promise = new Promise<SimulationResponse>(done => { resolve = done; }); return { promise, resolve }; }
 
 describe('single-player identity transport', () => {
+  it('returns user operation failures to their caller without replacing the persistent read status', async () => {
+    const session = new SimulationSession(state(), async () => { throw new Error('推进失败'); });
+    await expect(session.progress('task-one')).rejects.toThrow('推进失败');
+    expect(session.getSnapshot().error).toBe('');
+    const connection = session.connectionFactory('host')('123456', () => {}, () => {}, () => {});
+    await expect(connection.request({ type: 'game.command', payload: { roomId: '123456', command: { type: 'enterNight' } } })).rejects.toThrow('推进失败');
+    expect(session.getSnapshot().error).toBe('');
+    session.dispose();
+  });
+
   it('binds the original request envelope to its issuing identity and returns the journal result', async () => {
     const operations: SimulationOperation[] = [];
     const session = new SimulationSession(state(), async (_id, operation) => { operations.push(operation); return { state: state('simulation-one', 'host'), result: { entries: ['private journal'] } }; });

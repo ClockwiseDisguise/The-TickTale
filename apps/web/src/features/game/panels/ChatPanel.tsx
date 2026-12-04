@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { notify } from '../../../shared/ui/useToast';
 import { ArrowLeft, ChevronRight, ChevronUp, LoaderCircle, LockKeyhole, MessageCircle, MessagesSquare, SendHorizontal, UsersRound } from 'lucide-react';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, chatSendRequestSchema, type AvatarFrameDto, type BubbleThemeDto } from '@ticktale/protocol';
 import { remarkName, useRemarkVersion } from '../../friends/remarkStore';
@@ -158,7 +159,6 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
     .map(entry => entry.sender.accountId)
     .filter(id => id !== room.profile.id && !members.some(person => person.id === id)))]);
   const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState('');
   const sendingRef = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
@@ -169,8 +169,8 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   const body = draft.trim().normalize('NFC');
   const length = [...body].length;
   const valid = chatSendRequestSchema.safeParse({ roomId: room.id, ...chatChannel(peer), body }).success;
-  const feedback = sendError || (!connected ? '连接已断开，重连后可发送'
-    : length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '');
+  const feedback = !connected ? '连接已断开，重连后可发送'
+    : length > CHAT_MESSAGE_MAX_CODE_POINTS ? '消息超过字数上限' : length && !valid ? '消息含有不支持的字符' : '';
 
   const blocked = !connected || departed || sending || !valid || !!history.error || history.initialLoading;
   const destination = peer === null ? '大群聊' : title;
@@ -190,13 +190,13 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   }, [history.entries, visible]);
   async function submit() {
     if (blocked || sendingRef.current) return;
-    sendingRef.current = true; setSending(true); setSendError('');
+    sendingRef.current = true; setSending(true);
     try {
       await chat.send(peer, body);
       sent(draft); follow.current = true;
       history.refresh();
     } catch (cause) {
-      setSendError(cause instanceof Error ? cause.message : '发送失败，请重试');
+      notify(cause instanceof Error ? cause.message : '发送失败，请重试', 'error');
     } finally { sendingRef.current = false; setSending(false); }
   }
   const heading = <>
@@ -254,7 +254,6 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
       <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : evil ? '向邪恶方群组发言…' : '发送私聊消息…'}
         value={draft} disabled={departed} onChange={event => {
           edit(event.target.value);
-          setSendError('');
           if (event.target.value.length === 0) return;
           chat.noteTyping?.(peer ?? undefined);
         }}
@@ -267,7 +266,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
           <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={14} />{sending ? '发送中' : '发送'}</button>
           <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>
         </div></div>
-      {feedback && <div className="chat-compose__feedback"><span role={sendError ? 'alert' : 'status'}>{feedback}</span></div>}
+      {feedback && <div className="chat-compose__feedback"><span role="status">{feedback}</span></div>}
     </form>
   </section>;
 }

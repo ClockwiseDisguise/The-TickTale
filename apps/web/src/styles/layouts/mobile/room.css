@@ -309,8 +309,6 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .mobile-selection-dock .button { flex: none; min-height: 40px; padding: 5px 10px; font-size: .8125rem; }
 .game-app .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + 6px); }
 .game-app:has(.mobile-selection-dock) .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + var(--mobile-room-dock-height) + 6px); }
-html:has(.game-app) .toast-viewport { top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); }
-html:has(.mobile-selection-dock) .toast-viewport { bottom: calc(114px + env(safe-area-inset-bottom)); }
 
 .game-panel-body { padding: 22px; }
 .game-box--dynamic > .game-box__content { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { LobbyHome } from '../../src/features/lobby/LobbyPages';
 import { profile } from '../fixtures/snapshots';
 
@@ -108,7 +108,7 @@ it('waits for clock visibility, pauses while hidden and cleans up the observer o
 it.each([true, false])('starts the visible navigation with play (assistant available: %s)', simulation => {
   setup(simulation);
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(
-    simulation ? ['开始游戏', '说书助手', '钟楼 Wiki'] : ['开始游戏', '钟楼 Wiki'],
+    simulation ? ['开始游戏', '说书助手', '钟楼 Wiki', '剧本工坊'] : ['开始游戏', '钟楼 Wiki', '剧本工坊'],
   );
 });
 
@@ -136,12 +136,15 @@ it('slides one underline continuously with the cards and reconnects it across th
   expect(selected().textContent).toContain('钟楼 Wiki');
   expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
   fireEvent.wheel(lobby, { deltaY: 120 }); settle();
+  expect(selected().textContent).toBe('剧本工坊');
+  expect(marker.style.transform).toBe('translate3d(331px, 0, 0)');
+  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
   expect(selected().textContent).toContain('开始游戏');
   expect(marker.style.transform).toBe('translate3d(31px, 0, 0)');
-  expect(marker.style.getPropertyValue('--clock-rail-cycle')).toBe('300px');
+  expect(marker.style.getPropertyValue('--clock-rail-cycle')).toBe('400px');
   expect(document.querySelector('[data-clock-indicator]')).toBe(marker);
   fireEvent.wheel(lobby, { deltaY: -120 }); settle();
-  expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
+  expect(marker.style.transform).toBe('translate3d(331px, 0, 0)');
 });
 
 function pointedNumber() {
@@ -151,18 +154,18 @@ function pointedNumber() {
   return numerals[((station % numerals.length) + numerals.length) % numerals.length]?.textContent;
 }
 
-it('repeats I–III on the dial and keeps I aligned with play through both loop directions', () => {
+it('repeats I–IV on the dial and keeps I aligned with play through both loop directions', () => {
   setup();
   expect([...document.querySelectorAll('.clock-dial__numeral')].map(node => node.textContent)).toEqual([
-    'III', 'I', 'II', 'III', 'I', 'II', 'III', 'I', 'II', 'III', 'I', 'II',
+    'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III',
   ]);
   expect(pointedNumber()).toBe('I');
-  for (const [name, number] of [['说书助手', 'II'], ['钟楼 Wiki', 'III'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
+  for (const [name, number] of [['说书助手', 'II'], ['钟楼 Wiki', 'III'], ['剧本工坊', 'IV'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
     fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
     expect(selected().textContent).toContain(name);
     expect(pointedNumber()).toBe(number);
   }
-  for (const [name, number] of [['开始游戏', 'I'], ['钟楼 Wiki', 'III'], ['说书助手', 'II']]) {
+  for (const [name, number] of [['开始游戏', 'I'], ['剧本工坊', 'IV'], ['钟楼 Wiki', 'III'], ['说书助手', 'II']]) {
     fireEvent.click(screen.getByRole('button', { name: '上一个入口' })); settle();
     expect(selected().textContent).toContain(name);
     expect(pointedNumber()).toBe(number);
@@ -172,7 +175,7 @@ it('repeats I–III on the dial and keeps I aligned with play through both loop 
 it('keeps the play number aligned when the optional simulation entry is absent', () => {
   setup(false);
   expect(pointedNumber()).toBe('I');
-  for (const number of ['III', 'I', 'III', 'I']) {
+  for (const number of ['III', 'IV', 'I', 'III', 'IV', 'I']) {
     fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
     expect(pointedNumber()).toBe(number);
   }
@@ -203,11 +206,11 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
 it('continues through both ends instead of freezing on the last entry', () => {
   setup();
   const lobby = screen.getByRole('main');
-  for (const name of ['说书助手', '钟楼 Wiki', '开始游戏', '说书助手']) {
+  for (const name of ['说书助手', '钟楼 Wiki', '剧本工坊', '开始游戏', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: 120 }); settle();
     expect(selected().textContent).toContain(name);
   }
-  for (const name of ['开始游戏', '钟楼 Wiki', '说书助手']) {
+  for (const name of ['开始游戏', '剧本工坊', '钟楼 Wiki', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: -120 }); settle();
     expect(selected().textContent).toContain(name);
   }
@@ -231,11 +234,18 @@ it('shares the continuous position with horizontal touch drags, including cancel
 it('supports keyboard navigation, immediate reduced-motion selection and explicit activation', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   const { navigate } = setup(false);
-  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  expect(screen.getAllByRole('tab')).toHaveLength(3);
   fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
   expect(selected().textContent).toContain('开始游戏');
   expect(document.activeElement).toBe(selected());
   fireEvent.keyDown(selected(), { key: 'End' });
+  expect(selected().textContent).toBe('剧本工坊');
+  const workshop = within(screen.getByRole('tabpanel', { name: '剧本工坊' }));
+  expect(workshop.getByText('尚未开放')).toBeDefined();
+  expect(workshop.queryByRole('button')).toBeNull();
+  expect(document.activeElement).toBe(selected());
+  expect(navigate).not.toHaveBeenCalled();
+  fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
   expect(selected().textContent).toContain('钟楼 Wiki');
   expect(document.activeElement).toBe(selected());
   expect(screen.getByRole('main').style.getPropertyValue('--hand-deflection')).toBe('0deg');
@@ -248,8 +258,8 @@ it('moves keyboard focus in visible navigation order across both ends', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   setup();
   for (const [key, name] of [
-    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼 Wiki'], ['ArrowRight', '开始游戏'],
-    ['ArrowLeft', '钟楼 Wiki'], ['Home', '开始游戏'], ['End', '钟楼 Wiki'],
+    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼 Wiki'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '开始游戏'],
+    ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼 Wiki'], ['Home', '开始游戏'], ['End', '剧本工坊'],
   ]) {
     fireEvent.keyDown(selected(), { key });
     expect(selected().textContent).toBe(name);

@@ -15,6 +15,7 @@ import { renderInformation } from '../journal/journalRendering';
 import type { GameInformation } from '@ticktale/core';
 import { GameText } from '../text/GameText';
 import { ActionFrame } from './ActionFrame';
+import { notify } from '../../../shared/ui/useToast';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
@@ -39,7 +40,6 @@ function informationValues(form: InformationForm): (number | boolean | string)[]
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
 export function TypedDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: number }) {
   const [selection, setSelection] = useState<string | number | boolean>();
-  const [notice, setNotice] = useState('');
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
   const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手公开声明'
@@ -58,10 +58,10 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   useEffect(() => {
     if (selection !== undefined && !valid) {
       setSelection(current => current === selection ? undefined : current);
-      setNotice('可选范围已更新，已清除失效的选择。');
+      notify('可选范围已更新，已清除失效的选择。', 'info');
     }
   }, [selection, valid]);
-  return <ActionFrame action={action} snapshot={snapshot} now={now} title={title} notice={notice} submitted={submission.submitted} className="typed-decision-action">
+  return <ActionFrame action={action} snapshot={snapshot} now={now} title={title} submitted={submission.submitted} className="typed-decision-action">
     {decision.type === 'confirmation' ? <Confirmation decision={decision} snapshot={snapshot} blocked={blocked} submit={submit} />
       : decision.type === 'registerPlayer' && decision.registration ? <>
         <p>本次查询：{seatName(snapshot, decision.registration.player)}</p>

@@ -5,6 +5,8 @@ import { networkSnapshot, profile } from '../fixtures/snapshots';
 import type { DecisionDto, GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
 import { App } from '../../src/app/App';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
 let state: SimulationState;
 let operations: SimulationOperation[];
@@ -31,7 +33,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('opens the manual simulator from the lobby, restores its route on refresh and returns to the lobby', async () => {
   history.replaceState({}, '', '#lobby');
@@ -251,6 +253,7 @@ it('requires the visible restart confirmation and replaces the simulation route'
 });
 
 it('recovers the new server simulation when the restart response was lost', async () => {
+  render(<ToastViewport />);
   const original = fetch;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const operation = init?.body ? JSON.parse(String(init.body)) as SimulationOperation : undefined;
@@ -261,7 +264,8 @@ it('recovers the new server simulation when the restart response was lost', asyn
   render(<SinglePlayerPage onLeave={() => {}} />);
   fireEvent.click(await screen.findByRole('button', { name: '重新开始' }));
   fireEvent.click(screen.getByRole('button', { name: '确认重新开始' }));
-  await screen.findByText('重新开始的响应丢失');
-  fireEvent.click(screen.getByRole('button', { name: '重试连接' }));
+  expect((await screen.findByText('重新开始的响应丢失')).closest('.toast')).toBeTruthy();
+  expect(screen.getAllByText('重新开始的响应丢失')).toHaveLength(1);
+  fireEvent.click(await screen.findByRole('button', { name: '重试连接' }, { timeout: 3000 }));
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-recovered'));
 });

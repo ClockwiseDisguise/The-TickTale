@@ -5,6 +5,8 @@ import { WelcomePage } from '../../src/features/welcome/WelcomePage';
 import type { ProfileTransport } from '../../src/features/account/profileTransport';
 import type { UserProfile } from '../../src/shared/types';
 import { profile as fixture } from '../fixtures/snapshots';
+import { clearToasts, notify as showToast } from '../../src/shared/ui/useToast';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 
 const theme = {
   id: 'bubble_gold', name: '花边信纸', url: '/api/bubble-themes/bubble_gold/0123456789abcdef.png',
@@ -43,17 +45,17 @@ beforeEach(() => {
   }));
   stubMotion(false);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function renderWelcome(locked = false) {
   const transport: ProfileTransport = { updateProfile: vi.fn(async (current, patch) => ({ ...current, ...patch })) };
   const onUpdate = vi.fn();
-  const notify = vi.fn();
+  const notify = vi.fn(showToast);
   const handlers = {
     onStart: vi.fn(), onStay: vi.fn(), onBack: vi.fn(),
     onWiki: vi.fn(), onFriends: vi.fn(), onSettings: vi.fn(),
   };
-  render(<WelcomePage profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} locked={locked} {...handlers} />);
+  render(<><WelcomePage profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} locked={locked} {...handlers} /><ToastViewport /></>);
   return { transport, onUpdate, notify, ...handlers };
 }
 
@@ -200,6 +202,18 @@ it('links to friends, settings and the wiki, then closes the guide', () => {
   expect(handlers.onStart).toHaveBeenCalledOnce();
   expect(handlers.onStay).toHaveBeenCalledOnce();
   expect(handlers.onWiki).toHaveBeenCalledTimes(2);
+});
+
+it('shows a failed appearance save outside the guide card without adding a success notice', async () => {
+  const { transport } = renderWelcome();
+  vi.mocked(transport.updateProfile).mockRejectedValueOnce(new TypeError('offline'));
+  openTable();
+  spotlightNext(6);
+  fireEvent.click(await screen.findByRole('radio', { name: /花边信纸/ }));
+  const message = '气泡主题更换失败，请检查网络后重试。';
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(within(screen.getByRole('main')).queryByText(message)).toBeNull();
+  expect((screen.getByRole('radio', { name: /花边信纸/ }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 it('locks every exit until the first-visit guide reaches the last step', () => {

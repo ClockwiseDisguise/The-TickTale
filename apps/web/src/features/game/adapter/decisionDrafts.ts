@@ -4,6 +4,7 @@ import type { InformationChoice } from '../night/types';
 interface InformationDraft { players: [string | null, string | null]; roleId: string | null; none: boolean }
 export interface DecisionDrafts {
   notices: Record<string, string>;
+  noticeVersions: Record<string, number>;
   information: Record<string, InformationDraft>;
   bluffs: Record<string, string[]>;
 }
@@ -31,7 +32,7 @@ export function informationChoice(decision: DecisionDto, drafts: DecisionDrafts,
 /** Keep still-authorized picks, including incomplete bluff drafts, for the same decision. */
 export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: DecisionDrafts, uiRole: RoleIcon) {
   const ids = new Set(decisions.map(decision => decision.id));
-  for (const group of [drafts.information, drafts.bluffs, drafts.notices]) {
+  for (const group of [drafts.information, drafts.bluffs, drafts.notices, drafts.noticeVersions]) {
     for (const id of Object.keys(group)) if (!ids.has(id)) delete group[id];
   }
   for (const decision of decisions) {
@@ -47,7 +48,10 @@ export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: Decis
         if (draft.roleId && !pairs.some(pair => pair.roles.includes(draft.roleId!) && draft.players.every(id => id === null || pair.players.includes(id)))) draft.roleId = null;
         if (!decision.allowNone) draft.none = false;
       }
-      if (before !== JSON.stringify(drafts.information[decision.id])) drafts.notices[decision.id] = '可选范围已更新，已清除失效的选择。';
+      if (before !== JSON.stringify(drafts.information[decision.id])) {
+        drafts.notices[decision.id] = '可选范围已更新，已清除失效的选择。';
+        drafts.noticeVersions[decision.id] = (drafts.noticeVersions[decision.id] ?? 0) + 1;
+      }
     }
     const bluffs = drafts.bluffs[decision.id];
     if (bluffs) {
@@ -55,6 +59,7 @@ export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: Decis
       if (valid.length !== bluffs.length) {
         drafts.bluffs[decision.id] = valid;
         drafts.notices[decision.id] = '可选范围已更新，已清除失效的选择。';
+        drafts.noticeVersions[decision.id] = (drafts.noticeVersions[decision.id] ?? 0) + 1;
       }
     }
   }

@@ -5,6 +5,7 @@ import type { CreateInvitationCodeRequest, InvitationCodeDto, InvitationCodeList
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { isOffset, useViewState } from '../../shared/pageState';
 import { createInvitationCode, listInvitationCodes, revokeInvitationCode } from './remoteTransport';
@@ -34,7 +35,6 @@ export function InvitationCodes() {
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [created, setCreated] = useState<InvitationCodeDto | null>(null);
   const [target, setTarget] = useState<InvitationCodeDto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,6 @@ export function InvitationCodes() {
     setPage(null);
     clearCreated();
     setTarget(null);
-    setNotice('');
     setError('');
     setLoadError(message(failure, ''));
     setLoading(false);
@@ -83,14 +82,14 @@ export function InvitationCodes() {
     if (kind === 'time' && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())) { setError('请选择未来的截止时间。'); return; }
     const input: CreateInvitationCodeRequest = kind === 'usage' ? { kind, maxUses } : kind === 'time' ? { kind, expiresAt } : { kind };
     const epoch = permissionEpoch.current;
-    writing.current = true; setBusy(true); setError(''); setNotice('');
+    writing.current = true; setBusy(true); setError('');
     try {
       const { invitation } = await createInvitationCode(input);
       if (epoch !== permissionEpoch.current) return;
       copySequence.current++; setCreated(invitation); setCopyState('idle'); setOffset(0); setRevision(value => value + 1);
     } catch (failure) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(failure)) setError(message(failure, '邀请码未能生成，请重试。'));
+      if (!clearForbiddenData(failure)) notify(message(failure, '邀请码未能生成，请重试。'), 'error');
     }
     finally { writing.current = false; setBusy(false); }
   }
@@ -103,19 +102,29 @@ export function InvitationCodes() {
       if (epoch !== permissionEpoch.current) return;
       if (created?.id === invitation.id) clearCreated();
       setTarget(null);
-      setNotice(invitation.revokedAt !== null ? '邀请码已撤销，已注册的账号不受影响。' : '邀请已过期或状态已变化，请以最新记录为准。');
+      notify(invitation.revokedAt !== null ? '邀请码已撤销，已注册的账号不受影响。' : '邀请已过期或状态已变化，请以最新记录为准。', invitation.revokedAt !== null ? 'success' : 'info');
       setRevision(value => value + 1);
     } catch (failure) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(failure)) setError(message(failure, '未能撤销邀请码，请重试。'));
+      if (!clearForbiddenData(failure)) notify(message(failure, '未能撤销邀请码，请重试。'), 'error');
     }
     finally { writing.current = false; setBusy(false); }
   }
   const link = created?.code ? `${location.origin}${location.pathname}#register?code=${created.code}` : '';
   async function copy() {
     const sequence = ++copySequence.current;
-    try { await navigator.clipboard.writeText(link); if (sequence === copySequence.current) setCopyState('copied'); }
-    catch { if (sequence === copySequence.current) { setCopyState('manual'); linkInput.current?.focus(); linkInput.current?.select(); } }
+    try {
+      await navigator.clipboard.writeText(link);
+      if (sequence === copySequence.current) {
+        setCopyState('copied');
+        notify('邀请链接已复制。', 'success');
+      }
+    } catch {
+      if (sequence === copySequence.current) {
+        setCopyState('manual'); linkInput.current?.focus(); linkInput.current?.select();
+        notify('无法自动复制，已选中链接，请手动复制。', 'info');
+      }
+    }
   }
   return <>
     <div className="invitation-toolbar"><div><h2>邀请码管理</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
@@ -131,9 +140,8 @@ export function InvitationCodes() {
     {error && !target && <p className="form-error" role="alert">{error}</p>}
     {created && <div className="invitation-created"><div className="invitation-created-heading"><strong>{kinds[created.kind]}邀请码已生成：{created.code}</strong><button type="button" className="button button--ghost" onClick={clearCreated}>收起链接</button></div>
       <p className="muted">受邀者可直接打开链接，也可在注册时填写邀请码。</p><div className="invitation-copy"><Field label="邀请链接"><input ref={linkInput} readOnly value={link} onFocus={event => event.currentTarget.select()} /></Field><button type="button" className="button button--secondary" onClick={() => void copy()}>{copyState === 'copied' ? <Check size={17} /> : <Copy size={17} />}{copyState === 'copied' ? '已复制' : '复制链接'}</button></div>
-      {copyState === 'copied' && <p role="status" className="text-success">邀请链接已复制。</p>}{copyState === 'manual' && <p role="status">无法自动复制，已选中链接，请手动复制。</p>}</div>}
+      </div>}
     <div className="invitation-list-heading"><h3>邀请码记录</h3><button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button></div>
-    {notice && <p role="status" className="text-success">{notice}</p>}
     {!page && !loadError && <LoadingDots label="正在读取邀请码…" />}
     {loadError && <div role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <ul className="admin-list invitation-list" aria-busy={loading}>{page.invitations.map(row => <li key={row.id}><div className="admin-row-main"><strong><span className={`invitation-status${status(row) === '可使用' ? ' invitation-status--active' : ''}`}>{status(row)}</span> · {kinds[row.kind]} · {row.code}</strong>
@@ -142,6 +150,6 @@ export function InvitationCodes() {
       {row.usedBy && <small>使用人：{invitationPerson(row.usedByProfile)}{row.usedAt != null && <> · 使用于 <Timestamp value={row.usedAt} /></>}</small>}
       </div>{row.revokedAt === null && <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => { setTarget(row); setError(''); }}>撤销邀请码</button>}</li>)}</ul>}
       <nav className="pagination" aria-label="邀请码记录分页"><span>共 {page.total} 项</span><div><button type="button" className="button button--ghost" disabled={busy || loading || offset === 0} onClick={() => setOffset(value => Math.max(0, value - 20))}>上一页</button><button type="button" className="button button--ghost" disabled={busy || loading || offset + 20 >= page.total} onClick={() => setOffset(value => value + 20)}>下一页</button></div></nav></>}
-    {target && <Modal title="确认撤销邀请码？" dismissible={!busy} onClose={() => setTarget(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setTarget(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void revoke()}>确认撤销</button></>}><p>撤销邀请码 {target.code} 后，受邀者无法再用它注册。已创建的账号不受影响。</p>{error && <p className="form-error" role="alert">{error}</p>}</Modal>}
+    {target && <Modal title="确认撤销邀请码？" dismissible={!busy} onClose={() => setTarget(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setTarget(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void revoke()}>确认撤销</button></>}><p>撤销邀请码 {target.code} 后，受邀者无法再用它注册。已创建的账号不受影响。</p></Modal>}
   </>;
 }

@@ -67,14 +67,14 @@ export function vacantAiSeats(room: Room, requestedSeat?: number): number[] {
   return seats;
 }
 
-/** AI 补位时分别分配的人设与头像；更换人设不改变头像。 */
+/** AI 补位时分别分配的人设、昵称与头像。 */
 export interface AiSeatProfile {
   readonly personaId?: string;
   readonly nickname?: string;
   readonly aiAvatarId?: number;
 }
 
-/** 同一人设被多次补位时追加 `·2`、`·3`，让聊天行仍可区分。 */
+/** 昵称池耗尽等重名情况下追加 `·2`、`·3`，让聊天行仍可区分。 */
 export function uniqueMemberName(members: readonly Pick<RoomMember, 'displayName'>[], base: string): string {
   const used = new Set(members.map(member => member.displayName));
   if (!used.has(base)) return base;

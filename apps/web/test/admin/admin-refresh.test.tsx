@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render } from './renderWithToast';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
 

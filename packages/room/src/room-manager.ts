@@ -164,6 +164,8 @@ export interface RoomManagerDeps {
   readonly personas?: readonly { readonly id: string; readonly nickname: string }[];
   /** AI 头像编号目录，与人设分别随机分配。 */
   readonly aiAvatarIds?: readonly number[];
+  /** AI 日常昵称池；与人设分别分配，更换人设时保留昵称。 */
+  readonly aiNicknames?: readonly string[];
   readonly archive?: import('./game-session.js').RoomArchiveObserver;
   readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
@@ -433,7 +435,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     const seats = vacantAiSeats(room, seat);
     if (!seats.length) return false;
     if (!await deps.aiAvailable?.(room.hostId)) throw new RoomError('ai-model-unavailable', '房主尚未配置可用的玩家模型');
-    addAiMembers(room, seats, now, newId, aiSeatProfiles(room.members, seats.length, deps.personas ?? [], deps.aiAvatarIds ?? [], deps.random));
+    addAiMembers(room, seats, now, newId, aiSeatProfiles(room.members, seats.length, deps.personas ?? [], deps.aiAvatarIds ?? [], deps.random, deps.aiNicknames));
     return true;
   });
   const loadSession = async (
@@ -1064,7 +1066,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       room.members[index] = {
         ...room.members[index]!,
         personaId,
-        displayName: uniqueMemberName(others, persona.nickname),
+        displayName: deps.aiNicknames?.length ? room.members[index]!.displayName : uniqueMemberName(others, persona.nickname),
       };
       return true;
     }),

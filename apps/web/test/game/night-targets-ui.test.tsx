@@ -8,11 +8,14 @@ import type { BeginSelection } from '../../src/features/game/selection/types';
 import { Clock } from '../../src/features/game/panels/Clock';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { room } from '../fixtures/snapshots';
-afterEach(cleanup);
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
+afterEach(() => { cleanup(); clearToasts(); });
 it('removes an invalid target draft, reports the changed range and blocks stale picker completions',()=>{
  let selection:Parameters<BeginSelection>[0]|undefined; const send=vi.fn(()=>true);
  const props={action:{...targetAction('Poisoner'),targetCount:1,targets:['s2']},snapshot:playerSnapshot(),host:false,begin:(value:Parameters<BeginSelection>[0])=>{selection=value;},send,now:0};
  const view=render(<DirectTargetAction {...props}/>);
+ render(<ToastViewport />);
  fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));
  view.rerender(<DirectTargetAction {...props} action={{...props.action,eligiblePlayers:['s3']}}/>);
  expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);

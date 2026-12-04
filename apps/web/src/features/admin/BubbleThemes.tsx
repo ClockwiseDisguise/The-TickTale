@@ -7,6 +7,7 @@ import { bubbleThemeGeometry, bubbleThemePreviewStyle } from '../../shared/bubbl
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { BUBBLE_THEME_MAX_BYTES, measureBubbleThemeImage, readBubbleThemeFile, validateBubbleThemeFile } from './bubbleThemeImage';
 import { createBubbleTheme, deleteBubbleTheme, listBubbleThemes, replaceBubbleThemeImage, updateBubbleTheme } from './remoteTransport';
@@ -180,8 +181,6 @@ export function BubbleThemes() {
   const [colorError, setColorError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const readingImage = useRef(false);
   const imageSequence = useRef(0);
@@ -198,9 +197,7 @@ export function BubbleThemes() {
     setThemes(null);
     setEditor(null);
     setPending(null);
-    setNotice('');
     setSaveError('');
-    setActionError('');
     setLoadError(loadErrorMessage(error));
     setLoading(false);
     return true;
@@ -211,7 +208,6 @@ export function BubbleThemes() {
     const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError('');
-    setActionError('');
     void listBubbleThemes().then(data => {
       if (!active || sequence !== loadSequence.current) return;
       setThemes(data.themes);
@@ -236,14 +232,10 @@ export function BubbleThemes() {
     setScaleError('');
     setColorError('');
     setSaveError('');
-    setActionError('');
-    setNotice('');
   }
 
   function openAction(next: PendingAction) {
     setPending(next);
-    setActionError('');
-    setNotice('');
   }
 
   function patchForm(patch: Partial<FormState>) {
@@ -311,14 +303,12 @@ export function BubbleThemes() {
     setScaleError(nextScaleError ?? '');
     setColorError(nextColorError ?? '');
     setSaveError('');
-    setActionError('');
     if (nextNameError || nextImageError || nextSliceError || nextScaleError || nextColorError) return;
 
     const layout = { slice: slice!, scaleBp: scaleBp!, textColor: textColor! };
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setNotice('');
     try {
       const { theme } = editor.kind === 'create'
         ? await createBubbleTheme({ name: form.name.trim().normalize('NFC'), image: form.image, ...layout })
@@ -327,15 +317,19 @@ export function BubbleThemes() {
           : await replaceBubbleThemeImage(editor.theme.id, { image: form.image, ...layout });
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
-      setNotice(editor.kind === 'create'
+      notify(editor.kind === 'create'
         ? `气泡主题「${theme.name}」已创建（尺寸 ${theme.width} × ${theme.height}px）。`
         : editor.kind === 'layout'
           ? `气泡主题「${theme.name}」的布局已更新。`
-          : `气泡主题「${theme.name}」的图片已更新，新尺寸 ${theme.width} × ${theme.height}px。`);
+          : `气泡主题「${theme.name}」的图片已更新，新尺寸 ${theme.width} × ${theme.height}px。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setSaveError(saveErrorMessage(error));
+      if (!clearForbiddenData(error)) {
+        const message = saveErrorMessage(error);
+        if (error instanceof HttpFailure && error.code === 'invalid-bubble-theme') setSaveError(message);
+        else notify(message, 'error');
+      }
     } finally {
       writing.current = false;
       setBusy(false);
@@ -347,23 +341,21 @@ export function BubbleThemes() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       if (pending.kind === 'delete') {
         await deleteBubbleTheme(pending.theme.id);
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`气泡主题「${pending.theme.name}」已删除，正在使用它的账号已切回默认气泡。`);
+        notify(`气泡主题「${pending.theme.name}」已删除，正在使用它的账号已切回默认气泡。`, 'success');
       } else {
         const { theme } = await updateBubbleTheme(pending.theme.id, { disabled: true });
         if (epoch !== permissionEpoch.current) return;
-        setNotice(`气泡主题「${theme.name}」已停用，玩家端将不再展示该选项。`);
+        notify(`气泡主题「${theme.name}」已停用，玩家端将不再展示该选项。`, 'success');
       }
       setPending(null);
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -375,16 +367,14 @@ export function BubbleThemes() {
     const epoch = permissionEpoch.current;
     writing.current = true;
     setBusy(true);
-    setActionError('');
-    setNotice('');
     try {
       const { theme: updated } = await updateBubbleTheme(theme.id, { disabled: false });
       if (epoch !== permissionEpoch.current) return;
-      setNotice(`气泡主题「${updated.name}」已启用，玩家可以重新选择。`);
+      notify(`气泡主题「${updated.name}」已启用，玩家可以重新选择。`, 'success');
       setRevision(value => value + 1);
     } catch (error) {
       if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) setActionError(actionErrorMessage(error));
+      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -414,8 +404,6 @@ export function BubbleThemes() {
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增气泡主题</button>
       </div>
     </div>
-    {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
-    {actionError && !pending && <p className="form-error" role="alert">{actionError}</p>}
     {!themes && !loadError && <LoadingDots label="正在读取气泡主题素材…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {themes && (themes.length === 0
@@ -502,7 +490,6 @@ export function BubbleThemes() {
       <p>{pending.kind === 'delete'
         ? `删除「${pending.theme.name}」后，仍选用它的账号会自动切回默认气泡，图片也不能恢复。`
         : `停用「${pending.theme.name}」后，玩家不会再看到这个选择；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
     </Modal>}
   </>;
 }

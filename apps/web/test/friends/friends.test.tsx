@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FriendsPage } from '../../src/features/friends/FriendsPage';
 import { clearRemarks } from '../../src/features/friends/remarkStore';
@@ -33,8 +35,8 @@ beforeEach(() => {
     throw new Error(`Unexpected request: ${path}`);
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const open = (onEnterRoom = vi.fn()) => render(<FriendsPage profile={profile} activeRoom={null} onHome={() => {}} onResume={() => {}} onEnterRoom={onEnterRoom} />);
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
+const open = (onEnterRoom = vi.fn()) => render(<><FriendsPage profile={profile} activeRoom={null} onHome={() => {}} onResume={() => {}} onEnterRoom={onEnterRoom} /><ToastViewport /></>);
 function deferredResponse() {
   let resolve!: (response: Response) => void;
   const promise = new Promise<Response>(done => { resolve = done; });
@@ -155,6 +157,9 @@ it('searches the server, sends a trimmed request and prevents duplicate submissi
   fireEvent.change(screen.getByLabelText(/申请附言（选填）/), { target: { value: ' 一起玩吧 ' } });
   fireEvent.click(screen.getByRole('button', { name: '发送申请' }));
   await screen.findByText('已申请');
+  const success = '好友申请已发送，等待对方回应';
+  expect(await screen.findByText(success)).toBeTruthy();
+  expect(within(screen.getByRole('main')).queryByText(success)).toBeNull();
   expect(calls.filter(call => call.method === 'POST')).toEqual([{ path: '/api/friends/requests', method: 'POST', body: { accountId: 'p1', message: '一起玩吧' } }]);
 });
 
@@ -179,7 +184,9 @@ it('requires confirmation before deletion and retains the friend on server failu
   expect(calls.some(call => call.method === 'DELETE')).toBe(false);
   const dialog = screen.getByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
-  await within(dialog).findByRole('alert');
+  await screen.findByText('网络繁忙，请重试');
+  expect(screen.getByText('网络繁忙，请重试').closest('.toast')).toBeTruthy();
+  expect(screen.getAllByText('网络繁忙，请重试')).toHaveLength(1);
   expect(screen.getByText('@nightowl')).toBeTruthy();
 });
 
@@ -245,7 +252,7 @@ it('hides expired invitations and prevents accepting a different room while alre
   fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
   expect(screen.queryByRole('button', { name: '接受并加入' })).toBeNull();
   view.unmount(); invitations = [invitation];
-  render(<FriendsPage profile={profile} activeRoom={{ id: '123456', title: '另一座钟楼', viewer: 'player', mode: 'joined', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
+  render(<><FriendsPage profile={profile} activeRoom={{ id: '123456', title: '另一座钟楼', viewer: 'player', mode: 'joined', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} /><ToastViewport /></>);
   await screen.findByText('还没有好友');
   fireEvent.click(screen.getByRole('tab', { name: /对局邀请/ }));
   expect((screen.getByRole('button', { name: '接受并加入' }) as HTMLButtonElement).disabled).toBe(true);
@@ -302,7 +309,7 @@ it('coalesces focus checkpoints but lets local changes refresh the badge', async
 it('sends a room invitation to the selected friend without exposing the room key', async () => {
   friends = [{ profile: other, friendsSince: 2, remark: null }];
   routes = (path, init) => path === '/api/friends/invitations' && init?.method === 'POST' ? response({ invitation }) : undefined;
-  render(<FriendsPage profile={profile} activeRoom={{ id: '731204', title: '鸦影镇', viewer: 'storyteller', mode: 'created', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} />);
+  render(<><FriendsPage profile={profile} activeRoom={{ id: '731204', title: '鸦影镇', viewer: 'storyteller', mode: 'created', profile }} onHome={() => {}} onResume={() => {}} onEnterRoom={() => {}} /><ToastViewport /></>);
   await screen.findByText('@nightowl');
   fireEvent.click(screen.getByRole('button', { name: '邀请入房' }));
   await screen.findByText('已邀请夜行客加入房间');
@@ -411,7 +418,9 @@ it('blocks an overlong remark locally and keeps the dialog open when the save fa
   expect(calls.some(call => call.path === '/api/friends/p1/remark')).toBe(false);
   fireEvent.change(within(dialog).getByLabelText(/备注名称/), { target: { value: '夜猫子' } });
   fireEvent.click(within(dialog).getByRole('button', { name: '保存备注' }));
-  await within(dialog).findByRole('alert');
+  await screen.findByText('备注不合法');
+  expect(screen.getByText('备注不合法').closest('.toast')).toBeTruthy();
+  expect(screen.getAllByText('备注不合法')).toHaveLength(1);
   expect(screen.getByRole('dialog')).toBeTruthy();
   expect(within(document.querySelector('.friend-list') as HTMLElement).getByText('夜行客')).toBeTruthy();
   expect(screen.queryByText('夜猫子')).toBeNull();

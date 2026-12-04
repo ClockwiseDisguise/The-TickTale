@@ -6,6 +6,8 @@ import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import { hostSnapshot, playerSnapshot, snapshotStore, targetAction } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
 import type { RoomSnapshot } from '../../src/features/game/model';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
 const room: RoomEntry = {
   id: '123456', title: '导航测试', viewer: 'storyteller', mode: 'created',
@@ -18,7 +20,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function mountCompact(snapshot: RoomSnapshot) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener() {}, removeEventListener() {} }));
@@ -157,6 +159,7 @@ it('updates the action draft on every seat click and submits only from the right
 });
 
 it('removes stale draft targets and closes a picker when decision permission is revoked',async()=>{
+ render(<ToastViewport />);
  const action=targetAction();const store=snapshotStore(playerSnapshot({myAction:action,myRole:{roleId:'Fortuneteller',faction:'good'}}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
  render(<GameRoom room={{...room,viewer:'player'}} onLeave={()=>{}} onProfile={()=>{}}/>);
  fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
@@ -167,7 +170,8 @@ it('removes stale draft targets and closes a picker when decision permission is 
  expect(screen.getByRole('button',{name:'选择 2 名玩家'}).textContent).not.toContain('1号 玩家1');
  expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
  expect((screen.getByRole('button',{name:'1号，玩家1，不可选择'}) as HTMLButtonElement).disabled).toBe(true);
- expect(await within(screen.getByRole('tabpanel',{name:'我的角色'})).findByText(/可选范围已更新/)).toBeTruthy();
+ expect(await within(document.querySelector('.toast-viewport')!).findByText('可选范围已更新，已清除失效的选择。')).toBeTruthy();
+ expect(within(screen.getByRole('tabpanel',{name:'我的角色'})).queryByText(/可选范围已更新/)).toBeNull();
  act(()=>store.replace(playerSnapshot({myAction:{...action,canAnswer:false},myRole:{roleId:'Fortuneteller',faction:'good'}})));
  expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);

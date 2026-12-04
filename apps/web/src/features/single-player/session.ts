@@ -48,8 +48,10 @@ export class SimulationSession {
     } catch (error) {
       if (!this.disposed && generation === this.generation) {
         const message = error instanceof Error ? error.message : '读取演练对局失败，请重试';
-        if (operation.type === 'snapshot') this.observers.get(actorId)?.forEach(observer => observer.status('disconnected'));
-        if (this.view.selectedActorId === actorId) this.publish({ error: message });
+        if (operation.type === 'snapshot') {
+          this.observers.get(actorId)?.forEach(observer => observer.status('disconnected'));
+          if (this.view.selectedActorId === actorId) this.publish({ error: message });
+        }
       }
       throw error;
     }
@@ -97,7 +99,7 @@ export class SimulationSession {
       this.clockReceivedAt = this.clientNow();
       this.publish({ state, selectedActorId: state.hostId, restarting: false });
     } catch (error) {
-      if (!this.disposed && generation === this.generation) this.publish({ restarting: false, error: error instanceof Error ? error.message : '重新开始失败，请重试' });
+      if (!this.disposed && generation === this.generation) this.publish({ restarting: false });
       throw error;
     }
   }

@@ -3,6 +3,7 @@ import { ChevronRight, FileClock, Star, RefreshCw } from 'lucide-react';
 import type { AdminGameRecordListDto, GameRecordSummaryDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
+import { notify } from '../../shared/ui/useToast';
 import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { setFavorite } from '../account/recordsTransport';
 import { Pager, ReadState, SelectFilter, roster, source, status, storyteller, time } from './controls';
@@ -59,22 +60,21 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
   const list = useArchiveRead(load, watchNewGames || hasRunningGame, onDenied);
   useEffect(() => { setHasRunningGame(!!list.data?.items.some(item => item.status === 'running')); }, [list.data]);
   const [writing, setWriting] = useState(false);
-  const [notice, setNotice] = useState('');
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   async function favorite(item: GameRecordSummaryDto) {
-    setWriting(true); setNotice('');
+    setWriting(true);
     try {
       await setFavorite(item.gameId, !item.favorited);
-      if (mounted.current) { setNotice(item.favorited ? '已取消收藏' : '已收藏对局'); list.refresh(); }
+      if (mounted.current) { notify(item.favorited ? '已取消收藏' : '已收藏对局', 'success'); list.refresh(); }
     } catch (error) {
       if (!mounted.current) return;
       if (accessDenied(error)) { onDenied(); return; }
-      setNotice(error instanceof HttpFailure && error.code === 'favorite-limit-reached' ? '收藏已达 20 场上限，请先取消其他收藏。' : '收藏更新失败，请刷新记录后重试。');
+      notify(error instanceof HttpFailure && error.code === 'favorite-limit-reached' ? '收藏已达 20 场上限，请先取消其他收藏。' : '收藏更新失败，请刷新记录后重试。', 'error');
     } finally { if (mounted.current) setWriting(false); }
   }
   return <div aria-busy={list.loading || writing}>
-    <div className="archive-list-tools">{notice && <span role="status">{notice}</span>}
+    <div className="archive-list-tools">
       <button aria-busy={list.loading} className="text-button refresh-button" type="button" disabled={list.loading || writing} onClick={list.refresh}><RefreshCw className={list.loading ? 'spin' : undefined} size={16} />刷新记录</button></div>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
     {list.data && (!list.data.items.length ? <EmptyState icon={<FileClock size={28} />} title={search ? '没有符合条件的对局' : '还没有对局记录'}

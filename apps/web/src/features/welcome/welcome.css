@@ -122,7 +122,6 @@
 .welcome-setting-card__note { margin-top: 8px; color: var(--subtle); font-size: .75rem; line-height: 1.7; }
 /* 保存/错误提示挂在标题行尾，行高由 h2 决定，出现/消失不改变卡片高度。 */
 .welcome-setting-card__saving { margin-left: auto; color: var(--subtle); font-size: .75rem; line-height: 1.4; }
-.welcome-setting-card__error { margin-left: auto; color: var(--danger); font-size: .75rem; line-height: 1.4; text-align: right; }
 .welcome-avatar-row { display: flex; align-items: center; gap: 16px; }
 .welcome-setting-card > .profile-privacy { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px; margin: 0; padding: 0; border-top: 0; }
 .welcome-setting-card .mascot-settings { margin: 0; padding: 0; border-top: 0; }

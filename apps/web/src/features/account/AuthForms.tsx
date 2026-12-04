@@ -6,6 +6,7 @@ import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import type { Notify } from '../../shared/ui/useToast';
 import { takeAuthNotice } from '../../shared/authNotice';
+import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
@@ -28,10 +29,17 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
 }) {
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', invitationCode: invitationCode ?? '', captcha: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(takeAuthNotice);
+  const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<Captcha | null>(null);
   const [registrationMode, setRegistrationMode] = useState<RegistrationMode>('disabled');
-  async function refreshCaptcha() { try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); } catch (error) { setError(error instanceof Error ? error.message : '验证码加载失败，请重试'); } }
+  async function refreshCaptcha(announceFailure = false) {
+    try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); }
+    catch (failure) {
+      const message = failure instanceof Error ? failure.message : '验证码加载失败，请重试';
+      if (announceFailure) notify(message, 'error'); else setError(message);
+    }
+  }
+  useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
   useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationMode(config.registrationMode)).catch(() => setRegistrationMode('disabled')); }, []);
   const registrationOpen = registrationMode !== 'disabled';
   const invitationRequired = registrationMode !== 'open' || invitationCode !== null;
@@ -49,7 +57,9 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       if (registering) { notify('账号已创建，请登录。', 'success'); onNavigate('login'); } else onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
-      setError(message); void refreshCaptcha();
+      if (failure instanceof HttpFailure && failure.status >= 400 && failure.status < 500 && failure.status !== 408 && failure.status !== 429) setError(message);
+      else notify(message, 'error');
+      void refreshCaptcha();
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }
@@ -68,7 +78,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
       {registration && invitationRequired && <Field label="邀请码" hint="本站仅限管理员邀请注册"><input aria-label="邀请码" name="invitationCode" autoComplete="off" value={values.invitationCode} placeholder="输入邀请码" maxLength={64} onChange={event => change('invitationCode', event.target.value)} /></Field>}
       <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
-      <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost refresh-button" disabled={busy} onClick={() => void refreshCaptcha()}><RefreshCw size={16} />刷新验证码</button></div>
+      <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost refresh-button" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={16} />刷新验证码</button></div>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>

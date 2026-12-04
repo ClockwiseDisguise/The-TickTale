@@ -5,7 +5,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { DecisionDto } from '@ticktale/protocol';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
-afterEach(cleanup);
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
+afterEach(() => { cleanup(); clearToasts(); });
 function open(patch: Partial<DecisionDto>) {
  const decision: DecisionDto={...targetAction().decision!,kind:'storyteller',ownerSeat:undefined,...patch};
  const item={...targetAction(),decision};const send=vi.fn(()=>true);let request:Parameters<BeginSelection>[0]|undefined;
@@ -85,6 +87,7 @@ it('shows the healthy queried role as a read-only selected character', () => {
   expect(send).toHaveBeenCalledExactlyOnceWith({ type:'answer', actionId:item.id, answer:value });
 });
 it('rejects an open role picker result when the server revokes the role',()=>{
+ render(<ToastViewport />);
  const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};
  const decision={...targetAction().decision!,kind:'storyteller' as const,ownerSeat:undefined,type:'information' as const,information:{type:'information' as const,shape:'role' as const,field:'role' as const,editable:true,targets:[2],roles:['empath','imp'],value}};
  const item={...targetAction(),decision};let request:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);

@@ -33,13 +33,51 @@ async function lobby(options: { seats?: number; limit?: number; hosting?: 'ai' |
 }
 
 const personas = [
-  { id: 'cold-recorder', nickname: '冷面书记' }, { id: 'haughty-miss', nickname: '傲娇小姐' },
-  { id: 'lazy-slacker', nickname: '摸鱼懒鬼' }, { id: 'old-letter', nickname: '旧信使' },
-  { id: 'pink-elf', nickname: '粉精灵' }, { id: 'smiling-fox', nickname: '笑面狐' },
-  { id: 'timid-canary', nickname: '怯雀' },
+  { id: 'cold-recorder', nickname: '阿哲' }, { id: 'haughty-miss', nickname: '小夏' },
+  { id: 'lazy-slacker', nickname: '土豆' }, { id: 'old-letter', nickname: '老周' },
+  { id: 'pink-elf', nickname: '小桃子' }, { id: 'smiling-fox', nickname: '阿杰同学' },
+  { id: 'timid-canary', nickname: '小雨点' },
 ];
 
 const aiAvatarIds = Array.from({ length: 11 }, (_, index) => index + 1);
+const aiNicknames = ['可乐', '小麦', '小布丁', '白开水', '今天早睡', '路过看看', '栗子', '阿宁', '小雨点', '周末快乐'];
+
+it('draws distinct nicknames independently even when every AI shares a persona', async () => {
+  const random = { ...createTestRandom(), pick: <T>(items: readonly T[]): T => items[0]! };
+  const manager = await lobby({ seats: 10, limit: 20, deps: { personas: [personas[0]!], aiNicknames, random } });
+  const bots = (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  expect(bots.map(bot => bot.displayName)).toEqual(aiNicknames);
+  expect(bots.every(bot => bot.personaId === 'cold-recorder')).toBe(true);
+});
+
+it('avoids human and AI nicknames when filling a room in several batches', async () => {
+  const random = { ...createTestRandom(), pick: <T>(items: readonly T[]): T => items[0]! };
+  const manager = await lobby({ deps: { aiNicknames, random } });
+  await manager.joinByInvitation(id, { ...guest, displayName: '可乐' });
+  const first = (await manager.addAiAtSeat(id, owner.accountId, 1)).members.find(member => member.ai)!;
+  expect(first.displayName).toBe('小麦');
+  const bots = (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  expect(bots.map(bot => bot.displayName)).toEqual(['小麦', '小布丁', '白开水', '今天早睡', '路过看看']);
+  expect(bots.find(bot => bot.accountId === first.accountId)?.displayName).toBe(first.displayName);
+});
+
+it('keeps an independently assigned nickname and avatar when changing persona', async () => {
+  const manager = await lobby({ deps: { personas, aiAvatarIds, aiNicknames } });
+  const filled = await manager.fillAiSeats(id, owner.accountId);
+  const bot = filled.members.find(member => member.ai)!;
+  const replacement = personas.find(persona => persona.id !== bot.personaId)!;
+  const changed = await manager.setAiPersona(id, owner.accountId, bot.accountId, replacement.id);
+  expect(changed.members.find(member => member.accountId === bot.accountId)).toMatchObject({
+    displayName: bot.displayName, aiAvatarId: bot.aiAvatarId, personaId: replacement.id,
+  });
+});
+
+it('uses suffixes only after the independent nickname pool is exhausted', async () => {
+  const manager = await lobby({ deps: { aiNicknames: ['可乐'] } });
+  await manager.joinByInvitation(id, { ...guest, displayName: '可乐' });
+  const bots = (await manager.fillAiSeats(id, owner.accountId)).members.filter(member => member.ai);
+  expect(bots.map(bot => bot.displayName)).toEqual(['可乐·2', '可乐·3', '可乐·4', '可乐·5', '可乐·6']);
+});
 
 it('assigns avatars independently of personas and keeps both catalogues diverse', async () => {
   const manager = await lobby({ deps: { personas, aiAvatarIds } });

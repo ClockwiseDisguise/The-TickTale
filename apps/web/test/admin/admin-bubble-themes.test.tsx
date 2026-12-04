@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import type { AdminBubbleThemeDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
@@ -102,7 +103,7 @@ it('creates a theme from uploaded material and shows the real dimensions returne
   expect(body.scaleBp).toBe(620);
   expect(body.textColor).toBe('#294643');
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('尺寸 325 × 150px');
+  expect(screen.getByText(/尺寸 325 × 150px/).closest('.toast--success')).not.toBeNull();
 });
 
 it('edits the layout and replaces the image with layout fields in the same request', async () => {
@@ -128,7 +129,7 @@ it('edits the layout and replaces the image with layout fields in the same reque
     method: 'PATCH',
     body: JSON.stringify({ name: '花边长气泡', slice: { top: 50, right: 62, bottom: 40, left: 100 }, scaleBp: 620, textColor: '#294643' }),
   })));
-  expect(screen.getByRole('status').textContent).toContain('布局已更新');
+  expect(screen.getByText(/布局已更新/).closest('.toast--success')).not.toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: '更换图片' }));
   fireEvent.change(screen.getByLabelText('素材图片'), { target: { files: [pngFile(400, 180, 'new.png')] } });
@@ -137,7 +138,7 @@ it('edits the layout and replaces the image with layout fields in the same reque
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/admin/bubble-themes/bubble_one/image', expect.objectContaining({
     method: 'PUT', body: expect.stringContaining('"image":"data:image/png;base64,'),
   })));
-  expect(screen.getByRole('status').textContent).toContain('新尺寸 400 × 180px');
+  expect(screen.getByText(/新尺寸 400 × 180px/).closest('.toast--success')).not.toBeNull();
 });
 
 it('disables, enables and deletes themes with confirmation', async () => {
@@ -176,7 +177,7 @@ it('disables, enables and deletes themes with confirmation', async () => {
   fireEvent.click(within(deletion).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('还没有气泡主题')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/bubble-themes/bubble_one', expect.objectContaining({ method: 'DELETE' }));
-  expect(screen.getByRole('status').textContent).toContain('已删除');
+  expect(screen.getByText(/已删除/).closest('.toast--success')).not.toBeNull();
 });
 
 it('rejects missing names, unsupported files and slices wider than the material', async () => {

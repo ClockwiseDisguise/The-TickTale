@@ -14,16 +14,18 @@ import { gameInformationSchema } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
 import { personalJournalEntries, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
 import { isStoryteller } from '../../src/features/game/model';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
-const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
+const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, error: (_message: string, _kind?: 'operation') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
 vi.mock('../../src/shared/network', () => ({ Connection: class {
-  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, _error:(message:string)=>void, removed:(reason:'kicked'|'closed')=>void) { transport.receive = receive; transport.status = status; transport.removed=removed; }
+  constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, error: typeof transport.error, removed:(reason:'kicked'|'closed')=>void) { transport.receive = receive; transport.status = status; transport.error = error; transport.removed=removed; }
   request = transport.request;
   dispose = transport.dispose;
 } }));
 import { createRemoteAdapter } from '../../src/features/game/adapter/createRemoteAdapter';
 import { GameRoom } from '../../src/features/game/GameRoom';
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 it.each([
   [{type:'privateVisit',key:'artist',text:'2号是恶魔吗？',intentId:'visit-a'},{type:'privateVisit',request:{type:'artist',question:'2号是恶魔吗？'},intentId:'visit-a'}],
@@ -58,6 +60,29 @@ function start(player=false) {
   transport.status('connected');
   return adapter;
 }
+
+it('keeps a rejected command out of persistent connection errors and unlocks failed submissions', async () => {
+  const adapter = start();
+  transport.receive(live());
+  transport.request.mockRejectedValueOnce(new Error('操作暂时失败'));
+  await expect(adapter.dispatch({ type: 'night' })).rejects.toThrow('操作暂时失败');
+  expect(adapter.getSnapshot().network.error).toBeUndefined();
+  expect(adapter.getSnapshot().network.commandFailure).toBe(1);
+  adapter.dispose?.();
+});
+
+it('announces an accepted operation failure once while retaining unrelated connection errors', () => {
+  const adapter = start();
+  transport.receive(live());
+  render(createElement(ToastViewport));
+  act(() => transport.error('连接数据异常'));
+  expect(adapter.getSnapshot().network.error).toBe('连接数据异常');
+  act(() => transport.error('首夜无法完成', 'operation'));
+  expect(screen.getByText('首夜无法完成').closest('.toast')).toBeTruthy();
+  expect(adapter.getSnapshot().network.error).toBe('连接数据异常');
+  expect(adapter.getSnapshot().network.commandFailure).toBe(1);
+  adapter.dispose?.();
+});
 
 it('projects engine resolution separately from the transport write state', () => {
   const adapter = start();
@@ -1230,7 +1255,8 @@ it('reconciles pair drafts on same-ID role and player changes and revoked permis
  expect(action(adapter).informationChoice).toMatchObject({players:['2','4'],roleId:null,ready:false});
  expect(action(adapter).draftNotice).toMatch(/可选范围已更新/);
  render(createElement(DecisionsPanel,{room,snapshot:adapter.getSnapshot(),send:()=>true,begin:()=>{},now:0,confirm:()=>{}}));
- expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
+  expect(screen.queryByText(/可选范围已更新/)).toBeNull();
+  expect(adapter.getSnapshot().draftNotices).toEqual([{ actionId: 'd1', version: 1, message: '可选范围已更新，已清除失效的选择。' }]);
  expect(action(adapter).informationChoice!.eligiblePlayers[0]).toContain('2');
  adapter.dispatch({type:'selectInformation',actionId:'d1',key:'role',id:'Investigator'});
  transport.receive(live([{pairs:[{first:2,second:3,roles:['investigator']}]}]));
@@ -1249,7 +1275,8 @@ it('revalidates a failed bluff selection against changed candidates before retry
  const changed=live([{type:'bluffs',roles:['chef','empath','monk'],min:3,max:3,pairs:[]}]);transport.receive(changed);
  expect(action(adapter)).toMatchObject({stage:'choose',roleTargets:['Chef','Empath'],draftNotice:expect.stringMatching(/可选范围已更新/)});
  const props={room,snapshot:adapter.getSnapshot(),send:(command:Parameters<typeof adapter.dispatch>[0])=>{void adapter.dispatch(command);return true;},begin:(request:{complete:(ids:string[])=>void})=>request.complete(['Chef','Empath','Monk']),now:0,confirm:()=>{}};
- render(createElement(DecisionsPanel,props));expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
+  render(createElement(DecisionsPanel,props));expect(screen.queryByText(/可选范围已更新/)).toBeNull();
+  expect(adapter.getSnapshot().draftNotices).toEqual([{ actionId: 'd1', version: 1, message: '可选范围已更新，已清除失效的选择。' }]);
  const picker=screen.getByRole('button',{name:'选择 3 个角色',description:/厨师.*共情者/});
  expect(screen.queryByRole('button',{name:'发送信息'})).toBeNull();
  fireEvent.click(picker);expect(action(adapter).stage).toBe('choose');fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(action(adapter).stage).toBe('decision');

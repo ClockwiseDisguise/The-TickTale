@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
 import { profile } from '../fixtures/snapshots';
@@ -41,12 +42,37 @@ it('confirms revocation and names the actual invitation code without showing acc
   await screen.findByText(/邀请码已撤销/);
   expect(request).toHaveBeenCalledWith('/api/admin/invitations/long-invitation-id/revoke', expect.objectContaining({ method: 'POST' }));
 });
-it('keeps failed revocation retryable inside its confirmation dialog', async () => {
+it('shows revocation failure as a toast and keeps its confirmation retryable', async () => {
   await open(fetcher(async () => Response.json({ error: { code: 'internal-error', message: 'failed' } }, { status: 500 })));
   fireEvent.click(await screen.findByRole('button', { name: '撤销邀请码' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认撤销' }));
-  expect(await screen.findByText('未能撤销邀请码，请重试。')).toBeTruthy();
+  expect((await screen.findByText('未能撤销邀请码，请重试。')).closest('.toast--error')).not.toBeNull();
   expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.getByRole('dialog').querySelector('.form-error')).toBeNull();
+});
+
+it.each(['success', 'failure'] as const)('shows clipboard %s in a toast while retaining the generated link', async outcome => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(async () => { if (outcome === 'failure') throw new Error('denied'); }) } });
+  await open(fetcher());
+  fireEvent.click(screen.getByRole('button', { name: '生成邀请码' }));
+  fireEvent.click(await screen.findByRole('button', { name: '复制链接' }));
+  const message = outcome === 'success' ? '邀请链接已复制。' : '无法自动复制，已选中链接，请手动复制。';
+  const toast = (await screen.findByText(message)).closest(outcome === 'success' ? '.toast--success' : '.toast--info');
+  expect(toast).not.toBeNull();
+  const link = screen.getByLabelText('邀请链接') as HTMLInputElement;
+  expect(link.value).toContain('#register?code=ABCDEFGHJK');
+  if (outcome === 'failure') {
+    expect(document.activeElement).toBe(link);
+    expect(link.selectionEnd).toBe(link.value.length);
+  } else expect(screen.getByRole('button', { name: '已复制' })).toBeTruthy();
+});
+
+it('shows a changed invitation state as information after revocation', async () => {
+  await open(fetcher(async () => Response.json({ invitation })));
+  fireEvent.click(await screen.findByRole('button', { name: '撤销邀请码' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认撤销' }));
+  expect((await screen.findByText('邀请已过期或状态已变化，请以最新记录为准。')).closest('.toast--info')).not.toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('shows a retry button when the record list fails', async () => {
   await open(vi.fn(async path => path.startsWith('/api/admin/accounts') ? Response.json({ accounts: [], total: 0 }) : Response.json({}, { status: 503 })));

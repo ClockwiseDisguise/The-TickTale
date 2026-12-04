@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { render } from './renderWithToast';
 import type { AdminCardBackDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
@@ -84,7 +85,7 @@ it('creates a card back from a name and uploaded PNG then refreshes the list', a
   expect(body.name).toBe('新卡背');
   expect(body.image).toMatch(/^data:image\/png;base64,/);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('已创建');
+  expect(screen.getByText(/已创建/).closest('.toast--success')).not.toBeNull();
 });
 
 it('rejects formats other than PNG / WebP and oversized files before sending', async () => {
@@ -135,7 +136,7 @@ it('renames a card back and replaces only its image', async () => {
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/admin/card-backs/card_one/image', expect.objectContaining({ method: 'PUT' })));
   const put = request.mock.calls.find(([path, init]) => String(path).endsWith('/image') && init?.method === 'PUT');
   expect(JSON.parse(String(put?.[1]?.body))).toEqual({ image: expect.stringMatching(/^data:image\/png;base64,/) });
-  expect(screen.getByRole('status').textContent).toContain('图片已更新');
+  expect(screen.getByText(/图片已更新/).closest('.toast--success')).not.toBeNull();
 });
 
 it('disables, enables and deletes card backs with confirmation', async () => {
@@ -175,7 +176,7 @@ it('disables, enables and deletes card backs with confirmation', async () => {
   fireEvent.click(within(deletion).getByRole('button', { name: '确认删除' }));
   expect(await screen.findByText('还没有卡背')).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/api/admin/card-backs/card_one', expect.objectContaining({ method: 'DELETE' }));
-  expect(screen.getByRole('status').textContent).toContain('已删除');
+  expect(screen.getByText(/已删除/).closest('.toast--success')).not.toBeNull();
 });
 
 it('rejects a PNG whose header cannot be measured', async () => {

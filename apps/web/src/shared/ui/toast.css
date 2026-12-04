@@ -1,0 +1,51 @@
+.toast-viewport {
+  position: fixed;
+  z-index: 10000;
+  inset: calc(env(safe-area-inset-top, 0px) + 18px) auto auto 50%;
+  width: min(440px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(100dvh - 36px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.toast-viewport::backdrop { background: transparent; pointer-events: none; }
+.toast-slot { margin-bottom: 9px; transition: opacity 180ms ease; animation: toast-arrive 260ms var(--ease-out, ease-out) both; }
+.toast-slot[data-exiting] { opacity: 0; pointer-events: none; animation: none; }
+.toast {
+  --toast-bg: #203743;
+  --toast-line: #667064;
+  --toast-ink: #f4e8cb;
+  --toast-icon: #edcf91;
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 11px;
+  min-height: 0;
+  padding: 13px 16px;
+  overflow: hidden;
+  border: 1px solid var(--toast-line);
+  border-radius: 8px;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: 0 10px 28px #020d1940, 0 2px 6px #020d1929;
+  pointer-events: none;
+}
+.toast--success { --toast-bg: #1d3935; --toast-line: #507366; --toast-ink: #def4e8; --toast-icon: #a5dbb9; }
+.toast--error { --toast-bg: #432f32; --toast-line: #8b6260; --toast-ink: #ffe8e0; --toast-icon: #f1af99; }
+.toast__icon { margin-top: 3px; color: var(--toast-icon); }
+.toast p { max-height: min(240px, 20dvh); margin: 0; padding-block: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--toast-line) transparent; font-size: 14px; font-weight: 500; line-height: 1.65; overflow-wrap: anywhere; text-align: left; }
+@keyframes toast-arrive { from { opacity: 0; transform: translateY(-10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 600px) {
+  .toast-viewport { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .toast { padding-inline: 13px; column-gap: 9px; }
+  .toast p { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-slot { animation: none; transition: none; }
+}

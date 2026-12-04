@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./ai-avatars": "./src/ai-avatars.ts",
+    "./ai-nicknames": "./src/ai-nicknames.ts",
     "./assets": "./src/assets.mjs",
     "./knowledge/full": "./src/knowledge/full.ts",
     "./personas": "./src/personas.ts",

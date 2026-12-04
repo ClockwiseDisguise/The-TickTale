@@ -8,6 +8,8 @@ import { journalEntry } from '../fixtures/journal';
 import { ArchiveEvents } from '../../src/features/records/ArchiveEvents';
 import type { AdminGameRecordDetailDto, AdminGameRecordSummaryDto } from '@ticktale/protocol';
 import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
 const game = { gameId: 'g1', roomId: 'r1', title: '月下小镇', source: 'room', roster: 'mixed', storytellerType: 'ai',
   startedAt: 100, endedAt: null, status: 'running', winner: null, revealed: false, incomplete: false } satisfies AdminGameRecordSummaryDto;
@@ -25,9 +27,9 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); clearRemarks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function own() {
-  render(<ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} />);
+  render(<><ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} /><ToastViewport /></>);
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
 }
 it('uses archived player seats in public dialogue, distinguishing namesakes and preserving nonplayer names', async () => {
@@ -159,6 +161,8 @@ it('writes favorites only on eligible references and retains independent archive
   vi.stubGlobal('fetch', fetcher); own();
   fireEvent.click(await screen.findByRole('button', { name: '收藏对局 g2' }));
   await screen.findByRole('button', { name: '取消收藏对局 g2' });
+  expect(await screen.findByText('已收藏对局')).toBeTruthy();
+  expect(screen.getByText('已收藏对局').closest('.archive-workspace')).toBeNull();
   expect(screen.queryByRole('button', { name: '收藏对局 g1' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '收藏对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '取消收藏对局 g2' }));
@@ -167,6 +171,18 @@ it('writes favorites only on eligible references and retains independent archive
   fireEvent.click(screen.getByRole('button', { name: '全部对局' }));
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
   await screen.findByText(/仅支持收藏最近 20 场计入战绩的对局/);
+});
+it('announces a rejected favorite update outside the records while keeping the action retryable', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path.endsWith('/favorite')) return Response.json({ error: { code: 'favorite-limit-reached', message: 'limit' } }, { status: 409 });
+    return Response.json(page([{ ...mine, canFavorite: true }]));
+  }));
+  own();
+  fireEvent.click(await screen.findByRole('button', { name: '收藏对局 g1' }));
+  const message = '收藏已达 20 场上限，请先取消其他收藏。';
+  const notice = await screen.findByText(message);
+  expect(notice.closest('.archive-workspace')).toBeNull();
+  expect((screen.getByRole('button', { name: '收藏对局 g1' }) as HTMLButtonElement).disabled).toBe(false);
 });
 it('sends attempt filters and cursor, distinguishes unknown usage and execution expiry, and exports the authenticated DTO', async () => {
   const current = { ...trace, executionStatus: 'expired' };

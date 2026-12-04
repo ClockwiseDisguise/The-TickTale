@@ -7,8 +7,10 @@ import { snapshotStore } from '../fixtures/snapshots';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { hostSnapshot, room } from '../fixtures/snapshots';
 import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
-afterEach(() => { cleanup(); clearRemarks(); });
+afterEach(() => { cleanup(); clearRemarks(); clearToasts(); });
 const gameId = 'game-1';
 it('omits the public visibility hint while retaining a labelled public countdown', async () => {
   const { chat } = fixture();
@@ -260,14 +262,14 @@ it('opens the latest page of a long conversation and prepends earlier messages w
 it('keeps a rejected direct draft out of public chat and sends the normalized text to the selected peer', async () => {
   const { chat } = fixture();
   chat.send.mockRejectedValueOnce(new Error('操作过于频繁，请稍后再试'));
-  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  render(<><ToastViewport /><ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} /></>);
   fireEvent.click(screen.getByRole('button', { name: /玩家2/ }));
   const input = screen.getByRole<HTMLInputElement>('textbox');
   fireEvent.change(input, { target: { value: '  你好  ' } });
   const send = screen.getByRole<HTMLButtonElement>('button', { name: '发送' });
   await waitFor(() => expect(send.disabled).toBe(false));
   fireEvent.click(send);
-  expect(await screen.findByText('操作过于频繁，请稍后再试')).toBeTruthy();
+  expect((await screen.findByText('操作过于频繁，请稍后再试')).closest('.toast--error')).toBeTruthy();
   expect(input.value).toBe('  你好  ');
   expect(chat.send).toHaveBeenCalledWith('p2', '你好');
   fireEvent.click(screen.getByRole('button', { name: /大群聊/ }));
@@ -357,12 +359,12 @@ it('uses complete seat numbers for explicitly controlled AI and keeps human avat
 it('shows an independently assigned AI avatar and keeps the seat badge when none is assigned', async () => {
   const { chat } = fixture();
   const members = [
-    { id: 'bot', name: '粉精灵', avatar: '/persona-avatar/3.jpg', seat: 3, aiControlled: true, host: false, storyteller: false, self: false },
-    { id: 'bot2', name: '旧信使', seat: 4, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: 'bot', name: '小桃子', avatar: '/persona-avatar/3.jpg', seat: 3, aiControlled: true, host: false, storyteller: false, self: false },
+    { id: 'bot2', name: '老周', seat: 4, aiControlled: true, host: false, storyteller: false, self: false },
   ];
   chat.history.mockResolvedValue({ channel: 'public', entries: [
-    { ...entry(1, '编号头像'), sender: { accountId: 'bot', displayName: '粉精灵' } },
-    { ...entry(2, '无头像'), sender: { accountId: 'bot2', displayName: '旧信使' } },
+    { ...entry(1, '编号头像'), sender: { accountId: 'bot', displayName: '小桃子' } },
+    { ...entry(2, '无头像'), sender: { accountId: 'bot2', displayName: '老周' } },
   ], head: 2, hasMore: false });
   render(<ChatPanel room={room} snapshot={hostSnapshot({ gameId, roomMembers: members })} chat={chat} now={1000} />);
   expect((await screen.findByText('编号头像')).closest('.chat-message')?.querySelector('img')?.getAttribute('src')).toBe('/persona-avatar/3.jpg');

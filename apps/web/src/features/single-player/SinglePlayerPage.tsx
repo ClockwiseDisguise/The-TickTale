@@ -15,6 +15,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { SimulationSession } from './session';
+import { notify } from '../../shared/ui/useToast';
 import './single-player.css';
 
 const actorStorageKey = (ownerId: string, id: string) => `ticktale.single-player.actor:${ownerId}:${id}`;
@@ -65,7 +66,6 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
   const [visited, setVisited] = useState(() => new Set([selectedActorId]));
   const [restartOpen, setRestartOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [localError, setLocalError] = useState('');
   const [progressing, setProgressing] = useState(false);
   const compact = useViewportMatch(compactViewportQuery);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -136,21 +136,20 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     if (progressing) return;
     setProgressing(true);
     setControlsOpen(false);
-    try { await session.progress(taskId); } catch { /* The session exposes the operation error. */ }
+    try { await session.progress(taskId); } catch (failure) { notify(failure instanceof Error ? failure.message : '推进失败，请重试', 'error'); }
     finally { setProgressing(false); }
   }
   async function restart() {
-    setRestartOpen(false); setLocalError('');
-    try { await session.restart(); } catch (failure) { setLocalError(failure instanceof Error ? failure.message : '重新开始失败，请重试'); }
+    setRestartOpen(false);
+    try { await session.restart(); } catch (failure) { notify(failure instanceof Error ? failure.message : '重新开始失败，请重试', 'error'); }
   }
   async function logout() {
-    setLocalError('');
     try {
       await remoteLogout();
       try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Cookie logout remains authoritative. */ }
       if (typeof BroadcastChannel !== 'undefined') { const channel = new BroadcastChannel('ticktale-auth'); channel.postMessage('logout'); channel.close(); }
       location.hash = 'login';
-    } catch (failure) { setLocalError(failure instanceof Error ? failure.message : '退出失败，请重试'); }
+    } catch (failure) { notify(failure instanceof Error ? failure.message : '退出失败，请重试', 'error'); }
     setLogoutOpen(false);
   }
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
@@ -180,7 +179,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
         <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>
       </aside>
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
-        {(localError || error) && <div className="single-player-error" role="alert">{localError || error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
+        {error && <div className="single-player-error" role="alert">{error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
         {restarting && <p className="single-player-restarting" role="status">正在重置对局…</p>}
         {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined} mobileAccount={account}
           onDeclarationAdjudicate={declarationNeedsHost && !actor.storyteller ? () => select(state.hostId, true, 'decisions') : undefined} /></div>)}

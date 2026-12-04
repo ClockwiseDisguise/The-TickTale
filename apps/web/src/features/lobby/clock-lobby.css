@@ -58,11 +58,21 @@
 .clock-story--simulation .clock-story__art { background: radial-gradient(ellipse at 68% 20%, #65516555, transparent 65%); }
 .clock-story--simulation .clock-story__art::after { background: linear-gradient(180deg, #211a2900 0%, #211a2900 26%, #231b31b8 50%, #231b31fa 76%); }
 .clock-story--custom { --clock-card-accent: #e9d6a8; background: #1b2f39; }
-.clock-story--custom .clock-story__art { background: radial-gradient(ellipse at 72% 24%, #2f556455, transparent 62%); }
-.clock-story--custom .clock-story__art::after { background: linear-gradient(180deg, #0d202800 0%, #0e232baa 48%, #102730fa 78%); }
+.clock-story--custom .clock-story__art { background: radial-gradient(ellipse at 72% 24%, #36556166, transparent 68%); }
+.clock-story--custom .clock-story__art::after { background: linear-gradient(180deg, #10273000 20%, #10273030 42%, #102730ed 66%, #102730 82%); }
 .clock-story__moon { position: absolute; width: 310px; height: 310px; top: -55px; right: -25px; object-fit: contain; opacity: .6; filter: var(--asset-metal); }
 .clock-story__book { position: absolute; width: 112px; height: 155px; object-fit: cover; top: 34px; right: 80px; transform: rotate(16deg); box-shadow: 8px 12px 20px #0008; }
-.clock-story__box { position: absolute; width: 248px; max-width: none; top: 4px; right: 16px; transform: rotate(-5deg); filter: drop-shadow(0 18px 24px #04121a99); }
+.clock-workshop { position: absolute; top: 44px; right: 20px; width: min(66cqw, 258px); aspect-ratio: 1.72; }
+.clock-workshop__sheet { position: absolute; width: 43%; height: 84%; border-radius: 2px; background: #e5d3af; box-shadow: 4px 8px 14px #04121a55; }
+.clock-workshop__sheet--back { top: 9%; left: 4%; transform: rotate(-24deg); background: #bca780; }
+.clock-workshop__sheet--front { top: 14%; left: 12%; transform: rotate(-12deg); color: #715b3b; }
+.clock-workshop__sheet--front::after { content: ''; position: absolute; inset: 7px; border: 1px solid #715b3b44; }
+.clock-workshop__seal { position: absolute; top: 12%; left: 15%; width: 20%; height: auto; }
+.clock-workshop__roles { position: absolute; inset: 38% 13% 15%; display: grid; grid-template-columns: 26% 1fr; grid-template-rows: repeat(4, 1fr); align-items: center; gap: 5% 10%; }
+.clock-workshop__roles > img { grid-row: span 2; width: 100%; filter: saturate(.4); }
+.clock-workshop__roles > span { height: 2px; background: #715b3b66; }
+.clock-workshop__roles > span:nth-of-type(even) { width: 65%; }
+.clock-workshop__box { position: absolute; width: 78%; height: auto; max-width: none; top: -12%; right: -4%; transform: rotate(7deg); filter: drop-shadow(0 12px 16px #04121a88); }
 .clock-study { position: absolute; top: 4px; right: 25px; width: 260px; height: 210px; }
 .clock-study__dial { position: absolute; width: 340px; height: 340px; max-width: none; top: -122px; left: -25px; opacity: .26; filter: var(--asset-metal); transform: rotate(-24deg); }
 .clock-study__back { position: absolute; width: 94px; height: 158px; object-fit: cover; top: 28px; left: 42px; transform: rotate(-28deg); filter: saturate(.28) brightness(.9); border-radius: 5px; box-shadow: 7px 12px 17px #080b1555; }
@@ -84,6 +94,11 @@
 .clock-story__bottom button { min-height: 44px; flex: none; padding: 10px 20px; border: 0; border-radius: 2px; background: var(--clock-card-accent, var(--clock-action)); color: #31271a; font-size: .875rem; font-weight: 500; transition: background 160ms; }
 .clock-story__bottom button:hover { background: #ffe8b6; }
 .clock-story__bottom > span { font-size: .75rem; color: #c8bda7; }
+.clock-story--custom .clock-story__copy > p { min-height: 0; }
+.clock-story--custom .clock-story__bottom { flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e9d6a829; }
+.clock-story--custom .clock-story__bottom > span { max-width: none; font-size: .75rem; line-height: 1.6; }
+.clock-story__availability { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; color: var(--clock-card-accent); font-size: .8125rem; white-space: nowrap; }
+.clock-story__availability > svg { flex: none; }
 .clock-navigation { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: -6px; }
 .clock-navigation > div { position: relative; display: flex; gap: 22px; }
 .clock-navigation button { min-height: 44px; border: 0; background: transparent; color: var(--clock-muted); }
@@ -196,7 +211,8 @@
   .clock-story__bottom { gap: 10px; margin-top: 8px; }
   .clock-story__bottom button { min-height: 36px; padding: 8px 14px; font-size: .8125rem; line-height: 1.5; }
   .clock-story__bottom > span { font-size: .6875rem; line-height: 1.5; }
-  .clock-story__box { width: 190px; top: 0; right: 12px; }
+  .clock-workshop { top: 26px; right: 12px; width: min(54cqw, 180px); }
+  .clock-story--custom .clock-story__bottom { margin-top: 10px; padding-top: 8px; }
 }
 @media (max-width: 900px) {
   .clock-lobby { display: flex; flex-direction: column; min-height: calc(100dvh - 60px); }
@@ -243,7 +259,7 @@
   .clock-story__bottom > span { max-width: 6em; font-size: .6875rem; }
   .clock-story__moon { width: 270px; height: 270px; }
   .clock-story__book { right: 64px; width: 94px; height: 135px; }
-  .clock-story__box { width: 205px; top: 10px; right: 10px; }
+  .clock-workshop { top: 36px; right: 15px; width: 66cqw; }
   .clock-navigation, .clock-navigation > div { gap: 12px; }
   .clock-navigation [role=tab] { font-size: .75rem; gap: 5px; }
   .clock-navigation .clock-navigation__arrow { width: 38px; height: 44px; border: 0; }
@@ -258,6 +274,9 @@
 }
 @container (max-width: 360px) {
   .clock-study { right: 8px; transform: scale(.8); transform-origin: top right; }
+}
+@container (max-width: 280px) {
+  .clock-workshop { top: 36px; right: 12px; width: 48cqw; }
 }
 @media (prefers-reduced-motion: reduce) {
   .clock-deck__arrival, .clock-lobby__welcome > p, .clock-lobby__welcome h1 > span { animation: none; }

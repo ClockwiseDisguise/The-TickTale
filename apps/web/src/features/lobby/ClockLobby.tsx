@@ -21,7 +21,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'custom', dialNumber: 4, name: '自定义剧本', english: 'THE CUSTOM SCRIPT', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '敬请期待', label: '自定义剧本，即将开放', icon: ScrollText, open: () => {} },
+    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '尚未开放', label: '剧本工坊，尚未开放', icon: ScrollText, open: undefined },
     { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
     { id: 'wiki', dialNumber: 3, name: '钟楼 Wiki', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: BookOpen, open: () => onNavigate('wiki') },
@@ -103,7 +103,19 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
                 {item.id === 'play' ? <img className="clock-story__scene" src="/art/clocktower-poster.webp" alt="" draggable={false} /> : item.id === 'wiki' ? <>
                   <img className="clock-story__moon" src="/clock-lobby/moon-ring-large.png" alt="" draggable={false} />
                   <img className="clock-story__book" src="/card-back/1.webp" alt="" draggable={false} />
-                </> : item.id === 'custom' ? <img className="clock-story__box" src="/art/custom-script-box.webp" alt="" draggable={false} /> : <div className="clock-study">
+                </> : item.id === 'custom' ? <div className="clock-workshop">
+                  <div className="clock-workshop__sheet clock-workshop__sheet--back" />
+                  <div className="clock-workshop__sheet clock-workshop__sheet--front">
+                    <ScrollText className="clock-workshop__seal" size={22} strokeWidth={1.2} />
+                    <div className="clock-workshop__roles">
+                      <img src="/char-avatar/Fortuneteller.webp" alt="" draggable={false} />
+                      <span /><span />
+                      <img src="/char-avatar/Ravenkeeper.webp" alt="" draggable={false} />
+                      <span /><span />
+                    </div>
+                  </div>
+                  <img className="clock-workshop__box" src="/art/custom-script-box.webp" width={256} height={256} alt="" draggable={false} />
+                </div> : <div className="clock-study">
                   <img className="clock-study__dial" src="/clock-lobby/circle-texture-whole.png" alt="" draggable={false} />
                   <img className="clock-study__back" src="/card-back/1.webp" alt="" draggable={false} />
                   <div className="clock-study__card clock-study__card--raven">
@@ -122,7 +134,11 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
               </div>
               <div className="clock-story__top"><CardIcon size={20} strokeWidth={1.2} /><span>{item.english}</span></div>
               <div className="clock-story__copy"><span className="clock-story__caption">{item.caption}</span><h2>{item.name}</h2><p>{item.description}</p>
-                <div className="clock-story__bottom"><button type="button" tabIndex={active ? 0 : -1} aria-label={item.label} onClick={event => { if (!active) { event.stopPropagation(); select(index); } else item.open(); }}>{item.action}</button><span>{item.detail}</span></div>
+                <div className="clock-story__bottom">
+                  {item.open ? <button type="button" tabIndex={active ? 0 : -1} aria-label={item.label} onClick={event => { if (!active) { event.stopPropagation(); select(index); } else item.open?.(); }}>{item.action}</button>
+                    : <div className="clock-story__availability"><Clock3 size={16} strokeWidth={1.4} aria-hidden="true" /><span>{item.action}</span></div>}
+                  <span>{item.detail}</span>
+                </div>
               </div>
             </article>;
           })}

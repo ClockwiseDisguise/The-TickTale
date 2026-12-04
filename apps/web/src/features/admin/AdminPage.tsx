@@ -7,6 +7,7 @@ import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
+import { notify } from '../../shared/ui/useToast';
 import { preservePanelViewport } from '../../shared/motion';
 import { isOffset, isRecord, isString, useHashTab, useViewState, ViewStateProvider } from '../../shared/pageState';
 import { HttpFailure } from '../../shared/network';
@@ -83,7 +84,6 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
-  const [notice, setNotice] = useState('');
   const [viewed, setViewed] = useViewState<{ id: string; displayName: string } | null>('viewedAccount', null,
     (value): value is { id: string; displayName: string } | null => value === null || (isRecord(value) && isString(value.id) && isString(value.displayName)));
   const resource = JSON.stringify([tab, tab === 'accounts' ? query : '', status, offset]);
@@ -114,7 +114,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     reading.current = false;
     setState(current => ({ status: 'error', resource: current.resource, message: '管理权限已失效，请重新登录管理员账号。' }));
     setAction(null); setViewed(null); setEmail(''); setPassword(''); setPasswordConfirmation('');
-    setActionError(''); setFieldError(''); setConfirmError(''); setNotice('');
+    setActionError(''); setFieldError(''); setConfirmError('');
   }
   function refresh() {
     if (reading.current || writing.current) return;
@@ -129,7 +129,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     if (next === tab) return;
     preservePanelViewport(panel.current);
     setState({ status: 'loading', resource: '' });
-    setGameId(''); setTab(next); setNotice(''); setViewed(null);
+    setGameId(''); setTab(next); setViewed(null);
   }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
@@ -144,25 +144,29 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       if ([...password].length < 8) { setFieldError('新密码需为 8–128 个字符'); return; }
       if (password !== passwordConfirmation) { setConfirmError('两次输入的密码不一致'); return; }
     }
-    writing.current = true; setBusy(true); setNotice('');
+    writing.current = true; setBusy(true);
     try {
       if (action.kind === 'room') {
         await closeRoom(action.room.id);
-        setNotice(`房间「${action.room.title}」已关闭。`);
+        notify(`房间「${action.room.title}」已关闭。`, 'success');
       } else if (action.kind === 'account') {
         await updateAccountStatus(action.account.id, action.account.status === 'active' ? 'disabled' : 'active');
-        setNotice(`账号「${action.account.displayName}」已${action.account.status === 'active' ? '停用' : '启用'}。`);
+        notify(`账号「${action.account.displayName}」已${action.account.status === 'active' ? '停用' : '启用'}。`, 'success');
       } else if (action.kind === 'email') {
         const updated = await updateAccountEmail(action.account.id, email.trim());
-        setNotice(`账号「${updated.account.displayName}」的邮箱已更新。`);
+        notify(`账号「${updated.account.displayName}」的邮箱已更新。`, 'success');
       } else {
         await resetAccountPassword(action.account.id, password);
-        setNotice(`账号「${action.account.displayName}」的密码已重置。`);
+        notify(`账号「${action.account.displayName}」的密码已重置。`, 'success');
       }
       setAction(null); setRevision(value => value + 1);
     } catch (error) {
       if (error instanceof HttpFailure && error.status === 403) clearPermission();
-      else setActionError(describeActionError(error));
+      else {
+        const message = describeActionError(error);
+        if (error instanceof HttpFailure && ['invalid-email', 'email-taken', 'invalid-password'].includes(error.code ?? '')) setActionError(message);
+        else notify(message, 'error');
+      }
     } finally { writing.current = false; setBusy(false); }
   }
   const loading = state.resource !== resource || state.status === 'loading';
@@ -195,7 +199,6 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
         <button type="button" className="button button--ghost refresh-button" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </form>
-      {notice && <p className="admin-notice text-success" role="status">{notice}</p>}
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
       {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />

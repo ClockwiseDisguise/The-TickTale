@@ -16,12 +16,12 @@ const ROLES: RoleDto[] = [
 ];
 
 const NEIGHBOURS: { id: string; name: string; avatar: string; host?: boolean }[] = [
-  { id: 'demo-cold-recorder', name: '冷面书记', avatar: aiAvatarUrl(5)!, host: true },
-  { id: 'demo-haughty-miss', name: '傲娇小姐', avatar: aiAvatarUrl(2)! },
-  { id: 'demo-old-letter', name: '旧信使', avatar: aiAvatarUrl(9)! },
-  { id: 'demo-pink-elf', name: '粉精灵', avatar: aiAvatarUrl(11)! },
-  { id: 'demo-smiling-fox', name: '笑面狐', avatar: aiAvatarUrl(4)! },
-  { id: 'demo-timid-canary', name: '怯雀', avatar: aiAvatarUrl(7)! },
+  { id: 'demo-cold-recorder', name: '阿哲', avatar: aiAvatarUrl(5)!, host: true },
+  { id: 'demo-haughty-miss', name: '小夏', avatar: aiAvatarUrl(2)! },
+  { id: 'demo-old-letter', name: '老周', avatar: aiAvatarUrl(9)! },
+  { id: 'demo-pink-elf', name: '小桃子', avatar: aiAvatarUrl(11)! },
+  { id: 'demo-smiling-fox', name: '阿杰同学', avatar: aiAvatarUrl(4)! },
+  { id: 'demo-timid-canary', name: '小雨点', avatar: aiAvatarUrl(7)! },
 ];
 
 const seatId = (number: number) => `seat-${number}`;

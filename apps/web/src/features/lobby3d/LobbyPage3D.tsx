@@ -4,6 +4,7 @@ import type { AccountPage } from '../../app/shell/AccountLobby';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
+import { notify } from '../../shared/ui/useToast';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
 import { EntryGlyph } from './glyphs';
@@ -37,6 +38,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   const [icons, setIcons] = useState<Map<Lobby3DEntryId, HTMLCanvasElement> | null>(null);
   const [failed, setFailed] = useState(false);
+  const fallbackAnnounced = useRef(false);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
   const [cardVisible, setCardVisible] = useState(false);
   const [hovered, setHovered] = useState<Lobby3DEntryId | null>(null);
@@ -99,6 +101,10 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       });
     } catch {
       setFailed(true);
+      if (!fallbackAnnounced.current) {
+        fallbackAnnounced.current = true;
+        notify('当前设备不支持 3D 星环，已切换为列表视图。', 'info');
+      }
       return;
     }
     sceneRef.current = scene;
@@ -185,7 +191,6 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
     {!failed && <div className={`lobby3d-hover${hovered ? ' is-visible' : ''}`} aria-hidden="true">{hovered ? entryById(hovered).title : ''}</div>}
 
-    {failed && <p className="lobby3d-note" role="status">当前设备不支持 3D 星环，已切换为列表视图。</p>}
     {loading && <div className="lobby3d-loading"><LoadingDots label="正在点亮星环…" /></div>}
 
     {cardVisible && selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title">

@@ -16,6 +16,7 @@ export interface VoteResult { actorId?: string; targetId: string; votes: number;
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
+  draftNotices?: { actionId: string; version: number; message: string }[];
   evilChat?: GameDto['evilChat'];
   manualProgression?: true;
   deliveryDelay: { minSeconds: number; maxSeconds: number };
@@ -43,7 +44,7 @@ export interface GameSnapshot {
   lifecycle?: GameDto['lifecycle'];
   resolving?: boolean;
   rolesDealt?: boolean;
-  network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; enabledRoleIds: string[] };
+  network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; commandFailure?: number; enabledRoleIds: string[] };
   script: ScriptDto | null; roles: RoleDto[]; setupChoices: { seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];
   nightInformation?: NightInformation[];
   actionHistory?: NightAction[];

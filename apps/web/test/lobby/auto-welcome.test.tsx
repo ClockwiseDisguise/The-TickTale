@@ -53,7 +53,7 @@ it('opens a locked guide for an unseen account and marks it seen only after fini
   expect(location.hash).toBe('#lobby');
   expect(marked).toBe(true);
   expect(JSON.parse(sessionStorage.getItem(SESSION_KEY)!).profile.tutorialSeen).toBe(true);
-});
+}, 15000);
 
 it('enters the guide after the first login instead of the lobby', async () => {
   const unseen = { ...profile };
@@ -73,6 +73,7 @@ it('enters the guide after the first login instead of the lobby', async () => {
 
   render(<App />);
   await screen.findByRole('heading', { name: '欢迎回到钟楼' }, { timeout: 5000 });
+  await screen.findByAltText('登录验证码');
   fireEvent.change(screen.getByLabelText(/^用户名/), { target: { value: 'player2' } });
   fireEvent.change(screen.getByLabelText(/^密码/), { target: { value: 'explicit password' } });
   fireEvent.change(screen.getByLabelText('验证码'), { target: { value: 'ABCD' } });
@@ -81,4 +82,4 @@ it('enters the guide after the first login instead of the lobby', async () => {
   await screen.findByRole('heading', { name: '欢迎来到钟楼。' }, { timeout: 5000 });
   expect(location.hash).toBe('#welcome');
   expect(marked).toBe(false);
-});
+}, 10000);

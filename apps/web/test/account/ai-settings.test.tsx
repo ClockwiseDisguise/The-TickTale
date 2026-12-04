@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AiModelEntrySummaryDto, AiPresetDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
 import { AiSettings } from '../../src/features/account/AiSettings';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { clearToasts } from '../../src/shared/ui/useToast';
 
 const presets: AiPresetDto[] = [
   { id: 'preset_one', name: '公共服务', baseUrl: 'https://api.example.com/v1/chat/completions', capabilities: { thinking: true, reasoningEfforts: [] } },
@@ -23,7 +25,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 function apiFetcher({ initial = [savedEntry], availablePresets = presets, update, test }: {
   initial?: AiModelEntrySummaryDto[];
@@ -60,7 +62,7 @@ function apiFetcher({ initial = [savedEntry], availablePresets = presets, update
 
 async function open(fetcher: ReturnType<typeof vi.fn>, empty = false) {
   vi.stubGlobal('fetch', fetcher);
-  render(<AiSettings />);
+  render(<><AiSettings /><ToastViewport /></>);
   if (empty) await screen.findByText('尚未配置 AI 模型');
   else await screen.findByLabelText(/^模型名/);
 }
@@ -84,7 +86,8 @@ it('adds and reorders models, submits only preset ids, and clears plaintext keys
   fireEvent.change(screen.getAllByLabelText(/^API Key/)[1]!, { target: { value: ' new-secret ' } });
   fireEvent.click(screen.getByRole('button', { name: '上移模型 2' }));
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+  await screen.findByText('AI 设置已保存。');
+  expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText('AI 设置已保存。')).toBeNull();
 
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest & { entries: Record<string, unknown>[] };
@@ -107,7 +110,7 @@ it('submits the selected thinking mode for both saving and connection testing', 
   expect(JSON.parse(String(testCall?.[1]?.body)).thinking).toBe('enabled');
 
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+  await screen.findByText('AI 设置已保存。');
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   const body = JSON.parse(String(write?.[1]?.body)) as UpdateAiSettingsRequest;
   expect(body.entries[0]?.thinking).toBe('enabled');
@@ -269,7 +272,7 @@ it('requires a new key after changing presets but allows a blank key for the ori
   fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_one' } });
   expect(screen.getByText('已保存')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+  await screen.findByText('AI 设置已保存。');
   const write = request.mock.calls.find(([, init]) => init?.method === 'PUT');
   expect(JSON.parse(String(write?.[1]?.body)).entries[0].apiKey).toBe('');
 });
@@ -287,7 +290,7 @@ it('marks an unavailable preset and requires both a replacement and a new key', 
   expect(screen.getByText('新增条目、更换预设或密钥失效后必须重新填写。')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/^API Key/), { target: { value: 'replacement-secret' } });
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+  await screen.findByText('AI 设置已保存。');
 });
 
 it('tests a saved entry with the stored key and reports round-trip latency', async () => {
@@ -344,9 +347,24 @@ it('clears all entries and saved keys only after confirmation', async () => {
   expect(within(dialog).getByText(/删除全部模型条目及已保存的 API Key/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: '确认清空' }));
   await screen.findByText('AI 设置与已保存的 API Key 已清空。');
+  expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText('AI 设置与已保存的 API Key 已清空。')).toBeNull();
   expect(screen.getByText('尚未配置 AI 模型')).toBeTruthy();
   expect(screen.queryByLabelText(/^API Key/)).toBeNull();
   expect(request).toHaveBeenCalledWith('/api/accounts/me/ai-settings', expect.objectContaining({ method: 'DELETE' }));
+});
+
+it('announces a failed clear outside the still-open confirmation dialog', async () => {
+  const normal = apiFetcher();
+  await open(vi.fn(async (path: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') throw new TypeError('offline');
+    return normal(path, init);
+  }));
+  fireEvent.click(screen.getByRole('button', { name: '清空配置' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认清空' }));
+  const message = 'AI 设置未能保存，请检查网络后重试。';
+  expect((await screen.findByText(message)).closest('.toast')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBe(dialog);
 });
 
 it('retains a failed save for retry and prevents duplicate writes', async () => {
@@ -365,8 +383,19 @@ it('retains a failed save for retry and prevents duplicate writes', async () => 
   expect(request.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1);
   await act(async () => { release(); });
   expect(await screen.findByText('配置不符合要求，请检查模型名、服务预设和 API Key。')).toBeTruthy();
+  expect(within(document.querySelector('.ai-settings') as HTMLElement).getByText('配置不符合要求，请检查模型名、服务预设和 API Key。')).toBeTruthy();
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('retry-secret');
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
-  await screen.findByText('AI 设置已保存（出于安全考虑，密钥不会明文显示）。');
+  await screen.findByText('AI 设置已保存。');
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('');
+});
+
+it('shows a transient save failure in a toast while retaining the draft', async () => {
+  await open(apiFetcher({ update: () => { throw new TypeError('offline'); } }));
+  fireEvent.change(screen.getByLabelText(/^API Key/), { target: { value: 'retry-secret' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  const message = 'AI 设置未能保存，请检查网络后重试。';
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText(message)).toBeNull();
+  expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('retry-secret');
 });

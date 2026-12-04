@@ -6,13 +6,15 @@ import { AuthForm } from '../../src/features/account/AuthForms';
 import { SettingsPage } from '../../src/features/account/SettingsPage';
 import { RoomForm } from '../../src/features/lobby/LobbyPages';
 import { useToast, type Notify } from '../../src/shared/ui/useToast';
+import { clearToasts } from '../../src/shared/ui/useToast';
+import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { profile } from '../fixtures/snapshots';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 function WithToast({ children }: { children: (notify: Notify) => ReactNode }) {
-  const { notify, toast } = useToast();
-  return <>{children(notify)}{toast}</>;
+  const { notify } = useToast();
+  return <>{children(notify)}<ToastViewport /></>;
 }
 
 it('shows an authentication failure once beside the form and refreshes the captcha', async () => {
