@@ -79,6 +79,8 @@ export function createRoomAiDelivery(options: {
   const lastSpeech = new Map<string, number>();
   const lastAttempt = new Map<string, number>();
   const spokenToday = new Set<string>();
+  const spokenCountTotal = new Map<string, number>();
+  const attemptCountToday = new Map<string, number>();
   const attemptedToday = new Set<string>();
   let publicAttempt = 0;
   let ambientDay: number | undefined;
@@ -211,6 +213,7 @@ export function createRoomAiDelivery(options: {
       notePublicTurn(group.day, event.lastSeq, event.playerId);
       lastCompletedPublicSeq = Math.max(lastCompletedPublicSeq, event.lastSeq);
       lastSpeech.set(event.playerId, now());
+      spokenCountTotal.set(event.playerId, (spokenCountTotal.get(event.playerId) ?? 0) + 1);
       if (group.day === ambientDay) {
         spokenToday.add(event.playerId);
         if (group.counted) ambientSpoken++;
@@ -327,6 +330,7 @@ export function createRoomAiDelivery(options: {
       publicTurns.set(id, { playerId, phase, day: game.dayNumber, counted, trigger: task.trigger, opening });
       lastAttempt.set(playerId, ++publicAttempt);
       attemptedToday.add(playerId);
+      attemptCountToday.set(playerId, (attemptCountToday.get(playerId) ?? 0) + 1);
     }
     try { options.onSchedule?.(structuredClone({ requestId: id, playerId, seat: seatNumber, opportunityId, task, requestTask, deadlineAt })); }
     catch { /* Observers cannot change scheduling. */ }
@@ -437,7 +441,12 @@ export function createRoomAiDelivery(options: {
     if (!candidates.length) return undefined;
     const unattempted = candidates.filter(entry => !attemptedToday.has(entry.seat.actor.id));
     const newlyDead = unattempted.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.(entry.snapshot.game.dayNumber));
-    const pool = newlyDead.length ? newlyDead : unattempted.length ? unattempted : candidates;
+    const basePool = newlyDead.length ? newlyDead : unattempted.length ? unattempted : candidates;
+    // Balance total attempts today (including anchored wakes) without letting
+    // persistently silent or failing seats starve healthy ones.
+    const attemptsOf = (entry: ActiveSeat) => attemptCountToday.get(entry.seat.actor.id) ?? 0;
+    const minAttempts = Math.min(...basePool.map(attemptsOf));
+    const pool = basePool.filter(entry => attemptsOf(entry) === minAttempts);
     const lastTurn = (entry: ActiveSeat) => lastAttempt.get(entry.seat.actor.id) ?? 0;
     const oldest = Math.min(...pool.map(lastTurn));
     const tied = pool.filter(entry => lastTurn(entry) === oldest);
@@ -613,6 +622,9 @@ export function createRoomAiDelivery(options: {
       if (dawnDeaths.has(seat) || (player.snapshot()?.game?.dayNumber === day && player.diedToday?.(day))) newlyDead.push(accountId);
       else if (aliveSeats.has(seat) && !spokenToday.has(accountId)) alive.push(accountId);
     }
+    alive.sort((a, b) =>
+      (spokenCountTotal.get(a) ?? 0) - (spokenCountTotal.get(b) ?? 0)
+      || (lastSpeech.get(a) ?? -Infinity) - (lastSpeech.get(b) ?? -Infinity));
     openingQueue = [...newlyDead, ...alive].slice(0, timing.laterDayOpeningSeats);
   }
 
@@ -673,6 +685,7 @@ export function createRoomAiDelivery(options: {
       ambientDay = day;
       enterSpeakerDay(day);
       spokenToday.clear();
+      attemptCountToday.clear();
       attemptedToday.clear();
       ambientSpoken = ambientSequence = chainDepth = 0;
       nextAmbientAt = now();

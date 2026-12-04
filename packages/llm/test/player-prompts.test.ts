@@ -239,7 +239,7 @@ it('uses one public prefix and puts private speech and action guidance in their 
   expect(gift[0].content).toContain(content.prompts.action.commonRules);
   expect(gift[1].content).not.toContain('小恶魔行动卡');
   expect(actionUser.task.candidateHints).toEqual([{ seat: 1, alive: true, isSelf: true }, { seat: 2, alive: true }]);
-  expect(actionUser.persona).toEqual({ summary: personaCard.summary, traits: personaCard.traits });
+  expect(actionUser).not.toHaveProperty('persona');
   expect(actionUser).not.toHaveProperty('myPastStatements');
   expect(actionUser).not.toHaveProperty('roleStrategies');
 });
@@ -379,12 +379,12 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
     'self', 'information',
     'actions', 'privateLog',
     'memory', 'strategy', 'mood',
-    'persona', 'taskGuide', 'task', 'contract',
+    'taskGuide', 'task', 'contract',
   ]);
   expect(user.alignmentGuide).toBe(content.prompts.shared.alignments.good);
   const { task, contract, persona: personaBlock, mood: moodBlock, myPastStatements,
     roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = user;
-  const { task: voteTask, contract: voteContract, persona: votePersonaBlock, mood: voteMoodBlock,
+  const { task: voteTask, contract: voteContract, mood: voteMoodBlock,
     taskGuide: voteGuide, alignmentGuide: voteAlignment, publicLog: votePublicLog,
     privateLog: votePrivateLog, ...voteBlocks } = voteUser;
   expect([voteAlignment, votePublicLog, votePrivateLog]).toEqual([alignmentGuide, publicLog, privateLog]);
@@ -401,7 +401,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual(cardProjection);
   expect(moodBlock).toEqual({ kind: 'calm', intensity: 1 });
-  expect(votePersonaBlock).toEqual({ summary: personaCard.summary, traits: personaCard.traits });
+  expect(voteUser).not.toHaveProperty('persona');
   expect(voteMoodBlock).toEqual(moodBlock);
   expect(task).toEqual(speech);
   expect(voteTask).toEqual(vote);
@@ -420,7 +420,7 @@ it.each([vote, nominate])('gives $kind a compact user contract and shares the sp
   const messages = buildPlayerMessages(content, fixed, input, task, { repair: true });
   const user = JSON.parse(messages[1].content);
   expect(messages[0]).toEqual(buildPlayerMessages(content, fixed, input, speech)[0]);
-  expect(user.persona).toEqual({ summary: personaCard.summary, traits: personaCard.traits });
+  expect(user).not.toHaveProperty('persona');
   expect(user.memory).toEqual(input.memory);
   expect(user.contract.allowMemory).toBe(false);
   expect(messages[0].content).toContain('为 `false` 时严禁输出 `update.memory`');
@@ -642,4 +642,15 @@ it('shares the same system bytes across all seats, speech channels and action ki
       expect(Buffer.from(system.content)).toEqual(shared);
     }
   }
+});
+
+it('adds concise thinking guidance only for speech tasks on day 3 and later', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, { ...seat, playerCount: 8 });
+  const day2Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 2 } }, speech)[1].content);
+  const day3Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 3 } }, speech)[1].content);
+  const day3Vote = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 3 } }, vote)[1].content);
+  expect(day2Speech.task.thinkingBudgetHint).toBeUndefined();
+  expect(day3Speech.task.thinkingBudgetHint).toContain('第 3 天及以后');
+  expect(day3Vote.task.thinkingBudgetHint).toBeUndefined();
 });

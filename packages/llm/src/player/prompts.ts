@@ -125,7 +125,10 @@ export function buildPlayerMessages(
   const candidateHints = task.kind === 'choosePlayers' || task.kind === 'ability' ? buildActionCandidateHints(context, task) : [];
   const personaPayload = isSpeech
     ? { maxBubbles, summary, traits, style, stress, rewrites, avoid }
-    : { summary, traits };
+    : undefined;
+  const thinkingBudgetHint = isSpeech && self.day >= 3
+    ? '当前已进入中后期（第 3 天及以后），内部思考请简练收敛：直接抓最核心的 1–2 条矛盾与最终结论，不要反复枚举细枝末节或逐字推敲措辞，留足输出预算写出完整合法的 JSON。'
+    : undefined;
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
@@ -140,10 +143,11 @@ export function buildPlayerMessages(
       memory,
       strategy,
       mood: persona.mood,
-      persona: personaPayload,
+      ...(personaPayload && { persona: personaPayload }),
       ...(!isSpeech && { taskGuide: action.tasks[task.kind] }),
       task: { ...promptTask, ...(candidateHints.length > 0 && { candidateHints }),
-        ...(ineligibleSeats.length > 0 && { ineligibleSeats }) },
+        ...(ineligibleSeats.length > 0 && { ineligibleSeats }),
+        ...(thinkingBudgetHint && { thinkingBudgetHint }) },
       contract: buildDynamicTurnContract(task, context, maxBubbles),
       ...(!isSpeech && options?.repair && { repair }),
     }) },

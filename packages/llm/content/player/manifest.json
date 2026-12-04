@@ -1,6 +1,6 @@
 {
   "protocolVersion": "player-turn-v5",
-  "contentVersion": "player-2026-12-03.2",
+  "contentVersion": "player-2026-12-03.3",
   "shared": {
     "common": "shared/common.md",
     "output": "shared/output.md",
