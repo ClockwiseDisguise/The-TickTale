@@ -1,5 +1,5 @@
 .action-card__ownership { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
-.action-card.game-stack > .ability-description { margin: 0; }
+.action-card__intro > .ability-description { margin: 0; }
 .action-card.game-stack > .button--primary { width: 100%; }
 .information-tokens {
   display: grid;

@@ -314,6 +314,10 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-box--dynamic > .game-box__content { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 .game-panel-body > .game-panel-body, .game-section .game-panel-body { padding: 0; }
 .game-stack { display: flex; flex-direction: column; gap: 16px; }
+.game-app .action-card.game-stack > :is(.selection-choice, .information-tokens) { margin-block: 0; }
+.game-app .action-card__intro { display: grid; gap: 4px; padding-top: 2px; }
+.game-app .action-card__intro > .action-card__heading { display: block; margin: 0; }
+.game-app .action-card__heading h3 { display: inline; margin: 0 8px 0 0; }
 .game-section { padding-top: 16px; margin-top: 0; }
 .game-section > .section-heading { margin-bottom: 10px; }
 .game-section > :last-child { margin-bottom: 0; }

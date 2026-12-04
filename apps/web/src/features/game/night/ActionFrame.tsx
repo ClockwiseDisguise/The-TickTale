@@ -24,9 +24,10 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
   const waitingText = pending ? submittedText : delegated ? '行动已超时，由说书人托管选择。'
     : waiting ?? (storyteller ? '等待说书人处理…' : `等待${actorName}完成选择…`);
   return <section className={`action-card game-stack${delegated ? ' action-card--delegated' : ''}${className ? ` ${className}` : ''}`}>
-    <div className="section-heading"><h3>{title ?? nightActionName(action)}</h3></div>
-    <p className="action-card__ownership">{ownership}</p>
-    {(description ?? action.decision?.prompt ?? action.trigger) && <p className="ability-description">{description ?? action.decision?.prompt ?? action.trigger}</p>}
+    <header className="action-card__intro">
+      <div className="section-heading action-card__heading"><h3>{title ?? nightActionName(action)}</h3><span className="action-card__ownership">{ownership}</span></div>
+      {(description ?? action.decision?.prompt ?? action.trigger) && <p className="ability-description">{description ?? action.decision?.prompt ?? action.trigger}</p>}
+    </header>
     {action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" />}
     {allowed || (submitted && pending) ? <>{children}{submitted && <p role="status">{submittedText}</p>}</>
       : <div className="game-waiting"><Moon size={24} aria-hidden="true" /><p role="status">{waitingText}</p></div>}

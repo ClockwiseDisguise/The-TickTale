@@ -170,6 +170,10 @@
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
 .game-section > :last-child { margin-bottom: 0; }
 .action-card .game-stack { gap: 12px; }
+.game-app .action-card.game-stack > :is(.selection-choice, .information-tokens) { margin-block: 0; }
+.game-app .action-card__intro { display: grid; gap: 8px; padding-top: 4px; }
+.game-app .action-card__intro > .action-card__heading { display: block; margin: 0; }
+.game-app .action-card__heading h3 { display: inline; margin: 0 12px 0 0; }
 .game-app .typed-decision-action > .section-heading, .typed-decision-action > .ability-description { margin: 0; }
 .typed-decision-action > .information-card { margin-block: 0; }
 .confirmation-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
