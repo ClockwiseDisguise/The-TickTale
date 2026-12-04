@@ -237,7 +237,7 @@ export function AvatarFrames() {
 
   return <>
     <div className="invitation-toolbar">
-      <div><h2>头像框素材</h2><p className="muted">上传并维护玩家可选的头像框；停用不影响已佩戴账号，删除会移除佩戴状态。</p></div>
+      <div><h2>头像框素材</h2><p className="muted">上传并维护玩家可选的头像框。</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增头像框</button>

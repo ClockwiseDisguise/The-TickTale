@@ -37,10 +37,16 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
   const search = queryString({ ...filters, afterAt: cursor?.at, afterGameId: cursor?.gameId });
   const watchNewGames = !!onDebug && !cursor && filters.source !== 'legacy' && (!filters.status || filters.status === 'running');
   return <section className={onDebug ? 'archive-workspace' : 'records-history archive-workspace'}>
-    <div className="records-toolbar"><h2>{onDebug ? '对局记录' : '我的对局'}</h2>{!onDebug && <div className="records-switch" role="group" aria-label="对局范围">
-      <button type="button" aria-pressed={!filters.favorites} onClick={() => filter('favorites', '')}>全部对局</button>
-      <button type="button" aria-pressed={!!filters.favorites} onClick={() => filter('favorites', 'true')}><Star size={15} />收藏对局</button>
-    </div>}</div>
+    <div className="records-toolbar">
+      <div>
+        <h2>{onDebug ? '对局记录' : '我的对局'}</h2>
+        {onDebug && <p className="muted">按阵容、状态、来源与说书人筛选全部对局记录，查看详情与复盘。</p>}
+      </div>
+      {!onDebug && <div className="records-switch" role="group" aria-label="对局范围">
+        <button type="button" aria-pressed={!filters.favorites} onClick={() => filter('favorites', '')}>全部对局</button>
+        <button type="button" aria-pressed={!!filters.favorites} onClick={() => filter('favorites', 'true')}><Star size={15} />收藏对局</button>
+      </div>}
+    </div>
     <div className="archive-filters">
       <SelectFilter label="玩家阵容" value={filters.roster} options={roster} change={value => filter('roster', value)} />
       <SelectFilter label="对局状态" value={filters.status} options={status} change={value => filter('status', value)} />

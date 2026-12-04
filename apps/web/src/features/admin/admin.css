@@ -13,12 +13,16 @@
 .admin-body :is(.admin-section-heading, .invitation-toolbar, .status-toolbar, .records-toolbar) h2,
 .admin-body > .archive-workspace > h2 { margin: 0; font-family: var(--font-display); font-size: var(--admin-title-size); font-weight: 600; line-height: 1.4; letter-spacing: .02em; overflow-wrap: anywhere; }
 .admin-body .admin-section-heading > p,
-.admin-body :is(.invitation-toolbar, .status-toolbar) > div:first-child > p { margin: var(--admin-description-gap) 0 0; max-width: 65ch; color: var(--muted); font-family: var(--font-body); font-size: var(--admin-description-size); line-height: 1.65; text-wrap: pretty; }
+.admin-body :is(.invitation-toolbar, .status-toolbar, .records-toolbar) > div:first-child > p { margin: var(--admin-description-gap) 0 0; max-width: 65ch; color: var(--muted); font-family: var(--font-body); font-size: var(--admin-description-size); line-height: 1.65; text-wrap: pretty; }
 .admin-row-main > small { color: var(--blue); }
 .admin-page .archive-facts dd, .admin-page .status-card dd { color: var(--blue); }
 .admin-page .attempt-detail .archive-facts dt { color: #c5b999; }
 .admin-page .attempt-detail .archive-facts dd { color: var(--text); }
-.admin-section-heading { margin-bottom: 20px; }
+.admin-section-heading,
+.admin-body > .invitation-toolbar,
+.admin-body > .status-toolbar,
+.admin-body > .archive-workspace > .records-toolbar,
+.admin-body > .archive-workspace > .admin-section-heading { align-items: flex-start; margin: 0 0 16px; }
 .admin-identity { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -27,9 +31,21 @@
   .admin-navigation__mobile { display: flex; flex-direction: row; align-items: center; gap: 12px; margin: 0; }
   .admin-navigation__mobile > select { flex: 1; min-width: 0; }
 }
-.admin-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-.admin-filters > .field:first-child:has(.admin-search) { flex: 1 1 240px; max-width: 380px; }
-.admin-filters > .field { flex: 0 1 180px; min-width: 140px; }
+.admin-filters,
+.admin-page .archive-workspace > .archive-filters,
+.admin-page .archive-workspace > .admin-filter-card {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-raised) 18%, transparent);
+}
+.admin-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px 14px; }
+.admin-filters > .field:first-child:has(.admin-search) { flex: 1 1 240px; max-width: 360px; }
+.admin-filters > .field { flex: 0 0 180px; min-width: 150px; }
+.admin-filters > .refresh-button { margin-left: auto; flex-shrink: 0; }
+.admin-page .admin-filter-card .archive-filters { margin: 0; }
+.admin-page .admin-filter-card .archive-filter-actions { margin: 10px 0 0; }
 .ai-preset-limit-field { max-width: 240px; }
 .admin-search { display: flex; gap: 8px; }
 .admin-list { padding: 0; margin: 20px 0 0; list-style: none; }
@@ -109,18 +125,21 @@
 .invitation-status { font-size: .875rem; color: var(--subtle); }
 .invitation-status--active { color: var(--gold); }
 .invitation-status--used { color: var(--success); }
-.invitation-create-form { margin-top: 24px; }
-.invitation-kinds { display: flex; flex-wrap: wrap; gap: 24px; margin: 0 0 20px; padding: 0; border: 0; }
-.invitation-kinds legend { margin-bottom: 12px; font-weight: 600; font-size: .875rem; }
-.invitation-kinds label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.invitation-kinds input { accent-color: var(--gold); width: 18px; height: 18px; }
-.invitation-config { display: grid; grid-template-columns: minmax(0, 260px) max-content; align-items: center; justify-content: start; gap: .45rem 16px; }
-.invitation-config > .field__label { grid-column: 1; grid-row: 1; }
-.invitation-config > input { grid-column: 1; grid-row: 2; }
-.invitation-config > .field__hint { grid-column: 1; grid-row: 3; margin: 0; }
-.invitation-config > .button { grid-column: 2; grid-row: 2; }
-.invitation-config-description { grid-column: 1; grid-row: 1; margin: 0; }
-.invitation-config--permanent > .button { grid-row: 1; }
+.invitation-create-form { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--surface-raised) 18%, transparent); }
+.invitation-create-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; min-height: 56px; }
+.invitation-create-row > .button { flex-shrink: 0; margin-left: auto; }
+.invitation-limit-field { flex: 0 0 220px; width: 220px; }
+.invitation-create-hint { margin: 0; }
+.invitation-kinds { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; border: 0; }
+.invitation-kinds legend { margin-bottom: 4px; color: var(--muted); font-weight: 500; font-size: .8125rem; line-height: 1.4; }
+.invitation-kinds label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: .875rem; }
+.invitation-kinds input { accent-color: var(--gold); width: 16px; height: 16px; }
+.invitation-kinds--segmented .invitation-kinds__group { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface-soft); }
+.invitation-kinds--segmented .invitation-kinds__group > label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 14px; color: var(--muted); font-size: .8125rem; line-height: 1.4; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.invitation-kinds--segmented .invitation-kinds__group > label + label { border-left: 1px solid var(--line); }
+.invitation-kinds--segmented .invitation-kinds__group > label:hover { color: var(--text); }
+.invitation-kinds--segmented .invitation-kinds__group > label.is-selected { background: color-mix(in srgb, var(--surface-raised) 82%, var(--gold)); color: var(--gold-bright); font-weight: 500; }
+.invitation-kinds--segmented .invitation-kinds__group > label:has(:focus-visible) { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
 .status-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
 .status-toolbar > .button { flex-shrink: 0; }
 .status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
@@ -158,9 +177,12 @@
   .status-network-identity { flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
   .status-network-traffic { flex-wrap: wrap; }
   .admin-body { --admin-title-size: 1.125rem; --admin-description-size: .875rem; --admin-description-gap: 4px; padding: 12px; }
-  .admin-filters { flex-wrap: wrap; gap: 8px; }
-  .admin-filters > .field:first-child:has(.admin-search) { flex-basis: 100%; }
-  .admin-filters > .field { flex: 1; min-width: 0; }
+  .admin-filters { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .admin-filters > .field:first-child:has(.admin-search) { flex-basis: 100%; max-width: none; }
+  .admin-filters > .field { flex: 1 1 140px; min-width: 0; }
+  .admin-filters > .refresh-button { margin-left: 0; }
+  .admin-page .archive-workspace > .archive-filters,
+  .admin-page .archive-workspace > .admin-filter-card { padding: 10px 12px; }
   .admin-search { min-width: 0; }
   .admin-search > input { min-width: 0; width: 100%; }
   .admin-search > .button { flex: none; align-self: center; }
@@ -181,14 +203,14 @@
   .admin-page .pagination > div { gap: 8px; }
   .invitation-toolbar, .invitation-copy { flex-direction: column; align-items: stretch; gap: 12px; }
   .invitation-toolbar > .button { align-self: flex-start; }
-  .invitation-create-form { margin-top: 16px; }
-  .invitation-kinds { gap: 8px 16px; margin-bottom: 16px; }
-  .invitation-kinds legend { margin-bottom: 8px; }
-  .invitation-kinds label { min-height: 44px; font-size: .8125rem; }
+  .invitation-create-form { margin-top: 14px; padding: 12px; }
+  .invitation-create-row { min-height: 0; }
+  .invitation-limit-field { flex: 1 1 100%; width: auto; }
+  .invitation-create-row > .button { margin-left: 0; }
+  .invitation-kinds { gap: 8px 16px; margin-bottom: 0; }
+  .invitation-kinds legend { margin-bottom: 6px; }
+  .invitation-kinds label { min-height: 38px; font-size: .8125rem; }
   .invitation-created { margin-top: 16px; padding-block: 16px; }
   .invitation-created-heading { gap: 8px; flex-wrap: wrap; }
   .invitation-list-heading { gap: 12px; margin-top: 20px; }
-  .invitation-config { grid-template-columns: minmax(0, 1fr); }
-  .invitation-config > .button { grid-column: 1; grid-row: 4; justify-self: start; margin-top: 8px; }
-  .invitation-config--permanent > .button { grid-row: 2; }
 }

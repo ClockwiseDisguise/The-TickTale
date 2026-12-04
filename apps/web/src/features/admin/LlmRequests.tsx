@@ -57,8 +57,12 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
   }
   if (selected) return <AttemptDetail key={selected} id={selected} metadata={metadata} onDenied={revoke}
     authorized={() => !revoked.current} back={() => setSelected('')} onGame={onGame} />;
-  return <div className="archive-workspace"><h2>AI 调试</h2>
-    <form onSubmit={event => {
+  return <div className="archive-workspace">
+    <div className="admin-section-heading">
+      <h2>AI 调试</h2>
+      <p>按对局、模型、任务与时间范围检索模型调用日志与请求详情。</p>
+    </div>
+    <form className="admin-filter-card" onSubmit={event => {
       event.preventDefault();
       if (draft.startedFrom && draft.startedTo && draft.startedFrom > draft.startedTo) {
         setFilterError('结束时间不能早于开始时间。'); return;

@@ -126,29 +126,68 @@ export function InvitationCodes() {
       }
     }
   }
+  function statusBadge(value: string) {
+    if (value === '可使用') return 'admin-badge admin-badge--ok';
+    if (value === '已撤销' || value === '已过期') return 'admin-badge admin-badge--fail';
+    return 'admin-badge admin-badge--muted';
+  }
   return <>
     <div className="invitation-toolbar"><div><h2>邀请码管理</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
     <form className="invitation-create-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
-      <fieldset className="invitation-kinds" disabled={busy}><legend>邀请类型</legend>{(Object.entries(kinds) as [InvitationCodeDto['kind'], string][]).map(([value, label]) => <label key={value}><input type="radio" name="invitation-kind" aria-label={label} checked={kind === value} onChange={() => { setKind(value); setError(''); }} /><span>{label}</span></label>)}</fieldset>
-      <div className={`invitation-config${kind === 'permanent' ? ' invitation-config--permanent' : ''}`}>
-        {kind !== 'permanent' && <label className="field__label" htmlFor={limitId}>{kind === 'usage' ? '可注册人数' : '截止时间'}</label>}
-        {kind === 'usage' ? <input id={limitId} aria-describedby={limitHintId} type="number" min="1" max="10000" step="1" value={uses} disabled={busy} onChange={event => { setUses(event.target.value); setError(''); }} /> : kind === 'time' ? <input id={limitId} aria-describedby={limitHintId} type="datetime-local" value={expiry} disabled={busy} onChange={event => { setExpiry(event.target.value); setError(''); }} /> : <p className="muted invitation-config-description">不限制注册人数和使用期限，直到管理员撤销。</p>}
-        {kind !== 'permanent' && <p id={limitHintId} className="field__hint">{kind === 'usage' ? '每成功注册一人消耗一次，用完后自动失效' : '按当前设备时区显示，截止前不限注册人数'}</p>}
-        <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={17} />}{busy ? '正在处理…' : '生成邀请码'}</button>
+      <div className="invitation-create-row">
+        <fieldset className="invitation-kinds invitation-kinds--segmented" disabled={busy}>
+          <legend>邀请类型</legend>
+          <div className="invitation-kinds__group">
+            {(Object.entries(kinds) as [InvitationCodeDto['kind'], string][]).map(([value, label]) => (
+              <label key={value} className={kind === value ? 'is-selected' : undefined}>
+                <input type="radio" className="sr-only" name="invitation-kind" aria-label={label} checked={kind === value} onChange={() => { setKind(value); setError(''); }} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {kind !== 'permanent' && <div className="field invitation-limit-field">
+          <label className="field__label" htmlFor={limitId}>{kind === 'usage' ? '可注册人数' : '截止时间'}</label>
+          {kind === 'usage'
+            ? <input id={limitId} aria-describedby={limitHintId} type="number" min="1" max="10000" step="1" value={uses} disabled={busy} onChange={event => { setUses(event.target.value); setError(''); }} />
+            : <input id={limitId} aria-describedby={limitHintId} type="datetime-local" value={expiry} disabled={busy} onChange={event => { setExpiry(event.target.value); setError(''); }} />}
+        </div>}
+        <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <Plus size={15} />}{busy ? '正在处理…' : '生成邀请码'}</button>
       </div>
+      <p id={limitHintId} className="field__hint invitation-create-hint">
+        {kind === 'usage' ? '每成功注册一人消耗一次，用完后自动失效' : kind === 'time' ? '按当前设备时区显示，截止前不限注册人数' : '不限制注册人数和使用期限，直到管理员撤销。'}
+      </p>
     </form>
     {error && !target && <p className="form-error" role="alert">{error}</p>}
     {created && <div className="invitation-created"><div className="invitation-created-heading"><strong>{kinds[created.kind]}邀请码已生成：{created.code}</strong><button type="button" className="button button--ghost" onClick={clearCreated}>收起链接</button></div>
-      <p className="muted">受邀者可直接打开链接，也可在注册时填写邀请码。</p><div className="invitation-copy"><Field label="邀请链接"><input ref={linkInput} readOnly value={link} onFocus={event => event.currentTarget.select()} /></Field><button type="button" className="button button--secondary" onClick={() => void copy()}>{copyState === 'copied' ? <Check size={17} /> : <Copy size={17} />}{copyState === 'copied' ? '已复制' : '复制链接'}</button></div>
+      <p className="muted">受邀者可直接打开链接，也可在注册时填写邀请码。</p><div className="invitation-copy"><Field label="邀请链接"><input ref={linkInput} readOnly value={link} onFocus={event => event.currentTarget.select()} /></Field><button type="button" className="button button--secondary" onClick={() => void copy()}>{copyState === 'copied' ? <Check size={15} /> : <Copy size={15} />}{copyState === 'copied' ? '已复制' : '复制链接'}</button></div>
       </div>}
     <div className="invitation-list-heading"><h3>邀请码记录</h3><button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button></div>
     {!page && !loadError && <LoadingDots label="正在读取邀请码…" />}
     {loadError && <div role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
-    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <ul className="admin-list invitation-list" aria-busy={loading}>{page.invitations.map(row => <li key={row.id}><div className="admin-row-main"><strong><span className={`invitation-status${status(row) === '可使用' ? ' invitation-status--active' : ''}`}>{status(row)}</span> · {kinds[row.kind]} · {row.code}</strong>
-      <span>{row.maxUses !== null ? `已注册 ${row.usedCount} / ${row.maxUses} 人` : `已注册 ${row.usedCount} 人`}{row.expiresAt !== null ? <> · 截止于 <Timestamp value={row.expiresAt} /></> : row.kind === 'permanent' ? ' · 长期有效' : ''}</span>
-      <small>创建人：{invitationPerson(row.createdByProfile)} · 创建于 <Timestamp value={row.createdAt} /></small>
-      {row.usedBy && <small>使用人：{invitationPerson(row.usedByProfile)}{row.usedAt != null && <> · 使用于 <Timestamp value={row.usedAt} /></>}</small>}
-      </div>{row.revokedAt === null && <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => { setTarget(row); setError(''); }}>撤销邀请码</button>}</li>)}</ul>}
+    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <div className="admin-table-wrap" role="region" aria-label="邀请码列表，支持横向滚动" tabIndex={0}>
+      <table className="admin-table" aria-label="邀请码列表" aria-busy={loading}>
+        <thead><tr><th scope="col">邀请码</th><th scope="col">状态</th><th scope="col">使用 / 有效期</th><th scope="col">创建与使用</th><th scope="col" className="admin-table__actions">操作</th></tr></thead>
+        <tbody>{page.invitations.map(row => {
+          const rowStatus = status(row);
+          return <tr key={row.id}>
+            <td className="admin-table__nowrap"><span className="admin-table__primary">{row.code}</span><div className="admin-table__muted">{kinds[row.kind]}</div></td>
+            <td className="admin-table__nowrap"><span className={statusBadge(rowStatus)}>{rowStatus}</span></td>
+            <td className="admin-table__nowrap">
+              <div>{row.maxUses !== null ? `已注册 ${row.usedCount} / ${row.maxUses} 人` : `已注册 ${row.usedCount} 人`}</div>
+              <div className="admin-table__muted">{row.expiresAt !== null ? <>截止于 <Timestamp value={row.expiresAt} /></> : row.kind === 'permanent' ? '长期有效' : '用完失效'}</div>
+            </td>
+            <td>
+              <div>创建人：{invitationPerson(row.createdByProfile)}<span className="admin-table__muted"> · <Timestamp value={row.createdAt} /></span></div>
+              {row.usedBy && <div className="admin-table__muted">使用人：{invitationPerson(row.usedByProfile)}{row.usedAt != null && <> · <Timestamp value={row.usedAt} /></>}</div>}
+            </td>
+            <td className="admin-table__actions">{row.revokedAt === null
+              ? <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => { setTarget(row); setError(''); }}>撤销邀请码</button>
+              : <span className="admin-table__muted">—</span>}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>}
       <nav className="pagination" aria-label="邀请码记录分页"><span>共 {page.total} 项</span><div><button type="button" className="button button--ghost" disabled={busy || loading || offset === 0} onClick={() => setOffset(value => Math.max(0, value - 20))}>上一页</button><button type="button" className="button button--ghost" disabled={busy || loading || offset + 20 >= page.total} onClick={() => setOffset(value => value + 20)}>下一页</button></div></nav></>}
     {target && <Modal title="确认撤销邀请码？" dismissible={!busy} onClose={() => setTarget(null)} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setTarget(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void revoke()}>确认撤销</button></>}><p>撤销邀请码 {target.code} 后，受邀者无法再用它注册。已创建的账号不受影响。</p></Modal>}
   </>;

@@ -258,7 +258,7 @@ export function CardBacks() {
 
   return <>
     <div className="invitation-toolbar">
-      <div><h2>卡背素材</h2><p className="muted">上传并维护发牌时使用的卡背；停用只影响新选择，删除会清除账号引用并回落到内置卡背。</p></div>
+      <div><h2>卡背素材</h2><p className="muted">上传并维护发牌时使用的卡背。</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增卡背</button>
