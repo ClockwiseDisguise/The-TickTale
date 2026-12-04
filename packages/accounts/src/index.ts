@@ -29,7 +29,9 @@ export type {
   AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
   AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AvatarFrameRecord,
   AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CardBackRecord, CardBackRepository,
-  CredentialCipher, PasswordHasher, SessionStore, SessionTokens,
+  CreateCustomScriptResult, CredentialCipher, CustomScriptListOptions, CustomScriptRecord, CustomScriptRef,
+  CustomScriptRepository, CustomScriptSummary, ImportCustomScriptResult, PasswordHasher,
+  RemoveCustomScriptRefResult, SessionStore, SessionTokens, UpdateCustomScriptInput, UpdateCustomScriptResult,
 } from './ports.js';
 export {
   createAiPresetService, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
