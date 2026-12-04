@@ -4,14 +4,13 @@
 .account-page-header__copy { flex: 1; min-width: 0; }
 .account-page-header__copy h1 { margin: 0; color: var(--gold-bright); font-size: 1.625rem; line-height: 1.5; }
 .account-page-header__copy p { margin: 4px 0 0; color: var(--subtle); font-size: .875rem; line-height: 1.65; text-wrap: pretty; }
-.account-page-header__copy em { color: var(--blue); font-style: normal; }
+.account-page-header__copy em { color: inherit; font-style: normal; }
 .account-page-header__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; max-width: 45%; }
 .account-page-header__actions .button { min-height: 40px; padding: 7px 12px; font-size: .875rem; }
 .account-section-page .profile-avatar-card h2, .account-section-page .profile-details .section-heading h2 { color: var(--gold-bright); }
-.account-section-page .profile-data dd, .account-section-page .profile-avatar-frame { color: var(--blue); }
+.account-section-page .profile-data dd { color: var(--text); }
 .account-section-page .profile-privacy > div > span, .account-section-page .profile-security > span,
 .account-section-page .ai-settings .section-heading h2, .account-section-page .ai-settings .section-heading h2 svg { color: var(--gold-bright); }
-.account-section-page .profile-visibility-options [aria-checked='true'] { color: var(--blue); border-color: var(--blue); }
 .account-section-page .friends-content h2, .account-section-page .friend-person strong { color: var(--gold-bright); }
 .account-section-page .friend-count, .account-section-page .friend-row__detail > span { color: var(--blue); }
 @media (max-width: 600px) {
