@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, Bot, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Compass, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
 import './about.css';
 
 const VERSION = 'v0.1';
@@ -6,7 +6,7 @@ const VERSION = 'v0.1';
 const features = [
   { icon: Users, title: '真人同桌', body: '创建房间并分享房号与密钥，与好友围坐同一张圆桌，在昼夜交替中分辨敌友。' },
   { icon: Bot, title: 'AI 驱动', body: '可由 AI 担任说书人或补齐空位，一人也能体验完整对局，亦支持全 AI 推演。' },
-  { icon: BookOpen, title: '钟楼百科', body: '随时查阅角色能力与规则细则，开局前快速熟悉剧本。' },
+  { icon: Compass, title: '钟楼百科', body: '随时查阅角色能力与规则细则，开局前快速熟悉剧本。' },
   { icon: Trophy, title: '对局记录', body: '个人主页自动保存对局回顾与数据统计，好友间可互相查阅战绩。' },
 ];
 

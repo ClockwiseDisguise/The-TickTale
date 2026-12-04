@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, DoorOpen, Feather, Info, Orbit, Search, Settings, ShieldEllipsis, Sparkles, UserRound, Users, VenetianMask } from 'lucide-react';
+import { BookOpen, PartyPopper, DoorOpen, Feather, Info, Orbit, Settings, ShieldEllipsis, Sparkles, UserRound, Users, VenetianMask, Compass } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Lobby3DEntryId } from './entries';
 
@@ -11,11 +11,11 @@ interface Glyph {
 const GLYPHS: Record<Lobby3DEntryId, Glyph> = {
   play: { primary: VenetianMask },
   simulation: { primary: BookOpen, accent: Feather },
-  wiki: { primary: Search, accent: Sparkles },
+  wiki: { primary: Compass, accent: Sparkles },
   resume: { primary: DoorOpen },
   friends: { primary: Users },
   profile: { primary: UserRound },
-  welcome: { primary: BookOpen, accent: Sparkles },
+  welcome: { primary: PartyPopper, accent: Sparkles },
   settings: { primary: Settings },
   admin: { primary: ShieldEllipsis },
   about: { primary: Info },

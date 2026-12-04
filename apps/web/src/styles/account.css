@@ -8,6 +8,8 @@
 .back-link:hover { color: var(--gold-bright); }
 .spin { animation: account-spin .9s linear infinite; }
 @keyframes account-spin { to { transform: rotate(360deg); } }
+.auth-form-body { animation: auth-form-enter .45s cubic-bezier(.22, .61, .36, 1) both; }
+@keyframes auth-form-enter { from { opacity: 0; transform: translateY(10px); } }
 .inline-error { padding: .75rem .85rem; border: 1px solid #91515f; border-radius: 4px; background: #522b382e; color: var(--danger); font-size: 0.9375rem; }
 .password-input, .checked-input { display: block; position: relative; }
 .password-input > input { padding-right: 44px !important; }

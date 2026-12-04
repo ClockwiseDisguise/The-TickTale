@@ -38,7 +38,7 @@
 .auth-scene--register { }
 .auth-scene--register .auth-content { padding: 28px 6%; }
 .auth-scene--register .auth-form-wrap { max-width: 600px; }
-.auth-scene--register .auth-form-wrap > .back-link { margin-bottom: 1rem; }
+.auth-scene--register .auth-form-wrap .back-link { margin-bottom: 1rem; }
 .auth-scene--register .auth-title { font-size: 1.75rem; }
 .auth-scene--register .auth-mode { margin: .7rem 0 .85rem; }
 .auth-scene--register .auth-form { gap: .8rem; }
@@ -111,7 +111,7 @@
   .auth-form .field__label { font-size: .875rem; }
   .auth-scene--register .auth-form { grid-template-columns: minmax(0, 1fr); }
   .auth-scene--register .auth-form > .field:has(input:is([name='password'], [name='confirmation'])) { grid-column: 1 / -1; }
-  .auth-scene--register .auth-form-wrap > .back-link { margin-bottom: 12px; }
+  .auth-scene--register .auth-form-wrap .back-link { margin-bottom: 12px; }
   .auth-switch { margin-top: 12px; font-size: .8125rem; }
   .auth-switch .text-button { min-height: 36px; font-size: .8125rem; }
 }

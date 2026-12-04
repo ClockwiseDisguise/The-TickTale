@@ -31,7 +31,7 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<Captcha | null>(null);
-  const [registrationMode, setRegistrationMode] = useState<RegistrationMode>('disabled');
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode | null>(null);
   async function refreshCaptcha(announceFailure = false) {
     try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); }
     catch (failure) {
@@ -40,8 +40,10 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
     }
   }
   useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
+  useEffect(() => { setValues(v => (v.invitationCode === (invitationCode ?? '') ? v : { ...v, invitationCode: invitationCode ?? '' })); }, [invitationCode]);
+  useEffect(() => { setError(''); }, [registration]);
   useEffect(() => { void refreshCaptcha(); void getCapabilities().then(config => setRegistrationMode(config.registrationMode)).catch(() => setRegistrationMode('disabled')); }, []);
-  const registrationOpen = registrationMode !== 'disabled';
+  const registrationOpen = registrationMode !== null && registrationMode !== 'disabled';
   const invitationRequired = registrationMode !== 'open' || invitationCode !== null;
   const registrationAllowed = registrationOpen || !!values.invitationCode.trim();
   const valid = !!challenge && !!values.captcha.trim() && (!registration || registrationAllowed) && !!values.username.trim() && !!values.password && (!registration || (!!values.email.trim() && !!values.displayName.trim() && [...values.password].length >= 8 && values.password === values.confirmation && (!invitationRequired || !!values.invitationCode.trim())));
@@ -63,11 +65,11 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }
-  return <AuthFrame registration={registration}><div className="auth-form-wrap">
+  return <AuthFrame registration={registration}><div className="auth-form-wrap"><div className="auth-form-body" key={registration ? 'register' : 'login'}>
     {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
     <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
     <p className="auth-subtitle">{registration ? '填写账号信息，准备入座。' : '登录账号，继续未完的对局。'}</p>
-    {!registrationOpen && invitationCode === null && <p className="auth-privacy">注册暂未开放，请联系管理员获取邀请码。</p>}
+    {registrationMode === 'disabled' && invitationCode === null && <p className="auth-privacy">注册暂未开放，请联系管理员获取邀请码。</p>}
     <form onSubmit={submit} className="form-grid auth-form" noValidate>
       {registration ? <div className="auth-form-pair">
         <Field label="用户名" hint="注册后不可修改"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
@@ -83,5 +85,5 @@ export function AuthForm({ registration, invitationCode = null, onLogin, onNavig
       <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
     </form>
     {(registration || registrationOpen) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
-  </div></AuthFrame>;
+  </div></div></AuthFrame>;
 }
