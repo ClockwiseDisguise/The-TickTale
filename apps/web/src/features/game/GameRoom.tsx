@@ -50,6 +50,7 @@ import { DealCards } from './deal/DealCards';
 import { SettingsPanel } from './preparation/SettingsPanel';
 import { PublicSetupPanel } from './preparation/PublicSetupPanel';
 import { AiSpeechField } from './preparation/AiSpeechField';
+import { StorytellerModeSection } from './preparation/SetupControls';
 import { SettlementNotice, SettlementPanel } from './panels/SettlementPanel';
 import { VotingPanel } from './day/VotingPanel';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
@@ -602,9 +603,16 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           onClearSeat={() => { setReviewSeatId(undefined); setReviewEntryIds([]); }} onSelectEntries={reviewEntries} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
-          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined} />
-          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} />
-          : speechHost && <div className="game-panel-body settings-panel">
+          ? <PublicSetupPanel snapshot={snapshot} send={send}
+            onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined}
+            canTakeStoryteller={roomManagement && canTakeStoryteller} onTakeStoryteller={takeStoryteller} />
+          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)}
+            canTakeStoryteller={roomManagement && canTakeStoryteller} canUseAiStoryteller={roomManagement && canUseAiStoryteller}
+            onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />
+          : speechHost && <div className="game-panel-body game-stack settings-panel">
+            <StorytellerModeSection snapshot={snapshot} disabled={remoteWriteBlocked(snapshot)} send={send}
+              canTakeStoryteller={roomManagement && canTakeStoryteller} canUseAiStoryteller={roomManagement && canUseAiStoryteller}
+              onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />
             <AiSpeechField value={snapshot.aiSpeech} editable disabled={remoteWriteBlocked(snapshot)} send={send} />
           </div>;
       case 'decisions':
@@ -672,8 +680,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
               onViewProfile={roomManagement ? member => setViewedMember(member) : undefined} onInvite={roomManagement && preparing ? goToFriends : undefined}
               canTransferStoryteller={roomManagement && canManageStoryteller} canTakeStoryteller={roomManagement && canTakeStoryteller}
               canUseAiStoryteller={roomManagement && canUseAiStoryteller}
-              onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller}
-              onSetPersona={canManageAiSeats ? (member, personaId) => send({ type: 'setAiPersona', id: member.id, text: personaId }) : undefined} />}
+              onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />}
             {staticTab === 'script' && <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups}
               onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
           </div>

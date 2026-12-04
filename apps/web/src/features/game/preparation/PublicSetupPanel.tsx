@@ -1,40 +1,74 @@
 import { useState } from 'react';
-import { TIME_FIELDS } from '@ticktale/protocol';
-import { SCRIPTS } from '../../../shared/roles/catalog';
-import { Field } from '../../../shared/ui/Field';
+import { Check, ChevronRight, Users } from 'lucide-react';
 import { canEditAiSpeech, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
+import { ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onOpenMembers }: { snapshot: RoomSnapshot; send: SendCommand; onOpenMembers?(): void }) {
-  const [seatCount, setSeatCount] = useState(snapshot.seats.length);
+export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller }: StorytellerSwitchProps & {
+  snapshot: RoomSnapshot;
+  send: SendCommand;
+  onOpenMembers?(): void;
+}) {
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
-  const disabled = remoteWriteBlocked(snapshot);
-  const editable = canEditAiSpeech(snapshot);
-  const failed = snapshot.storytellerControl?.status === 'failed';
-  return <div className="game-panel-body"><section className="game-stack" aria-label="AI 主持与公开设置">
-    <h2>AI 说书人{failed ? ' · 主持暂停' : ''}</h2>
-    {failed && <p role="status">模型处理失败，原行动仍保留。{snapshot.isRoomHost && <button className="button button--secondary" disabled={disabled} onClick={() => send({ type: 'retryStoryteller' })}>重试 AI 主持</button>}</p>}
-    <p>裁决结果随机延迟 {snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</p>
-    {snapshot.isRoomHost && snapshot.phase === 'setup' && !snapshot.rolesDealt && <>
-      <Field label="剧本"><select aria-label="公开剧本" value={snapshot.scriptId} disabled={disabled} onChange={event => send({ type: 'script', id: event.target.value })}>
-        <option value="">请选择剧本</option>
-        {SCRIPTS.filter(script => script.roles.every(role => snapshot.network.enabledRoleIds.includes(role)))
-          .map(script => <option key={script.id} value={script.id}>{script.name}</option>)}
-      </select></Field>
-      <Field label="玩家人数"><input aria-label="玩家人数" type="number" min={5} max={15} value={seatCount} onChange={event => setSeatCount(Number(event.target.value))} /></Field>
-      <button className="button button--secondary" disabled={disabled || seatCount === snapshot.seats.length} onClick={() => send({ type: 'setSeatCount', value: seatCount })}>设置人数</button>
-      {TIME_FIELDS.map(field => <Field key={field.key} label={field.label + '（秒）'}><input aria-label={field.label} type="number" min={field.min} max={field.max} defaultValue={snapshot.times[field.key]} onBlur={event => {
-        const value = Number(event.target.value);
-        if (value !== snapshot.times[field.key]) send({ type: 'time', key: field.key, value });
-      }} disabled={disabled} /></Field>)}
-      <p>已入座 {snapshot.seats.filter(seat => seat.playerId).length}/{snapshot.seats.length}。角色将在开局时随机分发。</p>
-      {onOpenMembers && snapshot.seats.some(seat => !seat.playerId) && <p className="muted">你可以先入座，再到<button type="button" className="text-button" onClick={onOpenMembers}>房间成员</button>添加 AI 玩家。</p>}
-      <DeliveryDelayField value={snapshot.deliveryDelay} disabled={disabled} send={send} onDirty={setDelayDirty} />
-    </>}
-    <AiSpeechField value={snapshot.aiSpeech} editable={editable} disabled={disabled} send={send} onDirty={setSpeechDirty} />
-    {editable && <button className="button button--primary" disabled={disabled || delayDirty || speechDirty || !snapshot.canStartGame} onClick={() => send({ type: 'distribute' })}>开始对局</button>}
-  </section></div>;
+  const writeBlocked = remoteWriteBlocked(snapshot);
+  const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
+  const canConfigure = snapshot.isRoomHost === true && !locked;
+  const editableSpeech = canEditAiSpeech(snapshot);
+  const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
+  const seatedCount = snapshot.seats.filter(seat => seat.playerId).length;
+  const hasEmptySeats = seatedCount < snapshot.seats.length;
+  const checklist = [
+    { text: '已选择剧本', done: !!snapshot.scriptId },
+    { text: `所有座位已入座（${seatedCount} / ${snapshot.seats.length}）`, done: !hasEmptySeats },
+    { text: '延迟与发言设置已保存', done: !delayDirty && !speechDirty },
+  ];
+
+  return <div className="game-panel-body game-stack settings-panel" aria-label="AI 主持与公开设置">
+    <h2 className="sr-only">AI 主持设置</h2>
+    <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
+      canTakeStoryteller={canTakeStoryteller} onTakeStoryteller={onTakeStoryteller} />
+    <ScriptSelectorSection snapshot={snapshot} mode="ai" locked={locked} disabled={writeBlocked || !canConfigure}
+      onSelect={id => send({ type: 'script', id })} />
+    <section className="game-section">
+      <div className="section-heading">
+        <h3>座位与入座</h3>
+        <span className="muted">已入座 {seatedCount} / {snapshot.seats.length}</span>
+      </div>
+      {canConfigure && <div className="button-row">
+        <SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked} send={send} />
+        {onOpenMembers && hasEmptySeats && <button type="button" className="button button--secondary" onClick={onOpenMembers}>
+          <Users size={15} aria-hidden="true" />前往房间成员添加 AI
+        </button>}
+      </div>}
+      <div className="ai-setup-seats__summary">
+        <p className="muted">角色将在开局时由 AI 随机秘密分发，玩家无需提前分配角色。</p>
+      </div>
+    </section>
+    <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
+      statusText={locked ? '本局已锁定' : canConfigure ? '开局时生效' : '仅房主可调整'}
+      isFieldDisabled={() => !canConfigure} />
+    {canConfigure
+      ? <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked} send={send} onDirty={setDelayDirty} />
+      : <section className="game-section">
+        <div className="section-heading">
+          <h3>裁决结果随机延迟</h3>
+          <span className="muted">{snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</span>
+        </div>
+        <p className="muted">裁定完成后将在该秒数范围内随机等待再发送。</p>
+      </section>}
+    <AiSpeechField value={snapshot.aiSpeech} editable={editableSpeech} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
+    {canConfigure && <section className="setup-readiness">
+      <h3>开场检查</h3>
+      <ul>{checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul>
+      <button type="button" className="button button--primary button--wide"
+        disabled={writeBlocked || delayDirty || speechDirty || !snapshot.canStartGame}
+        onClick={() => send({ type: 'distribute' })}>
+        开始对局<ChevronRight size={17} />
+      </button>
+      <p className="muted">确认后将由 AI 私密分发角色并自动开启首夜。</p>
+    </section>}
+  </div>;
 }

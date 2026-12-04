@@ -17,10 +17,17 @@ const base = {
   onArrange: vi.fn(), onUnseat: vi.fn(), onKick: vi.fn(), onDisband: vi.fn(), onLeaveRoom: vi.fn(),
 };
 
-it('puts invitations above grouped members and keeps seat actions easy to find', () => {
+it('puts invitations and top management controls above grouped members without collapsible drawers', () => {
   const onInvite = vi.fn();
-  render(<RoomMembersPanel {...base} onInvite={onInvite} />);
+  const aiSeats = { pick: vi.fn(), fill: vi.fn(), clear: vi.fn() };
+  const { container } = render(<RoomMembersPanel {...base} aiSeats={aiSeats} onInvite={onInvite} />);
+  expect(container.querySelector('details')).toBeNull();
+  const toolbar = screen.getByRole('region', { name: '房间快捷管理' });
   const list = screen.getByRole('list', { name: '房间成员列表' });
+  expect(toolbar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(toolbar).getByRole('button', { name: '选择空座位添加 AI' })).toBeTruthy();
+  expect(within(toolbar).getByRole('button', { name: '用 AI 填满空座位' })).toBeTruthy();
+  expect(within(toolbar).getByRole('button', { name: '清除全部 AI' })).toBeTruthy();
   expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual([
     expect.stringContaining('房主'), expect.stringContaining('爱丽丝'), expect.stringContaining('鲍勃'),
   ]);
@@ -41,19 +48,13 @@ it('preserves keyboard focus when a member moves between seated and unseated gro
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '安排鲍勃入座' }));
 });
 
-it('reveals one member’s secondary actions at a time without triggering them', () => {
+it('exposes per-member management actions directly inline without extra expanders', () => {
   const onKick = vi.fn();
   const onTransferHost = vi.fn();
   render(<RoomMembersPanel {...base} onKick={onKick} onTransferHost={onTransferHost} />);
-  expect(screen.queryByRole('button', { name: '转让房主' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '将鲍勃移出房间' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '鲍勃的更多操作' }));
-  expect(onKick).not.toHaveBeenCalled();
-  expect(onTransferHost).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '转让房主' }));
+  fireEvent.click(screen.getByRole('button', { name: '将房主转让给鲍勃' }));
   expect(onTransferHost).toHaveBeenCalledWith(members[1]);
-  fireEvent.click(screen.getByRole('button', { name: '爱丽丝的更多操作' }));
-  expect(screen.queryByRole('button', { name: '将鲍勃移出房间' })).toBeNull();
+  expect(onKick).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '将爱丽丝移出房间' }));
   expect(onKick).toHaveBeenCalledWith(members[2]);
 });
@@ -61,7 +62,6 @@ it('reveals one member’s secondary actions at a time without triggering them',
 it('keeps member management blocked while a room write is pending', () => {
   const onKick = vi.fn();
   render(<RoomMembersPanel {...base} busy onKick={onKick} />);
-  fireEvent.click(screen.getByRole('button', { name: '鲍勃的更多操作' }));
   const kick = screen.getByRole('button', { name: '将鲍勃移出房间' });
   expect((kick as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button', { name: '将鲍勃移出座位' }) as HTMLButtonElement).disabled).toBe(true);

@@ -1,0 +1,44 @@
+.storyteller-mode__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.storyteller-mode__bar > p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.storyteller-mode__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.storyteller-mode__alert > p {
+  margin: 0;
+}
+
+.pill--warning {
+  border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.ai-setup-seats__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.ai-setup-seats__summary > p {
+  margin: 0;
+}

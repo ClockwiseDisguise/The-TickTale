@@ -1,21 +1,34 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { ROLES } from '../../src/shared/roles/catalog';
 import { playerSnapshot } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
-it('offers only the three base scripts even when Balloonist is enabled', () => {
+it('uses unified script cards for the three base scripts even when Balloonist is enabled', () => {
   const send = vi.fn(() => true);
   const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
-  const select = screen.getByRole('combobox', { name: '公开剧本' });
-  expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(['请选择剧本', '暗流涌动', '黯月初升', '梦殒春宵']);
-  fireEvent.change(select, { target: { value: 'snv' } });
+  expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /黯月初升/ })).toBeTruthy();
+  const snv = screen.getByRole('button', { name: /梦殒春宵/ });
+  fireEvent.click(snv);
   expect(send).toHaveBeenCalledWith({ type: 'script', id: 'snv' });
+});
+
+it('uses unified seat count control with human seat floor and local confirmation', () => {
+  const send = vi.fn(() => true);
+  const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
+  render(<PublicSetupPanel snapshot={state} send={send} />);
+  const input = screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement;
+  expect(input.min).toBe('7');
+  fireEvent.change(input, { target: { value: '9' } });
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
+  expect(send).toHaveBeenCalledWith({ type: 'setSeatCount', value: 9 });
 });
 
 it('exposes public preparation and retry to a player host without role-assignment controls', () => {
