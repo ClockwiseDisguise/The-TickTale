@@ -15,6 +15,7 @@ import { FriendsPage } from '../../features/friends/FriendsPage';
 import { AboutPage } from '../../features/about/AboutPage';
 import { WelcomePage } from '../../features/welcome/WelcomePage';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
+import { loadWikiPage } from '../../features/lobby/preloadPages';
 import { useLobbyView } from '../../features/lobby/lobbyView';
 import { remoteLogout, remoteMarkTutorialSeen, remoteUpdateProfile } from '../../features/account/remoteTransport';
 import { remoteActiveRoom } from '../../features/lobby/roomsApi';
@@ -22,7 +23,7 @@ import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
 import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory';
 
-const WikiPage = lazy(() => import('../../features/wiki/WikiPage').then(module => ({ default: module.WikiPage })));
+const WikiPage = lazy(() => loadWikiPage().then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
 const LobbyPage3D = lazy(() => import('../../features/lobby3d/LobbyPage3D').then(module => ({ default: module.LobbyPage3D })));
 export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'about' | 'welcome';

@@ -1,0 +1,54 @@
+/* Clock-iris exit for the 2D lobby. Names exist only while <html data-lobby-exit> is set. */
+:root[data-lobby-exit] {
+  --lobby-reveal-duration: 520ms;
+  --lobby-reveal-delay: 60ms;
+  --lobby-reveal-ease: cubic-bezier(.16, 1, .3, 1);
+  --lobby-dial-duration: 400ms;
+  --lobby-card-duration: 280ms;
+}
+
+:root[data-lobby-exit] .clock-stage__dial { view-transition-name: lobby-dial; }
+:root[data-lobby-exit] .clock-story[aria-hidden="false"] { view-transition-name: lobby-card; }
+
+/* The new page wipes over the old one; the old lobby stays opaque underneath. */
+:root[data-lobby-exit]::view-transition-image-pair(root) { isolation: auto; }
+:root[data-lobby-exit]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+:root[data-lobby-exit]::view-transition-new(root) {
+  animation: lobby-page-reveal var(--lobby-reveal-duration) var(--lobby-reveal-ease) var(--lobby-reveal-delay) both;
+  display: block;
+  mix-blend-mode: normal;
+}
+@keyframes lobby-page-reveal {
+  from { clip-path: circle(0px at var(--lobby-exit-x) var(--lobby-exit-y)); }
+  to { clip-path: circle(var(--lobby-exit-r) at var(--lobby-exit-x) var(--lobby-exit-y)); }
+}
+
+/* The dial turns a last notch while it goes dark. */
+:root[data-lobby-exit]::view-transition-old(lobby-dial) {
+  animation: lobby-dial-out var(--lobby-dial-duration) cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes lobby-dial-out {
+  to { opacity: 0; transform: scale(1.06) rotate(6deg); filter: brightness(1.25); }
+}
+@keyframes lobby-dial-out-compact {
+  to { opacity: 0; transform: scale(1.04) rotate(3deg); filter: brightness(1.22); }
+}
+
+/* The chosen card lifts into the story. */
+:root[data-lobby-exit]::view-transition-old(lobby-card) {
+  animation: lobby-card-out var(--lobby-card-duration) var(--lobby-reveal-ease) both;
+}
+@keyframes lobby-card-out {
+  to { opacity: 0; transform: scale(1.05) translateY(-6px); filter: brightness(1.16); }
+}
+
+@media (max-width: 900px) {
+  :root[data-lobby-exit]::view-transition-old(lobby-dial) { animation-name: lobby-dial-out-compact; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-lobby-exit]::view-transition-old(root),
+  :root[data-lobby-exit]::view-transition-new(root),
+  :root[data-lobby-exit]::view-transition-old(lobby-dial),
+  :root[data-lobby-exit]::view-transition-old(lobby-card) { animation: none; }
+}
