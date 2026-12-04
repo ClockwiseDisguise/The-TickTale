@@ -63,16 +63,24 @@ function ProfilePrivacy({ profile, transport, onUpdate, notify }: {
       notify(failure instanceof Error ? failure.message : '隐私设置保存失败，请稍后重试', 'error');
     } finally { setBusy(false); }
   }
-  return <div className="profile-privacy">
-    <div>
-      <span><Award size={16} />胜率统计</span>
-      <p className="muted">{VISIBILITY_DESCRIPTION[current]}</p>
+  return <div className="settings-privacy">
+    <div className="settings-panel-header">
+      <h2>隐私设置</h2>
+      <p>控制战绩与胜率统计的对外展示范围。</p>
     </div>
-    <div className="profile-visibility-options" role="radiogroup" aria-label="胜率统计可见范围">
-      {VISIBILITY_OPTIONS.map(option => <button key={option.value} type="button" role="radio"
-        aria-checked={current === option.value} disabled={busy} onClick={() => void choose(option.value)}>
-        {option.label}
-      </button>)}
-    </div>
+    <section className="settings-section" aria-labelledby="settings-privacy-records-title">
+      <div className="settings-inline-row">
+        <div className="settings-inline-row__copy">
+          <div className="settings-section__heading"><h3 id="settings-privacy-records-title"><Award size={16} />胜率统计</h3></div>
+          <p className="settings-section__note">{VISIBILITY_DESCRIPTION[current]}</p>
+        </div>
+        <div className="profile-visibility-options" role="radiogroup" aria-label="胜率统计可见范围">
+          {VISIBILITY_OPTIONS.map(option => <button key={option.value} type="button" role="radio"
+            aria-checked={current === option.value} disabled={busy} onClick={() => void choose(option.value)}>
+            {option.label}
+          </button>)}
+        </div>
+      </div>
+    </section>
   </div>;
 }

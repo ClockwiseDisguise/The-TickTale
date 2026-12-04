@@ -77,11 +77,15 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   }
 
   return <div className="settings-appearance">
+    <div className="settings-panel-header">
+      <h2>外观设置</h2>
+      <p>自定义头像、装扮素材与大厅界面偏好。</p>
+    </div>
     <section className="settings-section" aria-labelledby="settings-avatar-title">
-      <div className="settings-section__heading"><h2 id="settings-avatar-title"><UserRound size={18} />头像</h2></div>
+      <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
       <div className="settings-avatar-row">
-        <FramedAvatar profile={profile} frame={equippedFrame} size={96} />
-        <div>
+        <FramedAvatar profile={profile} frame={equippedFrame} size={84} />
+        <div className="settings-avatar-row__body">
           <p className="settings-section__note">JPG / PNG / GIF / WebP，最大 8MB；保存时会自动裁剪并压缩。</p>
           <button type="button" className="button button--secondary button--small" onClick={() => fileInput.current?.click()}><Camera size={15} />更换头像</button>
         </div>
@@ -96,7 +100,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
 
     <section className="settings-section" aria-labelledby="settings-frame-title">
       <div className="settings-section__heading">
-        <h2 id="settings-frame-title"><Frame size={18} />头像框</h2>
+        <h3 id="settings-frame-title"><Frame size={16} />头像框</h3>
         {frameBusy && <span className="settings-section__status" role="status">正在保存…</span>}
       </div>
       <p className="settings-section__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
@@ -109,7 +113,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
 
     <section className="settings-section" aria-labelledby="settings-theme-title">
       <div className="settings-section__heading">
-        <h2 id="settings-theme-title"><MessageSquare size={18} />气泡主题</h2>
+        <h3 id="settings-theme-title"><MessageSquare size={16} />气泡主题</h3>
         {themeBusy && <span className="settings-section__status" role="status">正在保存…</span>}
       </div>
       <p className="settings-section__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
@@ -122,7 +126,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
 
     <section className="settings-section" aria-labelledby="settings-card-back-title">
       <div className="settings-section__heading">
-        <h2 id="settings-card-back-title"><Layers size={18} />卡背</h2>
+        <h3 id="settings-card-back-title"><Layers size={16} />卡背</h3>
         {cardBackBusy && <span className="settings-section__status" role="status">正在保存…</span>}
       </div>
       <p className="settings-section__note">卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。</p>

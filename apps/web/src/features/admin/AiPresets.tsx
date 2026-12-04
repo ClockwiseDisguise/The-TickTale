@@ -271,8 +271,8 @@ export function AiPresets() {
       onClose={() => setEditor(null)}
       footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setEditor(null)}>取消</button><button type="submit" form={formId} className="button button--primary" disabled={busy}>{busy ? '正在保存…' : '保存预设'}</button></>}
     >
-      <form id={formId} noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
-        <p>填写兼容 OpenAI Chat Completions 的完整接口地址，请求会直接发送到该网址。</p>
+      <form id={formId} className="form-grid" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
+        <p className="muted">填写兼容 OpenAI Chat Completions 的完整接口地址，请求会直接发送到该网址。</p>
         {editor.kind === 'edit' && <p className="muted">地址发生变化后，引用此预设的账号已保存密钥将失效，需要重新填写。</p>}
         {editor.kind === 'edit' && editor.preset.disabledAt !== null && <p className="muted">当前预设已禁用，保存不会恢复其可用状态。</p>}
         <Field label="预设名称" error={nameError} hint={`最多 ${MAX_AI_PRESET_NAME_LENGTH} 个字符，用于账号选择服务。`}>
@@ -295,9 +295,11 @@ export function AiPresets() {
           }} /><span>{option.label}</span></label>)}
         </fieldset>
         <p id={`${formId}-reasoning-hint`} className="field__hint">可独立于思考模式配置；全部不选时，调用不发送思考强度参数。</p>
-        <Field label="模型最大输出上限" error={maxOutputTokensError} hint={`单位为 Token，范围 1–${MAX_AI_OUTPUT_TOKENS}；留空不声明上限。`}>
-          <input value={maxOutputTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="留空不声明" onChange={event => { setMaxOutputTokens(event.target.value); setMaxOutputTokensError(''); setSaveError(''); }} />
-        </Field>
+        <div className="ai-preset-limit-field">
+          <Field label="模型最大输出上限" error={maxOutputTokensError} hint={`单位为 Token，范围 1–${MAX_AI_OUTPUT_TOKENS}；留空不声明上限。`}>
+            <input value={maxOutputTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="留空不声明" onChange={event => { setMaxOutputTokens(event.target.value); setMaxOutputTokensError(''); setSaveError(''); }} />
+          </Field>
+        </div>
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
       </form>
     </Modal>}

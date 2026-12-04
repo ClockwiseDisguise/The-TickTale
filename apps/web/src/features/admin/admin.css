@@ -1,4 +1,4 @@
-.admin-page { padding-top: 27px; padding-bottom: 32px; }
+.admin-page { padding-top: 27px; padding-bottom: 40px; }
 .admin-identity { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-size: .875rem; }
 .admin-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 24px; }
 .admin-navigation { position: sticky; top: 80px; }
@@ -8,12 +8,12 @@
 .admin-navigation__group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; transition: background-color var(--duration-fast), color var(--duration-fast); }
 .admin-navigation__group > button:hover { background: var(--surface); color: var(--gold-bright); }
 .admin-navigation__group > button[aria-selected='true'] { background: var(--surface); color: var(--gold-bright); }
-.admin-body { --admin-title-size: 1.3125rem; --admin-description-size: 1rem; --admin-description-gap: 8px; min-width: 0; padding: 24px; }
+.admin-body { --admin-title-size: 1.1875rem; --admin-description-size: .875rem; --admin-description-gap: 4px; min-width: 0; padding: 24px; }
 .admin-body h2, .admin-row-main > strong { color: var(--gold-bright); }
 .admin-body :is(.admin-section-heading, .invitation-toolbar, .status-toolbar, .records-toolbar) h2,
-.admin-body > .archive-workspace > h2 { margin: 0; font-family: var(--font-display); font-size: var(--admin-title-size); font-weight: 900; line-height: 1.4; letter-spacing: .025em; overflow-wrap: anywhere; }
+.admin-body > .archive-workspace > h2 { margin: 0; font-family: var(--font-display); font-size: var(--admin-title-size); font-weight: 600; line-height: 1.4; letter-spacing: .02em; overflow-wrap: anywhere; }
 .admin-body .admin-section-heading > p,
-.admin-body :is(.invitation-toolbar, .status-toolbar) > div:first-child > p { margin: var(--admin-description-gap) 0 0; max-width: 65ch; color: var(--muted); font-family: var(--font-body); font-size: var(--admin-description-size); line-height: 1.75; text-wrap: pretty; }
+.admin-body :is(.invitation-toolbar, .status-toolbar) > div:first-child > p { margin: var(--admin-description-gap) 0 0; max-width: 65ch; color: var(--muted); font-family: var(--font-body); font-size: var(--admin-description-size); line-height: 1.65; text-wrap: pretty; }
 .admin-row-main > small { color: var(--blue); }
 .admin-page .archive-facts dd, .admin-page .status-card dd { color: var(--blue); }
 .admin-page .attempt-detail .archive-facts dt { color: #c5b999; }
@@ -27,9 +27,10 @@
   .admin-navigation__mobile { display: flex; flex-direction: row; align-items: center; gap: 12px; margin: 0; }
   .admin-navigation__mobile > select { flex: 1; min-width: 0; }
 }
-.admin-filters { display: flex; align-items: end; gap: 16px; }
-.admin-filters > .field:first-child { flex: 1; }
-.admin-filters > .field { min-width: 130px; }
+.admin-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.admin-filters > .field:first-child:has(.admin-search) { flex: 1 1 240px; max-width: 380px; }
+.admin-filters > .field { flex: 0 1 180px; min-width: 140px; }
+.ai-preset-limit-field { max-width: 240px; }
 .admin-search { display: flex; gap: 8px; }
 .admin-list { padding: 0; margin: 20px 0 0; list-style: none; }
 .admin-list > li { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
@@ -113,7 +114,7 @@
 .invitation-kinds legend { margin-bottom: 12px; font-weight: 600; font-size: .875rem; }
 .invitation-kinds label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .invitation-kinds input { accent-color: var(--gold); width: 18px; height: 18px; }
-.invitation-config { display: grid; grid-template-columns: minmax(0, 460px) max-content; align-items: center; justify-content: start; gap: .45rem 20px; }
+.invitation-config { display: grid; grid-template-columns: minmax(0, 260px) max-content; align-items: center; justify-content: start; gap: .45rem 16px; }
 .invitation-config > .field__label { grid-column: 1; grid-row: 1; }
 .invitation-config > input { grid-column: 1; grid-row: 2; }
 .invitation-config > .field__hint { grid-column: 1; grid-row: 3; margin: 0; }

@@ -329,32 +329,32 @@ export function AiSettings() {
                 <button type="button" className="icon-button" aria-label={`删除模型 ${index + 1}`} disabled={busy} onClick={() => removeEntry(entry.localKey)}><Trash2 size={16} /></button>
               </div>
             </div>
+            <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
             <div className="ai-model-entry__fields">
-              <Field label="服务预设" error={errors[`${entry.localKey}.presetId`]} hint="地址由管理员维护，如需新增请联系管理员。">
+              <Field label="服务预设" error={errors[`${entry.localKey}.presetId`]}>
                 <select value={entry.presetId} disabled={busy} onChange={event => changeEntry(entry.localKey, { presetId: event.target.value })}>
                   {!preset && <option value={entry.presetId}>当前预设不可用（{entry.presetId}）</option>}
                   {presets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
                 </select>
               </Field>
-              <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
-              <Field label="模型名" error={errors[`${entry.localKey}.model`]} hint="例如 deepseek-flash，最多 100 个字符。">
+              <Field label="模型名" error={errors[`${entry.localKey}.model`]}>
                 <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
-              <Field label="思考模式" hint={capabilities.thinking ? '开启后会增加响应耗时与用量，仅对支持思考模式的模型生效。' : '服务预设未声明支持思考模式，请联系管理员配置。'}>
+              <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
+                <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />
+              </Field>
+              <Field label="思考模式" hint={!capabilities.thinking ? '服务预设未声明支持思考模式，请联系管理员配置。' : undefined}>
                 <select value={entry.thinking} disabled={busy || !capabilities.thinking} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
                   {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </Field>
-              <Field label="思考强度" hint={supportsReasoningEffort ? capabilities.thinking ? '选择明确强度会在默认模式下启用思考；关闭思考模式时不生效。' : '此预设独立支持思考强度，调用按所选强度生效。' : '服务预设未声明支持思考强度，请联系管理员配置。'}>
+              <Field label="思考强度" hint={!supportsReasoningEffort ? '服务预设未声明支持思考强度，请联系管理员配置。' : undefined}>
                 <select value={entry.reasoningEffort} disabled={busy || (capabilities.thinking && entry.thinking === 'disabled') || !supportsReasoningEffort} onChange={event => changeEntry(entry.localKey, { reasoningEffort: event.target.value as AiReasoningEffort })}>
                   {REASONING_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value)}>{option.label}</option>)}
                 </select>
               </Field>
-              <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]} hint="若过短可能来不及输出答案或被截断；留空使用默认值。">
+              <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]}>
                 <input value={entry.maxTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder={`默认（1–${outputLimit}）`} onChange={event => changeEntry(entry.localKey, { maxTokens: event.target.value })} />
-              </Field>
-              <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
-                <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />
               </Field>
             </div>
             <div className="ai-model-entry__test">

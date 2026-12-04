@@ -23,8 +23,12 @@ export function AccountSettings({ profile, transport, onUpdate, notify }: {
   }
 
   return <div className="settings-account">
+    <div className="settings-panel-header">
+      <h2>账号设置</h2>
+      <p>管理昵称与账号安全选项。</p>
+    </div>
     <section className="settings-section" aria-labelledby="settings-nickname-title">
-      <div className="settings-section__heading"><h2 id="settings-nickname-title"><UserRound size={18} />昵称</h2></div>
+      <div className="settings-section__heading"><h3 id="settings-nickname-title"><UserRound size={16} />昵称</h3></div>
       {editing
         ? <div className="nickname-editor">
           <Field label="新昵称" error={nameError}>
