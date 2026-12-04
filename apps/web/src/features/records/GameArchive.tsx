@@ -3,6 +3,7 @@ import { ChevronRight, FileClock, Star, RefreshCw } from 'lucide-react';
 import type { AdminGameRecordListDto, GameRecordSummaryDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
+import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { setFavorite } from '../account/recordsTransport';
 import { Pager, ReadState, SelectFilter, roster, source, status, storyteller, time } from './controls';
 import { ArchiveDetail } from './ArchiveDetail';
@@ -11,18 +12,26 @@ import { accessDenied, useArchiveRead } from './useArchiveRead';
 import '../account/records.css';
 
 type Props = { initialGame?: string; onDebug?(id: string): void; onDenied?(): void };
+const initialFilters = { roster: '', status: '', source: '', storytellerType: '', favorites: '' };
+const validFilterFields = stringFields(initialFilters);
+const validFilters = (value: unknown): value is typeof initialFilters => validFilterFields(value)
+  && isOption(value.roster, roster) && isOption(value.status, status) && isOption(value.source, source)
+  && isOption(value.storytellerType, storyteller) && ['', 'true'].includes(value.favorites);
+type GamePages = NonNullable<AdminGameRecordListDto['nextCursor']>[];
+const validPages = (value: unknown): value is GamePages => Array.isArray(value)
+  && value.every(cursor => isRecord(cursor) && isOffset(cursor.at) && isString(cursor.gameId));
 export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
-  const [selected, setSelected] = useState(initialGame);
+  const [selected, setSelected] = useViewState('games.selected', initialGame ?? '', isString, !initialGame);
   const [denied, setDenied] = useState(false);
   const revoke = useCallback(() => { setDenied(true); onDenied?.(); }, [onDenied]);
-  const [filters, setFilters] = useState({ roster: '', status: '', source: '', storytellerType: '', favorites: '' });
-  const [pages, setPages] = useState<NonNullable<AdminGameRecordListDto['nextCursor']>[]>([]);
+  const [filters, setFilters] = useViewState('games.filters', initialFilters, validFilters);
+  const [pages, setPages] = useViewState<GamePages>('games.pages', [], validPages);
   function filter(key: keyof typeof filters, value: string) {
     setFilters(current => ({ ...current, [key]: value }));
     setPages([]);
   }
   if (denied) return <p role="alert">你暂无权限查看这些对局记录。</p>;
-  if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected(undefined)} onDenied={revoke} />;
+  if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected('')} onDenied={revoke} />;
   const cursor = pages.at(-1);
   const search = queryString({ ...filters, afterAt: cursor?.at, afterGameId: cursor?.gameId });
   const watchNewGames = !!onDebug && !cursor && filters.source !== 'legacy' && (!filters.status || filters.status === 'running');

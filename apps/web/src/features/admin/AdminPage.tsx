@@ -8,6 +8,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { preservePanelViewport } from '../../shared/motion';
+import { isOffset, isRecord, isString, useHashTab, useViewState, ViewStateProvider } from '../../shared/pageState';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
@@ -20,7 +21,7 @@ import { CardBacks } from './CardBacks';
 import { ServerStatus } from './ServerStatus';
 import { GameArchive } from '../records/GameArchive';
 import { LlmRequests } from './LlmRequests';
-import { AdminNavigation, type AdminTab } from './AdminNavigation';
+import { AdminNavigation, adminTabFromHash, type AdminTab } from './AdminNavigation';
 import './admin.css';
 
 const PAGE_SIZE = 20;
@@ -36,20 +37,39 @@ type LoadState =
   | { status: 'ready'; resource: string; data: Data }
   | { status: 'error'; resource: string; message: string; data?: Data };
 
+const accountFilters = { search: '', query: '', status: '', offset: 0 };
+const roomFilters = { status: '', offset: 0 };
+const validAccountFilters = (value: unknown): value is typeof accountFilters => isRecord(value)
+  && isString(value.search) && isString(value.query) && isString(value.status) && ['', 'active', 'disabled'].includes(value.status) && isOffset(value.offset);
+const validRoomFilters = (value: unknown): value is typeof roomFilters => isRecord(value)
+  && isString(value.status) && ['', 'lobby', 'playing', 'finished', 'closed'].includes(value.status) && isOffset(value.offset);
+
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
   if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
-  return <AdminWorkspace key={profile.id} profile={profile} onHome={onHome} />;
+  const scope = location.hash.slice(1).split(/[/?]/)[0] === 'admin' ? `admin:${profile.id}` : undefined;
+  return <ViewStateProvider key={profile.id} scope={scope}><AdminWorkspace profile={profile} onHome={onHome} /></ViewStateProvider>;
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  const [tab, setTab] = useState<AdminTab>('accounts');
+  const [tab, setTab] = useHashTab('admin', adminTabFromHash, 'accounts');
   const [gameId, setGameId] = useState('');
   const [archiveDenied, setArchiveDenied] = useState(false);
   const revokeArchive = useCallback(() => setArchiveDenied(true), []);
   const panel = useRef<HTMLElement>(null);
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [accounts, setAccounts] = useViewState('accounts', accountFilters, validAccountFilters);
+  const [rooms, setRooms] = useViewState('rooms', roomFilters, validRoomFilters);
+  const { search, query } = accounts;
+  const { status, offset } = tab === 'rooms' ? rooms : accounts;
+  const setSearch = (search: string) => setAccounts(current => ({ ...current, search }));
+  const setQuery = (query: string) => setAccounts(current => ({ ...current, query }));
+  function setStatus(status: string) {
+    if (tab === 'rooms') setRooms(current => ({ ...current, status }));
+    else setAccounts(current => ({ ...current, status }));
+  }
+  function setOffset(next: number | ((current: number) => number)) {
+    const update = <T extends { offset: number }>(current: T): T => ({ ...current, offset: typeof next === 'function' ? next(current.offset) : next });
+    if (tab === 'rooms') setRooms(update);
+    else setAccounts(update);
+  }
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<LoadState>({ status: 'loading', resource: '' });
   const reading = useRef(true);
@@ -64,7 +84,8 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [notice, setNotice] = useState('');
-  const [viewed, setViewed] = useState<AdminAccountDto | null>(null);
+  const [viewed, setViewed] = useViewState<{ id: string; displayName: string } | null>('viewedAccount', null,
+    (value): value is { id: string; displayName: string } | null => value === null || (isRecord(value) && isString(value.id) && isString(value.displayName)));
   const resource = JSON.stringify([tab, tab === 'accounts' ? query : '', status, offset]);
   useEffect(() => {
     if (tab !== 'accounts' && tab !== 'rooms') return;
@@ -108,7 +129,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     if (next === tab) return;
     preservePanelViewport(panel.current);
     setState({ status: 'loading', resource: '' });
-    setGameId(''); setTab(next); setStatus(''); setOffset(0); setNotice('');
+    setGameId(''); setTab(next); setNotice(''); setViewed(null);
   }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
@@ -160,8 +181,8 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
       {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
-        : tab === 'games' ? <GameArchive initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
-        : tab === 'traces' ? <LlmRequests gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
+        : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
+        : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
         : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '查看房间状态与成员，可按需解散房间。'}</p></div>
       <form className="admin-filters" onSubmit={event => {
@@ -181,7 +202,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         : data.kind === 'accounts' ? <ul className="admin-list">{data.rows.map(account => <li key={account.id}>
           <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} />
           <div className="admin-row-main"><strong>{account.displayName}<span className="admin-status">{account.role === 'admin' ? '管理员' : '用户'} · {account.status === 'active' ? '正常' : '已停用'}</span></strong><span>@{account.username}</span><small>{account.email}</small></div>
-          <div className="admin-row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed(account)}>查看主页</button>
+          <div className="admin-row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>

@@ -38,7 +38,7 @@ function routedSinglePlayer(): 'manual' | null {
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
+  return page === 'friends' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {

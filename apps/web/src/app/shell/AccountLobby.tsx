@@ -11,7 +11,6 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
 import { ProfilePage } from '../../features/account/ProfilePage';
 import { SettingsPage } from '../../features/account/SettingsPage';
-import { settingsTabFromHash } from '../../features/account/SettingsNavigation';
 import { FriendsPage } from '../../features/friends/FriendsPage';
 import { AboutPage } from '../../features/about/AboutPage';
 import { WelcomePage } from '../../features/welcome/WelcomePage';
@@ -30,12 +29,12 @@ export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-2d' | 'lobby-3
 const pages: AccountPage[] = ['login', 'register', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'about', 'welcome'];
 const protectedPages: AccountPage[] = ['lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'welcome'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
-function pageHash(target: AccountPage, requestedWikiHash?: string | null): string {
+function pageHash(target: AccountPage, requestedHash?: string | null): string {
   const raw = location.hash.slice(1);
   const base = raw.split('?')[0] ?? '';
-  if (target === 'wiki') {
-    if (base === 'wiki' || base.startsWith('wiki/')) return `#${raw}`;
-    if (requestedWikiHash) return requestedWikiHash;
+  if (target === 'wiki' || target === 'settings' || target === 'admin') {
+    if (base === target || base.startsWith(`${target}/`)) return `#${raw}`;
+    if (requestedHash?.slice(1).split(/[/?]/)[0] === target) return requestedHash;
   }
   return `#${target}`;
 }
@@ -43,7 +42,7 @@ function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'wiki' | 'about' | 'welcome'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'about' | 'welcome'>;
 /** 首次登录自动引导：只拦大厅落地页，未读教程的账号进入欢迎页；深链与进行中的对局不打断。 */
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (target !== 'lobby' || current.tutorialSeen !== false) return target;
@@ -61,9 +60,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const [resumePrompt, setResumePrompt] = useState(false);
   const [logoutStep, setLogoutStep] = useState(0);
   const intendedPage = useRef<AccountPage>(protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby');
-  const requestedWikiHash = useRef<string | null>(location.hash.startsWith('#wiki/') ? location.hash : null);
-  // 与 requestedWikiHash 同理：首帧 effect 会把 hash 改写成 `#settings`，需在任何 effect 之前记下深链分栏。
-  const [requestedSettingsTab, setRequestedSettingsTab] = useState(() => settingsTabFromHash(location.hash));
+  const requestedPageHash = useRef<string | null>(['wiki', 'settings', 'admin'].includes(hashPage() ?? '') ? location.hash : null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify, toast } = useToast();
   const firstRender = useRef(true);
@@ -74,7 +71,6 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     const target = protectedPages.includes(next) && !profile ? 'login' : next;
     if (target === 'login' && next !== 'login') intendedPage.current = next;
     if (target === 'identity' && activeRoom) { setResumePrompt(true); return; }
-    if (target !== 'settings') setRequestedSettingsTab(undefined);
     setInvitationCode(null);
     setPage(target);
     (replace ? replaceView : pushView)({ accountPage: target }, `#${target}`);
@@ -85,7 +81,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (hasPreviousView()) history.back();
     else navigate('lobby', true);
   }
-  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = welcomeTarget(intendedPage.current, next); setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedWikiHash.current)); }
+  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = welcomeTarget(intendedPage.current, next); setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current)); }
   function finishWelcome(next: AccountPage) {
     // 只有从页内 CTA 离开才算读完；标记失败不阻挡去向，下次登录会再次提示。
     if (profile && profile.tutorialSeen !== true) void remoteMarkTutorialSeen().then(updateProfile).catch(() => {});
@@ -128,12 +124,12 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       // The loading shell may temporarily route to login before the Cookie is checked.
       // Keep the originally requested protected page even without a local session cache.
       const target = welcomeTarget(initialPage && initialPage !== 'lobby' ? initialPage : protectedPages.includes(hashPage()!) ? hashPage()! : intendedPage.current, current);
-      setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedWikiHash.current));
+      setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current));
     }).catch(error => { if (active) { if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message); setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY); const landing = hashPage(); setPage(landing === 'register' || landing === 'about' ? landing : 'login'); setInvitationCode(hashInvitationCode()); if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error'); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; replaceView({ accountPage: page }, page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedWikiHash.current)); }
+    if (firstRender.current) { firstRender.current = false; replaceView({ accountPage: page }, page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedPageHash.current)); }
     const onPop = () => { if (location.hash.startsWith('#room/')) return; const next = hashPage() ?? 'lobby'; const authenticated = !!readSessionProfile(); setInvitationCode(hashInvitationCode()); if (protectedPages.includes(next) && !authenticated) { intendedPage.current = next; setPage('login'); replaceView({ accountPage: 'login' }, '#login'); } else if (authenticated && ['login', 'register'].includes(next)) { if (hashInvitationCode() !== null) notify('当前已登录，如需通过邀请链接注册新账号，请先退出登录。'); setInvitationCode(null); setPage('lobby'); replaceView({ accountPage: 'lobby' }, '#lobby'); } else setPage(next); };
     window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
@@ -185,7 +181,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
-      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} initialTab={requestedSettingsTab} />}
+      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} />}
     </> : null}
     {resumePrompt && activeRoom && <Modal title="对局尚未结束" onClose={stayInLobby} footer={<><button type="button" className="button button--ghost" onClick={stayInLobby}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>你有一场进行中的对局，是否立即返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">暂留大厅不会退出房间，随时可重返对局。</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '你正在对局中，此时登出将视为离线。确认退出？' : '确认退出当前账号？'}</p></Modal>}

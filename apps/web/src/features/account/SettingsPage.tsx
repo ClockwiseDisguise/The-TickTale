@@ -2,13 +2,14 @@ import { useRef, useState } from 'react';
 import { Award } from 'lucide-react';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { preservePanelViewport, usePanelMotion } from '../../shared/motion';
+import { useHashTab } from '../../shared/pageState';
 import type { RecordsVisibility, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AccountSettings } from './AccountSettings';
 import { AiSettings } from './AiSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import type { ProfileTransport } from './profileTransport';
-import { SettingsNavigation, type SettingsTab } from './SettingsNavigation';
+import { SettingsNavigation, settingsTabFromHash, type SettingsTab } from './SettingsNavigation';
 
 const VISIBILITY_OPTIONS = [
   { value: 'public', label: '所有人' },
@@ -25,7 +26,7 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify, ini
   profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void;
   onHome: () => void; notify: Notify; initialTab?: SettingsTab;
 }) {
-  const [tab, setTab] = useState<SettingsTab>(initialTab ?? 'appearance');
+  const [tab, setTab] = useHashTab('settings', settingsTabFromHash, 'appearance', initialTab);
   const panel = useRef<HTMLElement>(null);
   usePanelMotion(panel, tab);
   function changeTab(next: SettingsTab) {

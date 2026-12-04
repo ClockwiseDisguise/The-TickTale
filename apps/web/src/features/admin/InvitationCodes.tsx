@@ -6,6 +6,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { HttpFailure } from '../../shared/network';
+import { isOffset, useViewState } from '../../shared/pageState';
 import { createInvitationCode, listInvitationCodes, revokeInvitationCode } from './remoteTransport';
 import { InvitationTimestamp as Timestamp, invitationPerson } from './InvitationDetails';
 
@@ -28,7 +29,7 @@ export function InvitationCodes() {
   const [expiry, setExpiry] = useState(() => localDate(Date.now() + 7 * 86400000));
   const [loadedPage, setPage] = useState<{ offset: number; data: InvitationCodeListResponse } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useViewState('invitations.offset', 0, isOffset);
   const page = loadedPage?.offset === offset ? loadedPage.data : null;
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');

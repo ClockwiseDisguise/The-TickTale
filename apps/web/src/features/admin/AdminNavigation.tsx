@@ -9,6 +9,11 @@ const groups = [
 ] as const;
 export type AdminTab = typeof groups[number]['items'][number]['id'];
 
+export function adminTabFromHash(hash: string): AdminTab | undefined {
+  const [page, segment] = (hash.slice(1).split('?')[0] ?? '').split('/');
+  return page === 'admin' ? groups.flatMap(group => [...group.items]).find(item => item.id === segment)?.id : undefined;
+}
+
 export function AdminNavigation({ tab, onChange }: { tab: AdminTab; onChange(tab: AdminTab): void }) {
   return <nav className="admin-navigation" aria-label="后台管理导航">
     <label className="admin-navigation__mobile field"><span className="field__label">管理模块</span>

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { ChevronRight, Search } from 'lucide-react';
 import type { LlmRequestListDto, LlmRequestMetadataDto } from '@ticktale/protocol';
 import { Pager, ReadState, SelectFilter, time } from '../records/controls';
@@ -9,6 +10,14 @@ import { AttemptDetail, attemptKind, executionStatus, parseStatus, taskLabel, tr
 
 const initial = { gameId: '', actorId: '', actorKind: '', roleId: '', seat: '', task: '', model: '', status: '', startedFrom: '', startedTo: '' };
 const fields = { gameId: '对局 ID', model: '模型', task: '任务', actorId: '发起方 ID', roleId: '角色 ID', seat: '座位' };
+const validFilterFields = stringFields(initial);
+const validFilter = (value: unknown): value is typeof initial => validFilterFields(value)
+  && isOption(value.status, transportStatus) && ['', 'player', 'storyteller'].includes(value.actorKind)
+  && (!value.startedFrom || Number.isFinite(Date.parse(value.startedFrom)))
+  && (!value.startedTo || Number.isFinite(Date.parse(value.startedTo)));
+type TracePages = NonNullable<LlmRequestListDto['nextCursor']>[];
+const validPages = (value: unknown): value is TracePages => Array.isArray(value)
+  && value.every(cursor => isRecord(cursor) && isOffset(cursor.startedAt) && isString(cursor.attemptId));
 
 function formatDuration(ms: number | null) {
   if (ms === null) return '—';
@@ -28,11 +37,11 @@ function statusTone(status: LlmRequestMetadataDto['status']) {
 }
 
 export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGame(id: string): void; onDenied(): void }) {
-  const [draft, setDraft] = useState({ ...initial, gameId });
-  const [filter, setFilter] = useState(draft);
+  const [filter, setFilter] = useViewState('traces.filter', { ...initial, gameId }, validFilter, !gameId);
+  const [draft, setDraft] = useState(filter);
   const [filterError, setFilterError] = useState('');
-  const [pages, setPages] = useState<NonNullable<LlmRequestListDto['nextCursor']>[]>([]);
-  const [selected, setSelected] = useState('');
+  const [pages, setPages] = useViewState<TracePages>('traces.pages', [], validPages, !gameId);
+  const [selected, setSelected] = useViewState('traces.selected', '', isString, !gameId);
   const revoked = useRef(false);
   const revoke = useCallback(() => { revoked.current = true; onDenied(); }, [onDenied]);
   const cursor = pages.at(-1);
