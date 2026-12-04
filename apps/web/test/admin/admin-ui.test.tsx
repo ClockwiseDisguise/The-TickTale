@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { AppHeader } from '../../src/app/shell/AppHeader';
@@ -48,6 +48,11 @@ it('filters and paginates accounts and confirms a write before sending it', asyn
   }); vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={admin} onHome={() => {}} />);
   await screen.findByText('爱丽丝');
+  const table = screen.getByRole('table', { name: '账号列表' });
+  const accountRow = within(table).getByRole('row', { name: /爱丽丝/ });
+  expect(within(table).getByRole('columnheader', { name: '邮箱' })).toBeTruthy();
+  expect(within(accountRow).getByRole('cell', { name: account.email })).toBeTruthy();
+  expect(within(accountRow).getByRole('button', { name: '改邮箱' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '下一页' }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('offset=20'), expect.anything()));
   await screen.findByText('爱丽丝');

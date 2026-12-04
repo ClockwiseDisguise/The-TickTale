@@ -1,11 +1,14 @@
+import { baseSetupComposition, SETUP_TEAMS } from '@ticktale/core';
+import { CATEGORY_NAMES } from '../../../shared/roles/catalog';
 import type { RoomSnapshot } from '../model';
 
 export function StaticSummary({ snapshot, tab }: { snapshot: RoomSnapshot; tab: 'status' | 'script' | 'members' }) {
-  if (tab === 'script' && !snapshot.script) return null;
+  const composition = baseSetupComposition(snapshot.seats.length);
+  if (tab === 'script' && (!snapshot.script || !composition)) return null;
   const members = snapshot.roomMembers;
   const occupied = members.filter(member => member.seat !== null).length;
-  const metrics: { label: string; title?: string; value: number }[] = tab === 'script'
-    ? [{ label: '座位', value: snapshot.seats.length }, { label: '可用角色', value: snapshot.roles.filter(role => role.enabled).length }]
+  const metrics: { label: string; title?: string; value: number }[] = tab === 'script' && composition
+    ? SETUP_TEAMS.map(team => ({ label: CATEGORY_NAMES[team], value: composition[team] }))
     : tab === 'members' ? [
       { label: '成员', value: members.length },
       { label: '已落座', value: occupied },

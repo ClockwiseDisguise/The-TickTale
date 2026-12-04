@@ -21,7 +21,7 @@ export const OUTER_SLOTS: readonly Lobby3DEntryId[] = ['resume', 'friends', 'pro
 const COPY: Record<Lobby3DEntryId, Omit<Lobby3DEntry, 'ring'>> = {
   play: { id: 'play', title: '开始游戏', description: '创建或加入房间，与真人或 AI 同桌。', cta: '选择入座方式' },
   simulation: { id: 'simulation', title: '说书助手', description: '配置魔典、切换玩家视角，演练行动与裁决。', cta: '打开说书助手' },
-  wiki: { id: 'wiki', title: '钟楼 Wiki', description: '查询角色技能与游戏规则百科。', cta: '进入百科' },
+  wiki: { id: 'wiki', title: '钟楼百科', description: '查询角色技能与游戏规则百科。', cta: '进入百科' },
   resume: { id: 'resume', title: '返回房间', description: '你的故事还没有结束，回到正在进行的对局。', cta: '返回房间' },
   friends: { id: 'friends', title: '好友', description: '查看好友、邀请与待处理的请求。', cta: '查看好友' },
   profile: { id: 'profile', title: '个人主页', description: '查看你的对局记录、胜率与成就。', cta: '打开主页' },

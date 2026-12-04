@@ -168,7 +168,7 @@ it('opens the wiki from the lobby card', async () => {
   }));
   history.replaceState({}, '', '#lobby');
   render(<App />);
-  fireEvent.click(await screen.findByRole('tab', { name: '钟楼 Wiki' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '钟楼百科' }));
   fireEvent.click(await screen.findByRole('button', { name: '打开钟楼百科，查询角色能力与规则' }));
   await screen.findByRole('heading', { name: '钟楼百科' });
   expect(location.hash).toBe('#wiki');

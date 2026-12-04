@@ -108,7 +108,7 @@ it('waits for clock visibility, pauses while hidden and cleans up the observer o
 it.each([true, false])('starts the visible navigation with play (assistant available: %s)', simulation => {
   setup(simulation);
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(
-    simulation ? ['开始游戏', '说书助手', '钟楼 Wiki', '剧本工坊'] : ['开始游戏', '钟楼 Wiki', '剧本工坊'],
+    simulation ? ['开始游戏', '说书助手', '钟楼百科', '剧本工坊'] : ['开始游戏', '钟楼百科', '剧本工坊'],
   );
 });
 
@@ -133,7 +133,7 @@ it('slides one underline continuously with the cards and reconnects it across th
   settle();
   expect(marker.style.transform).toBe('translate3d(131px, 0, 0)');
   fireEvent.wheel(lobby, { deltaY: 120 }); settle();
-  expect(selected().textContent).toContain('钟楼 Wiki');
+  expect(selected().textContent).toContain('钟楼百科');
   expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
   fireEvent.wheel(lobby, { deltaY: 120 }); settle();
   expect(selected().textContent).toBe('剧本工坊');
@@ -160,12 +160,12 @@ it('repeats I–IV on the dial and keeps I aligned with play through both loop d
     'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III',
   ]);
   expect(pointedNumber()).toBe('I');
-  for (const [name, number] of [['说书助手', 'II'], ['钟楼 Wiki', 'III'], ['剧本工坊', 'IV'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
+  for (const [name, number] of [['说书助手', 'II'], ['钟楼百科', 'III'], ['剧本工坊', 'IV'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
     fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
     expect(selected().textContent).toContain(name);
     expect(pointedNumber()).toBe(number);
   }
-  for (const [name, number] of [['开始游戏', 'I'], ['剧本工坊', 'IV'], ['钟楼 Wiki', 'III'], ['说书助手', 'II']]) {
+  for (const [name, number] of [['开始游戏', 'I'], ['剧本工坊', 'IV'], ['钟楼百科', 'III'], ['说书助手', 'II']]) {
     fireEvent.click(screen.getByRole('button', { name: '上一个入口' })); settle();
     expect(selected().textContent).toContain(name);
     expect(pointedNumber()).toBe(number);
@@ -206,11 +206,11 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
 it('continues through both ends instead of freezing on the last entry', () => {
   setup();
   const lobby = screen.getByRole('main');
-  for (const name of ['说书助手', '钟楼 Wiki', '剧本工坊', '开始游戏', '说书助手']) {
+  for (const name of ['说书助手', '钟楼百科', '剧本工坊', '开始游戏', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: 120 }); settle();
     expect(selected().textContent).toContain(name);
   }
-  for (const name of ['开始游戏', '剧本工坊', '钟楼 Wiki', '说书助手']) {
+  for (const name of ['开始游戏', '剧本工坊', '钟楼百科', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: -120 }); settle();
     expect(selected().textContent).toContain(name);
   }
@@ -246,7 +246,7 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   expect(document.activeElement).toBe(selected());
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
-  expect(selected().textContent).toContain('钟楼 Wiki');
+  expect(selected().textContent).toContain('钟楼百科');
   expect(document.activeElement).toBe(selected());
   expect(screen.getByRole('main').style.getPropertyValue('--hand-deflection')).toBe('0deg');
   expect(navigate).not.toHaveBeenCalled();
@@ -258,8 +258,8 @@ it('moves keyboard focus in visible navigation order across both ends', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   setup();
   for (const [key, name] of [
-    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼 Wiki'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '开始游戏'],
-    ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼 Wiki'], ['Home', '开始游戏'], ['End', '剧本工坊'],
+    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼百科'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '开始游戏'],
+    ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼百科'], ['Home', '开始游戏'], ['End', '剧本工坊'],
   ]) {
     fireEvent.keyDown(selected(), { key });
     expect(selected().textContent).toBe(name);

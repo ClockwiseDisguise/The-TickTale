@@ -8,15 +8,17 @@
 .admin-navigation__group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; transition: background-color var(--duration-fast), color var(--duration-fast); }
 .admin-navigation__group > button:hover { background: var(--surface); color: var(--gold-bright); }
 .admin-navigation__group > button[aria-selected='true'] { background: var(--surface); color: var(--gold-bright); }
-.admin-body { min-width: 0; padding: 24px; }
+.admin-body { --admin-title-size: 1.3125rem; --admin-description-size: 1rem; --admin-description-gap: 8px; min-width: 0; padding: 24px; }
 .admin-body h2, .admin-row-main > strong { color: var(--gold-bright); }
+.admin-body :is(.admin-section-heading, .invitation-toolbar, .status-toolbar, .records-toolbar) h2,
+.admin-body > .archive-workspace > h2 { margin: 0; font-family: var(--font-display); font-size: var(--admin-title-size); font-weight: 900; line-height: 1.4; letter-spacing: .025em; overflow-wrap: anywhere; }
+.admin-body .admin-section-heading > p,
+.admin-body :is(.invitation-toolbar, .status-toolbar) > div:first-child > p { margin: var(--admin-description-gap) 0 0; max-width: 65ch; color: var(--muted); font-family: var(--font-body); font-size: var(--admin-description-size); line-height: 1.75; text-wrap: pretty; }
 .admin-row-main > small { color: var(--blue); }
 .admin-page .archive-facts dd, .admin-page .status-card dd { color: var(--blue); }
 .admin-page .attempt-detail .archive-facts dt { color: #c5b999; }
 .admin-page .attempt-detail .archive-facts dd { color: var(--text); }
 .admin-section-heading { margin-bottom: 20px; }
-.admin-section-heading h2 { margin: 0; font-size: 1.25rem; }
-.admin-section-heading p { margin: 4px 0 0; color: var(--subtle); font-size: .8125rem; }
 .admin-identity { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -47,6 +49,13 @@
 .admin-table__nowrap { white-space: nowrap; }
 .admin-table__actions { white-space: nowrap; text-align: right; }
 .admin-table__actions .button, .admin-table__actions .text-button { min-height: 30px; padding: 4px 10px; font-size: .75rem; }
+.admin-table__person { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+.admin-table__person > .avatar { flex: none; }
+.admin-table__person > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.admin-table__preset-name { min-width: 112px; max-width: 180px; overflow-wrap: anywhere; }
+.admin-table__contact { min-width: 180px; max-width: 280px; color: var(--blue); overflow-wrap: anywhere; }
+.admin-table__capabilities { min-width: 220px; max-width: 320px; line-height: 1.7; }
+.admin-table__row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .admin-table__link { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--gold); font-size: .75rem; cursor: pointer; white-space: nowrap; }
 .admin-table__link:hover, .admin-table__link:focus-visible { border-color: var(--gold-soft); color: var(--gold-bright); background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .admin-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .75rem; line-height: 1.4; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
@@ -84,8 +93,7 @@
 .bubble-theme-bubble { display: inline-flex; align-items: center; max-width: 100%; border-image-repeat: stretch; background: transparent; font-size: 16px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .28)); }
 .bubble-theme-metrics { margin: 0; color: var(--subtle); font-size: .8125rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
 .invitation-toolbar, .invitation-created-heading, .invitation-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.invitation-toolbar h2, .invitation-list-heading h3 { margin: 0; }
-.invitation-toolbar p { margin: 8px 0 0; max-width: 65ch; text-wrap: pretty; }
+.invitation-list-heading h3 { margin: 0; }
 .invitation-toolbar > .button, .invitation-copy > .button { flex-shrink: 0; }
 .invitation-created { margin-top: 24px; padding: 20px 0; border-block: 1px solid var(--line); }
 .invitation-created-heading > strong { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); }
@@ -113,8 +121,6 @@
 .invitation-config-description { grid-column: 1; grid-row: 1; margin: 0; }
 .invitation-config--permanent > .button { grid-row: 1; }
 .status-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
-.status-toolbar h2 { margin: 0; }
-.status-toolbar p { margin: 8px 0 0; max-width: 65ch; text-wrap: pretty; }
 .status-toolbar > .button { flex-shrink: 0; }
 .status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
 .status-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-raised) 24%, transparent); }
@@ -150,7 +156,7 @@
   .status-network-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .status-network-identity { flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
   .status-network-traffic { flex-wrap: wrap; }
-  .admin-body { padding: 12px; }
+  .admin-body { --admin-title-size: 1.125rem; --admin-description-size: .875rem; --admin-description-gap: 4px; padding: 12px; }
   .admin-filters { flex-wrap: wrap; gap: 8px; }
   .admin-filters > .field:first-child:has(.admin-search) { flex-basis: 100%; }
   .admin-filters > .field { flex: 1; min-width: 0; }
@@ -174,7 +180,6 @@
   .admin-page .pagination > div { gap: 8px; }
   .invitation-toolbar, .invitation-copy { flex-direction: column; align-items: stretch; gap: 12px; }
   .invitation-toolbar > .button { align-self: flex-start; }
-  .invitation-toolbar p, .status-toolbar p { margin-top: 4px; font-size: .8125rem; }
   .invitation-create-form { margin-top: 16px; }
   .invitation-kinds { gap: 8px 16px; margin-bottom: 16px; }
   .invitation-kinds legend { margin-bottom: 8px; }

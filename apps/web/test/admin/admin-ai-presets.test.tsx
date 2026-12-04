@@ -45,6 +45,12 @@ it('lists preset addresses and statuses without loading rooms', async () => {
   ] }));
   await open(request);
   expect(await screen.findByText('公共模型')).toBeTruthy();
+  const table = screen.getByRole('table', { name: 'AI 预设列表' });
+  const available = within(table).getByRole('row', { name: /公共模型/ });
+  const disabled = within(table).getByRole('row', { name: /停用服务/ });
+  expect(within(table).getByRole('columnheader', { name: '接口地址' })).toBeTruthy();
+  expect(within(available).getByRole('button', { name: '禁用预设' })).toBeTruthy();
+  expect(within(disabled).getByRole('button', { name: '启用预设' })).toBeTruthy();
   expect(screen.getAllByText('https://api.example.com/v1')).toHaveLength(2);
   expect(screen.getByText('可用')).toBeTruthy();
   expect(screen.getByText('已禁用')).toBeTruthy();
@@ -96,7 +102,7 @@ it('edits preset connection settings and warns about saved credential invalidati
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({
     method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
-  expect(screen.getByText('地址修订：v2')).toBeTruthy();
+  expect(screen.getByText('v2')).toBeTruthy();
 });
 
 it('starts new presets without declared generation capabilities', async () => {
@@ -335,7 +341,7 @@ it('keeps the editor intact after a server validation failure and allows retry',
   fail = false;
   fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value: 'https://api.example.com/v1' } });
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
-  await screen.findByText('地址修订：v1');
+  await screen.findByText('v1');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -381,5 +387,5 @@ it('prevents duplicate writes while saving', async () => {
   fireEvent.click(save);
   expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   await act(async () => { release(); });
-  await screen.findByText('地址修订：v1');
+  await screen.findByText('v1');
 });

@@ -28,11 +28,11 @@ it('keeps the current account list mounted while refreshing and blocks stale ope
     ? Promise.resolve(Response.json({ accounts: [account], total: 25 })) : refresh.promise));
   render(<AdminPage profile={admin} onHome={() => {}} />);
   expect(screen.getByText('正在读取账号…')).toBeTruthy();
-  const row = (await screen.findByText('爱丽丝')).closest('li');
+  const row = (await screen.findByText('爱丽丝')).closest('tr');
   const list = row?.parentElement;
 
   fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
-  expect(screen.getByText('爱丽丝').closest('li')).toBe(row);
+  expect(screen.getByText('爱丽丝').closest('tr')).toBe(row);
   expect(screen.queryByText('正在读取账号…')).toBeNull();
   expect(screen.getByRole('tabpanel').getAttribute('aria-busy')).toBe('true');
   for (const name of ['刷新列表', '改邮箱', '重置密码', '停用账号', '下一页']) {
@@ -43,7 +43,7 @@ it('keeps the current account list mounted while refreshing and blocks stale ope
   expect(screen.queryByRole('dialog')).toBeNull();
 
   await act(async () => { refresh.resolve(Response.json({ accounts: [{ ...account, displayName: '新的昵称' }], total: 25 })); });
-  expect((await screen.findByText('新的昵称')).closest('li')).toBe(row);
+  expect((await screen.findByText('新的昵称')).closest('tr')).toBe(row);
   expect(row?.parentElement).toBe(list);
   expect(screen.getByRole('tabpanel').getAttribute('aria-busy')).toBe('false');
   expect((screen.getByRole('button', { name: '停用账号' }) as HTMLButtonElement).disabled).toBe(false);
@@ -159,15 +159,15 @@ it('retains a failed refresh list while keeping stale write actions locked until
     .mockReturnValueOnce(refresh.promise)
     .mockResolvedValueOnce(Response.json({ accounts: [{ ...account, displayName: '重试后的昵称' }], total: 25 })));
   render(<AdminPage profile={admin} onHome={() => {}} />);
-  const row = (await screen.findByText('爱丽丝')).closest('li');
+  const row = (await screen.findByText('爱丽丝')).closest('tr');
   fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
   await act(async () => { refresh.resolve(Response.json({}, { status: 500 })); });
   expect((await screen.findByRole('alert')).textContent).toContain('暂时无法读取管理数据');
-  expect(screen.getByText('爱丽丝').closest('li')).toBe(row);
+  expect(screen.getByText('爱丽丝').closest('tr')).toBe(row);
   for (const name of ['改邮箱', '重置密码', '停用账号', '下一页']) {
     expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
   }
   fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
-  expect((await screen.findByText('重试后的昵称')).closest('li')).toBe(row);
+  expect((await screen.findByText('重试后的昵称')).closest('tr')).toBe(row);
   expect((screen.getByRole('button', { name: '停用账号' }) as HTMLButtonElement).disabled).toBe(false);
 });

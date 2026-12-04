@@ -202,14 +202,22 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
       {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />
-        : data.kind === 'accounts' ? <ul className="admin-list">{data.rows.map(account => <li key={account.id}>
-          <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} />
-          <div className="admin-row-main"><strong>{account.displayName}<span className="admin-status">{account.role === 'admin' ? '管理员' : '用户'} · {account.status === 'active' ? '正常' : '已停用'}</span></strong><span>@{account.username}</span><small>{account.email}</small></div>
-          <div className="admin-row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
+        : data.kind === 'accounts' ? <div className="admin-table-wrap" role="region" aria-label="账号列表，支持横向滚动" tabIndex={0}>
+          <table className="admin-table" aria-label="账号列表">
+          <thead><tr><th scope="col">账号</th><th scope="col">邮箱</th><th scope="col">权限</th><th scope="col">状态</th><th scope="col" className="admin-table__actions">操作</th></tr></thead>
+          <tbody>{data.rows.map(account => <tr key={account.id}>
+          <td><div className="admin-table__person">
+            <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} size={32} />
+            <div><span className="admin-table__primary">{account.displayName}</span><span className="admin-table__muted">@{account.username}</span></div>
+          </div></td>
+          <td className="admin-table__contact">{account.email}</td>
+          <td className="admin-table__nowrap"><span className={`admin-badge ${account.role === 'admin' ? 'admin-badge--active' : 'admin-badge--muted'}`}>{account.role === 'admin' ? '管理员' : '用户'}</span></td>
+          <td className="admin-table__nowrap"><span className={`admin-badge ${account.status === 'active' ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{account.status === 'active' ? '正常' : '已停用'}</span></td>
+          <td className="admin-table__actions"><div className="admin-table__row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
-            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>
-        </li>)}</ul>
+            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div></td>
+        </tr>)}</tbody></table></div>
         : <div className="admin-table-wrap"><table className="admin-table">
           <thead><tr><th>房间</th><th>状态</th><th>剧本</th><th>房主 / 说书人</th><th>人数</th><th className="admin-table__actions">操作</th></tr></thead>
           <tbody>{data.rows.map(room => <tr key={room.id}>

@@ -34,12 +34,12 @@ it('keeps the preset list mounted while refreshing and locks stale row actions',
   render(<AiPresets />);
   expect(screen.getByText('正在读取 AI 预设…')).toBeTruthy();
   await act(async () => { initial.resolve(Response.json({ presets: [preset] })); });
-  const row = screen.getByText('公共模型').closest('li');
-  const list = screen.getByRole('list', { name: 'AI 预设列表' });
+  const row = screen.getByText('公共模型').closest('tr');
+  const list = screen.getByRole('table', { name: 'AI 预设列表' });
   const button = screen.getByRole('button', { name: '刷新列表' });
   fireEvent.click(button);
-  expect(screen.getByText('公共模型').closest('li')).toBe(row);
-  expect(screen.getByRole('list', { name: 'AI 预设列表' })).toBe(list);
+  expect(screen.getByText('公共模型').closest('tr')).toBe(row);
+  expect(screen.getByRole('table', { name: 'AI 预设列表' })).toBe(list);
   expect(screen.queryByText('正在读取 AI 预设…')).toBeNull();
   expect(button.getAttribute('aria-busy')).toBe('true');
   expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -47,7 +47,7 @@ it('keeps the preset list mounted while refreshing and locks stale row actions',
     expect((screen.getByRole('button', { name: label }) as HTMLButtonElement).disabled).toBe(true);
   }
   await act(async () => { refresh.resolve(Response.json({ presets: [{ ...preset, name: '更新后的模型' }] })); });
-  expect(screen.getByText('更新后的模型').closest('li')).toBe(row);
+  expect(screen.getByText('更新后的模型').closest('tr')).toBe(row);
   expect(button.getAttribute('aria-busy')).toBe('false');
   expect((screen.getByRole('button', { name: '编辑配置' }) as HTMLButtonElement).disabled).toBe(false);
 });
@@ -59,10 +59,10 @@ it('retains presets after a transient refresh failure until a successful retry',
     .mockReturnValueOnce(refresh.promise)
     .mockResolvedValueOnce(Response.json({ presets: [{ ...preset, name: '重试后的模型' }] })));
   render(<AiPresets />);
-  const row = (await screen.findByText('公共模型')).closest('li');
+  const row = (await screen.findByText('公共模型')).closest('tr');
   fireEvent.click(screen.getByRole('button', { name: '刷新列表' }));
   await act(async () => { refresh.resolve(Response.json({}, { status: 503 })); });
-  expect(screen.getByText('公共模型').closest('li')).toBe(row);
+  expect(screen.getByText('公共模型').closest('tr')).toBe(row);
   expect((screen.getByRole('button', { name: '删除预设' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
   expect(await screen.findByText('重试后的模型')).toBeTruthy();
@@ -97,7 +97,7 @@ it('clears retained presets when a refresh reports lost administrator access', a
   await act(async () => { refresh.resolve(Response.json({ error: { code: 'forbidden', message: 'denied' } }, { status: 403 })); });
   expect(screen.getByRole('alert').textContent).toContain('管理权限已失效');
   expect(screen.queryByText('公共模型')).toBeNull();
-  expect(screen.queryByRole('list', { name: 'AI 预设列表' })).toBeNull();
+  expect(screen.queryByRole('table', { name: 'AI 预设列表' })).toBeNull();
 });
 
 it.each(['save', 'delete', 'enable'])('clears preset data when %s reports lost administrator access', async action => {
