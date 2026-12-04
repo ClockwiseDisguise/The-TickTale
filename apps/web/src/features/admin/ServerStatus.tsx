@@ -97,7 +97,8 @@ export function ServerStatus() {
 function StatusCards({ status }: { status: AdminServerStatusDto }) {
   const systemUsed = Math.max(0, status.memory.systemTotalBytes - status.memory.systemFreeBytes);
   const systemPercent = percentOf(systemUsed, status.memory.systemTotalBytes);
-  const diskPercent = status.disk ? percentOf(status.disk.totalBytes - status.disk.availableBytes, status.disk.totalBytes) : 0;
+  const diskUsed = status.disk ? Math.max(0, status.disk.totalBytes - status.disk.availableBytes) : 0;
+  const diskPercent = status.disk ? percentOf(diskUsed, status.disk.totalBytes) : 0;
   const cpuTimeSeconds = Math.round((status.cpu.processUserMs + status.cpu.processSystemMs) / 1000);
   return <div className="status-grid">
     <article className="status-card status-card--wide">
@@ -141,7 +142,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
       <header><HardDrive size={18} /><h3>磁盘</h3></header>
       {status.disk ? <>
         <dl>
-          <div><dt>可用 / 总量</dt><dd>{formatBytes(status.disk.availableBytes)} / {formatBytes(status.disk.totalBytes)}</dd></div>
+          <div><dt>已用 / 总量</dt><dd>{formatBytes(diskUsed)} / {formatBytes(status.disk.totalBytes)}</dd></div>
+          <div><dt>可用</dt><dd>{formatBytes(status.disk.availableBytes)}</dd></div>
         </dl>
         <div className="status-meter" role="progressbar" aria-label="磁盘使用率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={diskPercent}>
           <span style={{ width: `${diskPercent}%` }} />

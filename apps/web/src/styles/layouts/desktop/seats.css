@@ -61,9 +61,9 @@
 .table-status > .game-clock { flex-shrink: 0; flex-direction: row; align-items: center; gap: 8px; margin-left: auto; text-align: right; }
 .table-status > .game-clock > strong { font-size: 1.625rem; line-height: 1.2; }
 .table-status > .game-clock > :is(span, strong) { letter-spacing: normal; }
-.room-heading .table-config { position: static; display: flex; flex-shrink: 0; z-index: 8; }
+.room-heading .table-config { position: relative; top: auto; right: auto; display: flex; flex-shrink: 0; z-index: 8; }
 .room-heading .table-config > .icon-button { padding: 0; width: 36px; height: 36px; }
-.room-heading .table-config__popover { right: 0; left: auto; top: calc(100% + 4px); flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-height: 44px; padding: 6px 12px; }
+.room-heading .table-config__popover { right: auto; left: 0; top: calc(100% + 4px); flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-height: 44px; padding: 6px 12px; }
 .table-config__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .table-config__layout { display: none; }
 .table-avatar-switch { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; }

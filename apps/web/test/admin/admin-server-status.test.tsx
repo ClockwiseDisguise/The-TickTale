@@ -54,7 +54,8 @@ it('loads server metrics once per visit and refreshes on demand', async () => {
   expect(screen.getByText('0.50 / 0.40 / 0.30')).toBeTruthy();
   expect(screen.getByText('7 秒')).toBeTruthy();
   expect(screen.getByText('100 MB')).toBeTruthy();
-  expect(screen.getByText('200 GB / 500 GB')).toBeTruthy();
+  expect(screen.getByText('300 GB / 500 GB')).toBeTruthy();
+  expect(screen.getByText('200 GB')).toBeTruthy();
   expect(screen.getByRole('progressbar', { name: '系统内存使用率' }).getAttribute('aria-valuenow')).toBe('50');
   expect(screen.getByRole('progressbar', { name: '磁盘使用率' }).getAttribute('aria-valuenow')).toBe('60');
   expect(screen.getByText('eth0')).toBeTruthy();

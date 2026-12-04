@@ -24,7 +24,7 @@ function setup(patch: Parameters<typeof hostSnapshot>[0]) {
 
 function openKeyDialog() {
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
-  fireEvent.click(screen.getByRole('button', { name: '修改密钥' }));
+  fireEvent.click(screen.getByRole('button', { name: '密钥' }));
 }
 
 it('sets the room key from the header settings popover', () => {
@@ -64,9 +64,9 @@ it('blocks invalid keys and keeps the dialog open', () => {
 it('hides the key entry from non-host members and during play', () => {
   setup({ phase: 'setup' });
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
-  expect(screen.queryByRole('button', { name: '修改密钥' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '密钥' })).toBeNull();
   cleanup();
   setup({ isRoomHost: true });
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
-  expect(screen.queryByRole('button', { name: '修改密钥' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '密钥' })).toBeNull();
 });

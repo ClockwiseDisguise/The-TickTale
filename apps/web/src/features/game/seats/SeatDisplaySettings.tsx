@@ -12,8 +12,10 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
   return <div className="table-config">
     <button className="icon-button" aria-label="座位显示设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}><Settings2 size={18} /></button>
     {settings && <div id={settingsId} className="table-config__popover">
-      {canRename && <div className="table-config__row table-config__rename"><span>房间名称</span><button type="button" className="button button--secondary" onClick={() => { setSettings(false); onRename?.(); }}>修改</button></div>}
-      {canSetRoomKey && <div className="table-config__row"><span>房间密钥</span><button type="button" className="button button--secondary" onClick={() => { setSettings(false); onSetRoomKey?.(); }}>修改密钥</button></div>}
+      {(canRename || canSetRoomKey) && <div className="table-config__row table-config__rename"><span>修改房间</span><div className="table-config__rename-actions">
+        {canRename && <button type="button" className="button button--secondary" onClick={() => { setSettings(false); onRename?.(); }}>名称</button>}
+        {canSetRoomKey && <button type="button" className="button button--secondary" onClick={() => { setSettings(false); onSetRoomKey?.(); }}>密钥</button>}
+      </div></div>}
       <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>座位布局</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
         <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>圆桌</button>
         <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>
