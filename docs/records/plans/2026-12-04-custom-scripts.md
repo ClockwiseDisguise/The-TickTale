@@ -1,7 +1,7 @@
 # 自定义剧本库实现计划
 
 **日期：** 2026-12-04
-**状态：** 规划中
+**状态：** M1 完成，M2–M4 未开始
 
 **目标：** 账号可以创建、编辑和分享自己编排的剧本。分享采用指针引用并通过剧本 id 进行：导入他人剧本时引用量 +1，删除时 -1；编辑时若剧本的引用量大于 1，就复制出一份新剧本、把原剧本的引用量 -1，否则直接修改原剧本。剧本不区分公开/私密，公开列表与搜索后续再单独考虑。房间准备阶段既能选内置三剧本，也能选剧本库里的任意剧本开局。
 
@@ -189,14 +189,14 @@ export function scriptFeasibility(
 
 ### M1 存储与接口
 
-- [ ] 新增 `custom_scripts`、`custom_script_refs` 两张表、Drizzle schema 与同一份迁移。
-- [ ] 新增账号服务、仓储端口、内存与 PostgreSQL/PGlite 适配器；实现引用增删、写时复制、归零删除与事务加锁。
-- [ ] 新增协议 DTO/REST schema 并在 `index.ts` 导出；角色 id 使用 1–64 专用 schema。
-- [ ] 新增 HTTP 路由、注册到 `handler.ts`、补依赖与装配。
-- [ ] 错误码补齐 `AccountErrorCode`、`apiErrorCodeSchema`、`publicError` 文案和 `fail()` 状态数组。
-- [ ] 限流：`scriptsRateLimit` 配置、`HttpConfig`、`handler.ts` 装配，按 `scripts:${actor.id}` 计数。
-- [ ] 列表分页、重复 query 参数拒绝。
-- [ ] 测试：结构校验与权限、50 引用上限、导入/删除的 ±1 与幂等、并发归零删除、写时复制（引用量 > 1 生成新行、编辑者引用转移、原剧本 -1、其他引用者内容不变）、引用量 1 就地修改、错误码与限流、角色 id 64 边界。
+- [x] 新增 `custom_scripts`、`custom_script_refs` 两张表、Drizzle schema 与同一份迁移。
+- [x] 新增账号服务、仓储端口、内存与 PostgreSQL/PGlite 适配器；实现引用增删、写时复制、归零删除与事务加锁。
+- [x] 新增协议 DTO/REST schema 并在 `index.ts` 导出；角色 id 使用 1–64 专用 schema。
+- [x] 新增 HTTP 路由、注册到 `handler.ts`、补依赖与装配。
+- [x] 错误码补齐 `AccountErrorCode`、`apiErrorCodeSchema`、`publicError` 文案和 `fail()` 状态数组。
+- [x] 限流：`scriptsRateLimit` 配置、`HttpConfig`、`handler.ts` 装配，按 `scripts:${actor.id}` 计数。
+- [x] 列表分页、重复 query 参数拒绝。
+- [x] 测试：结构校验与权限、50 引用上限、导入/删除的 ±1 与幂等、并发归零删除、写时复制（引用量 > 1 生成新行、编辑者引用转移、原剧本 -1、其他引用者内容不变）、引用量 1 就地修改、错误码与限流、角色 id 64 边界。
 
 ### M2 剧本库与编辑器
 
@@ -265,3 +265,5 @@ export function scriptFeasibility(
 - 2026-12-04：完成数据存储层：`0029_custom_scripts` 迁移与 Drizzle schema、`CustomScriptRepository` 端口、内存与 PostgreSQL/PGlite 适配器（引用 ±1、幂等导入、账号额度 advisory lock、行锁写时复制、归零物理删除）；仓储测试覆盖生命周期与写时复制。服务层、协议与 HTTP、装配与前端尚未开始。
 - 2026-12-04：副本来源 `derivedFromId` 指向的剧本被删除时按「原剧本已被删除」展示；不要求存储层在删除时回收来源指针，内存实现保留悬空 id、PostgreSQL 外键置 null 均可。
 - 2026-12-04：去掉 `custom_scripts_derived_from_fk` 自引用外键（0029 迁移未应用过，直接改写原文件），PostgreSQL 与内存统一保留悬空 `derived_from_id`；仓储测试改为断言原剧本删除后副本来源 id 不变。
+- 2026-12-04：完成服务层与 HTTP 接口：协议 DTO/REST、`CustomScriptService`（结构校验、权限、50 引用上限、写时复制）、`/api/scripts` 路由与账号级限流 `scriptsRateLimit`、错误码与文案、memory / pglite / database 三种存储装配；路由测试覆盖按 id 分享、重复导入幂等、写时复制、就地修改、归零删除、结构校验、额度与分页。前端尚未开始。
+- 2026-12-05：名称上限在协议层改为按码点校验 1–64（与服务层 `MAX_CUSTOM_SCRIPT_NAME_CODE_POINTS` 对齐，避免 65–128 字符请求越过 DTO）；分页上限 50/20 收敛为协议内常量并注明与 `MAX_CUSTOM_SCRIPTS` 同源；空 PATCH 由服务层统一报 `invalid-script`，去掉路由 schema 的重复 refine；补限流 429（含 `Retry-After` 与按账号隔离）与 65 码点名称测试；M1 勾选完成。

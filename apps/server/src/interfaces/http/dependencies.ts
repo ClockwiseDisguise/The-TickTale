@@ -12,6 +12,7 @@ export type HttpConfig = Pick<ServerConfig,
   | 'registrationMode' | 'storage' | 'cookieName' | 'secureCookies' | 'corsOrigins'
   | 'bodyLimitBytes' | 'avatarBodyLimitBytes' | 'aiSettingsBodyLimitBytes'
   | 'authRateLimit' | 'friendsRateLimit' | 'adminRateLimit' | 'aiSettingsRateLimit' | 'recordsRateLimit'
+  | 'scriptsRateLimit'
 >;
 
 export interface HttpDependencies extends HttpConfig, AccountServices {

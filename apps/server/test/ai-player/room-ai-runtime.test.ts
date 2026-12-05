@@ -17,6 +17,7 @@ import type { AccountId } from '@ticktale/core';
 
 import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
+  createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore } from '@ticktale/persistence';
 import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto, type ClientRequest, type RoomViewDto } from '@ticktale/protocol';
@@ -55,7 +56,7 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
     createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(),
-      bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
+      bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
   const preset = await services.aiPresets.create({ name: 'fixture', baseUrl: 'https://unused.invalid' });
   await services.aiSettings.update(host.id as AccountId, [{ id: 'test', presetId: preset.id, model: 'test', apiKey: 'test' }]);
   const createRoomPlayer = vi.fn(() => ({ speak: vi.fn(), decide: vi.fn() }));

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
+  createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -53,7 +54,7 @@ async function startServer(
     createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository() },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({
@@ -72,6 +73,7 @@ async function startServer(
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides,
     ...services,
+    scriptsRateLimit: overrides.scriptsRateLimit ?? { max: 1_000, windowMs: 60_000 },
     captcha,
     logger: silentLogger,
   }));

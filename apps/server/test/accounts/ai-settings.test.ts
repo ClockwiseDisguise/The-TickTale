@@ -8,6 +8,7 @@ import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
+  createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -96,6 +97,7 @@ function httpServices(options: {
       aiSettingsRepository: options.aiSettingsRepository ?? createInMemoryAiSettingsRepository(),
       aiPresetRepository: options.aiPresetRepository ?? createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
+      customScriptRepository: createInMemoryCustomScriptRepository(),
       ...(options.aiSettingsCipher ? { aiSettingsCipher: options.aiSettingsCipher } : {}),
     },
   );
@@ -116,6 +118,7 @@ function createHttpTestServer(services: AccountServices, logger: Logger = silent
     adminRateLimit: { max: 1000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1000, windowMs: 60_000 },
     recordsRateLimit: { max: 1000, windowMs: 60_000 },
+    scriptsRateLimit: { max: 1000, windowMs: 60_000 },
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...services,
     captcha,

@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import { customScriptNameSchema, customScriptRoleIdSchema, customScriptSchema } from '../dto/script.js';
+
+/** 与 accounts 的 MAX_CUSTOM_SCRIPTS 同源：账号持有上限、分页上限与单页条数一致。 */
+const SCRIPT_PAGE_LIMIT_MAX = 50;
+const SCRIPT_PAGE_LIMIT_DEFAULT = 20;
+
+export const customScriptListQuerySchema = z.strictObject({
+  offset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).default(0),
+  limit: z.number().int().min(1).max(SCRIPT_PAGE_LIMIT_MAX).default(SCRIPT_PAGE_LIMIT_DEFAULT),
+});
+
+const scriptName = customScriptNameSchema;
+const scriptRoles = z.array(customScriptRoleIdSchema).min(1).max(100);
+const scriptPlayers = z.number().int().min(5).max(15);
+
+export const createCustomScriptRequestSchema = z.strictObject({
+  name: scriptName,
+  roles: scriptRoles,
+  minPlayers: scriptPlayers,
+  maxPlayers: scriptPlayers,
+});
+
+export const updateCustomScriptRequestSchema = z.strictObject({
+  name: scriptName.optional(),
+  roles: scriptRoles.optional(),
+  minPlayers: scriptPlayers.optional(),
+  maxPlayers: scriptPlayers.optional(),
+});
+
+export const customScriptResponseSchema = z.strictObject({ script: customScriptSchema });
+export const customScriptListResponseSchema = z.strictObject({ items: z.array(customScriptSchema).max(SCRIPT_PAGE_LIMIT_MAX) });
+/** imported 区分新建引用与重复导入；两者都返回当前账号持有的剧本。 */
+export const importCustomScriptResponseSchema = z.strictObject({ script: customScriptSchema, imported: z.boolean() });
+
+export type CustomScriptListQuery = z.infer<typeof customScriptListQuerySchema>;
+export type CreateCustomScriptRequest = z.infer<typeof createCustomScriptRequestSchema>;
+export type UpdateCustomScriptRequest = z.infer<typeof updateCustomScriptRequestSchema>;

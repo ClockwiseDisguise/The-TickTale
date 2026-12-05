@@ -5,6 +5,7 @@ import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
+  createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { PROTOCOL_VERSION, clientRequestSchema, snapshotSchema, type ClientRequest, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
@@ -23,7 +24,7 @@ it('connects an AI room to the saved model through the LLM package while the own
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     {
       sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
-      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
+      aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );
   const preset = await services.aiPresets.create({ name: '测试模型', baseUrl: 'https://model.example.com/chat/completions' });
