@@ -128,6 +128,9 @@ describe('custom script HTTP API', () => {
     for (const body of [
       { ...base, name: '   ' },
       { ...base, name: 'a'.repeat(65) },
+      { ...base, name: 'bad\u0007name' },
+      { ...base, name: 'zero\u200Dwidth' },
+      { ...base, name: 'paragraph\u2028separator' },
       { ...base, name: 'duplicate roles', roles: ['imp', 'imp'] },
       { ...base, name: 'too few players', minPlayers: 4 },
       { ...base, name: 'inverted range', minPlayers: 7, maxPlayers: 5 },
@@ -137,6 +140,11 @@ describe('custom script HTTP API', () => {
       expect(result.status).toBe(400);
       expect(errorCode(result)).toBe('invalid-script');
     }
+
+    // 直接调用服务也要拒绝不可见字符，保证存下来的剧本一定能被房间选用。
+    await expect(server.services.customScripts.create(user.id, {
+      name: 'bad\u0007name', roles: ['imp'], minPlayers: 5, maxPlayers: 5,
+    })).rejects.toMatchObject({ code: 'invalid-script' });
 
     for (let index = 0; index < 50; index += 1) {
       await server.services.customScripts.create(user.id, { name: `stored ${index}`, roles: ['imp'], minPlayers: 5, maxPlayers: 5 });

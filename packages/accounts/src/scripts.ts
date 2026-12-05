@@ -13,6 +13,8 @@ export const CUSTOM_SCRIPT_MIN_PLAYERS = 5;
 export const CUSTOM_SCRIPT_MAX_PLAYERS = 15;
 
 const ROLE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/** 与房间 normalizeScript 的可见字符规则一致，避免保存成功却在选剧本时被拒。 */
+const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 
 export interface CustomScriptCreateInput {
   readonly name: string;
@@ -69,8 +71,9 @@ export interface CustomScriptService {
 }
 
 /**
- * 保存路径只做结构约束：名称、角色 id 形状、角色去重、5–15 人数。
- * 配比是否可达、角色是否仍注册均不检查，由编辑器提示与开局校验处理。
+ * 保存路径只做结构约束：名称（去首尾空白后 1–64 个可见字符）、角色 id 形状、
+ * 角色去重、5–15 人数。配比是否可达、角色是否仍注册均不检查，由编辑器提示与
+ * 开局校验处理。
  */
 export function createCustomScriptService(deps: CustomScriptServiceDeps): CustomScriptService {
   const newId = deps.scriptId ?? (() => randomUUID());
@@ -189,7 +192,7 @@ function normalizeContent(input: CustomScriptCreateInput): {
 } {
   const name = input.name.trim();
   const nameLength = [...name].length;
-  if (nameLength < 1 || nameLength > MAX_CUSTOM_SCRIPT_NAME_CODE_POINTS) throw invalidScript();
+  if (nameLength < 1 || nameLength > MAX_CUSTOM_SCRIPT_NAME_CODE_POINTS || UNSAFE_TEXT.test(name)) throw invalidScript();
 
   const { roles, minPlayers, maxPlayers } = input;
   if (roles.length < 1 || roles.length > MAX_CUSTOM_SCRIPT_ROLES) throw invalidScript();

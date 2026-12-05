@@ -1,7 +1,7 @@
 # 自定义剧本库实现计划
 
 **日期：** 2026-12-04
-**状态：** M1 完成，M2–M4 未开始
+**状态：** M1 完成，M2 进行中（`scriptFeasibility` 已实现，前端未开始）
 
 **目标：** 账号可以创建、编辑和分享自己编排的剧本。分享采用指针引用并通过剧本 id 进行：导入他人剧本时引用量 +1，删除时 -1；编辑时若剧本的引用量大于 1，就复制出一份新剧本、把原剧本的引用量 -1，否则直接修改原剧本。剧本不区分公开/私密，公开列表与搜索后续再单独考虑。房间准备阶段既能选内置三剧本，也能选剧本库里的任意剧本开局。
 
@@ -81,7 +81,7 @@ Drizzle schema 放在 `packages/persistence/src/postgres/schema/custom-scripts.t
 
 保存路径只做以下检查，其余一律放行：
 
-- 名称非空、去首尾空白、按码点 1–64。
+- 名称非空、去首尾空白、按码点 1–64，且不含控制/格式/孤立代理/行段分隔字符（与房间 `normalizeScript` 的可见字符规则一致，保证保存成功的剧本能被房间选用）。
 - `roles` 非空、元素匹配 `^[A-Za-z0-9_-]{1,64}$`、去重后数量不变；保存后端 RoleId（如 `fortuneteller`，对应内容目录 id `Fortuneteller`）。通用 `identifierSchema` 仍保持 1–128（房间、账号等 id 共用），只在剧本库保存边界使用 64 位的专用 schema。编辑器用 `packages/content/src/role-catalogue.ts` 的 `allRoleDescriptions` 与 `canonicalRoleIds` 做内容 id ↔ 后端 RoleId 互转，展示用 `publicRoleDescription`。
 - `5 <= minPlayers <= maxPlayers <= 15`。
 
@@ -168,21 +168,27 @@ Drizzle schema 放在 `packages/persistence/src/postgres/schema/custom-scripts.t
 在 `packages/core/src/rules/setup.ts` 新增纯查询：
 
 ```ts
-export function scriptFeasibility(
-  script: SetupScript,
-  registry: CharacterRegistry,
-): readonly {
-  players: number;
-  playable: boolean;
-  reason?: string;
-  roles: readonly RoleId[];
-}[];
+export interface ScriptFeasibility {
+  readonly players: readonly {
+    players: number;
+    playable: boolean;
+    reason?: string;
+    roles: readonly RoleId[];
+  }[];
+  readonly requirementGaps: readonly {
+    role: RoleId;
+    requirement: string;
+    prompt: string;
+  }[];
+}
+
+export function scriptFeasibility(script: SetupScript, registry: CharacterRegistry): ScriptFeasibility;
 ```
 
 实现复用现有 `poolPlans` / `feasibleSetupRoles` / `setupDistributions`，不复制规则：
 
-- 对 5–15 每个可开人数给出是否存在合法配比，以及该人数下可落座的角色集合。
-- 汇总角色级需求缺口：酒鬼缺少镇民伪装候选、疯子缺少恶魔候选。
+- 对 5–15 每个可开人数给出是否存在合法配比，以及该人数下可落座的角色集合；不可开时给出可读原因（超出剧本人数范围、某阵营角色不足且写明需要/可分配数量、角色设置无法得到合法配比或名额为负）。
+- `requirementGaps` 汇总角色级需求缺口：酒鬼缺少镇民伪装候选、疯子缺少恶魔候选；只在该剧本完全无候选时报告，不按具体座位猜测。
 - 编辑器用它渲染提示；`canStart` 和随机分发仍以现有 `validateSetup` / `randomSetupPresets` 为准。
 
 ## 七、分阶段实施
@@ -200,7 +206,7 @@ export function scriptFeasibility(
 
 ### M2 剧本库与编辑器
 
-- [ ] 新增 `scriptFeasibility` 及核心测试。
+- [x] 新增 `scriptFeasibility` 及核心测试。
 - [ ] 新增 web API 客户端与剧本库视图：单页我的剧本库、按 id 导入、复制 id、删除引用、`refCount`、写时复制提示。
 - [ ] 新增角色多选编辑器（分组、搜索、计数、另存为）；内容 id 与后端 RoleId 互转，角色 id 1–64。
 - [ ] 保存流程明确区分「保存不校验」与「开局才校验」。
@@ -267,3 +273,5 @@ export function scriptFeasibility(
 - 2026-12-04：去掉 `custom_scripts_derived_from_fk` 自引用外键（0029 迁移未应用过，直接改写原文件），PostgreSQL 与内存统一保留悬空 `derived_from_id`；仓储测试改为断言原剧本删除后副本来源 id 不变。
 - 2026-12-04：完成服务层与 HTTP 接口：协议 DTO/REST、`CustomScriptService`（结构校验、权限、50 引用上限、写时复制）、`/api/scripts` 路由与账号级限流 `scriptsRateLimit`、错误码与文案、memory / pglite / database 三种存储装配；路由测试覆盖按 id 分享、重复导入幂等、写时复制、就地修改、归零删除、结构校验、额度与分页。前端尚未开始。
 - 2026-12-05：名称上限在协议层改为按码点校验 1–64（与服务层 `MAX_CUSTOM_SCRIPT_NAME_CODE_POINTS` 对齐，避免 65–128 字符请求越过 DTO）；分页上限 50/20 收敛为协议内常量并注明与 `MAX_CUSTOM_SCRIPTS` 同源；空 PATCH 由服务层统一报 `invalid-script`，去掉路由 schema 的重复 refine；补限流 429（含 `Retry-After` 与按账号隔离）与 65 码点名称测试；M1 勾选完成。
+- 2026-12-05：修正名称校验口径不一致：服务层与协议 DTO 补上 `\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}` 可见字符检查，与房间 `normalizeScript` 对齐；此前带控制/格式/分隔字符的名称可保存成功、却在 `room.setScript` 选用时被拒。
+- 2026-12-05：实现 `scriptFeasibility`：返回 5–15 每人数的 `playable` / `reason` / `roles` 与脚本级 `requirementGaps`（改为对象返回，§6 签名同步调整）；`poolPlans` / `feasibleSetupRoles` 从 `random-setup.ts` 迁入 `setup.ts` 以避免 `setup ↔ random-setup` 循环导入，包出口不变；核心测试覆盖可达人数与角色集合、阵营缺口原因、剧本人数范围、需求缺口与未注册角色过滤。
