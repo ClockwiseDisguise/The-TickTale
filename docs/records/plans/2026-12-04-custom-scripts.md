@@ -214,10 +214,10 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
 
 ### M3 房间接入
 
-- [ ] 剧本选择器增加「从剧本库选择」，覆盖自己持有引用的剧本（创建与导入）、人类主持与 AI 主持两条路径。
-- [ ] 选中高亮改用 `snapshot.script?.id`；`script` 命令携带完整 `ScriptDto`，adapter 不再只查内置 `SCRIPTS`。
-- [ ] 自定义剧本 id、名称、人数与图标回退在房间和脚本页正确展示。
-- [ ] 测试：选用持有引用的剧本后预设清空、可正常分发开局；选用不可开局剧本时开始按钮被现有校验拦住；含不可用角色的剧本在选择器中禁用；引用归零删除后已开局房间不受影响。
+- [x] 剧本选择器增加「从剧本库选择」，覆盖自己持有引用的剧本（创建与导入）、人类主持与 AI 主持两条路径。
+- [x] 选中高亮改用 `snapshot.script?.id`；`script` 命令携带完整 `ScriptDto`，adapter 不再只查内置 `SCRIPTS`。
+- [x] 自定义剧本 id、名称、人数与图标回退在房间和脚本页正确展示。
+- [x] 测试：选用持有引用的剧本后预设清空、可正常分发开局；选用不可开局剧本时开始按钮被现有校验拦住；含不可用角色的剧本在选择器中禁用；引用归零删除后已开局房间不受影响。
 
 ### M4 打磨
 
@@ -275,3 +275,4 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
 - 2026-12-05：名称上限在协议层改为按码点校验 1–64（与服务层 `MAX_CUSTOM_SCRIPT_NAME_CODE_POINTS` 对齐，避免 65–128 字符请求越过 DTO）；分页上限 50/20 收敛为协议内常量并注明与 `MAX_CUSTOM_SCRIPTS` 同源；空 PATCH 由服务层统一报 `invalid-script`，去掉路由 schema 的重复 refine；补限流 429（含 `Retry-After` 与按账号隔离）与 65 码点名称测试；M1 勾选完成。
 - 2026-12-05：修正名称校验口径不一致：服务层与协议 DTO 补上 `\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}` 可见字符检查，与房间 `normalizeScript` 对齐；此前带控制/格式/分隔字符的名称可保存成功、却在 `room.setScript` 选用时被拒。
 - 2026-12-05：实现 `scriptFeasibility`：返回 5–15 每人数的 `playable` / `reason` / `roles` 与脚本级 `requirementGaps`（改为对象返回，§6 签名同步调整）；`poolPlans` / `feasibleSetupRoles` 从 `random-setup.ts` 迁入 `setup.ts` 以避免 `setup ↔ random-setup` 循环导入，包出口不变；核心测试覆盖可达人数与角色集合、阵营缺口原因、剧本人数范围、需求缺口与未注册角色过滤。
+- 2026-12-06：完成 M3 房间接入。剧本选择器并列渲染内置剧本与剧本库中 `held` 的剧本（`scriptsApi.list()`，仅在仍可换剧本时请求——本局锁定后、AI 主持下的非房主都不再请求，读取失败只提示不拦截内置剧本）；选中高亮改用 `snapshot.script?.id`（内置 id 仍走 `scriptById` 别名）；`script` 命令改为携带完整 `ScriptDto`，adapter 不再查内置 `SCRIPTS`，只校验角色全部在 `latest.roles` 中且 `enabled`（并去重，服务端 `normalizeScript` 拒绝重复角色），AI 主持走 `room.setScript`、真人主持写入本地准备草稿；自定义剧本图标取 `resources/custom_script.png`（该目录已 gitignore），转成 webp 后放到 `public/compact/script-icon/custom-script.webp` 与内置图标同目录，由 `CUSTOM_SCRIPT_ICON` 统一引用，房间选择器与剧本信息页共用。测试覆盖选择器并列展示与整份剧本提交、含未注册/未启用角色的剧本禁用、选中态、AI 主持提交、本地草稿清空预设后随配置提交、adapter 拒绝不可用角色。

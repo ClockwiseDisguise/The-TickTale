@@ -53,7 +53,7 @@
 .script-editor__search { position: relative; display: flex; align-items: center; }
 .script-editor__search > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
 .script-editor__search > input { padding-left: 36px; }
-.script-editor__side { display: grid; gap: 16px; position: sticky; top: 16px; }
+.script-editor__side { display: grid; gap: 16px; position: sticky; top: 80px; }
 
 .script-role-group { display: grid; gap: 10px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .script-role-group > h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--gold-bright); }

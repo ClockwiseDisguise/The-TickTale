@@ -930,7 +930,7 @@ it('keeps edits and random presets local across snapshots, then submits the whol
  expect((adapter.getSnapshot() as import('../../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBe('Washerwoman');
  await adapter.dispatch({type:'preset',id:'1',text:''});
  expect((adapter.getSnapshot() as import('../../src/features/game/model').StorytellerSnapshot).secretSeats[0]?.presetRole).toBeUndefined();
- await adapter.dispatch({type:'script',id:'tb'});
+ await adapter.dispatch({type:'script',script:{id:'tb',name:'暗流涌动',roles:roles.map(role=>role.id),minPlayers:5,maxPlayers:15}});
  await adapter.dispatch({type:'randomize'});
  await adapter.dispatch({type:'time',key:'chat',value:180});
  expect(transport.request).not.toHaveBeenCalled();
@@ -1024,17 +1024,61 @@ it.each([0, 1])('submits numeric outsider adjustment %i without adding a script 
   adapter.dispose?.();
 });
 
-it('rejects the removed experimental script preset', async () => {
+it('rejects a script command that carries no script', async () => {
   const adapter = start();
   const initial = live();
   initial.game = null;
   initial.room.status = 'lobby';
   initial.room.storyteller = { kind: 'ai' };
   initial.configuration = undefined;
-  initial.roles = [...initial.roles, { id: 'balloonist', name: '气球驾驶员', icon: 'Balloonist', team: 'townsfolk', enabled: true }];
   transport.receive(initial);
-  expect(() => adapter.dispatch({ type: 'script', id: 'tb-balloonist' })).toThrow('请选择可用剧本');
+  expect(() => adapter.dispatch({ type: 'script' })).toThrow('请选择可用剧本');
   expect(transport.request).not.toHaveBeenCalled();
+  adapter.dispose?.();
+});
+
+const libraryScript = { id: 'script-9', name: '鸦影镇', roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 };
+
+it('hands a library script to an AI-hosted room through room.setScript', async () => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  initial.room.status = 'lobby';
+  initial.room.storyteller = { kind: 'ai' };
+  initial.configuration = undefined;
+  transport.receive(initial);
+  await adapter.dispatch({ type: 'script', script: libraryScript });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setScript', payload: { roomId: room.id, script: libraryScript } });
+  adapter.dispose?.();
+});
+
+it('refuses a library script with a role this build does not enable', () => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  initial.room.status = 'lobby';
+  initial.room.storyteller = { kind: 'ai' };
+  initial.configuration = undefined;
+  transport.receive(initial);
+  expect(() => adapter.dispatch({ type: 'script', script: { ...libraryScript, roles: [...libraryScript.roles, 'ghost-role'] } })).toThrow('该剧本含当前不可用角色');
+  expect(transport.request).not.toHaveBeenCalled();
+  adapter.dispose?.();
+});
+
+it('keeps a library script in the local draft, clears presets and submits it with the configuration', async () => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  transport.receive(initial);
+  await adapter.dispatch({ type: 'preset', id: '1', text: 'Washerwoman' });
+  await adapter.dispatch({ type: 'script', script: libraryScript });
+  const selected = adapter.getSnapshot();
+  expect(selected.scriptId).toBe('script-9');
+  expect(selected.script?.name).toBe('鸦影镇');
+  expect((selected as import('../../src/features/game/model').StorytellerSnapshot).secretSeats.every(seat => !seat.presetRole)).toBe(true);
+  await adapter.dispatch({ type: 'randomize' });
+  await adapter.dispatch({ type: 'distribute' });
+  expect(transport.request.mock.calls[0]![0].payload.configuration.script).toEqual(libraryScript);
   adapter.dispose?.();
 });
 

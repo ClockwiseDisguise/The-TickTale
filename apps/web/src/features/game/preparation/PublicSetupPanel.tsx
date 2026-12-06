@@ -31,7 +31,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} onTakeStoryteller={onTakeStoryteller} />
     <ScriptSelectorSection snapshot={snapshot} mode="ai" locked={locked} disabled={writeBlocked || !canConfigure}
-      onSelect={id => send({ type: 'script', id })} />
+      onSelect={script => send({ type: 'script', script })} />
     <section className="game-section">
       <div className="section-heading">
         <h3>座位与入座</h3>
