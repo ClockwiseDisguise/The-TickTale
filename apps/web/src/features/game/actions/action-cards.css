@@ -1,0 +1,155 @@
+.action-card.action-shell { --action-header-height: 58px; --action-prompt-height: 32px; --action-choice-height: 224px; --action-effects-height: 88px; --action-footer-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--action-header-height) var(--action-prompt-height) var(--action-choice-height) var(--action-effects-height) var(--action-footer-height); gap: 16px; height: calc(var(--action-header-height) + var(--action-prompt-height) + var(--action-choice-height) + var(--action-effects-height) + var(--action-footer-height) + 64px + 44px + 2px); min-width: 0; margin: 0; padding: 22px 24px; overflow: hidden; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--line) 58%, transparent); background: color-mix(in srgb, var(--surface) 60%, var(--surface-soft)); }
+.action-card.action-shell--player { grid-template-rows: var(--action-header-height) var(--action-prompt-height) var(--action-choice-height) var(--action-footer-height); height: calc(var(--action-header-height) + var(--action-prompt-height) + var(--action-choice-height) + var(--action-footer-height) + 48px + 44px + 2px); }
+.action-card.action-shell { --surface: var(--action-surface); --surface-soft: var(--action-surface-soft); --surface-raised: var(--action-surface-raised); --line: var(--action-line); --text: var(--action-text); --muted: var(--action-muted); --subtle: var(--action-subtle); --gold: var(--action-gold); --gold-bright: var(--action-gold-bright); --gold-soft: var(--action-gold-soft); --blue: var(--action-blue); --paper: var(--action-paper); --ink: var(--action-ink); --success: var(--action-success); --warning: var(--action-warning); }
+.action-shell__header { height: var(--action-header-height); min-height: 0; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
+.action-shell__header h3, .game-app .action-card.action-shell .action-shell__header h3 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 900; line-height: 1.25; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-shell__header .action-card__ownership { min-width: 0; overflow-wrap: anywhere; }
+.action-shell__prompt { height: var(--action-prompt-height); min-height: 0; display: flex; align-items: safe center; overflow: auto; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+.action-shell__prompt > div { width: 100%; max-height: 100%; }
+.action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { height: var(--action-choice-height); min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 12px; padding: 14px 16px; overflow: auto; overscroll-behavior: contain; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface)); }
+.action-shell__choice > * { flex-shrink: 0; }
+.action-shell__choice > p { margin: 0; }
+.action-shell__waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 12px; }
+.action-shell__orb { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 1px dashed color-mix(in srgb, var(--gold) 48%, transparent); background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--gold); }
+.action-shell__waiting p { margin: 0; font-size: .9375rem; line-height: 1.65; color: var(--text); }
+.night-actions__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.night-actions__heading h2 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 900; color: var(--gold-bright); line-height: 1.3; }
+.night-actions__heading span { font-size: .8125rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.player-action-timeline > h3 { margin: 0 0 12px; }
+.action-card.action-shell .action-shell__choice .information-card { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; max-width: none; }
+.action-shell__choice > .information-tokens { margin: 0; }
+.action-shell .action-shell__choice .information-card__items { gap: 16px 26px; }
+.action-shell .action-shell__choice .information-card__item { flex-basis: 82px; gap: 6px; }
+.action-shell .action-shell__choice .information-token { --information-token-size: 68px; }
+.action-shell .action-shell__choice .information-token--value { font-family: var(--font-display); font-size: 1.5rem; }
+.action-shell .action-shell__choice .round-options--compact .information-card__items { gap: 22px; }
+.action-shell .action-shell__choice .round-options--compact .information-card__item { flex-basis: auto; }
+.action-shell .action-shell__choice .round-options--compact .information-token { --information-token-size: 42px; font-size: 1.0625rem; }
+.action-shell .action-shell__choice .round-option, .game-app .action-card.action-shell .action-shell__choice .round-options .round-option { position: relative; background: var(--paper); color: var(--ink); border: 1.5px solid var(--gold-soft); box-shadow: none; }
+.action-shell .action-shell__choice .round-option[aria-pressed="true"], .game-app .action-card.action-shell .action-shell__choice .round-options .round-option[aria-pressed="true"] { outline: 2.5px solid var(--gold-bright); outline-offset: 2px; border-color: var(--gold-bright); box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent); }
+.round-option__truth { position: absolute; top: -5px; right: -5px; z-index: 2; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--ink); border: 1.5px solid var(--surface-soft); font-family: var(--font-body); font-size: .6875rem; font-weight: 700; line-height: 1; pointer-events: none; }
+.action-shell .action-shell__choice .round-option--labelled { padding: 8px; font-size: 1rem; line-height: 1.35; overflow: hidden; }
+.action-shell .action-shell__choice .round-options--compact .round-option--labelled { padding: 4px; font-size: .875rem; line-height: 1.2; }
+.round-option--labelled > span { max-width: 100%; overflow-wrap: anywhere; }
+.action-shell .action-shell__choice .information-card__label, .action-shell .action-shell__choice .seat-name { font-size: .8125rem; line-height: 1.35; }
+.action-shell .action-shell__choice .seat-name, .action-shell .action-shell__choice .seat-name .seat-name__number { color: var(--gold); }
+.action-shell__divider, .information-plan__divider { width: 100%; height: 1px; background: color-mix(in srgb, var(--line) 48%, transparent); flex: 0 0 auto; }
+.action-plan-choice { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+.action-plan-choice > p { margin: 0; }
+.action-plan-choice > * { flex-shrink: 0; }
+.information-plan__slots { display: grid; gap: 12px; min-width: 0; }
+.information-plan__slot-row { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.information-plan__slot-row > .selection-choice { flex: 1 1 0; min-width: 0; }
+.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(2)) { flex-grow: 2; }
+.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(3)) { flex-grow: 3; }
+.action-shell .information-plan__slot-row .information-card__items { flex-wrap: nowrap; gap: 16px; }
+.action-shell .information-plan__slot-row .information-card__item { flex: 1 1 0; min-width: 0; }
+.action-shell__choice .information-card.selection-choice:disabled { opacity: 1; cursor: default; }
+.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .information-token { --information-token-size: min(68px, 100cqi); }
+.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .selection-choice:has(.selection-choice__slot:nth-child(2)) .information-token { --information-token-size: min(68px, calc((100cqi - 16px) / 2)); }
+.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .selection-choice:has(.selection-choice__slot:nth-child(3)) .information-token { --information-token-size: min(68px, calc((100cqi - 32px) / 3)); }
+.action-shell__choice > .button--primary { margin-top: auto; width: 100%; min-height: 44px; }
+.action-shell__effects { height: var(--action-effects-height); min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--gold) 6%, var(--surface-soft)); color: var(--warning); font-size: .875rem; line-height: 1.55; }
+.action-shell__effects p { margin: 0; }
+.action-shell__effects > p + p { margin-top: 4px; }
+.action-shell__effects--empty { display: grid; place-content: center; text-align: center; color: var(--subtle); border-color: color-mix(in srgb, var(--line) 46%, transparent); background: color-mix(in srgb, var(--surface-soft) 78%, var(--surface)); }
+.action-shell__effect-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; }
+.action-shell__footer { height: var(--action-footer-height); min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; }
+.action-shell__footer .button { width: 100%; height: var(--action-footer-height); min-height: 0; }
+.action-shell__footer p { margin: 0; }
+.action-shell__footer > p { width: 100%; height: var(--action-footer-height); display: flex; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--success) 38%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--success) 10%, var(--surface-soft)); font-size: .9375rem; color: var(--success); }
+.action-shell__footer > .action-shell__status--muted { color: var(--muted); border-color: color-mix(in srgb, var(--line) 55%, transparent); background: color-mix(in srgb, var(--surface-soft) 80%, var(--surface)); }
+.action-shell--editor textarea { min-height: 96px; resize: vertical; }
+.action-shell__role { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.action-shell__identity { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.action-shell__role > .avatar { border: 2px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+.action-shell__role > .role-icon { border-radius: 50%; border: 2px solid var(--gold-soft); background: var(--paper); color: var(--ink); padding: 3px; }
+.action-shell__source { display: block; color: var(--gold); font-size: .875rem; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-shell__header > .game-clock { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }
+.action-shell__header > .game-clock strong { color: var(--gold); font-family: var(--font-display); font-size: 1.0625rem; }
+.action-deck { min-width: 0; }
+.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin-bottom: 16px; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); scrollbar-width: thin; scrollbar-color: var(--gold) var(--surface); }
+.action-deck__tabs [role="tab"] { position: relative; flex: 0 0 76px; width: 76px; height: 36px; min-height: 36px; min-width: 0; border: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); padding: 6px 10px; transition: color 150ms ease, background 150ms ease; }
+.action-deck__tabs [role="tab"]:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-raised) 30%, transparent); color: var(--text); }
+.action-deck__tabs [role="tab"]::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background 180ms ease; }
+.action-deck__tabs [aria-selected="true"] { color: var(--gold-bright); background: transparent; }
+.action-deck__tabs [aria-selected="true"]::after { background: var(--gold-bright); }
+.action-deck--roles .action-deck__tabs [role="tab"] { flex: 0 0 66px; width: 66px; height: auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 2px 8px; }
+.action-deck__number { font-size: .6875rem; line-height: 1.15; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.action-deck__role-icon { width: 32px; height: 32px; display: grid; place-items: center; }
+.action-deck__role-icon > .role-icon { width: 32px !important; height: 32px !important; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.action-deck__role-icon .role-icon img { width: 30px; height: 30px; object-fit: contain; }
+.action-deck__name { max-width: 100%; font-size: .75rem; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-deck__name--good { color: var(--blue); }
+.action-deck__name--evil { color: var(--danger); }
+.action-deck__tabs [aria-selected="true"] :is(.action-deck__number,.role-icon) { color: var(--gold-bright); }
+.action-deck__tabs [aria-selected="true"] .action-deck__name { font-weight: 600; }
+.night-queue.night-queue--overview > ol { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); }
+.action-deck__overview-node { flex: 0 0 66px; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 2px 8px; }
+.action-deck__overview-node--waiting, .action-deck__overview-node--skipped { opacity: .38; }
+.action-deck__overview-node--done { opacity: .72; }
+.action-deck__overview-node--skipped .action-deck__name { text-decoration: line-through; }
+.action-deck__tabs button:disabled { opacity: .45; }
+.action-deck__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-inline: contain; }
+.action-deck__toolbar::-webkit-scrollbar { display: none; }
+.action-deck__paging { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding: 2px 10px; gap: 6px; border: 1px solid color-mix(in srgb, var(--action-line) 55%, transparent); background: transparent; color: var(--action-muted); font-size: .8125rem; line-height: 1.4; white-space: nowrap; }
+.action-deck .action-deck__toolbar .button:not(:disabled):hover { border-color: var(--action-gold); color: var(--action-gold-bright); background: color-mix(in srgb, var(--action-surface-raised) 40%, transparent); }
+.action-deck__index { min-width: 40px; color: var(--action-subtle); font-size: .8125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.action-deck .action-deck__toolbar .action-deck__return { flex: 0 0 auto; margin: 0; border-color: var(--action-gold); color: var(--action-gold-bright); background: transparent; }
+.action-deck__body { min-width: 0; }
+.action-deck__content { min-width: 0; }
+.action-deck button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.action-radio-list { display: grid; gap: 8px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.action-radio-list legend { margin-bottom: 8px; color: var(--text); overflow-wrap: anywhere; }
+.action-radio-list label { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; line-height: 1.6; overflow-wrap: anywhere; }
+.action-radio-list input { margin-top: 5px; accent-color: var(--gold); }
+.action-radio-list label > span { min-width: 0; }
+.action-radio-list label:has(input:checked) { border-color: var(--gold); background: var(--surface-raised); }
+.action-shell__value-text { max-width: 10ch; padding: 8px; font-size: 1rem !important; text-align: center; overflow-wrap: anywhere; }
+.information-plan__pagination { display: grid; gap: 8px; }
+.information-plan__pagination p { margin: 0; overflow-wrap: anywhere; color: var(--muted); }
+.information-plan__pagination .button-row { flex-wrap: wrap; }
+.savant-information__field { display: grid; gap: 8px; }
+.savant-information__heading { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.savant-information__truth { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; white-space: nowrap; }
+.action-shell .savant-information__field textarea { min-height: 76px; height: 76px; }
+@media (max-width: 540px) {
+  .action-card.action-shell { padding: 18px 14px; }
+  .action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { padding: 14px 12px; }
+  .game-app .action-card.action-shell .action-shell__choice .information-card .information-token { --information-token-size: 68px; }
+  .game-app .action-card.action-shell .action-shell__choice .round-options--compact .information-token { --information-token-size: 42px; font-size: 1.0625rem; }
+  .game-app .action-card.action-shell .action-shell__choice .round-option--labelled { font-size: 1rem; }
+  .game-app .action-card.action-shell .action-shell__choice .round-options--compact .round-option--labelled { font-size: .875rem; }
+  .action-deck__toolbar { gap: 8px; }
+  .action-deck__paging { gap: 6px; }
+  .action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding-inline: 6px; font-size: .75rem; gap: 4px; }
+  .action-deck__index { min-width: 30px; font-size: .75rem; }
+  .game-app .player-action-timeline > h3 { font-size: .8125rem; font-weight: 400; color: var(--action-subtle); }
+  .action-deck--phases .action-deck__tabs { padding-top: 0; margin-bottom: 8px; border-bottom-color: color-mix(in srgb, var(--action-line) 30%, transparent); scrollbar-width: none; }
+  .action-deck--phases .action-deck__tabs::-webkit-scrollbar { display: none; }
+  .game-app .action-deck--phases .action-deck__tabs [role="tab"] { font-size: .8125rem; font-weight: 400; color: var(--action-muted); background: transparent; border-radius: 0; }
+  .game-app .action-deck--phases .action-deck__tabs [aria-selected="true"] { color: var(--action-gold-bright); background: transparent; }
+  .action-deck--phases .action-deck__tabs [aria-selected="true"]::after { left: calc(50% - 14px); right: calc(50% - 14px); background: var(--action-gold-soft); }
+  .game-app .action-deck--phases .action-deck__toolbar .button { font-weight: 400; border-color: color-mix(in srgb, var(--action-line) 40%, transparent); background: transparent; }
+  .game-app .action-deck--phases .action-deck__toolbar .action-deck__return { color: var(--action-muted); }
+  .action-radio-list, .action-shell textarea { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-deck__content > [data-axis="x"] { animation: action-deck-x 240ms cubic-bezier(.16, 1, .3, 1); }
+  .action-deck__content > [data-axis="y"] { animation: action-deck-y 240ms cubic-bezier(.16, 1, .3, 1); }
+  @keyframes action-deck-x { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes action-deck-y { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+/* At extreme zoom, keep the fixed header track readable within its actual width. */
+.action-card.action-shell { container: action-card / inline-size; }
+@container action-card (max-width: 240px) {
+  .action-shell__header { position: relative; gap: 6px; }
+  .action-shell__role { gap: 6px; }
+  .action-shell__role > :is(.avatar, .role-icon) { width: 32px !important; height: 32px !important; flex: 0 0 32px; font-size: .75rem; }
+  .game-app .action-card.action-shell .action-shell__header h3 { font-size: 1rem; }
+  .action-shell__source { padding-right: 32px; font-size: .6875rem; }
+  .action-shell__header > .game-clock { position: absolute; right: 0; bottom: 0; max-width: 32px; overflow: hidden; }
+  .action-shell__header > .game-clock strong { font-size: .625rem; }
+}

@@ -1,12 +1,15 @@
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import type { JournalEntry } from '@ticktale/core';
 import type { JournalPageDto, SnapshotDto } from '@ticktale/protocol';
+import { JOURNAL_PAGE_SIZE } from '@ticktale/protocol';
 
 export interface JournalView {
   entries: JournalEntry[];
   epoch: string;
   loading?: boolean;
   error?: string;
+  hasEarlier?: boolean;
+  loadingEarlier?: boolean;
 }
 
 type ReadPage = (afterOffset: number, epoch: string) => Promise<JournalPageDto>;
@@ -15,7 +18,13 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
   // Cursor counts delivered entries; raw chronological seq can arrive out of order.
   let journalEntries: JournalEntry[] = [];
   const journalSeen = new Set<string>();
+  const rows = new Map<number, JournalEntry>();
   let journalOffset = 0;
+  let historyOffset = 0;
+  let windowInitialized = false;
+  let historyTarget: number | undefined;
+  let historyPages = 0;
+  let historyRead: { start: number; cursor: number; end: number } | undefined;
   let journalHead = 0;
   let journalEpoch = '';
   let journalDirty = false;
@@ -39,18 +48,20 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
       : next.game.id + ':' + (next.room.spectatorVisibility === 'storyteller' ? 'truth' : 'public');
   }
   function resetJournal(epoch: string) {
-    journalEntries = []; journalSeen.clear();
+    journalEntries = []; journalSeen.clear(); rows.clear();
     journalOffset = 0; journalHead = 0; journalEpoch = epoch;
+    historyOffset = 0; windowInitialized = false; historyTarget = undefined; historyPages = 0; historyRead = undefined;
     journalDirty = false; journalError = undefined;
     clearJournalRetry(); journalBackoff = 0;
     journalGeneration++;
   }
-  function mergeJournalEntries(entries: readonly JournalEntry[]) {
-    const fresh = entries.filter(entry => {
-      if (journalSeen.has(entry.id)) return false;
-      journalSeen.add(entry.id); return true;
+  function mergeJournalEntries(entries: readonly JournalEntry[], offset: number) {
+    entries.forEach((entry, index) => {
+      if (journalSeen.has(entry.id)) return;
+      journalSeen.add(entry.id); rows.set(offset + index, entry);
     });
-    journalEntries = [...journalEntries, ...fresh];
+    // Delivery offsets, not raw chronological seq, define the authorized stream order.
+    journalEntries = [...rows.entries()].sort(([a], [b]) => a - b).map(([, entry]) => entry);
   }
 
   function receiveSnapshot(next: SnapshotDto) {
@@ -65,7 +76,32 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
     if (!laggingEpoch) {
       if (snapshotEpoch === journalEpoch) epochBridge = undefined;
       journalHead = Math.max(journalHead, next.game?.journalHead ?? 0);
+      if (!windowInitialized && journalHead > 0) {
+        journalOffset = historyOffset = Math.max(0, journalHead - JOURNAL_PAGE_SIZE);
+        windowInitialized = true;
+        const phase = next.game?.phase === 'night' ? (next.game?.dayNumber ?? 0) * 2 : (next.game?.dayNumber ?? 1) * 2 - 1;
+        historyTarget = Math.max(0, phase - 1);
+      }
     }
+  }
+
+  function needsEarlier(): boolean {
+    if (historyRead) return true;
+    if (!historyOffset) return false;
+    if (historyPages > 0) return true;
+    if (historyTarget === undefined) return false;
+    // Only a public phase boundary proves a whole phase was loaded. Delayed private
+    // messages can carry an older clock and must not prematurely stop backfilling.
+    return historyTarget === 0 || !journalEntries.some(entry => entry.event.type === 'phase.changed'
+      && (entry.phase === 'night' ? entry.day * 2 : entry.day * 2 - 1) <= historyTarget!);
+  }
+
+  function loadEarlier(phaseKey?: `N${number}` | `D${number}` | 'all') {
+    if (phaseKey) {
+      const target = phaseKey === 'all' ? 0 : (Number(phaseKey.slice(1)) - 1) * 2 + (phaseKey.startsWith('D') ? 1 : 0);
+      historyTarget = Math.min(historyTarget ?? target, target);
+    } else if (!historyRead && historyOffset > 0) historyPages = 1;
+    pullJournal(); publish();
   }
 
   /** One flight across all generations, including obsolete failures. */
@@ -75,9 +111,14 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
     journalPulling = true;
     void (async () => {
       try {
-        while (!disposed && isConnected() && journalEpoch && (journalDirty || journalHead > journalOffset)) {
+        while (!disposed && isConnected() && journalEpoch && (journalDirty || journalHead > journalOffset || needsEarlier())) {
           const generation = journalGeneration;
-          const afterOffset = journalOffset;
+          let live = journalDirty || journalHead > journalOffset;
+          if (!live && !historyRead) {
+            const start = Math.max(0, historyOffset - JOURNAL_PAGE_SIZE);
+            historyRead = { start, cursor: start, end: historyOffset };
+          }
+          const afterOffset = live ? journalOffset : historyRead!.cursor;
           const requestedEpoch = journalEpoch;
           let page: JournalPageDto;
           try {
@@ -92,7 +133,7 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
               publish();
               break;
             }
-            journalDirty = true;
+            if (live) journalDirty = true;
             if (isConnected()) {
               journalError = cause instanceof Error ? cause.message : '日志同步失败';
               scheduleJournalRetry();
@@ -105,11 +146,21 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
           if (page.epoch !== requestedEpoch) {
             epochBridge = { snapshotEpoch, scope: journalScope };
             resetJournal(page.epoch);
+            windowInitialized = true; live = true;
           }
-          mergeJournalEntries(page.entries);
-          journalOffset = (page.epoch === requestedEpoch ? afterOffset : 0) + page.entries.length;
+          const offset = page.epoch === requestedEpoch ? afterOffset : 0;
+          mergeJournalEntries(page.entries, offset);
+          if (live) {
+            journalOffset = offset + page.entries.length;
+            journalDirty = page.hasMore;
+          } else if (historyRead) {
+            historyRead.cursor = offset + page.entries.length;
+            if (historyRead.cursor >= historyRead.end) {
+              historyOffset = historyRead.start; historyRead = undefined;
+              historyPages = Math.max(0, historyPages - 1);
+            }
+          }
           journalHead = Math.max(journalHead, page.head);
-          journalDirty = page.hasMore;
           journalError = undefined; journalBackoff = 0;
           publish();
           // Never spin on a server page that cannot advance.
@@ -130,8 +181,11 @@ export function createJournalSync(accountId: string, readPage: ReadPage, isConne
   }
 
   return {
-    view: (): JournalView => ({ entries: journalEntries, epoch: journalEpoch, loading: !!journalEpoch && (journalDirty || journalHead > journalOffset), error: journalError }),
+    view: (): JournalView => ({ entries: journalEntries, epoch: journalEpoch,
+      loading: !!journalEpoch && (journalDirty || journalHead > journalOffset || needsEarlier()),
+      hasEarlier: historyOffset > 0, loadingEarlier: needsEarlier(), error: journalError }),
     receiveSnapshot,
+    loadEarlier,
     pull: pullJournal,
     disconnect: clearJournalRetry,
     dispose() {

@@ -39,6 +39,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let disposed = false;
   let connection: RemoteConnection | undefined;
   const submitted = new Set<string>();
+  const accepted = new Set<string>();
   const listeners = new Set<() => void>();
   const chatListeners = new Set<(event: ChatMessagePayloadDto) => void>();
   const channelFor = chatChannel;
@@ -97,7 +98,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function project() {
     return projectSnapshot({
       latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
-      drafts, submitted, journal: journal.view(), connectionState, busy: inFlight > 0, error, commandFailure, now,
+      drafts, submitted, accepted, journal: journal.view(), connectionState, busy: inFlight > 0, error, commandFailure, now,
     });
   }
 
@@ -117,7 +118,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function requireSetup() { requireStoryteller(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
   function current(command: Command): DecisionDto {
     const decisions = latest?.game?.decisions ?? [];
-    const found = command.actionId ? decisions.find(decision => decision.id === command.actionId) : decisions[0];
+    const card = latest?.game?.actionCards?.find(card => card.cardId === command.actionId);
+    const decisionId = card?.decisionId ?? (card && host() ? decisions.find(decision => decision.presentation?.actionId === card.actionId && decision.presentation.stepIndex === card.stepIndex)?.id : undefined) ?? command.actionId;
+    const found = decisionId ? decisions.find(decision => decision.id === decisionId) : decisions[0];
     if (!found) throw new Error('该行动已过期，请查看当前行动');
     if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或稍候片刻');
     return found;
@@ -129,9 +132,10 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     publish();
     const beforeRequest = latest;
     return connection!.request(request).then(result => {
+      if (decisionId && result && typeof result === 'object' && 'accepted' in result && result.accepted === true) accepted.add(decisionId);
       if (request.type === 'session.get' && latest === beforeRequest) receiveSnapshot(result as SnapshotDto);
     }).catch(cause => {
-      if (decisionId) submitted.delete(decisionId);
+      if (decisionId) { submitted.delete(decisionId); accepted.delete(decisionId); }
       commandFailure++;
       throw cause;
     }).finally(() => { inFlight--; publish(); });
@@ -146,6 +150,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       if (disposed || !latest) throw new Error('房间尚未加载完成，暂不可编辑');
     } else requireConnected();
     switch (command.type) {
+      case 'loadHistory': {
+        const key = command.key;
+        if (key && key !== 'all' && !/^[ND][1-9]\d*$/.test(key)) throw new Error('历史阶段无效');
+        journal.loadEarlier(key as `N${number}` | `D${number}` | 'all' | undefined);
+        return;
+      }
       case 'transferHost': {
         if (!roomHost() || !command.id) throw new Error('仅房主可以转让房主身份');
         return send({ type: 'room.transferHost', payload: { roomId: room.id, targetId: command.id } });
@@ -240,12 +250,18 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
       case 'control': requireStoryteller(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
+      case 'setRoutineConfirmation': {
+        requireStoryteller();
+        return send({ type: 'room.setRoutineConfirmation', payload: { roomId: room.id, confirmRoutineActions: command.yes === true } }).then(() => {
+          notify('设置已更新，从下一项行动确认开始生效。', 'info');
+        });
+      }
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
       case 'moonchildClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
       case 'privateVisit': {
-        if (command.key !== 'artist' && command.key !== 'savant') throw new Error('请选择私访能力');
-        return gameCommand({ type: 'privateVisit', intentId: command.intentId!, request: command.key === 'artist' ? { type: 'artist', question: command.text?.trim() ?? '' } : { type: 'savant' } });
+        if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman') throw new Error('请选择私访能力');
+        return gameCommand({ type: 'privateVisit', intentId: command.intentId!, request: command.key === 'artist' ? { type: 'artist', question: command.text?.trim() ?? '' } : { type: command.key } });
       }
       case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
       case 'klutzClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'custom', tag: 'klutz', text: String(numberSeat(command.id)) } });
@@ -254,7 +270,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!ids.length || ids.length > 5 || ids.length !== roleIds.length) throw new Error('请完成一到五次角色猜测');
         return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'roleGuess', guesses: ids.map((id, index) => ({ target: numberSeat(id), role: backendRole(roleIds[index]!) })) } });
       }
-      case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true });
+      case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true, ...(command.yes && command.registration ? {registration:command.registration} : {}) });
       case 'storytellerKill': requireStoryteller(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });
@@ -365,6 +381,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     latest = next;
     journal.receiveSnapshot(next);
     for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);
+    for (const id of accepted) if (!next.game?.decisions.some(decision => decision.id === id)) accepted.delete(id);
     reconcileDrafts(next.game?.decisions ?? [], drafts, uiRole);
     publish();
     journal.pull();

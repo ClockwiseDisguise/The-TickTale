@@ -1,0 +1,67 @@
+import type { GameDto } from '@ticktale/protocol';
+import type { NightAction } from '../model';
+import { roleById } from '../../../shared/roles/catalog';
+
+type Scheduled = GameDto['actions'][number];
+const setupRole = { minionRecognition: '__minions', demonRecognition: '__demon', demonBluffs: '__bluffs' } as const;
+
+export function setupQueueGroup(summary: Scheduled, schedule: readonly Scheduled[] = [], uiRole: (id: string | undefined) => string = id => id ?? ''): { groupId: string; queueLabel?: string; queueRoleId?: string } {
+  const recognition = summary.setup?.kind === 'minionRecognition' || summary.setup?.kind === 'demonRecognition';
+  if (recognition) return { groupId: `recognition:${summary.night}:${summary.actorSeat}`, queueLabel: '邪恶互认', queueRoleId: '__recognition' };
+  if (summary.setup?.kind === 'demonBluffs') {
+    const own = schedule.find(item => item.night === summary.night && item.actorSeat === summary.actorSeat && item.roleId === summary.roleId && !item.setup && !item.id.startsWith('decision-action:'));
+    const role = uiRole(summary.roleId);
+    return { groupId: own?.id ?? summary.id, queueLabel: roleById(role)?.name ?? '恶魔行动', queueRoleId: role };
+  }
+  return { groupId: summary.id };
+}
+
+/** The authoritative schedule supplies future slots; card receipts supply only their progress. */
+export function projectStorytellerQueue(game: Pick<GameDto, 'actions'>, cards: readonly NightAction[], round: number,
+  uiRole: (id: string | undefined) => string): NightAction[] {
+  const current = cards.filter(card => card.round === round);
+  const identityCards = current.filter(card => card.decisionType === 'initialIdentity'
+    || round === 1 && !card.actorId && card.content?.type === 'information' && card.content.message.type === 'identity');
+  const result: NightAction[] = [];
+  // Dealing is confirmed through the existing preparation flow, not a second summary card.
+  const used = new Set(identityCards.map(card => card.id));
+  // decision-action entries are a legacy fallback for unscheduled decisions, not additional planned slots.
+  const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
+  for (const summary of scheduled) {
+    const linked = current.filter(card => !used.has(card.id) && card.groupId === summary.id);
+    linked.forEach(card => used.add(card.id));
+    const children = linked.filter(card => round !== 1 || card.roleId !== uiRole('drunk'));
+    const roleId = summary.setup ? setupRole[summary.setup.kind] : uiRole(summary.roleId);
+    const placeholder: NightAction = {
+      id: summary.id, groupId: summary.id, actionId: summary.id, phaseKey: `N${summary.night}`, round: summary.night,
+      actorId: String(summary.actorSeat), roleId, mode: 'M3', stage: 'complete',
+      status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped'
+        : ['running', 'choosing', 'submitted'].includes(summary.state) ? 'active' : 'done',
+      targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole),
+      targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], canAnswer: false,
+      result: summary.state === 'queued' ? '尚未开始' : summary.state === 'skipped' ? '已跳过'
+        : ['running', 'choosing', 'submitted'].includes(summary.state) ? '进行中' : '已结算',
+      ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
+    };
+    if (summary.setup) {
+      // A recognition audience or a bluff send is one display card, irrespective of recipient count.
+      const representative = children.find(card => card.decision) ?? children.findLast(card => card.cardStage === 'delivered' && card.information)
+        ?? children.at(-1) ?? placeholder;
+      const deliveredRecipients = [...new Set(children.filter(card => card.cardStage === 'delivered' && card.information)
+        .flatMap(card => card.cardRecipientId ? [card.cardRecipientId] : []))];
+      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole), displayId: summary.id, roleId,
+        status: placeholder.status,
+        actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String),
+        ...(deliveredRecipients.length ? { cardRecipientIds: deliveredRecipients } : {}),
+        effects: [...new Set(children.flatMap(card => card.effects ?? []))] });
+    } else if (children.length) {
+      if (placeholder.status === 'active' && !children.some(card => ['active', 'delegated'].includes(card.status)))
+        result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });
+      else result.push(...children);
+    }
+    else if (round !== 1 || summary.roleId !== 'drunk') result.push(placeholder);
+  }
+  // Death triggers, independent rulings and new inserted actions still keep their actual records.
+  result.push(...current.filter(card => !used.has(card.id) && (round !== 1 || card.roleId !== uiRole('drunk'))));
+  return result;
+}

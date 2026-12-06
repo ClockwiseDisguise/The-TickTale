@@ -17,6 +17,7 @@ export function useActionSubmission(action: NightAction, snapshot: RoomSnapshot)
     sending.current = false;
     setSubmitted(false);
   }, [snapshot.network.commandFailure]);
+  useEffect(() => { sending.current = false; setSubmitted(false); }, [action.cardId ?? action.id, action.decision?.id, action.revision]);
 
   function submit(send: () => boolean) {
     if (sending.current || blocked) return;
@@ -39,8 +40,9 @@ export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, elig
   const removedDraft = useRef<string[] | undefined>(undefined);
   const { blocked, submit, submitted } = useActionSubmission(action, snapshot);
   const allowed = action.canAnswer !== false && action.decision?.canAnswer !== false;
-  const picks = allowed ? [...new Set((draft ?? []).filter(id => eligible.includes(id)))].slice(0, max) : [];
-  const removed = draft !== undefined && (picks.length !== draft.length || !allowed);
+  const frozen = submitted || action.cardStage === 'submitting' || action.cardStage === 'accepted' || action.cardStage === 'completed';
+  const picks = frozen ? draft ?? initial : allowed ? [...new Set((draft ?? []).filter(id => eligible.includes(id)))].slice(0, max) : [];
+  const removed = !frozen && draft !== undefined && (picks.length !== draft.length || !allowed);
   useEffect(() => {
     if (removed && !submitted && removedDraft.current !== draft) {
       removedDraft.current = draft;
@@ -60,5 +62,5 @@ export function useActionDraft(action: NightAction, snapshot: RoomSnapshot, elig
   }
 
   return { picks, choose, restore, submit, blocked, hasChoice: draft !== undefined && !removed,
-    submittedPicks: submitted && action.decision?.canAnswer !== false ? draft ?? [] : undefined };
+    submittedPicks: frozen ? draft ?? initial : undefined };
 }

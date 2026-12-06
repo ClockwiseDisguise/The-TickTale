@@ -12,15 +12,15 @@ function readSeen(scope: string): string[] {
   } catch { return []; }
 }
 
-/** Review details belong only to the storyteller and the submitting player. */
+/** Only the review's public draft belongs to its author; true state and plans stay in the host DTO. */
 export function useDeclarationReview(snapshot: RoomSnapshot, viewerScope: string) {
   const scope = `ticktale.declaration-reviews:${viewerScope}:${snapshot.gameId ?? snapshot.startedAt}`;
   const [ledger, setLedger] = useState(() => ({ scope, seen: readSeen(scope) }));
   const seen = ledger.scope === scope ? ledger.seen : readSeen(scope);
   const pending = snapshot.pendingDeclarationReview;
   const result = snapshot.declarationReviewResult;
-  const ceremony = result?.allowed && [snapshot.pendingDeclaration, snapshot.declarationResult]
-    .some(item => item?.actor === result.actor && item.intentId === result.id);
+  const ceremony = result?.allowed && ([snapshot.pendingDeclaration, snapshot.declarationResult]
+    .some(item => item?.actor === result.actor && item.intentId === result.id) || snapshot.declarationPresentation?.id === result.id && snapshot.declarationPresentation.actor === result.actor);
   function remember(id: string) {
     const next = [...new Set([...seen, id])];
     try { sessionStorage.setItem(scope, JSON.stringify(next)); } catch { /* Keep acknowledgement in memory when storage is unavailable. */ }

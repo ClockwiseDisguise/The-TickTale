@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react';
+import { Moon, Send } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from './NightInformation';
@@ -18,7 +18,8 @@ export function PairInformationAction({ action, snapshot, host, begin, send, now
     {choice.noneSelected ? <InformationCard label="已提交信息" description={noneLabel} /> :
       <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label="已提交信息" />}
   </ActionFrame>;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} className="pair-information-action">
+  const footer = host && action.stage === 'decision' && choice && <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />确认发送</button>;
+  return <ActionFrame action={action} snapshot={snapshot} now={now} className="pair-information-action" footer={footer}>
     {host && action.stage === 'decision' ? <>
       {action.canAdjust && <p className="game-callout">该玩家处于醉酒或中毒状态，请选择本次要告知他的信息。</p>}
       {choice ? <>
@@ -35,8 +36,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send, now
           </div>
         </div>
         {choice.allowNone && <button className="button button--secondary night-empty-option" disabled={blocked} aria-pressed={!!choice.noneSelected} onClick={() => send({ type: 'selectInformation', actionId: action.id, key: 'none', yes: !choice.noneSelected })}>{noneLabel}</button>}
-        <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />发送信息</button>
       </> : <p role="status" className="muted">正在加载可选项…</p>}
-    </> : <p role="status">等待说书人发送信息…</p>}
+    </> : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status">等待夜晚推进…</p></div>}
   </ActionFrame>;
 }

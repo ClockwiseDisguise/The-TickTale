@@ -1,0 +1,57 @@
+import type { NightAction, RoomSnapshot } from '../model';
+import { playerName } from '../text/playerName';
+import { rolePresentation } from './roleCopy';
+
+const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const normalize = (id: string) => id.replaceAll('-', '').toLowerCase();
+
+/** Storyteller-only explanation of a recorded result, never a prediction from current state. */
+export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapshot): string | undefined {
+  const event = record(action.cardActualResult);
+  const name = (seat: unknown) => {
+    const player = snapshot?.seats.find(player => String(player.number) === String(seat) || player.id === seat);
+    return player ? playerName(player.number, player.name) : typeof seat === 'number' ? `${seat}号` : '该玩家';
+  };
+  if (event.type === 'death.resolved' && event.outcome === 'prevented') {
+    const protections = Array.isArray(event.preventedBy) ? event.preventedBy.map(record) : [];
+    if (protections.length !== 1) return `${name(event.seat)}受到保护，今晚不会死亡：`;
+    const source = protections[0]!;
+    const id = typeof source.role === 'string' ? normalize(source.role) : '';
+    if (id === 'monk') return `僧侣的保护生效，${name(event.seat)}今晚不会死亡：`;
+    if (id === 'soldier') return `士兵的能力生效，${name(event.seat)}今晚不会死亡：`;
+    if (id === 'tealady') return `茶艺师的保护生效，${name(event.seat)}不会死亡：`;
+    if (id === 'innkeeper') return `旅店老板的保护生效，${name(event.seat)}今晚不会死亡：`;
+    const role = Object.entries(rolePresentation).find(([key]) => normalize(key) === id)?.[1].name;
+    return role ? `${role}的保护生效，${name(event.seat)}不会死亡：` : `${name(event.seat)}受到保护，不会死亡：`;
+  }
+  if (event.type !== 'action.resolved' || typeof event.abilityKey !== 'string') return undefined;
+  const id = normalize(typeof event.role === 'string' ? event.role : action.roleId);
+  const key = event.abilityKey;
+  const target = name(event.targetSeat);
+  if (id === 'virgin' && key === 'nomination') return `贞洁者首次被${target}提名，能力已消耗。`;
+  if (id === 'monk' && key === 'protection') return '僧侣选择保护：';
+  if (id === 'grandmother' && key === 'passive') return '孙子死于恶魔之手，祖母随之死亡：';
+  if (id === 'sailor' && key === 'drink') return '水手选择共饮：';
+  if (id === 'innkeeper' && key === 'protection') return '旅店老板选择保护并已指定醉酒者：';
+  if (id === 'gambler' && key === 'gamble') return '赌徒猜测了目标角色：';
+  if (id === 'exorcist' && key === 'exorcise') return event.outcome === 'effective' ? `驱魔人选中了恶魔${target}，恶魔今晚不会醒来。` : event.outcome === 'noChange' ? `驱魔人选择的${target}不是恶魔，未触发效果。` : '驱魔人选择驱魔：';
+  if (id === 'gossip') return key === 'statement' ? '造谣者的声明已裁定：' : key === 'death' ? '造谣者声明为真，今晚产生额外死亡：' : undefined;
+  if (id === 'courtier' && key === 'inebriate') return event.outcome === 'passed' ? '侍臣保留了本局能力。' : '侍臣选择使以下角色醉酒：';
+  if (id === 'professor' && key === 'resurrect') return event.outcome === 'passed' ? '教授保留了本局能力。' : event.reason === 'notTownsfolk' ? `教授选择的${target}不是镇民，复活失败。` : event.reason === 'notDead' ? `教授选择的${target}并未死亡，复活失败。` : '教授选择复活：';
+  if (id === 'minstrel' && key === 'drunkenness') return '吟游诗人能力触发，相关玩家已醉酒：';
+  if (id === 'fool' && key === 'survival') return event.outcome === 'effective' ? '弄臣触发首次免死，本次不会死亡：' : '弄臣的首次免死机会已消耗：';
+  if (id === 'acrobat') return key === 'malady-death' ? `因为${target}今晚醉酒或中毒，杂技演员随之死亡：` : key === 'observe' ? event.outcome === 'scheduled' ? `杂技演员今晚正在观察${target}。` : '杂技演员选择观察：' : undefined;
+  if (id === 'farmer' && key === 'succession') return event.outcome === 'effective' ? `农夫夜间死亡，${target}已成为新农夫。` : '农夫夜间死亡，但没有符合条件的继任者。';
+  if (id === 'snakecharmer' && key === 'charm') return `舞蛇人选择了${target}。`;
+  if (id === 'philosopher' && key === 'gainAbility') return event.outcome === 'passed' ? '哲学家保留了本局能力。' : '哲学家选择获得以下角色的能力：';
+  if (id === 'seamstress' && event.outcome === 'passed') return '女裁缝保留了本局能力。';
+  if (id === 'mayor' && key === 'redirect') return `镇长能力触发，由${target}替死。`;
+  if (id === 'zombuul') return key === 'pass' ? '今天白天有人死亡，僵怖今晚无法行动。' : key === 'surviveFirstDeath' ? '僵怖首次死亡后仍存活，但对外显示为死亡：' : key === 'kill' ? '僵怖选择杀害：' : undefined;
+  if (id === 'shabaloth') return key === 'regurgitate' ? event.outcome === 'passed' ? '沙巴洛斯今晚未复活任何玩家。' : '沙巴洛斯吐出并复活了以下玩家：' : key === 'kill' ? '沙巴洛斯选择杀害：' : undefined;
+  if (id === 'pukka') return key === 'settlePoison' ? '普卡昨晚下毒的目标今晚死亡并解除旧毒：' : key === 'poison' ? '普卡选择下毒：' : undefined;
+  if (id === 'xaan' && key === 'poison-townsfolk') return '限的能力生效，所有镇民中毒：';
+  if (id === 'witch' && key === 'curse-death') return '被女巫诅咒的玩家发起提名，立即死亡：';
+  if (id === 'goon' && key === 'chosen') return `莽夫被${target}今晚首次选中，能力已触发：`;
+  if (id === 'scarletwoman' && key === 'takeover') return '红唇女郎已接任成为恶魔：';
+  return undefined;
+}

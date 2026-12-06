@@ -259,7 +259,7 @@
   transition:left .25s,top .25s
 }
 .game-seat{
-  background:var(--token-surface);
+  background:var(--paper);
   border:1px solid var(--line-gold-soft);
   border-radius:50%;
   box-shadow:var(--shadow-seat);
@@ -445,6 +445,14 @@
 .role-icon--unknown{
   color:var(--gold);
   border:1px dashed #6c665b
+}
+.role-icon__unknown-mark{
+  display:block;
+  width:100%;
+  height:100%
+}
+.role-icon__unknown-accent{
+  color:var(--gold)
 }
 .script-info__heading p{
   color:var(--muted)
@@ -671,11 +679,21 @@
   margin-bottom:0;
   text-align:center
 }
+.my-role-summary{
+  margin-bottom:18px
+}
+.my-role-summary>.ability-description{
+  margin:0
+}
+.my-role-summary>.ability-description+.ability-description,
+.my-role-summary>.remaining-uses{
+  margin:8px 0 0
+}
 .my-role-heading{
   display:flex;
   align-items:center;
   gap:16px;
-  margin:0 0 18px
+  margin:0 0 12px
 }
 .my-role-heading h2{
   font-size:1.875rem;

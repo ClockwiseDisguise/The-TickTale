@@ -1,7 +1,8 @@
 import { useActionSubmission } from './useActionDraft';
 import { TypedDecisionAction } from './TypedDecisionAction';
 import { RoundOptions } from './RoundOptions';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Moon } from 'lucide-react';
 import { PairInformationAction } from './PairInformationAction';
 import { DirectTargetAction } from './DirectTargetAction';
 import { FortuneTellerAction } from './FortuneTellerAction';
@@ -12,48 +13,48 @@ import type { BeginSelection } from '../selection/types';
 import { ActionFrame } from './ActionFrame';
 import { SelectionAction } from './SelectionAction';
 import type { SendCommand } from '../panels/types';
+import { ActionCardShell } from '../actions/ActionCardShell';
+import { formatActionCopy } from '../actions/actionCopy';
+import { roleById } from '../../../shared/roles/catalog';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { playerName } from '../text/playerName';
+import { SubjectiveInformationAction } from '../actions/SubjectiveInformationAction';
+import { InformationPlanAction } from '../actions/InformationPlanAction';
+import { Avatar } from '../../../shared/ui/Avatar';
+import { RoleListInformationAction } from '../actions/RoleListInformationAction';
+import { roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
+import { storytellerInformationState } from '../actions/actionReferenceCopy';
+import { ActionIcon } from './ActionIcon';
+import { GameText, RoleName } from '../text/GameText';
 
 type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number };
 function ChoiceCard({ action, snapshot, send, now }: Props) {
   const decision = action.decision;
   const submission = useActionSubmission(action, snapshot);
-  const [raw, setRaw] = useState('');
-  const [error, setError] = useState('');
-  const [numericAnswer, setNumericAnswer] = useState('');
-  const [booleanAnswer, setBooleanAnswer] = useState<boolean | undefined>();
+  const [alignment, setAlignment] = useState('');
   const reference = decision?.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
-  const truth = reference.truth && typeof reference.truth === 'object' && !Array.isArray(reference.truth) ? reference.truth : {};
-  const numericOptions = Array.from({ length: (action.roleId === 'Empath' ? 2 : snapshot.seats.length) + 1 }, (_, index) => ({ id: String(index), label: String(index) }));
-  const truthPlayers = Array.isArray(truth.players) ? truth.players.flatMap(player => {
-    if (!player || typeof player !== 'object' || !('seat' in player) || typeof player.seat !== 'number') return [];
-    return [snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat)];
-  }) : action.targets;
   const blocked = submission.blocked;
   const submit = (answer: Command['answer']) => submission.submit(() => send({ type: 'answer', actionId: action.id, answer }));
-  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted}>
-    {decision?.type === 'recognition' ? <><InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} /><button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>发送信息</button></> : decision?.type === 'chooseAlignment' ? <div className="button-row"><button disabled={blocked} className="button button--secondary" onClick={() => submit('good')}>善良</button><button disabled={blocked} className="button button--secondary" onClick={() => submit('evil')}>邪恶</button></div> : typeof truth.count === 'number' ? <>
-      <RoundOptions label="告知数量" compact options={numericOptions} selected={numericAnswer} disabled={blocked} onChange={setNumericAnswer} />
-      <ChoiceResultCard label="待发送的信息" seats={snapshot.seats} playerIds={[]} roleIds={[]} value={numericAnswer === '' ? undefined : Number(numericAnswer)} awaitingValue={numericAnswer === ''} />
-      <button className="button button--primary" disabled={blocked || !numericOptions.some(option => option.id === numericAnswer)} onClick={() => submit({ ...truth, count: Number(numericAnswer) })}>发送信息</button>
-    </> : typeof truth.yes === 'boolean' ? <>
-      <RoundOptions label="告知结果" compact options={[{ id: 'true', label: '是' }, { id: 'false', label: '否' }]} selected={booleanAnswer === undefined ? undefined : String(booleanAnswer)} disabled={blocked} onChange={id => setBooleanAnswer(id === 'true')} />
-      <ChoiceResultCard label="待发送的信息" seats={snapshot.seats} playerIds={truthPlayers} roleIds={[]} value={booleanAnswer} awaitingValue={booleanAnswer === undefined} />
-      <button className="button button--primary" disabled={blocked || booleanAnswer === undefined} onClick={() => submit({ ...truth, yes: booleanAnswer! })}>发送信息</button>
-    </> : <>
-      <label className="field"><span>答复</span><textarea disabled={blocked} value={raw} onChange={event => setRaw(event.target.value)} placeholder="按上方问题填写答复" /></label>
-      <button disabled={blocked || !raw.trim()} className="button button--primary" onClick={() => { try { submit(JSON.parse(raw)); setError(''); } catch { setError('请按问题所示的格式填写答复'); } }}>提交答复</button>{error && <p role="alert">{error}</p>}
-    </>}
-  </ActionFrame>;
+  let choice: ReactNode;
+  let footer: ReactNode;
+  if (decision?.type === 'recognition') {
+    choice = <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
+    footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>确认发送</button>;
+  } else if (decision?.type === 'chooseAlignment') {
+    choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良' }, { id: 'evil', label: '邪恶' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
+    footer = <button className="button button--primary" disabled={blocked || !alignment} onClick={() => submit(alignment)}>确认行动</button>;
+  } else choice = <p role="status">此行动暂不支持当前界面，请刷新到最新版本。</p>;
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} footer={footer}>{choice}</ActionFrame>;
 }
 export function ActionCard(props: Props) {
-  if (props.action.stage === 'complete') return <section className="action-card game-stack">
-    <p role="status">{props.action.result ?? '选择已记录。'}</p>
-    <ChoiceResultCard playerIds={props.action.targets} roleIds={props.action.roleTargets} seats={props.snapshot.seats} />
-  </section>;
+  if (props.action.stage === 'complete') return <ReadOnlyAction {...props} />;
   const decision = props.action.decision;
+  if (decision?.type === 'roleListInformation' && decision.roleListInformation) return <RoleListInformationAction key={decision.id} {...props} />;
+  if (decision?.type === 'subjectiveInformation' || decision?.type === 'fishermanAdvice') return <SubjectiveInformationAction key={decision.id} {...props} />;
+  if (decision?.type === 'informationPlan' || decision?.type === 'informationPlanFilter') return <InformationPlanAction key={`${decision.id}:${decision.informationPlan?.plan.revision ?? decision.informationPlanFilter?.revision}`} {...props} />;
   if (decision && (['dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling'].includes(decision.type) || decision.information?.shape === 'choice')) return <SectsDecisionAction key={decision.id} {...props} />;
-  if (decision?.type === 'bluffs' && decision.canAnswer && props.action.canAnswer === false && props.action.roleTargets.length === decision.max) return <section className="action-card game-stack"><h3>{nightActionName(props.action)}</h3><DemonBluffsCard roleIds={props.action.roleTargets} /><p role="status">正在发送伪装角色，请稍候…</p></section>;
-  if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} begin={props.begin} />;
+  if (decision?.type === 'bluffs' && decision.canAnswer && props.action.canAnswer === false && props.action.roleTargets.length === decision.max) return <ActionFrame action={props.action} snapshot={props.snapshot} now={props.now} submitted><DemonBluffsCard roleIds={props.action.roleTargets} /></ActionFrame>;
+  if (decision?.type === 'grimoire' && decision.grimoire) return <GrimoirePreparation key={decision.id} decision={decision} snapshot={props.snapshot} send={props.send} begin={props.begin} action={props.action} now={props.now} />;
   if (decision && ['information', 'confirmation', 'registerPlayer'].includes(decision.type)) return <TypedDecisionAction key={decision.id} {...props} />;
   if (decision?.type === 'pairInformation' || props.action.informationChoice) return <PairInformationAction key={props.action.id} {...props} />;
   if (decision?.type === 'choosePlayer' && decision.min === decision.max && decision.max === 1 && decision.kind !== 'storyteller') return <DirectTargetAction key={props.action.id} {...props} />;
@@ -63,3 +64,44 @@ export function ActionCard(props: Props) {
 }
 import { GrimoirePreparation } from '../panels/GrimoirePanel';
 import { SectsDecisionAction } from './SectsDecisionAction';
+function ReadOnlyAction({ action, snapshot }: Props) {
+  const info = action.information;
+  const source = snapshot.seats.find(seat => seat.id === action.actorId);
+  const content = action.content;
+  const specialAction = action.roleId.startsWith('__');
+  const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
+  const noticeLabel = info && (info.messageType === 'evilRecognition' ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
+  const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic'].includes(info.sourceRoleId.toLowerCase()));
+  const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
+  const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(info ? info.sourceRoleId : action.roleId);
+  const informationRoleId = info?.messageType === 'evilRecognition' ? '__recognition' : info?.messageType === 'demonBluffs' ? '__bluffs' : undefined;
+  const headerRoleId = informationRoleId ?? action.roleId;
+  const evilSpecial = ['__recognition', '__minions', '__demon', '__bluffs'].includes(action.roleId) || noticeLabel === '邪恶互认' || noticeLabel === '伪装角色';
+  const headerTitle = specialAction ? (evilSpecial ? <span className="game-text game-text--evil">{nightActionName(action)}</span> : nightActionName(action))
+    : displayInformation?.sourceLabel ? (evilSpecial ? <span className="game-text game-text--evil">{displayInformation.sourceLabel}</span> : displayInformation.sourceLabel)
+    : noticeLabel ? (evilSpecial ? <span className="game-text game-text--evil">{noticeLabel}</span> : noticeLabel)
+    : displayRole ? <RoleName id={displayRole.id} /> : (info ? '收到的信息' : '行动记录');
+  const header = <div className="action-shell__role">{snapshot.viewer === 'storyteller' && source && <Avatar profile={{ displayName: source.name ?? playerName(source.number), avatar: source.avatar }} size={56} />}{specialAction || informationRoleId ? <ActionIcon roleId={headerRoleId} size={56} /> : displayRole && <RoleIcon role={displayRole} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && source && <span className="action-shell__source" title={playerName(source.number,source.name)}>{playerName(source.number, source.name)}</span>}</div></div>;
+  const contentReceipt = roleUsesContentReceipt(action);
+  const delivery = snapshot.viewer === 'storyteller' ? storytellerInformationState(action) : undefined;
+  const hasOwnChoice = content?.type === 'selection' || content?.type === 'statement' || action.targets.length > 0 || action.roleTargets.length > 0;
+  const nightCompleted = action.phaseKey?.startsWith('N') && (action.cardStage === 'completed' || snapshot.phaseCompletions?.some(completion => completion.phaseKey === action.phaseKey));
+  const playerFooter = info ? formatActionCopy('player.information.delivered') : content?.type === 'grimoireReceipt' ? content.completed ? '已查看' : '查看中'
+    : !hasOwnChoice ? formatActionCopy('player.idle') : formatActionCopy(nightCompleted ? 'player.night.complete' : contentReceipt ? 'player.content.accepted' : 'player.accepted');
+  const footer = snapshot.viewer === 'player' ? playerFooter
+    : delivery?.footer ?? action.result ?? formatActionCopy(action.cardStage === 'delivered' ? 'history.sent' : action.cardStage === 'skipped' ? 'history.skipped' : action.cardStage === 'failed' ? 'history.failed' : action.cardStage === 'waitingPlayer' ? 'host.wait.submit' : 'history.settled');
+  const message = content?.type === 'information' ? content.message : undefined;
+  const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
+  const ownDemonRecognition = copyViewer === 'player' && info?.recognition && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId);
+  const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
+  const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
+    : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
+    : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '' } }} seats={snapshot.seats} showDescription={false} />
+    : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || !info!.sourceRoleId} />
+    : content?.type === 'statement' ? <p>{content.text}</p> : content?.type === 'grimoireReceipt' ? <p>{content.completed ? '你本次查看了魔典。' : '你正在查看本次魔典。'}</p>
+    : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
+    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p><GameText text={action.cardStage === 'waitingPlayer' && snapshot.viewer === 'storyteller' ? `等待 ${source ? playerName(source.number, source.name) : '玩家'} 完成选择` : action.status === 'waiting' ? '等待轮到本项行动…' : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
+  const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';
+  const common = { header, prompt: <GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} />, choice, footer: <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>{footer}</p> };
+  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : <p>{action.status === 'waiting' ? '尚未轮到本项行动' : formatActionCopy('host.no.effects')}</p>} /> : <ActionCardShell {...common} viewer="player" />;
+}

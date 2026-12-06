@@ -1,0 +1,93 @@
+import type { NightAction, RoomSnapshot } from '../model';
+import { playerName } from '../text/playerName';
+import { rolePresentation } from './roleCopy';
+
+const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const normalized = (id: string) => id.replaceAll('-', '').toLowerCase();
+
+/** All values here are already in the recipient's receipt; no role truth or live rule is queried. */
+export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller', snapshot?: RoomSnapshot): string | undefined {
+  const info = action.information;
+  if (!info) return undefined;
+  const name = (id: string) => {
+    const seat = snapshot?.seats.find(seat => seat.id === id || String(seat.number) === id);
+    return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '该玩家';
+  };
+  const role = (id: string | undefined) => {
+    const known = snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
+      ?? Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
+    return known ?? '该角色';
+  };
+  const actor = action.cardRecipientIds?.length ? action.cardRecipientIds.map(name).join('、') : action.cardRecipientId ? name(action.cardRecipientId) : '该玩家';
+  const targets = info.playerIds.map(name).join('、');
+  const target = info.playerIds[0] ? name(info.playerIds[0]) : '该玩家';
+  const roles = info.roleIds?.map(role) ?? [];
+  const count = typeof info.value === 'number' ? String(info.value) : '';
+  const yes = typeof info.value === 'boolean' ? info.value : undefined;
+  const message = action.content?.type === 'information' ? action.content.message : undefined;
+  // Private reference fields are read only for a storyteller rendering.
+  const details = viewer === 'storyteller' ? record(action.cardReference) : {};
+  const reference = record(details.reference ?? details.truth ?? details);
+  const self = snapshot?.seats.find(seat => seat.id === snapshot.selfSeatId);
+  const ownDemonRecognition = info.recognition && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId);
+  const told = (statement: string) => viewer === 'storyteller' ? `已告知${actor}：${statement}。` : `你得知${statement}：`;
+  switch (info.messageType) {
+    case 'twoPlayersOneRole': return viewer === 'storyteller' ? `已告知${actor}：${targets}中有一人是${role(info.roleId)}。` : `你得知以下两名玩家中有一人是${role(info.roleId)}：`;
+    case 'evilNeighborPairs': return viewer === 'storyteller' ? `已告知${actor}：相邻邪恶玩家有 ${count} 对。` : `你得知相邻邪恶玩家的对数为 ${count}：`;
+    case 'evilNeighborCount': return viewer === 'storyteller' ? `已告知${actor}：邻座中邪恶玩家的数量为 ${count}。` : `你今晚得知了你的邻座中邪恶玩家的数量为 ${count}：`;
+    case 'demonAmongTwo': return yes === undefined ? undefined : told(`${targets}中${yes ? '有' : '没有'}恶魔`);
+    case 'executedRole': return told(`今天被处决的${target}是${role(info.roleId)}`);
+    case 'playerRole': return normalized(info.sourceRoleId) === 'eviltwin'
+      ? viewer === 'storyteller' ? `已告知${actor}：对立双子${target}是${role(info.roleId)}。` : `你得知对立双子${target}是${role(info.roleId)}：`
+      : told(`${target}是${role(info.roleId)}`);
+    case 'demonMinionDistance': return told(`恶魔与最近爪牙的距离为 ${count}`);
+    case 'dreamerRoles': return viewer === 'storyteller' ? `已告知${actor}：${target}是${roles.join('或')}。` : `你得知${target}是以下两个角色之一：`;
+    case 'abilityMalfunctionCount': {
+      const refCount = reference.type === 'abilityMalfunctionCount' && typeof reference.count === 'number' ? reference.count : undefined;
+      return viewer === 'storyteller'
+        ? refCount !== undefined ? `已告知${actor}异常人数为 ${count}（核定 ${refCount}）。` : `已告知${actor}异常人数为 ${count}。`
+        : `你得知今天因其他角色能力而未正常生效的玩家有 ${count} 名：`;
+    }
+    case 'demonVoted': return yes === undefined ? undefined : viewer === 'storyteller' ? `已告知${actor}：今天${yes ? '有' : '没有'}恶魔投票。` : `你得知今天${yes ? '有' : '没有'}恶魔投票：`;
+    case 'minionNominated': return yes === undefined ? undefined : viewer === 'storyteller' ? `已告知${actor}：今天${yes ? '有' : '没有'}爪牙发起提名。` : `你得知今天${yes ? '有' : '没有'}爪牙发起提名：`;
+    case 'deadEvilCount': return viewer === 'storyteller' ? `已告知${actor}：已死亡玩家中有 ${count} 名邪恶玩家。` : `你得知已死亡玩家中的邪恶数量为 ${count}：`;
+    case 'savantStatements': return viewer === 'storyteller' ? `已告知${actor}以下两条信息：` : '你得知了以下两条信息：';
+    case 'sameAlignment': return yes === undefined ? undefined : told(`${targets}的阵营${yes ? '相同' : '不同'}`);
+    case 'artistAnswer': {
+      const answer = message?.type === 'artistAnswer' ? message.answer : yes === undefined ? 'unknown' : yes ? 'yes' : 'no';
+      const answers = { yes: '是', no: '否', unknown: '我不知道' };
+      const refAnswer = reference.type === 'artistAnswer' && (reference.answer === 'yes' || reference.answer === 'no' || reference.answer === 'unknown') ? answers[reference.answer] : undefined;
+      if (viewer !== 'storyteller') return '你得到的回答是：';
+      if (message?.type === 'artistAnswer') {
+        return refAnswer ? `艺术家提问「${message.question}」，已告知：${answers[answer]}（真实：${refAnswer}）。` : `艺术家提问「${message.question}」，已告知：${answers[answer]}。`;
+      }
+      return `已向${actor}回答：${answers[answer]}。`;
+    }
+    case 'jugglerCount': return viewer === 'storyteller' ? `已告知${actor}：昨天共猜对 ${count} 组。` : `你得知昨天猜测正确的数量为 ${count}：`;
+    case 'demonKillerAmongTwo': return viewer === 'storyteller' ? `已告知${actor}：杀死贤者的恶魔在${targets}之中。` : '你得知杀死你的恶魔在以下两名玩家之中：';
+    case 'balloonistPlayer': return viewer === 'storyteller' ? `已告知${actor}：${target}。` : '你今晚得知的玩家是：';
+    case 'wokeCount': return viewer === 'storyteller' ? `已告知${actor}：所选两人中有 ${count} 人因自身能力醒来。` : `你得知${targets || '所选两名玩家'}中因自身能力醒来的人数为 ${count}：`;
+    case 'noblePlayers': return told(`${targets}中恰有一名邪恶玩家`);
+    case 'stewardPlayer': return told(`${target}是善良玩家`);
+    case 'knightPlayers': return told(`${targets}都不是恶魔`);
+    case 'shugenjaDirection': return told(`最近的邪恶玩家在${info.value === 'clockwise' ? '顺时针' : info.value === 'counterclockwise' ? '逆时针' : '该'}方向`);
+    case 'generalAdvantage': return info.value === 'good' || info.value === 'evil' || info.value === 'neither' ? told(info.value === 'good' ? '善良方占优' : info.value === 'evil' ? '邪恶方占优' : '双方均不占优') : undefined;
+    case 'highPriestessPlayer': return viewer === 'storyteller' ? `已告知${actor}：应当与${target}交谈。` : `你得知今天应当与${target}交谈：`;
+    case 'kingRole': return told(`${role(info.roleId)}仍在场并存活`);
+    case 'choirboyDemon': return told(`${target}是杀死国王的恶魔`);
+    case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
+    case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
+    case 'evilRecognition': return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
+    // A bluff receipt does not expose whether its authorized roles were actually in play.
+    case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';
+    case 'lunaticChoice': return viewer === 'storyteller' ? `已向${actor}告知疯子的身份与选择：` : roles.length ? '你得知疯子的身份与今晚选择的角色：' : info.playerIds.length > 1 ? '你得知疯子的身份与今晚选择的目标：' : '你得知了疯子的身份：';
+    case 'madness': return viewer === 'storyteller' ? `已向${actor}发送疯狂要求：` : '你明天需要疯狂证明自己是：';
+    case 'nightwatchmanKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是守夜人。` : `你得知${target}是守夜人：`;
+    case 'kingKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是国王。` : `你得知${target}是国王：`;
+    case 'noTownsfolk': return viewer === 'storyteller' ? `已告知${actor}：没有可告知的镇民。` : '你得知场上没有可告知的镇民。';
+    case 'noOutsiders': return viewer === 'storyteller' ? `已告知${actor}：场上没有外来者。` : '你得知场上没有外来者。';
+    case 'noMinions': return viewer === 'storyteller' ? `已告知${actor}：场上没有爪牙。` : '你得知场上没有爪牙。';
+    case 'noExecutionToday': return viewer === 'storyteller' ? `已告知${actor}：今天无人因处决死亡。` : '你得知今天无人因处决死亡。';
+    case 'outsiderRoles': return viewer === 'storyteller' ? `已告知${actor}：在场外来者角色为${roles.join('、') || '无'}。` : roles.length ? '你得知在场的外来者角色有：' : '你得知场上没有外来者。';
+  }
+}

@@ -1,4 +1,4 @@
-import type { DecisionDto } from '@ticktale/protocol';
+import type { ActionCardDto, DecisionDto } from '@ticktale/protocol';
 import type { InformationChoice } from '../night/types';
 
 interface InformationDraft { players: [string | null, string | null]; roleId: string | null; none: boolean }
@@ -9,6 +9,9 @@ export interface DecisionDrafts {
   bluffs: Record<string, string[]>;
 }
 export const emptyInformation = (): InformationDraft => ({ players: [null, null], roleId: null, none: false });
+export function draftKey(card: Pick<ActionCardDto, 'cardId' | 'decisionId' | 'revision'>): string {
+  return `${card.cardId}:${card.decisionId ?? 'readonly'}:${card.revision}`;
+}
 
 type RoleIcon = (roleId: string) => string;
 
@@ -39,7 +42,7 @@ export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: Decis
     const draft = drafts.information[decision.id];
     if (draft) {
       const before = JSON.stringify(draft);
-      if (!decision.canAnswer || decision.type !== 'pairInformation') {
+      if (decision.type !== 'pairInformation') {
         drafts.information[decision.id] = emptyInformation();
       } else {
         const pairs = decision.pairs.map(pair => ({ players: [String(pair.first), String(pair.second)], roles: pair.roles.map(uiRole) }));
@@ -55,7 +58,7 @@ export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: Decis
     }
     const bluffs = drafts.bluffs[decision.id];
     if (bluffs) {
-      const valid = decision.canAnswer && decision.type === 'bluffs' ? bluffs.filter(role => decision.roles.includes(role)).slice(0, decision.max) : [];
+      const valid = decision.type === 'bluffs' ? bluffs.filter(role => decision.roles.includes(role)).slice(0, decision.max) : [];
       if (valid.length !== bluffs.length) {
         drafts.bluffs[decision.id] = valid;
         drafts.notices[decision.id] = '可选范围已更新，已清除失效的选择。';

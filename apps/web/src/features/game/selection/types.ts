@@ -15,7 +15,7 @@ export interface Selection {
   initialSelected?: string[];
   allowedGroups?: string[][];
   currentCandidates?(snapshot: RoomSnapshot): string[];
-  currentSelection?(): { selected: string[]; disabled: boolean; eligible?: string[] };
+  currentSelection?(): { selected: string[]; disabled: boolean; eligible?: string[]; allowedGroups?: string[][] };
   selected: string[];
   title: string;
   cancel?(): void;

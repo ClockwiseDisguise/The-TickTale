@@ -29,6 +29,22 @@
   --paper-soft: #efdab0;
   --ink: #0d2c3f;
   --ink-muted: #244457;
+  /* Action cards retain the approved base palette inside phase-colored room surfaces. */
+  --action-surface: var(--surface);
+  --action-surface-soft: var(--surface-soft);
+  --action-surface-raised: var(--surface-raised);
+  --action-line: var(--line);
+  --action-text: var(--text);
+  --action-muted: var(--muted);
+  --action-subtle: var(--subtle);
+  --action-gold: var(--gold);
+  --action-gold-bright: var(--gold-bright);
+  --action-gold-soft: var(--gold-soft);
+  --action-blue: var(--blue);
+  --action-paper: var(--paper);
+  --action-ink: var(--ink);
+  --action-success: var(--success);
+  --action-warning: var(--warning);
   --teal: #197e88;
   --terracotta: #b64022;
   --scene-top: #103b55;

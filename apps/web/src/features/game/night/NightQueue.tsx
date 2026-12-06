@@ -1,19 +1,21 @@
-import { roleById } from '../../../shared/roles/catalog';
 import type { StorytellerSnapshot } from '../model';
-import { RoleIcon } from '../../../shared/roles/RoleIcon';
-import { DIRECT_TARGET_ROLES, nightActionName } from './actionNames';
+import { ActionIcon } from './ActionIcon';
+import { composeStorytellerTimeline, storytellerTimelineGroups } from '../actions/storytellerTimeline';
+import { playerName } from '../text/playerName';
 
 export function NightQueue({ snapshot }: { snapshot: StorytellerSnapshot }) {
-  const completed = snapshot.queue.filter(item => ['done', 'skipped'].includes(item.status)).length;
-  const names = (ids: string[]) => ids.map(id => { const seat = snapshot.seats.find(item => item.id === id); return seat ? `${seat.number}号 ${seat.name}` : '玩家'; }).join('、');
-  return <section className="night-queue"><div className="section-heading"><h3>夜晚行动队列</h3><span>{completed}/{snapshot.queue.length}</span></div>
-    <progress value={completed} max={snapshot.queue.length || 1} />
-    <ol>{snapshot.queue.map((item, index) => <li key={item.id} className={`queue-item queue-item--${item.status}`}>
-      <span className="queue-number">{(index + 1).toString().padStart(2, '0')}</span><RoleIcon role={roleById(item.roleId)} size={32} />
-      <span><strong>{nightActionName(item)}</strong><small>{item.roleId.startsWith('__') ? '接收：' : ''}{names(item.recipientIds ?? item.recognition?.recipientIds ?? [item.actorId])}{item.trigger ? ` · ${item.trigger}` : ''}</small>
-        {DIRECT_TARGET_ROLES.includes(item.roleId) && item.targets.length > 0 && <small className="queue-target">已选择：{names(item.targets)}</small>}
-      </span>
-      <em>{{ waiting: '等待中', active: '进行中', done: '已完成', skipped: '已跳过', delegated: '托管中' }[item.status]}</em>
+  const groups = storytellerTimelineGroups(composeStorytellerTimeline(snapshot.queue, snapshot.seats), snapshot.seats);
+  const status = (group: typeof groups[number]) => group.cards.some(card => ['active', 'delegated'].includes(card.action.status)) ? 'active'
+    : group.cards.every(card => ['done', 'skipped'].includes(card.action.status)) ? 'done' : 'waiting';
+  const completed = groups.filter(group => status(group) === 'done').length;
+  return <section className="night-queue night-queue--overview"><div className="section-heading"><h3>夜晚行动队列</h3><span>{completed}/{groups.length}</span></div>
+    <ol>{groups.map((group, index) => <li key={group.id} className={`action-deck__overview-node action-deck__overview-node--${status(group)}`} title={`${group.label} · ${{ waiting:'等待中',active:'进行中',done:'已完成' }[status(group)]}`}>
+      <span className="action-deck__number">{(index + 1).toString().padStart(2, '0')}</span>
+      <span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={36} /></span>
+      <span className="action-deck__name">{group.label}</span>
+      {group.cards.some(card => card.action.recipientIds?.length) && <small>{[...new Set(group.cards.flatMap(card => card.action.recipientIds ?? []))].map(id => {
+        const seat = snapshot.seats.find(seat => seat.id === id); return seat ? playerName(seat.number, seat.name) : `${id}号`;
+      }).join('、')}</small>}
     </li>)}</ol>
   </section>;
 }

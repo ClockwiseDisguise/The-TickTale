@@ -36,7 +36,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
     if (valid.length < count && candidates.includes(id) && !valid.includes(id) &&
       (!allowedGroups || allowedGroups.some(group => group.includes(id) && valid.every(other => group.includes(other))))) valid.push(id);
   }
-  const picks = !disabled && count === 1 && min === 1 && candidates.length === 1 ? candidates : valid;
+  const picks = valid;
   const request = { kind, count, min, allowedCounts, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
   const latest = useRef({ request, disabled, onChange, picks, connected });
   latest.current = { request, disabled, onChange, picks, connected };
@@ -58,7 +58,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       ...request,
       trigger,
       initialSelected: picks,
-      currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled, eligible: [...latest.current.request.eligible] }),
+      currentSelection: () => ({ selected: [...latest.current.picks], disabled: latest.current.disabled, eligible: [...latest.current.request.eligible], allowedGroups: latest.current.request.allowedGroups }),
       complete(ids) {
         const current = latest.current;
         if (current.disabled || current.request.decisionId !== decisionId) return;

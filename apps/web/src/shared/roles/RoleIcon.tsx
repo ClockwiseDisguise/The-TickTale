@@ -1,12 +1,19 @@
 import { useState } from 'react';
-import { CircleHelp } from 'lucide-react';
 import type { Role } from './catalog';
+
+function UnknownRoleMark() {
+  return <svg className="role-icon__unknown-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M14.5 15.5C14.5 9.7 18.6 6 24.4 6c5.9 0 10 3.4 10 8.5 0 4.6-2.8 7.1-6.4 9.5-2.3 1.6-3.1 3-3.1 5.5v1.2h-3.8v-1.9c0-3.4 1.1-5.4 3.8-7.6 3-2.3 4.4-4 4.4-6.8 0-3.2-1.9-5.2-5.1-5.2-2.5 0-4.3 1.2-5.1 3.2 1.6.1 2.5 1.1 2.5 2.5 0 1.6-1.2 2.8-2.9 2.8-2.4 0-4.2-1.4-4.2-2.2Z" />
+    <path fill="currentColor" d="m23 34.2 4 4-4 4-4-4 4-4Z" />
+    <path className="role-icon__unknown-accent" fill="currentColor" d="m7 22 1.5 2.5L7 27l-1.5-2.5L7 22Zm34 0 1.5 2.5L41 27l-1.5-2.5L41 22Z" />
+  </svg>;
+}
 
 export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {
   const [failed, setFailed] = useState('');
   return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>
     {role && failed !== role.id
       ? <img src={role.icon} alt="" onError={() => setFailed(role.id)} />
-      : <span aria-hidden="true">{role?.name.slice(0, 1) ?? <CircleHelp size={size / 2} />}</span>}
+      : role ? <span aria-hidden="true">{role.name.slice(0, 1)}</span> : <UnknownRoleMark />}
   </span>;
 }

@@ -2,7 +2,7 @@ import type { RoomEntry } from '../../shared/types';
 import type { RoomChat } from './chat/transport';
 import type { InformationChoice, NightInformation } from './night/types';
 export type { Category } from '../../shared/roles/catalog';
-import type { AiSpeechConfigDto, ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto } from '@ticktale/protocol';
+import type { AiSpeechConfigDto, ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto, CardContentDto, PhaseCompletionDto } from '@ticktale/protocol';
 import type { JournalEntry } from '@ticktale/core';
 type Mode = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M7';
 export type Phase = 'setup' | 'night' | 'day' | 'finished';
@@ -12,10 +12,30 @@ export interface Seat { id: string; number: number; playerId?: string; cardBackI
 export interface SecretSeat { id: string; trueRole?: string; perceivedRole?: string; trueFaction: Faction; drunk: boolean; poisoned: boolean; madness?: string; presetRole?: string; presetPerceivedRole?: string }
 export interface NightAction { recipientIds?: string[]; draftNotice?: string; round?: number; decision?: DecisionDto; canAnswer?: boolean; recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'choose' | 'decision' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string }
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; votes: Record<string, boolean>; hands?: Record<string, { raised: boolean; useDeadVote: boolean }> }
+export interface NightAction {
+  displayId?: string; queueLabel?: string; queueRoleId?: string;
+  choiceOperation?: 'exchange' | 'kill'; choiceIndex?: number; choiceTotal?: number;
+  cardRecipientId?: string;
+  cardRecipientIds?: string[];
+  cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
+  decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
+  confirmationPolicy?: 'routine' | 'required'; cardReference?: unknown;
+  cardActualResult?: unknown;
+  cardId?: string; eventId?: string; groupId?: string; actionId?: string; parentActionId?: string; stepIndex?: number; revision?: number;
+  phaseKey?: `N${number}` | `D${number}`;
+  cardStage?: 'waitingPlayer' | 'editing' | 'submitting' | 'accepted' | 'awaitingRuling' | 'settled' | 'completed' | 'delivered' | 'skipped' | 'failed';
+  effects?: string[]; information?: NightInformation; grantedByOther?: boolean;
+  content?: CardContentDto;
+}
 export interface VoteResult { actorId?: string; targetId: string; votes: number; ballots?: Record<string, boolean> }
 export interface SelfRole { roleId: string; abilityRoleId?: string; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
+  confirmRoutineActions?: boolean;
+  phaseCompletions?: PhaseCompletionDto[];
+  unifiedActions?: true;
+  declarationPresentation?: GameDto['declarationPresentation'];
+  declarationReviewDetails?: GameDto['declarationReviewDetails'];
   draftNotices?: { actionId: string; version: number; message: string }[];
   evilChat?: GameDto['evilChat'];
   manualProgression?: true;
@@ -55,15 +75,16 @@ export interface GameSnapshot {
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
   checklist: { text: string; done: boolean }[];
   myRole?: SelfRole; myAction?: NightAction; journal: JournalEntry[];
-  journalStatus?: { loading: boolean; error?: string };
+  journalStatus?: { loading: boolean; error?: string; hasEarlier?: boolean; loadingEarlier?: boolean };
   nomination?: Nomination; voteResults: VoteResult[]; nominated: string[]; nominators: string[]; candidateId: string | null;
   butlerVote?: { master: string | null; unlocked: boolean };
   winner?: Faction; winnerReason?: string; eventNotice?: string;
 }
-export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; }
+export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; preparationAction?: NightAction; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
 export const canEditAiSpeech = (snapshot: RoomSnapshot) => snapshot.isRoomHost === true && snapshot.phase === 'setup' && !snapshot.rolesDealt;
-export interface Command { aiSpeech?: AiSpeechConfigDto; minSeconds?: number; maxSeconds?: number; intentId?: string; type: 'privateVisit' | 'judgeMadness' | 'jugglerClaim' | 'klutzClaim' | 'transferHost' | 'renameRoom' | 'setRoomKey' | 'chooseStoryteller' | 'transferStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'moonchildClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'deliveryDelay' | 'aiSpeech' | 'script' | 'preset' | 'roleChoice' | 'outsiderAdjustment' | 'randomize' | 'addSeat' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
+export interface Command { aiSpeech?: AiSpeechConfigDto; minSeconds?: number; maxSeconds?: number; intentId?: string; type: 'loadHistory' | 'setRoutineConfirmation' | 'privateVisit' | 'judgeMadness' | 'jugglerClaim' | 'klutzClaim' | 'transferHost' | 'renameRoom' | 'setRoomKey' | 'chooseStoryteller' | 'transferStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'moonchildClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'deliveryDelay' | 'aiSpeech' | 'script' | 'preset' | 'roleChoice' | 'outsiderAdjustment' | 'randomize' | 'addSeat' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction }
 export interface GameAdapter { chat?: RoomChat; getSnapshot(): RoomSnapshot; dispatch(command: Command): void | Promise<void>; subscribe(listener: () => void): () => void; clear(): void; dispose?(): void; /** 本地派生数据（如好友备注）变化后重投影。 */ refresh?(): void }
+export interface Command { registration?: Extract<import('@ticktale/protocol').GameActionDto, {type:'reviewDeclaration'}>['registration'] }
 export const remoteWriteBlocked = (snapshot: RoomSnapshot) => (snapshot.network.connection !== 'connected' || snapshot.network.busy);

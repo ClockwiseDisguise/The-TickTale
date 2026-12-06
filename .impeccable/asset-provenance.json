@@ -8,6 +8,15 @@
   "shippingConfig": "apps/web/vite.config.ts: publicDir ../../public",
   "assets": [
     {
+      "path": "public/grimoire/evil.png",
+      "originKind": "official-upstream-asset",
+      "source": "https://oss.gstonegames.com/data_file/clocktower/web/icons/evil.png",
+      "sourcePage": "https://clocktower.gstonegames.com/grimoire/",
+      "licenseStatus": "Existing upstream rights retained; no new license claim",
+      "modification": "Unmodified official evil alignment icon, reused for recognition and Demon bluffs",
+      "sha256": "c93dad76802f516229d539ee9e8ba24f1c54cbc564682aa21ed3c3a8f06034e8"
+    },
+    {
       "path": "public/grimoire/death-shroud.svg",
       "originKind": "reference-inspired-vector",
       "source": "https://clocktower.gstonegames.com/grimoire/",

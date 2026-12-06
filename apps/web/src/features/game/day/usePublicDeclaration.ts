@@ -17,7 +17,8 @@ function initial(scope: string): Ledger {
 }
 
 function reconcile(ledger: Ledger, snapshot: RoomSnapshot): Ledger {
-  const notices = [...ledger.notices];
+  const publication = snapshot.declarationPresentation;
+  const notices = ledger.notices.filter(notice => !publication || publication.id !== notice.declaration.intentId || publication.actor !== notice.declaration.actor);
   function include(declaration: Declaration, result?: Result) {
     const id = identity(declaration);
     if (ledger.seen.includes(id)) return;
@@ -28,8 +29,8 @@ function reconcile(ledger: Ledger, snapshot: RoomSnapshot): Ledger {
   }
   const pending = snapshot.pendingDeclaration;
   const result = snapshot.declarationResult;
-  if (pending) include(pending);
-  if (result && (!pending || identity(result) === identity(pending) || notices.some(notice => identity(notice.declaration) === identity(result)))) include(result, result);
+  if (pending && (!publication || publication.id !== pending.intentId || publication.actor !== pending.actor)) include(pending);
+  if (result && (!publication || publication.id !== result.intentId || publication.actor !== result.actor) && (!pending || identity(result) === identity(pending) || notices.some(notice => identity(notice.declaration) === identity(result)))) include(result, result);
   for (let index = 0; index < notices.length; index++) {
     const notice = notices[index]!;
     if (notice.result || (pending && identity(pending) === identity(notice.declaration))) continue;

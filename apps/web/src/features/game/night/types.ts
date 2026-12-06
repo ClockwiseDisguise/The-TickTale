@@ -15,6 +15,9 @@ export interface InformationChoice {
 /** A delivered, recipient-only receipt survives action completion and daybreak. */
 export interface NightInformation {
   id: string;
+  /** Exact authorized journal event ID, independent of the receipt's epoch prefix. */
+  eventId?: string;
+  initialIdentity?: true;
   channel: 'ability' | 'setup';
   /** 随能力行动送达的身份变化带有行动标识；发牌时送达的身份没有。 */
   actionId?: string;
@@ -27,7 +30,9 @@ export interface NightInformation {
   playerIds: string[];
   roleId?: string;
   roleIds?: string[];
-  value?: number | boolean;
+  value?: number | boolean | 'clockwise' | 'counterclockwise' | 'good' | 'evil' | 'neither';
+  alignment?: 'good' | 'evil';
+  phaseKey?: `N${number}` | `D${number}`;
   empty?: boolean;
   text: string;
 }

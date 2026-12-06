@@ -7,7 +7,7 @@ export function SelectionBanner({ selection, cancel, contentRef, exiting = false
   selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void;
   mobile?: boolean; showCancel?: boolean;
 }) {
-  const count = `已选 ${selection.selected.length} / ${selection.count}`;
+  const count = selection.count > 1 && selection.selected.length === selection.count ? `已选满 ${selection.count} 项，请返回预览后确认` : `已选 ${selection.selected.length} / ${selection.count}${selection.allowedCounts ? ` · 可选 ${selection.allowedCounts.join(' 或 ')} 项` : ''}`;
   if (mobile) return <div className="mobile-selection-banner">
     <p role="status"><strong title={selection.title}>{selection.title}</strong><small>{count}</small></p>
     {showCancel && <button type="button" className="button button--ghost" onClick={cancel}><X size={16} />取消</button>}

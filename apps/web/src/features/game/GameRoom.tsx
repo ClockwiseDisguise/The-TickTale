@@ -41,7 +41,8 @@ import { ChatPanel } from './panels/ChatPanel';
 import { DeclarationPanel } from './day/DeclarationPanel';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
-import { DeclarationReviewDialog } from './day/DeclarationReviewDialog';
+import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
+import { useDeclarationPresentation } from './day/useDeclarationPresentation';
 import { useDeclarationReview } from './day/useDeclarationReview';
 import { DecisionsPanel } from './panels/DecisionsPanel';
 import { LogsPanel } from './journal/LogsPanel';
@@ -133,7 +134,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   useEffect(() => { prefetchBubbleThemes(); prefetchCardBacks(); }, []);
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, `${room.id}:${room.profile.id}`);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
-  const publicDeclarationOpen = !!publicDeclaration || !!declarationReview.review || !!declarationReview.outcome;
+  const declarationPublication = useDeclarationPresentation(snapshot, `${room.id}:${room.profile.id}`);
+  const privateDeclarationProcessing = isStoryteller(snapshot) && snapshot.declarationReviewDetails?.stage === 'settling';
+  const publicDeclarationOpen = !!publicDeclaration || !!declarationPublication.presentation || !!declarationReview.review || !!declarationReview.outcome || privateDeclarationProcessing;
   const viewRoom = { ...room, viewer: snapshot.viewer };
   const tableSnapshot = grimoireTable(snapshot);
   const phaseSky = useSkyPhase(snapshot.phase);
@@ -237,7 +240,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   // 房主兼任说书人时也要保留成员面板入口。
   const canUseAiStoryteller = preparing && roomHost && snapshot.storytellerKind !== 'ai';
   const pendingWrite = useRef(false);
-  const localCommands = new Set(['selectInformation', 'tick']);
+  const localCommands = new Set(['selectInformation', 'tick', 'loadHistory']);
   function send(command: Command, onSuccess?: () => void) { try {
     if (!localCommands.has(command.type) && (remoteWriteBlocked(snapshot) || pendingWrite.current)) throw new Error('请等待连接恢复或上一项操作完成。');
     const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
@@ -463,8 +466,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (!action || action.id !== selection.decisionId || action.canAnswer === false || snapshot.network.connection !== 'connected') {
       cancelSelection(); notify('当前行动已更新，请查看最新提示。', 'info'); return;
     }
-    const groups = selection.allowedGroups ? action.informationChoice?.eligiblePairs ?? [] : undefined;
-    const allowed = selection.currentSelection?.().eligible ?? (selection.kind === 'players' ? groups?.flat() ?? action.eligiblePlayers
+    const live = selection.currentSelection?.();
+    const groups = live ? live.allowedGroups : selection.allowedGroups ? action.informationChoice?.eligiblePairs ?? [] : undefined;
+    const allowed = live?.eligible ?? (selection.kind === 'players' ? groups?.flat() ?? action.eligiblePlayers
       : action.informationChoice ? action.informationChoice.eligibleRoles
       : action.decision?.grimoire ? (selection.roleField === 'perceivedRole' ? action.decision.grimoire.perceivedRoles : action.decision.grimoire.roles).map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
       : action.eligibleRoles.length ? action.eligibleRoles
@@ -618,7 +622,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       case 'decisions':
         return snapshot.phase === 'finished' ? <EmptyState title="本局已结束" description="可前往日志复盘本局过程。" /> : <DecisionsPanel {...common} confirm={confirm} />;
       case 'logs':
-        return <LogsPanel snapshot={snapshot} />;
+        return <LogsPanel snapshot={snapshot} onLoadEarlier={() => send({ type: 'loadHistory' })} />;
       case 'chat':
         return <ChatPanel room={viewRoom} snapshot={snapshot} chat={adapter.chat} now={now}
           active={active} visible={active && !publicDeclarationOpen && !dynamicHidden && dynamicTab === 'chat'} onUnreadChange={setChatUnread} />;
@@ -633,6 +637,14 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     }
   }
 
+  const declarationPicker = selection && host ? <div className="game-box">
+    <div className="game-box__heading"><SelectionBanner selection={selection} cancel={cancelSelection} contentRef={publicSelectionContent} /></div>
+    <div className="game-box__content" ref={publicSelectionContent} tabIndex={-1}>
+      {selection.kind === 'players'
+        ? <SeatRing snapshot={tableSnapshot} avatars={avatars} selection={selection} onChoose={choose} onSeat={() => {}} onManage={() => {}} now={now} />
+        : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
+    </div>
+  </div> : undefined;
   return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={roomTitle} snapshot={snapshot} now={now}
       control={roomHeadingControl} details={<>{roomMeta}{roomStatus}</>} settings={settings}
@@ -733,22 +745,18 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     {active && !publicDeclarationOpen && managedSeat && <Modal title={playerName(managedSeat.number, managedSeat.name ?? '空座位')} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedMember?.aiControlled && canManageAiSeats && <button className="button button--secondary" onClick={() => { setManagedSeat(null); kickMember(managedMember); }}>移除 AI 玩家</button>}{managedSeat.playerId && !managedMember?.aiControlled && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}<button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？该座位的角色预设将被清除，其余座位的配置会按新编号保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button></> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
     {resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
-    {active && !publicDeclaration && (declarationReview.review || declarationReview.outcome) && <DeclarationReviewDialog
-      key={declarationReview.review?.id ?? declarationReview.outcome?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
-      send={send} onContinue={declarationReview.acknowledge} onAdjudicate={onDeclarationAdjudicate} />}
+    {active && !publicDeclaration && (declarationPublication.presentation || declarationReview.review || declarationReview.outcome || privateDeclarationProcessing) && <DeclarationFlowDialog
+      key={declarationReview.review?.id ?? declarationReview.outcome?.id ?? snapshot.declarationReviewDetails?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
+      presentation={declarationPublication.presentation} now={now}
+      begin={begin} processingAction={privateDeclarationProcessing && host ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined}
+      picker={privateDeclarationProcessing ? declarationPicker : undefined}
+      send={send} onContinue={declarationPublication.presentation ? declarationPublication.acknowledge : declarationReview.acknowledge} onAdjudicate={onDeclarationAdjudicate} />}
     {active && publicDeclaration && <PublicDeclarationDialog key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}
       snapshot={snapshot} declaration={publicDeclaration.declaration} result={publicDeclaration.result} interrupted={publicDeclaration.interrupted}
       storytellerAction={declarationAction} send={send} begin={begin} now={now}
       onAdjudicate={onDeclarationAdjudicate}
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
-      picker={selection && host && !publicDeclaration.result && !publicDeclaration.interrupted ? <div className="game-box">
-        <div className="game-box__heading"><SelectionBanner selection={selection} cancel={cancelSelection} contentRef={publicSelectionContent} /></div>
-        <div className="game-box__content" ref={publicSelectionContent} tabIndex={-1}>
-          {selection.kind === 'players'
-            ? <SeatRing snapshot={tableSnapshot} avatars={avatars} selection={selection} onChoose={choose} onSeat={() => {}} onManage={() => {}} now={now} />
-            : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
-        </div>
-      </div> : undefined} />}
+      picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
     {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
   </div>;
 }

@@ -1,0 +1,297 @@
+type InformationCopy = { subject: string; prompt: string; received: string; history: string };
+export type RolePresentation = {
+  path: 'active' | 'information' | 'passive' | 'setup';
+  contentMode: 'standard' | 'editor';
+  name: string;
+  targetPrompt?: string;
+  rolePrompt?: string;
+  playerPrompt?: string;
+  submittedPrompt?: string;
+  hostPrompt: string;
+  hostTargetPrompt?: string;
+  hostRolePrompt?: string;
+  waitingPrompt: string;
+  historyPrompt: string;
+  information?: InformationCopy;
+  informationDefault?: 'unique';
+  passLabel?: string;
+  emptyChoiceText?: string;
+};
+type CopyOptions = Partial<Omit<RolePresentation, 'name' | 'path' | 'contentMode'>> & { contentMode?: 'standard' | 'editor' };
+
+function information(name: string, subject: string, received: string): InformationCopy {
+  return { subject, prompt: `请告知${name}${subject}：`, received, history: `已告知${name}${subject}：` };
+}
+function informed(name: string, subject: string, received: string, extra: CopyOptions = {}): RolePresentation {
+  const copy = information(name, subject, received);
+  return { name, path: 'information', contentMode: 'standard', hostPrompt: copy.prompt, waitingPrompt: '等待说书人发送信息…', historyPrompt: copy.history, information: copy, ...extra };
+}
+function active(name: string, verb: string, targetPrompt: string | undefined, extra: CopyOptions = {}): RolePresentation {
+  return {
+    name,
+    path: 'active',
+    contentMode: 'standard',
+    targetPrompt,
+    submittedPrompt: `你今晚选择${verb}：`,
+    hostPrompt: `${name}选择${verb}：`,
+    waitingPrompt: `等待{actor}选择${verb}目标…`,
+    historyPrompt: `${name}选择${verb}：`,
+    ...extra,
+  };
+}
+function passive(name: string, historyPrompt: string, extra: CopyOptions = {}): RolePresentation {
+  return { name, path: 'passive', contentMode: 'standard', hostPrompt: historyPrompt, waitingPrompt: '当前无需操作', historyPrompt, ...extra };
+}
+function setup(name: string, hostPrompt: string, historyPrompt: string, extra: CopyOptions = {}): RolePresentation {
+  return { ...passive(name, historyPrompt, extra), path: 'setup', hostPrompt };
+}
+const preserve = { passLabel: '本次不使用', emptyChoiceText: '你今晚保留了能力。' };
+const kill = (name: string, extra: CopyOptions = {}) => active(name, '杀害', '请选择一名要杀害的玩家：', extra);
+
+/** Display copy only: this table never creates actions, candidates, defaults or results. */
+export const rolePresentation: Record<string, RolePresentation> = {
+  washerwoman: informed('洗衣妇', '两名玩家与其中一人的镇民角色', '你得知以下两名玩家中有一人是该镇民角色：', { informationDefault: 'unique' }),
+  librarian: informed('图书管理员', '两名玩家与其中一人的外来者角色（或没有外来者）', '你得知以下两名玩家中有一人是该外来者角色：', { informationDefault: 'unique' }),
+  investigator: informed('调查员', '两名玩家与其中一人的爪牙角色', '你得知以下两名玩家中有一人是该爪牙角色：', { informationDefault: 'unique' }),
+  chef: informed('厨师', '相邻邪恶玩家的对数', '你得知相邻邪恶玩家的对数为：'),
+  empath: informed('共情者', '左右邻座中邪恶玩家的数量', '你今晚得知了邻座中邪恶玩家的数量为：'),
+  fortuneteller: active('占卜师', '占卜', '请选择两名要占卜的玩家：', {
+    information: information('占卜师', 'TA选择的两名玩家中有无恶魔', '你得知这两名玩家中有无恶魔：'),
+    hostTargetPrompt: '请选择占卜师的善良干扰项：',
+  }),
+  undertaker: informed('送葬者', '今天被处决玩家的角色', '你得知今天被处决的玩家及其角色：'),
+  monk: active('僧侣', '保护', '请选择一名除你以外要保护的玩家：'),
+  ravenkeeper: active('守鸦人', '查验', '请选择一名玩家，得知其角色：', {
+    submittedPrompt: '你选择了查验这名玩家：',
+    waitingPrompt: '等待{actor}选择要查验的玩家…',
+    information: information('守鸦人', 'TA所选玩家的角色', '你得知所选玩家的角色是：'),
+  }),
+  virgin: passive('贞洁者', '贞洁者首次被提名：'),
+  slayer: passive('猎手', '猎手发动了技能：', { targetPrompt: '请选择一名玩家发动猎手技能：', submittedPrompt: '你选择了对这名玩家发动技能：' }),
+  soldier: passive('士兵', '士兵的能力抵挡了恶魔的袭击：'),
+  mayor: passive('镇长', '镇长的能力已触发：', { hostTargetPrompt: '镇长即将在夜间死亡，请选择一名其他存活玩家替死（或不替死）：' }),
+  clockmaker: informed('钟表匠', '恶魔与最近爪牙之间的距离', '你得知恶魔与最近爪牙的距离为：'),
+  dreamer: active('筑梦师', '查看', '请选择一名除你和旅行者以外的玩家：', {
+    submittedPrompt: '你今晚选择了查看这名玩家：',
+    hostPrompt: '筑梦师选择查看：',
+    waitingPrompt: '等待{actor}选择要查看的玩家…',
+    historyPrompt: '筑梦师选择查看：',
+    information: information('筑梦师', '所选玩家对应的一善一恶两个角色', '你得知所选玩家是以下两个角色之一：'),
+  }),
+  snakecharmer: active('舞蛇人', '查验', '请选择一名存活玩家：', {
+    submittedPrompt: '你今晚选择了这名玩家：',
+    hostPrompt: '舞蛇人选择了：',
+    waitingPrompt: '等待{actor}选择一名存活玩家…',
+    historyPrompt: '舞蛇人选择了：',
+  }),
+  mathematician: informed('数学家', '因其他角色能力而未正常生效的玩家人数', '你得知今天因其他角色能力而未正常生效的玩家人数为：', {
+    information: {
+      subject: '异常人数',
+      prompt: '请核定因其他角色能力而未正常生效的玩家人数，并选择告知数字：',
+      received: '你得知今天因其他角色能力而未正常生效的玩家有 {count} 名：',
+      history: '已告知{actor}异常人数为 {count}（核定 {referenceCount}）：',
+    },
+  }),
+  flowergirl: informed('卖花女孩', '今天是否有恶魔投票', '你得知今天是否有恶魔投票：'),
+  towncrier: informed('城镇公告员', '今天是否有爪牙发起提名', '你得知今天是否有爪牙发起提名：'),
+  oracle: informed('神谕者', '已死亡玩家中的邪恶数量', '你得知已死亡玩家中的邪恶数量为：'),
+  savant: informed('博学者', '今天的两条信息', '你得知了以下两条信息：', {
+    contentMode: 'editor',
+    playerPrompt: '你可以私下向说书人获取两条信息：',
+    submittedPrompt: '你今天向说书人请求了两条信息：',
+    information: { subject: '两条信息', prompt: '请为博学者填写两条信息，并标注各自真假：', received: '你得知了以下两条信息：', history: '已告知{actor}以下两条信息：' },
+  }),
+  seamstress: active('女裁缝', '比较阵营', '请选择另外两名玩家，或保留能力：', {
+    ...preserve,
+    submittedPrompt: '你今晚选择比较这两名玩家的阵营：',
+    waitingPrompt: '等待{actor}选择两名玩家…',
+    information: information('女裁缝', '所选两名玩家的阵营是否相同', '你得知这两名玩家的阵营是否相同：'),
+  }),
+  philosopher: active('哲学家', '获得能力', undefined, {
+    ...preserve,
+    rolePrompt: '请选择一个善良角色以获得其能力，或保留能力：',
+    submittedPrompt: '你今晚选择获得以下角色的能力：',
+    hostPrompt: '哲学家选择获得以下角色的能力：',
+    waitingPrompt: '等待{actor}选择要获得能力的角色…',
+    historyPrompt: '哲学家选择获得以下角色的能力：',
+    hostTargetPrompt: '请选择一名拥有该角色的玩家醉酒：',
+  }),
+  artist: informed('艺术家', '问题的回答', '你得到的回答是：', {
+    contentMode: 'editor',
+    playerPrompt: '请输入一个要私下询问说书人的是非问题：',
+    submittedPrompt: '你提出的问题是：',
+    information: { subject: '问题回答', prompt: '请裁定艺术家问题的真实答案，并选择实际告知：', received: '你得到的回答是：', history: '艺术家提问「{question}」，已告知：{answer}（真实：{referenceAnswer}）' },
+  }),
+  juggler: informed('杂耍艺人', '昨天猜测正确的数量', '你得知昨天猜测正确的数量为：', {
+    playerPrompt: '请填写要公开猜测的玩家与角色：',
+    submittedPrompt: '你公开提交了以下猜测：',
+  }),
+  sage: informed('贤者', '杀死自己的恶魔所在的两名玩家', '你得知杀死你的恶魔在以下两名玩家之中：', {
+    hostTargetPrompt: '请选择告知贤者的两名玩家：',
+    information: { subject: '两名玩家', prompt: '请选择告知贤者的两名玩家：', received: '你得知杀死你的恶魔在以下两名玩家之中：', history: '已告知{actor}恶魔在以下两名玩家之中：' },
+  }),
+  balloonist: informed('气球驾驶员', '今晚的玩家', '你今晚得知的玩家是：', {
+    hostTargetPrompt: '请选择今晚要告知气球驾驶员的玩家：',
+    information: { subject: '一名玩家', prompt: '请选择今晚要告知气球驾驶员的玩家：', received: '你今晚得知的玩家是：', history: '已告知{actor}以下玩家：' },
+  }),
+  grandmother: informed('祖母', '孙子及其角色', '你得知了你的孙子及其角色：', { hostTargetPrompt: '请为祖母选择一名善良玩家作为孙子：' }),
+  sailor: active('水手', '共饮', '请选择一名存活玩家与你共饮：', {
+    submittedPrompt: '你今晚选择与这名玩家共饮：',
+    hostPrompt: '水手选择共饮，请指定醉酒者：',
+    waitingPrompt: '等待{actor}选择共饮玩家…',
+    historyPrompt: '水手选择共饮：',
+    hostTargetPrompt: '请指定水手本次共饮中的醉酒者：',
+  }),
+  chambermaid: active('侍女', '查验', '请选择除自己以外的两名存活玩家：', {
+    submittedPrompt: '你今晚选择了这两名玩家：',
+    hostPrompt: '侍女选择了：',
+    waitingPrompt: '等待{actor}选择两名存活玩家…',
+    historyPrompt: '侍女选择了：',
+    information: information('侍女', '所选两名玩家中因自身能力醒来的人数', '你得知这两名玩家中因自身能力醒来的人数为：'),
+  }),
+  exorcist: active('驱魔人', '驱魔', '请选择一名与昨晚不同的玩家：'),
+  innkeeper: active('旅店老板', '保护', '请选择两名玩家，让他们今晚不会死亡：', {
+    submittedPrompt: '你今晚选择保护这两名玩家：',
+    hostPrompt: '旅店老板选择保护，请指定其中一人醉酒：',
+    hostTargetPrompt: '请从旅店老板选择的两名玩家中指定一人醉酒：',
+  }),
+  gambler: active('赌徒', '猜测角色', '请选择一名要猜测角色的玩家：', {
+    rolePrompt: '请猜测这名玩家的角色：',
+    submittedPrompt: '你今晚猜测了这名玩家的角色：',
+    hostPrompt: '赌徒猜测了这名玩家的角色：',
+    waitingPrompt: '等待{actor}选择目标并猜测角色…',
+    historyPrompt: '赌徒猜测了这名玩家的角色：',
+  }),
+  gossip: passive('造谣者', '造谣者的公开声明已结算：', {
+    contentMode: 'editor',
+    playerPrompt: '请输入今天要公开声明的内容：',
+    submittedPrompt: '你公开声明了：',
+    hostTargetPrompt: '造谣者声明为真，请选择今晚因此死亡的玩家：',
+  }),
+  courtier: active('侍臣', '灌醉', undefined, {
+    ...preserve,
+    rolePrompt: '请选择一个角色使其醉酒三天三夜，或保留能力：',
+    submittedPrompt: '你今晚选择使以下角色醉酒：',
+    hostPrompt: '侍臣选择使以下角色醉酒：',
+    waitingPrompt: '等待{actor}选择要灌醉的角色…',
+    historyPrompt: '侍臣选择使以下角色醉酒：',
+  }),
+  professor: active('教授', '复活', '请选择一名已死亡的玩家，或保留能力：', {
+    ...preserve,
+    submittedPrompt: '你今晚选择复活这名玩家：',
+  }),
+  minstrel: passive('吟游诗人', '吟游诗人的能力已触发：'),
+  tealady: passive('茶艺师', '茶艺师的保护已生效：'),
+  pacifist: passive('和平主义者', '和平主义者的能力已裁定：'),
+  fool: passive('弄臣', '弄臣的首次免死已触发：'),
+  noble: informed('贵族', '三名玩家（其中恰有一名邪恶）', '你得知以下三名玩家中恰有一名邪恶玩家：', { hostTargetPrompt: '请选择告知贵族的三名玩家：' }),
+  steward: informed('事务官', '一名善良玩家', '你得知以下玩家是善良的：', { hostTargetPrompt: '请选择告知事务官的一名善良玩家：' }),
+  knight: informed('骑士', '两名不是恶魔的玩家', '你得知以下两名玩家都不是恶魔：', { hostTargetPrompt: '请选择告知骑士的两名非恶魔玩家：' }),
+  shugenja: informed('修行者', '最近邪恶玩家所在的方向', '你得知最近的邪恶玩家在以下方向：'),
+  general: informed('将军', '当前局势', '你得知当前的局势是：', {
+    information: { subject: '当前局势', prompt: '请告知将军当前哪一方更占优势：', received: '你得知当前的局势是：', history: '已告知将军当前局势：' },
+  }),
+  highpriestess: informed('女祭司', '今天最应当交谈的玩家', '你得知今天最应当交谈的玩家是：', { hostTargetPrompt: '请选择告知女祭司应当交谈的玩家：' }),
+  nightwatchman: active('守夜人', '亮明身份', '请选择一名玩家，让他得知你是守夜人，或保留能力：', {
+    ...preserve,
+    submittedPrompt: '你今晚选择向这名玩家亮明身份：',
+    hostPrompt: '守夜人选择向以下玩家亮明身份：',
+    waitingPrompt: '等待{actor}选择要亮明身份的玩家…',
+    historyPrompt: '守夜人选择向以下玩家亮明身份：',
+  }),
+  fisherman: informed('渔夫', '行动建议', '你获得了说书人的建议：', {
+    contentMode: 'editor',
+    playerPrompt: '你可以向说书人请求一条有助获胜的建议：',
+    submittedPrompt: '你今天向说书人请求了建议：',
+    information: { subject: '行动建议', prompt: '请向渔夫提供一条行动建议：', received: '你获得了说书人的建议：', history: '已向渔夫发送行动建议：' },
+  }),
+  acrobat: active('杂技演员', '观察', '请选择一名玩家（若其今晚醉酒或中毒，你会死亡）：', {
+    submittedPrompt: '你今晚选择观察这名玩家：',
+    hostPrompt: '杂技演员选择观察：',
+    waitingPrompt: '等待{actor}选择要观察的玩家…',
+    historyPrompt: '杂技演员选择观察：',
+  }),
+  farmer: passive('农夫', '农夫死亡，已指定新农夫：', { hostTargetPrompt: '农夫在夜间死亡，请选择一名存活的善良玩家成为新农夫：' }),
+  king: informed('国王', '一个仍在场的存活角色', '你得知以下角色仍在场并存活：'),
+  choirboy: informed('唱诗男孩', '杀死国王的恶魔', '你得知杀死国王的恶魔是：'),
+  butler: active('管家', '主人', '请选择一名除你以外的玩家作为明天的主人：', {
+    submittedPrompt: '你今晚选择的主人是：',
+    hostPrompt: '管家选择的主人是：',
+    waitingPrompt: '等待{actor}选择主人…',
+    historyPrompt: '管家选择的主人是：',
+  }),
+  drunk: setup('酒鬼', '请选择酒鬼自以为是的镇民角色：', '已设置酒鬼的假镇民身份：'),
+  recluse: passive('陌客', '陌客的登记结果已确认：'),
+  saint: passive('圣徒', '圣徒被处决，邪恶阵营获胜：'),
+  mutant: passive('畸形秀演员', '畸形秀演员的疯狂裁定已结算：'),
+  sweetheart: passive('心上人', '心上人死亡，一名玩家已醉酒：', { hostTargetPrompt: '心上人死亡，请选择一名玩家使其持续醉酒：' }),
+  barber: passive('理发师', '理发师死亡，恶魔可选择交换两名玩家的角色：', { hostTargetPrompt: '请选择一名存活恶魔，由其决定是否交换角色：' }),
+  klutz: passive('呆瓜', '呆瓜的公开选择已结算：', { targetPrompt: '请选择一名存活玩家，公开声明呆瓜能力：', submittedPrompt: '你公开选择了这名玩家：' }),
+  goon: passive('莽夫', '莽夫的能力已触发：'),
+  lunatic: setup('疯子', '请选择疯子自以为是的恶魔角色：', '已设置疯子的假恶魔身份：'),
+  moonchild: passive('月之子', '月之子的能力已结算：', { targetPrompt: '请选择一名存活玩家，公开声明月之子能力：', submittedPrompt: '你公开选择了这名玩家：' }),
+  tinker: passive('修补匠', '修补匠的死亡裁定已结算：'),
+  snitch: passive('告密者', '告密者生效，已向爪牙发送伪装角色：'),
+  poisoner: active('投毒者', '下毒', '请选择一名玩家，使其今晚和明天白天中毒：'),
+  spy: informed('间谍', '今晚的魔典', '你今晚查看了魔典。', {
+    waitingPrompt: '正在准备今晚的魔典…',
+    hostPrompt: '请准备向间谍展示的魔典：',
+    historyPrompt: '间谍已查看今晚的魔典：',
+  }),
+  'scarlet-woman': passive('红唇女郎', '红唇女郎已接任成为恶魔：'),
+  baron: setup('男爵', '男爵在场，外来者人数已增加：', '男爵的初始配置已生效：'),
+  assassin: active('刺客', '刺杀', '请选择一名要刺杀的玩家，或保留能力：', preserve),
+  devilsadvocate: active('魔鬼代言人', '保护', '请选择一名与昨晚不同的存活玩家，使其明天不会被处决死亡：'),
+  godfather: active('教父', '杀害', '今天有外来者死亡，请选择一名要杀害的玩家：', {
+    information: information('教父', '在场的外来者角色', '你得知在场的外来者角色有：'),
+  }),
+  mastermind: passive('主谋', '主谋的能力已触发：'),
+  eviltwin: informed('镜像双子', '对立双子的身份', '你得知对立双子的身份是：', { historyPrompt: '已告知镜像双子对立双子的身份：' }),
+  witch: active('女巫', '诅咒', '请选择一名要诅咒的玩家：'),
+  cerenovus: active('洗脑师', '洗脑', '请选择一名要洗脑的玩家：', {
+    rolePrompt: '请选择其明天需要疯狂证明的角色：',
+    hostPrompt: '洗脑师选择让以下玩家疯狂证明指定角色：',
+  }),
+  pithag: active('麻脸巫婆', '变身', '请选择一名要变更角色的玩家：', {
+    rolePrompt: '请选择希望其变成的角色：',
+    submittedPrompt: '你今晚选择变更这名玩家的角色：',
+    hostPrompt: '麻脸巫婆选择变更角色：',
+    historyPrompt: '麻脸巫婆选择变更角色：',
+    hostTargetPrompt: '今晚创造了新恶魔，请选择额外死亡的玩家（或不选）：',
+  }),
+  fearmonger: active('恐惧之灵', '恐惧', '请选择一名玩家作为恐惧目标：', {
+    submittedPrompt: '你今晚选择了恐惧目标：',
+    hostPrompt: '恐惧之灵选择了恐惧目标：',
+    waitingPrompt: '等待{actor}选择恐惧目标…',
+    historyPrompt: '恐惧之灵选择了恐惧目标：',
+  }),
+  xaan: setup('限', '请选择限的初始外来者数量：', '限的中毒效果已生效：'),
+  goblin: passive('哥布林', '哥布林声明已记录：', { playerPrompt: '请公开声明你是哥布林：', submittedPrompt: '你已公开声明你是哥布林。' }),
+  imp: kill('小恶魔'),
+  pukka: active('普卡', '下毒', '请选择一名要下毒的玩家：', { historyPrompt: '普卡选择下毒：' }),
+  zombuul: kill('僵怖', { targetPrompt: '今天白天无人死亡，请选择一名要杀害的玩家：' }),
+  shabaloth: kill('沙巴洛斯', {
+    targetPrompt: '请选择一名要杀害的玩家：',
+    submittedPrompt: '你今晚选择杀害：',
+    hostTargetPrompt: '请选择一名昨晚选过且已死亡的玩家复活（或不复活）：',
+    historyPrompt: '沙巴洛斯选择杀害：',
+  }),
+  po: kill('珀', {
+    targetPrompt: '请选择一名要杀害的玩家，或留空蓄力：',
+    submittedPrompt: '你今晚选择杀害：',
+    passLabel: '本次蓄力',
+    emptyChoiceText: '你今晚选择了蓄力。',
+    historyPrompt: '珀的行动已结算：',
+  }),
+  fanggu: kill('方古'),
+  'no-dashii': kill('诺 - 达鲺', { historyPrompt: '诺 - 达鲺选择杀害：' }),
+  vortox: kill('涡流', { historyPrompt: '涡流选择杀害：' }),
+  vigormortis: kill('亡骨魔', { hostTargetPrompt: '请选择被杀爪牙邻座的一名镇民中毒：', historyPrompt: '亡骨魔选择杀害：' }),
+  ojo: active('奥赫', '袭击角色', undefined, {
+    rolePrompt: '请选择一个要袭击的角色：',
+    submittedPrompt: '你今晚选择袭击以下角色：',
+    hostPrompt: '奥赫选择袭击以下角色：',
+    waitingPrompt: '等待{actor}选择要袭击的角色…',
+    historyPrompt: '奥赫选择袭击以下角色：',
+  }),
+};

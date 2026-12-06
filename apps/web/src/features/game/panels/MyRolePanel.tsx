@@ -1,46 +1,96 @@
-import { BookOpen, Moon } from 'lucide-react';
+import { BookOpen, Moon, Sun } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Disclosure } from '../../../shared/ui/Disclosure';
 import { JournalList } from '../journal/JournalList';
-import { journalPhase, journalRoleId, journalRoleName, personalJournalEntries } from '../journal/journalRendering';
+import { journalRoleId, personalJournalEntries } from '../journal/journalRendering';
 import { ActionCard } from '../night/ActionCard';
-import { ChoiceResultCard, ReceivedNightInformation } from '../night/NightInformation';
 import { roleIdle } from '../night/roleIdle';
 import { GrimoireControls } from './GrimoirePanel';
 import type { PanelProps } from './types';
 import { GameText, RoleName } from '../text/GameText';
+import { ActionDeck } from '../actions/ActionDeck';
+import { ActionCardShell } from '../actions/ActionCardShell';
+import type { DeckGroup } from '../actions/useActionDeck';
+import { formatActionCopy } from '../actions/actionCopy';
+import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
+
+const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1) * 2 + (key.startsWith('D') ? 1 : 0);
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const role = roleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
-  const action = snapshot.myAction;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
-  const identities = personalEntries.flatMap(entry => {
-    if (entry.event.type !== 'information.received' || entry.event.channel !== 'setup' || entry.event.actualMessage.type !== 'identity') return [];
-    return [{ id: entry.id, phase: journalPhase(entry), ...entry.event.actualMessage }];
-  }).filter((identity, index, all) => index === 0 || identity.role !== all[index - 1]!.role || identity.alignment !== all[index - 1]!.alignment);
-  const displayedActionId = snapshot.phase === 'night' && !snapshot.grimoire && action?.stage === 'complete' ? action.id : undefined;
-  const history = snapshot.actionHistory?.filter(entry => entry.roleId !== 'Fortuneteller' && entry.id !== displayedActionId && (entry.targets.length || entry.roleTargets.length) &&
-    !personalEntries.some(item => item.event.type === 'choice.made' && journalRoleId(item.event.displayRole) === journalRoleId(entry.roleId) && item.day + 1 === entry.round)) ?? [];
-  return <div className="game-panel-body"><div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}><GameText text={snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} /> · {CATEGORY_NAMES[role.category]}</span></div></div>
-    {identities.length > 1 && <section className="game-section" aria-label="身份历程"><h3>身份历程</h3><ol>{identities.map((identity, index) => <li key={identity.id}>
-      <span className="game-text--muted">{identity.phase}</span> · <GameText text={`${index === 0 ? '初始身份：' : `${journalRoleName(identities[index - 1]!.role)} → `}${journalRoleName(identity.role)} · ${identity.alignment === 'good' ? '善良阵营' : '邪恶阵营'}`} />
-    </li>)}</ol></section>}
-    <section className="game-section"><h3>你的能力</h3><p className="ability-description">{role.text}</p>{snapshot.myRole?.abilityRoleId && <div className="game-callout"><span>已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</span></div>}{snapshot.myRole?.remaining !== undefined && <p className="remaining-uses">剩余次数 <strong>{snapshot.myRole.remaining}</strong></p>}</section>
-    <section className="game-section"><h3>技能操作</h3>{snapshot.phase === 'night' ? snapshot.grimoire ? <GrimoireControls snapshot={snapshot} send={send} now={now} /> : action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : <div className="game-waiting"><Moon size={29} /><p>{snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : snapshot.nightInformation?.some(info => info.channel === 'ability' && info.round === snapshot.round && info.sourceRoleId === role.id) ? '本夜信息已送达，可在下方回看。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)}</p></div> : <p className="muted">{snapshot.phase === 'finished' ? '本局已结束，无法再使用技能。' : '夜晚技能将在轮到你的行动时开启。'}</p>}
+  const initialEventIds = new Set(personalEntries.filter(entry => entry.event.type === 'information.received'
+    && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity' && entry.day === 0 && !entry.actionId).map(entry => entry.id));
+  const initialAction = (item: NonNullable<typeof snapshot.myAction>) => item.information?.initialIdentity
+    || item.eventId !== undefined && initialEventIds.has(item.eventId);
+  const action = snapshot.myAction && !initialAction(snapshot.myAction) ? snapshot.myAction : undefined;
+  const history = (snapshot.actionHistory ?? []).filter(item => !initialAction(item));
+  const currentPhase: TimelineItem['phaseKey'] = `${snapshot.phase === 'day' || snapshot.phase === 'finished' ? 'D' : 'N'}${snapshot.round}`;
+  const nativeActions = [...history, ...(action ? [action] : [])];
+  const nativeByEvent = new Map(nativeActions.flatMap(item => item.eventId ? [[item.eventId, item] as const] : []));
+  // The journal and native cards use independent recipient-safe IDs. Only an exact
+  // delivered event can bridge those namespaces; never derive IDs from their format.
+  const journalActionIds = new Map<string, string>();
+  for (const entry of personalEntries) {
+    const nativeId = nativeByEvent.get(entry.id)?.actionId;
+    if (entry.actionId && nativeId) journalActionIds.set(entry.actionId, nativeId);
+  }
+  const visibleActionId = (id: string | undefined) => id ? journalActionIds.get(id) ?? id : undefined;
+  const timeline: TimelineItem[] = history.filter(item => item.id !== action?.id).map(item => ({ id: item.id, phaseKey: item.phaseKey ?? `N${item.round ?? snapshot.round}`, action: item }));
+  const nativeEventIds = new Set(nativeByEvent.keys());
+  timeline.push(...(snapshot.nightInformation ?? []).filter(info => !info.eventId || !nativeEventIds.has(info.eventId)).map(information => ({ id: information.id, phaseKey: information.phaseKey ?? `N${information.round}`, information: { ...information, actionId: visibleActionId(information.actionId) } })));
+  if (snapshot.unifiedActions) for (const entry of personalEntries) {
+    const event = entry.event;
+    if (nativeEventIds.has(entry.id) || (event.type !== 'choice.made' && event.type !== 'choice.passed')) continue;
+    const phaseKey: TimelineItem['phaseKey'] = `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`;
+    timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, actionId: visibleActionId(entry.actionId), actorId: String(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
+      cardStage: snapshot.phaseCompletions?.some(completion => completion.phaseKey === phaseKey) ? 'completed' : 'accepted',
+      grantedByOther: event.grantedByOther,
+      choiceOperation: event.choiceOperation, choiceIndex: event.choiceIndex, choiceTotal: event.choiceTotal,
+      targets: event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(String) : [], roleTargets: event.type === 'choice.made' && 'role' in event.selection ? [journalRoleId(event.selection.role)] : [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
+  }
+  if (action) timeline.push({ id: action.id, phaseKey: action.phaseKey ?? currentPhase, action });
+  const cards = composePlayerTimeline(timeline);
+  if (!cards.some(item => item.phaseKey === currentPhase)) cards.push({ id: `idle:${currentPhase}`, phaseKey: currentPhase, idle: true });
+  const groups: DeckGroup<TimelineItem>[] = Array.from({ length: Math.max(3, snapshot.round) * 2 }, (_, index) => {
+    const id: TimelineItem['phaseKey'] = `${index % 2 ? 'D' : 'N'}${Math.floor(index / 2) + 1}`;
+    const label = `第${Math.floor(index / 2) + 1}${index % 2 ? '天' : '夜'}`;
+    const phaseCards = cards.filter(item => item.phaseKey === id);
+    if (!phaseCards.length && index <= phaseIndex(currentPhase)) phaseCards.push({ id: `empty:${id}`, phaseKey: id, idle: true });
+    return { id, label, title: label, disabled: index > phaseIndex(currentPhase), cards: phaseCards };
+  });
+  const currentItem = cards.find(item => action && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
+  const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)
+    : snapshot.phase === 'finished' ? '本局已结束。' : '夜晚技能将在轮到你的行动时开启。';
+  return <div className="game-panel-body"><div className="my-role-summary">
+    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}><GameText text={snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} /> · {CATEGORY_NAMES[role.category]}</span></div></div>
+    <p className="ability-description">{role.text}</p>
+    {snapshot.myRole?.abilityRoleId && <p className="ability-description">已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</p>}
+    {snapshot.myRole?.remaining !== undefined && <p className="remaining-uses">剩余次数 <strong>{snapshot.myRole.remaining}</strong></p>}
+    </div>
+    <section className="game-section player-action-timeline"><h3>行动时间线</h3>
+      {snapshot.grimoire && <GrimoireControls snapshot={snapshot} send={send} now={now} />}
+      <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
+        if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
+        const info = item.information;
+        if (info) return <ActionCard action={{ id: item.id, phaseKey: item.phaseKey, actionId: info.actionId,
+          actorId: snapshot.selfSeatId ?? '', roleId: info.sourceRoleId, mode: 'M3', stage: 'complete', status: 'done', cardStage: 'delivered',
+          targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], information: info,
+        }} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
+        const isCurrent = item.phaseKey === currentPhase;
+        const isDayOrDone = snapshot.phase === 'day' || snapshot.phase === 'finished';
+        return <ActionCardShell viewer="player" header={<div className="action-shell__role"><RoleIcon role={role} size={56} /><div className="action-shell__identity"><h3><RoleName id={role.id} /></h3></div></div>}
+          prompt={isCurrent ? idle : '本阶段记录：'}
+          choice={<div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true">{isCurrent && isDayOrDone ? <Sun size={22} /> : <Moon size={22} />}</span><p>{isCurrent ? (snapshot.phase === 'night' ? (snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明' : '等待夜晚推进…') : snapshot.phase === 'finished' ? '本局已结束' : '已进入白天') : snapshot.journalStatus?.loadingEarlier ? '正在加载本阶段记录…' : '本阶段无行动或信息'}</p></div>}
+          footer={<p role="status" className="action-shell__status--muted">{formatActionCopy('player.idle')}</p>} />;
+      }} />
     </section>
     {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步当前行动。</p>}
-    {history.length > 0 && <section className="game-section"><h3>已提交选择</h3>
-      {history.map(action => <article key={action.id}>
-        <p className="muted">{action.round !== undefined && `第 ${action.round} 夜 · `}<RoleName id={action.roleId} /></p>
-        <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
-      </article>)}
-    </section>}
-    <section className="game-section"><h3>能力日志</h3><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></section>
-    {!!snapshot.nightInformation?.some(info => info.messageType !== 'identity') && <Disclosure title="信息卡片" className="game-section journal-information-cards"><ReceivedNightInformation information={snapshot.nightInformation} seats={snapshot.seats} embedded /></Disclosure>}
+    <Disclosure title="能力日志" className="game-section"><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></Disclosure>
   </div>;
 }

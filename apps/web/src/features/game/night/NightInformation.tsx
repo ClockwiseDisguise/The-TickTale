@@ -8,8 +8,10 @@ import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
-function ValueToken({ value }: { value?: number | boolean }) {
-  return <span className={`information-token information-token--value game-seat${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? value ? '是' : '否' : value}</span>;
+function ValueToken({ value, messageType }: { value?: NightInformation['value']; messageType?: NightInformation['messageType'] }) {
+  const labels = { clockwise: '顺时针', counterclockwise: '逆时针', good: '善良方占优', evil: '邪恶方占优', neither: '双方均不占优' };
+  const booleanLabel = messageType === 'sameAlignment' ? value ? '相同' : '不同' : messageType && ['demonAmongTwo', 'demonVoted', 'minionNominated'].includes(messageType) ? value ? '有' : '无' : value ? '是' : '否';
+  return <span className={`information-token information-token--value game-seat${typeof value === 'string' ? ' action-shell__value-text' : ''}${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? booleanLabel : typeof value === 'string' ? labels[value] : value}</span>;
 }
 
 export function InformationCard({ label, children, description, className = '' }: { label: string; children?: ReactNode; description?: string; className?: string }) {
@@ -19,8 +21,8 @@ export function InformationCard({ label, children, description, className = '' }
   </section>;
 }
 
-export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交选择', value, awaitingValue = false }: {
-  playerIds: readonly string[]; roleIds: readonly string[]; seats: Seat[]; label?: string; value?: number | boolean; awaitingValue?: boolean;
+export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交选择', value, awaitingValue = false, messageType }: {
+  playerIds: readonly string[]; roleIds: readonly string[]; seats: Seat[]; label?: string; value?: number | boolean; awaitingValue?: boolean; messageType?: NightInformation['messageType'];
 }) {
   if (!playerIds.length && !roleIds.length && value === undefined && !awaitingValue) return null;
   return <InformationCard label={label}>
@@ -28,7 +30,7 @@ export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交
     {roleIds.map(id => <div key={id} className="information-card__item" role="listitem">
       <CharacterToken roleId={id} /><span className="information-card__label"><RoleName id={id} fallback={id} /></span>
     </div>)}
-    {(awaitingValue || value !== undefined) && <div className="information-card__item" role="listitem"><ValueToken value={value} /></div>}
+    {(awaitingValue || value !== undefined) && <div className="information-card__item" role="listitem"><ValueToken value={value} messageType={messageType} /></div>}
   </InformationCard>;
 }
 
@@ -73,11 +75,11 @@ export function InformationContent({ info, seats, showDescription = true }: { in
       <InformationCard label={label} description={description}>
         {hasTokens && <>
           {info.playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
-          {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label"><RoleName id={info.roleId} fallback={info.roleId} /></span></div>}
-          {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} /></div>}
+          {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label"><RoleName id={info.roleId} fallback={info.roleId} />{info.alignment && <span className={`game-text--${info.alignment}`}> · {info.alignment === 'good' ? '善良阵营' : '邪恶阵营'}</span>}</span></div>}
+          {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} messageType={info.messageType} /></div>}
         </>}
       </InformationCard>}
-    {!info.empty && !!info.roleIds?.length && <DemonBluffsCard roleIds={info.roleIds} />}
+    {!info.empty && !!info.roleIds?.length && (info.messageType === 'demonBluffs' ? <DemonBluffsCard roleIds={info.roleIds} /> : <ChoiceResultCard playerIds={[]} roleIds={info.roleIds} seats={seats} label="告知角色" />)}
   </>;
 }
 
