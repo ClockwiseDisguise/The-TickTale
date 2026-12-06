@@ -42,7 +42,7 @@ function dayHarness(state: GameState, plugins: readonly CharacterPlugin[]): DayH
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,
-      setup: { choices: {} },
+      setup: { choices: {}, initialOutsiderCount: 0 },
       kill: async () => {
         throw new Error('kill is not wired in the day test kit');
       },

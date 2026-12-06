@@ -1,7 +1,8 @@
 import { fixtureJournal } from './effect-fixture.js';
 import { describe, expect, it, vi } from 'vitest';
-import { createGameEngine, type ChooseRoleQuestion, type DeathEvent, type DeathIntent, type GameId, type GameInformation, type NightContext, type PlayerRef, type PluginContext, type PublicClaimEvent, type RandomSource, type RegisterPlayerQuestion, type RoleId, type StartGameRequest, type StorytellerQuestion, type Team, } from '@ticktale/core';
+import { createGameEngine, emptyInteractionRegistry, type ChooseRoleQuestion, type DeathEvent, type DeathIntent, type GameId, type GameInformation, type NightContext, type PlayerRef, type PluginContext, type PublicClaimEvent, type RandomSource, type RegisterPlayerQuestion, type RoleId, type StartGameRequest, type StorytellerQuestion, type Team, } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
+import { createInteractionContext } from '../../core/src/interactions/context.js';
 import { fixtureAbility, fixturePlayer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { createCharacterRegistry, mayor, officialCharacters, recluse, scarletWoman, slayer, spy, virgin, } from '../src/index.js';
 const ref = (seat: number, alive = true): PlayerRef => ({
@@ -213,7 +214,7 @@ describe('镇长', () => {
     const ctx = base('mayor', {
       players: [ref(1), ref(2), ref(3), ref(4, false)],
     });
-    expect(await mayor.hooks.winCondition!(ctx, winEvent)).toEqual({
+    expect(await mayor.hooks.winClaim!(ctx, winEvent)).toEqual({
       winner: 'good',
       reason: 'mayor-three-alive',
     });
@@ -223,7 +224,7 @@ describe('镇长', () => {
     const decide = vi.fn(() => new Promise<{ confirmed: true }>(resolve => { approve = () => resolve({ confirmed: true }); }));
     const ctx = { ...base('mayor'), storyteller: { decide } } as unknown as PluginContext;
     let settled = false;
-    const result = mayor.hooks.winCondition!(ctx, winEvent);
+    const result = mayor.hooks.winClaim!(ctx, winEvent);
     void Promise.resolve(result).then(() => { settled = true; });
     expect(decide).toHaveBeenCalledWith(expect.objectContaining({ form: { type: 'confirmation' }, reference: expect.objectContaining({ action: 'mayor-victory', winner: 'good' }) }));
     await Promise.resolve();
@@ -232,7 +233,7 @@ describe('镇长', () => {
     await expect(result).resolves.toEqual({ winner: 'good', reason: 'mayor-three-alive' });
     const inactive = base('mayor', { players: [ref(1), ref(2), ref(3), ref(4)] });
     const quiet = vi.spyOn(inactive.storyteller, 'decide');
-    expect(await mayor.hooks.winCondition!(inactive, winEvent)).toBeNull();
+    expect(await mayor.hooks.winClaim!(inactive, winEvent)).toBeNull();
     expect(quiet).not.toHaveBeenCalled();
   });
   it('旅行者不占人头：三名非旅行者存活即可获胜', async () => {
@@ -247,7 +248,7 @@ describe('镇长', () => {
         alignment: 'good' as const,
       })),
     } as unknown as PluginContext;
-    expect(await mayor.hooks.winCondition!(ctx, winEvent)).toEqual({
+    expect(await mayor.hooks.winClaim!(ctx, winEvent)).toEqual({
       winner: 'good',
       reason: 'mayor-three-alive',
     });
@@ -269,11 +270,11 @@ describe('镇长', () => {
       players: [ref(1, false), ref(2), ref(3), ref(4)],
     });
     const quiet = [executed, atDeath, dead].map(ctx => vi.spyOn(ctx.storyteller, 'decide'));
-    expect(await mayor.hooks.winCondition!(executed, winEvent)).toBeNull();
-    expect(await mayor.hooks.winCondition!(atDeath, {
+    expect(await mayor.hooks.winClaim!(executed, winEvent)).toBeNull();
+    expect(await mayor.hooks.winClaim!(atDeath, {
       trigger: 'death', current: null
     })).toBeNull();
-    expect(await mayor.hooks.winCondition!(dead, winEvent)).toBeNull();
+    expect(await mayor.hooks.winClaim!(dead, winEvent)).toBeNull();
     for (const decide of quiet) expect(decide).not.toHaveBeenCalled();
   });
   it('夜间将死时让说书人挑替死者，死亡仍归因于原来源', async () => {
@@ -653,7 +654,7 @@ describe('红唇女郎', () => {
     seat: number;
     role: RoleId;
   }[], selfAlive = true): PluginContext {
-    return {
+    const ctx = {
       ...base('scarlet-woman', {
         seat: 5,
         alive: selfAlive,
@@ -672,6 +673,7 @@ describe('红唇女郎', () => {
         });
       },
     } as unknown as PluginContext;
+    return { ...ctx, interactions: createInteractionContext(ctx, emptyInteractionRegistry) };
   }
   it('恶魔死前有五人存活（死后四人）时变成该恶魔', async () => {
     const changes: {

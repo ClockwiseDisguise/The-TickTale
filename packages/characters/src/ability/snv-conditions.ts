@@ -10,6 +10,7 @@ export async function snvDemonKill(ctx: NightContext, name: string): Promise<voi
   if (!sourceActive(ctx)) return;
   await ctx.action.run('kill', async () => {
     const target = await ctx.choose.player({ prompt: `${name}：选择一名玩家，他死亡`, candidates: ctx.players.map(playerRef) });
+    ctx.attack.record({ kind: 'attack', targets: [target.seat] });
     await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     const result = await ctx.kill(target, { tags: ['demon-ability'] });

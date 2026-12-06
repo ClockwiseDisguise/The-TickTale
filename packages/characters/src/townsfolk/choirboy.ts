@@ -1,0 +1,43 @@
+import type { DeathEvent, GameInformation, NightContext, PluginContext } from '@ticktale/core';
+import { defineCharacter } from '../define-character.js';
+import { informationRef, playerRef } from '../ability/ability.js';
+import { deliverExperimentalInformation } from '../ability/experimental-information.js';
+import { characterSetupModifiers } from '../setup-modifiers.js';
+
+async function observeDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
+  if (!ctx.self.alive || !ctx.ability.active || event.sourceSeat === null || !event.tags.includes('demon-ability')) return;
+  const victim = ctx.players.find(player => player.seat === event.player.seat);
+  if (!victim) return;
+  // Possessing the King ability does not change a Philosopher's character.
+  const diedAsKing = (event.deceasedIdentity?.role ?? victim.role) === 'king';
+  // A death-time transformation must not replace the character that was killed.
+  if (!diedAsKing && event.deceasedIdentity && event.deceasedIdentity.role !== victim.role) return;
+  if (!diedAsKing && (await ctx.registration.identity(playerRef(victim), 'role', 'selectedRole')).role !== 'king') return;
+  await ctx.update(draft => {
+    draft.state.choirboyPending = [...(draft.state.choirboyPending as number[] | undefined ?? []), event.sourceSeat!];
+  });
+}
+
+async function learnDemon(ctx: NightContext): Promise<void> {
+  if (!ctx.self.alive || !ctx.ability.active) return;
+  const pending = (ctx.state.choirboyPending as readonly number[] | undefined) ?? [];
+  for (const sourceSeat of pending) {
+    const killer = ctx.players.find(player => player.seat === sourceSeat);
+    if (killer) await ctx.action.run('deathInformation', async () => {
+      const seats = new Set([sourceSeat, ...await ctx.interactions.informationCandidates({ kind: 'demon-killer', killer: playerRef(killer) })]);
+      const all: GameInformation[] = ctx.players.map(player => ({ type: 'choirboyDemon', player: informationRef(player) }));
+      const truthful = all.filter(message => message.type === 'choirboyDemon' && seats.has(message.player.seat));
+      await deliverExperimentalInformation(ctx, { label: '唱诗男孩', all, truthful, consideredSeats: [...seats] });
+    });
+    await ctx.update(draft => { (draft.state.choirboyPending as number[]).shift(); });
+  }
+}
+
+async function clear(ctx: PluginContext): Promise<void> {
+  await ctx.update(draft => { delete draft.state.choirboyPending; });
+}
+
+export const choirboy = defineCharacter('choirboy', '唱诗男孩', {
+  team: 'townsfolk', order: 238, setup: characterSetupModifiers.choirboy,
+  hooks: { onNight: learnDemon, onOtherDeath: observeDeath, onDawn: clear, onRevived: clear, onAbilityLost: clear },
+});

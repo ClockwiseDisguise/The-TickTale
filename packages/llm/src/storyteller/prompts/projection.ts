@@ -174,6 +174,7 @@ function projectSource(question: StorytellerQuestion): Record<string, unknown> {
 }
 
 const REGISTRATION_CONSEQUENCES: Record<NonNullable<RegistrationQuery['purpose']>, string> = {
+  demonKillerInformation: '恶魔击杀后信息的登记',
   demonAmongTwo: '占卜师读取两名目标中是否有登记为恶魔者，结合干扰项形成本次信息。',
   slayerShot: '猎手对目标的公开射击，恶魔登记可能影响命中结算；具体效果由引擎结合能力状态决定。',
   firstNightInformation: '影响首夜角色信息的候选、配对或最终告知。',

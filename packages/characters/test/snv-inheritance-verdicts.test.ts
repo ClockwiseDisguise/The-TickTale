@@ -52,7 +52,7 @@ it('呆瓜仅在公开得知死亡后接受一次活人选择，邪恶目标使�
   expect(h.ctx().state.klutz).toBeUndefined();
   recordGameEvent(h.state,{audience:{kind:'public'},event:{type:'life.announced',seat:1,alive:false}});
   await h.registry.get('klutz')!.hooks.onPublicClaim!(h.ctx(),{player:{seat:1,alive:false},claim});
-  const verdict=await h.registry.get('klutz')!.hooks.winCondition!(h.ctx(),{trigger:'publicClaim',current:null});
+  const verdict=await h.registry.get('klutz')!.hooks.winClaim!(h.ctx(),{trigger:'publicClaim',current:null});
   expect(verdict).toMatchObject({winner:'evil'});
 });
 
@@ -71,7 +71,7 @@ it('善良双子被处决即邪恶获胜，即使处决目标未死亡',async()=
   const h=harness(['eviltwin','soldier','imp','mayor'],[[2]]);
   await h.registry.get('eviltwin')!.hooks.onSetup!(h.ctx());
   h.state.phase='day'; await h.registry.get('eviltwin')!.hooks.onExecution!(h.ctx(),{player:{seat:2,alive:true}});
-  expect(await h.registry.get('eviltwin')!.hooks.winCondition!(h.ctx(),{trigger:'execution',current:null})).toMatchObject({winner:'evil'});
+  expect(await h.registry.get('eviltwin')!.hooks.winClaim!(h.ctx(),{trigger:'execution',current:null})).toMatchObject({winner:'evil'});
 });
 
 it('麻脸巫婆创造的邪恶莽夫不能因自身能力转为善良，换角后旧限制清理',async()=>{

@@ -59,7 +59,8 @@ export async function settleExecution(
     return null;
   }
 
-  const settlement = await executeSeat(state, seat, deps);
+  const nomination = [...state.dayState.nominations].reverse().find(record => record.nominee === seat && record.result === 'passed');
+  const settlement = await executeSeat(state, seat, deps, nomination?.nominator);
   state.dayState.pendingExecution = null;
   return settlement;
 }
@@ -76,6 +77,7 @@ export async function executeSeat(
   state: GameState,
   seat: number,
   deps: ExecutionDeps,
+  nominatorSeat?: number,
 ): Promise<ExecutionSettlement> {
   const target = findPlayer(state, seat);
   if (!target) {
@@ -83,6 +85,7 @@ export async function executeSeat(
   }
 
   const outcome = await deps.deathResolver.submit({
+    ...(nominatorSeat !== undefined ? {executionNominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
     target: { seat: target.seat, alive: target.alive },
     source: EXECUTION_SOURCE,
     sourceSeat: null,
@@ -98,6 +101,7 @@ export async function executeSeat(
   await deps.bus.emit({
     type: 'execution',
     player: { seat: after.seat, alive: after.alive },
+    ...(nominatorSeat !== undefined ? {nominator: {seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
   }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat), executionPrivate: state.phase === 'night'});
 
   for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {

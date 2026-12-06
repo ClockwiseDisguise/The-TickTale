@@ -36,6 +36,7 @@ export function mapChatPage(
 export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   const view = snapshot.view;
   if (!view) return gameSchema.parse({
+    ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     manualProgression: snapshot.manualProgression,
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
@@ -43,6 +44,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
+    ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     ...(snapshot.evilChat ? { evilChat: snapshot.evilChat } : {}),
     manualProgression: snapshot.manualProgression,
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
@@ -75,7 +77,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
       };
     }),
     ...(view.kind === 'player' ? { self: { dayAbilities:snapshot.dayAbilities?.map(ability=>({...ability})), usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
-    ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
+    ...(view.kind === 'player' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),
     actions: snapshot.actions,

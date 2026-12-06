@@ -1,6 +1,7 @@
 import { RoomError } from '../src/index.js';
+import { slayer, gossip, juggler, artist, savant, fisherman, philosopher, virgin, moonchild, klutz, drunk, butler, saint } from '../../characters/src/index.js';
 import type {
-  AccountId, CharacterPlugin, CharacterRegistry, GameId, RandomSource, RoleId, RoomId, Team,
+  AccountId, CharacterPlugin, CharacterRegistry, GameId, RandomSource, RoleId, RoomId,
 } from '@ticktale/core';
 import type { CreateRoomInput, RoomActor, RoomKeyHasher, RoomManager, RoomOperation, RoomRolePreset, RoomScript, RoomStartConfiguration, StartGameResult } from '../src/index.js';
 
@@ -19,26 +20,29 @@ export function createTestRoomKeyHasher(): RoomKeyHasher {
   };
 }
 
-function stub(id: string, team: Team): CharacterPlugin {
-  return { id: id as RoleId, team, hooks: {} };
-}
-
-/** 覆盖四类开局座位的最小注册表；官方角色清单仍归 characters 包。 */
+/**
+ * 房间协议测试复用官方角色的公开白天声明，能力钩子和夜间排期保持为空。
+ * 测试替换角色钩子时默认保留声明；传入 dayAbilities 可显式覆盖该元数据。
+ */
 export function createTestRegistry(): CharacterRegistry {
-  const plugins = [
-    stub('washerwoman', 'townsfolk'),
-    stub('librarian', 'townsfolk'),
-    stub('investigator', 'townsfolk'),
-    stub('monk', 'townsfolk'),
-    stub('butler', 'outsider'),
-    stub('poisoner', 'minion'),
-    stub('imp', 'demon'),
+  const plugins: CharacterPlugin[] = [
+    { id: 'washerwoman', team: 'townsfolk', hooks: {} },
+    { id: 'librarian', team: 'townsfolk', hooks: {} },
+    { id: 'investigator', team: 'townsfolk', hooks: {} },
+    { id: 'monk', team: 'townsfolk', hooks: {} },
+    { id: 'poisoner', team: 'minion', hooks: {} },
+    { id: 'imp', team: 'demon', hooks: {} },
+    ...[slayer, gossip, juggler, artist, savant, fisherman, philosopher, virgin, moonchild, klutz, drunk, butler, saint]
+      .map(({id, team, dayAbilities}) => ({ id, team, ...(dayAbilities ? {dayAbilities} : {}), hooks: {} })),
   ];
   const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
   const actionValue = (plugin: CharacterPlugin, firstNight: boolean): number | undefined =>
     (firstNight ? plugin.firstNightOrder : plugin.order);
   return {
-    register: (plugin) => { byId.set(plugin.id, plugin); },
+    register: (plugin) => {
+      const dayAbilities = byId.get(plugin.id)?.dayAbilities;
+      byId.set(plugin.id, { ...(dayAbilities ? {dayAbilities} : {}), ...plugin });
+    },
     get: (id) => byId.get(id),
     has: (id) => byId.has(id),
     all: () => [...byId.values()],

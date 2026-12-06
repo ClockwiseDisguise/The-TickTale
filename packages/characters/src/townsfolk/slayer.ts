@@ -1,6 +1,7 @@
 import type { PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired } from '../ability/ability.js';
+import { confirmAction, impaired } from '../ability/ability.js';
+import { actualDayUse, knowledgeWindow, publiclyAliveAt } from '../ability/day-knowledge.js';
 const ABILITY = 'slayer';
 function isSpent(ctx: PluginContext): boolean {
   return (ctx.state.usesRemaining?.[ABILITY] ?? 1) <= 0;
@@ -55,6 +56,20 @@ async function shootOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promis
 /** 猎手：每局一次，白天公开选择一名玩家，如果他是恶魔，他死亡。 */
 export const slayer = defineCharacter('slayer', '猎手', {
   team: 'townsfolk',
+  dayAbilities: {
+    declarations: [{ id: ABILITY, matches: claim => claim.type === 'slayer', allowDead: true,
+      stages: ['chat', 'nominations', 'debate'], interrupts: ['debate', 'vote'], quota: { key: ABILITY, limit: 1 },
+      validate: (claim, exists) => { if (claim.type !== 'slayer' || !exists(claim.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new Error('invalid Slayer declaration'); },
+      confirm: async (ctx, claim, status) => { if (claim.type === 'slayer') await confirmAction(ctx,
+        { ability: ABILITY, actor: ctx.self.seat, role: ctx.self.role, alive: ctx.self.alive, remaining: status?.remaining ?? 0,
+          drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned, target: claim.target }, '确认本次声明并公布结果'); },
+      presentation: claim => claim.type === 'slayer' ? { ability: ABILITY, target: claim.target, intentId: claim.intentId } : undefined,
+      resultText: (claim, died) => claim.type === 'slayer' && died ? `座位 ${claim.target} 死亡` : '没有发生任何事', logResolution: true }],
+    actual: (ctx, id) => id === ABILITY ? actualDayUse(ctx, ctx.state.usesRemaining?.[ABILITY] ?? 1) : undefined,
+    project: view => { const { since, entries } = knowledgeWindow(view); const used = since.some(entry => entry.event.type === 'public.claim'
+      && entry.event.seat === view.seat && entry.event.claim.type === 'slayer' && publiclyAliveAt(entries, view.seat, entry));
+      return { abilities: [], remaining: used ? 0 : 1 }; },
+  },
   hooks: {
     onPublicClaim: shootOnClaim,
   },

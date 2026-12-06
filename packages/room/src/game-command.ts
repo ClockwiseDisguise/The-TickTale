@@ -1,5 +1,5 @@
 import type {
-  Alignment, Command, CommandActor, CommandResult, PlayerActor, PublicClaim, StorytellerActor,
+  Alignment, DayPrivateVisitRequest, Command, CommandActor, CommandResult, PlayerActor, PublicClaim, StorytellerActor,
 } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
@@ -11,7 +11,7 @@ import { RoomError } from './errors.js';
  */
 export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] };
 export type RoomGameCommand =
-  | { readonly type: 'privateVisit'; readonly request: { readonly type: 'savant' } | { readonly type: 'artist'; readonly question: string }; readonly intentId: string }
+  | { readonly type: 'privateVisit'; readonly request: DayPrivateVisitRequest; readonly intentId: string }
   | { readonly type: 'judgeMadness'; readonly target: number; readonly evidence: string; readonly intentId: string }
   | { readonly type: 'execute' }
   | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' }
@@ -84,6 +84,7 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
       return {
         type: 'publicClaim',
         actor: playerActor(actor),
+        ...(action.intentId ? {intentId: action.intentId} : {}),
         claim: action.claim.type==='roleGuess' ? {...action.claim,guesses:action.claim.guesses.map(guess=>({...guess,target:typeof guess.target==='number'?{seat:guess.target,alive:true}:guess.target}))} : action.claim,
       };
     default: {

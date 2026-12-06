@@ -1,4 +1,4 @@
-import { hasRetainedAbility } from '../plugin/ability-presence.js';
+import { hasRetainedAbility, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -114,8 +114,8 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     // 这条公开声明必须送回它自己才能落定。
     const audience = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim'
       ? state.players.filter(player => player.alive
-        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbility(state, deps.registry, player))
-      : state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player));
+        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbilityLink(state, deps.registry, player))
+      : state.players.filter(player => player.alive || hasRetainedAbilityLink(state, deps.registry, player));
     for (const player of audience) {
       const hooks = deps.registry.get(player.role)?.hooks;
       if (!hooks) {

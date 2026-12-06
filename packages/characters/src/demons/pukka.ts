@@ -25,6 +25,7 @@ async function chooseTarget(ctx: NightContext): Promise<void> {
       prompt: '普卡：选择一名玩家，他中毒；之前中毒的玩家随后死亡并恢复健康',
       candidates: ctx.players,
     });
+    ctx.attack.record({ kind: 'attack', targets: [target.seat] });
     await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'pukka') {
       ctx.action.resolve({

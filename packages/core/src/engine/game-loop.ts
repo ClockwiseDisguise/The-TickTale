@@ -11,7 +11,8 @@ import type {
 } from '../day/nomination.js';
 import { acceptNomination as acceptDay, voteAcceptedNomination, nominate as nominateDay } from '../day/nomination.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
-import { submitPublicClaim } from '../day/public-claim.js';
+import { submitPublicClaim, validatePublicClaim } from '../day/public-claim.js';
+import { declarationCanInterrupt, getActualDayAbility, isPubliclyAlive, resolveDayDeclaration, resolveDayPrivateVisit } from '../day/abilities.js';
 import { findPlayer } from '../domain/game-state.js';
 import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
@@ -312,9 +313,11 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     assertCanNominate(state, request);
     const nominee = findPlayer(state, request.nominee)!;
     const ctx = contexts.buildContext(nominee);
-    await confirmDayAction(ctx, '确认受理本次提名', { action: 'accept-nomination', targets: [request.nominator, request.nominee],
-      nomineeRole: nominee.role, alive: nominee.alive, remaining: ctx.state.usesRemaining?.virgin ?? 1,
-      drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned });
+    const event = { nominator: { seat: request.nominator, alive: findPlayer(state, request.nominator)!.alive }, nominee: { seat: request.nominee, alive: nominee.alive } };
+    const reference = registry.get(nominee.role)?.dayAbilities?.nominationReference?.(ctx, event)
+      ?? { action: 'accept-nomination', targets: [request.nominator, request.nominee], nomineeRole: nominee.role, alive: nominee.alive,
+        drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned };
+    await confirmDayAction(ctx, '确认受理本次提名', reference);
     const outcome = await acceptDay(state, request, { bus, gateway });
     if (!outcome) return result();
     await executeSeat(state, outcome.executionSeat, { bus, deathResolver });
@@ -354,30 +357,27 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
   const publicClaim = async (request: PublicClaimRequest): Promise<GameLoopResult> => {
     assertRunningDay('publicClaim');
+    if (state.dayState.dayEnded) throw new GameLoopError('cannot declare after the day has ended');
     const claim = request.claim;
-    if (claim.type === 'slayer') {
-      if (!findPlayer(state, claim.target) || typeof claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new GameLoopError('invalid Slayer declaration');
-      const previous = state.journal.entries.find(entry => entry.event.type === 'declaration.resolved' && entry.event.actor === request.player && entry.event.intentId === claim.intentId);
-      if (previous) return result();
-      const actor = findPlayer(state, request.player)!;
-      const ctx = contexts.buildContext(actor);
-      await confirmDayAction(ctx, '确认本次声明并公布结果', { ability: 'slayer', actor: actor.seat, role: actor.role, alive: actor.alive,
-        remaining: actor.role === 'slayer' ? ctx.state.usesRemaining?.slayer ?? 1 : 0, drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned, target: claim.target });
-      const wasAlive = isAliveForRules(findPlayer(state, claim.target)!);
-      await submitPublicClaim(state, request, { bus });
-      const died = wasAlive && !isAliveForRules(findPlayer(state, claim.target)!);
-      recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'declaration.resolved', actor: request.player, ability: 'slayer', target: claim.target, intentId: claim.intentId, died } });
-    } else if (claim.type === 'moonchild') {
-      if (!findPlayer(state, claim.target) || typeof claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new GameLoopError('invalid Moonchild declaration');
-      const previous = state.journal.entries.find(entry => entry.event.type === 'public.claim'
-        && entry.event.seat === request.player
-        && entry.event.claim.type === 'moonchild'
-        && entry.event.claim.intentId === claim.intentId);
-      if (previous) return result();
-      // 月之子的选择当场公开，但死亡留到夜晚 218 结算；这里不替插件判断真假，
-      // 只把公开事实分发出去，由角色插件认出自己的窗口。
-      await submitPublicClaim(state, request, { bus });
-    } else await submitPublicClaim(state, request, { bus });
+    const definition = resolveDayDeclaration(registry, claim);
+    const proposed = definition.presentation?.(claim);
+    const intentId = request.intentId ?? ('intentId' in claim ? claim.intentId : undefined) ?? proposed?.intentId;
+    const presentation = proposed ? { ...proposed, intentId: intentId! } : undefined;
+    const key = intentId ? `dayDeclaration:${request.player}:${intentId}` : undefined;
+    const signature = JSON.stringify({ action: definition.id, claim });
+    if (key && completedIntent(key, signature)) return result();
+    validatePublicClaim(state, request, registry);
+    if (presentation && (!findPlayer(state, presentation.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(presentation.intentId) || !presentation.ability.trim())) throw new GameLoopError('invalid declaration presentation');
+    const ctx = contexts.buildContext(findPlayer(state, request.player)!);
+    await definition.confirm?.(ctx, claim, getActualDayAbility(ctx, registry, definition.id));
+    const target = presentation ? findPlayer(state, presentation.target) : undefined;
+    const wasAlive = target ? isAliveForRules(target) : false;
+    await submitPublicClaim(state, request, { bus, registry });
+    if (definition.logResolution && presentation) {
+      recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'declaration.resolved', actor: request.player,
+        ...presentation, died: wasAlive && !isAliveForRules(findPlayer(state, presentation.target)!) } });
+    }
+    if (key) completeIntent(key, signature);
     const checkpoints = [await checkpoint('publicClaim')];
     announcePublicLifecycle();
     return result(checkpoints);
@@ -395,11 +395,15 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const privateVisit = async (seat: number, request: PrivateVisitRequest, intentId: string): Promise<GameLoopResult> => {
     assertRunningDay('privateVisit');
     const actor = findPlayer(state, seat);
-    if (!actor || !isAliveForRules(actor) || state.dayState.dayEnded) throw new GameLoopError('only a living player may visit during the day');
+    if (!actor || state.dayState.dayEnded) throw new GameLoopError('cannot visit outside an active day');
+    const definition = resolveDayPrivateVisit(registry, request);
+    if (!definition) throw new GameLoopError('unknown private visit request');
+    if (!isPubliclyAlive(state, seat) && !definition.allowDead) throw new GameLoopError('only a living player may visit during the day');
+    definition.validate?.(request);
     const key = `privateVisit:${seat}:${intentId}`;
     const signature = JSON.stringify({ day: state.dayNumber, request });
     if (completedIntent(key, signature)) return result();
-    await registry.get(actor.role)?.hooks.onPrivateVisit?.(contexts.buildContext(actor), { player: { seat, alive: true }, request });
+    await registry.get(actor.role)?.hooks.onPrivateVisit?.(contexts.buildContext(actor), { player: { seat, alive: actor.alive }, request });
     completeIntent(key, signature);
     return result([await checkpoint('ability')]);
   };
@@ -487,7 +491,10 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
   return {
     get canInterruptDay() { return interruption.available; },
-    interruptPublicClaim: interruption.enqueue,
+    interruptPublicClaim: async request => {
+      if (!declarationCanInterrupt(resolveDayDeclaration(registry, request.claim), 'vote')) throw new GameLoopError('declaration cannot interrupt voting');
+      return interruption.enqueue(request);
+    },
     start,
     enterDay,
     execute,

@@ -41,7 +41,7 @@ function contextBuilder(state: GameState): {
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
-      setup: { choices: {} },
+      setup: { choices: {}, initialOutsiderCount: 0 },
       night: {
         insert: () => {},
         suppress: () => {},

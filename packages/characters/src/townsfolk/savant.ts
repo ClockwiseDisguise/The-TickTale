@@ -2,6 +2,7 @@ import type { CharacterPlugin, GameInformation, PluginContext } from '@ticktale/
 import { defineCharacter } from '../define-character.js';
 import { forcedFalseInformation, impaired } from '../ability/ability.js';
 import { validateFakeInfo } from '../validation/fake-info.js';
+import { actualDayUse, knowledgeWindow, privateVisitStages } from '../ability/day-knowledge.js';
 type PrivateVisitEvent = Parameters<NonNullable<CharacterPlugin['hooks']['onPrivateVisit']>>[1];
 
 async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void> {
@@ -29,7 +30,12 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
     ctx.action.resolve({ outcome: forced || impaired(ctx) ? 'ineffective' : 'effective', ...(forced ? { reason: 'vortox' } : impaired(ctx) ? { reason: 'impaired' } : {}) });
   });
 }
-export const savant = defineCharacter('savant', '博学者', { team: 'townsfolk', hooks: {
+export const savant = defineCharacter('savant', '博学者', { team: 'townsfolk', dayAbilities: {
+  visits: [{ id: 'savant', matches: request => request.type === 'savant', stages: privateVisitStages }],
+  actual: (ctx, id) => id === 'savant' ? actualDayUse(ctx, ctx.state.savantDay === ctx.clock.dayNumber ? 0 : 1) : undefined,
+  project: view => { const { since, epoch } = knowledgeWindow(view); const usedToday = since.some(entry => entry.day === view.day && entry.event.type === 'information.received'
+    && entry.event.recipientSeat === view.seat && entry.event.actualMessage.type === 'savantStatements'); return { abilities: [{ role: 'savant', epoch, remaining: usedToday ? 0 : 1, usedToday }] }; },
+}, hooks: {
   onPrivateVisit: visit,
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.savantDay; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.savantDay; }); },

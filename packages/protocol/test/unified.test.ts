@@ -38,7 +38,7 @@ describe('canonical transport', () => {
     expect(configurationSchema.parse(configuration)).toEqual({ ...configuration, aiSpeech: { preset: 'balanced' } });
     expect(configurationSchema.parse({ ...configuration, aiSpeech })).toEqual({ ...configuration, aiSpeech });
   });
-  it('accepts only a living Butler owner private vote policy with a valid known master', () => {
+  it('accepts an owner private vote policy with a valid known master', () => {
     const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
       players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], self: { seat: 1, role: 'butler', alignment: 'good' },
       journalHead: 0, journalEpoch: 'game:seat1', decisions: [], voting: { id: 'vote', nominator: 1, nominee: 2, order: [1, 2], cursor: 0, deadline: 1000, ballots: [] },
@@ -47,7 +47,7 @@ describe('canonical transport', () => {
     expect(gameSchema.safeParse(game).success).toBe(true);
     expect(gameSchema.safeParse({ ...game, butlerVote: { master: null, unlocked: false } }).success).toBe(true);
     for (const patch of [
-      { self: undefined }, { self: { ...game.self, role: 'monk' } }, { voting: null },
+      { self: undefined }, { voting: null },
       { players: [{ seat: 1, alive: false }, { seat: 2, alive: true }] },
       { butlerVote: { master: 1, unlocked: false } }, { butlerVote: { master: 3, unlocked: false } },
       { butlerVote: { master: null, unlocked: true } },

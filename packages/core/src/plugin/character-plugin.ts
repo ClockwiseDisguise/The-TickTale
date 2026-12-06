@@ -47,6 +47,7 @@ export interface SetupModifier {
 }
 
 export interface CharacterPlugin {
+  readonly dayAbilities?: import('../day/ability-types.js').CharacterDayAbilities;
   readonly id: RoleId;
   readonly team: Team;
   /** 常规夜晚的行动值；没有夜晚行动的角色不写这个字段。 */

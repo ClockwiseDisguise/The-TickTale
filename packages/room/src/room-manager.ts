@@ -1251,7 +1251,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const replay = session.declarationReplay(command, actor);
         if (replay) { accept({ gameId: session.gameId }); return replay; }
         assertRoomAction(room, 'game');
-        if (command.type === 'publicClaim' && command.claim.type === 'slayer' && session.canInterruptDeclaration) {
+        if (command.type === 'publicClaim' && session.supportsDeclarationInterrupt(command.claim)) {
           const result = session.interruptDeclaration(command, actor);
           accept({ gameId: session.gameId });
           return result;

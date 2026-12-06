@@ -8,6 +8,17 @@ const defaultName = (seat: number) => `${seat}号`;
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'kingRole': return `你得知仍存活的角色：${roleName(message.role)}。`;
+    case 'kingKnown': return `${name(message.player.seat)}是国王。`;
+    case 'choirboyDemon': return `${name(message.player.seat)}是杀死国王的恶魔。`;
+    case 'noblePlayers': return `${message.players.map(player => name(player.seat)).join('、')}中恰有一名邪恶玩家。`;
+    case 'stewardPlayer': return `${name(message.player.seat)}是善良玩家。`;
+    case 'knightPlayers': return `${message.players.map(player => name(player.seat)).join('与')}都不是恶魔。`;
+    case 'shugenjaDirection': return `距离你最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向。`;
+    case 'generalAdvantage': return `说书人认为${message.advantage === 'neither' ? '双方均势' : message.advantage === 'good' ? '善良阵营领先' : '邪恶阵营领先'}。`;
+    case 'highPriestessPlayer': return `说书人建议你与${name(message.player.seat)}交谈。`;
+    case 'nightwatchmanKnown': return `${name(message.player.seat)}是守夜人。`;
+    case 'fishermanAdvice': return `给你的建议：${message.advice}`;
     case 'balloonistPlayer': return `你得知的玩家是${name(message.player.seat)}。`;
     case 'dreamerRoles': return `${name(message.player.seat)}是${roleName(message.goodRole)}或${roleName(message.evilRole)}。`;
     case 'abilityMalfunctionCount': return `自上个黎明到现在，有 ${message.count} 名玩家的能力因其他角色而未正常生效。`;
@@ -22,7 +33,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'identity': return `你的角色是${roleName(message.role)}，阵营为${faction(message.alignment)}。`;
     case 'wokeCount': return `你选择的玩家中有 ${message.count} 人在当晚因自身能力被唤醒。`;
     case 'outsiderRoles': return `在场外来者角色：${message.roles.map(roleName).join('、') || '无'}。`;
-    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.targets.length ? `，本次选择：${message.targets.map(player => name(player.seat)).join('、')}` : ''}。`;
+    case 'lunaticChoice': if(message.roles?.length) return name(message.player.seat)+'是疯子，本次选择角色：'+message.roles.map(roleName).join('、')+'。'; return `${name(message.player.seat)}是疯子${message.targets.length ? `，本次选择：${message.targets.map(player => name(player.seat)).join('、')}` : ''}。`;
     case 'evilNeighborPairs': return `相邻邪恶玩家有 ${message.count} 对。`;
     case 'evilNeighborCount': return `相邻存活玩家中有 ${message.count} 名邪恶玩家。`;
     case 'demonMinionDistance': return `恶魔与最近的爪牙距离为 ${message.count}。`;

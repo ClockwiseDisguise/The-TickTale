@@ -2,13 +2,57 @@ import { createHumanRoom, setTestPreset, startTestGame } from '../../../../packa
 import { nominateForTest, nominateInRoomForTest, reviewDeclarationForTest } from '../../../../packages/room/test/day-test-helpers.js';
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
-import { JOURNAL_PAGE_SIZE } from '@ticktale/protocol';
+import { JOURNAL_PAGE_SIZE, gameSchema } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../../packages/room/test/test-kit.js';
 import { mapChatPage, mapGameSnapshot, mapJournalPage } from '../../src/application/rooms/view-mapper.js';
 import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
-import { butler, ravenkeeper } from '@ticktale/characters';
+import { butler, ravenkeeper, officialInteractions } from '@ticktale/characters';
+
+it('transports an arbitrary plugin known vote policy without a role gate in the mapper or schema', async () => {
+  const registry = createTestRegistry();
+  registry.register({id: 'unlisted-researcher', team: 'townsfolk', hooks: {}, dayAbilities: {
+    project: () => ({abilities: [], vote: {master: 2, unlocked: false}}),
+  }});
+  const session = createGameSession({roomId: '100001' as RoomId, gameId: 'generic-vote' as GameId, registry, random: createTestRandom()});
+  const roles = ['unlisted-researcher', 'librarian', 'investigator', 'poisoner', 'imp'];
+  const host = {kind: 'storyteller'} as const, owner = {kind: 'player', seat: 1} as const;
+  try {
+    await session.start({gameId: session.gameId, script: {roles, minPlayers: 5, maxPlayers: 5},
+      seats: roles.map((role, index) => ({seat: index + 1, role})), options: {spectatorVisibility: 'public'}});
+    await session.dispatch({type: 'enterNight'}, host); await session.dispatch({type: 'enterDay'}, host);
+    await session.dispatch({type: 'nominations'}, host);
+    await nominateForTest(session, {type: 'nominate', nominee: 5}, {kind: 'player', seat: 3});
+    const vote = session.dispatch({type: 'startVote'}, host);
+    await expect.poll(() => session.snapshot(owner).voting?.id).toBeTruthy();
+    expect(gameSchema.parse(mapGameSnapshot(session.snapshot(owner))).butlerVote).toEqual({master: 2, unlocked: false});
+    const id = session.snapshot(owner).voting!.id;
+    for (let index = 0; index < roles.length; index++) session.advanceVote(id);
+    await vote;
+  } finally {session.close();}
+});
+
+it('maps frozen script interaction descriptions through the strict transport schema for every audience', async () => {
+  const registry = {...createTestRegistry(), interactions: officialInteractions};
+  registry.register({id: 'sage', team: 'townsfolk', hooks: {}});
+  registry.register({id: 'recluse', team: 'outsider', hooks: {}});
+  const session = createGameSession({roomId: '100001' as RoomId, gameId: 'jinx' as GameId, registry, random: createTestRandom()});
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  try {
+    await session.start({gameId: 'jinx' as GameId, script: {roles: [...roles, 'sage', 'recluse'], minPlayers: 5, maxPlayers: 5},
+      seats: roles.map((role, index) => ({seat: index + 1, role})), options: {spectatorVisibility: 'public'}});
+    const expected = {version: officialInteractions.version, rules: officialInteractions.forScript(['sage', 'recluse'])};
+    for (const viewer of [{kind: 'player', seat: 1}, {kind: 'spectator'}, {kind: 'storyteller'}] as const) {
+      const snapshot = session.snapshot(viewer);
+      const mapped = mapGameSnapshot(snapshot)!;
+      expect(gameSchema.parse(mapped).interactionRules).toEqual(expected);
+      expect(mapGameSnapshot({...snapshot, view: null})!.interactionRules).toEqual(expected);
+      const rule = mapped.interactionRules!.rules[0]!;
+      expect(gameSchema.safeParse({...mapped, interactionRules: {...expected, rules: [{...rule, active: true}]}}).success).toBe(false);
+    }
+  } finally {session.close();}
+});
 
 it('maps the latched Butler policy only into the entitled owner snapshot', async () => {
   const registry = createTestRegistry(); registry.register(butler);
@@ -31,7 +75,7 @@ it('maps the latched Butler policy only into the entitled owner snapshot', async
   for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }, host] as const) {
     const snapshot = session.snapshot(viewer);
     expect(mapGameSnapshot(snapshot)).not.toHaveProperty('butlerVote');
-    expect(mapGameSnapshot({ ...snapshot, butlerVote: { master: 2, unlocked: true } })).not.toHaveProperty('butlerVote');
+    if (viewer.kind !== 'player') expect(mapGameSnapshot({ ...snapshot, butlerVote: { master: 2, unlocked: true } })).not.toHaveProperty('butlerVote');
   }
   for (let i = 0; i < 6; i++) session.advanceVote(id);
   await vote; session.close();

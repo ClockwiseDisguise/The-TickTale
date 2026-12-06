@@ -1,6 +1,7 @@
 import type { NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
+import { actualDayUse, publicDeclarationStages } from '../ability/day-knowledge.js';
 
 interface GossipRecord {
   readonly day: number;
@@ -75,6 +76,11 @@ async function resolveStatement(ctx: NightContext): Promise<void> {
 /** 造谣者：每天一次正式声明，正确时由说书人在当晚选择一人普通死亡。 */
 export const gossip = defineCharacter('gossip', '造谣者', {
   team: 'townsfolk', order: 214,
+  dayAbilities: {
+    declarations: [{ id: 'gossip', matches: claim => claim.type === 'statement' || claim.type === 'custom' && claim.tag === 'gossip',
+      stages: publicDeclarationStages, quota: { key: 'gossip', limit: 1 } }],
+    actual: (ctx, id) => id === 'gossip' ? actualDayUse(ctx, firstStatement(ctx) ? 0 : 1) : undefined,
+  },
   hooks: {
     onNight: resolveStatement,
     onPublicClaim: acceptStatement,

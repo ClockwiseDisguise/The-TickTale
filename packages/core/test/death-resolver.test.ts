@@ -57,7 +57,7 @@ function deathHarness(state: GameState, plugins: readonly CharacterPlugin[]): De
       random: {} as RandomSource,
       choose: {} as ChooseContext,
       night: {} as NightControl,
-      setup: { choices: {} },
+      setup: { choices: {}, initialOutsiderCount: 0 },
       kill: async (target, options) =>
         resolver.submit({
           target,
@@ -209,9 +209,9 @@ describe('death resolver', () => {
     // The source seat reaches the deceased's onDeath and every living
     // onOtherDeath listener alike.
     expect(events).toEqual([
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
-      { player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
+      { deceasedIdentity:{role:'ravenkeeper',team:'townsfolk'}, player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
+      { deceasedIdentity:{role:'ravenkeeper',team:'townsfolk'}, player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
+      { deceasedIdentity:{role:'ravenkeeper',team:'townsfolk'}, player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 2, phase: 'night' },
     ]);
   });
 
@@ -424,7 +424,7 @@ describe('death resolver', () => {
 
     expect(calls).toEqual(['mayor:redirect', 'victim:onDeath:2']);
     expect(events).toEqual([
-      { player: { seat: 2, alive: false }, tags: ['demon-ability'], sourceSeat: 3, phase: 'night' },
+      { deceasedIdentity:{role:'victim',team:'townsfolk'}, player: { seat: 2, alive: false }, tags: ['demon-ability'], sourceSeat: 3, phase: 'night' },
     ]);
     expect(outcome).toEqual({
       actuallyDied: [{ seat: 2, alive: false }],
