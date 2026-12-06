@@ -5,6 +5,108 @@
       "name": "气球驾驶员",
       "category": "townsfolk",
       "text": "每个夜晚，你会得知一名玩家，其角色类型与上次告知的玩家不同。[+0 或 +1 外来者]"
+    },
+    {
+      "id": "Noble",
+      "name": "贵族",
+      "category": "townsfolk",
+      "text": "开始得知三名玩家，其中恰有一名邪恶。"
+    },
+    {
+      "id": "Steward",
+      "name": "事务官",
+      "category": "townsfolk",
+      "text": "开始得知一名善良玩家。"
+    },
+    {
+      "id": "Knight",
+      "name": "骑士",
+      "category": "townsfolk",
+      "text": "开始得知两名非恶魔玩家。"
+    },
+    {
+      "id": "Shugenja",
+      "name": "修行者",
+      "category": "townsfolk",
+      "text": "开始得知距离自己最近的邪恶玩家在顺时针还是逆时针方向。"
+    },
+    {
+      "id": "General",
+      "name": "将军",
+      "category": "townsfolk",
+      "text": "每夜得知说书人判断善良领先、邪恶领先或双方均势。"
+    },
+    {
+      "id": "Highpriestess",
+      "name": "女祭司",
+      "category": "townsfolk",
+      "text": "每夜得知说书人建议自己最应交谈的玩家。"
+    },
+    {
+      "id": "Nightwatchman",
+      "name": "守夜人",
+      "category": "townsfolk",
+      "text": "每局一次在夜里选择一名玩家，使其得知谁是守夜人。"
+    },
+    {
+      "id": "Fisherman",
+      "name": "渔夫",
+      "category": "townsfolk",
+      "text": "每局一次在白天取得一条帮助自己阵营获胜的建议。"
+    },
+    {
+      "id": "Acrobat",
+      "name": "杂技演员",
+      "category": "townsfolk",
+      "text": "每夜（首夜除外）选择一名玩家；若其当时或当夜稍后醉毒，自己死亡。"
+    },
+    {
+      "id": "Farmer",
+      "name": "农夫",
+      "category": "townsfolk",
+      "text": "夜间死亡时，一名存活的善良玩家变成农夫。"
+    },
+    {
+      "id": "Snitch",
+      "name": "告密者",
+      "category": "outsider",
+      "text": "爪牙各得知三个不在场的善良角色作为伪装。"
+    },
+    {
+      "id": "Fearmonger",
+      "name": "恐惧之灵",
+      "category": "minion",
+      "text": "每夜选一人；若由自己提名并处决该人，其阵营失败。更换目标时公开提示。"
+    },
+    {
+      "id": "Xaan",
+      "name": "限",
+      "category": "minion",
+      "text": "第 X 夜所有镇民中毒直到黄昏，X 为开局外来者数量。[外来者数量任意]"
+    },
+    {
+      "id": "Ojo",
+      "name": "奥赫",
+      "category": "demon",
+      "text": "每夜（首夜除外）选择一个角色使其死亡；角色不在场则由说书人决定死亡对象。"
+    },
+    {
+      "id": "Goblin",
+      "name": "哥布林",
+      "category": "minion",
+      "text": "如果你在被提名时公开宣称自己是哥布林，且在当天被处决，你的阵营获胜。"
+    },
+    {
+      "id": "King",
+      "name": "国王",
+      "category": "townsfolk",
+      "text": "每个夜晚，如果死亡玩家数量大于等于存活玩家数量，你会得知一个存活角色。恶魔知道你是国王。"
+    },
+    {
+      "id": "Choirboy",
+      "name": "唱诗男孩",
+      "category": "townsfolk",
+      "text": "如果恶魔杀死了国王，你会得知哪名玩家是恶魔。[+国王]"
     }
   ],
   "articles": {
@@ -42,6 +144,460 @@
           {
             "kind": "p",
             "text": "两名连续出现的玩家都自称镇民时，先核对换角、醉毒和登记能力，再判断宣称是否冲突。人数推理时保留外来者增加零名或一名这两种配比。"
+          }
+        ]
+      }
+    },
+    "Noble": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Noble&oldid=3553",
+        "revisionId": 3553
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "开始得知三名玩家，其中恰有一名邪恶。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "三人中恰好一邪恶，允许登记和醉毒改变信息。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "把三人组与其他信息交叉核对，不把其中某一人直接判邪恶。"
+          }
+        ]
+      }
+    },
+    "Steward": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Steward&oldid=3541",
+        "revisionId": 3541
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "开始得知一名善良玩家。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "获知的是阵营判断，不代表知道角色或免疫中毒。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "先与被告知者交换信息，再逐步建立信任链。"
+          }
+        ]
+      }
+    },
+    "Knight": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Knight&oldid=3560",
+        "revisionId": 3560
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "开始得知两名非恶魔玩家。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "非恶魔不等于善良，爪牙也可能在名单中。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "两人可作为寻找恶魔时的排除线索，与其他角色的结论比较。"
+          }
+        ]
+      }
+    },
+    "Shugenja": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Shugenja&oldid=3543",
+        "revisionId": 3543
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "开始得知距离自己最近的邪恶玩家在顺时针还是逆时针方向。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "距离相等可以获知任一方向；登记可能改变最近的邪恶玩家。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "结合完整座位环和邻近玩家宣称定位邪恶范围。"
+          }
+        ]
+      }
+    },
+    "General": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=General&oldid=3568",
+        "revisionId": 3568
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜得知说书人判断善良领先、邪恶领先或双方均势。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "说书人评估涉及整体局势，不能按存活阵营人数机械解释。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "比较连续夜晚的局势判断，观察处决与公开信息后的变化。"
+          }
+        ]
+      }
+    },
+    "Highpriestess": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=High_Priestess&oldid=3566",
+        "revisionId": 3566
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜得知说书人建议自己最应交谈的玩家。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "推荐交谈不等于推荐玩家善良，也不揭示推荐原因。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "主动找被推荐玩家交换信息，先听其推理再决定公开程度。"
+          }
+        ]
+      }
+    },
+    "Nightwatchman": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Nightwatchman&oldid=3554",
+        "revisionId": 3554
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每局一次在夜里选择一名玩家，使其得知谁是守夜人。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "醉毒可使告知失败；涡流会使接收者获知错误的身份来源。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "优先向可传播信息或需要信任自己的玩家证明身份，可暂时保留。"
+          }
+        ]
+      }
+    },
+    "Fisherman": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Fisherman&oldid=3570",
+        "revisionId": 3570
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每局一次在白天取得一条帮助自己阵营获胜的建议。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "建议并非保证获胜，也不必是直接揭示身份的信息。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "在局势不明或关键处决前私访说书人，结合建议调整行动。"
+          }
+        ]
+      }
+    },
+    "Acrobat": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Acrobat&oldid=3155",
+        "revisionId": 3155
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜（首夜除外）选择一名玩家；若其当时或当夜稍后醉毒，自己死亡。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "当前是镇民并主动选人；自身醉毒时不会因此死亡。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "根据醉毒嫌疑选择需要验证的目标，把自身夜死与其他来源一起分析。"
+          }
+        ]
+      }
+    },
+    "Farmer": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Farmer&oldid=3572",
+        "revisionId": 3572
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "夜间死亡时，一名存活的善良玩家变成农夫。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "所有夜间死亡来源均可能触发；白天死亡不触发，登记影响候选。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "关注夜间身份接力，可通过继任者的信息验证变化。"
+          }
+        ]
+      }
+    },
+    "Snitch": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Snitch&oldid=3591",
+        "revisionId": 3591
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "爪牙各得知三个不在场的善良角色作为伪装。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "不同爪牙可得不同名单，局中创造也会发放。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "降低对漂亮角色宣称的信任，将伪装信息可能更多纳入判断。"
+          }
+        ]
+      }
+    },
+    "Fearmonger": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Fearmonger&oldid=3633",
+        "revisionId": 3633
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜选一人；若由自己提名并处决该人，其阵营失败。更换目标时公开提示。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "公告不公开目标；处决未死亡也可能触发，须由自己的提名导致处决。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "通过讨论引导目标成为处决对象，最后由自己发起提名。"
+          }
+        ]
+      }
+    },
+    "Xaan": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Xaan&oldid=3609",
+        "revisionId": 3609
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "第 X 夜所有镇民中毒直到黄昏，X 为开局外来者数量。[外来者数量任意]"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "X 锁定初始实际外来者数，局中换角不重算，X 为零不触发。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "记住关键中毒夜，在白天配合制造错误信息解释。"
+          }
+        ]
+      }
+    },
+    "Ojo": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Ojo&oldid=3639",
+        "revisionId": 3639
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜（首夜除外）选择一个角色使其死亡；角色不在场则由说书人决定死亡对象。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "选择角色而非座位；多名相同角色只杀其中一人，不在场分支可依剧本裁决多杀。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "根据宣称猜角色击杀；选不在场角色时无法指定死亡玩家。"
+          }
+        ]
+      }
+    },
+    "Goblin": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Goblin&oldid=3631",
+        "revisionId": 3631
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "哥布林以公开宣称制造处决风险，诱使善良阵营在知道风险后仍将自己处决。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "必须在自己被提名后、该次投票开始前，向全场公开宣称自己是哥布林，并在当天被处决。处决即可满足条件，不必死亡；只在前一天宣称或在投票后补称都不够。"
+          },
+          {
+            "kind": "p",
+            "text": "任何玩家都可以公开宣称自己是哥布林。宣称及其公开回执不能用来确认玩家的真实身份，也不能据此确认能力是否有效。哥布林被处决时须有正常生效的能力，醉酒或中毒会使胜利能力失效。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "让他人怀疑自己是借哥布林宣称求生的恶魔，才更容易引来处决。被提名时及时完成公开宣称；若过早显得像真哥布林，善良可能转而寻找恶魔。"
+          }
+        ]
+      }
+    },
+    "King": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=King&oldid=3562",
+        "revisionId": 3562
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "国王在死亡人数达到存活人数后逐夜得知存活角色，但恶魔从一开始就知道国王是谁。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "每个夜晚在能力结算时比较死亡与存活玩家人数；死亡人数大于等于存活人数便满足条件。得知的是一个存活角色，不是对应的玩家或座位，可以是善良或邪恶角色，也可以重复获知相同角色。"
+          },
+          {
+            "kind": "p",
+            "text": "恶魔在首夜会得知哪名玩家是国王；如果局中产生国王，恶魔会在当夜得知。国王在场不保证唱诗男孩在场，唱诗男孩的威慑也不等于国王不会被恶魔杀死。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "争取活到人数门槛满足，并把每晚收到的角色与存活玩家的宣称交叉核对。一个角色仍存活不能确定是哪名玩家，未被告知某个角色也不能证明其不在场。"
+          }
+        ]
+      }
+    },
+    "Choirboy": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Choirboy&oldid=3577",
+        "revisionId": 3577
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "唱诗男孩为国王设置反击：恶魔若用能力杀死国王，存活且能力正常的唱诗男孩便会获知恶魔玩家。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "只有恶魔使用自身能力实际杀死国王才触发。恶魔提名导致国王被处决、爪牙杀死国王都不符合条件；国王受到保护而未死亡也不触发。获得的是恶魔玩家，不是恶魔角色名称。"
+          },
+          {
+            "kind": "p",
+            "text": "开局有唱诗男孩时必须有国王；若已安排国王，不再添加第二个国王。唱诗男孩不会自动得知国王是谁，也不会因任意一名夜间死者的死亡就获得信息。死亡或醉毒时不能把没有正常信息当作排除恶魔击杀的证据。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "保护自己的身份和生存机会，让恶魔难以安全地处理国王。得到恶魔玩家信息后结合当时醉毒可能性陈述证据；未收到信息时，保留国王死于其他来源或能力失效的解释。"
           }
         ]
       }

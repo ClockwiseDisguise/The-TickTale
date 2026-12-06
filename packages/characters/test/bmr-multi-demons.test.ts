@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createContextFactory, createDeathResolver, createNightScheduler, journalEntriesFor, runNight, statusOf,
   type CharacterPlugin, type ContextFactory, type DeathTag, type EffectId, type GameState,
-  type NightContext, type Player, type PluginState,
+  type NightContext, type Player, type PluginState, type StorytellerQuestion,
 } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createCharacterRegistry } from '../src/registry.js';
@@ -30,11 +30,13 @@ function harness(plugin: CharacterPlugin, answers: readonly unknown[], extras: r
     ...extras,
   ]);
   let contexts: ContextFactory;
+  const questions: StorytellerQuestion[] = [];
+  const stub = createStubDecisionGateway(answers, { autoConfirm: true });
   const death = createDeathResolver(state, { registry, buildContext: player => contexts.buildContext(player) });
   contexts = createContextFactory({
     state, registry, deathResolver: death,
     pluginStates: new Map<number, PluginState>(players.map(player => [player.seat, {}])),
-    gateway: createStubDecisionGateway(answers, { autoConfirm: true }),
+    gateway: { ...stub, open(request) { if (request.kind === 'storyteller') questions.push(request.question as StorytellerQuestion); return stub.open(request); } },
     random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
   });
   const player = (seat: number) => players[seat - 1]!;
@@ -60,7 +62,7 @@ function harness(plugin: CharacterPlugin, answers: readonly unknown[], extras: r
   });
   const selected = () => state.journal.entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed');
   const simulated = () => Object.assign(nightCtx().simulate(plugin.id, ['simulation']), { nightNumber: 2 });
-  return { state, player, ctx, nightCtx, act, night, afflict, attack, selected, simulated, registry };
+  return { state, player, ctx, nightCtx, act, night, afflict, attack, selected, simulated, registry, questions };
 }
 
 describe('沙巴洛斯逐刀攻击和前夜反刍', () => {
@@ -70,6 +72,9 @@ describe('沙巴洛斯逐刀攻击和前夜反刍', () => {
     expect(h.player(2).alive).toBe(false);
     expect(h.player(3).alive).toBe(false);
     expect(h.state.journal.entries.flatMap(entry => entry.event.type === 'death.resolved' ? [entry.event.seat] : [])).toEqual([2, 3]);
+    expect(h.selected().map(entry => entry.event)).toMatchObject([
+      { choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 2 }, { choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 2 },
+    ]);
   });
 
   it('每刀现读保护：先攻击茶艺师邻座不会追溯补杀', async () => {
@@ -100,6 +105,8 @@ describe('沙巴洛斯逐刀攻击和前夜反刍', () => {
     const revived = events.findIndex(event => event.type === 'life.changed' && event.seat === 7 && event.alive);
     expect(revived).toBeGreaterThanOrEqual(0);
     expect(revived).toBeLessThan(events.findIndex(event => event.type === 'choice.made'));
+    expect(h.questions.filter(question => question.type === 'freeform' && question.reference && typeof question.reference === 'object'
+      && !Array.isArray(question.reference) && 'action' in question.reference && question.reference.action === 'regurgitate')).toEqual([]);
   });
 
   it('前夜攻击受保护者后来死于其他来源，同样可以反刍', async () => {
@@ -215,6 +222,13 @@ describe('珀的主动空选蓄力', () => {
     expect(h.ctx().state.po).toMatchObject({ charged: false });
     await h.act(4);
     expect(h.player(5).alive).toBe(false);
+    expect(h.selected().map(entry => entry.event)).toMatchObject([
+      { type: 'choice.passed', choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 1 },
+      { type: 'choice.made', choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 3 },
+      { type: 'choice.made', choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3 },
+      { type: 'choice.made', choiceOperation: 'kill', choiceIndex: 3, choiceTotal: 3 },
+      { type: 'choice.made', choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 1 },
+    ]);
   });
 
   it.each(['drunk', 'poisoned'] as const)('%s 空选仍蓄力，醉毒三刀仍耗尽蓄力', async kind => {

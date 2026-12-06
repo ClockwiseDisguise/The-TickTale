@@ -24,7 +24,7 @@ async function poison(ctx: NightContext): Promise<void> {
       prompt: '投毒者：选择一名玩家，他在今晚和明天白天中毒',
       candidates: ctx.players.map(playerRef),
     });
-    await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
+    await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') }, { confirmationPolicy: 'routine' });
     if (impaired(ctx) || !ctx.ability.active) {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat

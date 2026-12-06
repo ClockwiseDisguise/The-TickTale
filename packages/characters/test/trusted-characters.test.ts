@@ -125,7 +125,7 @@ describe('trusted characters own impairment', () => {
         seat: 1, alive: true
       }
     }, 'night')).resolves.toBe(false);
-    await expect(mayor.hooks.winCondition!(h.owner(), {
+    await expect(mayor.hooks.winClaim!(h.owner(), {
       trigger: 'dusk', current: null
     })).resolves.toBeNull();
     await mayor.hooks.onExecution!(h.owner(), {
@@ -137,12 +137,12 @@ describe('trusted characters own impairment', () => {
       executedToday: true
     });
     await h.end(id);
-    await expect(mayor.hooks.winCondition!(h.owner(), {
+    await expect(mayor.hooks.winClaim!(h.owner(), {
       trigger: 'dusk', current: null
     })).resolves.toBeNull();
     expect(h.questions).toEqual([]);
     await mayor.hooks.onDawn!(h.owner(), {});
-    await expect(mayor.hooks.winCondition!(h.owner(), {
+    await expect(mayor.hooks.winClaim!(h.owner(), {
       trigger: 'dusk', current: null
     })).resolves.toEqual({
       winner: 'good', reason: 'mayor-three-alive'
@@ -309,7 +309,7 @@ describe('trusted characters own impairment', () => {
       }, sourceSeat: null, tags: ['execution'], phase: 'day'
     });
     await h.end(id);
-    expect(await saint.hooks.winCondition!(h.owner(), {
+    expect(await saint.hooks.winClaim!(h.owner(), {
       trigger: 'execution', current: null
     })).toBeNull();
   });
@@ -430,7 +430,7 @@ describe('trusted characters own impairment', () => {
     const id = await h.afflict();
     await saint.hooks.onDeath!(h.owner(), event);
     await h.end(id);
-    expect(await saint.hooks.winCondition!(h.owner(), {
+    expect(await saint.hooks.winClaim!(h.owner(), {
       trigger: 'execution', current: null
     })).toBeNull();
   });
@@ -723,7 +723,7 @@ describe('passive rules record adoption through the real host', () => {
       trigger: role === 'saint' ? 'execution' : 'dusk'
     });
     expect(h.state.journal.entries.find(e => e.event.type === 'rule.applied')?.event).toMatchObject({
-      abilityKey: 'winCondition', role, rule: role === 'saint' ? 'saint-executed' : 'mayor-three-alive', winner: role === 'saint' ? 'evil' : 'good'
+      abilityKey: 'winClaim', role, rule: role === 'saint' ? 'saint-executed' : 'mayor-three-alive', winner: role === 'saint' ? 'evil' : 'good'
     });
     expect(journalEntriesFor(h.state.journal, {
       kind: 'player', seat: 1

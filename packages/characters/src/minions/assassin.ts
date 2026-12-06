@@ -25,7 +25,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
         await confirmAction(ctx, {
           action: 'assassinate', targets: [target.seat], impaired: impaired(ctx),
           ...await ctx.preview.death(target, { tags: ['pierce'] }),
-        });
+        }, { confirmationPolicy: 'routine' });
         await ctx.update(draft => {
           draft.state.usesRemaining = { ...draft.state.usesRemaining, assassin: 0 };
         });

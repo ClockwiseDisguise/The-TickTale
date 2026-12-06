@@ -18,6 +18,16 @@ function characterQueryPrompt(prompt: string, event: IdentityRegistrationEvent):
     : event.query?.purpose === 'balloonistCandidate' ? '本次候选玩家' : undefined;
   return stage ? `气球驾驶员判定${stage}：${prompt}` : prompt;
 }
+/** The same legal identities as the interactive path, without decisions, state or journal writes. */
+export function registerAsRoleCandidates(ctx: PluginContext, event: IdentityRegistrationEvent,
+  options: Pick<RegisterAsRoleOptions, 'teams' | 'alignment'>,
+): readonly RegisteredIdentity[] {
+  const truth = event.truth;
+  if (impaired(ctx)) return [truth];
+  if (event.reading === 'alignment') return options.alignment === truth.alignment ? [truth] : [truth, { ...truth, alignment: options.alignment }];
+  if (event.reading === 'team') return [truth, ...options.teams.filter(team => team !== truth.team).map(team => ({ ...truth, team }))];
+  return [truth, ...ctx.scriptRoles.filter(role => options.teams.includes(role.team)).map(role => ({ ...truth, role: role.id, team: role.team }))];
+}
 /**
 * 间谍 / 陌客共用的登记流程。
 *
@@ -36,9 +46,29 @@ function characterQueryPrompt(prompt: string, event: IdentityRegistrationEvent):
 export async function registerAsRole(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
   if (impaired(ctx))
     return event.truth;
-  return event.reading === 'alignment'
-    ? registerAlignment(ctx, event, options)
-    : registerCharacter(ctx, event, options);
+  if (event.reading === 'alignment') return registerAlignment(ctx, event, options);
+  if (event.reading === 'team') return registerTeam(ctx, event, options);
+  return registerCharacter(ctx, event, options);
+}
+async function registerTeam(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
+  const truth = event.truth;
+  const allowed: RegistrationOption[] = [
+    { team: truth.team },
+    ...options.teams.filter(team => team !== truth.team).map(team => ({ team })),
+  ];
+  const chosen = await ctx.storyteller.decide({
+    type: 'registerPlayer',
+    ...(event.query ? { registrationQuery: event.query } : {}),
+    prompt: options.prompt,
+    player: { seat: ctx.self.seat, alive: ctx.self.alive },
+    allowed,
+  });
+  return {
+    seat: truth.seat,
+    role: truth.role,
+    team: chosen.team ?? truth.team,
+    alignment: truth.alignment,
+  };
 }
 async function registerAlignment(ctx: PluginContext, event: IdentityRegistrationEvent, options: RegisterAsRoleOptions): Promise<RegisteredIdentity> {
   const truth = event.truth;

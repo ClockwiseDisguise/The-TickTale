@@ -1,6 +1,7 @@
 import type { DeathEvent, NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { impaired } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
+import { deathDeclarationStages } from '../ability/day-knowledge.js';
 
 interface MoonchildRecord {
   /** 选择窗口已开放（白天死亡当场开放，夜间死亡留到死后的第一个黎明）。 */
@@ -117,6 +118,21 @@ export const moonchild = defineCharacter('moonchild', '月之子', {
   team: 'outsider',
   order: 218,
   actsWhileDead: true,
+  dayAbilities: {
+    declarations: [{ id: 'moonchild', matches: claim => claim.type === 'moonchild', allowDead: true,
+      stages: deathDeclarationStages, quota: { key: 'moonchild', limit: 1 },
+      validate: (claim, exists) => { if (claim.type !== 'moonchild' || !exists(claim.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(claim.intentId)) throw new Error('invalid Moonchild declaration'); },
+      registrationReview: (ctx, claim, status) => {
+        if (ctx.ability.role !== 'moonchild' || !status?.eligible || claim.type !== 'moonchild') return;
+        const target = ctx.players.find(player => player.seat === claim.target && player.alive);
+        return target && ctx.preview.identityMayRegister(target) && !target.status.drunk && !target.status.poisoned
+          ? {reads:[{player:target, reading:'alignment'}]} : undefined;
+      },
+      presentation: claim => claim.type === 'moonchild' ? { ability: 'moonchild', target: claim.target, intentId: claim.intentId } : undefined,
+      resultText: claim => claim.type === 'moonchild' ? `已公开选择座位 ${claim.target}` : '' }],
+    actual: (ctx, id) => { if (id !== 'moonchild') return; const current = moonchildRecord(ctx);
+      const remaining = current?.resolved ? 0 : 1; return { remaining, eligible: !!current?.offered && !current.resolved }; },
+  },
   hooks: {
     onDeath: recordDeath,
     onDawn: offerOnDawn,

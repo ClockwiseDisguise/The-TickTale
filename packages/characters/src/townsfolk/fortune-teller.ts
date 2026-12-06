@@ -1,4 +1,5 @@
-import { learnInformation, playerRef, informationRef } from '../ability/ability.js';
+import { playerRef, informationRef } from '../ability/ability.js';
+import { deliverInformationPlan, registrationOutcomes } from '../ability/information-plan.js';
 import type { GameInformation, NightContext, PlayerRef, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /** 占卜师选定干扰项时写给说书人的行动记录。 */
@@ -72,23 +73,13 @@ async function divine(ctx: NightContext): Promise<void> {
       throw new Error('占卜师：必须选择两名玩家');
     }
     const redHerringSeat = fortuneTellerRecord(ctx)?.redHerringSeat;
-    let yes = false;
-    for (const player of [first, second]) {
-      if (player.seat === redHerringSeat) {
-        yes = true;
-        break;
-      }
-      const seen = await ctx.registration.identity(player, 'role', 'demonAmongTwo');
-      if (seen.team === 'demon') {
-        yes = true;
-        break;
-      }
-    }
-    await learnInformation(ctx, {
-      type: 'demonAmongTwo', players: [informationRef(first), informationRef(second)], yes
-    }, {
-      consideredSeats: [first.seat, second.seat]
-    });
+    const registration = await ctx.registration.prepare([first, second].filter(player => player.seat !== redHerringSeat)
+      .map(player => ({ player, reading: 'role', purpose: 'demonAmongTwo' })));
+    const message = (yes: boolean): GameInformation => ({ type: 'demonAmongTwo', players: [informationRef(first), informationRef(second)], yes });
+    const evaluate = (identities: ReadonlyMap<number, { team: string }>): GameInformation => message([first, second]
+      .some(player => player.seat === redHerringSeat || identities.get(player.seat)?.team === 'demon'));
+    await deliverInformationPlan(ctx, registration, { prompt: '请告知占卜师选择的两名玩家中有无恶魔：', outcomes: await registrationOutcomes(ctx, registration, evaluate, identity => identity.team === 'demon' ? 'demon' : 'other'),
+      messages: [message(false), message(true)], actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: [first.seat, second.seat] });
   });
 }
 /** 占卜师：每夜选两名玩家，得知他们之中是否有恶魔；始终有一名善良干扰项。 */

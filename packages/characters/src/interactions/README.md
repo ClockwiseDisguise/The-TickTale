@@ -1,0 +1,55 @@
+# 相克策略：按角色归属分类
+
+分类依据：[官网 Djinn 相克清单](https://wiki.bloodontheclocktower.com/Djinn)，核对日期为 2026-12-06。以清单中角色组合的首位角色作为本仓库的归属目录，文件名使用另一方角色的英文名称。例如数学家相关的侍女、酒鬼、疯子条款统一放入 `mathematician/`。
+
+官网角色页的 Related Jinxes 可以从双方查到同一组合。本仓库每组规则只保留一份实现，按 Djinn 清单的归属集中维护，避免从双方目录重复注册。
+
+```text
+interactions/
+├── index.ts                    # 汇总各角色规则组，创建唯一官方注册表
+├── mathematician/
+│   ├── index.ts
+│   ├── chambermaid.ts
+│   ├── drunk.ts
+│   └── lunatic.ts
+├── recluse/
+│   ├── index.ts
+│   └── sage.ts
+├── mastermind/
+│   ├── index.ts
+│   └── vigormortis.ts
+├── pit-hag/
+│   ├── index.ts
+│   └── goon.ts
+├── scarlet-woman/
+│   ├── index.ts
+│   └── fang-gu.ts
+├── plague-doctor/              # unsupported：等待能力授予与对手角色
+│   ├── index.ts
+│   ├── fearmonger.ts
+│   └── goblin.ts
+├── vizier/                     # unsupported：等待共同选人证据与立即处决策略
+│   ├── index.ts
+│   └── fearmonger.ts
+├── leviathan/                  # unsupported：等待非致死能力触发与对手角色
+│   ├── index.ts
+│   ├── farmer.ts
+│   └── king.ts
+├── riot/                       # unsupported：等待非致死能力触发与对手角色
+│   ├── index.ts
+│   ├── farmer.ts
+│   └── king.ts
+└── cerenovus/
+    ├── index.ts
+    └── goblin.ts
+```
+
+每个角色目录的 `index.ts` 导出该角色的只读规则数组，根 `index.ts` 统一注册。新增条款时，在官网归属角色的目录下添加另一方角色文件，加入该目录的规则数组；新增归属角色时再接入根入口。
+
+目录使用角色英文名称的 kebab-case，与规则 ID、引擎角色 ID 分开：例如目录 `pit-hag/` 对应引擎角色 `pithag`，文件 `fang-gu.ts` 对应角色 `fanggu`。目录调整不改变既有规则 ID、参与角色 ID、版本、公开资料或结算行为。
+
+公开条款仍由 `@ticktale/content/interaction-rules` 提供，通用分发机制仍位于 `core/src/interactions/`。目录归属只负责组织源码，不参与运行时规则匹配。
+
+当前共 10 个归属目录、15 条规则：6 条 `automatic`、2 条 `assisted`、7 条 `unsupported`。哥布林／国王／唱诗男孩这一批新增洗脑师／哥布林自动候选扩展，以及瘟疫医生／哥布林、利维坦／国王、暴乱／国王三条待支持登记。空 `hooks` 表示尚无结算实现；它们进入同一个注册表，由现有通用开局检查拒绝包含完整组合的剧本。仅补上对手角色插件不会自动解除限制。实施与调用链见[三角色后端报告](../../../../docs/experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
+
+A 组中，农夫和恐惧之灵各关联两条官网相克；其余 12 个角色本次未查到正式条款，不建立空目录，也不把醉毒、涡流等普通交互另造为相克。完整 14 角色核对表、固定来源与后续接入条件见 [A 组相克补核报告](../../../../docs/experimental-roles-jinx-20261204/06-a-jinx-coverage-20261206.md)。

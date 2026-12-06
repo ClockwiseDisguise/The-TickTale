@@ -26,7 +26,7 @@ async function fixture(run: (root: URL, outside: string) => Promise<void>) {
   try {
     const root = pathToFileURL(join(directory, 'content') + sep);
     await mkdir(new URL('knowledge/', root), { recursive: true });
-    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'README.md']) {
+    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'README.md']) {
       await cp(new URL(path, contentAssetPaths().root), new URL(path, root), { recursive: true });
     }
     await run(root, directory);
@@ -39,6 +39,14 @@ const roleCardFamilies = [
   ['roleActions', 'role-actions', 'imp'],
   ['storytellerRoles', 'storyteller-roles', 'mayor'],
 ] as const;
+
+it('rejects edited interaction rules without a matching release digest', () => fixture(async root => {
+  const path = new URL('interaction-rules/official.json', root);
+  const data = JSON.parse(await readFile(path, 'utf8'));
+  data.rules[0].publicText += ' 修改';
+  await writeFile(path, JSON.stringify(data));
+  await expect(loadContentCards(root)).rejects.toThrow(/Interaction rules version or digest mismatch/);
+}));
 
 function roleCardFixture(run: (root: URL) => Promise<void>) {
   return fixture(async root => {

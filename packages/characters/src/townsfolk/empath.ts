@@ -1,4 +1,4 @@
-import { learnInformation } from '../ability/ability.js';
+import { deliverInformationPlan, registrationOutcomes } from '../ability/information-plan.js';
 import type { GameInformation, NightContext, PlayerRef } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /**
@@ -33,17 +33,13 @@ export function livingNeighbors(players: readonly PlayerRef[], seat: number): re
 }
 async function learnEvilNeighborCount(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
-    let count = 0;
-    for (const neighbor of livingNeighbors(ctx.players, ctx.self.seat)) {
-      const seen = await ctx.registration.identity(neighbor, 'alignment', 'evilNeighborCount');
-      if (seen.alignment === 'evil')
-        count += 1;
-    }
-    await learnInformation(ctx, {
-      type: 'evilNeighborCount', count
-    }, {
-      consideredSeats: livingNeighbors(ctx.players, ctx.self.seat).map(p => p.seat)
-    });
+    const neighbors = livingNeighbors(ctx.players, ctx.self.seat);
+    const registration = await ctx.registration.prepare(neighbors.map(player => ({ player, reading: 'alignment', purpose: 'evilNeighborCount' })));
+    const evaluate = (identities: ReadonlyMap<number, { alignment: string }>): GameInformation => ({ type: 'evilNeighborCount',
+      count: neighbors.filter(player => identities.get(player.seat)?.alignment === 'evil').length });
+    await deliverInformationPlan(ctx, registration, { prompt: '请告知共情者左右两侧最近存活邻居中的邪恶数量：',
+      outcomes: await registrationOutcomes(ctx, registration, evaluate), messages: [0, 1, 2].map(count => ({ type: 'evilNeighborCount', count })),
+      actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: neighbors.map(player => player.seat) });
   });
 }
 /** 共情者：每个夜晚得知左右两名存活邻居中有几名邪恶玩家。 */

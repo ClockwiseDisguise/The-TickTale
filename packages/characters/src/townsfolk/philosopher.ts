@@ -2,6 +2,7 @@ import type { CharacterHooks, CharacterPlugin, EffectId, NightContext, PluginCon
 import { defineCharacter } from '../define-character.js';
 import { impaired, playerRef } from '../ability/ability.js';
 import { createOfficialRegistry } from '../registry.js';
+import { knowledgeWindow } from '../ability/day-knowledge.js';
 interface Record {
     role: string;
     effective: boolean;
@@ -109,12 +110,14 @@ const hooks: CharacterHooks = {
     onOtherDeath: async (ctx, e) => { await forward(ctx, 'onOtherDeath', e); },
     onDawn: async (ctx, e) => { await forward(ctx, 'onDawn', e); }, onDusk: async (ctx, e) => { await forward(ctx, 'onDusk', e); },
     onPublicClaim: async (ctx, e) => { await forward(ctx, 'onPublicClaim', e); }, onExecution: async (ctx, e) => { await forward(ctx, 'onExecution', e); },
+    onExecutionCommitted: async (ctx, e) => { await forward(ctx, 'onExecutionCommitted', e); },
     onVoteResult: async (ctx, e) => { await forward(ctx, 'onVoteResult', e); },
     onPrivateVisit: async (ctx, e) => { await forward(ctx, 'onPrivateVisit', e); },
     onMadness: async (ctx, e) => { const own = acquired(ctx); return own?.plugin.hooks.onMadness?.(own.context, e); },
     onNomination: async (ctx, e) => { const own = acquired(ctx); return own?.plugin.hooks.onNomination?.(own.context, e); },
     onChosen: async (ctx, e) => { await forward(ctx, 'onChosen', e); },
     onIdentityRegistration: async (ctx, e) => { const own = acquired(ctx); return own ? await own.plugin.hooks.onIdentityRegistration?.(own.context, e) ?? e.truth : e.truth; },
+    onIdentityRegistrationOptions: (ctx, e) => { const own = acquired(ctx); return own?.plugin.hooks.onIdentityRegistrationOptions?.(own.context, e) ?? [e.truth]; },
     onStatusRegistration: async (ctx, e) => { const own = acquired(ctx); return own ? await own.plugin.hooks.onStatusRegistration?.(own.context, e) ?? e.truth : e.truth; },
     onWillDeath: async (ctx, e, p) => { const own = acquired(ctx); return own ? await own.plugin.hooks.onWillDeath?.(own.context, e, p) ?? false : false; },
     onPreventDeath: async (ctx, e, p) => { const own = acquired(ctx); return own ? await own.plugin.hooks.onPreventDeath?.(own.context, e, p) ?? false : false; },
@@ -133,6 +136,7 @@ const hooks: CharacterHooks = {
         } });
     },
     winCondition: async (ctx, e) => { const own = acquired(ctx); return own ? await own.plugin.hooks.winCondition?.(own.context, e) ?? null : null; },
+    winClaim: async (ctx, e) => { const own = acquired(ctx); return own ? await own.plugin.hooks.winClaim?.(own.context, e) ?? null : null; },
     passive: {
         expectedNightWake: ctx => { const own = acquired(ctx); return own?.plugin.hooks.passive?.expectedNightWake?.(own.context) ?? false; },
         deathImmunity: async (ctx, i, p) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.deathImmunity?.(own.context, i, p) ?? false : false; },
@@ -140,4 +144,19 @@ const hooks: CharacterHooks = {
         voteSettlement: async (ctx, d) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.voteSettlement?.(own.context, d) ?? false : false; },
     },
 };
-export const philosopher: CharacterPlugin = defineCharacter('philosopher', '哲学家', { team: 'townsfolk', order: 10, firstNightOrder: 10, actsWhileDead: true, hooks });
+export const philosopher: CharacterPlugin = defineCharacter('philosopher', '哲学家', { team: 'townsfolk', order: 10, firstNightOrder: 10, actsWhileDead: true,
+    dayAbilities: {
+        actual: (ctx, id) => { const own = acquired(ctx); return own?.plugin.dayAbilities?.actual?.(own.context, id); },
+        nominationReference: (ctx, event) => { const own = acquired(ctx); return own?.plugin.dayAbilities?.nominationReference?.(own.context, event) ?? {}; },
+        preview: ctx => { const own = acquired(ctx); return own?.plugin.dayAbilities?.preview?.(own.context) ?? []; },
+        project: view => {
+            const { entries, identity, revival } = knowledgeWindow(view);
+            const previousDeath = revival > identity ? entries.findLastIndex((entry, index) => index < revival && entry.event.type === 'life.announced' && entry.event.seat === view.seat && !entry.event.alive) : -1;
+            const start = revival > identity ? Math.max(identity, previousDeath >= 0 ? previousDeath : revival) : identity;
+            const acquisition = entries.findLast(entry => entries.indexOf(entry) > start && entry.event.type === 'choice.made' && entry.event.chooserSeat === view.seat
+                && entry.event.displayRole === 'philosopher' && entry.event.choiceKind === 'role' && 'role' in entry.event.selection);
+            const event = acquisition?.event;
+            if (event?.type !== 'choice.made' || !('role' in event.selection) || event.selection.role === 'philosopher') return { abilities: [] };
+            return view.project({ role: event.selection.role, entries, origin: acquisition });
+        },
+    }, hooks });

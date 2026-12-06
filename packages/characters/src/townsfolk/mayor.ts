@@ -92,7 +92,7 @@ export const mayor = defineCharacter('mayor', '镇长', {
     onExecution: markExecution,
     onDawn: clearRecord,
     onAbilityLost: clearRecord,
-    winCondition: mayorWin,
+    winClaim: mayorWin,
     onWillDeath: redirectDeath,
   },
 });

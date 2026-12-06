@@ -1,4 +1,4 @@
-import { learnInformation } from '../ability/ability.js';
+import { deliverInformationPlan, registrationOutcomes } from '../ability/information-plan.js';
 import type { Alignment, GameInformation, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /** 厨师看到的信息：相邻邪恶玩家有多少对。 */
@@ -20,16 +20,12 @@ export function countAdjacentEvilPairs(alignments: readonly Alignment[]): number
 }
 async function learnEvilNeighborPairs(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
-    const alignments: Alignment[] = [];
-    for (const player of ctx.players) {
-      alignments.push((await ctx.registration.identity(player, 'alignment', 'evilPairCount')).alignment);
-    }
-    await learnInformation(ctx, {
-      type: 'evilNeighborPairs',
-      count: countAdjacentEvilPairs(alignments),
-    }, {
-      consideredSeats: ctx.players.map(p => p.seat)
-    });
+    const registration = await ctx.registration.prepare(ctx.players.map(player => ({ player, reading: 'alignment', purpose: 'evilPairCount' })));
+    const evaluate = (identities: ReadonlyMap<number, { alignment: Alignment }>): GameInformation => ({ type: 'evilNeighborPairs',
+      count: countAdjacentEvilPairs(ctx.players.map(player => identities.get(player.seat)!.alignment)) });
+    await deliverInformationPlan(ctx, registration, { prompt: '请告知厨师相邻邪恶玩家的对数：', outcomes: await registrationOutcomes(ctx, registration, evaluate),
+      messages: Array.from({ length: ctx.players.length + 1 }, (_, count) => ({ type: 'evilNeighborPairs', count })),
+      actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: ctx.players.map(player => player.seat) });
   });
 }
 /** 厨师：首夜得知相邻邪恶玩家的对数，按登记阵营计数。 */

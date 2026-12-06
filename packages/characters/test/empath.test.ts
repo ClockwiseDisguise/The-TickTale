@@ -1,3 +1,4 @@
+import { fixtureRegistration } from './effect-fixture.js';
 import { fixtureJournal } from './effect-fixture.js';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
@@ -33,8 +34,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
       alignment: 'good',
     }),
     players: players.map(player => fixturePlayer(player)),
-    registration: {
-      identity: async (target: PlayerRef) => {
+    registration: fixtureRegistration(async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec)
           throw new Error(`no player at seat ${target.seat}`);
@@ -46,8 +46,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
           alignment: spec.alignment ??
             (team === 'minion' || team === 'demon' ? 'evil' : 'good'),
         };
-      },
-    },
+    }),
     inform: async (info: GameInformation) => {
       await journal.inform(info);
       learned.push(info);

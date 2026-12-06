@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createContextFactory, createDeathResolver, createGameLoop, assertCommand, type ContextFactory, type GameState, type PluginState, type Command } from '@ticktale/core';
+import { createContextFactory, createDeathResolver, createGameLoop, assertCommand, recordGameEvent, type ContextFactory, type GameState, type PluginState, type Command } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createCharacterRegistry, officialCharacters } from '../src/registry.js';
 import { artist } from '../src/townsfolk/artist.js';
@@ -18,7 +18,7 @@ function fixture(answers: readonly unknown[]) {
   let contexts!: ContextFactory;
   const deathResolver = createDeathResolver(state, { registry, buildContext: player => contexts.buildContext(player) });
   contexts = createContextFactory({ state, registry, gateway, deathResolver, pluginStates: new Map<number, PluginState>(state.players.map(player => [player.seat, {}])), random: { next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values } });
-  return { state, loop: createGameLoop({ state, registry, gateway, deathResolver, contexts }) };
+  return { state, registry, loop: createGameLoop({ state, registry, gateway, deathResolver, contexts }) };
 }
 
 it('本人私访只把博学者信息交给该玩家，重复intent不会再次询问', async () => {
@@ -32,15 +32,17 @@ it('本人私访只把博学者信息交给该玩家，重复intent不会再次�
   expect(h.state.journal.entries.filter(entry => entry.audience.kind === 'public')).toHaveLength(0);
 });
 
-it('私访命令校验本人、存活、白天和合法问题，禁止说书人冒充玩家', () => {
+it('私访按插件规则校验本人、公开存活、白天和问题，不泄漏尚未公告的死亡', () => {
   const h = fixture([]);
   const command = { type: 'privateVisit', actor: { kind: 'player', seat: 1 }, request: { type: 'artist', question: '4号是恶魔吗？' }, intentId: 'artist-one' } as const;
-  expect(() => assertCommand(h.state, command as unknown as Command)).not.toThrow();
-  expect(() => assertCommand(h.state, { ...command, actor: { kind: 'storyteller' } } as unknown as Command)).toThrow();
+  expect(() => assertCommand(h.state, command as unknown as Command, h.registry)).not.toThrow();
+  expect(() => assertCommand(h.state, { ...command, actor: { kind: 'storyteller' } } as unknown as Command, h.registry)).toThrow();
   h.state.players[0]!.alive = false;
-  expect(() => assertCommand(h.state, command as unknown as Command)).toThrow();
+  expect(() => assertCommand(h.state, command as unknown as Command, h.registry)).not.toThrow();
+  recordGameEvent(h.state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
+  expect(() => assertCommand(h.state, command as unknown as Command, h.registry)).toThrow();
   h.state.players[0]!.alive = true; h.state.phase = 'night';
-  expect(() => assertCommand(h.state, command as unknown as Command)).toThrow();
+  expect(() => assertCommand(h.state, command as unknown as Command, h.registry)).toThrow();
 });
 
 it('夜间疯狂处决使用标准处决钩子，但不占用次日提名也不提前公告死亡', async () => {

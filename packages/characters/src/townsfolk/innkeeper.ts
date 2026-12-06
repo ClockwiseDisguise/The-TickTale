@@ -1,6 +1,6 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { impaired, playerRef } from '../ability/ability.js';
 import { chooseBmrDrunk, clearBmrMalady, synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 
 interface InnkeeperRecord extends BmrMaladyRecord {
@@ -29,8 +29,7 @@ async function protect(ctx: NightContext): Promise<void> {
       prompt: '旅店老板：选择两名玩家，他们当晚不会死亡，其中一人醉酒到下个黄昏',
       candidates: ctx.players.map(playerRef), count: 2,
     });
-    const target = await chooseBmrDrunk(ctx, chosen, '旅店老板：指定所选两名玩家之一醉酒');
-    await confirmAction(ctx, { action: 'protect', targets: chosen.map(player => player.seat), drunkSeat: target.seat, impaired: impaired(ctx), ...ctx.preview.effect(target, 'drunk') });
+    const target = await chooseBmrDrunk(ctx, chosen, `旅店老板选择保护${chosen.map(player => `${player.seat}号`).join('、')}，请指定其中一人醉酒：`);
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' });
       return;
@@ -51,6 +50,7 @@ export const innkeeper = defineCharacter('innkeeper', '旅店老板', {
     onNight: protect, onDawn: clearProtection, onDusk: clear, onAbilityLost: clear,
     onStatusChanged: (ctx, event) => synchronizeBmrMalady(ctx, event, record(ctx)),
     passive: {
+      deathPreview: (ctx, intent, phase) => phase === 'night' && ctx.self.alive && !impaired(ctx) && (record(ctx)?.protectedSeats.includes(intent.target.seat) ?? false),
       deathImmunity: (ctx, intent, phase) => phase === 'night' && ctx.self.alive && !impaired(ctx) && (record(ctx)?.protectedSeats.includes(intent.target.seat) ?? false),
     },
   },

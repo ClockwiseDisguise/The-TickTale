@@ -10,8 +10,10 @@ async function brainwash(ctx: NightContext): Promise<void> {
   if (!sourceActive(ctx)) return;
   await ctx.action.run('madness', async () => {
     const target = await ctx.choose.player({ prompt: '洗脑师：选择一名玩家', candidates: ctx.players.map(playerRef) });
-    const role = await ctx.choose.role({ prompt: '洗脑师：选择他需要疯狂证明的镇民或外来者角色', candidates: ctx.scriptRoles.filter(role => role.team === 'townsfolk' || role.team === 'outsider').map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
-    await confirmAction(ctx, { action: 'madness', targets: [target.seat], role: role.id, impaired: impaired(ctx) });
+    const candidates = new Set(ctx.interactions.characterCandidates({purpose:'madness-role',
+      candidates:ctx.scriptRoles.filter(role => role.team === 'townsfolk' || role.team === 'outsider').map(role => role.id)}));
+    const role = await ctx.choose.role({ prompt: '洗脑师：选择本次允许的疯狂角色', candidates: ctx.scriptRoles.filter(role => candidates.has(role.id)).map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
+    await confirmAction(ctx, { action: 'madness', targets: [target.seat], role: role.id, impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     const untilDawn = ctx.nightNumber + 1;
     await ctx.update(draft => { draft.state.cerenovus = [...records(ctx), { target: target.seat, role: role.id, startsDay: ctx.nightNumber, untilDawn } satisfies MadnessRecord]; });

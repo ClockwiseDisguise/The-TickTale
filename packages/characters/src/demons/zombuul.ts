@@ -19,16 +19,23 @@ async function surviveFirstDeath(ctx: PluginContext, _event: DeathEvent): Promis
 
 async function killWhenNoDayDeath(ctx: NightContext): Promise<void> {
   // 回溯真实历史，即使刚换成僵怖也读取同一白天；首次假死也有死亡事件。
-  if (ctx.history.deaths.some(death => death.phase === 'day' && death.day === ctx.clock.dayNumber)) return;
+  if (ctx.history.deaths.some(death => death.phase === 'day' && death.day === ctx.clock.dayNumber)) {
+    await ctx.action.run('pass', async () => {
+      ctx.attack.record({ kind: 'pass', targets: [] });
+      ctx.action.resolve({ outcome: 'passed' });
+    });
+    return;
+  }
   return ctx.action.run('kill', async () => {
     const target = await ctx.choose.player({
       prompt: '僵怖：今天白天没有人死亡，选择一名玩家使其死亡',
       candidates: ctx.players.map(playerRef),
     });
+    ctx.attack.record({ kind: 'attack', targets: [target.seat] });
     await confirmAction(ctx, {
       action: 'kill', targets: [target.seat], impaired: impaired(ctx),
       ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only',
-    });
+    }, { confirmationPolicy: 'routine' });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

@@ -1,88 +1,74 @@
-import { learnInformation } from './ability.js';
-import { pairInformationSchema } from '../validation/pair-information.js';
-import type { GameInformation, PairInformationForm, NightContext, RoleId, Team, } from '@ticktale/core';
-/**
-* 洗衣妇 / 图书管理员 / 调查员共用的信息形状：两名玩家与一个角色，
-* 两名玩家中至少有一名持有该角色。
-*
-* `players` 是无主次的一对，不标记谁是命中者；`role` 取登记结果而非真相。
-*/
-export type TwoPlayersOneRoleInfo = Extract<GameInformation, {
-  type: 'twoPlayersOneRole';
-}>;
-/** 指定阵营无人可指时的信息形状。 */
-export type FirstNightAbsentInfo = Extract<GameInformation, {
-  type: 'noTownsfolk' | 'noOutsiders' | 'noMinions';
-}>;
-const TEAM_LABEL: Readonly<Record<Team, string>> = {
-  townsfolk: '镇民',
-  outsider: '外来者',
-  minion: '爪牙',
-  demon: '恶魔',
-  traveler: '旅行者',
-  fabled: '传奇',
-};
+import type { GameInformation, NightContext, RegisteredIdentity, RegistrationPlan, RegistrationPlanChoice, Team } from '@ticktale/core';
+import { deliverInformationPlan, type InformationOutcome } from './information-plan.js';
+import { forcedFalseInformation, impaired } from './ability.js';
+export type TwoPlayersOneRoleInfo = Extract<GameInformation, { type: 'twoPlayersOneRole' }>;
+export type FirstNightAbsentInfo = Extract<GameInformation, { type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }>;
 export interface LearnTwoPlayersOneRoleOptions {
   readonly team: Team;
   readonly absentType: FirstNightAbsentInfo['type'];
   readonly roleName: string;
 }
-/**
-* 首夜"两名玩家之一是该角色"的共用流程。
-*
-* 候选来自登记层（`registration.candidates`），因此间谍/陌客一类"被当作"的结果
-* 会自然进入候选。所有两人/角色组合由插件计算，通过 learn 出口的一次
-* 自由格式问题整体裁定；醉毒时本插件的信息助手显式请求假信息候选。
-*/
-export async function learnTwoPlayersOneRole(ctx: NightContext, options: LearnTwoPlayersOneRoleOptions): Promise<void> {
-  return ctx.action.run('information', async () => {
-    // 候选与玩家池都包含本人：本人是否算作该阵营的角色持有者由登记阵营决定，
-    // 洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为角色持有者，
-    // 但仍可能作为两名玩家之一被展示。
-    const targets = await ctx.registration.candidates({
-      team: options.team, purpose: 'firstNightInformation'
-    });
-    const players = await ctx.registration.candidates({});
-    const registered = new Map<number, RoleId>();
-    for (const target of targets)
-      registered.set(target.seat, (await ctx.registration.identity(target, 'role', 'firstNightInformation')).role);
-    const pairs: PairInformationForm['pairs'][number][] = [];
-    for (let first = 0; first < players.length; first++) {
-      for (let second = first + 1; second < players.length; second++) {
-        const a = players[first]!;
-        const b = players[second]!;
-        const roles = [...new Set([registered.get(a.seat), registered.get(b.seat)].filter((role): role is RoleId => role !== undefined))];
-        if (roles.length)
-          pairs.push({
-            first: a.seat, second: b.seat, roles
-          });
+
+/** Solve the selected assertion, rather than registering the whole town in every possible way. */
+function firstKnowledgeOutcomes(ctx: NightContext, plan: RegistrationPlan, messages: readonly GameInformation[], options: LearnTwoPlayersOneRoleOptions): { outcomes: InformationOutcome[]; actual?: GameInformation } {
+  const actual = plan.queries.map(query => ({ queryId: query.id, identity: query.actual }));
+  const truthful = (choices: readonly RegistrationPlanChoice[]) => messages.filter(message => message.type === options.absentType
+    ? !choices.some(choice => choice.identity.team === options.team)
+    : message.type === 'twoPlayersOneRole' && choices.some(choice => choice.identity.team === options.team && choice.identity.role === message.role
+      && message.players.some(player => player.seat === choice.identity.seat)));
+  const outcome = (choices: readonly RegistrationPlanChoice[], domain?: readonly GameInformation[]): InformationOutcome => {
+    const truth = truthful(choices);
+    return { choices, truthful: truth, reference: truth[0] ?? messages[0]!, ...(!truth.length ? { referenceKnown: false as const } : {}), ...(domain ? { messages: domain } : {}) };
+  };
+  const actualReference = truthful(actual)[0];
+  const reference = actualReference ? { actual: actualReference } : {};
+  // Malady permits arbitrary information, not arbitrary changes to other players' registrations.
+  const forced = forcedFalseInformation(ctx);
+  if (impaired(ctx) && !forced) return { outcomes: [outcome(actual)], ...reference };
+  const result: InformationOutcome[] = [];
+  const replace = (identities: readonly RegisteredIdentity[]) => actual.map(choice => ({ ...choice, identity: identities.find(identity => identity.seat === choice.identity.seat) ?? choice.identity }));
+  for (const message of messages) {
+    if (message.type === 'twoPlayersOneRole') {
+      const matches = (identity: RegisteredIdentity) => identity.team === options.team && identity.role === message.role;
+      // For this assertion, all nonmatching identities are equivalent. Prefer the actual
+      // identity in each class; the pure candidate list is already ordered that way.
+      const candidates = message.players.map(player => {
+        const query = plan.queries.find(query => query.targetSeat === player.seat)!;
+        return [query.candidates.find(matches), query.candidates.find(identity => !matches(identity))].filter((identity): identity is RegisteredIdentity => !!identity);
+      });
+      for (const first of candidates[0]!) for (const second of candidates[1]!) {
+        if ((matches(first) || matches(second)) === !forced) result.push(outcome(replace([first, second]), [message]));
+      }
+    } else if (message.type === options.absentType) {
+      if (!forced) {
+        // Zero is a statement about everyone in play, including dead players.
+        const outside = plan.queries.map(query => query.candidates.find(identity => identity.team !== options.team));
+        if (outside.every((identity): identity is RegisteredIdentity => !!identity)) result.push(outcome(replace(outside), [message]));
+      } else if (actual.some(choice => choice.identity.team === options.team)) {
+        result.push(outcome(actual, [message]));
+      } else {
+        for (const query of plan.queries) {
+          const hit = query.candidates.find(identity => identity.team === options.team);
+          if (hit) result.push(outcome(replace([hit]), [message]));
+        }
       }
     }
-    if (targets.length && !pairs.length)
-      throw new Error(options.roleName + ': no decoy candidate');
-    const form: PairInformationForm = {
-      type: 'pairInformation', pairs, allowNone: targets.length === 0, noneType: options.absentType
-    };
-    const selected = pairs[0];
-    const truth: GameInformation = selected ? {
-      type: 'twoPlayersOneRole',
-      players: [{
-          seat: selected.first
-        }, {
-          seat: selected.second
-        }],
-      role: selected.roles[0]!,
-    } : {
-      type: options.absentType
-    };
-    await learnInformation(ctx, truth, {
-      question: {
-        type: 'freeform', prompt: options.roleName + '：选择两名玩家与一个' + TEAM_LABEL[options.team] + '角色，或允许的无人信息',
-        form, schema: pairInformationSchema(form, players),
-      },
-      deception: {
-        type: 'pairInformation', team: options.team, noneType: options.absentType, exclude: [ctx.self.seat]
-      },
-    });
+  }
+  return { outcomes: result, ...reference };
+}
+
+/** A whole pair/role assertion stays bound to its query-scoped registration evidence. */
+export async function learnTwoPlayersOneRole(ctx: NightContext, options: LearnTwoPlayersOneRoleOptions): Promise<void> {
+  await ctx.action.run('information', async () => {
+    const players = ctx.players;
+    const messages: GameInformation[] = [{ type: options.absentType }];
+    const roles = ctx.scriptRoles.filter(role => role.team === options.team).map(role => role.id);
+    for (let first = 0; first < players.length; first++) for (let second = first + 1; second < players.length; second++) {
+      for (const role of roles) messages.push({ type: 'twoPlayersOneRole', players: [{ seat: players[first]!.seat }, { seat: players[second]!.seat }], role });
+    }
+    const registration = await ctx.registration.prepare(players.map(player => ({ player, reading: 'role', purpose: 'firstNightInformation' })));
+    const { outcomes, actual } = firstKnowledgeOutcomes(ctx, registration, messages, options);
+    await deliverInformationPlan(ctx, registration, { prompt: options.roleName + '：选择本次告知的两名玩家与角色，或合法的无人信息', defaultOnlyWhenUnique: true,
+      messages, outcomes, ...(actual ? { actual } : {}), consideredSeats: players.map(player => player.seat) });
   });
 }

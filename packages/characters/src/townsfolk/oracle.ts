@@ -1,4 +1,4 @@
-import { learnInformation } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -14,17 +14,11 @@ export type DeadEvilCountInfo = Extract<GameInformation, {
 async function learnDeadEvilCount(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const dead = ctx.players.filter(player => !player.alive);
-    let count = 0;
-    for (const player of dead) {
-      const seen = await ctx.registration.identity(player, 'alignment');
-      if (seen.alignment === 'evil')
-        count += 1;
-    }
-    await learnInformation(ctx, {
-      type: 'deadEvilCount', count
-    }, {
-      consideredSeats: dead.map(player => player.seat),
-    });
+    await planInformation(ctx, { prompt: '神谕者：选择死者中的邪恶人数',
+      reads: dead.map(player => ({ player, reading: 'alignment' })),
+      messages: Array.from({ length: ctx.players.length + 1 }, (_, count) => ({ type: 'deadEvilCount', count })),
+      evaluate: identities => [{ type: 'deadEvilCount', count: [...identities.values()].filter(identity => identity.alignment === 'evil').length }],
+      consideredSeats: dead.map(player => player.seat) });
   });
 }
 

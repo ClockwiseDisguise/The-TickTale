@@ -103,7 +103,7 @@ export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescript
 ));
 
 export { editionRoles } from './edition-roles.js';
-export const ROLE_CATALOGUE_VERSION = 'roles-2026-11-21.3';
+export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-06.2';
 
 const byId = new Map(allRoleDescriptions.map(row => [row.id.toLowerCase(), row]));
 /** The engine and illustrated catalogue use different casing and hyphenation. */

@@ -1,3 +1,4 @@
+import { fixtureRegistration, fixtureInformationPlanAnswer } from './effect-fixture.js';
 import { confirmationFixtureAnswer } from '@ticktale/core/testing';
 import { fixtureJournal } from './effect-fixture.js';
 import { fixturePlayer } from './effect-fixture.js';
@@ -70,8 +71,7 @@ function makeHarness(options: {
       return memorySnapshot(state);
     },
     update: memoryUpdate(state),
-    registration: {
-      identity: async (target: PlayerRef) => {
+    registration: fixtureRegistration(async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec)
           throw new Error(`no player at seat ${target.seat}`);
@@ -82,8 +82,7 @@ function makeHarness(options: {
           team,
           alignment: spec.registeredAlignment ?? (team === 'minion' || team === 'demon' ? 'evil' : 'good'),
         };
-      },
-    },
+    }),
     storyteller: {
       decide: async (question: {
         readonly form?: { readonly value?: object };
@@ -91,7 +90,14 @@ function makeHarness(options: {
         readonly candidates?: readonly PlayerRef[];
       }) => {
         const fixture = confirmationFixtureAnswer(question); if (fixture) return fixture.answer;
-        if (question.type === 'freeform') return { ...question.form?.value, yes: false };
+        if (question.type === 'freeform') {
+          const typed = question as import('@ticktale/core').StorytellerQuestion;
+          if (selfRole === 'drunk' && typed.type === 'freeform' && typed.form?.type === 'informationPlan') {
+            const option = typed.form.plan.options.find(option => 'yes' in option.message && !option.message.yes)!;
+            return { planId: typed.form.plan.id, revision: typed.form.plan.revision, optionId: option.id };
+          }
+          return fixtureInformationPlanAnswer(typed) ?? { ...question.form?.value, yes: false };
+        }
         decided.push(question);
         const seats = decideAnswers.shift();
         if (!seats)
@@ -271,8 +277,10 @@ describe('共情者与占卜师经引擎跑通首夜', () => {
         {
           type: 'twoPlayersOneRole', players: [infoRef(1), infoRef(5)], role: 'empath'
         },
+        { type: 'evilNeighborCount', count: 1 },
         [1], // 占卜师行动前选干扰项
         [1, 5], // 占卜师选座位 1 与 5
+        { type: 'demonAmongTwo', players: [infoRef(1), infoRef(5)], yes: true },
       ], { autoConfirm: true }),
       random,
     });

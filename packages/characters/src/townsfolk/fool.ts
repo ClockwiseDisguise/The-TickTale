@@ -8,6 +8,7 @@ import { defineCharacter } from '../define-character.js';
 export const fool = defineCharacter('fool', '弄臣', {
   team: 'townsfolk',
   hooks: {
+    passive: { deathPreview: (ctx, intent) => intent.target.seat === ctx.self.seat && ctx.self.alive && !impaired(ctx) && (ctx.state.usesRemaining?.fool ?? 1) > 0 },
     onWillDeath: async ctx => {
       if (!ctx.self.alive || (ctx.state.usesRemaining?.fool ?? 1) <= 0) return false;
       return ctx.action.run('survival', async () => {

@@ -1,6 +1,6 @@
 import type { NightContext, PluginContext, VoteResultEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { learnInformation } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 
 interface FlowergirlRecord { day: number; demonVoted: boolean }
 async function reset(ctx: PluginContext): Promise<void> {
@@ -21,7 +21,9 @@ async function learn(ctx: NightContext): Promise<void> {
     const record = ctx.state.flowergirl as FlowergirlRecord | undefined;
     // Historical teams preserve a Demon who voted before an ability was gained or a role changed.
     const historical = ctx.history.votes.some(vote => vote.day === ctx.clock.dayNumber && vote.teams.includes('demon'));
-    await learnInformation(ctx, { type: 'demonVoted', yes: record?.day === ctx.clock.dayNumber ? record.demonVoted : historical });
+    const truth = { type: 'demonVoted' as const, yes: record?.day === ctx.clock.dayNumber ? record.demonVoted : historical };
+    await planInformation(ctx, { prompt: '卖花女孩：选择是否有恶魔投票', reads: [], evaluate: () => [truth],
+      messages: [{ type: 'demonVoted', yes: false }, { type: 'demonVoted', yes: true }] });
   });
 }
 export const flowergirl = defineCharacter('flowergirl', '卖花女孩', { team: 'townsfolk', order: 260, hooks: {

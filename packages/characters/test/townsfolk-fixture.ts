@@ -9,7 +9,7 @@ import type {
   StorytellerQuestion,
   Team,
 } from '@ticktale/core';
-import { fixtureJournal, fixturePlayer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
+import { fixtureJournal, fixturePlayer, fixtureRegistration, fixtureInformationPlanAnswer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
 
 export interface FixturePlayerSpec {
   readonly seat: number;
@@ -91,9 +91,7 @@ export function townsfolkHarness(options: TownsfolkHarnessOptions): TownsfolkHar
       return memorySnapshot(state);
     },
     update: memoryUpdate(state),
-    registration: {
-      identity,
-    },
+    registration: fixtureRegistration(target => identity(target, 'role')),
     storyteller: {
       decide: async (question: StorytellerQuestion) => {
         decided.push(question);
@@ -119,6 +117,8 @@ export function townsfolkHarness(options: TownsfolkHarnessOptions): TownsfolkHar
         }
         if (question.type === 'freeform') {
           const answer = freeformAnswers.shift();
+          const plan = fixtureInformationPlanAnswer(question, answer);
+          if (plan !== undefined) return question.schema.parse(plan);
           if (answer === undefined) {
             throw new Error('unexpected freeform question');
           }

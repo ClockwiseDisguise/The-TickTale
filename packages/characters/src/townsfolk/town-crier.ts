@@ -1,6 +1,6 @@
 import type { NightContext, NominationEvent, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { learnInformation } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 
 interface TowncrierRecord { day: number; minionNominated: boolean }
 async function reset(ctx: PluginContext): Promise<void> {
@@ -15,7 +15,9 @@ async function learn(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const record = ctx.state.towncrier as TowncrierRecord | undefined;
     const historical = ctx.history.nominations.some(nomination => nomination.day === ctx.clock.dayNumber && nomination.team === 'minion');
-    await learnInformation(ctx, { type: 'minionNominated', yes: record?.day === ctx.clock.dayNumber ? record.minionNominated : historical });
+    const truth = { type: 'minionNominated' as const, yes: record?.day === ctx.clock.dayNumber ? record.minionNominated : historical };
+    await planInformation(ctx, { prompt: '城镇公告员：选择是否有爪牙发起提名', reads: [], evaluate: () => [truth],
+      messages: [{ type: 'minionNominated', yes: false }, { type: 'minionNominated', yes: true }] });
   });
 }
 export const towncrier = defineCharacter('towncrier', '城镇公告员', { team: 'townsfolk', order: 262, hooks: {

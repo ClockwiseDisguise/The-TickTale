@@ -1,4 +1,5 @@
-import { learnInformation, informationRef } from '../ability/ability.js';
+import { informationRef } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 import type { DeathEvent, GameInformation, NightContext, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /** 送葬者看到的信息：今天白天被处决并死亡的那名玩家及其角色。 */
@@ -37,21 +38,21 @@ async function learnExecutedRole(ctx: NightContext): Promise<void> {
     const historical=ctx.history.deaths.filter(death=>death.day===ctx.clock.dayNumber&&death.phase==='day'&&death.tags.includes('execution')).at(-1);
     const record = undertakerRecord(ctx) ?? (historical ? {seat:historical.seat} : undefined);
     if (!record) {
-      await learnInformation(ctx, {
-        type: 'noExecutionToday'
-      });
+      await planInformation(ctx, { prompt: '送葬者：确认今天无人死于处决的信息', reads: [],
+        evaluate: () => [{ type: 'noExecutionToday' }], messages: [{ type: 'noExecutionToday' },
+          ...ctx.players.flatMap(player => ctx.scriptRoles.map(role => ({ type: 'executedRole' as const, player: informationRef(player), role: role.id })))] });
       return;
     }
     const player = ctx.players.find((candidate) => candidate.seat === record.seat);
     if (!player) {
       throw new Error(`送葬者：座位表里没有 ${record.seat}`);
     }
-    const seen = await ctx.registration.identity(player, 'role', 'executedRole');
-    await learnInformation(ctx, {
-      type: 'executedRole', player: informationRef(player), role: historical?.seat===player.seat&&historical.role!==player.role?historical.role:seen.role
-    }, {
-      consideredSeats: [player.seat]
-    });
+    const pastRole = historical?.seat === player.seat && historical.role !== player.role ? historical.role : undefined;
+    await planInformation(ctx, { prompt: '送葬者：选择告知今天死于处决的玩家角色',
+      reads: pastRole ? [] : [{ player, reading: 'role', purpose: 'executedRole' }],
+      messages: ctx.scriptRoles.map(role => ({ type: 'executedRole', player: informationRef(player), role: role.id })),
+      evaluate: identities => [{ type: 'executedRole', player: informationRef(player), role: pastRole ?? identities.get(player.seat)!.role }],
+      consideredSeats: [player.seat] });
     await ctx.update(draft => {
       delete draft.state.undertaker;
     });

@@ -1,6 +1,31 @@
 import { createContextFactory, createDeathResolver } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createCharacterRegistry } from '../src/registry.js';
+import { informationEqual } from '../src/validation/fake-info.js';
+import type { PlayerRef, RegisteredIdentity, RegistrationContext, StorytellerQuestion } from '@ticktale/core';
+
+/** Isolated calculation fixtures expose their one scripted identity through the new pure-plan contract. */
+export function fixtureRegistration(identity: (target: PlayerRef) => Promise<RegisteredIdentity>): Pick<RegistrationContext, 'identity' | 'prepare' | 'commit'> {
+  return { identity, async prepare(reads) {
+    const unique = [...new Map(reads.map(read => [`${read.player.seat}:${read.reading}:${read.purpose ?? ''}`, read])).values()];
+    return { id: 'fixture-plan', revision: 1, authorityRevision: 'fixture', queries: await Promise.all(unique.map(async (read, index) => {
+      const actual = await identity(read.player); const id = `fixture-query:${index}`;
+      return { id, targetSeat: read.player.seat, reading: read.reading, ...(read.purpose ? { purpose: read.purpose } : {}), actual, candidates: [actual],
+        scope: { actionId: 'fixture-action', queryId: id, authorityRevision: 'fixture', askerSeat: null, targetSeat: read.player.seat, reading: read.reading } };
+    })) };
+  }, async commit() {} };
+}
+
+export function fixtureInformationPlanAnswer(question: StorytellerQuestion, desired?: unknown): unknown | undefined {
+  if (question.type !== 'freeform' || question.form?.type !== 'informationPlan') return undefined;
+  const plan = question.form.plan;
+  const normalized = Array.isArray(desired) && desired.length === 1 && typeof desired[0] === 'number'
+    ? { type: 'balloonistPlayer', player: { seat: desired[0] } } : desired;
+  const option = normalized === undefined ? plan.options.find(option => option.id === plan.defaultOptionId) ?? plan.options[0]!
+    : plan.options.find(option => informationEqual(option.message, normalized));
+  if (!option) return desired;
+  return { planId: plan.id, revision: plan.revision, optionId: option.id };
+}
 import { createEffectRuntime, abilityIdentityFor, statusOf, type GameState, type Player, type PluginState, type RoleId, type AbilityInstanceId, type DeepReadonly, type PluginAbility, type PluginPlayer } from '@ticktale/core';
 /** Real effect bookkeeping for isolated hook tests; notification behavior is covered through context factories. */
 export function effectFixture(seats: readonly {
@@ -117,6 +142,9 @@ export function fixtureJournal(options: FixtureJournalOptions) {
   const actual = factory.buildContext(player);
   const ctx = mode === 'simulated' ? actual.simulate(role, ['simulated']) : actual;
   return {
-    storyteller: ctx.storyteller, preview: ctx.preview, ability: ctx.ability, action: ctx.action, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
+    storyteller: { async decide(question: StorytellerQuestion) {
+      const answer = fixtureInformationPlanAnswer(question);
+      return answer === undefined ? ctx.storyteller.decide(question) : question.type === 'freeform' ? question.schema.parse(answer) : answer;
+    } }, preview: ctx.preview, ability: ctx.ability, action: ctx.action, attack: ctx.attack, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
   };
 }

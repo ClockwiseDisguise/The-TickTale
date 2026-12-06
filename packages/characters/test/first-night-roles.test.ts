@@ -91,9 +91,9 @@ describe('三件套首夜经引擎跑通', () => {
         "type": "noOutsiders"
       }, {
         "type": "twoPlayersOneRole", "players": [{
-            "seat": 4
-          }, {
             "seat": 1
+          }, {
+            "seat": 4
           }], "role": "fixture-minion"
       }]);
     const engine = createGameEngine({
@@ -108,7 +108,7 @@ describe('三件套首夜经引擎跑通', () => {
       type: 'noOutsiders'
     });
     const investigator = pairOf(learnFor(state, 3));
-    expect(investigator.seats).toEqual([4, 1]);
+    expect(investigator.seats).toEqual([1, 4]);
     expect(investigator.role).toBe('fixture-minion');
     expect(state.journal.entries.filter((entry) => entry.event.type === 'information.received' && entry.event.actualMessage.type !== 'identity' &&
       entry.audience.kind === 'seat' &&
@@ -137,9 +137,9 @@ describe('三件套首夜经引擎跑通', () => {
           "type": "noOutsiders"
         }, {
           "type": "twoPlayersOneRole", "players": [{
-              "seat": 4
-            }, {
               "seat": 1
+          }, {
+            "seat": 4
             }], "role": "fixture-minion"
         }]),
       random,

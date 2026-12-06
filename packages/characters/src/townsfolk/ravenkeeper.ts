@@ -1,4 +1,5 @@
-import { learnInformation, playerRef, informationRef } from '../ability/ability.js';
+import { playerRef, informationRef } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 import type { DeathEvent, GameInformation, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /** 守鸦人看到的信息：所选玩家的角色。 */
@@ -20,12 +21,11 @@ async function learnRoleOnNightDeath(ctx: PluginContext, event: DeathEvent): Pro
       prompt: '守鸦人：选择一名玩家，你会得知他的角色',
       candidates: ctx.players.map(playerRef),
     });
-    const seen = await ctx.registration.identity(target, 'role', 'selectedRole');
-    await learnInformation(ctx, {
-      type: 'playerRole', player: informationRef(target), role: seen.role
-    }, {
-      consideredSeats: [target.seat]
-    });
+    await planInformation(ctx, { prompt: '守鸦人：选择告知所选玩家的角色',
+      reads: [{ player: target, reading: 'role', purpose: 'selectedRole' }],
+      messages: ctx.scriptRoles.map(role => ({ type: 'playerRole', player: informationRef(target), role: role.id })),
+      evaluate: identities => [{ type: 'playerRole', player: informationRef(target), role: identities.get(target.seat)!.role }],
+      consideredSeats: [target.seat] });
   });
 }
 /**

@@ -16,7 +16,7 @@ async function exchange(ctx: NightContext): Promise<void> {
       candidates: demons.map(playerRef), count: { min: 1, max: 1 },
     }))[0]!;
     const targets = await ctx.chooseFor(demon).players({
-      prompt: '理发师死亡：可以选择两名玩家交换角色（不能选择其他恶魔），或留空放弃',
+      prompt: '请选择两名玩家交换角色，或本次不使用：', choiceOperation: 'exchange',
       candidates: ctx.players.filter(player => player.team !== 'demon' || player.seat === demon.seat).map(playerRef),
       count: 2, optional: true,
     });

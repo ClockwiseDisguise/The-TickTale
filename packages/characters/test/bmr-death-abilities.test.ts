@@ -55,6 +55,19 @@ it.each(['fool', 'tealady'])('酒鬼可按新镇民 %s 发牌而不获得真实�
 });
 
 describe('茶艺师的动态邻座保护', () => {
+  it('真实间谍邻座的预览只返回待裁量，实际下刀才登记并保护', async () => {
+    const players = teaTable(); players[4]!.role = 'spy'; players[4]!.alignment = 'evil';
+    const h = harness(players, [{ alignment: 'good' }]);
+    const before = h.state.journal.entries.length;
+    await expect(h.context(4).preview.death({ seat: 2, alive: true })).resolves.toMatchObject({ state: 'needsRuling', protected: false });
+    expect(h.state.journal.entries).toHaveLength(before);
+    expect(h.context(2).state.usesRemaining?.fool).toBeUndefined();
+    await h.attack(2);
+    expect(h.playerAt(2).alive).toBe(true);
+    expect(h.state.journal.entries.find(entry => entry.event.type === 'registration.resolved' && entry.event.seat === 5)).toMatchObject({
+      audience: { kind: 'truth' }, event: { after: { alignment: 'good' } },
+    });
+  });
   it.each<{ tags: readonly DeathTag[] }>([{ tags: ['demon-ability'] }, { tags: ['execution'] }, { tags: [] }])('保护左右邻座免于死亡（$tags）', async ({ tags }) => {
     const h = harness(teaTable());
     for (const seat of [2, 5]) {

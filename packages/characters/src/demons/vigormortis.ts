@@ -8,9 +8,9 @@ import { scheduleDemonSetup } from './first-night.js';
 interface RetainedRecord { readonly minion: number; readonly direction: 1 | -1; readonly poison?: BmrMaladyRecord }
 const records = (ctx: PluginContext) => (ctx.state.vigormortis as readonly RetainedRecord[] | undefined) ?? [];
 
-async function clear(ctx: PluginContext, preserveMastermind = false): Promise<void> {
+async function clear(ctx: PluginContext, sourceDied = false): Promise<void> {
   const previous = records(ctx);
-  const preserved = preserveMastermind ? previous.filter(record => ctx.players.find(player => player.seat === record.minion)?.role === 'mastermind') : [];
+  const preserved = sourceDied ? previous.filter(record => ctx.interactions.retention({ seat: record.minion, alive: false }).persistAfterSourceDeath) : [];
   await ctx.update(draft => {
     for (const record of previous) if (record.poison) draft.effects.end(record.poison.effectId);
     if (preserved.length) draft.state.vigormortis = preserved.map(record => ({ minion: record.minion, direction: record.direction } satisfies RetainedRecord));
@@ -46,11 +46,12 @@ async function attack(ctx: NightContext): Promise<void> {
   if (!sourceActive(ctx)) return;
   await ctx.action.run('kill', async () => {
     const target = await ctx.choose.player({ prompt: '亡骨魔：选择一名玩家，他死亡；被你杀死的爪牙保留能力', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
+    ctx.attack.record({ kind: 'attack', targets: [target.seat] });
+    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     const minion = ctx.players.find(player => player.seat === target.seat);
     const canRetain = minion?.alive && minion.team === 'minion';
-    if (canRetain) await ctx.retainAbility(target, ['minion'], { persistAfterSourceDeath: minion.role === 'mastermind' });
+    if (canRetain) await ctx.retainAbility(target, ['minion'], ctx.interactions.retention(target));
     const result = await ctx.kill(target, { tags: ['demon-ability'] });
     const died = result.actuallyDied.some(player => player.seat === target.seat);
     if (canRetain && !died) await ctx.releaseRetainedAbility(target);

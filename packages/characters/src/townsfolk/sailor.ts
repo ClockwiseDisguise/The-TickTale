@@ -1,6 +1,6 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { impaired, playerRef } from '../ability/ability.js';
 import { chooseBmrDrunk, clearBmrMalady, synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 
 const record = (ctx: PluginContext) => ctx.state.sailor as BmrMaladyRecord | undefined;
@@ -15,7 +15,6 @@ async function drink(ctx: NightContext): Promise<void> {
     });
     const candidates = chosen.seat === ctx.self.seat ? [chosen] : [playerRef(ctx.self), chosen];
     const target = await chooseBmrDrunk(ctx, candidates, '水手：指定水手或他选择的玩家之一醉酒');
-    await confirmAction(ctx, { action: 'drink', targets: [chosen.seat], drunkSeat: target.seat, impaired: impaired(ctx), ...ctx.preview.effect(target, 'drunk') });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
       ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', targetSeat: chosen.seat });
       return;
@@ -35,6 +34,9 @@ export const sailor = defineCharacter('sailor', '水手', {
   hooks: {
     onFirstNight: drink, onNight: drink, onDusk: clear, onAbilityLost: clear,
     onStatusChanged: (ctx, event) => synchronizeBmrMalady(ctx, event, record(ctx)),
-    passive: { deathImmunity: (ctx, intent) => ctx.self.alive && !impaired(ctx) && intent.target.seat === ctx.self.seat },
+    passive: {
+      deathPreview: (ctx, intent) => ctx.self.alive && !impaired(ctx) && intent.target.seat === ctx.self.seat,
+      deathImmunity: (ctx, intent) => ctx.self.alive && !impaired(ctx) && intent.target.seat === ctx.self.seat,
+    },
   },
 });

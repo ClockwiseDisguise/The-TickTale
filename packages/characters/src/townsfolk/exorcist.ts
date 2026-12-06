@@ -17,14 +17,14 @@ async function exorcise(ctx: NightContext): Promise<void> {
       prompt: '驱魔人：选择一名与上个夜晚不同的玩家，若他是恶魔，他今晚不会因自身能力被唤醒',
       candidates: ctx.players.filter(player => player.seat !== lastTarget).map(playerRef),
     });
-    await confirmAction(ctx, { action: 'exorcise', targets: [target.seat], impaired: impaired(ctx) });
+    await confirmAction(ctx, { action: 'exorcise', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
     // 即使醉毒也移动“被选择”标记，限制下一夜的目标。
     await ctx.update(draft => { draft.state.exorcist = { lastTarget: target.seat } satisfies ExorcistRecord; });
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;
     }
-    const identity = await ctx.registration.identity(target, 'role', 'selectedRole');
+    const identity = await ctx.registration.identity(target, 'team', 'selectedRole');
     if (identity.team !== 'demon') {
       ctx.action.resolve({ outcome: 'noChange', targetSeat: target.seat });
       return;

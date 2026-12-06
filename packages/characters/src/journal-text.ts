@@ -5,7 +5,7 @@ import { renderInformation } from './reference.js';
 const abilityNames: Record<string, string> = {
   information: '获取信息', divination: '占卜', executionInformation: '获知处决角色', protection: '保护',
   deathInformation: '死亡后获取信息', setup: '开局设置', identityEffect: '认知身份效果', master: '选择主人',
-  voteSettlement: '投票结算', winCondition: '胜负判定', poison: '投毒', recognition: '邪恶互认', kill: '夜间击杀',
+  voteSettlement: '投票结算', winCondition: '胜负判定', winClaim: '胜利条件', poison: '投毒', recognition: '邪恶互认', kill: '夜间击杀',
   succession: '恶魔传位', settlePoison: '结算旧中毒', redirect: '转移死亡', shot: '猎手射击', nomination: '提名触发',
   grimoire: '查看魔典', takeover: '接任恶魔', decision: '说书决策', passive: '被动能力',
   survival: '首次免死', surviveFirstDeath: '首次假死', assassinate: '刺杀',
@@ -72,6 +72,10 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
   if (typeof answer === 'number' || typeof answer === 'string') return String(answer);
   if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : journalRoleName(value)).join('、') || '无';
   if ('type' in answer) return renderInformation(answer, name);
+  if ('reference' in answer && 'message' in answer) return `参考：${renderInformation(answer.reference, name)}；实际告知：${renderInformation(answer.message, name)}`;
+  if ('message' in answer && 'helpsTeamWin' in answer) return `${renderInformation(answer.message, name)}；${answer.helpsTeamWin ? '有助' : '无助'}当前阵营获胜`;
+  if ('message' in answer && 'truths' in answer) return `${renderInformation(answer.message, name)}；真假：${answer.truths.map(truth => truth ? '真' : '假').join('、')}`;
+  if ('planId' in answer) return '已选定本次信息与登记依据';
   return [answer.role ? journalRoleName(answer.role) : '', answer.team ? teamNames[answer.team] : '', answer.alignment ? faction(answer.alignment) : ''].filter(Boolean).join('、') || '未指定身份';
 }
 
@@ -83,6 +87,9 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
   const target = (event: { targetSeat?: number }) => event.targetSeat === undefined ? '' : `；目标：${name(event.targetSeat)}`;
   const rule = (key: string) => ruleNames[key] ?? key;
   switch (event.type) {
+    case 'interaction.applied': return `相克 ${event.ruleId}@${event.revision} 在 ${event.stage} 阶段生效。`;
+    case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
+    case 'ability.announced': return event.text;
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';
     case 'grimoire.display': return { authorized: '魔典展示已获批准，等待主动查看。', opened: '已打开魔典。', collapsed: '已收起魔典，可在授权期间再次查看。', ended: '本次魔典展示已结束。' }[event.state];
     case 'game.started': return '对局开始。';
@@ -96,6 +103,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
         : claim.type === 'statement' ? claim.text
         : klutzSeat !== undefined ? `以呆瓜身份公开选择${name(klutzSeat)}`
         : claim.type === 'custom' && claim.tag === 'gossip' ? `公开造谣${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.type === 'custom' && claim.tag === 'goblin' ? '公开宣称自己是哥布林'
         : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}`
         : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
       return `${name(event.seat)}公开声明：${text}。`;
@@ -114,6 +122,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
         : `${role ? `当时角色：${role}` : '当时角色未知'}；${channel}`;
       return `${name(event.recipientSeat)}收到信息（${context}）：${renderInformation(event.actualMessage, name)}`;
     }
+    case 'information.rulingRecorded': return `${ability(event)}；已记录本次信息裁量依据（${{ truthful: '真实信息', unrestricted: '信息不受真假约束', false: '错误信息', oneTrue: '恰好一真一假', bothFalse: '两条均假', helpful: '有助当前阵营获胜', unhelpful: '无助当前阵营获胜' }[event.policy]}）。`;
     case 'action.started': return `${ability(event)}开始（${event.mode === 'simulated' ? '模拟行动' : '实际行动'}${event.sourceRole ? `；来源角色：${journalRoleName(event.sourceRole)}` : ''}）${event.parentActionId ? `；父行动：${event.parentActionId}` : ''}。`;
     case 'action.resolved': {
       const reasonText = event.reason === 'notTownsfolk'
@@ -136,7 +145,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     }
     case 'registration.resolved': {
       const identity = (value: typeof event.before) => 'role' in value ? `${journalRoleName(value.role)}、${teamNames[value.team]}、${faction(value.alignment)}` : statusText(value);
-      return `${name(event.seat)}的${{ role: '角色', alignment: '阵营', status: '状态' }[event.reading]}判定（询问者：${event.askerSeat === null ? '无' : name(event.askerSeat)}）：${identity(event.before)} → ${identity(event.after)}。`;
+      return `${name(event.seat)}的${{ role: '角色', team: '队伍', alignment: '阵营', status: '状态' }[event.reading]}判定（询问者：${event.askerSeat === null ? '无' : name(event.askerSeat)}）：${identity(event.before)} → ${identity(event.after)}。`;
     }
     case 'setup.applied': return `${ability(event)}；设置依据：${rule(event.rule)}${event.countDelta === undefined ? '' : `；数量调整：${event.countDelta >= 0 ? '+' : ''}${event.countDelta}`}${target(event)}${event.selectedRole ? `；认知角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'rule.applied': return `${ability(event)}；规则：${rule(event.rule)}${target(event)}${event.votesBefore === undefined ? '' : `；票重 ${event.votesBefore} → ${event.votesAfter ?? '未指定'}`}${event.winner ? `；${faction(event.winner)}阵营获胜` : ''}。`;

@@ -107,8 +107,8 @@ describe('教授的一次性公开死者复活', () => {
     expect(h.selected()).toHaveLength(1);
   });
 
-  it('按角色登记复活被当作镇民的间谍，保持其真实角色与邪恶阵营', async () => {
-    const h = harness([[4], { role: 'target', team: 'townsfolk' }]);
+  it('按队伍登记复活被当作镇民的间谍，保持其真实角色与邪恶阵营', async () => {
+    const h = harness([[4], { team: 'townsfolk' }]);
     h.player(4).role = 'spy';
     await h.act();
     expect(h.player(4).alive).toBe(true);
@@ -117,8 +117,8 @@ describe('教授的一次性公开死者复活', () => {
     expect(h.consumed()).toBe(0);
   });
 
-  it('登记仍是间谍时不能复活，但同样消耗', async () => {
-    const h = harness([[4], { role: 'spy', team: 'minion' }]);
+  it('登记仍是爪牙时不能复活，但同样消耗', async () => {
+    const h = harness([[4], { team: 'minion' }]);
     h.player(4).role = 'spy';
     await h.act();
     expect(h.player(4).alive).toBe(false);

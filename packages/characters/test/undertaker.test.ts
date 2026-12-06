@@ -1,5 +1,6 @@
 import { fixtureJournal } from './effect-fixture.js';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { fixtureRegistration } from './effect-fixture.js';
 import { memorySnapshot, memoryUpdate } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { DeathEvent, GameInformation, NightContext, PlayerRef, RoleId, Team, } from '@ticktale/core';
@@ -36,12 +37,12 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
       alignment: 'good',
     }),
     players: players.map(player => fixturePlayer(player)),
+    scriptRoles: players.map(player => ({ id: player.role ?? 'washerwoman', team: player.team ?? 'townsfolk' })),
     get state() {
       return memorySnapshot(state);
     },
     update: memoryUpdate(state),
-    registration: {
-      identity: async (target: PlayerRef) => {
+    registration: fixtureRegistration(async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec)
           throw new Error(`no player at seat ${target.seat}`);
@@ -52,8 +53,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[]): Harness 
           team,
           alignment: team === 'minion' || team === 'demon' ? 'evil' : 'good',
         };
-      },
-    },
+      }),
     inform: async (info: GameInformation) => {
       await journal.inform(info);
       learned.push(info);

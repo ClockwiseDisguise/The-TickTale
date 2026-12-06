@@ -26,6 +26,7 @@ async function learnOutsiders(ctx: NightContext): Promise<void> {
     } };
     const answer = await ctx.storyteller.decide({
       type: 'freeform', prompt: '教父醉酒或中毒：请编辑要告知的外来者角色列表', schema,
+      form: { type: 'roleListInformation', allowedRoleIds: allowed, minCount: 0, maxCount: Math.min(ctx.players.length, allowed.length), value: truth },
       reference: { reason: 'malady', truth },
     });
     await ctx.inform(schema.parse(answer));
@@ -54,7 +55,7 @@ async function revenge(ctx: NightContext): Promise<void> {
   await ctx.action.run('kill', async () => {
     await ctx.update(draft => { draft.state.godfather = { resolvedDay: ctx.clock.dayNumber } satisfies GodfatherRecord; });
     const target = await ctx.choose.player({ prompt: '教父：今天有外来者死亡，选择一名玩家，他死亡', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target) });
+    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target) }, { confirmationPolicy: 'routine' });
     if (impaired(ctx) || !ctx.ability.active) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

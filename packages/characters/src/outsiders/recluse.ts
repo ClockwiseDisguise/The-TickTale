@@ -1,6 +1,6 @@
 import type { IdentityRegistrationEvent, RegisteredIdentity, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { registerAsRole } from '../ability/register-as-role.js';
+import { registerAsRole, registerAsRoleCandidates } from '../ability/register-as-role.js';
 /**
 * 陌客的登记按查询面分开裁定：
 *
@@ -25,5 +25,6 @@ export const recluse = defineCharacter('recluse', '陌客', {
   team: 'outsider',
   hooks: {
     onIdentityRegistration: registerAsEvil,
+    onIdentityRegistrationOptions: (ctx, event) => registerAsRoleCandidates(ctx, event, { teams: ['minion', 'demon'], alignment: 'evil' }),
   },
 });

@@ -246,7 +246,7 @@ describe('理发师死亡后的恶魔选择', () => {
     expect(h.player(3)).toMatchObject({ role: 'villager', alignment: 'evil', alive: false });
     expect(h.player(4)).toMatchObject({ role: 'assassin', alignment: 'good', alive: true });
     const choice = h.state.journal.entries.find(entry => entry.event.type === 'choice.made');
-    expect(choice?.event).toMatchObject({ chooserSeat: 2, selection: { seats: [3, 4] } });
+    expect(choice?.event).toMatchObject({ chooserSeat: 2, selection: { seats: [3, 4] }, grantedByOther: true, choiceOperation: 'exchange' });
     // The Demon is woken by another character's ability, so this does not
     // count as a wake caused by its own ability for the Chambermaid.
     expect(h.ctx().nightAwakened).not.toContain(2);
@@ -260,6 +260,8 @@ describe('理发师死亡后的恶魔选择', () => {
     await h.act(1);
     expect(h.player(3).role).toBe('assassin');
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'choice.passed')).toHaveLength(1);
+    expect(h.state.journal.entries.find(entry => entry.event.type === 'choice.passed')?.event)
+      .toMatchObject({ choiceOperation: 'exchange', grantedByOther: true });
   });
 
   it('死亡时中毒不会授予恶魔换角', async () => {

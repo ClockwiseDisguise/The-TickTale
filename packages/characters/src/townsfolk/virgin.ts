@@ -1,6 +1,7 @@
 import type { NominationEvent, NominationResponse, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired } from '../ability/ability.js';
+import { actualDayUse, knowledgeWindow, publiclyAliveAt } from '../ability/day-knowledge.js';
 
 const ABILITY = 'virgin';
 function isSpent(ctx: PluginContext): boolean {
@@ -35,7 +36,7 @@ async function executeTownsfolkNominator(ctx: PluginContext, event: NominationEv
       });
       return;
     }
-    const nominator = await ctx.registration.identity(event.nominator, 'role', 'nominationTrigger');
+    const nominator = await ctx.registration.identity(event.nominator, 'team', 'nominationTrigger');
     if (nominator.team === 'townsfolk') {
       await confirmAction(ctx, { action: 'virgin-execution', targets: [event.nominator.seat], impaired: false });
       ctx.action.rule({
@@ -56,6 +57,12 @@ async function executeTownsfolkNominator(ctx: PluginContext, event: NominationEv
 /** 贞洁者：首次被提名时，若提名者是镇民，他立刻被处决，当日提名随之关闭。 */
 export const virgin = defineCharacter('virgin', '贞洁者', {
   team: 'townsfolk',
+  dayAbilities: {
+    actual: (ctx, id) => id === ABILITY ? actualDayUse(ctx, ctx.state.usesRemaining?.[ABILITY] ?? 1) : undefined,
+    nominationReference: ctx => ({ remaining: ctx.state.usesRemaining?.[ABILITY] ?? 1 }),
+    project: view => { const { since, entries } = knowledgeWindow(view); const used = since.some(entry => entry.event.type === 'nomination.made'
+      && entry.event.nominee === view.seat && publiclyAliveAt(entries, view.seat, entry)); return { abilities: [], remaining: used ? 0 : 1 }; },
+  },
   hooks: {
     onNomination: executeTownsfolkNominator,
   },

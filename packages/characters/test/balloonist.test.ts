@@ -18,7 +18,8 @@ function harness(answers: unknown[], withRecluse = false) {
     testPlayer(3,{role:'imp',alignment:'evil'}),testPlayer(4,{role:'poisoner',alignment:'evil'}),testPlayer(5,{role:'saint',alive:false})]);
   if(withRecluse)state.players[1]!.role='recluse';
   const questions: unknown[] = [];
-  const script = createStubDecisionGateway(answers);
+  const script = createStubDecisionGateway(answers.map(answer => Array.isArray(answer) && answer.length === 1
+    ? { type: 'balloonistPlayer', player: { seat: answer[0] } } : answer));
   const gateway: DecisionGateway = { ...script, open(request) { questions.push(request.question); return script.open(request); } };
   const host = createTestHost(state,registry,gateway);
   const context = () => host.factory.buildNightContext({owner:state.players[0]!,role:'balloonist',nightNumber:state.dayNumber+1,
@@ -54,16 +55,10 @@ describe('Balloonist current rules',()=>{
     expect(h.state.journal.entries.filter(e=>e.event.type==='action.resolved').map(e=>e.event.type==='action.resolved'?e.event.outcome:'')).toEqual(['effective','ineffective','effective']);
   });
   it('uses registration results for the shown player rather than its true role',async()=>{
-    const h=harness([[2],[1]]);
-    const ctx=h.context(),identity=ctx.registration.identity;
-    await h.run({...ctx,registration:{...ctx.registration,identity:async(player,reading,purpose)=>{
-      const seen=await identity(player,reading,purpose);return player.seat===2?{...seen,role:'poisoner',team:'minion'}:seen;
-    }}});
-    const next=h.context(),nextIdentity=next.registration.identity;
-    await h.run({...next,registration:{...next.registration,identity:async(player,reading,purpose)=>{
-      const seen=await nextIdentity(player,reading,purpose);return player.seat===2?{...seen,role:'poisoner',team:'minion'}:seen;
-    }}});
+    const h=harness([[2],[5]],true);
+    await h.run();await h.run();
     expect(h.received()).toHaveLength(2);
+    expect(h.state.journal.entries.some(entry=>entry.event.type==='registration.resolved'&&entry.event.query?.purpose==='balloonistPrevious')).toBe(true);
   });
   it('Vortox permits the first notification and then requires the same type, even while poisoned',async()=>{
     const h=harness([[2],[1]]);
@@ -80,20 +75,21 @@ describe('Balloonist current rules',()=>{
     const h=harness([[2],[1]]);await h.run();await h.plugin.hooks.onAbilityLost!(h.host.factory.buildContext(h.state.players[0]!),{reason:'death'});
     await h.run();expect(h.received()).toHaveLength(2);
   });
-  it('permits consecutive notifications of the same Recluse using separate real registration decisions',async()=>{
-    const h=harness([[2],{role:'recluse',team:'outsider'},{role:'imp',team:'demon'},[2]],true);
+  it('permits consecutive notifications of the same Recluse using distinct query purposes in one plan',async()=>{
+    const h=harness([[2],[2]],true);
     await h.run();await h.run();
     expect(h.received()).toEqual([{type:'balloonistPlayer',player:{seat:2}},{type:'balloonistPlayer',player:{seat:2}}]);
-    expect(h.questions.filter(q=>(q as {type:string}).type==='registerPlayer')).toHaveLength(2);
-    const prompts=h.questions.filter(q=>(q as {type:string}).type==='registerPlayer').map(q=>(q as {prompt:string}).prompt);
-    expect(prompts[0]).toContain('上次告知');expect(prompts[1]).toContain('本次候选');
+    expect(h.questions.filter(q=>(q as {type:string}).type==='registerPlayer')).toHaveLength(0);
+    const registrations=h.state.journal.entries.filter(entry=>entry.event.type==='registration.resolved');
+    expect(registrations).toHaveLength(1);
+    expect(registrations[0]?.event).toMatchObject({query:{targetSeat:2,reading:'role'}});
   });
   it('can repeat the same Recluse under Vortox using the previous player’s approved registration',async()=>{
-    const h=harness([[2],{role:'imp',team:'demon'},[2]],true);
+    const h=harness([[2],[2]],true);
     await h.run({...h.context(),informationPolicy:{falseTownsfolk:true}});
     await h.run({...h.context(),informationPolicy:{falseTownsfolk:true}});
     expect(h.received()).toEqual([{type:'balloonistPlayer',player:{seat:2}},{type:'balloonistPlayer',player:{seat:2}}]);
-    expect(h.questions.filter(q=>(q as {type:string}).type==='registerPlayer')).toHaveLength(1);
+    expect(h.questions.filter(q=>(q as {type:string}).type==='registerPlayer')).toHaveLength(0);
   });
   it.each(['poison','vortox'])('records a truthful alternative when %s delivers a definite type violation',async cause=>{
     const h=harness([[2],[2]]);await h.run();

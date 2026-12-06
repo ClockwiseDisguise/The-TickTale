@@ -96,7 +96,7 @@ describe('水手的醉酒与常驻免死', () => {
 
   it('穿透死亡绕过清醒水手的保护', async () => {
     const h = harness(sailor, []);
-    expect(await h.ctx(5).preview.death({ seat: 1, alive: true })).toEqual({ protected: true });
+    expect(await h.ctx(5).preview.death({ seat: 1, alive: true })).toMatchObject({ state: 'knownProtected', protected: true });
     await h.attack(1, ['pierce']);
     expect(h.player(1).alive).toBe(false);
   });
@@ -156,7 +156,7 @@ describe('旅店老板分开处理保护与醉酒的时限', () => {
   it('穿透死亡仍会杀死受保护者', async () => {
     const h = harness(innkeeper, [[2, 3], [2]]);
     await h.act();
-    expect(await h.ctx(5).preview.death({ seat: 3, alive: true })).toEqual({ protected: true });
+    expect(await h.ctx(5).preview.death({ seat: 3, alive: true })).toMatchObject({ state: 'knownProtected', protected: true });
     await h.attack(3, ['pierce']);
     expect(h.player(3).alive).toBe(false);
   });
@@ -313,7 +313,7 @@ describe.each([
     expect(h.player(2).alive).toBe(false);
   });
 
-  it.each([false, true])('正式确认前不落效果，确认时重新检查来源醉毒（中途失效：%s）', async disable => {
+  it.each([false, true])('最终裁量前不落效果，提交时重新检查来源醉毒（中途失效：%s）', async disable => {
     const gateway = createDecisionGateway();
     const h = harness(plugin, [], false, gateway);
     const action = h.act();
@@ -322,13 +322,18 @@ describe.each([
     await expect.poll(() => gateway.pending()[0]?.kind).toBe('storyteller');
     if (plugin.id !== 'courtier') {
       expect(gateway.pending()[0]!.question).toMatchObject({ type: 'choosePlayer', count: { min: 1, max: 1 } });
+      expect(h.drunk(2)).toBe(false);
+      expect(h.player(2).status.effects).toEqual([]);
+      if (disable) await h.afflict(1, 'poisoned');
       gateway.answer(gateway.pending()[0]!.id, [2]);
+      await expect.poll(() => gateway.pending().length).toBe(0);
+    } else {
+      await expect.poll(() => (gateway.pending()[0]?.question as { form?: { type?: string } } | undefined)?.form?.type).toBe('confirmation');
+      expect(h.drunk(2)).toBe(false);
+      expect(h.player(2).status.effects).toEqual([]);
+      if (disable) await h.afflict(1, 'poisoned');
+      gateway.answer(gateway.pending()[0]!.id, { confirmed: true });
     }
-    await expect.poll(() => (gateway.pending()[0]?.question as { form?: { type?: string } } | undefined)?.form?.type).toBe('confirmation');
-    expect(h.drunk(2)).toBe(false);
-    expect(h.player(2).status.effects).toEqual([]);
-    if (disable) await h.afflict(1, 'poisoned');
-    gateway.answer(gateway.pending()[0]!.id, { confirmed: true });
     await action;
     expect(h.drunk(2)).toBe(!disable);
   });

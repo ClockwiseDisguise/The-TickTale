@@ -1,5 +1,6 @@
-import { impaired, informationRef, learnInformation, playerRef } from '../ability/ability.js';
-import type { DeathEvent, NightContext, PlayerRef, PluginContext, RoleId } from '@ticktale/core';
+import { impaired, informationRef, playerRef } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
+import type { DeathEvent, NightContext, PlayerRef, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
 interface GrandmotherRecord {
@@ -18,41 +19,39 @@ function grandmotherRecord(ctx: PluginContext): GrandmotherRecord | undefined {
 async function chooseGrandchild(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const impairedAbility = impaired(ctx);
-    const candidates: { player: PlayerRef; role: RoleId }[] = [];
+    const candidates: PlayerRef[] = [];
     for (const player of ctx.players) {
       if (!impairedAbility && (await ctx.registration.identity(player, 'alignment')).alignment !== 'good')
         continue;
-      const role = (await ctx.registration.identity(player, 'role')).role;
-      candidates.push({
-        player: playerRef(player), role
-      });
+      candidates.push(playerRef(player));
     }
     const [picked] = await ctx.storyteller.decide({
       type: 'choosePlayer',
       prompt: impairedAbility
         ? '祖母醉酒或中毒：请说书人选择一名要告知祖母的玩家；随后可调整告知的角色，不建立孙子关系'
         : '祖母：请说书人指定一名善良玩家作为孙子；祖母将得知该玩家及其角色，无需自行选择',
-      candidates: candidates.map(candidate => candidate.player),
+      candidates,
       count: {
         min: 1, max: 1
       },
     });
-    const chosen = candidates.find(candidate => candidate.player.seat === picked?.seat);
+    const chosen = candidates.find(candidate => candidate.seat === picked?.seat);
     if (!chosen) {
       throw new Error('祖母：说书人没有选出玩家');
     }
     if (!impairedAbility) {
       await ctx.update(draft => {
         draft.state.grandmother = {
-          seat: chosen.player.seat
+          seat: chosen.seat
         } satisfies GrandmotherRecord;
       });
     }
-    await learnInformation(ctx, {
-      type: 'playerRole', player: informationRef(chosen.player), role: chosen.role
-    }, {
-      consideredSeats: [chosen.player.seat],
-    });
+    // Relationship is already established at the original acceptance boundary.
+    await planInformation(ctx, { prompt: '祖母：选择告知已指定玩家的角色',
+      reads: [{ player: chosen, reading: 'role' }],
+      messages: ctx.scriptRoles.map(role => ({ type: 'playerRole', player: informationRef(chosen), role: role.id })),
+      evaluate: identities => [{ type: 'playerRole', player: informationRef(chosen), role: identities.get(chosen.seat)!.role }],
+      consideredSeats: [chosen.seat] });
   });
 }
 

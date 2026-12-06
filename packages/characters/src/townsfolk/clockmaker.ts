@@ -1,4 +1,4 @@
-import { learnInformation } from '../ability/ability.js';
+import { planInformation } from '../ability/information-plan.js';
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 
@@ -39,24 +39,14 @@ export function nearestDistance(seats: readonly number[], from: readonly number[
 async function learnDemonMinionDistance(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const seats = ctx.players.map(player => player.seat);
-    const demons: number[] = [];
-    const minions: number[] = [];
-    for (const player of ctx.players) {
-      const seen = await ctx.registration.identity(player, 'role');
-      if (seen.team === 'demon')
-        demons.push(player.seat);
-      else if (seen.team === 'minion')
-        minions.push(player.seat);
-    }
-    let count = 0;
-    const nearest = nearestDistance(seats, demons, minions);
-    if (nearest !== undefined)
-      count = nearest;
-    await learnInformation(ctx, {
-      type: 'demonMinionDistance', count
-    }, {
-      consideredSeats: [...demons, ...minions],
-    });
+    await planInformation(ctx, { prompt: '钟表匠：选择恶魔与最近爪牙的距离',
+      registrationEquivalence: identity => identity.team,
+      reads: ctx.players.map(player => ({ player, reading: 'role' })),
+      messages: Array.from({ length: Math.floor(seats.length / 2) + 1 }, (_, count) => ({ type: 'demonMinionDistance', count })),
+      evaluate: identities => [{ type: 'demonMinionDistance', count: nearestDistance(seats,
+        [...identities.values()].filter(identity => identity.team === 'demon').map(identity => identity.seat),
+        [...identities.values()].filter(identity => identity.team === 'minion').map(identity => identity.seat)) ?? 0 }],
+      consideredSeats: seats });
   });
 }
 

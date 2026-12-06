@@ -21,6 +21,7 @@ async function attack(ctx: NightContext): Promise<void> {
     let deaths = 0;
     for (let index = 0; index < attacks && currentSource(ctx); index++) {
       const options = {
+        choiceOperation: 'kill' as const, choiceIndex: index + 1, choiceTotal: attacks,
         prompt: attacks === 3 ? `珀：蓄力后必须选择第 ${index + 1} 名不同玩家，他死亡` : '珀：选择一名玩家令他死亡，或留空蓄力以便下次攻击三人',
         candidates: ctx.players.filter(player => !chosen.includes(player.seat)).map(playerRef),
       };
@@ -28,13 +29,15 @@ async function attack(ctx: NightContext): Promise<void> {
         ? await ctx.choose.player({ ...options, optional: true })
         : await ctx.choose.player(options);
       if (!target) {
-        await confirmAction(ctx, { action: 'charge', targets: [], impaired: impaired(ctx) });
+        ctx.attack.record({ kind: 'charge', targets: [] });
+        await confirmAction(ctx, { action: 'charge', targets: [], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
         if (currentSource(ctx)) await ctx.update(draft => { draft.state.po = { charged: true } satisfies PoRecord; });
         ctx.action.resolve({ outcome: currentSource(ctx) ? 'scheduled' : 'ineffective' });
         return;
       }
       chosen.push(target.seat);
-      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, attacks, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
+      ctx.attack.record({ kind: 'attack', targets: [target.seat] });
+      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, attacks, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
       if (currentSource(ctx) && index === 0) await ctx.update(draft => { draft.state.po = { charged: false } satisfies PoRecord; });
       if (impaired(ctx) || !currentSource(ctx)) continue;
       const result = await ctx.kill(target, { tags: ['demon-ability'] });

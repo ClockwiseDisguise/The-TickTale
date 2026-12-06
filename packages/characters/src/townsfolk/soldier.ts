@@ -12,6 +12,7 @@ export const soldier = defineCharacter('soldier', '士兵', {
   team: 'townsfolk',
   hooks: {
     passive: {
+      deathPreview: (ctx, intent) => !impaired(ctx) && intent.target.seat === ctx.self.seat && intent.tags.includes('demon-ability'),
       effectImmunity: (ctx, intent) =>
         !impaired(ctx) &&
         intent.target.seat === ctx.self.seat &&

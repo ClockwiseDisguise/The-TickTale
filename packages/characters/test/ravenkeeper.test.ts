@@ -1,5 +1,6 @@
 import { fixtureJournal } from './effect-fixture.js';
 import { fixtureAbility, fixturePlayer } from './effect-fixture.js';
+import { fixtureRegistration } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { DeathEvent, GameInformation, PlayerRef, PluginContext, RoleId, Team, } from '@ticktale/core';
 import { ravenkeeper } from '../src/index.js';
@@ -35,6 +36,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[], targetSea
       alignment: 'good',
     }),
     players: players.map(player => fixturePlayer(player)),
+    scriptRoles: players.map(player => ({ id: player.role ?? 'washerwoman', team: player.team ?? 'townsfolk' })),
     state: {},
     choose: {
       player: async (question: {
@@ -48,8 +50,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[], targetSea
         return target;
       },
     },
-    registration: {
-      identity: async (target: PlayerRef) => {
+    registration: fixtureRegistration(async (target: PlayerRef) => {
         const spec = bySeat.get(target.seat);
         if (!spec)
           throw new Error(`no player at seat ${target.seat}`);
@@ -60,8 +61,7 @@ function makeHarness(selfSeat: number, players: readonly PlayerSpec[], targetSea
           team,
           alignment: team === 'minion' || team === 'demon' ? 'evil' : 'good',
         };
-      },
-    },
+      }),
     inform: async (info: GameInformation) => {
       await journal.inform(info);
       learned.push(info);

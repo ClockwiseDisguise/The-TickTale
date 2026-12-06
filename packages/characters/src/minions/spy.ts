@@ -1,6 +1,6 @@
 import type { GrimoireSeat, NightContext, IdentityRegistrationEvent, RegisteredIdentity, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { registerAsRole } from '../ability/register-as-role.js';
+import { registerAsRole, registerAsRoleCandidates } from '../ability/register-as-role.js';
 import { drunkDisguiseCandidates } from '../outsiders/drunk.js';
 
 /** The host owns this temporary display. No grimoire is delivered through learn. */
@@ -51,5 +51,6 @@ async function registerAsGood(ctx: PluginContext, event: IdentityRegistrationEve
 }
 export const spy = defineCharacter('spy', '间谍', {
   team: 'minion', firstNightOrder: 294, order: 294,
-  hooks: { onFirstNight: openGrimoire, onNight: openGrimoire, onIdentityRegistration: registerAsGood },
+  hooks: { onFirstNight: openGrimoire, onNight: openGrimoire, onIdentityRegistration: registerAsGood,
+    onIdentityRegistrationOptions: (ctx, event) => registerAsRoleCandidates(ctx, event, { teams: ['townsfolk', 'outsider'], alignment: 'good' }) },
 });

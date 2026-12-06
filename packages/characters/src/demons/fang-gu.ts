@@ -14,7 +14,8 @@ export const fangGu = defineCharacter('fanggu', '方古', {
     onNight: async ctx => {
       await ctx.action.run('kill', async () => {
         const target = await ctx.choose.player({ prompt: '方古：选择一名玩家，他死亡；本局首次杀死外来者时改为他变成邪恶方古且你代死', candidates: ctx.players.map(playerRef) });
-        await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }) });
+        ctx.attack.record({ kind: 'attack', targets: [target.seat] });
+        await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }) }, { confirmationPolicy: 'routine' });
         if (impaired(ctx) || !ctx.self.alive || !ctx.ability.active) {
           ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
           return;

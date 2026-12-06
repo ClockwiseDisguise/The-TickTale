@@ -128,7 +128,7 @@ describe('圣徒', () => {
   });
   it('落旗后在处决检查点判本方落败，其他检查点不介入', async () => {
     const armed = await stateAfterDeath(['execution']);
-    const verdict = saint.hooks.winCondition!;
+    const verdict = saint.hooks.winClaim!;
     expect(verdict(context(armed), {
       trigger: 'execution',
       current: null,
@@ -146,7 +146,7 @@ describe('圣徒', () => {
   });
   it('邪恶阵营的圣徒被处决时反过来判善良获胜', async () => {
     const armed = await stateAfterDeath(['execution']);
-    expect(saint.hooks.winCondition!(context(armed, 'evil'), {
+    expect(saint.hooks.winClaim!(context(armed, 'evil'), {
       trigger: 'execution',
       current: null,
     })).toEqual({

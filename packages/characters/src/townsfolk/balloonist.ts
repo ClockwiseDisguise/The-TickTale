@@ -1,48 +1,40 @@
-import type { NightContext, PlayerRef, Team } from '@ticktale/core';
+import type { GameInformation, NightContext, RegisteredIdentity } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
+import { informationRef } from '../ability/ability.js';
+import { deliverInformationPlan, registrationOutcomesByQuery } from '../ability/information-plan.js';
 import { characterSetupModifiers } from '../setup-modifiers.js';
 
 interface BalloonistRecord { readonly previousSeat: number }
-
 async function learnPlayer(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active) return;
   await ctx.action.run('information', async () => {
     const previousSeat = (ctx.state.balloonist as BalloonistRecord | undefined)?.previousSeat;
     const previous = ctx.players.find(player => player.seat === previousSeat);
-    const malady = impaired(ctx);
-    const forced = forcedFalseInformation(ctx);
-    // Compare the marked player's current registration, including role changes and misregistration.
-    const previousType: Team | undefined = previous
-      ? (await ctx.registration.identity(playerRef(previous), 'role', 'balloonistPrevious')).team : undefined;
-    const candidates: PlayerRef[] = [];
-    const truthful: PlayerRef[] = [];
-    for (const player of ctx.players) {
-      // Vortox can always re-use the marked player's already approved registration.
-      const currentType = previousType === undefined ? undefined : forced && player.seat === previousSeat ? previousType
-        : (await ctx.registration.identity(playerRef(player), 'role', 'balloonistCandidate')).team;
-      const different = previousType === undefined || currentType !== previousType;
-      if (different) truthful.push(playerRef(player));
-      if (previousType === undefined || (forced ? !different : malady || different)) candidates.push(playerRef(player));
-    }
-    if (!candidates.length) throw new Error('气球驾驶员：没有符合本次信息规则的玩家');
-    const [chosen] = await ctx.storyteller.decide({ type: 'choosePlayer',
-      prompt: '气球驾驶员：选择本次要告知的玩家', candidates, count: { min: 1, max: 1 } });
-    if (!chosen || !candidates.some(player => player.seat === chosen.seat)) throw new Error('气球驾驶员：必须选择本次允许告知的玩家');
-    const message = { type: 'balloonistPlayer' as const, player: informationRef(chosen) };
-    await ctx.inform(message);
-    // A poisoned notification still becomes the comparison point on recovery.
-    await ctx.update(draft => { draft.state.balloonist = { previousSeat: chosen.seat } satisfies BalloonistRecord; });
-    // The first notification has no comparison and is unrestricted, including under Vortox.
-    const falseInformation = forced && previousType !== undefined;
-    const reference = truthful.some(player => player.seat === chosen.seat) ? chosen : truthful[0];
-    ctx.action.resolve({ outcome: malady || falseInformation ? 'ineffective' : 'effective',
-      ...(reference ? { referenceMessage: { type: 'balloonistPlayer' as const, player: informationRef(reference) } } : {}),
-      consideredSeats: [...new Set(previous ? [previous.seat, chosen.seat] : [chosen.seat])],
-      ...(falseInformation ? { reason: 'vortox' } : malady ? { reason: 'impaired' } : {}) });
+    // Separate purposes preserve the existing current-registration comparison rule.
+    const registration = await ctx.registration.prepare([
+      ...(previous ? [{ player: previous, reading: 'role' as const, purpose: 'balloonistPrevious' as const }] : []),
+      ...(previous ? ctx.players.map(player => ({ player, reading: 'role' as const, purpose: 'balloonistCandidate' as const })) : []),
+    ]);
+    const messages: GameInformation[] = ctx.players.map(player => ({ type: 'balloonistPlayer', player: informationRef(player) }));
+    const evaluate = (identities: ReadonlyMap<string, RegisteredIdentity>) => {
+      if (!previous) return { truthful: messages, arbitrary: true };
+      const marked = registration.queries.find(query => query.purpose === 'balloonistPrevious')!;
+      const previousType = identities.get(marked.id)!.team;
+      return messages.filter(message => {
+        if (message.type !== 'balloonistPlayer') return false;
+        const candidate = registration.queries.find(query => query.targetSeat === message.player.seat && query.purpose === 'balloonistCandidate')!;
+        return identities.get(candidate.id)!.team !== previousType;
+      });
+    };
+    const actualResult = evaluate(new Map(registration.queries.map(query => [query.id, query.actual])));
+    const actual = Array.isArray(actualResult) ? actualResult[0] : actualResult.truthful[0];
+    const message = await deliverInformationPlan(ctx, registration, { prompt: '气球驾驶员：选择本次要告知的玩家', messages,
+      outcomes: await registrationOutcomesByQuery(ctx, registration, evaluate, messages[0], identity => identity.team), actual: actual ?? messages[0]!,
+      consideredSeats: ctx.players.map(player => player.seat) });
+    if (message.type !== 'balloonistPlayer') throw new Error('气球驾驶员：信息类型错误');
+    await ctx.update(draft => { draft.state.balloonist = { previousSeat: message.player.seat } satisfies BalloonistRecord; });
   });
 }
-
 export const balloonist = defineCharacter('balloonist', '气球驾驶员', {
   team: 'townsfolk', firstNightOrder: 276, order: 276, setup: characterSetupModifiers.balloonist,
   hooks: { onFirstNight: learnPlayer, onNight: learnPlayer,

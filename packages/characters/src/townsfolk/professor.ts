@@ -26,7 +26,7 @@ export const professor = defineCharacter('professor', '教授', {
           ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', targetSeat: target.seat });
           return;
         }
-        const identity = await ctx.registration.identity(target, 'role', 'selectedRole');
+        const identity = await ctx.registration.identity(target, 'team', 'selectedRole');
         // 登记本身可等待说书人，执行前仍须现读来源和目标。
         if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
           ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });

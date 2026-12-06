@@ -1,5 +1,6 @@
+import { ojo } from '../demons/ojo.js';
 import type {
-  CharacterPlugin, ChoosePlayerOptions, ChoosePlayersOptions, NightContext, PlayerRef,
+  AttackDeclaration, CharacterPlugin, NightContext,
   PluginContext, PluginState, RoleId, SetupCandidateView,
 } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
@@ -10,7 +11,7 @@ import { shabaloth } from '../demons/shabaloth.js';
 import { po } from '../demons/po.js';
 import { zombuul } from '../demons/zombuul.js';
 
-const DEMONS: readonly CharacterPlugin[] = [imp, pukka, zombuul, shabaloth, po];
+const DEMONS: readonly CharacterPlugin[] = [imp, pukka, zombuul, shabaloth, po, ojo];
 const DISGUISE_PROMPT = '疯子：选择他自以为是的恶魔角色';
 
 interface LunaticRecord {
@@ -18,6 +19,7 @@ interface LunaticRecord {
   readonly simulatedState?: PluginState;
   readonly nightNumber?: number;
   readonly targets?: readonly number[];
+  readonly roles?: readonly RoleId[];
   readonly informedDemons?: readonly number[];
 }
 const record = (ctx: PluginContext) => ctx.state.lunatic as LunaticRecord | undefined;
@@ -56,7 +58,8 @@ async function informDemons(ctx: PluginContext): Promise<void> {
     ? (current.targets ?? []).map(seat => ({ seat })) : [];
   for (const demon of ctx.players.filter(player => player.team === 'demon' && (player.actualAlive ?? player.alive))) {
     if (record(ctx)?.informedDemons?.includes(demon.seat)) continue;
-    await ctx.informPlayer(playerRef(demon), { type: 'lunaticChoice', player: { seat: ctx.self.seat }, targets });
+    await ctx.informPlayer(playerRef(demon), { type: 'lunaticChoice', player: { seat: ctx.self.seat }, targets,
+      ...(current.nightNumber === ctx.clock.nightNumber && current.roles?.length ? {roles:[...current.roles]} : {}) });
     await ctx.update(draft => {
       const previous = draft.state.lunatic as LunaticRecord;
       draft.state.lunatic = { ...previous, informedDemons: [...(previous.informedDemons ?? []), demon.seat] };
@@ -112,27 +115,19 @@ async function simulateChoice(ctx: NightContext, firstNight: boolean): Promise<v
   const action = firstNight ? (disguise.id === 'pukka' ? disguise.hooks.onFirstNight : undefined) : disguise.hooks.onNight;
   const simulated = ctx.simulate(disguise.id, ['lunatic', 'simulatedState']);
   const targets: number[] = [];
-  async function choosePlayer(options: ChoosePlayerOptions & { optional: true }): Promise<PlayerRef | undefined>;
-  async function choosePlayer(options: ChoosePlayerOptions): Promise<PlayerRef>;
-  async function choosePlayer(options: ChoosePlayerOptions & { optional?: true }): Promise<PlayerRef | undefined> {
-    const selected = options.optional ? await simulated.choose.player({ ...options, optional: true }) : await simulated.choose.player(options);
-    if (selected) targets.push(selected.seat);
-    return selected;
-  }
-  async function choosePlayers(options: ChoosePlayersOptions & { optional: true }): Promise<readonly PlayerRef[] | undefined>;
-  async function choosePlayers(options: ChoosePlayersOptions): Promise<readonly PlayerRef[]>;
-  async function choosePlayers(options: ChoosePlayersOptions & { optional?: true }): Promise<readonly PlayerRef[] | undefined> {
-    const selected = options.optional ? await simulated.choose.players({ ...options, optional: true }) : await simulated.choose.players(options);
-    if (selected) targets.push(...selected.map(player => player.seat));
-    return selected;
-  }
+  const roles: RoleId[] = [];
   const wrapped: NightContext = Object.assign(Object.create(simulated), {
-    nightNumber: ctx.nightNumber, choose: { player: choosePlayer, players: choosePlayers, role: simulated.choose.role },
+    nightNumber: ctx.nightNumber,
+    attack: { record(declaration: AttackDeclaration) {
+      simulated.attack.record(declaration);
+      targets.push(...declaration.targets);
+      if (declaration.selectedRole) roles.push(declaration.selectedRole);
+    } },
   });
   if (action) await action(wrapped);
   if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
   await ctx.update(draft => {
-    draft.state.lunatic = { ...(draft.state.lunatic as LunaticRecord), nightNumber: ctx.nightNumber, targets, informedDemons: [] };
+    draft.state.lunatic = { ...(draft.state.lunatic as LunaticRecord), nightNumber: ctx.nightNumber, targets, roles, informedDemons: [] };
   });
   await informDemons(ctx);
 }

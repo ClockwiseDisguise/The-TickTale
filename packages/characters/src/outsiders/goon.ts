@@ -27,7 +27,7 @@ async function chosen(ctx: PluginContext, event: ChoiceEvent): Promise<void> {
       const effectId = draft.effects.create({ target: chooser.seat, kind: 'drunk', key: 'goon-drunk' });
       draft.state.goon = { target: chooser.seat, effectId, nightNumber: event.nightNumber } satisfies GoonRecord;
     });
-    if (ctx.self.alignment !== chooser.alignment && !(chooser.alignment==='good'&&ctx.gameFlags.get(`pithag.evilGoon.${ctx.self.seat}`)===true)) {
+    if (ctx.self.alignment !== chooser.alignment && ctx.interactions.allowsAlignmentChange(playerRef(ctx.self), chooser.alignment)) {
       await ctx.changeAlignment(playerRef(ctx.self), chooser.alignment);
       ctx.awakenSelf();
       await ctx.informPlayer(playerRef(ctx.self), { type: 'identity', role: ctx.self.role, alignment: chooser.alignment });
@@ -42,7 +42,7 @@ export const goon = defineCharacter('goon', '莽夫', {
   hooks: {
     onChosen: chosen,
     onDusk: ctx => clearBmrMalady(ctx, 'goon'),
-    onAbilityLost: async (ctx,event) => {await clearBmrMalady(ctx,'goon');if(event.reason==='roleChange')await ctx.gameFlags.set(`pithag.evilGoon.${ctx.self.seat}`,false);},
+    onAbilityLost: ctx => clearBmrMalady(ctx, 'goon'),
     onStatusChanged: (ctx, event) => synchronizeBmrMalady(ctx, event, record(ctx)),
   },
 });

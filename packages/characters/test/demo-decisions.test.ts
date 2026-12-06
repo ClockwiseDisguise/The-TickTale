@@ -73,7 +73,7 @@ describe('demo declarative decisions', () => {
     const poison = await wait();
     gateway.answer(poison.id, [1]);
     const confirmation = await wait();
-    expect(confirmation.question).toMatchObject({ form: { type: 'confirmation' } });
+    expect(confirmation.question).toMatchObject({ form: { type: 'confirmation' }, confirmationPolicy: 'routine' });
     gateway.answer(confirmation.id, { confirmed: true });
     const fake = await wait();
     expect(fake.question).toMatchObject({

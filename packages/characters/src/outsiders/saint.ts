@@ -40,6 +40,10 @@ function saintVerdict(ctx: PluginContext, event: WinCheckEvent): {
 /** 圣徒：死于处决时，你的阵营落败。 */
 export const saint = defineCharacter('saint', '圣徒', {
   team: 'outsider',
+  dayAbilities: {
+    preview: ctx => [`圣徒 ${ctx.self.seat}号：真实阵营为${ctx.self.alignment === 'good' ? '善良' : '邪恶'}；${
+      ctx.ability.mode === 'simulated' ? '模拟能力，本次不会触发圣徒落败。' : impaired(ctx) ? '能力受醉毒影响，本次不会触发圣徒落败。' : '若因处决实际死亡且能力有效，其真实阵营落败；处决未死不会触发。'}`],
+  },
   hooks: {
     onDeath: recordExecutionDeath,
     onAbilityLost: async (ctx, event) => {
@@ -50,6 +54,6 @@ export const saint = defineCharacter('saint', '圣徒', {
         });
       }
     },
-    winCondition: saintVerdict,
+    winClaim: saintVerdict,
   },
 });

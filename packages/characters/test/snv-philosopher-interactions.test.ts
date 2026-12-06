@@ -89,7 +89,7 @@ it('acquired Sage triggers from a real Demon kill while keeping Philosopher iden
 it('acquired Saint retains its execution-loss verdict through the death cleanup', async () => {
   const h = harness(['saint'], undefined, ['philosopher', 'saint', 'imp', 'fixture']); await h.run(); h.state.phase = 'day';
   await h.death.submit({ target: { seat: 1, alive: true }, source: 'test:execution' as never, sourceSeat: null, tags: ['execution'] });
-  expect(await h.registry.get('philosopher')!.hooks.winCondition!(h.ctx(), { trigger: 'execution', current: null })).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
+  expect(await h.registry.get('philosopher')!.hooks.winClaim!(h.ctx(), { trigger: 'execution', current: null })).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
 });
 
 it('acquired Recluse forwards identity registration rather than always reading as a good Philosopher', async () => {
@@ -171,7 +171,7 @@ it('a resurrected Philosopher obtains a fresh limited-use ability without inheri
 });
 
 it('Chambermaid at 312 detects the Mathematician who will wake at 316', async () => {
-  const h = harness([[1, 3], { type: 'abilityMalfunctionCount', count: 0 }], ['mathematician', 'chambermaid', 'fixture', 'fixture'], ['mathematician', 'chambermaid', 'fixture']);
+  const h = harness([[1, 3], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], ['mathematician', 'chambermaid', 'fixture', 'fixture'], ['mathematician', 'chambermaid', 'fixture']);
   await h.run([2]);
   expect(h.received(2)).toContainEqual({ type: 'wokeCount', count: 1 });
   const information = h.state.journal.entries.filter(entry => entry.event.type === 'information.received');
@@ -179,7 +179,7 @@ it('Chambermaid at 312 detects the Mathematician who will wake at 316', async ()
 });
 
 it('Chambermaid also detects a previously acquired Mathematician ability on a Philosopher', async () => {
-  const h = harness(['mathematician', { type: 'abilityMalfunctionCount', count: 0 }, [1, 4], { type: 'abilityMalfunctionCount', count: 0 }], ['philosopher', 'chambermaid', 'imp', 'fixture'], ['philosopher', 'chambermaid', 'mathematician', 'imp', 'fixture']);
+  const h = harness(['mathematician', { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }, [1, 4], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], ['philosopher', 'chambermaid', 'imp', 'fixture'], ['philosopher', 'chambermaid', 'mathematician', 'imp', 'fixture']);
   await h.run(); h.state.dayNumber = 2;
   await h.run([2]);
   expect(h.received(2)).toContainEqual({ type: 'wokeCount', count: 1 });
@@ -203,5 +203,5 @@ it('Klutz may make a fresh choice on a later death after resurrection', async ()
   await h.ctx(3).kill({ seat: 1, alive: true });
   recordGameEvent(h.state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
   await h.claim({ type: 'custom', tag: 'klutz', text: '3' });
-  expect(await h.registry.get('klutz')!.hooks.winCondition!(h.ctx(), { trigger: 'publicClaim', current: null })).toMatchObject({ winner: 'evil' });
+  expect(await h.registry.get('klutz')!.hooks.winClaim!(h.ctx(), { trigger: 'publicClaim', current: null })).toMatchObject({ winner: 'evil' });
 });

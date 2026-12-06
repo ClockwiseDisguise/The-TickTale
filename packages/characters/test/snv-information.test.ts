@@ -14,6 +14,7 @@ import { artist } from '../src/townsfolk/artist.js';
 import { savant } from '../src/townsfolk/savant.js';
 import { sage } from '../src/townsfolk/sage.js';
 import { renderInformation } from '../src/reference.js';
+import { fixtureInformationPlanAnswer } from './effect-fixture.js';
 
 const roles: Record<string, CharacterPlugin> = { dreamer, mathematician, flowergirl, towncrier, seamstress, juggler, artist, savant, sage };
 async function role(id: string): Promise<CharacterPlugin> {
@@ -34,7 +35,7 @@ async function harness(id: string, answers: unknown[] = [], day = 1) {
       const fixture = confirmationFixtureAnswer(question);
       if (fixture) return fixture.answer;
       const answer = answers.shift();
-      if (question.type === 'freeform') return question.schema.parse(answer);
+      if (question.type === 'freeform') return question.schema.parse(fixtureInformationPlanAnswer(question, answer) ?? answer);
       if (question.type === 'choosePlayer') return (answer as number[]).map(seat => question.candidates.find(player => player.seat === seat)!);
       if (question.type === 'chooseRole') return question.candidates.find(candidate => candidate.id === answer);
       return answer;
@@ -172,15 +173,18 @@ describe('Sects & Violets information', () => {
     expect(h.received()).toHaveLength(1);
   });
   it('Artist answers a private question once in daytime without publishing the question', async () => {
-    const h = await harness('artist', [{ type: 'artistAnswer', question: '3号是恶魔吗？', answer: 'yes' }]); h.state.phase = 'day';
+    const answer = { type: 'artistAnswer', question: '3号是恶魔吗？', answer: 'yes' };
+    const h = await harness('artist', [{ reference: answer, message: answer }]); h.state.phase = 'day';
     const event = { player: { seat: 1, alive: true }, request: { type: 'artist' as const, question: '3号是恶魔吗？' } };
     await h.plugin.hooks.onPrivateVisit!(h.context(), event); await h.plugin.hooks.onPrivateVisit!(h.context(), event);
     expect(h.received()).toEqual([{ type: 'artistAnswer', question: '3号是恶魔吗？', answer: 'yes' }]);
     expect(h.state.journal.entries.some(entry => entry.audience.kind === 'public')).toBe(false);
+    expect(h.questions).toHaveLength(1);
+    expect(h.questions[0]).toMatchObject({ form: { type: 'subjectiveInformation', policy: 'truthful' } });
   });
   it('Artist honors forced false information and rejects private visits outside daytime', async () => {
     const question = '3号是恶魔吗？';
-    const h = await harness('artist', [{ type: 'artistAnswer', question, answer: 'yes' }, { type: 'artistAnswer', question, answer: 'no' }]);
+    const h = await harness('artist', [{ reference: { type: 'artistAnswer', question, answer: 'yes' }, message: { type: 'artistAnswer', question, answer: 'no' } }]);
     const event = { player: { seat: 1, alive: true }, request: { type: 'artist' as const, question } };
     await h.plugin.hooks.onPrivateVisit!(h.context(), event); expect(h.questions).toEqual([]);
     h.state.phase = 'day'; const ctx = h.context();
@@ -205,6 +209,9 @@ describe('Sects & Violets information', () => {
     await h.plugin.hooks.onPrivateVisit!(forced(), event);
     expect(h.received()).toEqual([message]);
     expect(JSON.stringify(h.received())).not.toContain('truths');
+    expect(h.state.journal.entries.find(entry => entry.event.type === 'information.rulingRecorded')).toMatchObject({
+      audience: { kind: 'truth' }, event: { policy: 'bothFalse', reference: { truths: [false, false] } },
+    });
   });
   it('Sage triggers only from Demon ability death and offers a pair containing that specific killer', async () => {
     const h = await harness('sage', [{ type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 3 }] }]);
@@ -233,12 +240,20 @@ describe('Sects & Violets information', () => {
     expect(h.received()).toEqual([{ type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 4 }] }]);
   });
   it('Mathematician counts distinct malformed outputs, excludes own ability and correct impaired information', async () => {
-    const h = await harness('mathematician', [{ type: 'abilityMalfunctionCount', count: 1 }]);
+    const h = await harness('mathematician', [{ reference: { type: 'abilityMalfunctionCount', count: 1 }, message: { type: 'abilityMalfunctionCount', count: 1 } }]);
     const bad = { day: 1, phase: 'night', actor: 2, role: 'empath', mode: 'actual', outcome: 'ineffective', reason: 'impaired', referenceMessage: { type: 'evilNeighborCount', count: 0 }, actualMessage: { type: 'evilNeighborCount', count: 1 } };
     const ctx = h.context();
     await h.plugin.hooks.onNight!({ ...ctx, history: { ...ctx.history, resolutions: [bad, bad, { ...bad, actor: 1 }, { ...bad, actor: 4, actualMessage: bad.referenceMessage }] } } as unknown as NightContext);
     expect(h.received()).toEqual([{ type: 'abilityMalfunctionCount', count: 1 }]);
     expect(h.questions.find(question => question.type === 'freeform')?.reference).toMatchObject({ candidates: [2] });
+  });
+  it('Mathematician Vortox excludes the ruled reference rather than its initial suggestion in one submission', async () => {
+    const h = await harness('mathematician', [{ reference: { type: 'abilityMalfunctionCount', count: 2 }, message: { type: 'abilityMalfunctionCount', count: 0 } }]);
+    const ctx = h.context();
+    await h.plugin.hooks.onNight!({ ...ctx, informationPolicy: { falseTownsfolk: true } });
+    expect(h.questions).toHaveLength(1);
+    expect(h.received()).toEqual([{ type: 'abilityMalfunctionCount', count: 0 }]);
+    expect(h.context().history.resolutions.at(-1)).toMatchObject({ referenceMessage: { count: 2 }, actualMessage: { count: 0 }, reason: 'vortox' });
   });
   it.each([
     ['flowergirl', 'flowergirl', { day: 1, demonVoted: true }],

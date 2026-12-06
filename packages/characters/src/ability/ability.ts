@@ -52,7 +52,7 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
   // Spy's dedicated capability and editor belong to its own workflow.
   if (!options?.deception) {
     const editable = impaired(ctx);
-    const targets = 'player' in truth ? [truth.player.seat] : 'players' in truth ? truth.players.map(player => player.seat) : [];
+    const targets = 'player' in truth ? [truth.player.seat] : 'players' in truth ? truth.players.map(player => player.seat) : [...(options?.consideredSeats ?? [])];
     const base = { type: 'information' as const, editable, targets, value: truth };
     const form: InformationForm = truth.type === 'wokeCount' || truth.type === 'evilNeighborCount' || truth.type === 'evilNeighborPairs' ||
       truth.type === 'demonMinionDistance' || truth.type === 'deadEvilCount' || truth.type === 'abilityMalfunctionCount' || truth.type === 'jugglerCount'
@@ -172,9 +172,12 @@ async function learnFalseInformation(ctx: PluginContext, truth: GameInformation,
 }
 
 /** Shared acknowledgment for night effects and later day ceremonies. */
-export async function confirmAction(ctx: PluginContext, preview: JsonValue, prompt = '请确认本次行动；执行时将重新检查状态与保护'): Promise<void> {
+export async function confirmAction(ctx: PluginContext, preview: JsonValue,
+  options: string | { readonly prompt?: string; readonly confirmationPolicy?: 'routine' | 'required' } = {},
+): Promise<void> {
+  const { prompt = '请确认本次行动；执行时将重新检查状态与保护', confirmationPolicy = 'required' } = typeof options === 'string' ? { prompt: options } : options;
   await ctx.storyteller.decide({
-    type: 'freeform', prompt,
+    type: 'freeform', prompt, confirmationPolicy,
     form: { type: 'confirmation' }, reference: preview,
     schema: { parse(value: unknown) {
       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1 || (value as { confirmed?: unknown }).confirmed !== true) throw new Error('confirmation requires { confirmed: true }');

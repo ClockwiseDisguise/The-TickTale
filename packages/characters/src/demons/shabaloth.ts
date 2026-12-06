@@ -33,7 +33,6 @@ async function regurgitate(ctx: NightContext): Promise<void> {
       ctx.action.resolve({ outcome: 'passed', originActionId: previous.originActionId });
       return;
     }
-    await confirmAction(ctx, { action: 'regurgitate', targets: [target.seat], impaired: impaired(ctx) });
     if (impaired(ctx) || !currentSource(ctx)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat, originActionId: previous.originActionId });
       return;
@@ -58,14 +57,16 @@ async function attack(ctx: NightContext): Promise<void> {
     // 每次选择后立即结算，前一刀及莽夫等选择反应会影响后一刀。
     for (let index = 0; index < 2 && currentSource(ctx); index++) {
       const target = await ctx.choose.player({
+        choiceOperation: 'kill', choiceIndex: index + 1, choiceTotal: 2,
         prompt: `沙巴洛斯：选择第 ${index + 1} 名玩家，他死亡`,
         candidates: ctx.players.filter(player => !chosen.includes(player.seat)).map(playerRef),
       });
       chosen.push(target.seat);
+      ctx.attack.record({ kind: 'attack', targets: [target.seat] });
       if (currentSource(ctx)) await ctx.update(draft => {
         draft.state.shabaloth = { selectedNight: ctx.nightNumber, targets: [...chosen], originActionId: ctx.action.id! } satisfies ShabalothRecord;
       });
-      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
+      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
       if (impaired(ctx) || !currentSource(ctx)) continue;
       const result = await ctx.kill(target, { tags: ['demon-ability'] });
       deaths += result.actuallyDied.length;
