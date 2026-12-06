@@ -32,6 +32,8 @@ export async function runDeathTriggers(
   target: Player,
 ): Promise<void> {
   const event: DeathEvent = {
+    deceasedIdentity: Object.freeze({role:target.role,...(deps.registry.get(target.role) ? {team:deps.registry.get(target.role)!.team} : {})}),
+    ...(intent.executionNominator ? {executionNominator:intent.executionNominator} : {}),
     player: { seat: target.seat, alive: false },
     tags: intent.tags,
     sourceSeat: intent.sourceSeat,

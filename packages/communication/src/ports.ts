@@ -1,4 +1,4 @@
-import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, ClientRequest, GameDto, JournalPageDto, SnapshotDto, VotingDto } from '@ticktale/protocol';
+import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, ClientRequest, GameDto, GameActionDto, JournalPageDto, SnapshotDto, VotingDto } from '@ticktale/protocol';
 
 /** Authentication and projection belong to the application, never to the socket. */
 export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'>
@@ -92,9 +92,9 @@ export type SeatActionCommand =
   | { type: 'decision.answer'; decisionId: string; answer: readonly number[] | string | null }
   | { type: 'vote.set'; voteId: string; raised: boolean; useDeadVote: boolean }
   | { type: 'nominate'; nominee: number }
-  | { type: 'privateVisit'; intentId: string; request: { type: 'artist'; question: string } | { type: 'savant' } }
+  | Extract<GameActionDto, {type: 'privateVisit'}>
   | { type: 'publicClaim'; claim: { type: 'slayer' | 'moonchild'; target: number; intentId: string } }
-  | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: 'gossip' | 'klutz'; text: string } }
+  | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: string; text: string } }
   | { type: 'publicClaim'; intentId: string; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
   | { type: 'grimoire.open' | 'grimoire.finish'; grantId: string };
 

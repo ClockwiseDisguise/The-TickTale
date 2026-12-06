@@ -2,7 +2,8 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
-    case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
+    case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
+    case 'kingKnown': case 'choirboyDemon': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown':
     case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
     case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
@@ -12,6 +13,7 @@ function informationSeats(message: GameInformation): number[] {
 
 function eventSeats(event: JournalEvent): number[] {
   switch (event.type) {
+    case 'attack.declared': return event.targets;
     case 'public.claim': {
       const claim = event.claim;
       const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? [Number(claim.text)] : [];
@@ -49,7 +51,7 @@ function eventSeats(event: JournalEvent): number[] {
       return [...(event.targetSeat === undefined ? [] : [event.targetSeat]), ...targets];
     }
     case 'setup.applied': case 'rule.applied': return event.targetSeat === undefined ? [] : [event.targetSeat];
-    case 'game.started': case 'game.ended': case 'phase.changed': case 'action.started': return [];
+    case 'interaction.applied': case 'ability.announced': case 'game.started': case 'game.ended': case 'phase.changed': case 'action.started': return [];
   }
 }
 

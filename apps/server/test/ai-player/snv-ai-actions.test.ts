@@ -7,7 +7,7 @@ import { createHumanRoom, createTestGameIds, createTestRandom, createTestRegistr
 import { actionCommand, createSeatActionBindings, defaultAnswer, planPlayerActions } from '../../src/application/ai-player/runtime/room-ai-actions.js';
 import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
 
-type DayAbility = { role: 'artist' | 'savant' | 'juggler' | 'klutz'; epoch: string; remaining: number; firstDay?: number; usedToday?: boolean; publiclyDead?: boolean };
+type DayAbility = { role: 'artist' | 'savant' | 'juggler' | 'klutz' | 'fisherman'; epoch: string; remaining: number; firstDay?: number; usedToday?: boolean; publiclyDead?: boolean };
 function snapshot(role: string, ability?: DayAbility): SnapshotDto {
   return { room: { status: 'playing' }, setup: { script: { roles: ['artist', 'savant', 'juggler', 'klutz', 'imp', 'chef'] } }, roles: [],
     game: { id: 'snv-ai', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 3, dayStage: 'chat',
@@ -19,6 +19,14 @@ function snapshot(role: string, ability?: DayAbility): SnapshotDto {
 const find = (current: SnapshotDto, ability: string, death = false) => planPlayerActions(current, death, 1000).find(plan => plan.ability === ability);
 
 describe('Sects & Violets AI formal actions', () => {
+  it('Fisherman offers one private advice visit and respects its delivered quota', () => {
+    const current=snapshot('fisherman',{role:'fisherman',epoch:'fish-1',remaining:1});
+    const plan=find(current,'fisherman');
+    expect(plan).toBeDefined();
+    expect(actionCommand(plan!,{kind:'ability',optionId:'visit'},'fish-op')).toEqual({type:'privateVisit',intentId:'fish-op',request:{type:'fisherman'}});
+    current.game!.self!.dayAbilities![0]!.remaining=0;
+    expect(find(current,'fisherman')).toBeUndefined();
+  });
   it('Artist offers only public seat alignment questions and maps a listed choice to a private visit', () => {
     const current = snapshot('artist', { role: 'artist', epoch: 'identity-1', remaining: 1 });
     const plan = find(current, 'artist');

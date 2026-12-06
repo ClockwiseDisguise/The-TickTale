@@ -117,6 +117,6 @@ export function fixtureJournal(options: FixtureJournalOptions) {
   const actual = factory.buildContext(player);
   const ctx = mode === 'simulated' ? actual.simulate(role, ['simulated']) : actual;
   return {
-    storyteller: ctx.storyteller, preview: ctx.preview, ability: ctx.ability, action: ctx.action, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
+    storyteller: ctx.storyteller, preview: ctx.preview, ability: ctx.ability, action: ctx.action, attack: ctx.attack, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
   };
 }

@@ -20,7 +20,6 @@ export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
         }
         const known = await ctx.changeRole(target, role.id);
         const current = ctx.players.find(player => player.seat === target.seat)!;
-        if(role.id==='goon'&&current.alignment==='evil')await ctx.gameFlags.set(`pithag.evilGoon.${target.seat}`,true);
         await ctx.informPlayer(current, { type: 'identity', ...(known ?? { role: current.role, alignment: current.alignment }) });
         // The night's policy is owned by the host once activated, including if
         // this change removed the Pit Hag itself or it dies before Demon wakes.

@@ -188,7 +188,7 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   expect(bot.getByText('AI')).toBeTruthy();
   for (const name of ['个人主页', '转让房主', '转让说书人', '移出座位']) expect(bot.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByRole('button', { name: '将玩家1移出房间' })).toBeNull();
-  fireEvent.click(screen.getByText('AI 玩家管理', { selector: 'summary > span' }));
+  await screen.findByRole('button', { name: '用 AI 填满空座位' });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '用 AI 填满空座位' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.fillAiSeats', payload: { roomId: room.id } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '清除全部 AI' })));
@@ -199,7 +199,6 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   await act(async () => { await adapter.dispatch({ type: 'setAiPersona', id: 'p2', text: 'pink-elf' }); });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setAiPersona', payload: { roomId: room.id, memberId: 'p2', personaId: 'pink-elf' } });
   expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '玩家2的更多操作' }));
   fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
   await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.kick', payload: { roomId: room.id, targetId: 'p2' } });

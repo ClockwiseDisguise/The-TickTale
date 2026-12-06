@@ -4,6 +4,7 @@ import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { PublicClaim, PublicClaimEvent } from '../src/plugin/hooks.js';
 import { makeDayKit } from './day-test-kit.js';
 import { testPlayer, testState } from './night-test-kit.js';
+import { recordGameEvent } from '../src/journal/index.js';
 
 function hearer(received: PublicClaimEvent[]): CharacterPlugin {
   return {
@@ -69,6 +70,7 @@ describe('public claim', () => {
       testPlayer(2),
     ]);
     const kit = makeDayKit(state, []);
+    recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
     const claim: PublicClaim = { type: 'statement', text: '我是好人' };
 
     await expect(
@@ -77,7 +79,7 @@ describe('public claim', () => {
     await expect(
       submitPublicClaim(state, { player: 9, claim }, { bus: kit.bus }),
     ).rejects.toThrow('no player occupies seat 9');
-    expect(state.journal.entries).toEqual([]);
+    expect(state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toEqual([]);
   });
 
   it('allows the dead to perform an explicit Moonchild choice, but not an arbitrary statement', async () => {
@@ -85,16 +87,19 @@ describe('public claim', () => {
       testPlayer(1, { alive: false }),
       testPlayer(2),
     ]);
-    const kit = makeDayKit(state, []);
+    const kit = makeDayKit(state, [{ id: 'moonchild-policy', team: 'outsider', hooks: {}, dayAbilities: {
+      declarations: [{ id: 'moonchild-choice', matches: claim => claim.type === 'moonchild', allowDead: true }],
+    } }]);
+    recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
 
-    await submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 2, intentId: 'dead-choice' } }, { bus: kit.bus });
-    expect(state.journal.entries[0]).toMatchObject({
+    await submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 2, intentId: 'dead-choice' } }, { bus: kit.bus, registry: kit.registry });
+    expect(state.journal.entries.find(entry => entry.event.type === 'public.claim')).toMatchObject({
       audience: { kind: 'public' },
       event: { type: 'public.claim', seat: 1, claim: { type: 'moonchild', target: 2, intentId: 'dead-choice' } },
     });
-    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 9, intentId: 'bad-target' } }, { bus: kit.bus })).rejects.toThrow(PublicClaimError);
-    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 2, intentId: 'bad intent' } }, { bus: kit.bus })).rejects.toThrow(PublicClaimError);
-    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'statement', text: '死后留言' } }, { bus: kit.bus })).rejects.toThrow(PublicClaimError);
+    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 9, intentId: 'bad-target' } }, { bus: kit.bus, registry: kit.registry })).rejects.toThrow(PublicClaimError);
+    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'moonchild', target: 2, intentId: 'bad intent' } }, { bus: kit.bus, registry: kit.registry })).rejects.toThrow(PublicClaimError);
+    await expect(submitPublicClaim(state, { player: 1, claim: { type: 'statement', text: '死后留言' } }, { bus: kit.bus, registry: kit.registry })).rejects.toThrow(PublicClaimError);
   });
 
   it('rejects a role guess aimed at a seat that does not exist', async () => {

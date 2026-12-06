@@ -1,4 +1,22 @@
 import { pukka } from './demons/pukka.js';
+import { goblin } from './minions/goblin.js';
+import { king } from './townsfolk/king.js';
+import { choirboy } from './townsfolk/choirboy.js';
+import { officialInteractions } from './interactions/index.js';
+import { noble } from './townsfolk/noble.js';
+import { steward } from './townsfolk/steward.js';
+import { knight } from './townsfolk/knight.js';
+import { shugenja } from './townsfolk/shugenja.js';
+import { general } from './townsfolk/general.js';
+import { highPriestess } from './townsfolk/high-priestess.js';
+import { nightwatchman } from './townsfolk/nightwatchman.js';
+import { fisherman } from './townsfolk/fisherman.js';
+import { acrobat } from './townsfolk/acrobat.js';
+import { farmer } from './townsfolk/farmer.js';
+import { snitch } from './outsiders/snitch.js';
+import { fearmonger } from './minions/fearmonger.js';
+import { xaan } from './minions/xaan.js';
+import { ojo } from './demons/ojo.js';
 import { balloonist } from './townsfolk/balloonist.js';
 import { dreamer } from './townsfolk/dreamer.js';
 import { mathematician } from './townsfolk/mathematician.js';
@@ -75,10 +93,11 @@ import { washerwoman } from './townsfolk/washerwoman.js';
 /**
 * 通用注册表实现：宿主夜间运行时只按接口消费（plugin-registry.ts）。
 */
-export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []): CharacterRegistry {
+export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = [], interactions = officialInteractions): CharacterRegistry {
   const byId = new Map<RoleId, CharacterPlugin>(plugins.map((plugin) => [plugin.id, plugin]));
   const actionValue = (plugin: CharacterPlugin, firstNight: boolean): number | undefined => (firstNight ? plugin.firstNightOrder : plugin.order);
   return {
+    interactions,
     register: (plugin) => {
       byId.set(plugin.id, plugin);
     },
@@ -97,6 +116,23 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  goblin,
+  king,
+  choirboy,
+  noble,
+  steward,
+  knight,
+  shugenja,
+  general,
+  highPriestess,
+  nightwatchman,
+  fisherman,
+  acrobat,
+  farmer,
+  snitch,
+  fearmonger,
+  xaan,
+  ojo,
   balloonist,
   dreamer,
   mathematician,

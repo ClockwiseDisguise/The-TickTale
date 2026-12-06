@@ -111,11 +111,16 @@ export const roleActionSchema = z.strictObject({
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(100), results: z.array(z.json()).optional(),
   setup: z.strictObject({ kind: z.enum(['minionRecognition', 'demonRecognition', 'demonBluffs']), recipientSeats: z.array(seatSchema).max(20) }).optional(),
 });
-const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['slayer', 'moonchild']), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
+const declarationSchema = z.strictObject({ actor: seatSchema, ability: identifierSchema, target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
 const declarationReviewResultSchema = declarationReviewSchema.omit({ claim: true }).extend({ allowed: z.boolean() });
-export const dayAbilitySchema = z.strictObject({ role:z.enum(['artist','savant','juggler','klutz']), epoch:z.string().min(1).max(4096), remaining:z.number().int().min(0).max(5), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
+export const dayAbilitySchema = z.strictObject({ role:identifierSchema, epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
 export const gameSchema = z.strictObject({
+  interactionRules:z.strictObject({version:z.string().min(1).max(256),rules:z.array(z.strictObject({
+    id:z.string().min(1).max(256),participants:z.array(identifierSchema).length(2),revision:z.string().min(1).max(256),
+    source:z.strictObject({url:z.string().url().max(4096),checkedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}),
+    publicText:visibleTextSchema(4096),support:z.enum(['automatic','assisted','unsupported']),
+  })).max(1000)}).optional(),
   evilChat: z.strictObject({ members: z.array(chatParticipantSchema).max(20) }).optional(),
   manualProgression: z.literal(true).optional(),
   pendingDeclarationReview: declarationReviewSchema.optional(),
@@ -137,7 +142,7 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ dayAbilities:z.array(dayAbilitySchema).max(4).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
@@ -152,7 +157,7 @@ export const gameSchema = z.strictObject({
     || !game.self || game.voting.order.indexOf(game.self.seat) < game.voting.cursor)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private ballot availability' });
   }
-  if (game.butlerVote && (!game.voting || game.phase !== 'day' || game.self?.role !== 'butler'
+  if (game.butlerVote && (!game.voting || game.phase !== 'day' || !game.self
     || !game.players.find(player => player.seat === game.self?.seat)?.alive
     || (game.butlerVote.master === null ? game.butlerVote.unlocked : !seats.has(game.butlerVote.master) || game.butlerVote.master === game.self?.seat))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private vote policy' });
@@ -174,7 +179,7 @@ export const snapshotSchema = z.strictObject({
   game: gameSchema.nullable(), serverTime: timestampSchema,
 });
 export const gameActionSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.discriminatedUnion('type', [z.strictObject({type:z.literal('savant')}), z.strictObject({type:z.literal('artist'),question:visibleTextSchema(4096)})]) }),
+  z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.strictObject({type:identifierSchema,question:visibleTextSchema(4096).optional()}) }),
   z.strictObject({ type: z.literal('judgeMadness'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), target: seatSchema, evidence: visibleTextSchema(4096) }),
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('endDay') }),

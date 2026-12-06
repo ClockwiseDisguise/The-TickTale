@@ -67,6 +67,14 @@ export const mastermind = defineCharacter('mastermind', '主谋', {
     onOtherDeath: noticeDemonExecution,
     onExecution: noticeExtraExecution,
     onAbilityLost: clear,
-    winCondition: mastermindVerdict,
+    winClaim: async (ctx, event) => {
+      const verdict = await mastermindVerdict(ctx, event);
+      return verdict === 'defer' ? null : verdict;
+    },
+    winCondition: async (ctx, event) => {
+      if (event.abilityClaim) return null;
+      const verdict = await mastermindVerdict(ctx, event);
+      return verdict === 'defer' ? verdict : null;
+    },
   },
 });

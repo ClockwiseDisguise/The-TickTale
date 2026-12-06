@@ -14,6 +14,8 @@ import type { Role, RoleId } from '../domain/role.js';
 import { statusOf } from '../domain/status.js';
 import { recordGameEvent } from '../journal/index.js';
 import {gameInformationSchema, journalEventSchema} from '../journal/index.js';
+import { createInteractionContext } from '../interactions/context.js';
+import { emptyInteractionRegistry } from '../interactions/registry.js';
 import { abilityPresent } from '../plugin/ability-presence.js';
 import type { GameInformation, JournalEvent } from '../journal/index.js';
 import type { NightContext } from '../night/night-context.js';
@@ -148,6 +150,18 @@ const TEAMS: readonly Team[] = [
 export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   const { state, registry, gateway, random, deathResolver, pluginStates, onRoleChanged } = deps;
 
+  const initialOutsiderCount = state.setup.initialOutsiderCount ?? state.players.filter(player => registry.get(player.role)?.team === 'outsider').length;
+  const interactionRegistry = registry.interactions ?? emptyInteractionRegistry;
+  if (state.setup.interactionRules && state.setup.interactionRules.version !== interactionRegistry.version) throw new EngineContextError('Interaction rules version differs from the saved game');
+  for (const frozen of state.setup.interactionRules?.rules ?? []) {
+    const current = interactionRegistry.get(frozen.id);
+    if (!current || current.revision !== frozen.revision
+      || current.support !== frozen.support || current.publicText !== frozen.publicText
+      || current.source.url !== frozen.source.url || current.source.checkedAt !== frozen.source.checkedAt
+      || current.participants.join('\0') !== frozen.participants.join('\0')) {
+      throw new EngineContextError('Interaction rule revision or description differs from the saved game: ' + frozen.id);
+    }
+  }
   let decisionSeq = 0;
   let actionSeq = state.journal.entries.length;
   let activeAction: {id:string;key:string} | undefined;
@@ -268,7 +282,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     role: RoleId,
     night: NightControl,
     options: ContextOptions,
-    binding?: { readonly statePath: readonly string[]; readonly parent: AbilityIdentity; readonly mode?: 'actual' | 'simulated'; readonly rootInstance?: string },
+    binding?: { readonly statePath: readonly string[]; readonly parent: AbilityIdentity; readonly mode?: 'actual' | 'simulated'; readonly rootInstance?: string; readonly lineage: readonly import('../interactions/types.js').AbilityLineageEntry[] },
   ): PluginContext {
     const current = findPlayer(state, player.seat);
     if (!current) {
@@ -291,7 +305,9 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       seat: current.seat, role,
     }) : abilityIdentityFor(current, role);
     const rootInstance = binding?.rootInstance ?? binding?.parent.instanceId ?? identity.instanceId;
-    const ability = Object.freeze({ instanceId: identity.instanceId, role, mode: binding ? binding.mode ?? 'simulated' : 'actual' as const,
+    const mode = binding ? binding.mode ?? 'simulated' : 'actual' as const;
+    const abilityLineage = Object.freeze([...(binding?.lineage ?? []), Object.freeze({role, mode})]);
+    const ability = Object.freeze({ instanceId: identity.instanceId, role, mode,
       get active() { return abilityIdentityFor(current).instanceId === rootInstance && abilityPresent(state, registry, current); } });
     function snapshot(present: Player): SelfPlayerRef {
       const actual = registry.get(present.role);
@@ -370,6 +386,8 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
             abilityKey: key,
             role: ability.role,
             sourceRole: current.role,
+            abilityLineage: [...abilityLineage],
+            abilityInstanceId: ability.instanceId,
             mode: ability.mode,
             ...(parentActionId ? {parentActionId} : {}),
           });
@@ -487,11 +505,20 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       for (const target of chosen) await deathResolver.submit({ target, source: policy.instanceId as AbilityRef, sourceSeat: policy.seat, tags: [] });
     }
 
-    return {
+    const context: PluginContext = {
+      get interactions() { return createInteractionContext(context, interactionRegistry, (rule,stage)=>{emitTruth({type:'interaction.applied',ruleId:rule.id,revision:rule.revision,stage});}); },
+      abilityInstanceIdFor: target => { const player=findPlayer(state,target.seat); if(!player)throw new EngineContextError('Unknown ability owner'); return abilityIdentityFor(player).instanceId; },
+      attack: { record: declaration => {
+        if(!activeAction || state.phase!=='night')throw new EngineContextError('Attacks require an active night action');
+        if(new Set(declaration.targets).size!==declaration.targets.length || declaration.targets.some(seat=>!findPlayer(state,seat)))throw new EngineContextError('Invalid attack targets');
+        emitTruth({type:'attack.declared',abilityKey:activeAction.key,role:ability.role,abilityInstanceId:ability.instanceId,sourceRole:current.role,mode:ability.mode,
+          abilityLineage:[...abilityLineage],livingDemonSeats:state.players.filter(player=>player.alive && registry.get(player.role)?.team==='demon').map(player=>player.seat),
+          batchId:activeAction.id,night:state.dayNumber+1,kind:declaration.kind,targets:[...declaration.targets],...(declaration.selectedRole?{selectedRole:declaration.selectedRole}:{})});
+      } },
       borrow: (borrowedRole, relativePath) => {
         const fullPath = [...statePath, ...relativePath];
         if (fullPath.some(segment => !segment || ['__proto__', 'constructor', 'prototype'].includes(segment))) throw new EngineContextError('invalid borrowed state path');
-        return buildContextFor(current, borrowedRole, night, options, { statePath: fullPath, parent: identity, mode: ability.mode, rootInstance });
+        return buildContextFor(current, borrowedRole, night, options, { statePath: fullPath, parent: identity, mode: ability.mode, rootInstance, lineage: abilityLineage });
       },
       chooseFor: target => {
         const player = findPlayer(state, target.seat);
@@ -551,7 +578,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       changeAlignment: async (target, alignment) => {
         const player = findPlayer(state, target.seat);
         if (!player) throw new EngineContextError(`no player occupies seat ${target.seat}`);
-        if (player.alignment === alignment) return;
+        if (player.alignment === alignment || !context.interactions.allowsAlignmentChange(target,alignment)) return;
         const before = player.alignment;
         player.alignment = alignment;
         emitTruth({ type: 'alignment.changed', seat: player.seat, before, after: alignment });
@@ -570,7 +597,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         }
         return buildContextFor(current, simulatedRole, night, {
           ...(options.tags ? { tags: options.tags } : {}),
-        }, { statePath: fullPath, parent: identity, rootInstance });
+        }, { statePath: fullPath, parent: identity, rootInstance, lineage: abilityLineage });
       },
       effects: Object.freeze({ get: effects.get }),
       preview: Object.freeze({
@@ -599,11 +626,13 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       storyteller,
       random,
       get state() { return readonlySnapshot(nestedState(pluginState, statePath)); },
-      setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {} },
+      setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {}, initialOutsiderCount },
       choose,
       night,
       action,
       inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
+      informAbilityPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'ability'),
+      announce: async (text: string) => { recordGameEvent(state, { audience: {kind:'public'}, event:{type:'ability.announced',text} }); },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
         const tags = [
@@ -620,9 +649,16 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         });
       },
       revive: (target) => revival.revive(target),
-      changeRole:(target,nextRole)=>changeRole(target,nextRole,night),
+      changeRole:async (target,nextRole)=>{
+        const player=findPlayer(state,target.seat); if(!player)throw new RoleChangeError('Unknown role change target');
+        const before=player.role, beforeAlignment=player.alignment, previousInstanceId=abilityIdentityFor(player).instanceId;
+        const result=await changeRole(target,nextRole,night);
+        if(before!==nextRole)await context.interactions.afterRoleChange({target:{seat:player.seat,alive:player.alive},before,after:nextRole,beforeAlignment,previousInstanceId});
+        return result;
+      },
 
     };
+    return context;
   }
 
   return { buildContext, buildNightContext };

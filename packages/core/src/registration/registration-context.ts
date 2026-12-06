@@ -4,7 +4,7 @@ import type { PlayerRef } from '../domain/player-ref.js';
 import type { PlayerStatus } from '../domain/status.js';
 export type IdentityReading = 'role' | 'alignment';
 /** Consequence of an identity read, visible only to trusted plugins/storytellers. */
-export type RegistrationPurpose = 'demonAmongTwo' | 'slayerShot' | 'firstNightInformation'
+export type RegistrationPurpose = 'demonKillerInformation' | 'demonAmongTwo' | 'slayerShot' | 'firstNightInformation'
   | 'evilPairCount' | 'evilNeighborCount' | 'nominationTrigger' | 'executedRole' | 'selectedRole'
   | 'balloonistPrevious' | 'balloonistCandidate';
 export interface RegistrationQuery {

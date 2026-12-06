@@ -1,12 +1,13 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-04.1",
+  "version": "content-2026-12-06.4",
   "knowledge": {
-    "version": "wiki-2026-11-21.3",
-    "digest": "65119c1d61fe00ce5d3be4d9c3f963b26fa2c2cd4564c91edb50bbb65ac15d0c"
+    "version": "wiki-2026-12-06.2",
+    "digest": "480e113830ea7716f190517bbc8e81cd02626dd34749c35c4ebbd37e261d8068"
   },
-  "roleCatalogueVersion": "roles-2026-11-21.3",
+  "roleCatalogueVersion": "roles-2026-12-06.2",
   "roleActions": [
+    "acrobat",
     "artist",
     "assassin",
     "barber",
@@ -18,8 +19,11 @@
     "dreamer",
     "exorcist",
     "fanggu",
+    "fearmonger",
+    "fisherman",
     "fortuneteller",
     "gambler",
+    "goblin",
     "godfather",
     "gossip",
     "imp",
@@ -28,7 +32,9 @@
     "klutz",
     "monk",
     "moonchild",
+    "nightwatchman",
     "no-dashii",
+    "ojo",
     "philosopher",
     "pithag",
     "po",
@@ -69,6 +75,7 @@
     "tinker"
   ],
   "roleStrategies": [
+    "acrobat",
     "artist",
     "assassin",
     "balloonist",
@@ -78,6 +85,7 @@
     "cerenovus",
     "chambermaid",
     "chef",
+    "choirboy",
     "clockmaker",
     "courtier",
     "devilsadvocate",
@@ -87,19 +95,27 @@
     "eviltwin",
     "exorcist",
     "fanggu",
+    "farmer",
+    "fearmonger",
+    "fisherman",
     "flowergirl",
     "fool",
     "fortuneteller",
     "gambler",
+    "general",
+    "goblin",
     "godfather",
     "goon",
     "gossip",
     "grandmother",
+    "highpriestess",
     "imp",
     "innkeeper",
     "investigator",
     "juggler",
+    "king",
     "klutz",
+    "knight",
     "librarian",
     "lunatic",
     "mastermind",
@@ -109,7 +125,10 @@
     "monk",
     "moonchild",
     "mutant",
+    "nightwatchman",
     "no-dashii",
+    "noble",
+    "ojo",
     "oracle",
     "pacifist",
     "philosopher",
@@ -127,10 +146,13 @@
     "scarlet-woman",
     "seamstress",
     "shabaloth",
+    "shugenja",
     "slayer",
     "snakecharmer",
+    "snitch",
     "soldier",
     "spy",
+    "steward",
     "sweetheart",
     "tealady",
     "tinker",
@@ -142,6 +164,7 @@
     "vortox",
     "washerwoman",
     "witch",
+    "xaan",
     "zombuul"
   ],
   "personas": [
@@ -152,5 +175,9 @@
     "pink-elf",
     "smiling-fox",
     "timid-canary"
-  ]
+  ],
+  "interactionRules": {
+    "version": "jinx-2026-12-06.3",
+    "digest": "a76743cd8d1493d064b06800fb4ad69f5de8e82e0f8d4cebb305de2ea161df7d"
+  }
 }

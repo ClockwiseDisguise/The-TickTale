@@ -13,7 +13,8 @@
     "./role-strategies": "./src/role-strategies.ts",
     "./roles": "./src/role-catalogue.ts",
     "./storyteller-roles": "./src/storyteller-roles.ts",
-    "./wiki-reference": "./src/wiki-reference.ts"
+    "./wiki-reference": "./src/wiki-reference.ts",
+    "./interaction-rules": "./src/interaction-rules.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

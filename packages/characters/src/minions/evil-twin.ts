@@ -55,13 +55,14 @@ export const evilTwin = defineCharacter('eviltwin', '镜像双子', {
             if ((event.player.seat === ctx.self.seat || event.player.seat === r.seat) && executed?.alignment === 'good')
                 await ctx.update(d => { (d.state.evilTwin as TwinRecord).executed = true; });
         },
+        winClaim: ctx => record(ctx)?.executed ? {winner:'evil',reason:'good-twin-executed'} : null,
         winCondition: (ctx, event) => {
             const r = record(ctx);
-            if (r?.executed)
-                return { winner: 'evil', reason: 'good-twin-executed' };
             if (!r || !ctx.ability.active || impaired(ctx))
                 return null;
             const buddy = ctx.players.find(p => p.seat === r.seat);
+            // Both surviving twins forbid a good victory even if another ability claims one.
+            if (r.executed && ctx.self.alive && buddy?.alive) return {winner:'evil',reason:'good-twin-executed'};
             return event.current?.winner === 'good' && ctx.self.alive && buddy?.alive ? 'defer' : null;
         },
         onAbilityLost: async (ctx, e) => { if (e.reason === 'roleChange')

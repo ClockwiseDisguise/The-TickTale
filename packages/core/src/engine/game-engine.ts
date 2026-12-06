@@ -21,6 +21,9 @@ import type { StartGameRequest } from './game-options.js';
 import { initialAlignment } from './game-options.js';
 import { createGameLoop } from './game-loop.js';
 import type { GameLoop, GameLoopResult, WinCheckpoint } from './game-loop.js';
+import { declarationCanInterrupt, resolveDayDeclaration } from '../day/abilities.js';
+import type { DayAbilityStage, DayDeclarationDefinition } from '../day/ability-types.js';
+import type { PublicClaim } from '../plugin/hooks.js';
 
 /**
  * 引擎门面自身的生命周期错误：在 `start()` 之前调用 `dispatch()`，或对同一
@@ -100,6 +103,9 @@ export interface GameEngineDeps {
  * （ProjectStructure.md §15-3）；`start()` 也应作为房间队列的首个操作。
  */
 export interface GameEngine {
+  getDayDeclaration(claim: PublicClaim): DayDeclarationDefinition;
+  canInterruptDeclaration(claim: PublicClaim, stage: DayAbilityStage): boolean;
+  getDayPreview(): readonly string[];
   readonly initialized: boolean;
   readonly state: GameState;
   /**
@@ -123,7 +129,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   type Lifecycle = 'idle' | 'starting' | 'ready' | 'running' | 'failed';
 
   let lifecycle: Lifecycle = 'idle';
-  let current: { readonly state: GameState; readonly loop: GameLoop } | null = null;
+  let current: { readonly state: GameState; readonly loop: GameLoop; readonly contexts: ContextFactory } | null = null;
 
   const requireStarted = (): { state: GameState; loop: GameLoop } => {
     if (!current) {
@@ -204,7 +210,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     // 首夜可能在决策点挂起：状态先就位，宿主等待期间仍能读到已初始化的
     // 权威状态；但 `dispatch()` 在 lifecycle 进入 running 前一律拒绝，首夜
     // 失败则整局作废 —— 不能把半截首夜当成跑完。
-    current = { state: created, loop: gameLoop };
+    current = { state: created, loop: gameLoop, contexts };
     lifecycle = 'starting';
     try {
       const identities = await dealIdentities(created, registry, contexts.buildContext);
@@ -235,7 +241,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
 
   const dispatch = async (command: Command): Promise<CommandResult> => {
     const started = requireRunning();
-    assertCommand(started.state, command);
+    assertCommand(started.state, command, registry);
 
     if (lifecycle === 'ready' && command.type !== 'enterNight' && command.type !== 'forceEnd') {
       throw new GameEngineError('roles are dealt; the storyteller must enter the first night');
@@ -298,6 +304,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         result = await started.loop.publicClaim({
           player: command.actor.seat,
           claim: command.claim,
+          intentId: command.intentId,
         });
         break;
       case 'storytellerKill':
@@ -326,6 +333,13 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   };
 
   return {
+    getDayDeclaration: claim => resolveDayDeclaration(registry, claim),
+    canInterruptDeclaration: (claim, stage) => declarationCanInterrupt(resolveDayDeclaration(registry, claim), stage),
+    getDayPreview: () => {
+      if (current?.state.phase !== 'day') return [];
+      const target = current.state.players.find(player => player.seat === current!.state.dayState.pendingExecution);
+      return target ? registry.get(target.role)?.dayAbilities?.preview?.(current.contexts.buildContext(target)) ?? [] : [];
+    },
     get initialized() { return current !== null; },
     get state() {
       return requireStarted().state;
@@ -334,10 +348,10 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     get canInterruptDay() { return current?.loop.canInterruptDay ?? false; },
     async interruptPublicClaim(command) {
       const started = requireRunning();
-      assertCommand(started.state, command);
-      if (command.claim.type !== 'slayer') throw new GameEngineError('only Slayer declarations can interrupt voting');
+      assertCommand(started.state, command, registry);
+      if (!declarationCanInterrupt(resolveDayDeclaration(registry, command.claim), 'vote')) throw new GameEngineError('declaration cannot interrupt voting');
       const before = started.state.journal.entries.length;
-      const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim });
+      const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim, intentId: command.intentId });
       return { type: 'publicClaim', ...result, journalSeq: appendedRange(started.state, before) };
     },
     dispatch,
@@ -394,6 +408,14 @@ function createInitialState(
     { registry },
   );
 
+  const interactionRules = registry.interactions
+    ? {version: registry.interactions.version, rules: registry.interactions.forScript(request.script.roles)}
+    : undefined;
+  const unsupported = interactionRules?.rules.filter(rule => rule.support === 'unsupported');
+  if (unsupported?.length) {
+    throw new GameEngineError('Unsupported interaction rules: ' + unsupported.map(rule => rule.id).join(', '));
+  }
+
   const players: Player[] = [...request.seats]
     .sort((left, right) => left.seat - right.seat)
     .map((seat) => {
@@ -413,6 +435,8 @@ function createInitialState(
     players,
     setup: {
       spectatorVisibility: request.options.spectatorVisibility,
+      ...(interactionRules ? {interactionRules} : {}),
+      initialOutsiderCount: players.filter(player => registry.get(player.role)?.team === 'outsider').length,
       ...(request.setupChoices ? { setupChoices: request.setupChoices } : {}),
     },
     phase: 'night',

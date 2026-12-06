@@ -25,6 +25,17 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('kingRole'), role }),
+    z.strictObject({ type: z.literal('kingKnown'), player: ref }),
+    z.strictObject({ type: z.literal('choirboyDemon'), player: ref }),
+    z.strictObject({ type: z.literal('noblePlayers'), players: z.tuple([ref, ref, ref]) }),
+    z.strictObject({ type: z.literal('stewardPlayer'), player: ref }),
+    z.strictObject({ type: z.literal('knightPlayers'), players: z.tuple([ref, ref]) }),
+    z.strictObject({ type: z.literal('shugenjaDirection'), direction: z.enum(['clockwise', 'counterclockwise']) }),
+    z.strictObject({ type: z.literal('generalAdvantage'), advantage: z.enum(['good', 'evil', 'neither']) }),
+    z.strictObject({ type: z.literal('highPriestessPlayer'), player: ref }),
+    z.strictObject({ type: z.literal('nightwatchmanKnown'), player: ref }),
+    z.strictObject({ type: z.literal('fishermanAdvice'), advice: z.string().trim().min(1).max(4096) }),
     z.strictObject({ type: z.literal('balloonistPlayer'), player: ref }),
     z.strictObject({ type: z.literal('dreamerRoles'), player: ref, goodRole: role, evilRole: role }),
     z.strictObject({ type: z.literal('abilityMalfunctionCount'), count: z.number().int().nonnegative() }),
@@ -39,7 +50,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({type:z.literal('identity'),role,alignment}),
     z.strictObject({ type: z.literal('wokeCount'), count: z.number().int().min(0).max(2) }),
     z.strictObject({ type: z.literal('outsiderRoles'), roles: boundedArray(role) }),
-    z.strictObject({ type: z.literal('lunaticChoice'), player: ref, targets: boundedArray(ref) }),
+    z.strictObject({ type: z.literal('lunaticChoice'), player: ref, targets: boundedArray(ref), roles: boundedArray(role).optional() }),
     z.strictObject({
         type: z.literal('evilNeighborPairs'), count: z.number().int().nonnegative()
     }),
@@ -103,7 +114,14 @@ export type JournalCategory = z.infer<typeof journalCategorySchema>;
 const ability = {
     abilityKey: z.string().max(4096).min(1), role
 };
+const abilityLineage = boundedArray(z.strictObject({role, mode: z.enum(['actual', 'simulated'])}));
 export const journalEventSchema = z.discriminatedUnion('type', [
+    z.strictObject({type:z.literal('interaction.applied'),ruleId:z.string().min(1).max(256),revision:z.string().min(1).max(256),stage:z.string().min(1).max(128)}),
+    z.strictObject({type:z.literal('attack.declared'),...ability,abilityInstanceId:z.string().min(1).max(4096),sourceRole:role,
+      abilityLineage:abilityLineage.optional(),livingDemonSeats:boundedArray(seat).optional(),
+      mode:z.enum(['actual','simulated']),batchId:z.string().min(1).max(4096),night:z.number().int().positive(),
+      kind:z.enum(['attack','charge','pass']),targets:boundedArray(seat),selectedRole:role.optional()}),
+    z.strictObject({ type: z.literal('ability.announced'), text: z.string().trim().min(1).max(4096) }),
     z.strictObject({
         type: z.literal('game.started')
     }),
@@ -132,7 +150,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             })
         ])
     }),
-    z.strictObject({ type: z.literal('declaration.resolved'), actor: seat, ability: z.literal('slayer'), target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), died: z.boolean() }),
+    z.strictObject({ type: z.literal('declaration.resolved'), actor: seat, ability: role, target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), died: z.boolean() }),
     z.strictObject({ type: z.literal('grimoire.display'), recipientSeat: seat, state: z.enum(['authorized', 'opened', 'collapsed', 'ended']) }),
     z.strictObject({
         type: z.literal('nomination.made'), nominator: seat, nominee: seat
@@ -172,7 +190,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         ]), actualMessage: gameInformationSchema
     }),
     z.strictObject({
-        type: z.literal('action.started'), ...ability, sourceRole: role.optional(), mode: z.enum([
+        type: z.literal('action.started'), ...ability, abilityInstanceId:z.string().min(1).max(4096).optional(), sourceRole: role.optional(), abilityLineage: abilityLineage.optional(), mode: z.enum([
             'actual', 'simulated'
         ]), parentActionId: z.string().max(4096).optional()
     }),
@@ -230,7 +248,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         query: z.strictObject({
             askerSeat: seat.nullable(), abilityRole: role.optional(), abilityInstanceId: z.string().max(4096).optional(),
             abilityMode: z.enum(['actual', 'simulated']).optional(), actionId: z.string().max(4096).optional(),
-            actionKey: z.string().max(4096).optional(), purpose: z.enum(['demonAmongTwo', 'slayerShot', 'firstNightInformation',
+            actionKey: z.string().max(4096).optional(), purpose: z.enum(['demonKillerInformation', 'demonAmongTwo', 'slayerShot', 'firstNightInformation',
                 'evilPairCount', 'evilNeighborCount', 'nominationTrigger', 'executedRole', 'selectedRole',
                 'balloonistPrevious', 'balloonistCandidate']).optional(),
             targetSeat: seat, reading: z.enum(['role', 'alignment']),
@@ -252,8 +270,8 @@ export const journalEventSchema = z.discriminatedUnion('type', [
 export type JournalEvent = z.infer<typeof journalEventSchema>;
 const categories: Record<JournalEvent['type'], JournalCategory> = {
     'game.started': 'process', 'game.ended': 'process', 'phase.changed': 'process',
-    'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
-    'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',
+    'ability.announced': 'publicAction', 'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
+    'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'interaction.applied':'ruling', 'attack.declared':'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',
     'life.changed': 'state', 'life.announced': 'state', 'effect.changed': 'state', 'status.changed': 'state', 'identity.changed': 'state', 'alignment.changed': 'state', 'privateState.changed': 'state',
     'ruling.made': 'ruling', 'registration.resolved': 'ruling', 'setup.applied': 'ruling', 'rule.applied': 'ruling',
 };
@@ -262,7 +280,7 @@ export function journalCategory(event: JournalEvent): JournalCategory {
     return categories[event.type];
 }
 const publicTypes = new Set([
-    'declaration.resolved', 'game.started', 'game.ended', 'phase.changed', 'public.claim', 'nomination.made', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced'
+    'ability.announced', 'declaration.resolved', 'game.started', 'game.ended', 'phase.changed', 'public.claim', 'nomination.made', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced'
 ]);
 export const journalEntrySchema = z.strictObject({
     id: z.string().max(4096).min(1), seq: z.number().int().positive(), day: z.number().int().nonnegative(), phase: z.enum([

@@ -151,7 +151,7 @@ export async function loadContentCards(
   const manifest = record(parseJSON(await readAsset(path), path), path);
   requireFields(manifest, [
     'formatVersion', 'version', 'knowledge', 'roleCatalogueVersion',
-    'roleStrategies', 'roleActions', 'storytellerRoles', 'personas',
+    'roleStrategies', 'roleActions', 'storytellerRoles', 'personas', 'interactionRules',
   ], path);
   const { formatVersion, version, knowledge, roleCatalogueVersion } = manifest;
   if (formatVersion !== 1 || typeof version !== 'string' || !/^content-\d{4}-\d{2}-\d{2}\.\d+$/.test(version)) {
@@ -171,6 +171,12 @@ export async function loadContentCards(
       !fileDigests.every(digest => typeof digest === 'string' && sha256.test(digest)) || hash(JSON.stringify(files)) !== expected.digest) {
     throw Error('Knowledge version or digest mismatch: ' + knowledgePath);
   }
+  const interactionFile = 'interaction-rules/official.json';
+  const interactionRelease = record(manifest.interactionRules, path+'/interactionRules');
+  requireFields(interactionRelease,['version','digest'],path+'/interactionRules');
+  const interactionText = await readAsset(interactionFile);
+  const interactions = record(parseJSON(interactionText,interactionFile),interactionFile);
+  if(interactions.version !== interactionRelease.version || hash(interactionText) !== interactionRelease.digest) throw Error('Interaction rules version or digest mismatch');
   const rulesSource = Object.freeze({ version: expected.version, digest: expected.digest });
 
   const strategyIds = readIds(manifest.roleStrategies, path + '/roleStrategies');

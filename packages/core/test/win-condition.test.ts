@@ -61,6 +61,25 @@ function harness(
 
 const goodDemonDead: GameVerdict = { winner: 'good', reason: 'all-demons-dead' };
 
+it.each([false, true])('aggregates simultaneous ability claims before constraints, regardless of seat order: %s', async reverse => {
+  const roles = reverse ? ['evil-claim', 'good-claim'] : ['good-claim', 'evil-claim'];
+  const state = testState('day', 1, roles.map((role, index) => testPlayer(index + 1, {role})));
+  const h = harness(state, [
+    plugin('good-claim', {winClaim: () => ({winner:'good',reason:'good-signal'})}),
+    plugin('evil-claim', {winClaim: () => ({winner:'evil',reason:'evil-signal'})}),
+  ]);
+  expect(await h.run('execution')).toEqual({deferred:false,verdict:{winner:'good',reason:'good-signal'}});
+});
+
+it('gives an ability claim precedence over a base result, then applies generic win constraints', async () => {
+  const state = testState('day',1,[testPlayer(1,{role:'claim'}),testPlayer(2,{role:'constraint'})]);
+  const h = harness(state,[
+    plugin('claim',{winClaim:()=>({winner:'evil',reason:'ability-result'})}),
+    plugin('constraint',{winCondition:(_ctx,event)=>event.abilityClaim && event.current?.winner==='evil'?'defer':null}),
+  ]);
+  expect(await h.run('execution',goodDemonDead)).toEqual({deferred:true,verdict:null});
+});
+
 describe('baseWinVerdict', () => {
   it('good wins when every demon is dead', () => {
     const state = testState('day', 1, [

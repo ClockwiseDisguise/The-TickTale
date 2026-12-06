@@ -73,7 +73,13 @@ export async function describePlayerBundle(root) {
 
   const content = join(root, 'packages/content');
   const manifest = JSON.parse(await assetText(content, 'manifest.json'));
-  const entries = ['manifest.json', 'knowledge/manifest.json'];
+  const interactionPath = 'interaction-rules/official.json';
+  const interactionText = await assetText(content, interactionPath);
+  const interactionRules = JSON.parse(interactionText);
+  if (interactionRules.version !== manifest.interactionRules?.version || sha(interactionText) !== manifest.interactionRules?.digest) {
+    throw new Error('Interaction rules version or digest mismatch');
+  }
+  const entries = ['manifest.json', 'knowledge/manifest.json', interactionPath];
   for (const [ids, directory, suffix] of [[manifest.roleStrategies, 'role-strategies', '.md'],
     [manifest.roleActions, 'role-actions', '.md'], [manifest.storytellerRoles, 'storyteller-roles', '.md'], [manifest.personas, 'personas', '.json']]) {
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||

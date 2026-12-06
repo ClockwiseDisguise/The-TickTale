@@ -10,6 +10,9 @@ import { playerSnapshot } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 const cases: Array<[JournalEvent, string]> = [
+  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '相克'],
+  [{ type: 'attack.declared', role: 'imp', abilityKey: 'kill', abilityInstanceId: 'instance', sourceRole: 'imp', mode: 'actual', batchId: 'batch', night: 1, kind: 'attack', targets: [2] }, '攻击'],
+  [{ type: 'ability.announced', text: '1号宣称自己是哥布林。' }, '宣称自己是哥布林'],
   [{ type: 'grimoire.display', recipientSeat: 1, state: 'opened' }, '已打开魔典'],
   [{ type: 'declaration.resolved', actor: 1, ability: 'slayer', target: 2, intentId: 'one', died: false }, '没有发生任何事'],
   [{ type: 'game.started' }, '对局开始'],
@@ -125,6 +128,17 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'kingRole', role: 'monk' }, '僧侣'],
+  [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王'],
+  [{ type: 'choirboyDemon', player: { seat: 2 } }, '杀死国王的恶魔'],
+  [{ type: 'noblePlayers', players: [{ seat: 2 }, { seat: 3 }, { seat: 4 }] }, '恰有一名邪恶玩家'],
+  [{ type: 'stewardPlayer', player: { seat: 2 } }, '2号是善良玩家'],
+  [{ type: 'knightPlayers', players: [{ seat: 2 }, { seat: 3 }] }, '都不是恶魔'],
+  [{ type: 'shugenjaDirection', direction: 'clockwise' }, '顺时针'],
+  [{ type: 'generalAdvantage', advantage: 'good' }, '善良阵营领先'],
+  [{ type: 'highPriestessPlayer', player: { seat: 2 } }, '与2号交谈'],
+  [{ type: 'nightwatchmanKnown', player: { seat: 2 } }, '2号是守夜人'],
+  [{ type: 'fishermanAdvice', advice: '留意今天的提名' }, '留意今天的提名'],
   [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔'],
   [{ type: 'balloonistPlayer', player: { seat: 2 } }, '得知的玩家是2号'],
   [{ type: 'abilityMalfunctionCount', count: 2 }, '2 名玩家的能力'],

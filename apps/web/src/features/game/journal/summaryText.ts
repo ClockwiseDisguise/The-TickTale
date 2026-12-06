@@ -1,5 +1,5 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
-import { journalRoleName, renderJournalEntry } from './journalRendering';
+import { journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
 
 export interface JournalReader {
@@ -63,6 +63,9 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
+    case 'kingRole': case 'kingKnown': case 'choirboyDemon': case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers':
+    case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice':
+      return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而未正常生效` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
@@ -78,7 +81,9 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
-    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.targets.length ? `，今夜选择了${names(message.targets.map(player => player.seat))}` : '，今夜未选择目标'}`;
+    case 'lunaticChoice': return message.roles?.length
+      ? `${name(message.player.seat)}是疯子，今夜选择角色${message.roles.map(journalRoleName).join('、')}`
+      : `${name(message.player.seat)}是疯子${message.targets.length ? `，今夜选择了${names(message.targets.map(player => player.seat))}` : '，今夜未选择目标'}`;
     case 'evilNeighborPairs': return message.count ? `场上有${message.count}对相邻的邪恶玩家` : '场上没有相邻的邪恶玩家';
     case 'evilNeighborCount': return message.count ? `左右两侧的存活邻居中有${message.count}名邪恶玩家` : '左右两侧的存活邻居中没有邪恶玩家';
     case 'demonMinionDistance': return `恶魔与最近爪牙的距离是${message.count}`;
@@ -260,6 +265,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
   const who = subject(entry.actorSeat, 'role' in event ? event.role : undefined, reader);
   const target = 'targetSeat' in event && event.targetSeat !== undefined ? name(event.targetSeat) : '';
   switch (event.type) {
+    case 'interaction.applied': return '本次相克规则已生效。';
+    case 'attack.declared': case 'ability.announced': return renderJournalEntry(entry, name);
     case 'game.started': return '对局开始。';
     case 'game.ended': {
       const reason = verdictReasonText[event.reason] ?? event.reason;

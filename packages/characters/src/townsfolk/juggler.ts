@@ -1,6 +1,7 @@
 import type { NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { learnInformation } from '../ability/ability.js';
+import { actualDayUse, knowledgeWindow, publicDeclarationStages } from '../ability/day-knowledge.js';
 
 interface JugglerRecord { firstDay: number; guesses: number; correct: number; learned: boolean }
 const record = (ctx: PluginContext) => ctx.state.juggler as JugglerRecord | undefined;
@@ -30,7 +31,17 @@ async function learn(ctx: NightContext): Promise<void> {
     await ctx.update(draft => { draft.state.juggler = { ...current, learned: true }; });
   });
 }
-export const juggler = defineCharacter('juggler', '杂耍艺人', { team: 'townsfolk', order: 268, hooks: {
+export const juggler = defineCharacter('juggler', '杂耍艺人', { team: 'townsfolk', order: 268, dayAbilities: {
+  declarations: [{ id: 'juggler', matches: claim => claim.type === 'roleGuess', stages: publicDeclarationStages,
+    quota: { key: 'roleGuess', limit: 5, units: claim => claim.type === 'roleGuess' ? claim.guesses.length : 0 },
+    validate: (claim, exists) => { if (claim.type !== 'roleGuess' || !claim.guesses.length || claim.guesses.length > 5 || claim.guesses.some(guess => !exists(guess.target.seat))) throw new Error('invalid Juggler guesses'); } }],
+  actual: (ctx, id) => { if (id !== 'juggler') return; const current = record(ctx); return actualDayUse(ctx,
+    current && (current.firstDay !== ctx.clock.dayNumber || current.learned) ? 0 : Math.max(0, 5 - (current?.guesses ?? 0))); },
+  project: view => { const { origin, since, epoch } = knowledgeWindow(view); const firstDay = origin ? origin.day + (origin.phase === 'night' ? 1 : 0) : 1;
+    const used = since.reduce((count, entry) => entry.day === firstDay && entry.event.type === 'public.claim' && entry.event.seat === view.seat && entry.event.claim.type === 'roleGuess' ? count + entry.event.claim.guesses.length : count, 0);
+    const remaining = view.day === firstDay ? Math.max(0, 5 - used) : 0;
+    return { abilities: [{ role: 'juggler', epoch, firstDay, remaining }], declarationRemaining: { juggler: remaining } }; },
+}, hooks: {
   onDawn: ctx => initialize(ctx, ctx.clock.dayNumber), onPublicClaim: guess, onNight: learn,
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.juggler; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.juggler; }); },

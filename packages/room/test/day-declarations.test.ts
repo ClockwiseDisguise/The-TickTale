@@ -4,13 +4,14 @@ import { expect, it } from 'vitest';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
-async function day() {
+async function day(beforeDawn?: (game: ReturnType<typeof createGameSession>) => void) {
   let now = 1000;
   const registry = createTestRegistry();
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'day' as GameId, registry, random: createTestRandom(), now: () => now });
   await game.start({ gameId: 'day' as GameId, script: { roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 5 },
     seats: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
   await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+  beforeDawn?.(game);
   await game.dispatch({ type: 'enterDay' }, { kind: 'storyteller' });
   return { game, elapse: (ms: number) => { now += ms; } };
 }
@@ -32,15 +33,17 @@ it.each(['statement', 'custom'] as const)('造谣者的 %s 声明与另一种正
     await first;
     expect(game.snapshot(actor).usedDeclarationsToday).toEqual(['gossip']);
     const otherClaim = type === 'statement' ? { type: 'custom' as const, tag: 'gossip', text: '另一条声明' } : { type: 'statement' as const, text: '另一条声明' };
-    await expect(game.dispatch({ type: 'publicClaim', intentId: 'gossip-second', claim: otherClaim }, actor)).rejects.toThrow('每个角色类型');
+    await expect(game.dispatch({ type: 'publicClaim', intentId: 'gossip-second', claim: otherClaim }, actor)).rejects.toThrow('每个白天只能提交一次声明');
   } finally { game.close(); }
 });
 
 it('公开表现死亡者不能通过普通声明受理区分真实生死', async () => {
-  const { game } = await day();
-  try {
+  const { game } = await day(game => {
     game.state.players[0]!.registeredDead = true;
     game.state.players[0]!.votes = 1;
+  });
+  try {
+    expect(game.state.journal.entries).toContainEqual(expect.objectContaining({ audience: {kind: 'public'}, event: {type: 'life.announced', seat: 1, alive: false} }));
     await expect(game.dispatch({ type: 'publicClaim', intentId: 'dead-gossip', claim: { type: 'custom', tag: 'gossip', text: '测试声明' } }, actor)).rejects.toThrow('死亡玩家');
     expect(game.snapshot(host).pendingDeclarationReview).toBeUndefined();
   } finally { game.close(); }
@@ -174,7 +177,7 @@ it.each([
   expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
   if (claim.type === 'roleGuess') {
     for (let index=0;index<4;index++) { const more=game.dispatch({type:'publicClaim',intentId:`guess-${index}`,claim},actor);await review(game);await more; }
-    await expect(game.dispatch({type:'publicClaim',intentId:'guess-six',claim},actor)).rejects.toThrow('最多公开五次角色猜测');
+    await expect(game.dispatch({type:'publicClaim',intentId:'guess-six',claim},actor)).rejects.toThrow('本次声明超出当前可用额度');
   } else await expect(game.dispatch({ type: 'publicClaim', intentId: 'duplicate', claim }, actor)).rejects.toThrow('每个白天只能提交一次声明');
   // 猎手是另一种声明角色，不共享该玩家的普通声明额度。
   const slayer = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'shot' } }, actor);

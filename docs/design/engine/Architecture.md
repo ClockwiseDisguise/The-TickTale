@@ -6,6 +6,10 @@
 
 > 配套文档：[`CharacterSkills.md`](../../reference/rules/CharacterSkills.md)（角色能力清单与行动顺序表）
 
+> 白天能力契约更新（2026-12-06）：白天受理资格、次数、死亡后可用性、阶段与打断权限由 `CharacterPlugin.dayAbilities` 声明。core/room 消费通用策略，可见资源与说书人实际资源分开；当前目录、迁移范围及验收见[白天能力插件声明](../../experimental-roles-jinx-20261204/05-day-ability-decoupling-20261206.md)。本文后续历史流程应按该更新阅读。
+
+> 本批契约更新（2026-12-06）：声明可通过通用当前被提名者窗口约束，死亡事件固定死亡身份；独立 `winClaim` 先聚合、同层善良优先，再执行 `winCondition` 约束／变换。角色与相克仍由插件声明，详见[三角色后端与完整调用链](../../experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
+
 ## 目录
 
 1. [为什么不用单一模式](#1-为什么不用单一模式)
@@ -104,7 +108,8 @@ interface CharacterPlugin {
     onDusk?: DayListener;              // 入夜前（处决结算之后，只对活人分发）
     onStatusRegistration?: StatusRegistrationResponder; // 回答别人对自己的状态登记请求（如 Zombuul）
     onIdentityRegistration?: IdentityRegistrationResponder; // 回答别人对自己的角色/阵营查询（间谍/陌客式登记）
-    winCondition?: WinConditionEvaluator; // 胜负判定（基础规则先出结论，插件可改写或推迟）
+    winClaim?: (ctx: PluginContext, event: WinCheckEvent) => GameVerdict | null | Promise<GameVerdict | null>; // 独立胜利条件
+    winCondition?: WinConditionEvaluator; // 对聚合结果约束、变换或延后
     passive?: PassiveModifier;         // 常驻修饰（士兵、茶艺师、军团式计票结算）
   };
 
@@ -687,7 +692,7 @@ await ctx.action.run('information', async () => {
 - **结束白天**：有待处决项时先 `settleExecution`（死亡管道 → `execution` 事件 → 处决与连锁的公开死亡公告），再跑 `execution` 检查点；然后分发 `onDusk`、跑 `dusk` 检查点；通过后置 `dayState.dayEnded` 并停在白天，等说书人准备入夜。任一检查点终局，后面的阶段、事件与夜晚全部不再执行。
 - **开夜**：`dayEnded` 必须为真（`assertCanEnterNight` 兜底），然后迁移、公开 `dusk` 条目并跑夜。同一天重复 `endDay` 被循环拒绝；未收尾就 `enterNight` 被阶段机拒绝。
 - **`endNominations` 只是信号**：不落状态、不结算待处决项；处决统一在 `endDay` 结算，晚点提名仍然合法（§5）。
-- **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 按座位链式询问；结论写入 `status` / `verdict`、补齐公开生死、`revealJournal`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
+- **检查点**：`baseWinVerdict` 起头、`evaluateWinCondition` 先聚合独立 `winClaim`，再执行 `winCondition` 约束链；结论写入 `status` / `verdict`、补齐公开生死、`revealJournal`、`gateway.close()`。`forceEnd` 不跑插件链，载荷即结论。
 - **公开生死对齐**：从完整日志重放 公开 `life.announced` 的 alive 值（开局全活），只补真相与桌面标记的差；幂等，重复调用安全。终局收场必须在对齐之后再封卷 —— 封卷只放宽日志可见性，不会替未公告的死亡补座位标记。
 - **错误契约**：循环自身的守卫（终局、玩家命令不在白天、座位不存在）抛 `GameLoopError`；昼夜迁移的方向与不变量仍由 `phase-machine.ts` 抛 `PhaseTransitionError`；`day/`、`death/` 模块与插件的错误原样上抛，由房间层统一按命令错误处理。循环不为了"统一类型"包下游错误，以免丢掉错误身份。
 - **返回**：`GameLoopResult { ended, verdict, checkpoints }` 镜像终局状态并按顺序记下本次检查点；`nominate` 直接返回 `NominationOutcome`（提名没有胜负检查点）。
@@ -748,11 +753,11 @@ await ctx.action.run('information', async () => {
 | 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀用 `death` |
 | 说书人强制结束 | —（不判定） | `forceEnd` 命令本身：直接采用说书人载荷的结论，不询问插件 |
 
-圣徒（`packages/characters/src/outsiders/saint.ts`）是这条时机的落地样板：`onDeath` 只在 `DeathEvent.tags` 含 `execution` 时落旗（夜杀、说书人下刀都不算），`winCondition` 只在 `execution` 检查点读旗并改写为"本方落败"；死亡本身保留旗子（判定要读），换角色才在 `onAbilityLost` 里清掉。
+圣徒（`packages/characters/src/outsiders/saint.ts`）是这条时机的落地样板：`onDeath` 只在 `DeathEvent.tags` 含 `execution` 时落旗（夜杀、说书人下刀都不算），`winClaim` 只在 `execution` 检查点读旗并声明为"本方落败"；死亡本身保留旗子（判定要读），换角色才在 `onAbilityLost` 里清掉。
 
 判定顺序与边界：
 
-1. `baseWinVerdict` 现算当前局面作为 `base`，`evaluateWinCondition` 再按座位序链式询问。
+1. `baseWinVerdict` 先给出基础结果；`evaluateWinCondition` 收集全部独立 `winClaim`，能力声明优先基础结果、同层同时胜利善良优先，再把聚合结果与 `abilityClaim` 标记交给 `winCondition` 约束／变换／延后链。
 2. 拿到结论 → 终局：`revealJournal`、封 `DecisionGateway`、发结束事件；后续阶段与事件不再执行。
 3. 返回 `'defer'` → 本次不结束，命令剩余流程照走，到下一个检查点再问一次。
 4. 纯查询、聊天、只写日志的命令不询问；新开局也不询问（人数下限归开局校验）。
@@ -789,7 +794,7 @@ await ctx.action.run('information', async () => {
 
 9. **登记的一致性**：一次能力结算内缓存、跨能力独立裁定是否足够？是否需要支持"当晚始终登记为 X"或"本局始终登记为 X"这类持续性约束？说书人 AI 做登记裁定时，如何在"对玩家有利"和"保持可复盘"之间取平衡？
 
-10. **胜负判定的插件钩子（已拍板 2026-10-29）**：`hooks.winCondition(ctx, { trigger, current })` 链式改写 —— 基础规则先出结论，插件按座位序返回 `null`（保留当前结论）、新结论（改写；异端对调、圣徒被处决）或 `'defer'`（推迟本次结算，立即终止判定，后续座位不再询问；主谋）。死者照常询问（胜负条件常由"我死了"触发，插件自己读 `ctx.state`），醉毒拥有者也被询问，由插件决定是否给出判词。基础规则内部的善良优先已算好，插件的明确结论即最终裁定，引擎不再覆盖。
+10. **胜负判定的插件钩子（2026-12-06 更新）**：`hooks.winClaim` 表达独立能力胜利，不承担延后；能力声明先聚合，同层善良优先并优先于基础条件。`hooks.winCondition(ctx, { trigger, current, abilityClaim })` 在聚合后保留、约束、变换或延后当前结论。主谋不会把其他能力胜利误当普通恶魔死亡延期；镜像双子的存活限制仍由自身插件判断。死者和醉毒拥有者照常被询问，角色自行处理资格和已锁定的历史结果；变换阶段结束后不再次强行改为善良胜。
 
 11. **洗衣妇本人的信息（已拍板 2026-11-02）**：按官方口径，洗衣妇本人也是合法候选——她可以与任意一名玩家一起被展示，信息为"这两名玩家之一是洗衣妇"；即使场上还有其他镇民也同样允许，只是通常没有信息量、不推荐这么做，说书人自行取舍。极端情况（如 5 人局且男爵在场，镇民只剩洗衣妇）自然落入同一规则，此时不再返回 `noTownsfolk`，且等同于半公开地明示男爵在场，说书人应在发牌前调整角色配置、尽量避免。判定按登记阵营：本人属于候选阵营就成为角色持有者，洗衣妇因此可以展示自己；图书管理员 / 调查员本人是镇民，不会成为外来者 / 爪牙的角色持有者，但可以作为两名玩家之一出现，此时角色由另一名玩家持有。没有对应阵营时仍返回缺席载荷。引擎不强制拦截，只按官方形状交付信息。
 
@@ -810,7 +815,7 @@ await ctx.action.run('information', async () => {
 | 被动触发 | 插件 `hooks.passive` |
 | 被动免疫（士兵 / 僧侣） | 插件 `hooks.passive.deathImmunity` + 死亡管道阶段 1 / 2 |
 | 夜间代死（镇长） | 插件 `hooks.onWillDeath` + 死亡管道阶段 2.5（保护优先、pierce 不询问） |
-| 处决落败（圣徒） | 插件 `hooks.onDeath`（只认 `execution` 标签）+ `hooks.winCondition` + `execution` 检查点 |
+| 处决落败（圣徒） | 插件 `hooks.onDeath`（只认 `execution` 标签）+ `hooks.winClaim` + `execution` 检查点 |
 | 公开触发能力 | 插件 `hooks.onPublicClaim` + 白天事件总线 |
 | 逐票与计票事件（卖花女孩等） | 插件 `hooks.onVoteResult` + 白天事件总线；举手汇总由投票模块在结算时落公开日志 |
 | 计票作废（军团） | 插件 `hooks.passive.voteSettlement` + `DayBus.settleVotes` |

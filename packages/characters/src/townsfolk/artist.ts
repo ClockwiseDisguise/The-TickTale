@@ -2,11 +2,12 @@ import type { CharacterPlugin, GameInformation, PluginContext } from '@ticktale/
 import { defineCharacter } from '../define-character.js';
 import { forcedFalseInformation, impaired, learnInformation } from '../ability/ability.js';
 import { validateFakeInfo } from '../validation/fake-info.js';
+import { actualDayUse, knowledgeWindow, privateVisitStages } from '../ability/day-knowledge.js';
 type PrivateVisitEvent = Parameters<NonNullable<CharacterPlugin['hooks']['onPrivateVisit']>>[1];
 
 async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void> {
   if (event.player.seat !== ctx.self.seat || event.request.type !== 'artist' || ctx.clock.phase !== 'day' || !ctx.self.alive || ctx.ability.active === false || (ctx.state.usesRemaining?.artist ?? 1) <= 0) return;
-  const question = event.request.question.trim();
+  const question = typeof event.request.question === 'string' ? event.request.question.trim() : '';
   if (!question || question.length > 4096) throw new Error('艺术家：请提出一个不超过4096字的是非问题');
   return ctx.action.run('information', async () => {
     const schema = { parse(value: unknown): Extract<GameInformation, { type: 'artistAnswer' }> {
@@ -30,4 +31,10 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
     await ctx.inform(truth); ctx.action.resolve({ outcome: 'effective', referenceMessage: truth });
   });
 }
-export const artist = defineCharacter('artist', '艺术家', { team: 'townsfolk', hooks: { onPrivateVisit: visit } });
+export const artist = defineCharacter('artist', '艺术家', { team: 'townsfolk', dayAbilities: {
+  visits: [{ id: 'artist', matches: request => request.type === 'artist', stages: privateVisitStages,
+    validate: request => { if (typeof request.question !== 'string' || !request.question.trim() || request.question.length > 4096) throw new Error('艺术家：请提出一个不超过4096字的是非问题'); } }],
+  actual: (ctx, id) => id === 'artist' ? actualDayUse(ctx, ctx.state.usesRemaining?.artist ?? 1) : undefined,
+  project: view => { const { since, epoch } = knowledgeWindow(view); return { abilities: [{ role: 'artist', epoch,
+    remaining: since.some(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === view.seat && entry.event.actualMessage.type === 'artistAnswer') ? 0 : 1 }] }; },
+}, hooks: { onPrivateVisit: visit } });

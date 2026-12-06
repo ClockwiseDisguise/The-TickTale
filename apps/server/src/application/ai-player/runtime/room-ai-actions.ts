@@ -78,15 +78,15 @@ export interface ActionPlan {
   task: PlayerActionTask;
   decisionId?: string;
   voteId?: string;
-  ability?: 'moonchild' | 'slayer' | 'gossip' | 'artist' | 'savant' | 'juggler' | 'klutz';
+  ability?: string;
   optionCommands?: Readonly<Record<string, PlannedAbilityCommand>>;
   deadlineAt?: number;
 }
 
 type PlannedAbilityCommand =
-  | { type: 'privateVisit'; request: { type: 'artist'; question: string } | { type: 'savant' } }
+  | { type: 'privateVisit'; request: Extract<SeatActionCommand, {type: 'privateVisit'}>['request'] }
   | { type: 'publicClaim'; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
-  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz'; text: string } };
+  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin'; text: string } };
 
 /** Every choice comes from public seats/script roles and the owner's delivered ability metadata. */
 function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDto['game']> & { self: NonNullable<NonNullable<SnapshotDto['game']>['self']> } }, alive: boolean): ActionPlan[] {
@@ -107,6 +107,10 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
         options.push({ id, description: question, targetSeats: [player.seat] });
         commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
       }
+    } else if (ability.role === 'fisherman' && alive && ordinaryStage) {
+      prompt = '渔夫：本席拥有此能力，每局一次在白天私下拜访说书人取得建议，可保留机会。';
+      options.push({id:'visit',description:'私下拜访说书人，取得帮助己方的建议'});
+      commands.visit = {type:'privateVisit',request:{type:'fisherman'}};
     } else if (ability.role === 'savant' && alive && ordinaryStage) {
       prompt = '博学者：本席拥有此能力，每个白天可私下拜访说书人一次，获得两条信息。';
       options.push({ id: 'visit', description: '私下拜访说书人，获得今天的两条信息' });
@@ -167,6 +171,15 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
         task: { kind: 'vote', nominator: vote.nominator, nominee: vote.nominee, isDead: !own.alive, deadVoteAvailable,
           canRaise: (own.alive || deadVoteAvailable) && game.butlerVote?.unlocked !== false } });
     }
+  }
+  const nomination = game.pendingNomination;
+  if (game.phase === 'day' && game.dayStage === 'debate' && nomination?.nominee === self.seat
+    && !game.busy && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview) {
+    plans.push({ key: JSON.stringify(['goblin', game.dayNumber, nomination.nominator, nomination.nominee]),
+      ability: 'goblin', deadlineAt: game.phaseDeadline,
+      optionCommands: { claim: { type: 'publicClaim', claim: { type: 'custom', tag: 'goblin', text: '我是哥布林。' } } },
+      task: { kind: 'ability', options: [{ id: 'claim', description: '公开声明：我是哥布林。' }], allowSkip: true,
+        prompt: '哥布林：你当前被提名，可在投票开始前公开声明“我是哥布林”。任何角色均可假称，这不代表本席拥有真实能力；也可以跳过。' } });
   }
   if (!optionalWindow(game)) return plans;
   plans.push(...planDayAbilities(snapshot, own.alive));

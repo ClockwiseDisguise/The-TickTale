@@ -96,6 +96,9 @@ export interface ActionContext {
     }): void;
 }
 export interface PluginContext<S extends PluginState = PluginState> {
+    readonly interactions: import('../interactions/types.js').InteractionContext;
+    abilityInstanceIdFor(target: PlayerRef): string;
+    readonly attack: { record(declaration: import('../interactions/types.js').AttackDeclaration): void };
     borrow(role: RoleId, statePath: readonly string[]): PluginContext;
     chooseFor(target: PlayerRef): ChooseContext;
     retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {persistAfterSourceDeath?:boolean}): Promise<void>;
@@ -109,10 +112,11 @@ export interface PluginContext<S extends PluginState = PluginState> {
     changeAlignment(target: PlayerRef, alignment: Alignment): Promise<void>;
     appearDead(): Promise<void>;
     readonly history: {
+      readonly attacks: readonly import('../interactions/types.js').AttackRecord[];
       readonly nominations: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team }[];
       readonly votes: readonly { readonly day: number; readonly phase: Phase; readonly seats: readonly number[]; readonly roles: readonly RoleId[]; readonly teams: readonly Team[] }[];
       readonly executions: readonly { readonly day: number; readonly phase: Phase; readonly seat: number }[];
-      readonly resolutions: readonly { readonly day: number; readonly phase: Phase; readonly actor: number; readonly role: RoleId; readonly mode: 'actual'|'simulated'; readonly outcome: string; readonly reason?: string; readonly referenceMessage?: DeepReadonly<GameInformation>; readonly actualMessage?: DeepReadonly<GameInformation> }[];
+      readonly resolutions: readonly { readonly actionId?:string; readonly day: number; readonly phase: Phase; readonly actor: number; readonly role: RoleId; readonly sourceRole?: RoleId; readonly abilityInstanceId?: string; readonly abilityLineage?: readonly import('../interactions/types.js').AbilityLineageEntry[]; readonly mode: 'actual'|'simulated'; readonly outcome: string; readonly reason?: string; readonly referenceMessage?: DeepReadonly<GameInformation>; readonly actualMessage?: DeepReadonly<GameInformation> }[];
       readonly deaths: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team; readonly tags: readonly DeathTag[] }[];
       readonly claims: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly claim: DeepReadonly<Extract<JournalEvent, { type: 'public.claim' }>['claim']> }[];
     };
@@ -151,6 +155,7 @@ export interface PluginContext<S extends PluginState = PluginState> {
      * 只读本座；没有预选时为空对象，由 `onSetup` 回退到说书人现场提问。
      */
     readonly setup: {
+        readonly initialOutsiderCount: number;
         readonly choices: Readonly<Record<string, RoleId>>;
     };
     readonly choose: ChooseContext;
@@ -158,6 +163,10 @@ export interface PluginContext<S extends PluginState = PluginState> {
     readonly night: NightControl;
     readonly action: ActionContext;
     inform(info: GameInformation): Promise<void>;
+    /** Third-party ability output; the recipient is not waking due to their own ability. */
+    informAbilityPlayer(target: PlayerRef, info: GameInformation): Promise<void>;
+    /** Public ability notice with no hidden source or target metadata. */
+    announce(text: string): Promise<void>;
     /** 开局认知/互认通知，按目标私密送达；不属于会被醉毒篡改的能力输出。 */
     informPlayer(target: PlayerRef, info: GameInformation): Promise<void>;
     kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;

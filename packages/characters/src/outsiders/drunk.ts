@@ -1,3 +1,15 @@
+import { noble } from '../townsfolk/noble.js';
+import { king } from '../townsfolk/king.js';
+import { choirboy } from '../townsfolk/choirboy.js';
+import { steward } from '../townsfolk/steward.js';
+import { knight } from '../townsfolk/knight.js';
+import { shugenja } from '../townsfolk/shugenja.js';
+import { general } from '../townsfolk/general.js';
+import { highPriestess } from '../townsfolk/high-priestess.js';
+import { nightwatchman } from '../townsfolk/nightwatchman.js';
+import { fisherman } from '../townsfolk/fisherman.js';
+import { acrobat } from '../townsfolk/acrobat.js';
+import { farmer } from '../townsfolk/farmer.js';
 import type { CharacterHooks, DeathEvent, EffectId, NightContext, PluginState, NightSchedulePlan, NightScheduleView, PluginContext, RoleId, SetupCandidateView, } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { chef } from '../townsfolk/chef.js';
@@ -56,6 +68,18 @@ interface DrunkRecord {
 * 否则说书人无法把他当作「不在场镇民」的伪装。实际候选还要再按剧本过滤。
 */
 const TOWNSFOLK = [
+  king,
+  choirboy,
+  noble,
+  steward,
+  knight,
+  shugenja,
+  general,
+  highPriestess,
+  nightwatchman,
+  fisherman,
+  acrobat,
+  farmer,
   balloonist,
   dreamer,
   mathematician,
@@ -179,10 +203,15 @@ function scheduleDisguise(view: NightScheduleView): readonly NightSchedulePlan[]
           return;
         const simulated = ctx.simulate(current.disguise, ['drunk', 'simulatedState']);
         const plans = disguise.hooks.onNightSchedule?.({ self: simulated.self, players: simulated.players, state: simulated.state, ability: simulated.ability, nightNumber: ctx.nightNumber });
-        for (const plan of plans ?? []) ctx.night.insert(async () => {
-          if (ctx.ability.active === false || (!ctx.self.alive && !disguise.actsWhileDead)) return;
-          await plan.action(Object.assign(ctx.simulate(current.disguise, ['drunk', 'simulatedState']), { nightNumber: ctx.nightNumber }) as NightContext);
-        }, { order: plan.order });
+        for (const plan of plans ?? []) {
+          // A first-information planner can return the very hook this wrapper
+          // is already executing immediately after late acquisition/revival.
+          if (plan.action === action) continue;
+          ctx.night.insert(async () => {
+            if (ctx.ability.active === false || (!ctx.self.alive && !disguise.actsWhileDead)) return;
+            await plan.action(Object.assign(ctx.simulate(current.disguise, ['drunk', 'simulatedState']), { nightNumber: ctx.nightNumber }) as NightContext);
+          }, { order: plan.order });
+        }
         if (action) await action(Object.assign(simulated, {
           nightNumber: ctx.nightNumber
         }) as NightContext);
@@ -208,6 +237,14 @@ async function disguisedOtherDeath(ctx: PluginContext, event: DeathEvent): Promi
 }
 export const drunk = defineCharacter('drunk', '酒鬼', {
   team: 'outsider',
+  dayAbilities: {
+    actual: (ctx, id) => { const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
+      return record && plugin ? plugin.dayAbilities?.actual?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), id) : undefined; },
+    nominationReference: (ctx, event) => { const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
+      return record && plugin ? plugin.dayAbilities?.nominationReference?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event) ?? {} : {}; },
+    preview: ctx => { const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
+      return record && plugin ? plugin.dayAbilities?.preview?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState'])) ?? [] : []; },
+  },
   actsWhileDead: true,
   firstNightOrder: 0,
   setup: {
@@ -287,6 +324,7 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
     onPublicClaim: (ctx, event) => forwardDisguised(ctx, 'onPublicClaim', event),
     onNomination: (ctx, event) => forwardDisguised(ctx, 'onNomination', event),
     onExecution: (ctx, event) => forwardDisguised(ctx, 'onExecution', event),
+    onExecutionCommitted: (ctx, event) => forwardDisguised(ctx, 'onExecutionCommitted', event),
     onVoteResult: (ctx, event) => forwardDisguised(ctx, 'onVoteResult', event),
     onDawn: (ctx, event) => forwardDisguised(ctx, 'onDawn', event),
     onDusk: (ctx, event) => forwardDisguised(ctx, 'onDusk', event),

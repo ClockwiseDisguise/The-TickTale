@@ -11,7 +11,7 @@ export const vortox = defineCharacter('vortox', '涡流', {
     passive: {
       informationPolicy: ctx => sourceActive(ctx) && !impaired(ctx) ? { falseTownsfolk: true } : undefined,
     },
-    winCondition: (ctx, event) => {
+    winClaim: (ctx, event) => {
       if (event.trigger !== 'dusk' || ctx.clock.dayNumber < 1 || !sourceActive(ctx) || impaired(ctx)) return null;
       return ctx.history.executions.some(execution => execution.day === ctx.clock.dayNumber && execution.phase === 'day')
         ? null : { winner: 'evil', reason: 'vortox-no-execution' };

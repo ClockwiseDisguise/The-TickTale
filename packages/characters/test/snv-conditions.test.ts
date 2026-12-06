@@ -338,10 +338,10 @@ describe('诺 - 达鲺、亡骨魔与涡流', () => {
     expect(vortox).toBeDefined();
     const h = harness('vortox');
     h.state.dayNumber = 1; h.state.phase = 'day';
-    expect(await vortox!.hooks.winCondition!(h.ctx(), { trigger: 'dusk', current: null })).toEqual({ winner: 'evil', reason: 'vortox-no-execution' });
+    expect(await vortox!.hooks.winClaim!(h.ctx(), { trigger: 'dusk', current: null })).toEqual({ winner: 'evil', reason: 'vortox-no-execution' });
     expect(vortox!.hooks.passive!.informationPolicy!(h.ctx())).toEqual({ falseTownsfolk: true });
     await h.afflict();
-    expect(await vortox!.hooks.winCondition!(h.ctx(), { trigger: 'dusk', current: null })).toBeNull();
+    expect(await vortox!.hooks.winClaim!(h.ctx(), { trigger: 'dusk', current: null })).toBeNull();
     expect(vortox!.hooks.passive!.informationPolicy!(h.ctx())).toBeUndefined();
   });
 });

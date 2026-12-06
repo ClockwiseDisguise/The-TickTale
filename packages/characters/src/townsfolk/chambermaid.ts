@@ -7,7 +7,8 @@ async function countWakes(ctx: NightContext): Promise<void> {
   if (candidates.length < 2) return;
   return ctx.action.run('information', async () => {
     const targets = await ctx.choose.players({ prompt: '侍女：选择除自己以外的两名存活玩家', candidates: candidates.map(playerRef), count: 2 });
-    const count = targets.filter(target => ctx.nightAwakened.includes(target.seat)||ctx.nightExpectedAwakened.includes(target.seat)).length;
+    const forecast = ctx.interactions.forecastWakes();
+    const count = targets.filter(target => ctx.nightAwakened.includes(target.seat) || forecast.includes(target.seat)).length;
     await learnInformation(ctx, { type: 'wokeCount', count }, { consideredSeats: targets.map(target => target.seat) });
   });
 }

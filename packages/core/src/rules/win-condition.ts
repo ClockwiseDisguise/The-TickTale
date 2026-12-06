@@ -56,15 +56,14 @@ export function baseWinVerdict(
 }
 
 /**
- * 链式胜负判定（Architecture.md §10）：基础结论起头，按座位序把当前结论
- * 交给每个声明了 `hooks.winCondition` 的角色，插件可以原样保留（`null`）、
- * 改写（返回新结论）或推迟（`'defer'`，立即终止本次判定）。
+ * First aggregate independent `winClaim` results. Character claims override the
+ * base result; simultaneous character victories favor good. Then `winCondition`
+ * receives the resolved result for constraints, transforms or deferral.
  *
  * 死者照常询问：胜负条件常常是"我死了"触发的，插件靠自己的 `ctx.state`
  * 判断。醉毒拥有者也会被询问；是否给出判词由插件决定（Architecture.md §7）。
  *
- * 插件的明确结论就是最终裁定：基础规则内部的善良优先已算好，这里不再拿
- * "善良优先"覆盖插件结果 —— 否则异端分子的对调会被引擎翻回去。
+ * A transform is final: do not reapply good-priority after this second phase.
  *
  * 插件抛错原样上抛，与其他执行器一致；房间层当命令错误报出去。
  */
@@ -73,7 +72,20 @@ export async function evaluateWinCondition(
   deps: WinConditionDeps,
   request: WinConditionRequest,
 ): Promise<WinConditionOutcome> {
-  let current = request.base ?? null;
+  const claims: GameVerdict[] = [];
+  for (const player of state.players) {
+    const claim = deps.registry.get(player.role)?.hooks.winClaim;
+    if (!claim) continue;
+    const verdict = await claim(await deps.buildContext(player), {trigger:request.trigger,current:request.base ?? null});
+    if (verdict) {
+      claims.push(verdict);
+      recordGameEvent(state,{audience:{kind:'truth'},actorSeat:player.seat,event:{type:'rule.applied',abilityKey:'winClaim',role:player.role,rule:verdict.reason,winner:verdict.winner}});
+    }
+  }
+  // Character abilities override base conditions; simultaneous ability wins favor good.
+  // Stable reasons avoid making the reported result depend on seat traversal order.
+  claims.sort((a,b) => (a.winner === b.winner ? a.reason.localeCompare(b.reason) : a.winner === 'good' ? -1 : 1));
+  let current = claims[0] ?? request.base ?? null;
 
   for (const player of state.players) {
     const evaluate = deps.registry.get(player.role)?.hooks.winCondition;
@@ -83,6 +95,7 @@ export async function evaluateWinCondition(
     const verdict = await evaluate(await deps.buildContext(player), {
       trigger: request.trigger,
       current,
+      ...(claims.length ? {abilityClaim:true} : {}),
     });
     if (verdict === 'defer') {
       return { deferred: true, verdict: null };

@@ -89,7 +89,7 @@ it('acquired Sage triggers from a real Demon kill while keeping Philosopher iden
 it('acquired Saint retains its execution-loss verdict through the death cleanup', async () => {
   const h = harness(['saint'], undefined, ['philosopher', 'saint', 'imp', 'fixture']); await h.run(); h.state.phase = 'day';
   await h.death.submit({ target: { seat: 1, alive: true }, source: 'test:execution' as never, sourceSeat: null, tags: ['execution'] });
-  expect(await h.registry.get('philosopher')!.hooks.winCondition!(h.ctx(), { trigger: 'execution', current: null })).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
+  expect(await h.registry.get('philosopher')!.hooks.winClaim!(h.ctx(), { trigger: 'execution', current: null })).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
 });
 
 it('acquired Recluse forwards identity registration rather than always reading as a good Philosopher', async () => {
@@ -203,5 +203,5 @@ it('Klutz may make a fresh choice on a later death after resurrection', async ()
   await h.ctx(3).kill({ seat: 1, alive: true });
   recordGameEvent(h.state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
   await h.claim({ type: 'custom', tag: 'klutz', text: '3' });
-  expect(await h.registry.get('klutz')!.hooks.winCondition!(h.ctx(), { trigger: 'publicClaim', current: null })).toMatchObject({ winner: 'evil' });
+  expect(await h.registry.get('klutz')!.hooks.winClaim!(h.ctx(), { trigger: 'publicClaim', current: null })).toMatchObject({ winner: 'evil' });
 });

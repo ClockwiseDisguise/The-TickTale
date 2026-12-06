@@ -21,6 +21,8 @@ function enoughSurvivors(ctx: PluginContext): boolean {
 export function canInheritDemon(ctx: PluginContext, candidate: PlayerRef, dead: PlayerRef): boolean {
   if (!candidate.alive)
     return false;
+  if (!ctx.interactions.allowsSuccession({ dying: dead, successor: candidate }))
+    return false;
   const truth = ctx.players.find(player => player.seat === dead.seat);
   if (truth?.team !== 'demon' || !enoughSurvivors(ctx) || ctx.players.some(player => player.seat !== dead.seat && player.alive && player.team === 'demon'))
     return false;
@@ -34,6 +36,8 @@ async function inheritDemon(ctx: PluginContext, event: DeathEvent): Promise<void
   if (!ctx.self.alive || impaired(ctx))
     return;
   const dead = ctx.players.find(player => player.seat === event.player.seat);
+  if (!ctx.interactions.allowsSuccession({ dying: event.player, successor: ctx.self }))
+    return;
   if (dead?.team !== 'demon' || !enoughSurvivors(ctx) || ctx.players.some(player => player.seat !== dead.seat && player.alive && player.team === 'demon'))
     return;
   await ctx.action.run('takeover', async () => {

@@ -206,7 +206,10 @@ describe('僵怖的条件夜杀', () => {
 
   it.each(['drunk', 'poisoned', 'simulated'] as const)('%s 时合法选择仍发生，但不击杀', async kind => {
     const h = await harness(table(), [[4], []]);
-    if (kind === 'simulated') await h.registry.get('zombuul')!.hooks.onNight!({ ...h.context(1).simulate('zombuul', ['simulation']), nightNumber: 2 });
+    if (kind === 'simulated') {
+      h.state.phase = 'night';
+      await h.registry.get('zombuul')!.hooks.onNight!({ ...h.context(1).simulate('zombuul', ['simulation']), nightNumber: 2 });
+    }
     else { await h.afflict(kind); await h.night(2); }
     expect(h.playerAt(4).alive).toBe(true);
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'choice.made' && entry.event.chooserSeat === 1)).toHaveLength(1);

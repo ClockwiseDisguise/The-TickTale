@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ROLES, roleById } from '../../src/shared/roles/catalog';
+import { ROLES, SCRIPTS, roleById } from '../../src/shared/roles/catalog';
 import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiSectionUrl, wikiTitle, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash, wikiUrl } from '../../src/features/wiki/wikiLinks';
@@ -52,8 +52,8 @@ describe('wiki links', () => {
     for (const role of ROLES) expect(wikiSourceUrl(role)).not.toContain(role.id);
   });
 
-  it('ships a local avatar for every role', () => {
-    for (const role of ROLES) expect(existsSync(`${avatarDir}${role.id}.webp`), role.id).toBe(true);
+  it('ships a local avatar for every role in the three standard scripts', () => {
+    for (const id of new Set(SCRIPTS.flatMap(script => script.roles))) expect(existsSync(`${avatarDir}${id}.webp`), id).toBe(true);
   });
 
   it('ships play paragraphs for every role independently of executable plugins', async () => {

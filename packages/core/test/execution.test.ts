@@ -22,6 +22,19 @@ function observer(received: ExecutionEvent[]): CharacterPlugin {
 }
 
 describe('execution settlement', () => {
+  it('commits execution before death reactions without publishing a second execution event', async () => {
+    const order:string[]=[];
+    const state=testState('day',1,[testPlayer(1,{role:'observer'}),testPlayer(2,{role:'victim'})]);
+    state.dayState.pendingExecution=2;
+    const kit=makeDayKit(state,[{id:'observer',team:'townsfolk',hooks:{
+      onExecutionCommitted:async (_ctx,event)=>{order.push('committed');expect(event.player.alive).toBe(true);expect(state.players[1]!.alive).toBe(true);},
+      onOtherDeath:async ()=>{order.push('death');},
+      onExecution:async (_ctx,event)=>{order.push('resolved');expect(event.player.alive).toBe(false);},
+    }},{id:'victim',team:'townsfolk',hooks:{}}]);
+    await settleExecution(state,{bus:kit.bus,deathResolver:kit.deathResolver});
+    expect(order).toEqual(['committed','death','resolved']);
+    expect(state.journal.entries.filter(entry=>entry.event.type==='execution.resolved')).toHaveLength(1);
+  });
   it('does nothing when no nomination passed', async () => {
     const state = testState('day', 1, [testPlayer(1), testPlayer(2)]);
     const kit = makeDayKit(state, []);

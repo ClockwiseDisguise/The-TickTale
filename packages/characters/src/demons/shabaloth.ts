@@ -62,6 +62,7 @@ async function attack(ctx: NightContext): Promise<void> {
         candidates: ctx.players.filter(player => !chosen.includes(player.seat)).map(playerRef),
       });
       chosen.push(target.seat);
+      ctx.attack.record({ kind: 'attack', targets: [target.seat] });
       if (currentSource(ctx)) await ctx.update(draft => {
         draft.state.shabaloth = { selectedNight: ctx.nightNumber, targets: [...chosen], originActionId: ctx.action.id! } satisfies ShabalothRecord;
       });

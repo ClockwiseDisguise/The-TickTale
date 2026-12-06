@@ -1,0 +1,215 @@
+{
+  "version": "jinx-2026-12-06.3",
+  "rules": [
+    {
+      "id": "mathematician-chambermaid",
+      "participants": [
+        "mathematician",
+        "chambermaid"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Mathematician&oldid=3365",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "侍女可以判断数学家本夜稍后是否会因能力醒来。",
+      "support": "automatic"
+    },
+    {
+      "id": "mathematician-drunk",
+      "participants": [
+        "mathematician",
+        "drunk"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Mathematician&oldid=3365",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "酒鬼的认知能力提供错误信息或未正常工作时，数学家获知失常。",
+      "support": "assisted"
+    },
+    {
+      "id": "mathematician-lunatic",
+      "participants": [
+        "mathematician",
+        "lunatic"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Mathematician&oldid=3365",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "疯子攻击的玩家与真实恶魔不同，数学家获知此失常。",
+      "support": "assisted"
+    },
+    {
+      "id": "recluse-sage",
+      "participants": [
+        "recluse",
+        "sage"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Sage&oldid=3346",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "陌客可以向贤者登记为恶魔。",
+      "support": "automatic"
+    },
+    {
+      "id": "mastermind-vigormortis",
+      "participants": [
+        "mastermind",
+        "vigormortis"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "获得亡骨魔能力保留的主谋，在亡骨魔死亡后继续保有能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "pit-hag-goon",
+      "participants": [
+        "pithag",
+        "goon"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "麻脸巫婆创造的邪恶莽夫，不能因自己的能力转为善良。",
+      "support": "automatic"
+    },
+    {
+      "id": "scarlet-woman-fang-gu",
+      "participants": [
+        "scarlet-woman",
+        "fanggu"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "方古转移时，红唇女郎不会额外成为第二个恶魔。",
+      "support": "automatic"
+    },
+    {
+      "id": "plague-doctor-fearmonger",
+      "participants": [
+        "plaguedoctor",
+        "fearmonger"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "说书人本应获得恐惧之灵能力时，改由一名爪牙获得该能力，并告知该爪牙。",
+      "support": "unsupported"
+    },
+    {
+      "id": "plague-doctor-goblin",
+      "participants": [
+        "plaguedoctor",
+        "goblin"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "说书人本应获得哥布林能力时，改由一名爪牙获得该能力，并告知该爪牙。",
+      "support": "unsupported"
+    },
+    {
+      "id": "vizier-fearmonger",
+      "participants": [
+        "vizier",
+        "fearmonger"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "维齐尔与恐惧之灵一同醒来，得知其选择的玩家，且不能选择立即处决该玩家。",
+      "support": "unsupported"
+    },
+    {
+      "id": "leviathan-farmer",
+      "participants": [
+        "leviathan",
+        "farmer"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "除首夜外，利维坦每夜选择一名此前夜晚未选过的存活善良玩家；选中农夫时，农夫发动能力但不会因此死亡。",
+      "support": "unsupported"
+    },
+    {
+      "id": "leviathan-king",
+      "participants": [
+        "leviathan",
+        "king"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "利维坦在场时，只要至少一名玩家已死亡，国王每夜就能得知一个存活角色。",
+      "support": "unsupported"
+    },
+    {
+      "id": "riot-farmer",
+      "participants": [
+        "riot",
+        "farmer"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "除首夜外，暴乱每夜选择一名此前夜晚未选过的存活善良玩家；选中农夫时，农夫发动能力但不会因此死亡。",
+      "support": "unsupported"
+    },
+    {
+      "id": "riot-king",
+      "participants": [
+        "riot",
+        "king"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "暴乱在场时，只要至少一名玩家已死亡，国王每夜就能得知一个存活角色。",
+      "support": "unsupported"
+    },
+    {
+      "id": "cerenovus-goblin",
+      "participants": [
+        "cerenovus",
+        "goblin"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "洗脑师可以要求玩家疯狂地证明自己是哥布林。",
+      "support": "automatic"
+    }
+  ]
+}
