@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, test } from 'node:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +29,7 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     cpSync(new URL('../' + path, import.meta.url), target, { recursive: true });
   };
   for (const path of ['packages/llm/content/player', 'packages/llm/content/storyteller', 'packages/content/role-strategies', 'packages/content/role-actions',
-    'packages/content/storyteller-roles', 'packages/content/personas', 'packages/content/repository',
+    'packages/content/storyteller-roles', 'packages/content/personas', 'packages/content/repository', 'packages/content/interaction-rules',
     'packages/content/manifest.json', 'packages/content/knowledge', 'apps/server/src/application/ai-player/config/timing.json']) copyAsset(path);
   const rolePath = 'packages/content/knowledge/full/roles/Saint.json';
   const roleBytes = readFileSync(join(live, rolePath));
@@ -81,6 +82,25 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   rmSync(join(live, repositoryPath));
   await assert.rejects(stampRelease(live, old.revision));
   set(repositoryPath, repositoryText);
+  assert.deepEqual(await verifyRelease(live, old.revision), old);
+  const interactionPath = 'packages/content/interaction-rules/official.json';
+  const interactionText = readFileSync(join(live, interactionPath), 'utf8');
+  const contentManifestPath = 'packages/content/manifest.json';
+  const contentManifestText = readFileSync(join(live, contentManifestPath), 'utf8');
+  const interactions = JSON.parse(interactionText);
+  interactions.version += '-test-update';
+  interactions.rules[0].publicText += ' Updated interaction.';
+  const updatedInteractionText = JSON.stringify(interactions) + '\n';
+  set(interactionPath, updatedInteractionText);
+  await assert.rejects(stampRelease(live, old.revision), /Interaction rules version or digest mismatch/);
+  const contentManifest = JSON.parse(contentManifestText);
+  contentManifest.interactionRules = {version: interactions.version,
+    digest: createHash('sha256').update(updatedInteractionText).digest('hex')};
+  set(contentManifestPath, JSON.stringify(contentManifest));
+  assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
+  await assert.rejects(verifyRelease(live, old.revision));
+  set(interactionPath, interactionText);
+  set(contentManifestPath, contentManifestText);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   const timingPath = 'apps/server/src/application/ai-player/config/timing.json';
   const originalTiming = readFileSync(join(live, timingPath), 'utf8');

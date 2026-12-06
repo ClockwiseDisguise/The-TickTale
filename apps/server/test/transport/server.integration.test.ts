@@ -415,6 +415,11 @@ describe('minimal real HTTP + WebSocket game', () => {
       let answer: unknown;
       if (decision.type === 'confirmation') answer = { confirmed: true };
       else if (decision.type === 'information') answer = decision.information!.value;
+      else if (decision.type === 'informationPlan') {
+        const plan = decision.informationPlan!.plan;
+        const option = plan.options.find(option => option.id === plan.defaultOptionId) ?? plan.options[0]!;
+        answer = { planId: plan.id, revision: plan.revision, optionId: option.id };
+      }
       else if (decision.type === 'recognition') answer = true;
       else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
       else if (decision.type === 'pairInformation') {
@@ -510,12 +515,12 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(await players[1]!.logs(room.id)).toEqual(beforeReview);
     expect((await players[0]!.request('game.command', { roomId: room.id, command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } })).ok).toBe(false);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } })).ok).toBe(true);
-    const held = await host.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff' && !!snapshot.game.decisions.length, 'public declaration');
+    const held = await host.snapshot(snapshot => snapshot.game?.declarationPresentation?.id === 'wire-dead-bluff' && snapshot.game.declarationPresentation.stage === 'revealing', 'public declaration');
+    expect(held.game!.decisions).toEqual([]);
     const publicHeld = await players[1]!.snapshot(snapshot => snapshot.game?.pendingDeclaration?.intentId === 'wire-dead-bluff');
     expect(publicHeld.game!.decisions).toEqual([]);
     expect(publicHeld.game!.pendingDeclaration).toEqual({ actor: 1, ability: 'slayer', target: 5, intentId: 'wire-dead-bluff' });
     expect((await host.request('vote.advance', { roomId: room.id, voteId })).ok).toBe(false);
-    expect((await host.request('decision.answer', { roomId: room.id, decisionId: held.game!.decisions[0]!.id, answer: { confirmed: true } })).ok).toBe(true);
     await host.snapshot(snapshot => !snapshot.game?.pendingDeclaration && snapshot.game?.declarationResult?.intentId === 'wire-dead-bluff');
     players[0]!.close(); players[0] = await connect(1);
     expect((await players[0]!.request('game.command', { roomId: room.id, command: ceremony })).ok).toBe(true);

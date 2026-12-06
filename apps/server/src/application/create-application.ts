@@ -301,6 +301,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.addSeat': result = await manager.addSeat(id, aid); break;
         case 'room.setSeatCount': result = await manager.setSeatCount(id, aid, request.payload.seatCount); break;
         case 'room.setDeliveryDelay': result = await manager.setDeliveryDelay(id, aid, { minSeconds: request.payload.minSeconds, maxSeconds: request.payload.maxSeconds }); break;
+        case 'room.setRoutineConfirmation': result = await manager.setRoutineConfirmation(id, aid, request.payload.confirmRoutineActions); break;
         case 'room.setAiSpeech': {
           const { preset, publicGap, ambientGap } = request.payload;
           result = await manager.setAiSpeech(id, aid, { preset, publicGap, ambientGap });

@@ -36,13 +36,21 @@ export function mapChatPage(
 export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
   const view = snapshot.view;
   if (!view) return gameSchema.parse({
+    ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     manualProgression: snapshot.manualProgression,
+    declarationPresentation: snapshot.declarationPresentation ? { ...snapshot.declarationPresentation,
+      claim: snapshot.declarationPresentation.claim.type === 'roleGuess'
+        ? { ...snapshot.declarationPresentation.claim, guesses: snapshot.declarationPresentation.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
+        : snapshot.declarationPresentation.claim } : undefined,
+    declarationReviewDetails: snapshot.declarationReviewDetails,
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
+    actionCards: snapshot.actionCards, phaseCompletions: snapshot.phaseCompletions, confirmRoutineActions: snapshot.confirmRoutineActions,
     actions: snapshot.actions, players: [], journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
+    ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     ...(snapshot.evilChat ? { evilChat: snapshot.evilChat } : {}),
     manualProgression: snapshot.manualProgression,
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
@@ -53,6 +61,11 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     phase: view.phase, dayNumber: view.dayNumber,
     dayStage: snapshot.dayStage,
     pendingDeclaration: snapshot.pendingDeclaration, declarationResult: snapshot.declarationResult,
+    declarationPresentation: snapshot.declarationPresentation ? { ...snapshot.declarationPresentation,
+      claim: snapshot.declarationPresentation.claim.type === 'roleGuess'
+        ? { ...snapshot.declarationPresentation.claim, guesses: snapshot.declarationPresentation.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
+        : snapshot.declarationPresentation.claim } : undefined,
+    declarationReviewDetails: snapshot.declarationReviewDetails,
     ...(snapshot.pendingDeclarationReview ? { pendingDeclarationReview: { ...snapshot.pendingDeclarationReview,
       claim: snapshot.pendingDeclarationReview.claim.type === 'roleGuess'
         ? { ...snapshot.pendingDeclarationReview.claim, guesses: snapshot.pendingDeclarationReview.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
@@ -75,15 +88,17 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
       };
     }),
     ...(view.kind === 'player' ? { self: { dayAbilities:snapshot.dayAbilities?.map(ability=>({...ability})), usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
-    ...(view.kind === 'player' && view.self.identity?.role === 'butler' && snapshot.voting
+    ...(view.kind === 'player' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),
     actions: snapshot.actions,
+    actionCards: snapshot.actionCards, phaseCompletions: snapshot.phaseCompletions, confirmRoutineActions: snapshot.confirmRoutineActions,
     journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
     executionResolved: snapshot.executionResolved, verdict: view.verdict,
-    ...(snapshot.error ? { error: '操作无法完成，请检查当前阶段或刷新后重试' } : {}),
+    ...(snapshot.error ? { error: view.kind === 'storyteller' && snapshot.error === '本次行动未完成，请检查当前状态。'
+      ? snapshot.error : '操作无法完成，请检查当前阶段或刷新后重试' } : {}),
   });
 }
 
@@ -97,7 +112,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const storyteller = decision.kind === 'storyteller';
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
-  const type = form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+  const type = form.type === 'roleListInformation' ? 'roleListInformation' : form.type === 'informationPlanFilter' ? 'informationPlanFilter' : form.type === 'informationPlan' ? 'informationPlan' : form.type === 'subjectiveInformation' ? 'subjectiveInformation' : form.type === 'fishermanAdvice' ? 'fishermanAdvice' : form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : type === 'chooseRole' && question.optional === true ? 0 : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
@@ -110,12 +125,24 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
     ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
+    ...(question.presentation ? { presentation: question.presentation } : {}),
+    ...(storyteller && question.confirmationPolicy ? { confirmationPolicy: question.confirmationPolicy } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     ...(type === 'choosePlayer' && count.allowedCounts !== undefined ? { allowedCounts: count.allowedCounts } : {}),
     ...(decision.kind === 'choose' && question.grantedByOther === true ? { grantedByOther: true } : {}),
+    ...(decision.kind === 'choose' ? {
+      ...(question.choiceOperation !== undefined ? { choiceOperation: question.choiceOperation } : {}),
+      ...(question.choiceIndex !== undefined ? { choiceIndex: question.choiceIndex } : {}),
+      ...(question.choiceTotal !== undefined ? { choiceTotal: question.choiceTotal } : {}),
+    } : {}),
     roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,
     ...(type === 'information' ? { information: form } : {}),
+    ...(type === 'subjectiveInformation' ? { subjectiveInformation: form } : {}),
+    ...(type === 'fishermanAdvice' ? { fishermanAdvice: form } : {}),
+    ...(type === 'roleListInformation' ? { roleListInformation: form } : {}),
+    ...(type === 'informationPlan' ? { informationPlan: form } : {}),
+    ...(type === 'informationPlanFilter' ? { informationPlanFilter: form } : {}),
     ...(type === 'dreamerInformation' ? { dreamerInformation: form } : {}),
     ...(type === 'savantInformation' ? { savantInformation: form } : {}),
     ...(type === 'artistInformation' ? { artistInformation: form } : {}),

@@ -2,13 +2,57 @@ import { createHumanRoom, setTestPreset, startTestGame } from '../../../../packa
 import { nominateForTest, nominateInRoomForTest, reviewDeclarationForTest } from '../../../../packages/room/test/day-test-helpers.js';
 import { expect, it } from 'vitest';
 import type { AccountId, RoleId, RoomId } from '@ticktale/core';
-import { JOURNAL_PAGE_SIZE } from '@ticktale/protocol';
+import { JOURNAL_PAGE_SIZE, gameSchema } from '@ticktale/protocol';
 import { createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager } from '@ticktale/room';
 import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, TEST_SCRIPT } from '../../../../packages/room/test/test-kit.js';
 import { mapChatPage, mapGameSnapshot, mapJournalPage } from '../../src/application/rooms/view-mapper.js';
 import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
-import { butler, ravenkeeper } from '@ticktale/characters';
+import { butler, ravenkeeper, officialInteractions } from '@ticktale/characters';
+
+it('transports an arbitrary plugin known vote policy without a role gate in the mapper or schema', async () => {
+  const registry = createTestRegistry();
+  registry.register({id: 'unlisted-researcher', team: 'townsfolk', hooks: {}, dayAbilities: {
+    project: () => ({abilities: [], vote: {master: 2, unlocked: false}}),
+  }});
+  const session = createGameSession({roomId: '100001' as RoomId, gameId: 'generic-vote' as GameId, registry, random: createTestRandom()});
+  const roles = ['unlisted-researcher', 'librarian', 'investigator', 'poisoner', 'imp'];
+  const host = {kind: 'storyteller'} as const, owner = {kind: 'player', seat: 1} as const;
+  try {
+    await session.start({gameId: session.gameId, script: {roles, minPlayers: 5, maxPlayers: 5},
+      seats: roles.map((role, index) => ({seat: index + 1, role})), options: {spectatorVisibility: 'public'}});
+    await session.dispatch({type: 'enterNight'}, host); await session.dispatch({type: 'enterDay'}, host);
+    await session.dispatch({type: 'nominations'}, host);
+    await nominateForTest(session, {type: 'nominate', nominee: 5}, {kind: 'player', seat: 3});
+    const vote = session.dispatch({type: 'startVote'}, host);
+    await expect.poll(() => session.snapshot(owner).voting?.id).toBeTruthy();
+    expect(gameSchema.parse(mapGameSnapshot(session.snapshot(owner))).butlerVote).toEqual({master: 2, unlocked: false});
+    const id = session.snapshot(owner).voting!.id;
+    for (let index = 0; index < roles.length; index++) session.advanceVote(id);
+    await vote;
+  } finally {session.close();}
+});
+
+it('maps frozen script interaction descriptions through the strict transport schema for every audience', async () => {
+  const registry = {...createTestRegistry(), interactions: officialInteractions};
+  registry.register({id: 'sage', team: 'townsfolk', hooks: {}});
+  registry.register({id: 'recluse', team: 'outsider', hooks: {}});
+  const session = createGameSession({roomId: '100001' as RoomId, gameId: 'jinx' as GameId, registry, random: createTestRandom()});
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  try {
+    await session.start({gameId: 'jinx' as GameId, script: {roles: [...roles, 'sage', 'recluse'], minPlayers: 5, maxPlayers: 5},
+      seats: roles.map((role, index) => ({seat: index + 1, role})), options: {spectatorVisibility: 'public'}});
+    const expected = {version: officialInteractions.version, rules: officialInteractions.forScript(['sage', 'recluse'])};
+    for (const viewer of [{kind: 'player', seat: 1}, {kind: 'spectator'}, {kind: 'storyteller'}] as const) {
+      const snapshot = session.snapshot(viewer);
+      const mapped = mapGameSnapshot(snapshot)!;
+      expect(gameSchema.parse(mapped).interactionRules).toEqual(expected);
+      expect(mapGameSnapshot({...snapshot, view: null})!.interactionRules).toEqual(expected);
+      const rule = mapped.interactionRules!.rules[0]!;
+      expect(gameSchema.safeParse({...mapped, interactionRules: {...expected, rules: [{...rule, active: true}]}}).success).toBe(false);
+    }
+  } finally {session.close();}
+});
 
 it('maps the latched Butler policy only into the entitled owner snapshot', async () => {
   const registry = createTestRegistry(); registry.register(butler);
@@ -31,7 +75,7 @@ it('maps the latched Butler policy only into the entitled owner snapshot', async
   for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }, host] as const) {
     const snapshot = session.snapshot(viewer);
     expect(mapGameSnapshot(snapshot)).not.toHaveProperty('butlerVote');
-    expect(mapGameSnapshot({ ...snapshot, butlerVote: { master: 2, unlocked: true } })).not.toHaveProperty('butlerVote');
+    if (viewer.kind !== 'player') expect(mapGameSnapshot({ ...snapshot, butlerVote: { master: 2, unlocked: true } })).not.toHaveProperty('butlerVote');
   }
   for (let i = 0; i < 6; i++) session.advanceVote(id);
   await vote; session.close();
@@ -41,7 +85,7 @@ it('projects real Ravenkeeper night receipts without leaking nested unannounced 
   const registry = createTestRegistry(); registry.register(ravenkeeper);
   registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
     await ctx.kill(ctx.players[2]!); await ctx.kill(ctx.players[0]!);
-    await ctx.choose.player({ prompt: 'hold night', candidates: ctx.players });
+    await ctx.choose.player({ prompt: 'hold night', candidates: ctx.players, choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 1 });
   } } });
   const session = createGameSession({ roomId: '100001' as RoomId, gameId: 'night' as GameId, registry, random: createTestRandom() });
   const roles = ['ravenkeeper','librarian','investigator','poisoner','imp'];
@@ -51,8 +95,13 @@ it('projects real Ravenkeeper night receipts without leaking nested unannounced 
   expect(session.pending[0]!.ownerSeat).toBe(1);
   session.answer(session.pending[0]!.id,[3]);
   await expect.poll(()=>session.pending[0]?.kind).toBe('storyteller');
-  session.answer(session.pending[0]!.id,{type:'playerRole',player:{seat:3},role:'investigator'},true);
+  const plan = mapGameSnapshot(session.snapshot({ kind: 'storyteller' }))!.decisions[0]!.informationPlan!.plan;
+  const option = plan.options.find(option => option.message.type === 'playerRole' && option.message.player.seat === 3 && option.message.role === 'investigator')!;
+  session.answer(session.pending[0]!.id,{planId:plan.id,revision:plan.revision,optionId:option.id},true);
   await expect.poll(()=>session.pending[0]?.ownerSeat).toBe(5);
+  expect(mapGameSnapshot(session.snapshot({kind:'player',seat:5}))!.decisions[0]).toMatchObject({
+    choiceOperation: 'kill', choiceIndex: 1, choiceTotal: 1,
+  });
   const player = mapGameSnapshot(session.snapshot({kind:'player',seat:1}))!;
   const log = mapJournalPage(session.journalPage({kind:'player',seat:1},{afterOffset:0,epoch:'initial',limit:100}));
   expect(player.players[0]!.alive).toBe(true); expect(player.players[2]!.alive).toBe(true);
@@ -117,8 +166,9 @@ it('projects a real negative vote settlement to storyteller and player snapshots
 });
 
 it('projects completed declaration identities only to their owner across a newer public ceremony', async () => {
+  let now = 0;
   const registry = createTestRegistry();
-  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'declarations' as GameId, registry, random: createTestRandom() });
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'declarations' as GameId, registry, random: createTestRandom(), now: () => now });
   const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
   const host = { kind: 'storyteller' } as const;
   await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 }, seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
@@ -126,8 +176,9 @@ it('projects completed declaration identities only to their owner across a newer
   for (const actor of [1, 2]) {
     const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'intent-' + actor } }, { kind: 'player', seat: actor });
     await reviewDeclarationForTest(game);
-    await expect.poll(() => game.pending.length).toBe(1);
-    game.answer(game.pending[0]!.id, { confirmed: true }, true); await work;
+    await expect.poll(() => game.snapshot(host).declarationPresentation?.stage).toBe('revealing');
+    expect(mapGameSnapshot(game.snapshot({kind: 'player', seat: actor}))!.declarationPresentation).not.toHaveProperty('resultText');
+    now += 2250; game.tick(); await work;
   }
   const owner = mapGameSnapshot(game.snapshot({ kind: 'player', seat: 1 }))!;
   expect(owner.declarationResult).toMatchObject({ actor: 2, intentId: 'intent-2' });
@@ -153,6 +204,8 @@ it('maps declaration review and blocked results privately while keeping the auth
       const projected = mapGameSnapshot(game.snapshot(viewer))!;
       expect(projected.pendingDeclarationReview).toEqual({ id: review.id, actor: 1, day: 1, claim });
       expect(projected.pendingDeclaration).toBeUndefined();
+      if (viewer.kind === 'storyteller') expect(projected.declarationReviewDetails).toMatchObject({ actualRole: 'washerwoman' });
+      else expect(projected.declarationReviewDetails).toBeUndefined();
     }
     expect(mapGameSnapshot(game.snapshot(author))!.self!.usedDeclarationsToday).toEqual(['gossip']);
     for (const viewer of [{ kind: 'player', seat: 2 }, { kind: 'spectator' }] as const) {

@@ -9,6 +9,8 @@ import { buildTurnContract, createInitialPlayerState, parseTurnOutput } from '@t
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
 import type { SnapshotDto } from '@ticktale/protocol';
+import { reviewDeclarationInRoomForTest } from '../../../../packages/room/test/day-test-helpers.js';
+import { declarationClock } from '../support/declaration-clock.js';
 
 const host = 'host' as AccountId, actor = 'p1' as AccountId, rid = '123456' as RoomId;
 const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const;
@@ -100,9 +102,13 @@ it('still raises a Goblin nominator vote against another seat', () => {
   snapshot.game!.self!.role = 'goblin';
   expect(shortcutVoteAnswer(snapshot, plan, state)).toEqual({ kind: 'vote', raised: true, useDeadVote: false });
 });
+const declarationClocks = new WeakMap<RoomManager, ReturnType<typeof declarationClock>>();
 function managerFor(registry = createTestRegistry(), repository = createInMemoryRoomRepository(), gateway?: DecisionGateway) {
-  return createRoomManager({ registry, repository, random: createTestRandom(), manualProgression: true, createGateway: gateway ? () => gateway : undefined,
-    roomId: () => rid, gameId: createTestGameIds(), now: () => 1000, keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle() });
+  const clock = declarationClock();
+  const manager = createRoomManager({ registry, repository, random: createTestRandom(), manualProgression: true, createGateway: gateway ? () => gateway : undefined,
+    roomId: () => rid, gameId: createTestGameIds(), now: clock.now, keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle() });
+  declarationClocks.set(manager, clock);
+  return manager;
 }
 async function startRoom(manager: RoomManager, roles: readonly RoleId[]) {
   const room = await createHumanRoom(manager, { accountId: host, displayName: host }, { title: 'test', roomKey: 'Night-26', seatCount: 5 });
@@ -265,10 +271,9 @@ it('keeps the real nomination, vote and declaration acceptance independent of st
     await expect.poll(async () => (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeTruthy();
     const review = (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview!;
     expect(review).toMatchObject({ actor: 1, claim: { target: 2 } });
-    await manager.dispatch(rid, host, { type: 'reviewDeclaration', id: review.id, actor: 1, day: review.day, allow: true }).completed;
-    const ruling = async () => (await manager.pendingDecisions(rid, host)).find(d => d.kind === 'storyteller');
-    await expect.poll(ruling).toBeDefined();
-    await manager.answerDecision(rid, host, (await ruling())!.id, { confirmed: true });
+    await reviewDeclarationInRoomForTest(manager, rid, host);
+    expect((await manager.pendingDecisions(rid, host)).filter(d => d.kind === 'storyteller')).toEqual([]);
+    await declarationClocks.get(manager)!.publish(manager, rid, host);
     await shot.completed;
     expect((await manager.getGameSnapshot(rid, actor)).declarationResult).toMatchObject({ ability: 'slayer', target: 2, intentId: 'shot' });
     expect(bound.execute('shot', claim, () => true)).toBe(shot);
@@ -311,7 +316,8 @@ it.each(['day', 'night'])('offers the real Moonchild declaration on the day of i
     await expect.poll(async () => (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeTruthy();
     const review = (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview!;
     expect(review.claim).toMatchObject({ type: 'moonchild', target: 2, intentId: 'moon' });
-    await manager.dispatch(rid, host, { type: 'reviewDeclaration', id: review.id, actor: 1, day: review.day, allow: true }).completed;
+    await reviewDeclarationInRoomForTest(manager, rid, host);
+    await declarationClocks.get(manager)!.publish(manager, rid, host);
     await op.completed;
     expect((await read()).game?.declarationResult).toMatchObject({ ability: 'moonchild', target: 2 });
     expect(planPlayerActions(await read(), true, 1000).some(p => p.ability === 'moonchild')).toBe(false);
@@ -360,10 +366,11 @@ it('admits an AI Gossip option as a real public declaration and stops planning a
     await expect.poll(async () => (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview).toBeTruthy();
     const review = (await manager.getGameSnapshot(rid, host)).pendingDeclarationReview!;
     expect(review.claim).toEqual({ type: 'custom', tag: 'gossip', text: '2号是邪恶阵营。' });
-    await manager.dispatch(rid, host, { type: 'reviewDeclaration', id: review.id, actor: 1, day: review.day, allow: true }).completed;
+    await reviewDeclarationInRoomForTest(manager, rid, host);
     const ruling = async () => (await manager.pendingDecisions(rid, host)).find(decision => decision.kind === 'storyteller');
     await expect.poll(ruling).toBeDefined();
     await manager.answerDecision(rid, host, (await ruling())!.id, true);
+    await declarationClocks.get(manager)!.publish(manager, rid, host);
     await declaration.completed;
     const after = await read();
     expect(after.game?.self?.usedDeclarationsToday).toContain('gossip');

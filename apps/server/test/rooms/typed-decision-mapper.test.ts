@@ -32,6 +32,7 @@ it.each([
  {type:'artistInformation',question:'2号是恶魔吗？',answers:['yes','no','unknown']},
  {type:'madness',player:{seat:2,alive:true},evidence:'公开否认指定身份'},
  {type:'booleanRuling',yesLabel:'允许原恶魔击杀',noLabel:'阻止本次击杀'},
+ {type:'roleListInformation',allowedRoleIds:['recluse','drunk'],minCount:0,maxCount:2,value:{type:'outsiderRoles',roles:[]}},
 ] as const)('preserves typed Sects storyteller form $type and keeps it out of player choices',form=>{
   const decision=map({type:'freeform',prompt:'裁定',form});expect(decision).toMatchObject({type:form.type,[form.type]:form});
   const player=map({type:'choosePlayer',prompt:'选择',candidates:[{seat:2,alive:true}],count:{min:1,max:1},form},'choose');
