@@ -87,13 +87,15 @@ it('returns the desktop storyteller to settings when dawn opens public chat', ()
   expect(screen.getByRole('button', { name: '结束公聊，进入提名' })).toBeTruthy();
 });
 
-it('keeps the sole required player synchronized between the picker and the auto-filled draft', () => {
+it('requires an explicit pick for the sole required player and keeps that draft synchronized', () => {
   const base = targetAction('Poisoner');
   const action = { ...base, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...base.decision!, min: 1, max: 1, candidates: [2] } };
   const store = snapshotStore(playerSnapshot({ myAction: action }));
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={() => {}} onProfile={() => {}} />);
   const choice = screen.getByRole('button', { name: '选择一名玩家' });
+  expect(choice.querySelector('.game-seat--empty')).toBeTruthy();
+  expect((screen.getByRole('button', { name: '确认选择' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(choice);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
   expect(choice.textContent).toContain('2号 玩家2');

@@ -112,7 +112,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader): str
     const demonSeat = evilRec.actualMessage.demon.seat;
     const demonRole = start?.role ? `（${journalRoleName(start.role)}）` : '';
     const minions = evilRec.actualMessage.minions.map(player => player.seat);
-    const demonClause = `${seatName(demonSeat, reader)}是恶魔${demonRole}`;
+    const demonClause = `${seatName(demonSeat, reader)}${demonRole}是恶魔`;
     const minionClause = minions.length ? `爪牙为${joinNames(minions, reader)}` : '本局没有爪牙';
     const bluffClause = bluffsRec
       ? (bluffsRec.actualMessage.bluffs.length
@@ -788,6 +788,10 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
         ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type) ||
         (entry.event.type === 'information.received' && (entry.event.actualMessage.type === 'evilRecognition' || entry.event.actualMessage.type === 'demonBluffs'))
       )) {
+        const isBluffOnly = entry.event.type === 'information.received' && entry.event.actualMessage.type === 'demonBluffs';
+        if (!personal && meta?.role !== 'lunatic' && !isBluffOnly) {
+          return `recognition:${segment}:${entry.day}:${entry.phase}`;
+        }
         return personal ? `recognition:${segment}:${entry.actionId}:seat${reader.selfSeat}` : `recognition:${segment}:${entry.actionId}`;
       }
 

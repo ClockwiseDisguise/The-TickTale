@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
+import { playerName } from './playerName';
 
 type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
 export const roleTone = (category?: Category): 'good' | 'evil' | undefined =>
@@ -26,22 +27,35 @@ const words = new Map<string, Tone>([
 ]);
 for (const role of ROLES) {
   const tone = roleTone(role.category);
-  if (tone) words.set(role.name, tone);
+  if (tone) {
+    words.set(role.name, tone);
+    words.set(`（${role.name}）`, tone);
+  }
 }
+words.set('（镇民）', 'good');
+words.set('（外来者）', 'good');
+words.set('（爪牙）', 'evil');
+words.set('（恶魔）', 'evil');
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Match longest names first (小恶魔 before 恶魔). Never look up a player's hidden role.
 const tokens = new RegExp([...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
   + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu');
 
 /** Colors already-visible text; React keeps statements and HTML-like input as plain text. */
-export function GameText({ text }: { text: string }) {
+export function GameText({ text, seats }: { text: string; seats?: readonly { number: number; name?: string }[] }) {
+  const seatLabels = seats?.map(seat => playerName(seat.number, seat.name)).filter(Boolean) ?? [];
+  const matcher = seatLabels.length
+    ? new RegExp([...seatLabels, ...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
+      + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu')
+    : tokens;
+  const seatSet = seatLabels.length ? new Set(seatLabels) : undefined;
   const parts: ReactNode[] = [];
   let end = 0;
-  for (const match of text.matchAll(tokens)) {
+  for (const match of text.matchAll(matcher)) {
     const start = match.index;
     parts.push(text.slice(end, start));
     const value = match[0];
-    const tone = words.get(value) ?? (value.endsWith('号') ? 'seat' : 'quantity');
+    const tone: Tone = seatSet?.has(value) ? 'seat' : words.get(value) ?? (value.endsWith('号') ? 'seat' : 'quantity');
     parts.push(<span key={start} className={`game-text game-text--${tone}`}>{value}</span>);
     end = start + value.length;
   }

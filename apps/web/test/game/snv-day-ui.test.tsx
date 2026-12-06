@@ -12,7 +12,7 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   const props = { snapshot, room, send, begin() {}, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
   fireEvent.change(screen.getByRole('textbox', { name: '艺术家的问题' }), { target: { value: '2号是恶魔吗？' } });
-  fireEvent.click(screen.getByRole('button', { name: '私下询问说书人' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(send).toHaveBeenCalledWith({ type: 'privateVisit', key: 'artist', text: '2号是恶魔吗？', intentId: expect.any(String) });
   const command = send.mock.calls[0];
   view.unmount(); render(<DeclarationPanel {...props} />);
@@ -30,7 +30,7 @@ it('杂耍艺人可在角色声明中选择玩家与角色后公开猜测', () =
   act(() => choice!.complete(['Juggler']));
   fireEvent.click(screen.getByRole('button', { name: '第1次猜测玩家' })); act(() => choice!.complete(['s2']));
   fireEvent.click(screen.getByRole('button', { name: '第1次猜测角色' })); act(() => choice!.complete(['Imp']));
-  fireEvent.click(screen.getByRole('button', { name: '确认公开猜测' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(send).toHaveBeenCalledWith({ type: 'jugglerClaim', ids: ['s2'], roleIds: ['Imp'], intentId: expect.any(String) });
 });
 it('说书人可以通过目标与证据发起疯狂裁定', () => {
@@ -57,5 +57,5 @@ it('公开得知死亡的呆瓜可选择存活目标并用稳定intent提交',()
 it('哲学家获取的私访能力使用本席元数据和新能力epoch',()=>{
   const snapshot=playerSnapshot({phase:'day',myRole:{roleId:'Philosopher',abilityRoleId:'Savant',faction:'good'},dayAbilities:[{role:'savant',epoch:'chosen-savant',remaining:1,usedToday:false}]});
   const send=vi.fn(()=>true);render(<DeclarationPanel snapshot={snapshot} room={room} send={send} begin={()=>{}} now={0}/>);
-  fireEvent.click(screen.getByRole('button',{name:'私下询问信息'}));expect(send).toHaveBeenCalledWith({type:'privateVisit',key:'savant',intentId:expect.any(String)});
+  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(send).toHaveBeenCalledWith({type:'privateVisit',key:'savant',intentId:expect.any(String)});
 });

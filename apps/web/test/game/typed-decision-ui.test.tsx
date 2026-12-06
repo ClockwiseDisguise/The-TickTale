@@ -7,12 +7,95 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
+import { officialCharacters } from '@ticktale/characters';
+import { rolePresentation } from '../../src/features/game/actions/rolePresentation';
+import { roleById } from '../../src/shared/roles/catalog';
+import { journalRoleId } from '../../src/features/game/journal/journalRendering';
 afterEach(() => { cleanup(); clearToasts(); });
-function open(patch: Partial<DecisionDto>) {
- const decision: DecisionDto={...targetAction().decision!,kind:'storyteller',ownerSeat:undefined,...patch};
- const item={...targetAction(),decision};const send=vi.fn(()=>true);let request:Parameters<BeginSelection>[0]|undefined;
+it('action cards explicitly map every registered character to an available role presentation', () => {
+ expect(Object.keys(rolePresentation).sort()).toEqual(officialCharacters.map(role=>role.id).sort());
+ expect(officialCharacters.every(role=>!!roleById(journalRoleId(role.id)))).toBe(true);
+});
+function open(patch: Partial<DecisionDto>, roleId = 'Fortuneteller') {
+ const base=targetAction(roleId);
+ const decision: DecisionDto={...base.decision!,kind:'storyteller',ownerSeat:undefined,...patch};
+ const item={...base,decision};const send=vi.fn(()=>true);let request:Parameters<BeginSelection>[0]|undefined;
  render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);return {send,item,selection:()=>request};
 }
+it('action cards submit a subjective reference and permitted message together', () => {
+ const reference={type:'abilityMalfunctionCount' as const,count:1}, message={type:'abilityMalfunctionCount' as const,count:0};
+ const {send,item}=open({type:'subjectiveInformation',subjectiveInformation:{type:'subjectiveInformation',references:[reference],messages:[reference,message],policy:'false',defaultReference:reference}});
+ const actual=screen.getByRole('group',{name:'实际告知'});
+ expect(within(actual).getAllByRole('radio')).toHaveLength(1);
+ const submit=screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement;
+ expect(submit.disabled).toBe(true);fireEvent.click(within(actual).getByRole('radio'));expect(send).not.toHaveBeenCalled();fireEvent.click(submit);
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{reference,message}});
+});
+it('action cards send typed fisherman advice with its private ruling', () => {
+ const {send,item}=open({type:'fishermanAdvice',fishermanAdvice:{type:'fishermanAdvice',alignment:'good',truthPolicy:'unhelpful',maxLength:4096}});
+ fireEvent.change(screen.getByRole('textbox',{name:'实际告知的建议'}),{target:{value:'请公开讨论昨天的票型。'}});
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{type:'fishermanAdvice',advice:'请公开讨论昨天的票型。',helpsTeamWin:false}});
+});
+it('typed outsider-role lists allow an empty answer without a JSON editor', () => {
+ const {send,item}=open({type:'roleListInformation',roleListInformation:{type:'roleListInformation',allowedRoleIds:['recluse','drunk'],minCount:0,maxCount:2,value:{type:'outsiderRoles',roles:['recluse']}}});
+ fireEvent.click(screen.getByRole('button',{name:'清空告知角色'}));
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{type:'outsiderRoles',roles:[]}});
+ expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('unsupported freeform decisions expose no JSON editor or executable fallback', () => {
+ const {send}=open({type:'freeform',reference:{truth:{type:'evilNeighborCount',count:1}}});
+ expect(screen.getByText('此行动暂不支持当前界面，请刷新到最新版本。')).toBeTruthy();
+ expect(screen.queryByRole('textbox')).toBeNull();
+ expect(screen.queryByRole('button',{name:/确认发送|提交答复/})).toBeNull();
+ expect(send).not.toHaveBeenCalled();
+});
+it('action cards send the selected information plan IDs and keep filtering separate', () => {
+ const message={type:'evilNeighborCount' as const,count:0};
+ const {send,item}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'plan',revision:4,actionId:'action',options:[{id:'answer-zero',message,registrationVariantIds:['unchanged']}],defaultOptionId:'answer-zero',defaultVariantByOption:{'answer-zero':'unchanged'}},registrationVariants:[{id:'unchanged',changes:[]}]}});
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'plan',revision:4,optionId:'answer-zero',registrationVariantId:'unchanged'}});
+ cleanup();
+ const filter=open({type:'informationPlanFilter',informationPlanFilter:{type:'informationPlanFilter',planId:'plan',revision:5,queryId:'query',targetSeat:2,reading:'alignment',candidates:[{seat:2,role:'imp',team:'demon',alignment:'evil'}]}});
+ fireEvent.click(screen.getByRole('radio'));expect(filter.send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
+ expect(filter.send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:filter.item.id,answer:{planId:'plan',revision:5,queryId:'query',candidateIndex:0}});
+});
+it('large information plans paginate and search every legal option while preserving the selected preview', () => {
+ const options=Array.from({length:23},(_,count)=>({id:`option-${count}`,message:{type:'evilNeighborPairs' as const,count},registrationVariantIds:[]}));
+ const {send,item}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'large-plan',revision:1,actionId:'action',options,defaultVariantByOption:{}},registrationVariants:[]}});
+ expect(screen.getAllByRole('radio')).toHaveLength(20);
+ fireEvent.click(screen.getByRole('button',{name:'下一页'}));
+ expect(screen.getAllByRole('radio')).toHaveLength(3);
+ fireEvent.click(screen.getAllByRole('radio')[2]!);
+ fireEvent.change(screen.getByRole('searchbox',{name:'搜索告知信息'}),{target:{value:'没有匹配项'}});
+ expect(screen.queryAllByRole('radio')).toHaveLength(0);
+ expect(screen.getByText('没有匹配的信息，可修改关键词。')).toBeTruthy();
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'large-plan',revision:1,optionId:'option-22'}});
+});
+it('information plan token slots resolve only an exact legal pair and role after returning from selection', () => {
+ const options=[
+  {id:'pair-23',message:{type:'twoPlayersOneRole' as const,players:[{seat:2},{seat:3}] as [{seat:number},{seat:number}],role:'washerwoman'},registrationVariantIds:[]},
+  {id:'pair-34-librarian',message:{type:'twoPlayersOneRole' as const,players:[{seat:3},{seat:4}] as [{seat:number},{seat:number}],role:'librarian'},registrationVariantIds:[]},
+  {id:'pair-34-investigator',message:{type:'twoPlayersOneRole' as const,players:[{seat:3},{seat:4}] as [{seat:number},{seat:number}],role:'investigator'},registrationVariantIds:[]},
+ ];
+ const {send,item,selection}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'paired',revision:2,actionId:'action',options,defaultOptionId:'pair-23',defaultVariantByOption:{}},registrationVariants:[]}},'Washerwoman');
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
+ expect(selection()!.initialSelected).toEqual([]);
+ expect(selection()!.allowedGroups).toEqual([['s2','s3'],['s3','s4']]);
+ act(()=>selection()!.complete(['s3','s4']));
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'选择告知角色'}));
+ expect(selection()!.eligible.sort()).toEqual(['Investigator','Librarian']);
+ act(()=>selection()!.complete(['Librarian']));
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'paired',revision:2,optionId:'pair-34-librarian'}});
+});
 it('Investigator exposes server-authorized no-minions even when no pairs exist',()=>{
  const item={...pairAction(),roleId:'Investigator',informationChoice:{players:[null,null] as [null,null],roleId:null,eligiblePlayers:[[],[]] as [string[],string[]],eligiblePairs:[],eligibleRoles:[],ready:false,allowNone:true}};
  const send=vi.fn(()=>true);render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={()=>{}} send={send} now={0}/>);
@@ -22,42 +105,44 @@ it('Investigator exposes server-authorized no-minions even when no pairs exist',
 it('bounded impaired Empath uses legal counts including zero',()=>{
  const value={type:'evilNeighborCount',count:0};const {send,item}=open({type:'information',information:{type:'information',shape:'number',field:'count',min:0,max:2,editable:true,targets:[],value}});
  expect(screen.getByText('真实结果：0')).toBeTruthy();
- const submit=screen.getByRole('button',{name:'发送信息'});expect((submit as HTMLButtonElement).disabled).toBe(true);
+ const submit=screen.getByRole('button',{name:'确认发送'});expect((submit as HTMLButtonElement).disabled).toBe(true);
  const counts = ['0','1','2'].map(name => screen.getByRole('button',{name}));
  expect(counts.every(button => button.closest('.information-card'))).toBe(true);
  fireEvent.click(counts[0]!);expect(counts[0]!.getAttribute('aria-pressed')).toBe('true');expect(send).not.toHaveBeenCalled();fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});expect(screen.queryByRole('textbox')).toBeNull();
 });
 it('healthy false information keeps both options visible and previews the fixed players and result',()=>{
  const value={type:'demonAmongTwo',players:[{seat:2,alive:true},{seat:3,alive:true}],yes:false};const {send,item}=open({type:'information',information:{type:'information',shape:'boolean',field:'yes',editable:false,targets:[2,3],value}});
- expect(screen.getByRole('button',{name:'否'}).getAttribute('aria-pressed')).toBe('true');
- expect((screen.getByRole('button',{name:'是'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.getByRole('button',{name:'无'}).getAttribute('aria-pressed')).toBe('true');
+ expect((screen.getByRole('button',{name:'有'}) as HTMLButtonElement).disabled).toBe(true);
  const preview=screen.getByRole('region',{name:'待发送的信息'});
  expect(within(preview).getAllByRole('listitem')).toHaveLength(3);
  expect(within(preview).getByText('玩家2')).toBeTruthy();
  expect(within(preview).getByText('玩家3')).toBeTruthy();
- expect(within(preview).getByText('否')).toBeTruthy();
+ expect(within(preview).getByText('无')).toBeTruthy();
  expect(screen.queryByText(/^本次目标/)).toBeNull();
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'发送信息'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});
+ expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认发送'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});
 });
 
 it('lets an impaired Fortune Teller switch the boolean result before sending it', () => {
   const value = { type:'demonAmongTwo', players:[{seat:2}, {seat:3}], yes:true };
   const { item, send } = open({ type:'information', information:{ type:'information', shape:'boolean', field:'yes', editable:true, targets:[2,3], value } });
-  const yes = screen.getByRole('button', { name:'是' });
-  const no = screen.getByRole('button', { name:'否' });
+  expect(screen.getByText('请选择本次允许告知的结果；真实参考与实际告知分开记录。')).toBeTruthy();
+  expect(screen.queryByText(/该玩家醉酒或中毒/)).toBeNull();
+  const yes = screen.getByRole('button', { name:'有' });
+  const no = screen.getByRole('button', { name:'无' });
   expect(no.closest('.information-card')).toBe(yes.closest('.information-card'));
   const preview = screen.getByRole('region', { name:'待发送的信息' });
   expect(within(preview).getByText('待选择')).toBeTruthy();
   expect(yes.closest('.information-card')).not.toBe(preview);
   fireEvent.click(yes);
-  expect(within(preview).getByText('是')).toBeTruthy();
+  expect(within(preview).getByText('有')).toBeTruthy();
   fireEvent.click(no);
-  expect(within(preview).getByText('否')).toBeTruthy();
-  expect(within(preview).queryByText('是')).toBeNull();
+  expect(within(preview).getByText('无')).toBeTruthy();
+  expect(within(preview).queryByText('有')).toBeNull();
   expect(yes.getAttribute('aria-pressed')).toBe('false');
   expect(no.getAttribute('aria-pressed')).toBe('true');
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', {name:'发送信息'}));
+  fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type:'answer', actionId:item.id, answer:{...value,yes:false} });
 });
 
@@ -72,7 +157,7 @@ it('keeps all Empath counts visible, disables excluded values and updates the pr
   fireEvent.click(two);
   expect(within(preview).getByText('0')).toBeTruthy();
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', {name:'发送信息'}));
+  fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type:'answer', actionId:item.id, answer:{...value,count:0} });
 });
 
@@ -83,7 +168,7 @@ it('shows the healthy queried role as a read-only selected character', () => {
   expect(role.disabled).toBe(true);
   expect(role.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Empath.webp');
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', {name:'发送信息'}));
+  fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type:'answer', actionId:item.id, answer:value });
 });
 it('rejects an open role picker result when the server revokes the role',()=>{
@@ -96,8 +181,10 @@ it('rejects an open role picker result when the server revokes the role',()=>{
  view.rerender(<ActionCard {...props} action={{...item,decision:{...decision,information:{...decision.information,roles:['empath']}}}}/>);
  act(()=>request!.complete(['Imp']));
  expect(screen.getByRole('status').textContent).toMatch(/可选范围已更新/);
- expect(screen.getByRole('button',{name:'选择告知角色',description:/共情者/})).toBeTruthy();
- expect((screen.getByRole('button',{name:'发送信息'}) as HTMLButtonElement).disabled).toBe(false);expect(send).not.toHaveBeenCalled();
+ expect(screen.getByRole('button',{name:'选择告知角色'}).querySelector('.game-seat--empty')).toBeTruthy();
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'选择告知角色'}));act(()=>request!.complete(['Empath']));
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(false);expect(send).not.toHaveBeenCalled();
 });
 it('registration chooses only authorized roles in the left script and sends the exact alternative on final confirmation',()=>{
  const allowed=[{role:'imp',team:'demon' as const},{role:'empath',team:'townsfolk' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});
@@ -106,7 +193,7 @@ it('registration chooses only authorized roles in the left script and sends the 
  fireEvent.click(screen.getByRole('button',{name:/选择登记角色/}));
  expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Imp','Empath']});
  act(()=>selection()!.complete(['Imp']));
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认登记'}));
+ expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[0]});expect(screen.queryByRole('textbox')).toBeNull();
 });
 
@@ -121,12 +208,48 @@ it('requires a fresh registration choice if multiple roles return after permissi
   act(() => request!.complete(['Imp']));
   view.rerender(<ActionCard {...props} action={{ ...item, canAnswer:false }} />);
   view.rerender(<ActionCard {...props} />);
-  expect((screen.getByRole('button', {name:'确认登记'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', {name:'确认行动'}) as HTMLButtonElement).disabled).toBe(true);
   expect(send).not.toHaveBeenCalled();
 });
 it('confirmation describes protection without promising death and sends exact acknowledgment',()=>{
  const {send,item}=open({type:'confirmation',reference:{action:'kill',targets:[2],impaired:false,protected:true,outcome:'passive-protection-only'}});
- expect(screen.getByText('当前存在保护效果，本次死亡将被阻止。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
+ expect(screen.getByText('当前存在可用保护；实际结果以逐步结算为准。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+it.each([
+ { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择要求玩家疯狂证明指定角色：' },
+ { roleId: 'Pithag', action: 'transform', selectedRole: 'chef', field: 'role', prompt: '麻脸巫婆选择变更角色：' },
+ { roleId: 'Ojo', action: 'kill-character', selectedRole: 'chef', field: 'chosenRole', prompt: '奥赫选择杀害角色：' },
+])('previews the actual $action operation with its chosen role and submits only acknowledgment', ({ roleId, action, selectedRole, field, prompt }) => {
+ const item = targetAction(roleId);
+ item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'confirmation',
+   reference: { action, targets: [2], [field]: selectedRole, impaired: false } };
+ const send = vi.fn(() => true);
+ render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+ expect(screen.getByText(prompt)).toBeTruthy();
+ const preview = screen.getByRole('region', { name: '行动目标' });
+ expect(within(preview).getByText('玩家2')).toBeTruthy();
+ expect(within(preview).getByText('厨师')).toBeTruthy();
+ expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
+ expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: item.id, answer: { confirmed: true } });
+});
+
+it('shows a Chambermaid count together with the two chosen players before sending', () => {
+ const item = targetAction('Chambermaid');
+ item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'information',
+   information: { type: 'information', shape: 'number', field: 'count', editable: true, min: 0, max: 2,
+     targets: [2, 3], value: { type: 'wokeCount', count: 1 } } };
+ const send = vi.fn(() => true);
+ render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+ const preview = screen.getByRole('region', { name: '待发送的信息' });
+ expect(within(preview).getByText('玩家2')).toBeTruthy();
+ expect(within(preview).getByText('玩家3')).toBeTruthy();
+ expect(within(preview).getByText('待选择')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button', { name: '0' }));
+ expect(within(preview).getByText('0')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
+ expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: item.id, answer: { type: 'wokeCount', count: 0 } });
 });
 
 it('previews confirmation targets with shared player tokens and keeps revealed roles out of the preview', () => {
@@ -168,14 +291,14 @@ it('waits for the ruling when the chosen role has multiple permitted registratio
   act(() => selection()!.complete(['Imp']));
   fireEvent.click(screen.getByRole('button', { name: /小恶魔.*善良/ }));
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '确认登记' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: item.id, answer: allowed[1] });
 });
 it('Mayor can explicitly choose no redirect without selecting a target',()=>{
- const {send,item,selection}=open({type:'choosePlayer',min:0,max:1,candidates:[2]});fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
- const confirm = screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement;
+ const {send,item,selection}=open({type:'choosePlayer',roleId:'mayor',min:0,max:1,candidates:[2]},'Mayor');fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
+ const confirm = screen.getByRole('button',{name:'确认行动'}) as HTMLButtonElement;
  expect(confirm.disabled).toBe(false);expect(selection()).toMatchObject({min:0,count:1});
- act(()=>selection()!.complete([]));expect(screen.getByRole('status').textContent).toContain('不指定玩家');
+ act(()=>selection()!.complete([]));expect(screen.getByRole('status').textContent).toContain('本次不安排替死。');
  expect(send).not.toHaveBeenCalled();fireEvent.click(confirm);expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:item.id,ids:[]});
 });
 it.each([
@@ -196,12 +319,12 @@ it('does not present the generic preview remaining field as a Virgin ability for
 it.each([
  { title: '猎手公开声明', reference: { ability: 'slayer', role: 'mayor', alive: false, remaining: 0, target: 2 } },
  { title: '确认提名', reference: { action: 'accept-nomination', nomineeRole: 'mayor', alive: true, targets: [1, 2] } },
-] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ title, reference }) => {
+] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ reference }) => {
  const item = targetAction('Mayor');
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, roleId: 'mayor', type: 'confirmation', reference };
  const { container } = render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
- expect(screen.getByRole('heading', { name: title })).toBeTruthy();
- expect(container.textContent).not.toMatch(/镇长|mayor|Mayor/);
+ expect(screen.getByRole('heading', { name: '镇长' })).toBeTruthy();
+ expect(container.querySelector('.confirmation-notes')?.textContent).not.toMatch(/镇长|mayor|Mayor/);
 });
 
 it('confirms and announces a triggered Mayor victory', () => {
@@ -217,18 +340,22 @@ it('impaired role information edits only the role while retaining the fixed quer
  fireEvent.click(screen.getByRole('button',{name:/选择告知角色/}));
  expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Empath','Imp']});
  act(()=>selection()!.complete(['Imp']));
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'发送信息'}));
+ expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{...value,role:'imp'}});expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 it('alignment-only registration retains right-panel alternatives without choosing the fixed role',()=>{
  const allowed=[{role:'imp',team:'demon' as const,alignment:'evil' as const},{role:'imp',team:'demon' as const,alignment:'good' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});
- expect(screen.queryByRole('button',{name:/选择登记角色/})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'善良'}));
- expect(selection()).toBeUndefined();expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[1]});
+ expect(screen.queryByRole('button',{name:/选择登记角色/})).toBeNull();fireEvent.click(screen.getByRole('radio',{name:'善良'}));
+ expect(selection()).toBeUndefined();expect(send).not.toHaveBeenCalled();
+ expect(screen.getByText('登记结果：小恶魔 · 恶魔 · 善良')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[1]});
 });
 
-it('a single authorized registration role is already selected while the script picker stays available',()=>{
+it('requires an explicit choice for a single authorized registration role',()=>{
  const allowed=[{role:'imp',team:'demon' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});
- expect(screen.getByRole('button',{name:'选择登记角色',description:/小恶魔/})).toBeTruthy();expect(selection()).toBeUndefined();
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认登记'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[0]});
+ expect(screen.getByRole('button',{name:'选择登记角色'}).querySelector('.game-seat--empty')).toBeTruthy();expect(selection()).toBeUndefined();
+ expect((screen.getByRole('button',{name:'确认行动'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'选择登记角色'}));act(()=>selection()!.complete(['Imp']));
+ expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[0]});
 });

@@ -1,4 +1,4 @@
-import { JOURNAL_CATEGORIES, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { renderInformation } from '@ticktale/characters/reference';
 import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
@@ -11,6 +11,8 @@ export const JOURNAL_CATEGORY_NAMES: Record<JournalCategory, string> = {
   process: '对局进程', publicAction: '公开行动', ability: '角色行动', state: '状态变化', ruling: '说书裁定',
 };
 export const JOURNAL_EVENT_NAMES: Record<JournalEvent['type'], string> = {
+  'information.rulingRecorded': '信息裁量依据', 'interaction.applied': '角色互动', 'attack.declared': '攻击声明',
+  'ability.announced': '能力公告',
   'declaration.resolved': '声明结果', 'grimoire.display': '魔典展示',
   'game.started': '开局', 'game.ended': '结束', 'phase.changed': '阶段变化',
   'public.claim': '公开声明', 'nomination.made': '提名', 'vote.cast': '投票', 'vote.settled': '计票', 'execution.resolved': '处决',
@@ -32,9 +34,19 @@ export function ownInformationEntries(entries: readonly JournalEntry[], selfSeat
 }
 export function informationReceipt(entry: JournalEntry & { event: Extract<JournalEvent, { type: 'information.received' }> }, epoch: string, name = defaultName): NightInformation {
   const { actualMessage: message, displayRole, channel } = entry.event;
-  const base: NightInformation = { id: `${epoch}:${entry.id}`, channel, messageType: message.type, ...(entry.actionId ? { actionId: entry.actionId } : {}), sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '当时角色未知', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
+  const base: NightInformation = { id: `${epoch}:${entry.id}`, eventId: entry.id, channel, messageType: message.type, ...(entry.actionId ? { actionId: entry.actionId } : {}), sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '收到的信息', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseKey: `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`, phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
+  return informationContent(message, { ...base, ...(channel === 'setup' && message.type === 'identity' && entry.day === 0 && !entry.actionId ? { initialIdentity: true as const } : {}) });
+}
+export function informationContent(message: GameInformation, base: NightInformation): NightInformation {
   switch (message.type) {
     case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
+    case 'noblePlayers': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
+    case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };
+    case 'kingKnown': case 'nightwatchmanKnown': return { ...base, sourceRoleId: '', sourceLabel: '收到的信息', playerIds: [String(message.player.seat)] };
+    case 'kingRole': return { ...base, roleId: journalRoleId(message.role) };
+    case 'shugenjaDirection': return { ...base, value: message.direction };
+    case 'generalAdvantage': return { ...base, value: message.advantage };
+    case 'fishermanAdvice': return base;
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
     case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
     case 'demonVoted': case 'minionNominated': return { ...base, value: message.yes };
@@ -43,10 +55,10 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
     case 'artistAnswer': return { ...base, value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
     case 'savantStatements': return base;
     case 'madness': return { ...base, roleId: journalRoleId(message.role) };
-    case 'identity': return { ...base, roleId: journalRoleId(message.role) };
+    case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
     case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
-    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))] };
+    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], roleIds: message.roles?.map(journalRoleId) };
     case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };

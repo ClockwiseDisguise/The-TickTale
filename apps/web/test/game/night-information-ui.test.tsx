@@ -24,11 +24,11 @@ it.each(['Librarian', 'Investigator'])('%s offers the supplied player pair and c
   expect(send).toHaveBeenLastCalledWith({ type: 'selectInformation', actionId: item.id, key: 'role', id: item.informationChoice!.eligibleRoles[0] });
 });
 
-it('prefills the sole pre-deal red-herring candidate and requires explicit submission', () => {
+it('requires selecting the sole pre-deal red-herring candidate before submission', () => {
  const item={...targetAction(),targetCount:1,eligiblePlayers:['s2'],decision:{...targetAction().decision!,kind:'storyteller' as const,ownerSeat:undefined,min:1,max:1,candidates:[2],prompt:'选择干扰项'}};
  let request:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
  render(<ActionCard action={item} snapshot={snapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);
- expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(false);
+ expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));expect(request?.eligible).toEqual(['s2']);expect(send).not.toHaveBeenCalled();
  act(()=>request!.complete(['s2']));
  expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认选择'}));

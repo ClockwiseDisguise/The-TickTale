@@ -1,12 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PlayerSelection, RoleSelection } from '../../src/features/game/selection/SelectionChoices';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { playerSnapshot } from '../fixtures/snapshots';
 import { StrictMode, useState } from 'react';
+import { RoundOptions } from '../../src/features/game/night/RoundOptions';
 
 afterEach(cleanup);
+
+it('leaves the sole enabled round option unselected until a click or explicit selected value', () => {
+  const onChange = vi.fn();
+  const options = [{id:'yes', label:'是'}, {id:'no', label:'否', disabled:true}];
+  const view = render(<RoundOptions options={options} label="结果" onChange={onChange} />);
+  expect(onChange).not.toHaveBeenCalled();
+  const yes = screen.getByRole('button', {name:'是'});
+  expect(yes.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(screen.getByRole('button', {name:'否'}));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(yes);
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('yes');
+  view.rerender(<RoundOptions options={options} selected="yes" label="结果" onChange={onChange} />);
+  expect(yes.getAttribute('aria-pressed')).toBe('true');
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
 
 it('streams partial and empty drafts in pick order while rejecting malformed replacements', () => {
   let request!: Parameters<BeginSelection>[0];
@@ -27,9 +44,10 @@ it('streams partial and empty drafts in pick order while rejecting malformed rep
   expect(onChange.mock.calls.map(([ids]) => ids)).toEqual([['s1'], [], ['s3', 's2']]);
 });
 
-it('fills the sole required player once, revises a revoked pick, and leaves the final action to its owner', () => {
+it('requires a choice for a sole required player and clears revoked selections without replacing them', () => {
   const change = vi.fn();
-  const begin = vi.fn();
+  let request!: Parameters<BeginSelection>[0];
+  const begin = vi.fn((value: Parameters<BeginSelection>[0]) => { request = value; });
   function Form({ eligible, disabled, min = 1 }: { eligible: string[]; disabled?: boolean; min?: number }) {
     const [selected, setSelected] = useState<string[]>([]);
     return <PlayerSelection snapshot={playerSnapshot()} count={1} min={min} label="目标" begin={begin}
@@ -40,25 +58,32 @@ it('fills the sole required player once, revises a revoked pick, and leaves the 
   view.rerender(<StrictMode><Form eligible={['s2']} min={0} /></StrictMode>);
   expect(change).not.toHaveBeenCalled();
   view.rerender(<StrictMode><Form eligible={['s2','s2']} /></StrictMode>);
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '目标' }).querySelector('.game-seat--empty')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '目标' }));
+  expect(request.initialSelected).toEqual([]);
+  act(() => request.complete(['s2']));
   expect(change).toHaveBeenCalledExactlyOnceWith(['s2']);
   expect(screen.getByRole('button', { name: '目标' }).textContent).toContain('2号 玩家2');
   view.rerender(<StrictMode><Form eligible={['s3']} /></StrictMode>);
-  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], ['s3']]);
+  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], []]);
   view.rerender(<StrictMode><Form eligible={['s1', 's2']} /></StrictMode>);
-  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], ['s3'], []]);
+  expect(change.mock.calls.map(([ids]) => ids)).toEqual([['s2'], []]);
   expect(screen.getByRole('button', { name: '目标' }).querySelector('.game-seat--empty')).toBeTruthy();
-  expect(begin).not.toHaveBeenCalled();
+  expect(begin).toHaveBeenCalledOnce();
 });
 
-it('auto-fills the single required role by its original ID once even if the parent has not echoed it', () => {
+it('leaves a sole role unselected while preserving an explicit authorized selection without rewriting it', () => {
   const onChange = vi.fn();
   const props = { snapshot: playerSnapshot(), label: '角色', begin: vi.fn(), onChange };
   const view = render(<StrictMode><RoleSelection {...props} eligible={['imp']} /></StrictMode>);
   view.rerender(<StrictMode><RoleSelection {...props} eligible={['imp']} /></StrictMode>);
-  expect(onChange).toHaveBeenCalledExactlyOnceWith(['imp']);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '角色' }).querySelector('.game-seat--empty')).toBeTruthy();
+  view.rerender(<StrictMode><RoleSelection {...props} eligible={['imp']} selected={['imp']} /></StrictMode>);
   expect(screen.getByRole('button', { name: '角色' }).querySelector('.information-card__item .role-icon')).toBeTruthy();
   view.rerender(<StrictMode><RoleSelection {...props} eligible={['librarian']} disabled /></StrictMode>);
-  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 it('checks a live selection against the latest permission, maximum, decision and candidates', () => {

@@ -1,5 +1,5 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
-import { journalRoleName, renderJournalEntry } from './journalRendering';
+import { journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
 
 export interface JournalReader {
@@ -63,6 +63,7 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
+    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而未正常生效` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
@@ -78,13 +79,13 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
-    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.targets.length ? `，今夜选择了${names(message.targets.map(player => player.seat))}` : '，今夜未选择目标'}`;
-    case 'evilNeighborPairs': return message.count ? `场上有${message.count}对相邻的邪恶玩家` : '场上没有相邻的邪恶玩家';
-    case 'evilNeighborCount': return message.count ? `左右两侧的存活邻居中有${message.count}名邪恶玩家` : '左右两侧的存活邻居中没有邪恶玩家';
-    case 'demonMinionDistance': return `恶魔与最近爪牙的距离是${message.count}`;
-    case 'deadEvilCount': return message.count ? `死者中有${message.count}名邪恶玩家` : '死者中没有邪恶玩家';
-    case 'twoPlayersOneRole': return `${names(message.players.map(player => player.seat))}之中有一人是${journalRoleName(message.role)}`;
-    case 'demonAmongTwo': return `${names(message.players.map(player => player.seat))}之中${message.yes ? '有' : '没有'}恶魔`;
+    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.roles?.length ? `，本次选择了${message.roles.map(journalRoleName).join('、')}` : message.targets.length ? `，本次选择了${names(message.targets.map(player => player.seat))}` : ''}`;
+    case 'evilNeighborPairs': return message.count ? `场上有 ${message.count} 对相邻的邪恶玩家` : '场上没有相邻的邪恶玩家';
+    case 'evilNeighborCount': return message.count ? `邻座中有 ${message.count} 名邪恶玩家` : '邻座中没有邪恶玩家';
+    case 'demonMinionDistance': return `恶魔与最近爪牙的距离为 ${message.count}`;
+    case 'deadEvilCount': return message.count ? `已死亡玩家中有 ${message.count} 名邪恶玩家` : '已死亡玩家中没有邪恶玩家';
+    case 'twoPlayersOneRole': return `${names(message.players.map(player => player.seat))}中有一人是${journalRoleName(message.role)}`;
+    case 'demonAmongTwo': return `${names(message.players.map(player => player.seat))}中${message.yes ? '有' : '没有'}恶魔`;
     case 'balloonistPlayer': return `${isSelf ? '你' : name(recipient)}得知的玩家是${name(message.player.seat)}`;
     case 'playerRole': return `${name(message.player.seat)}的角色是${journalRoleName(message.role)}`;
     case 'executedRole': return `今天死于处决的${name(message.player.seat)}是${journalRoleName(message.role)}`;
@@ -109,15 +110,21 @@ export function informationText(message: GameInformation, recipient?: number, re
 export function playerChoiceVerb(roleName: string, targets: string, who: string): string {
   switch (roleName) {
     case '僧侣': case '旅店老板': return `${who}选择保护${targets}`;
-    case '魔鬼代言人': return `${who}选择保护${targets}免于处决死亡`;
-    case '投毒者': case '普卡': return `${who}选择向${targets}投毒`;
+    case '魔鬼代言人': return `${who}选择保护${targets}免于处决`;
+    case '投毒者': case '普卡': return `${who}选择对${targets}下毒`;
     case '小恶魔': case '僵怖': case '沙巴洛斯': case '珀': case '方古': case '亡骨魔': case '诺-达鲺': case '涡流': case '教父':
-      return `${who}选择袭击${targets}`;
+      return `${who}选择杀害${targets}`;
+    case '占卜师': return `${who}选择占卜${targets}`;
+    case '守鸦人': case '侍女': return `${who}选择查验${targets}`;
+    case '筑梦师': return `${who}选择查看${targets}`;
+    case '驱魔人': return `${who}选择驱魔${targets}`;
+    case '杂技演员': return `${who}选择观察${targets}`;
+    case '守夜人': return `${who}选择向${targets}亮明身份`;
     case '刺客': return `${who}选择刺杀${targets}`;
     case '教授': return `${who}选择复活${targets}`;
     case '水手': return `${who}选择与${targets}共饮`;
     case '女巫': return `${who}选择诅咒${targets}`;
-    case '管家': return `${who}选择了${targets}作为主人`;
+    case '管家': return `${who}选择${targets}作为主人`;
     default: return `${who}选择了${targets}`;
   }
 }
@@ -200,9 +207,11 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
   if (typeof answer === 'string') return journalRoleName(answer);
   if (typeof answer === 'number') return String(answer);
   if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : journalRoleName(value)).join('、') || '未选择';
+  if ('message' in answer) return informationText(answer.message, undefined, reader);
+  if ('planId' in answer) return '已确认本次信息方案';
   if ('type' in answer) return informationText(answer, undefined, reader);
   const teams = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
-  return [answer.role && journalRoleName(answer.role), answer.team && teams[answer.team], answer.alignment && factionName(answer.alignment)].filter(Boolean).join('、') || '未指定身份';
+  return ['role' in answer && answer.role && journalRoleName(answer.role), 'team' in answer && answer.team && teams[answer.team], 'alignment' in answer && answer.alignment && factionName(answer.alignment)].filter(Boolean).join('、') || '未指定身份';
 }
 
 export function registrationClause(event: Extract<JournalEvent, { type: 'registration.resolved' }>, reader: JournalReader, inline = false): string {
@@ -211,16 +220,20 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
   const beforeRole = 'role' in event.before ? event.before.role : undefined;
   const targetWho = subject(event.seat, beforeRole, reader);
   const after = event.after;
+  const teamNames: Record<string, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇' };
   const value = event.reading === 'alignment' && 'alignment' in after
     ? factionName(after.alignment)
+    : event.reading === 'team' && 'team' in after
+      ? teamNames[after.team] ?? after.team
     : 'role' in after
       ? journalRoleName(after.role)
       : [after.drunk ? '醉酒' : '清醒', after.poisoned ? '中毒' : '未中毒'].join('、');
+  const purpose = event.query?.purpose === 'balloonistPrevious' ? '上次比较（当前登记）：' : event.query?.purpose === 'balloonistCandidate' ? '本次候选：' : '';
   if (unchanged) {
-    return `${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}按原状态（${value}）参与判定。`;
+    return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}按原状态（${value}）参与判定。`;
   }
-  if (inline) return `本次查验中${targetWho}被视为${value}`;
-  return `${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;
+  if (inline) return `${purpose}本次查验中${targetWho}被视为${value}`;
+  return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;
 }
 
 export function voteCastClause(event: Extract<JournalEvent, { type: 'vote.cast' }>, reader: JournalReader): string {
@@ -260,6 +273,10 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
   const who = subject(entry.actorSeat, 'role' in event ? event.role : undefined, reader);
   const target = 'targetSeat' in event && event.targetSeat !== undefined ? name(event.targetSeat) : '';
   switch (event.type) {
+    case 'information.rulingRecorded': return '已确认本次信息。';
+    case 'interaction.applied': return '角色效果已生效。';
+    case 'ability.announced': return sentence(event.text);
+    case 'attack.declared': return event.kind === 'charge' ? `${who}本次蓄力。` : event.kind === 'pass' ? `${who}本次不使用能力。` : `${who}本次选择${event.targets.length ? joinNames(event.targets, reader) : event.selectedRole ? journalRoleName(event.selectedRole) : '行动目标'}。`;
     case 'game.started': return '对局开始。';
     case 'game.ended': {
       const reason = verdictReasonText[event.reason] ?? event.reason;

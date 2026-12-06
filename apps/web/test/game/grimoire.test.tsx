@@ -79,7 +79,7 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).toContain('洗衣妇');
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
- fireEvent.click(screen.getByRole('button',{name:'确认展示'}));
+ fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:false}]}});
 });
 it('retains storyteller finish and continue-wait controls after automated approval',()=>{

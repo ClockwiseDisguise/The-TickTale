@@ -23,9 +23,9 @@ it('剧本中的造谣者声明可被任意存活玩家表演，文字提交沿�
   fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
   expect(selection?.eligible).toContain('Gossip');
   act(() => selection!.complete(['Gossip']));
-  expect((screen.getByRole('button', { name: '确认公开造谣' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '提交声明' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByRole('textbox', { name: '造谣者声明' }), { target: { value: '  2号是邪恶阵营  ' } });
-  fireEvent.click(screen.getByRole('button', { name: '确认公开造谣' }));
+  fireEvent.click(screen.getByRole('button', { name: '提交声明' }));
   expect(send).toHaveBeenCalledWith({ type: 'publicClaim', text: '2号是邪恶阵营', intentId: expect.any(String) });
   const submitted = send.mock.calls[0]![0];
   view.unmount();

@@ -6,7 +6,7 @@ import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { NightQueue } from '../../src/features/game/night/NightQueue';
-import type { DecisionDto, SnapshotDto } from '@ticktale/protocol';
+import type { ActionCardDto, DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../src/shared/types';
 import { setup, networkSnapshot } from '../fixtures/snapshots';
 import type { JournalEntry } from '@ticktale/core';
@@ -27,9 +27,59 @@ import { createRemoteAdapter } from '../../src/features/game/adapter/createRemot
 import { GameRoom } from '../../src/features/game/GameRoom';
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
+it('action cards preserve three selections in one action and submit by card decision identity', async () => {
+  const adapter = start(true);
+  const data = live([{ id: 'second-choice', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2, 3], min: 1, max: 1 }], true);
+  const card = (index: number): ActionCardDto => ({ viewer: 'player', cardId: `choice-${index}`, actionId: 'visible-action', groupId: 'visible-group', stepIndex: index, eventId: `j${index}`, phaseKey: 'N1', displayRoleId: 'washerwoman', actorSeat: 1, revision: 1, canSubmit: false, family: 'target', stage: 'accepted', choiceOperation: 'kill', choiceIndex: index, choiceTotal: 4, content: { type: 'selection', seats: [index + 1], roles: [] } });
+  data.game!.actionCards = [card(1), card(2), card(3), { ...card(4), cardId: 'current-card', stage: 'editing', canSubmit: true, decisionId: 'second-choice', content: { type: 'selection', seats: [], roles: [] } }];
+  transport.receive(data);
+  expect(adapter.getSnapshot().actionHistory?.map(action => action.targets)).toEqual([['2'], ['3'], ['4']]);
+  expect(adapter.getSnapshot().myAction).toMatchObject({ choiceOperation: 'kill', choiceIndex: 4, choiceTotal: 4 });
+  expect(adapter.getSnapshot().actionHistory?.map(action => action.choiceIndex)).toEqual([1, 2, 3]);
+  await adapter.dispatch({ type: 'submitAction', actionId: 'current-card', ids: ['3'] });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'second-choice', answer: [3] } });
+  adapter.dispose?.();
+});
+
+it('action cards wait for an accepted receipt and use only the safe phase completion marker', async () => {
+  const adapter = start(true);
+  const data = live([{ id: 'pick', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2], min: 1, max: 1 }], true);
+  const card: ActionCardDto = { viewer: 'player', cardId: 'card', actionId: 'visible-action', groupId: 'visible-group', stepIndex: 0, phaseKey: 'N1', actorSeat: 1, displayRoleId: 'washerwoman', revision: 0, canSubmit: true, decisionId: 'pick', family: 'target', stage: 'editing', content: { type: 'selection', seats: [], roles: [] } };
+  data.game!.actionCards = [card]; transport.receive(data);
+  let acknowledge!: (value: { accepted: true }) => void;
+  transport.request.mockReturnValueOnce(new Promise(resolve => { acknowledge = resolve; }));
+  const pending = adapter.dispatch({ type: 'submitAction', actionId: 'card', ids: ['2'] });
+  expect(adapter.getSnapshot().myAction?.cardStage).toBe('submitting');
+  acknowledge({ accepted: true }); await pending;
+  expect(adapter.getSnapshot().myAction?.cardStage).toBe('accepted');
+  data.game!.decisions = []; data.game!.actionCards = [{ ...card, decisionId: undefined, canSubmit: false, stage: 'accepted', content: { type: 'selection', seats: [2], roles: [] } }];
+  transport.receive(data); expect(adapter.getSnapshot().myAction?.cardStage).toBe('accepted');
+  data.game!.phaseCompletions = [{ phaseKey: 'N1', publicationId: 'public-night-1', completedAt: 1000 }];
+  transport.receive({ ...data }); expect(adapter.getSnapshot().myAction?.cardStage).toBe('completed');
+  data.game!.actionCards = [{ ...data.game!.actionCards[0]!, stage: 'delivered', content: { type: 'information', message: { type: 'evilNeighborCount', count: 0 } } }];
+  transport.receive({ ...data }); expect(adapter.getSnapshot().myAction?.cardStage).toBe('delivered');
+  adapter.dispose?.();
+});
+it('action cards project all eleven added information messages without inferring their sources', () => {
+  const messages: import('@ticktale/core').GameInformation[] = [
+    {type:'noblePlayers',players:[{seat:2},{seat:3},{seat:4}]},{type:'stewardPlayer',player:{seat:2}},{type:'knightPlayers',players:[{seat:2},{seat:3}]},
+    {type:'shugenjaDirection',direction:'clockwise'},{type:'generalAdvantage',advantage:'neither'},{type:'highPriestessPlayer',player:{seat:2}},
+    {type:'nightwatchmanKnown',player:{seat:3}},{type:'fishermanAdvice',advice:'请讨论票型。'},{type:'kingRole',role:'empath'},{type:'kingKnown',player:{seat:2}},{type:'choirboyDemon',player:{seat:4}},
+  ];
+  const adapter=start(true);const data=live([],true);
+  data.game!.actionCards=messages.map((message,index)=>({viewer:'player',cardId:`info-${index}`,actionId:`visible-${index}`,groupId:'N1',stepIndex:index,phaseKey:'N1',actorSeat:1,revision:0,canSubmit:false,family:'result',stage:'delivered',content:{type:'information',message}}));
+  transport.receive(data);
+  const projected=adapter.getSnapshot().actionHistory!;
+  expect(projected.map(action=>action.information?.messageType)).toEqual(messages.map(message=>message.type));
+  expect(projected[3]!.information?.value).toBe('clockwise');expect(projected[4]!.information?.value).toBe('neither');
+  expect(projected[6]!.information?.sourceLabel).toBe('收到的信息');expect(projected[9]!.information?.sourceRoleId).toBe('');
+  adapter.dispose?.();
+});
+
 it.each([
   [{type:'privateVisit',key:'artist',text:'2号是恶魔吗？',intentId:'visit-a'},{type:'privateVisit',request:{type:'artist',question:'2号是恶魔吗？'},intentId:'visit-a'}],
   [{type:'privateVisit',key:'savant',intentId:'visit-s'},{type:'privateVisit',request:{type:'savant'},intentId:'visit-s'}],
+  [{type:'privateVisit',key:'fisherman',intentId:'visit-f'},{type:'privateVisit',request:{type:'fisherman'},intentId:'visit-f'}],
   [{type:'klutzClaim',id:'2',intentId:'klutz-a'},{type:'publicClaim',claim:{type:'custom',tag:'klutz',text:'2'},intentId:'klutz-a'}],
   [{type:'jugglerClaim',ids:['2','3'],roleIds:['Imp','Poisoner'],intentId:'juggle-a'},{type:'publicClaim',claim:{type:'roleGuess',guesses:[{target:2,role:'imp'},{target:3,role:'poisoner'}]},intentId:'juggle-a'}],
 ] as const)('maps Sects player action through the authenticated game command: %j',async(command,expected)=>{
@@ -60,6 +110,67 @@ function start(player=false) {
   transport.status('connected');
   return adapter;
 }
+
+it('keeps the preplanned first-night queue without setup receipts and with two recognition cards', async () => {
+  const adapter = start();
+  const reference = { audience: 'minions', demon: { seat: 5 }, minions: [{ seat: 4 }] };
+  const data = live([{ id: 'recognize-minions', type: 'recognition', actorSeat: 5, roleId: 'imp', reference,
+    presentation: { actionId: 'recognition-action', groupId: 'minions-slot', stepIndex: 0 } }]);
+  data.game!.actions = [
+    { id: 'minions-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'running', targets: [], roleTargets: [], setup: { kind: 'minionRecognition', recipientSeats: [4] } },
+    { id: 'demon-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonRecognition', recipientSeats: [5] } },
+    { id: 'bluffs-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonBluffs', recipientSeats: [5] } },
+    { id: 'washerwoman-slot', night: 1, actorSeat: 1, roleId: 'washerwoman', state: 'queued', targets: [], roleTargets: [] },
+  ];
+  const identity = (seat: number, role: string): ActionCardDto => ({ viewer: 'storyteller', cardId: `initial-${seat}`, actionId: `initial-${seat}`,
+    groupId: `initial-${seat}`, stepIndex: 0, phaseKey: 'N1', revision: 1, canSubmit: false, family: 'result', stage: 'delivered',
+    content: { type: 'information', message: { type: 'identity', role, alignment: seat === 5 ? 'evil' : 'good' } },
+    storytellerDetails: { questionType: 'initialIdentity', recipientSeat: seat } });
+  const recognition: ActionCardDto = { viewer: 'storyteller', cardId: 'recognition-card', actionId: 'recognition-action',
+    groupId: 'minions-slot', stepIndex: 0, phaseKey: 'N1', displayRoleId: 'imp', actorSeat: 5, revision: 0, family: 'target',
+    stage: 'editing', canSubmit: true, decisionId: 'recognize-minions', content: { type: 'selection', seats: [], roles: [] },
+    storytellerDetails: { sourceSeat: 5, sourceRoleId: 'imp', questionKind: 'storyteller', questionType: 'recognition' } };
+  data.game!.actions.push({ id: 'internal-drunk', night: 1, actorSeat: 2, roleId: 'drunk', state: 'completed', targets: [], roleTargets: [] });
+  const internalDrunk: ActionCardDto = { ...recognition, cardId: 'internal-drunk-card', actionId: 'drunk-action', groupId: 'internal-drunk', displayRoleId: 'drunk',
+    actorSeat: 2, decisionId: undefined, canSubmit: false, stage: 'settled', content: { type: 'status', key: 'history.settled' }, storytellerDetails: { sourceSeat: 2, sourceRoleId: 'drunk' } };
+  data.game!.actionCards = [identity(1, 'washerwoman'), identity(5, 'imp'), recognition, internalDrunk];
+  transport.receive(data);
+  const snapshot = adapter.getSnapshot();
+  if (!isStoryteller(snapshot)) throw new Error('Expected storyteller');
+  expect(snapshot.queue.map(item => item.roleId)).toEqual(['__minions', '__demon', '__bluffs', 'Washerwoman']);
+  const props = { room, snapshot, send: (command: Parameters<typeof adapter.dispatch>[0]) => { void adapter.dispatch(command); return true; }, begin: () => {}, now: 0, confirm: () => {} };
+  const view = render(createElement(DecisionsPanel, props));
+  expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['邪恶互认', '小恶魔', '洗衣妇']);
+  expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('1 / 2');
+  fireEvent.click(screen.getByRole('tab', { name: '洗衣妇' }));
+  expect(within(screen.getByRole('tabpanel')).getByText('洗衣妇尚未开始。')).toBeTruthy();
+  expect(within(screen.getByRole('tabpanel')).queryByRole('button', { name: '确认发送' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
+  fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: '确认发送' }));
+  await vi.waitFor(() => expect(transport.request).toHaveBeenCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'recognize-minions', answer: true } }));
+
+  data.game!.decisions = [{ ...data.game!.decisions[0]!, id: 'recognize-demon', reference: { ...reference, audience: 'demon' },
+    presentation: { actionId: 'demon-recognition-action', groupId: 'demon-slot', stepIndex: 0 } }];
+  data.game!.actions[0] = { ...data.game!.actions[0]!, state: 'completed' };
+  data.game!.actions[1] = { ...data.game!.actions[1]!, state: 'running' };
+  data.game!.actionCards = [identity(1, 'washerwoman'), identity(5, 'imp'), internalDrunk,
+    { ...recognition, decisionId: undefined, canSubmit: false, stage: 'settled' },
+    { ...recognition, cardId: 'minion-delivery', decisionId: undefined, canSubmit: false, stage: 'delivered', content: { type: 'information', message: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 4 }] } }, storytellerDetails: { recipientSeat: 4 } },
+    { ...recognition, cardId: 'demon-recognition-card', actionId: 'demon-recognition-action', groupId: 'demon-slot', decisionId: 'recognize-demon' }];
+  transport.receive(data);
+  view.rerender(createElement(DecisionsPanel, { ...props, snapshot: adapter.getSnapshot() }));
+  expect(screen.getAllByRole('tab')).toHaveLength(3);
+  expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('2 / 2');
+  expect(screen.getByRole('tab', { name: '洗衣妇' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: '身份信息确认' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: '酒鬼' })).toBeNull();
+  view.rerender(createElement(DecisionsPanel, { ...props, snapshot: { ...snapshot, phase: 'setup', rolesDealt: true, queue: [] } }));
+  expect(screen.queryByRole('heading', { name: '身份信息确认' })).toBeNull();
+  expect(screen.getByRole('heading', { name: '角色已分发' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '进入首夜' })).toBeTruthy();
+  expect(screen.queryByRole('tab')).toBeNull();
+  adapter.dispose?.();
+});
 
 it('keeps a rejected command out of persistent connection errors and unlocks failed submissions', async () => {
   const adapter = start();
@@ -188,7 +299,6 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   expect(bot.getByText('AI')).toBeTruthy();
   for (const name of ['个人主页', '转让房主', '转让说书人', '移出座位']) expect(bot.queryByRole('button', { name })).toBeNull();
   expect(screen.queryByRole('button', { name: '将玩家1移出房间' })).toBeNull();
-  fireEvent.click(screen.getByText('AI 玩家管理', { selector: 'summary > span' }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '用 AI 填满空座位' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.fillAiSeats', payload: { roomId: room.id } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '清除全部 AI' })));
@@ -199,7 +309,6 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   await act(async () => { await adapter.dispatch({ type: 'setAiPersona', id: 'p2', text: 'pink-elf' }); });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setAiPersona', payload: { roomId: room.id, memberId: 'p2', personaId: 'pink-elf' } });
   expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '玩家2的更多操作' }));
   fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
   await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.kick', payload: { roomId: room.id, targetId: 'p2' } });
@@ -436,6 +545,9 @@ it('routes declaration review votes and statement retry identities to the author
   transport.receive(snapshot);
   await adapter.dispatch({ type: 'reviewDeclaration', id: 'review-id', actorId: '2', value: 3, yes: false });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'game.command', payload: { roomId: room.id, command: { type: 'reviewDeclaration', id: 'review-id', actor: 2, day: 3, allow: false } } });
+  const registration = {planId:'plan',revision:1,authorityRevision:'authority',choices:[{queryId:'query',identity:{seat:3,role:'imp',team:'demon' as const,alignment:'evil' as const}}]};
+  await adapter.dispatch({ type: 'reviewDeclaration', id: 'review-id', actorId: '2', value: 3, yes: true, registration });
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'game.command', payload: { roomId: room.id, command: { type: 'reviewDeclaration', id: 'review-id', actor: 2, day: 3, allow: true, registration } } });
   await adapter.dispatch({ type: 'publicClaim', text: '声明内容', intentId: 'text-retry' });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'game.command', payload: { roomId: room.id, command: { type: 'publicClaim', intentId: 'text-retry', claim: { type: 'statement', text: '声明内容' } } } });
   adapter.dispose?.();
@@ -841,7 +953,8 @@ it('renders successive setup decisions from the server and keeps the active bluf
 
 it('restores each Demon setup step and its recipient without duplicating the active decision', () => {
   const adapter = start();
-  const data = live([{ id: 'bluffs', type: 'bluffs', actorSeat: 5, roleId: 'imp', min: 3, max: 3 }]);
+  const data = live([{ id: 'bluffs', type: 'bluffs', actorSeat: 5, roleId: 'imp', min: 3, max: 3,
+    presentation: { actionId: 'bluff-action', groupId: 'send-bluffs', stepIndex: 0 } }]);
   data.game!.actions = [
     { id: 'recognize-minions', night: 1, actorSeat: 5, roleId: 'imp', state: 'completed', targets: [], roleTargets: [], setup: { kind: 'minionRecognition', recipientSeats: [4] } },
     { id: 'recognize-demon', night: 1, actorSeat: 5, roleId: 'imp', state: 'completed', targets: [], roleTargets: [], setup: { kind: 'demonRecognition', recipientSeats: [5] } },
@@ -854,13 +967,15 @@ it('restores each Demon setup step and its recipient without duplicating the act
     ['__minions', 'done'], ['__demon', 'done'], ['__bluffs', 'active'], ['__bluffs', 'waiting'],
   ]);
   if (!isStoryteller(snapshot)) throw new Error('Expected Storyteller snapshot');
-  const { container } = render(createElement(NightQueue, { snapshot }));
-  const rows = container.querySelectorAll('.queue-item');
+  render(createElement(NightQueue, { snapshot }));
+  const rows = screen.getAllByRole('listitem');
+  expect(rows).toHaveLength(3);
   expect(rows[0]?.textContent).toContain('4号');
-  expect(rows[0]?.textContent).not.toContain('5号');
-  expect(rows[2]?.textContent).toContain('5号');
-  expect(rows[3]?.textContent).toContain('3号');
-  expect(screen.getAllByText('向恶魔发放伪装')).toHaveLength(2);
+  expect(rows[0]?.textContent).toContain('5号');
+  expect(rows[0]?.textContent).toContain('邪恶互认');
+  expect(rows[1]?.textContent).toContain('5号');
+  expect(rows[2]?.textContent).toContain('3号');
+  expect(screen.getAllByText('小恶魔')).toHaveLength(2);
 });
 
 it('projects all room members to every viewer and lets the storyteller seat one before the game starts', async()=>{
@@ -1268,7 +1383,7 @@ it('reconciles pair drafts on same-ID role and player changes and revoked permis
  expect(action(adapter).informationChoice).toMatchObject({players:[null,null],roleId:null,ready:false});
 });
 
-it('revalidates a failed bluff selection against changed candidates before retrying',async()=>{
+it('revalidates a failed bluff selection and retains the accepted choice across control updates',async()=>{
  const adapter=start();const data=live([{type:'bluffs',roles:['chef','empath','fortune-teller'],min:3,max:3,pairs:[]}]);transport.receive(data);
  transport.request.mockRejectedValueOnce(new Error('发送失败'));
  await expect(adapter.dispatch({type:'submitAction',actionId:'d1',roleIds:['Chef','Empath','Fortuneteller']})).rejects.toThrow('发送失败');
@@ -1279,9 +1394,9 @@ it('revalidates a failed bluff selection against changed candidates before retry
   expect(adapter.getSnapshot().draftNotices).toEqual([{ actionId: 'd1', version: 1, message: '可选范围已更新，已清除失效的选择。' }]);
  const picker=screen.getByRole('button',{name:'选择 3 个角色',description:/厨师.*共情者/});
  expect(screen.queryByRole('button',{name:'发送信息'})).toBeNull();
- fireEvent.click(picker);expect(action(adapter).stage).toBe('choose');fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(action(adapter).stage).toBe('decision');
+ fireEvent.click(picker);expect(action(adapter).stage).toBe('choose');fireEvent.click(screen.getByRole('button',{name:'确认发送'}));expect(action(adapter).stage).toBe('decision');
  transport.receive(live([{type:'bluffs',canAnswer:false,roles:['chef','empath','monk'],min:3,max:3,pairs:[]}]));
- transport.receive(changed);expect(action(adapter)).toMatchObject({stage:'choose',roleTargets:[]});
+ transport.receive(changed);expect(action(adapter)).toMatchObject({stage:'decision',roleTargets:['Chef','Empath','Monk']});
 });
 
 it('recovers server history on a fresh adapter and excludes other replay learns from my receipts', async () => {
@@ -1354,14 +1469,14 @@ it('hides first-night Drunk initialization and inserted entries from the storyte
   const snapshot = adapter.getSnapshot();
   expect(isStoryteller(snapshot) && snapshot.queue.map(item => item.id)).toEqual(['poison']);
   render(createElement(DecisionsPanel, { room, snapshot, send: () => true, begin: () => {}, now: 0, confirm: () => {} }));
-  expect(screen.getByRole('progressbar').getAttribute('max')).toBe('1');
-  expect(screen.getByRole('progressbar').getAttribute('value')).toBe('0');
+  expect(screen.getAllByRole('tab')).toHaveLength(1);
   expect(screen.queryByText('酒鬼')).toBeNull();
 });
 
 it('keeps a Drunk simulated decision in its original queue position without showing internal entries', async () => {
   const adapter = start();
-  const data = live([{ roleId: 'drunk', reference: { reason: 'malady', truth: { type: 'twoPlayersOneRole' } } }]);
+  const data = live([{ roleId: 'drunk', reference: { reason: 'malady', truth: { type: 'twoPlayersOneRole' } },
+    presentation: { actionId: 'simulated-librarian', groupId: 'drunk-inserted', stepIndex: 0 } }]);
   data.game!.players[0]!.role = 'drunk';
   data.game!.actions = [
     { id: 'drunk-initialize', night: 1, actorSeat: 1, roleId: 'drunk', state: 'completed', targets: [], roleTargets: [] },
@@ -1382,7 +1497,7 @@ it('keeps a Drunk simulated decision in its original queue position without show
 });
 
 it('keeps the active decision in scheduler order and restores its submitted targets',()=>{
- const adapter=start();const data=live([{type:'confirmation',actorSeat:1,reference:{action:'protect',targets:[3]}}]);
+ const adapter=start();const data=live([{type:'confirmation',actorSeat:1,reference:{action:'protect',targets:[3]},presentation:{actionId:'protect-action',groupId:'first',stepIndex:0}}]);
  data.game!.actions=[{id:'first',night:1,actorSeat:1,roleId:'washerwoman',state:'submitted',targets:[3],roleTargets:[]},{id:'later',night:1,actorSeat:2,roleId:'librarian',state:'queued',targets:[],roleTargets:[]}];
  transport.receive(data);const snapshot=adapter.getSnapshot();
  expect(isStoryteller(snapshot)&&snapshot.queue.map(item=>item.actorId)).toEqual(['1','2']);

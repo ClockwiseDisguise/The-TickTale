@@ -52,7 +52,7 @@ it('appends a changed identity without replacing earlier personal logs or their 
   await vi.waitFor(() => expect(adapter.getSnapshot().journal).toEqual([initial, recognition, changed]));
   expect(adapter.getSnapshot().myRole?.roleId).toBe('Imp');
   expect(adapter.getSnapshot().nightInformation?.map(info => [info.sourceRoleId, info.roleId])).toEqual([
-    ['Scarletwoman', 'Scarletwoman'], ['Scarletwoman', undefined], ['Scarletwoman', 'Imp'],
+    ['Scarletwoman', 'Scarletwoman'], ['Scarletwoman', undefined], ['Imp', 'Imp'],
   ]);
 });
 

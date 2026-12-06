@@ -39,7 +39,7 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
         <article key={row.id} className={`journal-row${row.entries.some(item => item.id === selectedEntryId) ? ' journal-row--selected' : ''}`}>
           <span className="timeline-dot" aria-hidden="true" />
           <div className="journal-row-content">
-            <p className="journal-summary"><GameText text={row.text} /></p>
+            <p className="journal-summary"><GameText text={row.text} seats={seats} /></p>
             {onSelectEntries && journalSeats(row.entries).length > 0 && <button type="button" className="journal-locate" aria-label={`在圆桌上查看：${row.text}`}
               aria-pressed={row.entries.some(item => item.id === selectedEntryId)} onClick={() => onSelectEntries(row.entries)}>查看相关座位</button>}
           </div>

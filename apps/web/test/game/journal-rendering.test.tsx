@@ -10,6 +10,10 @@ import { playerSnapshot } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 const cases: Array<[JournalEvent, string]> = [
+  [{ type: 'ability.announced', text: '守夜人的能力已公开。' }, '守夜人的能力已公开'],
+  [{ type: 'attack.declared', role: 'po', abilityKey: 'kill', abilityInstanceId: 'po-instance', sourceRole: 'po', mode: 'actual', batchId: 'po-batch', night: 2, kind: 'attack', targets: [2] }, '珀攻击'],
+  [{ type: 'information.rulingRecorded', role: 'savant', abilityKey: 'information', reference: { truths: [true, false] }, policy: 'oneTrue' }, '恰好一真一假'],
+  [{ type: 'interaction.applied', ruleId: 'example', revision: '1', stage: 'night' }, '相克 example@1'],
   [{ type: 'grimoire.display', recipientSeat: 1, state: 'opened' }, '已打开魔典'],
   [{ type: 'declaration.resolved', actor: 1, ability: 'slayer', target: 2, intentId: 'one', died: false }, '没有发生任何事'],
   [{ type: 'game.started' }, '对局开始'],
@@ -125,6 +129,17 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'kingRole', role: 'monk' }, '仍存活的角色：僧侣'],
+  [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王'],
+  [{ type: 'choirboyDemon', player: { seat: 2 } }, '2号是杀死国王的恶魔'],
+  [{ type: 'noblePlayers', players: [{ seat: 2 }, { seat: 3 }, { seat: 4 }] }, '2号、3号、4号中恰有一名邪恶玩家'],
+  [{ type: 'stewardPlayer', player: { seat: 2 } }, '2号是善良玩家'],
+  [{ type: 'knightPlayers', players: [{ seat: 2 }, { seat: 3 }] }, '2号与3号都不是恶魔'],
+  [{ type: 'shugenjaDirection', direction: 'clockwise' }, '顺时针方向'],
+  [{ type: 'generalAdvantage', advantage: 'neither' }, '双方均势'],
+  [{ type: 'highPriestessPlayer', player: { seat: 2 } }, '与2号交谈'],
+  [{ type: 'nightwatchmanKnown', player: { seat: 2 } }, '2号是守夜人'],
+  [{ type: 'fishermanAdvice', advice: '明天先讨论公开信息。' }, '明天先讨论公开信息'],
   [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔'],
   [{ type: 'balloonistPlayer', player: { seat: 2 } }, '得知的玩家是2号'],
   [{ type: 'abilityMalfunctionCount', count: 2 }, '2 名玩家的能力'],

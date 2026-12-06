@@ -1,18 +1,12 @@
-import { useState } from 'react';
-import type { JournalCategory } from '@ticktale/core';
 import { isStoryteller, type RoomSnapshot } from '../model';
 import { JournalList } from './JournalList';
-import { JOURNAL_CATEGORIES, JOURNAL_CATEGORY_NAMES } from './journalRendering';
 
-export function LogsPanel({ snapshot }: { snapshot: RoomSnapshot }) {
-  const [filter, setFilter] = useState<JournalCategory | 'all'>('all');
+export function LogsPanel({ snapshot, onLoadEarlier }: { snapshot: RoomSnapshot; onLoadEarlier?: () => void }) {
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const fullTruth = isStoryteller(snapshot) || snapshot.phase === 'finished' || snapshot.journal.some(entry => entry.audience.kind === 'truth');
   return <div className="game-panel-body">
-    <div className="log-filters" aria-label="日志分类">
-      <button aria-pressed={filter === 'all'} className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>全部</button>
-      {JOURNAL_CATEGORIES.map(category => <button key={category} aria-pressed={filter === category} className={filter === category ? 'is-active' : ''} onClick={() => setFilter(category)}>{JOURNAL_CATEGORY_NAMES[category]}</button>)}
-    </div>
-    <JournalList entries={snapshot.journal} seats={snapshot.seats} filter={filter} reader={fullTruth ? { storyteller: true } : { storyteller: false, selfSeat }} />
+    {snapshot.journalStatus?.hasEarlier && <button className="button button--ghost" disabled={snapshot.journalStatus.loading} onClick={onLoadEarlier}>{snapshot.journalStatus.loading ? '正在加载历史…' : '加载更早记录'}</button>}
+    {snapshot.journalStatus?.error && <p role="alert">历史加载失败：{snapshot.journalStatus.error}</p>}
+    <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={fullTruth ? { storyteller: true } : { storyteller: false, selfSeat }} />
   </div>;
 }

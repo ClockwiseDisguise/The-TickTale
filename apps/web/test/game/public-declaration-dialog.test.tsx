@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import type { RoomSnapshot } from '../../src/features/game/model';
 import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
 import { journalEntry } from '../fixtures/journal';
+import { DeclarationFlowDialog } from '../../src/features/game/day/DeclarationFlowDialog';
+import { useDeclarationPresentation } from '../../src/features/game/day/useDeclarationPresentation';
+import { DeclarationReviewDialog } from '../../src/features/game/day/DeclarationReviewDialog';
 
 const first = { actor: 2, target: 3, ability: 'slayer' as const, intentId: 'first-claim' };
 const second = { actor: 4, target: 5, ability: 'slayer' as const, intentId: 'second-claim' };
@@ -34,6 +37,60 @@ function canContinue() {
   return !!button && !button.disabled;
 }
 function next() { fireEvent.click(within(dialog()).getByRole('button', { name: '继续' })); }
+it('action cards reveal a declaration only when the server publishes the result and scope receipts by actor', () => {
+  const publication={id:'shared-intent',actor:1,stage:'revealing' as const,claim:{type:'statement' as const,text:'三号是恶魔。'},startedAt:0,revealAt:2250};
+  const props={snapshot:day,send:()=>true,now:10000,onContinue:()=>{}};
+  const view=render(<DeclarationFlowDialog {...props} presentation={publication} />);
+  expect(screen.getByText('正在同步结果…')).toBeTruthy();expect(screen.queryByRole('button',{name:'继续'})).toBeNull();
+  const revealed={...publication,stage:'revealed' as const,resultText:'本次声明已公开。'};
+  view.rerender(<DeclarationFlowDialog {...props} presentation={revealed} />);expect(screen.getByText(revealed.resultText)).toBeTruthy();
+  const hook=renderHook(({snapshot})=>useDeclarationPresentation(snapshot,'same-id-actors'),{initialProps:{snapshot:playerSnapshot({declarationPresentation:revealed})}});
+  act(()=>hook.result.current.acknowledge());expect(hook.result.current.presentation).toBeUndefined();
+  hook.rerender({snapshot:playerSnapshot({declarationPresentation:{...revealed,actor:2}})});
+  expect(hook.result.current.presentation?.actor).toBe(2);
+});
+
+it('privately selects registration during review and approves the same plan exactly once', () => {
+  const actual = {seat:3,role:'recluse',team:'outsider' as const,alignment:'good' as const};
+  const demon = {...actual,role:'imp',team:'demon' as const,alignment:'evil' as const};
+  const plan = {id:'review-plan',revision:2,authorityRevision:'authority',queries:[{id:'query',targetSeat:3,reading:'role' as const,actual,candidates:[actual,demon],scope:{queryId:'query',authorityRevision:'authority',actionId:'reserved-action',askerSeat:2,targetSeat:3,reading:'role' as const}}]};
+  const review = {id:'review',actor:2,day:1,claim:{type:'slayer' as const,target:3,intentId:'review'}};
+  const snapshot = hostSnapshot({phase:'day',pendingDeclarationReview:review,declarationReviewDetails:{id:'review',actor:2,day:1,stage:'review',actualRole:'slayer',alive:true,drunk:false,poisoned:false,remaining:1,eligible:true,registrationPlan:plan}});
+  const send=vi.fn(()=>true);
+  const view=render(<DeclarationReviewDialog snapshot={snapshot} review={review} send={send} onContinue={()=>{}} />);
+  fireEvent.click(screen.getByRole('radio',{name:/小恶魔/}));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'公开并公布结果'}));
+  expect(send).toHaveBeenCalledExactlyOnceWith({type:'reviewDeclaration',id:'review',actorId:'2',value:1,yes:true,registration:{planId:'review-plan',revision:2,authorityRevision:'authority',choices:[{queryId:'query',identity:demon}]}});
+  view.rerender(<DeclarationReviewDialog snapshot={{...snapshot,declarationReviewDetails:{...snapshot.declarationReviewDetails!,stage:'settling'}}} send={send} onContinue={()=>{}} />);
+  expect(screen.queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+  expect(screen.getByText('正在结算本次声明。')).toBeTruthy();
+});
+
+it('keeps true state and registration plans out of the author review UI', () => {
+  const review={id:'author-review',actor:1,day:1,claim:{type:'slayer' as const,target:3,intentId:'author-review'}};
+  const snapshot=playerSnapshot({phase:'day',pendingDeclarationReview:review,declarationReviewDetails:{id:'author-review',actor:1,day:1,stage:'review',actualRole:'imp',alive:true,drunk:false,poisoned:true,eligible:false}});
+  render(<DeclarationReviewDialog snapshot={snapshot} review={review} send={()=>true} onContinue={()=>{}} />);
+  expect(screen.getByText('声明已提交，等待处理。')).toBeTruthy();
+  expect(screen.queryByText(/真实角色|中毒|登记依据|当前不符合/)).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+});
+
+it('keeps necessary downstream role choices in the same private processing dialog', () => {
+  const base=targetAction('Mayor');
+  const action={...base,id:'private-ruling',stage:'choose' as const,actorId:'s2',eligibleRoles:['Imp','Poisoner'],eligiblePlayers:[],roleCount:1,targetCount:0,
+    decision:{...base.decision!,id:'private-ruling',kind:'storyteller' as const,type:'chooseRole' as const,actorSeat:2,ownerSeat:undefined,min:1,max:1,roles:['imp','poisoner'],candidates:[]}};
+  const state=hostSnapshot({phase:'day',paused:true,queue:[action],declarationReviewDetails:{id:'private-declaration',actor:2,day:1,stage:'settling',actualRole:'slayer',alive:true,drunk:false,poisoned:false}});
+  const game=openRoom(state);
+  const privateDialog=screen.getByRole('dialog',{name:'处理公开声明'});
+  expect(within(privateDialog).queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+  fireEvent.click(within(privateDialog).getByRole('button',{name:'选择 1 个角色'}));
+  fireEvent.click(within(privateDialog).getByRole('button',{name:/^小恶魔：/}));
+  fireEvent.click(within(privateDialog).getByRole('button',{name:'确认行动'}));
+  expect(game.commands.filter(command=>command.type!=='tick')).toEqual([{type:'submitAction',actionId:'private-ruling',roleIds:['Imp']}]);
+  expect(within(privateDialog).queryByRole('button',{name:'继续'})).toBeNull();
+});
 
 it('locks every player in the public claim until the matching result arrives and the player continues', () => {
   const state = { ...day, seats: day.seats.map(seat => seat.number === first.actor ? { ...seat, name: '阿青', revealedRole: 'Imp' } : seat) };
@@ -162,7 +219,7 @@ it('keeps the final ruling control available while selecting a role inside the p
   const game = openRoom(hostSnapshot({ phase: 'day', paused: true, gameId: day.gameId, pendingDeclaration: first, queue: [action] }));
   const choice = within(dialog()).getByRole('button', { name: '选择 1 个角色' });
   fireEvent.click(choice);
-  const submit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  const submit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: '确认行动' });
   expect(submit.disabled).toBe(true);
   expect(within(dialog()).queryByRole('button', { name: '确定' })).toBeNull();
   fireEvent.click(within(dialog()).getByRole('button', { name: /^小恶魔：/ }));
