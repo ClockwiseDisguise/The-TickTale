@@ -242,8 +242,7 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   fireEvent.keyDown(selected(), { key: 'End' });
   expect(selected().textContent).toBe('剧本工坊');
   const workshop = within(screen.getByRole('tabpanel', { name: '剧本工坊' }));
-  expect(workshop.getByText('尚未开放')).toBeDefined();
-  expect(workshop.queryByRole('button')).toBeNull();
+  expect(workshop.getByRole('button', { name: '进入剧本工坊，编排与分享剧本' })).toBeDefined();
   expect(document.activeElement).toBe(selected());
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
@@ -253,6 +252,14 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /打开钟楼百科/ }));
   expect(navigate).toHaveBeenCalledWith('wiki');
+});
+
+it('opens the script workshop from its lobby card', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const { navigate } = setup(false);
+  fireEvent.keyDown(screen.getByRole('tablist'), { key: 'End' });
+  fireEvent.click(screen.getByRole('button', { name: '进入剧本工坊，编排与分享剧本' }));
+  expect(navigate).toHaveBeenCalledWith('scripts');
 });
 
 it('moves keyboard focus in visible navigation order across both ends', () => {

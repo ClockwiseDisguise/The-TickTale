@@ -13,7 +13,7 @@ type UnauthorizedHandler = (failure: HttpFailure) => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 /** 会话失效只在下一次真实请求被拒时暴露，不做后台轮询。 */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void { unauthorizedHandler = handler; }
-export async function http<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', notifyUnauthorized = true): Promise<T> {
+export async function http<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', notifyUnauthorized = true, allowEmpty = false): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method, credentials: 'include', headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -30,6 +30,8 @@ export async function http<T>(path: string, body?: unknown, method = body === un
     throw failure;
   }
   if (data === null) {
+    // 204（如删除引用）没有响应体，调用方自己决定如何处理。
+    if (allowEmpty && response.status === 204) return undefined as T;
     throw new HttpFailure(`服务响应异常（HTTP ${response.status}），请稍后重试或联系管理员。`, response.status);
   }
   return data as T;

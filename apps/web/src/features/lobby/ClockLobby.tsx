@@ -12,7 +12,7 @@ import './lobby-exit.css';
 
 export type ClockLobbyProps = {
   profile: UserProfile;
-  onNavigate: (page: 'identity' | 'wiki' | 'about') => void;
+  onNavigate: (page: 'identity' | 'wiki' | 'about' | 'scripts') => void;
   activeRoom: RoomEntry | null;
   onResume: () => void;
   onEnterSinglePlayer?: () => void;
@@ -24,7 +24,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '尚未开放', label: '剧本工坊，尚未开放', icon: ScrollText, open: undefined },
+    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
     { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
     { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },

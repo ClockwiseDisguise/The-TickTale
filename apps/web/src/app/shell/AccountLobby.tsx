@@ -25,10 +25,11 @@ import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory
 
 const WikiPage = lazy(() => loadWikiPage().then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
+const ScriptWorkshopPage = lazy(() => import('../../features/scripts/ScriptWorkshopPage').then(module => ({ default: module.ScriptWorkshopPage })));
 const LobbyPage3D = lazy(() => import('../../features/lobby3d/LobbyPage3D').then(module => ({ default: module.LobbyPage3D })));
-export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'about' | 'welcome';
-const pages: AccountPage[] = ['login', 'register', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'about', 'welcome'];
-const protectedPages: AccountPage[] = ['lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'admin', 'wiki', 'welcome'];
+export type AccountPage = 'login' | 'register' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome';
+const pages: AccountPage[] = ['login', 'register', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'about', 'welcome'];
+const protectedPages: AccountPage[] = ['lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'welcome'];
 function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
 function pageHash(target: AccountPage, requestedHash?: string | null): string {
   const raw = location.hash.slice(1);
@@ -43,7 +44,7 @@ function hashInvitationCode(): string | null {
   return hashPage() === 'register' ? new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1)).get('code') : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'admin' | 'wiki' | 'about' | 'welcome'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome'>;
 /** 首次登录自动引导：只拦大厅落地页，未读教程的账号进入欢迎页；深链与进行中的对局不打断。 */
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (target !== 'lobby' || current.tutorialSeen !== false) return target;
@@ -179,6 +180,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={goBack} /></Suspense>}
       {page === 'identity' && <IdentityPage onNavigate={navigate} onBack={goBack} />}
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
+      {page === 'scripts' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在进入剧本工坊…" fill /></main>}><ScriptWorkshopPage onHome={goBack} /></Suspense>}
       {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
       {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
       {page === 'profile' && <ProfilePage profile={profile} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}

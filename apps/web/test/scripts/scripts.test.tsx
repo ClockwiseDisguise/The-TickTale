@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { CustomScriptDto } from '@ticktale/protocol';
+import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
+import { unavailableRoles, workshopRole } from '../../src/features/scripts/roles';
+import { clearToasts } from '../../src/shared/ui/useToast';
+
+const script = (over: Partial<CustomScriptDto> = {}): CustomScriptDto => ({
+  id: 'script-1', name: '鸦影镇', roles: ['imp', 'poisoner', 'chef', 'empath', 'soldier', 'scarlet-woman'],
+  minPlayers: 5, maxPlayers: 15, creatorId: 'p1', creatorDisplayName: '夜行客', refCount: 1, derivedFromId: null,
+  createdAt: 1, updatedAt: 1, held: true, ...over,
+});
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const notFound = () => json({ error: { code: 'script-not-found', message: '剧本不存在' } }, 404);
+let scripts: CustomScriptDto[];
+let calls: { path: string; method: string; body: unknown }[];
+beforeEach(() => {
+  scripts = []; calls = [];
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ path, method, body });
+    if (path.startsWith('/api/scripts?') && method === 'GET') return json({ items: scripts });
+    if (path === '/api/scripts' && method === 'POST') {
+      const created = script({ id: `script-new-${calls.length}`, ...(body as Partial<CustomScriptDto>) });
+      scripts = [created, ...scripts];
+      return json({ script: created }, 201);
+    }
+    const importing = /^\/api\/scripts\/([^/]+)\/import$/.exec(path);
+    if (importing && method === 'POST') {
+      const target = script({ id: importing[1]!, name: '外来剧本', refCount: 3 });
+      const imported = !scripts.some(item => item.id === target.id);
+      if (imported) scripts = [target, ...scripts];
+      return json({ script: target, imported });
+    }
+    const item = /^\/api\/scripts\/([^/]+)$/.exec(path);
+    if (item && method === 'GET') {
+      const found = scripts.find(entry => entry.id === item[1]);
+      return found ? json({ script: found }) : notFound();
+    }
+    if (item && method === 'PATCH') {
+      const current = scripts.find(entry => entry.id === item[1]);
+      if (!current) return notFound();
+      const forked = current.refCount > 1;
+      const saved = script({ ...current, ...(body as Partial<CustomScriptDto>), id: forked ? 'script-copy' : current.id, refCount: 1, derivedFromId: forked ? current.id : current.derivedFromId });
+      scripts = forked ? [saved, ...scripts.filter(entry => entry.id !== current.id)] : scripts.map(entry => (entry.id === saved.id ? saved : entry));
+      return json({ script: saved });
+    }
+    if (item && method === 'DELETE') {
+      scripts = scripts.filter(entry => entry.id !== item[1]);
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`Unexpected request: ${method} ${path}`);
+  }));
+});
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
+const open = () => render(<ScriptWorkshopPage onHome={() => {}} />);
+const cards = () => document.querySelectorAll('.script-card');
+
+it('resolves role names and availability from the current build registry', () => {
+  expect(workshopRole('scarlet-woman')).toMatchObject({ name: '红唇女郎', category: 'minion', available: true });
+  expect(workshopRole('ghost-role')).toMatchObject({ name: 'ghost-role', available: false });
+  expect(unavailableRoles(['imp', 'ghost-role', 'ghost-role']).map(role => role.id)).toEqual(['ghost-role']);
+});
+
+it('lists held scripts and imports by id without duplicating an existing reference', async () => {
+  scripts = [script({ refCount: 2 })];
+  open();
+  await screen.findByText('鸦影镇');
+  expect(screen.getByText('被 2 人引用')).toBeDefined();
+  const input = screen.getByLabelText(/^通过 id 导入/);
+  fireEvent.change(input, { target: { value: 'script-9' } });
+  fireEvent.click(screen.getByRole('button', { name: '导入' }));
+  await screen.findByText('外来剧本');
+  expect(cards()).toHaveLength(2);
+  fireEvent.change(input, { target: { value: 'script-9' } });
+  fireEvent.click(screen.getByRole('button', { name: '导入' }));
+  await waitFor(() => expect(calls.filter(call => call.path.endsWith('/import'))).toHaveLength(2));
+  expect(cards()).toHaveLength(2);
+});
+
+it('rejects a malformed import id before sending a request', async () => {
+  open();
+  await screen.findByText('剧本库还是空的');
+  fireEvent.change(screen.getByLabelText(/^通过 id 导入/), { target: { value: 'not a valid id' } });
+  fireEvent.click(screen.getByRole('button', { name: '导入' }));
+  expect(await screen.findByText('剧本 id 只能包含字母、数字、下划线与连字符。')).toBeDefined();
+  expect(calls.filter(call => call.path.includes('/import'))).toEqual([]);
+});
+
+it('creates a script from the editor with the selected roles', async () => {
+  open();
+  await screen.findByText('剧本库还是空的');
+  fireEvent.click(screen.getAllByRole('button', { name: '新建剧本' })[0]!);
+  fireEvent.change(screen.getByLabelText(/^剧本名称/), { target: { value: '周五夜' } });
+  const imp = screen.getByRole('button', { name: '小恶魔' });
+  const teller = screen.getByRole('button', { name: '占卜师' });
+  fireEvent.click(imp); fireEvent.click(teller);
+  expect(imp.getAttribute('aria-pressed')).toBe('true');
+  expect(teller.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() => expect(calls.some(call => call.method === 'POST' && call.path === '/api/scripts')).toBe(true));
+  const created = calls.find(call => call.method === 'POST' && call.path === '/api/scripts')!;
+  expect(created.body).toMatchObject({ name: '周五夜', minPlayers: 5, maxPlayers: 15 });
+  expect((created.body as { roles: string[] }).roles).toEqual(expect.arrayContaining(['imp', 'fortuneteller']));
+});
+
+it('confirms the copy-on-write fork before saving a script other accounts still reference', async () => {
+  scripts = [script({ refCount: 2 })];
+  open();
+  await screen.findByText('鸦影镇');
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+  expect(await screen.findByText(/该剧本被 2 人引用/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  expect(await screen.findByText('编辑将复制出新剧本，并把原剧本引用量 -1。')).toBeDefined();
+  expect(calls.some(call => call.method === 'PATCH')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '确认保存' }));
+  await waitFor(() => expect(calls.some(call => call.method === 'PATCH' && call.path === '/api/scripts/script-1')).toBe(true));
+});
+
+it('keeps unregistered roles visible and blocks composition hints for them', async () => {
+  scripts = [script({ roles: ['imp', 'ghost-role'] })];
+  open();
+  await screen.findByText('鸦影镇');
+  expect(screen.getByText('含当前不可用角色：ghost-role')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+  expect(await screen.findByRole('region', { name: '当前不可用的角色' })).toBeDefined();
+  const hints = screen.getByRole('region', { name: '开局提示' });
+  expect(within(hints).getByText('暂不可选用')).toBeDefined();
+});
+
+it('reports a deleted source script for a derived copy', async () => {
+  scripts = [script({ id: 'script-2', derivedFromId: 'script-gone' })];
+  open();
+  await screen.findByText('鸦影镇');
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+  expect(await screen.findByText('原剧本已被删除')).toBeDefined();
+});
+
+it('explains unreachable counts and missing role requirements without blocking saving', async () => {
+  scripts = [script({ roles: ['drunk', 'imp', 'poisoner', 'scarlet-woman'], minPlayers: 5, maxPlayers: 5 })];
+  open();
+  await screen.findByText('鸦影镇');
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+  const hints = await screen.findByRole('region', { name: '开局提示' });
+  expect(within(hints).getByText('酒鬼：选择他自以为是的镇民角色（优先不在场的镇民）')).toBeDefined();
+  expect(within(hints).getAllByText(/镇民角色不足/).length).toBeGreaterThan(0);
+  expect((screen.getByRole('button', { name: '保存' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('removes only the own reference when other accounts still hold the script', async () => {
+  scripts = [script({ refCount: 2 })];
+  open();
+  await screen.findByText('鸦影镇');
+  fireEvent.click(screen.getByRole('button', { name: '从库中移除「鸦影镇」' }));
+  expect(await screen.findByText('该剧本仍被 2 人引用，只会从你的库中移除；其他引用者不受影响。')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: '确认移除' }));
+  await waitFor(() => expect(screen.queryByText('鸦影镇')).toBeNull());
+  expect(calls.some(call => call.method === 'DELETE' && call.path === '/api/scripts/script-1')).toBe(true);
+});
