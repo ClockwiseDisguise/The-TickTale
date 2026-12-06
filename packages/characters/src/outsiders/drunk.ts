@@ -324,6 +324,7 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
     onPublicClaim: (ctx, event) => forwardDisguised(ctx, 'onPublicClaim', event),
     onNomination: (ctx, event) => forwardDisguised(ctx, 'onNomination', event),
     onExecution: (ctx, event) => forwardDisguised(ctx, 'onExecution', event),
+    onExecutionCommitted: (ctx, event) => forwardDisguised(ctx, 'onExecutionCommitted', event),
     onVoteResult: (ctx, event) => forwardDisguised(ctx, 'onVoteResult', event),
     onDawn: (ctx, event) => forwardDisguised(ctx, 'onDawn', event),
     onDusk: (ctx, event) => forwardDisguised(ctx, 'onDusk', event),

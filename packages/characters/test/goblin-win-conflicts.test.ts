@@ -10,10 +10,12 @@ import { createCharacterRegistry } from '../src/registry.js';
 import { goblin } from '../src/minions/goblin.js';
 import { fearmonger } from '../src/minions/fearmonger.js';
 import { evilTwin } from '../src/minions/evil-twin.js';
+import { minstrel } from '../src/townsfolk/minstrel.js';
 
-it.each([false,true])('resolves simultaneous Goblin/Fearmonger victories in favor of good, swapped seats=%s', async swapped => {
+it.each([{swapped:false,withMinstrel:false},{swapped:true,withMinstrel:false},{swapped:false,withMinstrel:true},{swapped:true,withMinstrel:true}])('resolves simultaneous Goblin/Fearmonger victories before death reactions: %j', async ({swapped,withMinstrel}) => {
   const roles = swapped ? ['goblin','fearmonger','imp','villager','villager'] : ['fearmonger','goblin','imp','villager','villager'];
-  const registry = createCharacterRegistry([goblin,fearmonger,{id:'imp',team:'demon',hooks:{}},{id:'villager',team:'townsfolk',hooks:{}}]);
+  if(withMinstrel) roles[4]='minstrel';
+  const registry = createCharacterRegistry([goblin,fearmonger,minstrel,{id:'imp',team:'demon',hooks:{}},{id:'villager',team:'townsfolk',hooks:{}}]);
   const state = testState('night',1,roles.map((role,index)=>testPlayer(index+1,{role,alignment:role==='villager'?'good':'evil'})));
   const source = state.players.find(player=>player.role==='fearmonger')!;
   const target = state.players.find(player=>player.role==='goblin')!;

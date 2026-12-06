@@ -455,6 +455,8 @@ export interface CharacterHooks {
     event: NominationEvent,
   ) => Promise<NominationResponse | void>;
   readonly onExecution?: DayListener<ExecutionEvent>;
+  /** The execution is committed, before death prevention and death reactions run. */
+  readonly onExecutionCommitted?: DayListener<ExecutionEvent>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent>;
 
   /**

@@ -110,6 +110,7 @@ const hooks: CharacterHooks = {
     onOtherDeath: async (ctx, e) => { await forward(ctx, 'onOtherDeath', e); },
     onDawn: async (ctx, e) => { await forward(ctx, 'onDawn', e); }, onDusk: async (ctx, e) => { await forward(ctx, 'onDusk', e); },
     onPublicClaim: async (ctx, e) => { await forward(ctx, 'onPublicClaim', e); }, onExecution: async (ctx, e) => { await forward(ctx, 'onExecution', e); },
+    onExecutionCommitted: async (ctx, e) => { await forward(ctx, 'onExecutionCommitted', e); },
     onVoteResult: async (ctx, e) => { await forward(ctx, 'onVoteResult', e); },
     onPrivateVisit: async (ctx, e) => { await forward(ctx, 'onPrivateVisit', e); },
     onMadness: async (ctx, e) => { const own = acquired(ctx); return own?.plugin.hooks.onMadness?.(own.context, e); },

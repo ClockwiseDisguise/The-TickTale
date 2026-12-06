@@ -29,6 +29,7 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 export type DayEvent =
   | ({ readonly type: 'nomination' } & NominationEvent)
   | ({ readonly type: 'execution' } & ExecutionEvent)
+  | ({ readonly type: 'executionCommitted' } & ExecutionEvent)
   | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
   | ({ readonly type: 'voteResult' } & VoteResultEvent)
   | ({ readonly type: 'dawn' } & DawnEvent)
@@ -146,6 +147,10 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
           );
           break;
         }
+        case 'executionCommitted': {
+          if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await deps.buildContext(player), event);
+          break;
+        }
         case 'voteResult': {
           if (!hooks.onVoteResult) break;
           await hooks.onVoteResult(
@@ -261,6 +266,7 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
       }};
     case 'dawn':
     case 'dusk':
+    case 'executionCommitted':
       return undefined;
   }
 }

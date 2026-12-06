@@ -28,6 +28,7 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onOtherDeath',
   'onNomination',
   'onExecution',
+  'onExecutionCommitted',
   'onPublicClaim',
   'onVoteResult',
   'onDawn',

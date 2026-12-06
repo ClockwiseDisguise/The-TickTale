@@ -84,6 +84,8 @@ export async function executeSeat(
     throw new ExecutionError(`no player occupies seat ${seat}`);
   }
 
+  await deps.bus.emit({type:'executionCommitted',player:{seat:target.seat,alive:target.alive},
+    ...(nominatorSeat === undefined ? {} : {nominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}})});
   const outcome = await deps.deathResolver.submit({
     ...(nominatorSeat !== undefined ? {executionNominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
     target: { seat: target.seat, alive: target.alive },

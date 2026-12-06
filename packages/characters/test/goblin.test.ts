@@ -51,6 +51,13 @@ function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'goblin') {
 }
 
 describe('哥布林的提名声明和处决胜利', () => {
+  it('当天已经声明的哥布林在入夜后被处决仍不触发当天白天胜利', async () => {
+    const h=harness();
+    await h.nominate();await h.claim();
+    h.state.phase='night';
+    await h.execute();
+    expect(await h.verdict()).toBeNull();
+  });
   it.each(['evil', 'good'] as const)('正式声明后实际处决死亡，%s哥布林让自身真实阵营获胜', async alignment => {
     const h = harness();
     h.player(1).alignment = alignment;

@@ -2,7 +2,7 @@ import type { Alignment, NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
-interface FearRecord { readonly target: number; readonly announcedTarget?: number; readonly winner?: Alignment; readonly resolvedExecution?: number }
+interface FearRecord { readonly target: number; readonly announcedTarget?: number; readonly winner?: Alignment; readonly resolvedExecution?: number; readonly committedExecution?:number }
 const record = (ctx: PluginContext) => ctx.state.fearmonger as FearRecord | undefined;
 async function clear(ctx: PluginContext): Promise<void> {
   if (record(ctx)) await ctx.update(draft => { delete draft.state.fearmonger; });
@@ -26,11 +26,24 @@ export const fearmonger = defineCharacter('fearmonger', '恐惧之灵', {
   team: 'minion', firstNightOrder: 104, order: 104,
   hooks: {
     onFirstNight: choose, onNight: choose,
+    onExecutionCommitted: async (ctx, event) => {
+      const previous = record(ctx);
+      if (!previous) return;
+      const execution = ctx.history.executions.length + 1;
+      const target = ctx.players.find(player => player.seat === event.player.seat)!;
+      const effective = ctx.ability.active && !impaired(ctx) && event.nominator?.seat === ctx.self.seat && target.seat === previous.target;
+      await ctx.update(draft => {
+        const {winner:_winner,resolvedExecution:_resolved,...rest}=previous;
+        draft.state.fearmonger={...rest,committedExecution:execution,
+          ...(effective?{winner:target.alignment==='good'?'evil':'good',resolvedExecution:execution}:{})} satisfies FearRecord;
+      });
+    },
     onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange' || !record(ctx)?.winner) await clear(ctx); },
     onRevived: clear,
     onDeath: async (ctx, event) => {
       const previous = record(ctx);
       if (!previous) return;
+      if (previous.committedExecution === ctx.history.executions.length + 1) return;
       if (impaired(ctx) || !event.tags.includes('execution') || event.executionNominator?.seat !== ctx.self.seat || previous.target !== ctx.self.seat) {
         await clear(ctx);
         return;
@@ -43,6 +56,7 @@ export const fearmonger = defineCharacter('fearmonger', '恐惧之灵', {
     onExecution: async (ctx, event) => {
       const previous = record(ctx);
       if (!previous) return;
+      if (previous.committedExecution === ctx.history.executions.length) return;
       await ctx.update(draft => { delete (draft.state.fearmonger as FearRecord & { winner?: Alignment }).winner; });
       if (!ctx.ability.active || impaired(ctx) || event.nominator?.seat !== ctx.self.seat || event.player.seat !== previous.target) return;
       const target = ctx.players.find(player => player.seat === event.player.seat)!;

@@ -8,6 +8,7 @@ interface GoblinRecord {
   readonly claimed?: true;
   readonly winner?: Alignment;
   readonly resolvedExecution?: number;
+  readonly committedExecution?: number;
 }
 
 function record(ctx: PluginContext): GoblinRecord | undefined {
@@ -38,6 +39,18 @@ export const goblin = defineCharacter('goblin', '哥布林', {
     }],
   },
   hooks: {
+    onExecutionCommitted: async (ctx,event) => {
+      if (event.player.seat !== ctx.self.seat) return;
+      const current=record(ctx);
+      if (!current) return;
+      const execution=ctx.history.executions.length+1;
+      const effective=ctx.clock.phase === 'day' && ctx.ability.active && !impaired(ctx) && current.claimed;
+      await ctx.update(draft=>{
+        const {winner:_winner,resolvedExecution:_resolved,...rest}=current;
+        draft.state.goblin={...rest,committedExecution:execution,
+          ...(effective?{winner:ctx.self.alignment,resolvedExecution:execution}:{})} satisfies GoblinRecord;
+      });
+    },
     onNomination: async (ctx, event) => {
       const current = record(ctx);
       const nominated = event.nominee.seat === ctx.self.seat;
@@ -58,6 +71,7 @@ export const goblin = defineCharacter('goblin', '哥布林', {
       await ctx.update(draft => { draft.state.goblin = { ...current, nominated: false } satisfies GoblinRecord; });
     },
     onDeath: async (ctx, event) => {
+      if (record(ctx)?.committedExecution === ctx.history.executions.length+1) return;
       if (event.tags.includes('execution')) {
         // 真实处决先跑死亡管道，死者不会收到随后普通的 execution 事件。
         await resolve(ctx, ctx.history.executions.length + 1);
@@ -68,6 +82,7 @@ export const goblin = defineCharacter('goblin', '哥布林', {
     onExecution: async (ctx, event) => {
       const current = record(ctx);
       if (!current) return;
+      if (current.committedExecution === ctx.history.executions.length) return;
       // 本次处决死亡已经记下的结果先于死后保留资格的变化，不能覆盖。
       if (event.player.seat === ctx.self.seat && current.winner
         && current.resolvedExecution === ctx.history.executions.length) return;
