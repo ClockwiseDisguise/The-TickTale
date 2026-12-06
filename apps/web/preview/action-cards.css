@@ -1,0 +1,7 @@
+.action-preview { min-height: 100vh; padding: 12px; background: var(--bg); color: var(--text); overflow: auto; }
+.action-preview-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.action-preview-controls span { color: var(--muted); font-size: 13px; }
+.action-preview-controls label { display: flex; align-items: center; gap: 6px; }
+.action-preview-controls select { min-height: 36px; color: var(--text); background: var(--surface); border: 1px solid var(--line); padding: 4px 8px; border-radius: 6px; }
+.action-preview iframe { display: block; border: 1px solid var(--line); background: var(--bg); max-width: none; }
+.action-preview-embedded { min-height: 100vh; }
