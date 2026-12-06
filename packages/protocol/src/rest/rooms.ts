@@ -50,6 +50,7 @@ export type SetVisibilityRequest = z.infer<typeof setVisibilityRequestSchema>;
 export type ListRoomsRequest = z.infer<typeof listRoomsRequestSchema>;
 
 export const preparationRequestSchemas = {
+  'room.setRoutineConfirmation': z.strictObject({ roomId: roomCodeSchema, confirmRoutineActions: z.boolean() }),
   'room.setDeliveryDelay': z.strictObject({ roomId: roomCodeSchema, ...deliveryDelaySchema.shape }).refine(value => value.minSeconds <= value.maxSeconds, 'minimum delay exceeds maximum'),
   'room.setAiSpeech': aiSpeechConfigSchema.extend({ roomId: roomCodeSchema }),
   'room.setTime': z.strictObject({ roomId: roomCodeSchema, key: timeKeySchema, value: z.number().int() }).refine(({ key, value }) => {

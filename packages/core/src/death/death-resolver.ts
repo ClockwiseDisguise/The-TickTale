@@ -61,8 +61,18 @@ export function createDeathResolver(
   // is a chain of that intent; only the room's serial queue may start a
   // top-level submission, so this stack never interleaves across commands.
   let active: ChainFrame | undefined;
+  let deathSequence = state.journal.entries.length;
 
   const submit = async (intent: DeathIntent): Promise<DeathOutcome> => {
+    const related = intent.actionId ? [...state.journal.entries].reverse().find(entry => entry.actionId === intent.actionId && entry.presentation)?.presentation : undefined;
+    const sequence = ++deathSequence;
+    const fallbackId = intent.actionId ?? `${state.gameId}:death:${sequence}`;
+    const presentation = intent.presentation ?? {
+      actionId: fallbackId, groupId: related?.groupId ?? fallbackId,
+      ...(related?.parentActionId ? { parentActionId: related.parentActionId } : {}),
+      // Direct host submissions have no context allocator. Journal order still gives each result a unique step.
+      stepIndex: state.journal.entries.length + sequence,
+    };
     const parent = active;
     const frame = openChainFrame();
     active = frame;
@@ -123,6 +133,7 @@ export function createDeathResolver(
       recordGameEvent(state, {
         audience: { kind: 'truth' },
         ...(intent.actionId ? { actionId: intent.actionId } : {}),
+        presentation,
         event: {
           type: 'death.resolved',
           ...(bypassedPreventions.length ? {

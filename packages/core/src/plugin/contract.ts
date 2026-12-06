@@ -28,20 +28,24 @@ const FUNCTION_HOOKS: readonly string[] = [
   'onOtherDeath',
   'onNomination',
   'onExecution',
+  'onExecutionCommitted',
   'onPublicClaim',
   'onVoteResult',
   'onDawn',
   'onDusk',
   'onStatusRegistration',
   'onIdentityRegistration',
+  'onIdentityRegistrationOptions',
   'winCondition',
+  'winClaim',
 ];
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
+const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'deathPreview', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'dayAbilities',
   'id',
   'team',
   'order',
@@ -94,7 +98,8 @@ export type CharacterContractIssueCode =
   | 'duplicate-extra-role'
   | 'self-extra-role'
   | 'order-conflict'
-  | 'invalid-uses-remaining';
+  | 'invalid-uses-remaining'
+  | 'invalid-day-abilities';
 
 export interface CharacterContractIssue {
   /** 出问题的值在哪，用点分路径表示，比如 `characters[2].hooks.onNight`。 */
@@ -296,8 +301,51 @@ function validateCharacterAt(
   if (value.setup !== undefined) {
     validateSetup(value.setup, `${path}.setup`, value.id, issues);
   }
+  if (value.dayAbilities !== undefined) validateDayAbilities(value.dayAbilities, `${path}.dayAbilities`, issues);
 
   validateScheduling(value, path, issues);
+}
+
+function validateDayAbilities(value: unknown, path: string, issues: CharacterContractIssue[]): void {
+  const invalid = (at: string, message: string) => add(issues, at, 'invalid-day-abilities', message);
+  if (!isRecord(value)) { invalid(path, 'dayAbilities must be an object'); return; }
+  const fields = ['declarations', 'visits', 'project', 'actual', 'nominationReference', 'preview'];
+  for (const field of Object.keys(value)) if (!fields.includes(field)) invalid(`${path}.${field}`, 'unknown day ability field');
+  for (const field of ['project', 'actual', 'nominationReference', 'preview']) {
+    if (value[field] !== undefined && typeof value[field] !== 'function') invalid(`${path}.${field}`, 'must be a function');
+  }
+  const stages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'];
+  for (const kind of ['declarations', 'visits'] as const) {
+    const definitions = value[kind];
+    if (definitions === undefined) continue;
+    if (!Array.isArray(definitions)) { invalid(`${path}.${kind}`, 'must be an array'); continue; }
+    const ids = new Set<string>();
+    definitions.forEach((definition: unknown, index: number) => {
+      const at = `${path}.${kind}[${index}]`;
+      if (!isRecord(definition)) { invalid(at, 'must be an object'); return; }
+      const allowed = kind === 'declarations'
+        ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
+        : ['id', 'matches', 'allowDead', 'stages', 'validate'];
+      for (const field of Object.keys(definition)) if (!allowed.includes(field)) invalid(`${at}.${field}`, 'unknown day action field');
+      if (!isValidIdentifier(definition.id) || ids.has(definition.id)) invalid(`${at}.id`, 'must be a unique non-empty action id');
+      else ids.add(definition.id);
+      if (typeof definition.matches !== 'function') invalid(`${at}.matches`, 'must be a function');
+      if (definition.nomination !== undefined && definition.nomination !== 'nominee') invalid(`${at}.nomination`, 'must target the current nominee');
+      for (const field of ['validate', 'confirm', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
+      for (const field of ['allowDead', 'logResolution']) if (definition[field] !== undefined && typeof definition[field] !== 'boolean') invalid(`${at}.${field}`, 'must be a boolean');
+      for (const field of ['stages', 'interrupts']) {
+        const list = definition[field];
+        const options = field === 'stages' ? stages : ['debate', 'vote'];
+        if (list !== undefined && (!Array.isArray(list) || list.some(item => typeof item !== 'string' || !options.includes(item)) || new Set(list).size !== list.length)) invalid(`${at}.${field}`, 'contains invalid or duplicate stages');
+      }
+      if (definition.quota !== undefined) {
+        const quota = definition.quota;
+        if (!isRecord(quota) || !isValidIdentifier(quota.key) || !Number.isSafeInteger(quota.limit) || (quota.limit as number) < 0
+          || (quota.units !== undefined && typeof quota.units !== 'function') || Object.keys(quota).some(field => !['key', 'limit', 'units'].includes(field))) invalid(`${at}.quota`, 'invalid declaration quota');
+      }
+      if (definition.logResolution === true && typeof definition.presentation !== 'function') invalid(`${at}.presentation`, 'resolution logging requires a presentation');
+    });
+  }
 }
 
 function validateOrderField(

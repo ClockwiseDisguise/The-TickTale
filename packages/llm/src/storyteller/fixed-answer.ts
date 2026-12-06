@@ -12,6 +12,12 @@ export function resolveFixedStorytellerAnswer(question: StorytellerQuestion): { 
     case 'information':
       if (form.editable === false || form.shape === 'none') return { answer: structuredClone(form.value) };
       break;
+    case 'informationPlan': {
+      const option = form.plan.options.length === 1 ? form.plan.options[0]! : undefined;
+      if (option && option.registrationVariantIds.length <= 1) return { answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id,
+        ...(option.registrationVariantIds[0] ? { registrationVariantId: option.registrationVariantIds[0] } : {}) } };
+      break;
+    }
     case 'grimoire':
       if (form.editable === false) return { answer: { confirmed: true } };
       break;

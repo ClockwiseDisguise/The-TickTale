@@ -15,6 +15,9 @@ export type GameStatus = 'running' | 'ended';
  * 一样冻结（ProjectStructure.md §15-9）。投影层按它决定旁观者能看到多少。
  */
 export interface GameSetup {
+  readonly interactionRules?: {readonly version:string; readonly rules:readonly import('../interactions/types.js').InteractionDescription[]};
+  /** Frozen actual outsider count, unaffected by later character changes. */
+  readonly initialOutsiderCount?: number;
   /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
   readonly spectatorVisibility: 'public' | 'storyteller';
   /**
@@ -56,7 +59,7 @@ export interface NominationRecord {
  * 下一天时清空。投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
  */
 export interface DayState {
-  acceptedNomination?: { readonly token: string; readonly nominator: number; readonly nominee: number };
+  acceptedNomination?: { readonly token: string; readonly nominator: number; readonly nominee: number; readonly votingStarted?: boolean };
   /** 今天的提名记录，按发起顺序。 */
   nominations: NominationRecord[];
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */

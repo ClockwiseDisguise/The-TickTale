@@ -20,6 +20,7 @@ import type { PendingDecision } from '../src/ports/decision-gateway.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { Storyteller } from '../src/ports/storyteller.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
+import { recordGameEvent } from '../src/journal/index.js';
 
 function makePlugin(
   id: string,
@@ -59,7 +60,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
       storyteller: {} as Storyteller,
       random: {} as RandomSource,
       choose: {} as ChooseContext,
-      setup: { choices: {} },
+      setup: { choices: {}, initialOutsiderCount: 0 },
       night: {} as NightControl,
       kill: async (target, options) =>
         deathResolver.submit({
@@ -76,6 +77,7 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
   deathResolver = createDeathResolver(state, { registry, buildContext });
 
   const contexts: ContextFactory = {
+    prepareDeclarationRegistration: async () => { throw new Error('this harness has no declaration registration metadata'); },
     buildContext,
     buildNightContext: (request, options) => {
       nightOptions.push(options);
@@ -705,6 +707,7 @@ describe('game loop', () => {
       testPlayer(3),
     ]);
     const h = makeLoop(state, []);
+    recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 1, alive: false } });
 
     await expect(
       h.loop.publicClaim({ player: 1, claim: { type: 'statement', text: 'hi' } }),

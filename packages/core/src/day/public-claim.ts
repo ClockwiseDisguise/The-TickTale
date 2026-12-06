@@ -1,8 +1,9 @@
 import { findPlayer } from '../domain/game-state.js';
-import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayBus } from './day-bus.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { isPubliclyAlive, resolveDayDeclaration } from './abilities.js';
 
 /** 声明不合法：座位不存在 / 普通声明者是死者 / 猜测目标座位不存在。 */
 export class PublicClaimError extends Error {
@@ -16,10 +17,13 @@ export interface PublicClaimRequest {
   /** 发起声明的座位。 */
   readonly player: number;
   readonly claim: PublicClaim;
+  /** Transport envelope identifier; legacy payload identifiers remain supported. */
+  readonly intentId?: string;
 }
 
 export interface PublicClaimDeps {
   readonly bus: DayBus;
+  readonly registry?: CharacterRegistry;
 }
 
 /**
@@ -30,7 +34,7 @@ export interface PublicClaimDeps {
  * 认出自己时才产生效果。无论真假，事件都照常落公开条目、分发给所有存活
  * 角色，其他玩家无法从系统记录分辨真假。
  *
- * 宿主校验座位和结构；普通声明仍需存活，明确的猎手/月之子表演允许死者。
+ * 宿主校验座位、结构和公开行动策略；真正的能力资格由插件判断。
  * 真技能资格由插件判断，不能通过公共受理区别真假。
  * 声明文本与角色是否在本剧本里由插件自己判断。
  */
@@ -39,31 +43,44 @@ export async function submitPublicClaim(
   request: PublicClaimRequest,
   deps: PublicClaimDeps,
 ): Promise<void> {
+  validatePublicClaim(state, request, deps.registry);
+  const player = findPlayer(state, request.player)!;
+  await deps.bus.emit({
+    type: 'publicClaim',
+    player: { seat: player.seat, alive: player.alive },
+    claim: request.claim,
+  });
+}
+
+export function validatePublicClaim(state: GameState, request: PublicClaimRequest, registry?: CharacterRegistry): void {
   const player = findPlayer(state, request.player);
   if (!player) {
     throw new PublicClaimError(`no player occupies seat ${request.player}`);
   }
-  if (!isAliveForRules(player) && request.claim.type !== 'slayer' && request.claim.type !== 'moonchild'
-    && !(request.claim.type === 'custom' && request.claim.tag === 'klutz')) {
+  if (request.intentId !== undefined && (typeof request.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(request.intentId))) throw new PublicClaimError('invalid declaration intentId');
+  const definition = registry ? resolveDayDeclaration(registry, request.claim) : undefined;
+  if (definition?.nomination === 'nominee') {
+    const nomination = state.dayState.acceptedNomination;
+    if (!nomination || nomination.votingStarted || nomination.nominee !== player.seat) {
+      throw new PublicClaimError('declaration requires the current nomination nominee before voting');
+    }
+  }
+  if (!isPubliclyAlive(state, player.seat) && !definition?.allowDead) {
     throw new PublicClaimError(`seat ${player.seat} is dead and cannot make a public claim`);
   }
 
-  if ((request.claim.type === 'slayer' || request.claim.type === 'moonchild')
-    && (!findPlayer(state, request.claim.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(request.claim.intentId))) {
-    throw new PublicClaimError(`invalid ${request.claim.type} declaration`);
+  if ('target' in request.claim && !findPlayer(state, request.claim.target)) {
+    throw new PublicClaimError(`no player occupies seat ${request.claim.target}`);
   }
-
-  if (request.claim.type === 'roleGuess') {
+  if ('intentId' in request.claim && (typeof request.claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(request.claim.intentId))) {
+    throw new PublicClaimError('invalid declaration intentId');
+  }
+  if ('guesses' in request.claim) {
     for (const guess of request.claim.guesses) {
       if (!findPlayer(state, guess.target.seat)) {
         throw new PublicClaimError(`no player occupies seat ${guess.target.seat}`);
       }
     }
   }
-
-  await deps.bus.emit({
-    type: 'publicClaim',
-    player: { seat: player.seat, alive: player.alive },
-    claim: request.claim,
-  });
+  definition?.validate?.(request.claim, seat => !!findPlayer(state, seat));
 }

@@ -84,6 +84,7 @@ export interface RoomSetupView {
 
 /** 说书人专用快照：逐座角色预设、选择器与待办选择。 */
 export interface RoomConfigurationView extends RoomSetupView {
+  readonly confirmRoutineActions?: boolean;
   readonly distribution: { readonly current: SetupComposition; readonly target: SetupComposition | null };
   readonly setupIssues: readonly SetupIssue[];
   readonly presetCandidates: readonly { readonly seat: number; readonly roles: readonly RoleId[] }[];
@@ -123,6 +124,7 @@ export interface RoomMember extends RoomActor {
  * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
  */
 export interface Room {
+  confirmRoutineActions?: boolean;
   deliveryDelay: DeliveryDelay;
   /** 旧房间记录可缺省，公开准备快照回退到均衡预设。 */
   aiSpeech?: AiSpeechConfig;

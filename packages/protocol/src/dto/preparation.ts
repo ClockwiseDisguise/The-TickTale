@@ -38,6 +38,7 @@ export const scriptSchema = z.strictObject({
   minPlayers: seatSchema, maxPlayers: seatSchema,
 });
 export const setupSchema = z.strictObject({
+  confirmRoutineActions: z.boolean().optional(),
   deliveryDelay: deliveryDelaySchema,
   aiSpeech: aiSpeechConfigSchema.default((): AiSpeechConfigDto => ({ preset: 'balanced' })),
   times: gameTimesSchema.optional(),

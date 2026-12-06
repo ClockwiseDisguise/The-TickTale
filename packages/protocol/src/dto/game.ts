@@ -6,6 +6,7 @@ import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
 import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
 import { identifierSchema, roomCodeSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { actionCardSchema, actionPresentationRefSchema, phaseCompletionSchema, confirmationPolicySchema, choicePresentationSchema } from './action-cards.js';
 
 export const roleSchema = z.strictObject({
   id: identifierSchema, name: z.string().min(1).max(40), enabled: z.boolean(),
@@ -32,6 +33,43 @@ export const savantInformationFormSchema = z.strictObject({ type: z.literal('sav
 export const artistInformationFormSchema = z.strictObject({ type: z.literal('artistInformation'), question: z.string().min(1).max(4096), answers: z.array(z.enum(['yes', 'no', 'unknown'])).min(1).max(3) });
 export const madnessFormSchema = z.strictObject({ type: z.literal('madness'), player: z.strictObject({ seat: seatSchema, alive: z.boolean() }), role: identifierSchema.optional(), evidence: z.string().max(4096) });
 export const booleanRulingFormSchema = z.strictObject({ type: z.literal('booleanRuling'), yesLabel: z.string().min(1).max(100), noLabel: z.string().min(1).max(100) });
+export const subjectiveInformationFormSchema = z.strictObject({ type: z.literal('subjectiveInformation'), references: z.array(gameInformationSchema).min(1).max(2000), messages: z.array(gameInformationSchema).min(1).max(2000).optional(), policy: z.enum(['truthful', 'unrestricted', 'false']), defaultReference: gameInformationSchema.optional() });
+export const fishermanFormSchema = z.strictObject({ type: z.literal('fishermanAdvice'), alignment: z.enum(['good', 'evil']), truthPolicy: z.enum(['helpful', 'unhelpful', 'unrestricted']), maxLength: z.literal(4096) });
+export const roleListInformationFormSchema = z.strictObject({
+  type: z.literal('roleListInformation'), allowedRoleIds: z.array(identifierSchema).max(100),
+  minCount: z.number().int().min(0).max(100), maxCount: z.number().int().min(0).max(100),
+  value: z.strictObject({ type: z.literal('outsiderRoles'), roles: z.array(identifierSchema).max(100) }),
+}).refine(form => form.minCount <= form.maxCount && form.maxCount <= form.allowedRoleIds.length
+  && new Set(form.allowedRoleIds).size === form.allowedRoleIds.length
+  && new Set(form.value.roles).size === form.value.roles.length
+  && form.value.roles.length >= form.minCount && form.value.roles.length <= form.maxCount
+  && form.value.roles.every(role => form.allowedRoleIds.includes(role)), 'invalid role list information bounds or default');
+const informationPlanId = z.string().min(1).max(4096);
+const registrationPurposeSchema = z.enum(['demonKillerInformation','demonAmongTwo','slayerShot','firstNightInformation',
+  'evilPairCount','evilNeighborCount','nominationTrigger','executedRole','selectedRole','balloonistPrevious','balloonistCandidate']);
+export const informationPlanAnswerSchema = z.strictObject({ planId:informationPlanId,revision:z.number().int().nonnegative().safe(),optionId:informationPlanId,registrationVariantId:informationPlanId.optional() });
+export const informationPlanFilterFormSchema = z.strictObject({
+  type:z.literal('informationPlanFilter'),planId:informationPlanId,revision:z.number().int().nonnegative().safe(),queryId:informationPlanId,
+  targetSeat:seatSchema,reading:z.enum(['role','team','alignment']),
+  candidates:z.array(z.strictObject({seat:seatSchema,role:identifierSchema,team:z.enum(['townsfolk','outsider','minion','demon','traveler','fabled']),alignment:z.enum(['good','evil'])})).min(1).max(2000),
+}).refine(form=>form.candidates.every(candidate=>candidate.seat===form.targetSeat),'inconsistent registration filter target');
+export const informationPlanFormSchema = z.strictObject({
+  type:z.literal('informationPlan'),
+  plan:z.strictObject({ id:informationPlanId,revision:z.number().int().nonnegative().safe(),actionId:informationPlanId,
+    options:z.array(z.strictObject({id:informationPlanId,message:gameInformationSchema,registrationVariantIds:z.array(informationPlanId).max(2000)})).min(1).max(20000),
+    defaultOptionId:informationPlanId.optional(),defaultVariantByOption:z.record(informationPlanId,informationPlanId),
+  }),
+  registrationVariants:z.array(z.strictObject({id:informationPlanId,changes:z.array(z.strictObject({queryId:informationPlanId.optional(),purpose:registrationPurposeSchema.optional(),targetSeat:seatSchema,reading:z.enum(['role','team','alignment']),role:identifierSchema,team:z.enum(['townsfolk','outsider','minion','demon','traveler','fabled']),alignment:z.enum(['good','evil'])})).max(40)})).max(2000),
+}).superRefine((form,ctx)=>{
+  const options=new Map(form.plan.options.map(option=>[option.id,option]));
+  const variants=new Set(form.registrationVariants.map(variant=>variant.id));
+  if(options.size!==form.plan.options.length || variants.size!==form.registrationVariants.length
+    || (form.plan.defaultOptionId!==undefined&&!options.has(form.plan.defaultOptionId))
+    || form.plan.options.some(option=>option.registrationVariantIds.some(id=>!variants.has(id)))
+    || Object.entries(form.plan.defaultVariantByOption).some(([id,variant])=>!options.get(id)?.registrationVariantIds.includes(variant))) {
+    ctx.addIssue({code:'custom',message:'invalid information plan references'});
+  }
+});
 export const grimoirePlayerSchema = z.strictObject({
   seat: seatSchema, role: identifierSchema, alignment: z.enum(['good', 'evil']), alive: z.boolean(),
   drunk: z.boolean(), poisoned: z.boolean(), perceivedRole: identifierSchema.nullable(), deadVoteAvailable: z.boolean(),
@@ -49,10 +87,12 @@ export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready
 });
 const registrationOptionSchema = z.strictObject({ role: identifierSchema.optional(), team: z.enum(['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled']).optional(), alignment: z.enum(['good', 'evil']).optional() });
 export const decisionSchema = z.strictObject({
+  ...choicePresentationSchema.shape,
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling']),
+  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
   prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
+  presentation: actionPresentationRefSchema.optional(), confirmationPolicy: confirmationPolicySchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   allowedCounts: z.array(z.number().int().min(0).max(20)).max(21).optional(),
@@ -64,17 +104,30 @@ export const decisionSchema = z.strictObject({
   artistInformation: artistInformationFormSchema.optional(),
   madness: madnessFormSchema.optional(),
   booleanRuling: booleanRulingFormSchema.optional(),
+  subjectiveInformation: subjectiveInformationFormSchema.optional(), fishermanAdvice: fishermanFormSchema.optional(),
+  roleListInformation: roleListInformationFormSchema.optional(),
+  informationPlan: informationPlanFormSchema.optional(),
+  informationPlanFilter: informationPlanFilterFormSchema.optional(),
   grimoire: grimoireFormSchema.optional(),
   registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
   if ((decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
+    || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined)
+      && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
+    || (decision.choiceIndex !== undefined && decision.choiceTotal !== undefined && decision.choiceIndex > decision.choiceTotal)
     || (decision.grantedByOther && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
     || (decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire
     || (decision.type === 'dreamerInformation') !== !!decision.dreamerInformation || (decision.type === 'savantInformation') !== !!decision.savantInformation
     || (decision.type === 'artistInformation') !== !!decision.artistInformation || (decision.type === 'madness') !== !!decision.madness
     || (decision.type === 'booleanRuling') !== !!decision.booleanRuling
+    || (decision.type === 'subjectiveInformation') !== !!decision.subjectiveInformation
+    || (decision.type === 'fishermanAdvice') !== !!decision.fishermanAdvice
+    || (decision.type === 'roleListInformation') !== !!decision.roleListInformation
+    || (decision.type === 'informationPlan') !== !!decision.informationPlan
+    || (decision.type === 'informationPlanFilter') !== !!decision.informationPlanFilter
+    || (decision.kind !== 'storyteller' && (decision.confirmationPolicy || decision.subjectiveInformation || decision.fishermanAdvice || decision.roleListInformation || decision.informationPlan || decision.informationPlanFilter))
     || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.grimoire || decision.registration || decision.dreamerInformation || decision.savantInformation || decision.artistInformation || decision.madness || decision.booleanRuling || decision.type === 'confirmation'))
     || (decision.information?.shape === 'number' && decision.information.min > decision.information.max)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent typed storyteller form' });
@@ -111,11 +164,41 @@ export const roleActionSchema = z.strictObject({
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(100), results: z.array(z.json()).optional(),
   setup: z.strictObject({ kind: z.enum(['minionRecognition', 'demonRecognition', 'demonBluffs']), recipientSeats: z.array(seatSchema).max(20) }).optional(),
 });
-const declarationSchema = z.strictObject({ actor: seatSchema, ability: z.enum(['slayer', 'moonchild']), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
+const declarationSchema = z.strictObject({ actor: seatSchema, ability: identifierSchema, target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) });
 const declarationReviewSchema = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), claim: publicClaimCommandSchema });
 const declarationReviewResultSchema = declarationReviewSchema.omit({ claim: true }).extend({ allowed: z.boolean() });
-export const dayAbilitySchema = z.strictObject({ role:z.enum(['artist','savant','juggler','klutz']), epoch:z.string().min(1).max(4096), remaining:z.number().int().min(0).max(5), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
+const declarationPresentationBase = { id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, claim: publicClaimCommandSchema, startedAt: timestampSchema, revealAt: timestampSchema };
+export const declarationPresentationSchema = z.discriminatedUnion('stage', [
+  z.strictObject({ ...declarationPresentationBase, stage:z.literal('revealing') }),
+  z.strictObject({ ...declarationPresentationBase, stage:z.literal('revealed'), resultText:z.string().max(4096) }),
+]).refine(value=>value.revealAt===value.startedAt+2250,'invalid declaration publication time');
+const declarationRegisteredIdentitySchema = z.strictObject({seat:seatSchema,role:identifierSchema,
+  team:z.enum(['townsfolk','outsider','minion','demon','traveler','fabled']),alignment:z.enum(['good','evil'])});
+const declarationRegistrationPurposeSchema = registrationPurposeSchema;
+export const declarationRegistrationPlanSchema = z.strictObject({id:informationPlanId,revision:z.number().int().positive().safe(),authorityRevision:informationPlanId,
+  queries:z.array(z.strictObject({id:informationPlanId,targetSeat:seatSchema,reading:z.enum(['role','team','alignment']),purpose:declarationRegistrationPurposeSchema.optional(),
+    actual:declarationRegisteredIdentitySchema,candidates:z.array(declarationRegisteredIdentitySchema).min(1).max(2000),
+    scope:z.strictObject({queryId:informationPlanId,authorityRevision:informationPlanId,actionId:informationPlanId,actionKey:informationPlanId.optional(),
+      askerSeat:seatSchema.nullable(),abilityRole:identifierSchema.optional(),abilityInstanceId:informationPlanId.optional(),abilityMode:z.enum(['actual','simulated']).optional(),
+      targetSeat:seatSchema,reading:z.enum(['role','team','alignment']),purpose:declarationRegistrationPurposeSchema.optional(),eventRecordId:informationPlanId.optional()})})).min(1).max(20),
+});
+export const declarationRegistrationAnswerSchema = z.strictObject({planId:informationPlanId,revision:z.number().int().positive().safe(),authorityRevision:informationPlanId,
+  choices:z.array(z.strictObject({queryId:informationPlanId,identity:declarationRegisteredIdentitySchema})).min(1).max(20)});
+export const declarationReviewDetailsSchema = z.strictObject({ id:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),actor:seatSchema,day:z.number().int().positive(),
+  stage:z.enum(['preparing','review','settling']), actualRole:identifierSchema,alive:z.boolean(),drunk:z.boolean(),poisoned:z.boolean(),eligible:z.boolean().optional(),
+  remaining:z.number().int().nonnegative().safe().optional(),registrationPlan:declarationRegistrationPlanSchema.optional() });
+export const dayAbilitySchema = z.strictObject({ role:identifierSchema, epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
 export const gameSchema = z.strictObject({
+  actionCards: z.array(actionCardSchema).max(2000).optional(),
+  phaseCompletions: z.array(phaseCompletionSchema).max(20).optional(),
+  confirmRoutineActions: z.boolean().optional(),
+  declarationPresentation: declarationPresentationSchema.optional(),
+  declarationReviewDetails: declarationReviewDetailsSchema.optional(),
+  interactionRules:z.strictObject({version:z.string().min(1).max(256),rules:z.array(z.strictObject({
+    id:z.string().min(1).max(256),participants:z.array(identifierSchema).length(2),revision:z.string().min(1).max(256),
+    source:z.strictObject({url:z.string().url().max(4096),checkedAt:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}),
+    publicText:visibleTextSchema(4096),support:z.enum(['automatic','assisted','unsupported']),
+  })).max(1000)}).optional(),
   evilChat: z.strictObject({ members: z.array(chatParticipantSchema).max(20) }).optional(),
   manualProgression: z.literal(true).optional(),
   pendingDeclarationReview: declarationReviewSchema.optional(),
@@ -137,7 +220,7 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ dayAbilities:z.array(dayAbilitySchema).max(4).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().min(0).max(1).optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
@@ -152,7 +235,7 @@ export const gameSchema = z.strictObject({
     || !game.self || game.voting.order.indexOf(game.self.seat) < game.voting.cursor)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private ballot availability' });
   }
-  if (game.butlerVote && (!game.voting || game.phase !== 'day' || game.self?.role !== 'butler'
+  if (game.butlerVote && (!game.voting || game.phase !== 'day' || !game.self
     || !game.players.find(player => player.seat === game.self?.seat)?.alive
     || (game.butlerVote.master === null ? game.butlerVote.unlocked : !seats.has(game.butlerVote.master) || game.butlerVote.master === game.self?.seat))) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private vote policy' });
@@ -174,12 +257,13 @@ export const snapshotSchema = z.strictObject({
   game: gameSchema.nullable(), serverTime: timestampSchema,
 });
 export const gameActionSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.discriminatedUnion('type', [z.strictObject({type:z.literal('savant')}), z.strictObject({type:z.literal('artist'),question:visibleTextSchema(4096)})]) }),
+  z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.strictObject({type:identifierSchema,question:visibleTextSchema(4096).optional()}) }),
   z.strictObject({ type: z.literal('judgeMadness'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), target: seatSchema, evidence: visibleTextSchema(4096) }),
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('endDay') }),
   z.strictObject({ type: z.literal('publicClaim'), claim: publicClaimCommandSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional() }),
-  z.strictObject({ type: z.literal('reviewDeclaration'), id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), allow: z.boolean() }),
+  z.strictObject({ type: z.literal('reviewDeclaration'), id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), allow: z.boolean(),registration:declarationRegistrationAnswerSchema.optional() })
+    .refine(command => command.allow || !command.registration, 'rejected declaration cannot carry registration answers'),
   z.strictObject({ type: z.literal('storytellerKill'), target: seatSchema }),
   z.strictObject({ type: z.literal('enterNight') }),
   z.strictObject({ type: z.literal('execute') }),

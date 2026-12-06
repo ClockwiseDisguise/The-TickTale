@@ -238,6 +238,31 @@ function formContract(form: QuestionForm): AnswerContract {
       return { instructions: 'answer 必须是 {"execute":true} 或 {"execute":false}，仅裁定是否因本次疯狂证据处决指定玩家。不能包含其他字段，也不要向玩家转述说书人的私密证据、角色或裁定理由。', example: envelope({ execute: false }) };
     case 'booleanRuling':
       return { instructions: 'answer 必须是字面量 true 或 false，分别对应 form.yesLabel 与 form.noLabel。不要返回对象、标签文字或额外解释。', example: envelope(false) };
+    case 'subjectiveInformation': {
+      const reference = form.defaultReference ?? form.references[0];
+      if (!reference) throw new Error('subjective information has no legal reference');
+      const equal = (value: unknown) => JSON.stringify(value) === JSON.stringify(reference);
+      const message = (form.messages ?? form.references).find(candidate => form.policy === 'truthful' ? equal(candidate) : form.policy === 'false' ? !equal(candidate) : true);
+      if (!message) throw new Error('subjective information has no legal delivered message');
+      return { instructions: 'answer 必须是 {"reference":完整信息对象,"message":完整信息对象}。reference 必须来自 form.references；message 必须来自 form.messages（缺省为 form.references）。policy=truthful 时两者必须相同；false 时必须不同；unrestricted 时允许相同。参考是本次规则核定，不能照搬未核定建议；只提交一次，不追加解释。',
+        example: envelope({ reference: projectInformationMessage(reference), message: projectInformationMessage(message) }) };
+    }
+    case 'fishermanAdvice':
+      return { instructions: `answer 必须是 {"type":"fishermanAdvice","advice":"非空行动建议","helpsTeamWin":true或false}。advice 不超过 ${form.maxLength} 字；helpsTeamWin 为说书人的私密判断，helpful 时必须 true，unhelpful 时必须 false，unrestricted 时均可。建议必须面向当前 ${form.alignment} 阵营，不把私密规则依据写入建议。`,
+        example: envelope({ type: 'fishermanAdvice', advice: '先听取各方发言，再决定如何支持你的阵营。', helpsTeamWin: form.truthPolicy !== 'unhelpful' }) };
+    case 'roleListInformation':
+      return { instructions: `answer 必须是 {"type":"outsiderRoles","roles":["角色id"]}。角色只能来自 allowedRoleIds，不能重复；数量须在 ${form.minCount} 到 ${form.maxCount} 之间，0 表示允许空列表。只返回本次实际告知的角色列表。`,
+        example: envelope({ type: 'outsiderRoles', roles: form.value.roles.slice(0, form.maxCount) }) };
+    case 'informationPlan': {
+      const option = form.plan.options.find(option => option.id === form.plan.defaultOptionId) ?? form.plan.options[0];
+      if (!option) throw new Error('information plan has no legal option');
+      const variant = form.plan.defaultVariantByOption[option.id] ?? option.registrationVariantIds[0];
+      return { instructions: 'answer 必须是 {"planId":"本计划id","revision":本版本数字,"optionId":"所选选项id","registrationVariantId":"该选项的登记依据id"}。只能使用 form.plan 中的 id 与版本；registrationVariantId 仅在选项有依据时填写，必须属于该选项。不要返回 message 或自编身份；参考登记依据是本次查询的私密裁量，不改变真实身份。',
+        example: envelope({ planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(variant ? { registrationVariantId: variant } : {}) }) };
+    }
+    case 'informationPlanFilter':
+      return { instructions: 'answer 必须是 {"planId":"本计划id","revision":本版本数字,"queryId":"本查询id","candidateIndex":所选候选从0开始的索引}。只收窄私密候选草稿，尚未写入登记或发送信息；随后仍需选择最终信息并确认发送。',
+        example: envelope({ planId: form.planId, revision: form.revision, queryId: form.queryId, candidateIndex: 0 }) };
     default:
       return assertNever(form);
   }

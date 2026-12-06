@@ -258,6 +258,7 @@ export interface RoomManager {
   setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean, guard?: SeatActionGuard): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
+  setRoutineConfirmation(roomId: RoomId, actorId: AccountId, confirmRoutineActions: boolean): Promise<RoomView>;
   /** 对局时钟与自动决策；宿主按交互需要高频调用（当前 250ms）。 */
   tick(): void;
   /**
@@ -1176,6 +1177,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           automatedHost: current.storyteller.kind === 'ai',
           manualProgression: deps.manualProgression,
           deliveryDelay: { ...prepared.deliveryDelay }, deliveryRandom: deps.deliveryRandom,
+          confirmRoutineActions: prepared.confirmRoutineActions ?? true,
           script: { id: script.id, name: script.name, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
           // Decisions need the current working state; client snapshots retain the committed baseline.
           decideStoryteller: deps.decideStoryteller?.(id, current.aiOwnerId, () => session.getStorytellerContext(), gameId),
@@ -1251,7 +1253,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const replay = session.declarationReplay(command, actor);
         if (replay) { accept({ gameId: session.gameId }); return replay; }
         assertRoomAction(room, 'game');
-        if (command.type === 'publicClaim' && command.claim.type === 'slayer' && session.canInterruptDeclaration) {
+        if (command.type === 'publicClaim' && session.supportsDeclarationInterrupt(command.claim)) {
           const result = session.interruptDeclaration(command, actor);
           accept({ gameId: session.gameId });
           return result;
@@ -1365,6 +1367,19 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const { room, session } = await loadSession(id, actorId);
       requireStoryteller(room, actorId); session.setStorytellerMode(mode);
     },
+    async setRoutineConfirmation(id, actorId, confirmRoutineActions) {
+      if (typeof confirmRoutineActions !== 'boolean') throw new RoomError('invalid-configuration', '常规行动确认设置无效');
+      const room = await find(id);
+      if (room.status === 'lobby') return change(id, draft => {
+        requirePreparationController(draft, actorId);
+        draft.confirmRoutineActions = confirmRoutineActions;
+        return true;
+      });
+      const { room: current, session } = await loadSession(id, actorId);
+      requireStoryteller(current, actorId);
+      session.setRoutineConfirmation(confirmRoutineActions);
+      return roomView(current);
+    },
     tick() {
       if (disposed) return;
       for (const [id, session] of sessions) {
@@ -1427,7 +1442,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     async answerDecision(id, actorId, decisionId, answer, guard) {
       const { room, member, session } = await loadSession(id, actorId);
-      const decision = findDecision(session, decisionId);
+      const decision = session.decisionForAnswer(decisionId);
       if (!decision) {
         if (session.closed) throw new RoomError('decision-closed', 'the decision gateway is closed');
         throw new RoomError('decision-not-found', `no pending decision ${String(decisionId)}`);

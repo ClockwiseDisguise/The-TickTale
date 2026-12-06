@@ -315,7 +315,7 @@ export function createNightScheduler(
         const player = findPlayer(state, next.action.owner.seat);
         if (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role))) {
           active = next; report(next, 'running');
-          return next.action;
+          return { ...next.action, id: `night:${state.dayNumber + 1}:${next.seq}` };
         }
         report(next, 'skipped');
       }

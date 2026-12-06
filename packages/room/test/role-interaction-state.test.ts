@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import type { DecisionId, JournalEntry, PendingDecision } from '@ticktale/core';
 import { createRoleInteractionState } from '../src/role-interaction-state.js';
+import { createActionCardState } from '../src/action-card-state.js';
+import { actionCardSchema } from '@ticktale/protocol';
 
 function choice(id = 'choice'): PendingDecision {
   return { id: id as DecisionId, kind: 'choose', ownerSeat: 1, question: { type: 'choosePlayer', roleId: 'ravenkeeper' } };
@@ -16,6 +18,19 @@ const receiptEvent: Extract<JournalEntry['event'], { type: 'information.received
   { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'ravenkeeper',
     actualMessage: { type: 'playerRole', player: { seat: 2 }, role: 'empath' } };
 const receipt = delivery(2, receiptEvent);
+
+it('marks only initial identity receipts as a separate setup action without changing player delivery', () => {
+  const cards = createActionCardState(() => 'washerwoman');
+  const event = { type: 'information.received' as const, recipientSeat: 1, channel: 'setup' as const,
+    actualMessage: { type: 'identity' as const, role: 'washerwoman', alignment: 'good' as const } };
+  const initial = delivery(1, event, { day: 0, actionId: undefined });
+  cards.observe(initial); cards.delivered(initial);
+  expect(cards.project({ kind: 'player', seat: 1 })).toEqual([]);
+  const transformed = delivery(2, { ...event, actualMessage: { ...event.actualMessage, role: 'imp', alignment: 'evil' } }, { day: 0, actionId: 'later-transformation' });
+  cards.observe(transformed); cards.delivered(transformed);
+  expect(cards.project({ kind: 'storyteller' }).map(card => card.viewer === 'storyteller' ? card.storytellerDetails.questionType : undefined)).toEqual(['initialIdentity', undefined]);
+  expect(cards.project({ kind: 'player', seat: 1 })).toMatchObject([{ viewer: 'player', content: { type: 'information', message: { type: 'identity', role: 'imp', alignment: 'evil' } } }]);
+});
 function submitted() {
   const ledger = createRoleInteractionState(() => 'ravenkeeper');
   ledger.opened(choice(), 2);
@@ -153,4 +168,99 @@ it('does not bind a later choice to an earlier optional choice that was passed',
   expect(ledger.project(false, 1)).toMatchObject([
     { state: 'completed', targets: [] }, { state: 'received', targets: [2] },
   ]);
+});
+
+it('retains each accepted step and third-party delivery without exposing truth IDs or hidden progress', () => {
+  const cards = createActionCardState(() => 'imp');
+  cards.opened({ id: 'barber-choice' as DecisionId, kind: 'choose', ownerSeat: 1, question: {
+    type: 'choosePlayer', actorSeat: 1, roleId: 'barber', grantedByOther: true, choiceOperation: 'exchange',
+    presentation: { actionId: 'secret-barber-action', groupId: 'hidden-order', stepIndex: 0 },
+  } }, { phase: 'night', day: 1 });
+  const makeChoice = (seq: number, stepIndex: number, target: number) => delivery(seq,
+    { ...acceptedChoiceEvent, displayRole: 'barber', grantedByOther: true, choiceOperation: 'exchange', selection: { seats: [target] } }, {
+      actionId: 'secret-barber-action', presentation: { actionId: 'secret-barber-action', groupId: 'hidden-order', stepIndex },
+    });
+  for (const [seq, target] of [[1, 2], [2, 3], [3, 4]]) {
+    const entry = makeChoice(seq!, seq! - 1, target!);
+    cards.observe(entry); cards.delivered(entry);
+  }
+  const thirdParty = delivery(4, { type: 'information.received', recipientSeat: 1, channel: 'ability',
+    actualMessage: { type: 'nightwatchmanKnown', player: { seat: 5 } } }, { actionId: 'secret-nightwatchman', actorSeat: 5 });
+  cards.observe(thirdParty); cards.delivered(thirdParty);
+  const own = cards.project({ kind: 'player', seat: 1 });
+  expect(own.map(card => card.content)).toEqual([
+    { type: 'selection', seats: [2], roles: [] }, { type: 'selection', seats: [3], roles: [] },
+    { type: 'selection', seats: [4], roles: [] }, { type: 'information', message: { type: 'nightwatchmanKnown', player: { seat: 5 } } },
+  ]);
+  expect(own.slice(0, 3).map(card => card.displayRoleId)).toEqual(['imp', 'imp', 'imp']);
+  expect(own.slice(0, 3).every(card => card.grantedByOther)).toBe(true);
+  expect(own.slice(0, 3).every(card => card.choiceOperation === 'exchange')).toBe(true);
+  expect(own[3]?.grantedByOther).toBeUndefined();
+  expect(own[3]?.displayRoleId).toBeUndefined();
+  expect(JSON.stringify(own)).not.toMatch(/secret-|hidden-order|barber|storytellerDetails|questionKind|questionType/);
+  expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({
+    grantedByOther: true, choiceOperation: 'exchange',
+    storytellerDetails: { questionKind: 'choose', questionType: 'choosePlayer' },
+  });
+  expect(cards.project({ kind: 'storyteller' }).at(-1)).toMatchObject({ actorSeat: 5, storytellerDetails: { recipientSeat: 1 } });
+  own.forEach(card => expect(actionCardSchema.safeParse(card).success).toBe(true));
+  cards.complete('N2', 100);
+  expect(cards.project({ kind: 'player', seat: 1 }).map(card => card.stage)).toEqual(['completed', 'completed', 'completed', 'delivered']);
+  expect(cards.project({ kind: 'player', seat: 2 })).toEqual([]);
+});
+
+it('settles a standalone ruling and attributes a prevented death to its protection source', () => {
+  const cards = createActionCardState(() => 'imp');
+  const presentation = { actionId: 'attack', groupId: 'night-attack', stepIndex: 0 };
+  const decision: PendingDecision = { id: 'registration' as DecisionId, kind: 'storyteller', question: {
+    actorSeat: 3, roleId: 'recluse', type: 'registerPlayer', presentation,
+  } };
+  cards.opened(decision, { phase: 'night', day: 1 });
+  cards.observe(delivery(1, { type: 'ruling.made', abilityKey: 'register', role: 'recluse', rule: 'registerPlayer', answer: { alignment: 'good' } },
+    { audience: { kind: 'truth' }, actionId: 'attack', presentation }));
+  cards.observe(delivery(2, { type: 'death.resolved', seat: 1, outcome: 'prevented', sourceSeat: 5, tags: ['demon'],
+    preventedBy: [{ seat: 2, role: 'monk' }] }, { audience: { kind: 'truth' }, actorSeat: 5, actionId: 'attack', presentation: { ...presentation, stepIndex: 1 } }));
+  const result = cards.project({ kind: 'storyteller' });
+  expect(result[0]).toMatchObject({ stage: 'settled', canSubmit: false });
+  expect(result[0]).not.toHaveProperty('decisionId');
+  expect(result[1]).toMatchObject({ actorSeat: 2, displayRoleId: 'monk', content: { key: 'history.protected', targets: [1] } });
+  result.forEach(card => expect(actionCardSchema.safeParse(card).success).toBe(true));
+  expect(cards.project({ kind: 'player', seat: 1 })).toEqual([]);
+});
+
+it.each([['informationPlan','value'],['informationPlanFilter','review']] as const)('classifies %s in its typed action-card family', (type, family) => {
+  const cards = createActionCardState(() => 'chef');
+  cards.opened({id:'typed-plan' as DecisionId,kind:'storyteller',question:{type:'freeform',form:{type},
+    actorSeat:1,roleId:'chef',presentation:{actionId:'plan-action',groupId:'night',stepIndex:0}}}, {phase:'night',day:1});
+  expect(cards.project({kind:'storyteller'})).toMatchObject([{family,canSubmit:true,
+    storytellerDetails:{questionKind:'storyteller',questionType:type}}]);
+  expect(cards.project({kind:'player',seat:1})).toEqual([]);
+});
+
+it('retains the actual affected seats and recorded facts for automatic passive results', () => {
+  const cards = createActionCardState(() => 'minstrel');
+  const source = { actionId: 'passive-action', actorSeat: 1, audience: { kind: 'truth' as const } };
+  cards.observe(delivery(1, { type: 'action.started', role: 'minstrel', abilityKey: 'drunkenness', mode: 'actual' }, source));
+  for (const seat of [2, 3]) cards.observe(delivery(seat, { type: 'effect.changed', effectId: `e${seat}`, targetSeat: seat, sourceSeat: 1, role: 'minstrel', kind: 'drunk', state: 'active' }, source));
+  cards.observe(delivery(4, { type: 'action.resolved', role: 'minstrel', abilityKey: 'drunkenness', outcome: 'effective' }, source));
+  expect(cards.project({ kind: 'storyteller' })).toMatchObject([{ content: { type: 'status', targets: [2, 3] },
+    storytellerDetails: { relatedEvents: [{ targetSeat: 2 }, { targetSeat: 3 }] } }]);
+  cards.observe(delivery(5, { type: 'effect.changed', effectId: 'lifecycle', targetSeat: 3, sourceSeat: 5, role: 'minstrel', kind: 'drunk', state: 'ended' },
+    { actionId: 'lifecycle-without-action-start', audience: { kind: 'truth' } }));
+  expect(cards.project({ kind: 'storyteller' }).at(-1)).toMatchObject({ actorSeat: 5, displayRoleId: 'minstrel' });
+  expect(cards.project({ kind: 'player', seat: 2 })).toEqual([]);
+});
+
+it.each([
+  { type: 'informationPlan', form: { type: 'informationPlan', plan: { id: 'plan', revision: 2, options: [{ id: 'no', message: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } }] } },
+    answer: { planId: 'plan', revision: 2, optionId: 'no' }, message: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } },
+  { type: 'savantInformation', form: { type: 'savantInformation' }, answer: { type: 'savantStatements', statements: ['甲', '乙'], truths: [true, false] }, message: { type: 'savantStatements', statements: ['甲', '乙'] } },
+  { type: 'fishermanAdvice', form: { type: 'fishermanAdvice' }, answer: { type: 'fishermanAdvice', advice: '先讨论公开信息。', helpsTeamWin: true }, message: { type: 'fishermanAdvice', advice: '先讨论公开信息。' } },
+])('records the accepted $type message separately from private answer evidence', ({ form, answer, message }) => {
+  const cards = createActionCardState(() => 'fortuneteller');
+  const pending = { id: 'message' as DecisionId, kind: 'storyteller', question: { type: 'freeform', form,
+    actorSeat: 1, roleId: 'fortuneteller', presentation: { actionId: 'message-action', groupId: 'night', stepIndex: 0 } } };
+  cards.opened(pending, { phase: 'night', day: 1 }); cards.answered(pending, answer);
+  expect(cards.project({ kind: 'storyteller' })).toMatchObject([{ content: { type: 'information', message }, stage: 'accepted' }]);
+  expect(cards.project({ kind: 'player', seat: 1 })).toEqual([]);
 });

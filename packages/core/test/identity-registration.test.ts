@@ -11,6 +11,7 @@ import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
 import type { CharacterHooks, IdentityRegistrationEvent } from '../src/plugin/hooks.js';
 import type { PluginContext } from '../src/plugin/plugin-context.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
+import { createRegistrationPlanner } from '../src/registration/registration-options.js';
 
 interface BuiltContext {
   readonly player: Player;
@@ -49,6 +50,72 @@ function makeDeps(
 }
 
 const ref = (seat: number, alive = true) => ({ seat, alive });
+
+it('rejects a pending registration after the subject becomes poisoned, without recording its stale answer', async () => {
+  const state = testState('night', 0, [testPlayer(1, { role: 'recluse' })]);
+  let finish!: () => void;
+  let opened!: () => void;
+  const ready = new Promise<void>(resolve => { opened = resolve; });
+  const waiting = new Promise<void>(resolve => { finish = resolve; });
+  const registrar = plugin('recluse', { onIdentityRegistration: async (_ctx, event) => {
+    opened(); await waiting;
+    return { ...event.truth, role: 'imp', team: 'demon' };
+  } }, 'outsider');
+  const resolver = createIdentityRegistrationResolver(state, makeDeps([registrar, plugin('imp', {}, 'demon')]));
+  const pending = resolver(ref(1), 'role', 2);
+  await ready;
+  impair(state.players[0]!, 'poisoned');
+  finish();
+  await expect(pending).rejects.toThrow('stale identity registration');
+  expect(state.journal.entries.some(entry => entry.event.type === 'registration.resolved')).toBe(false);
+});
+
+describe('pure registration plans',()=>{
+  function fixture(){
+    const state=testState('night',0,[testPlayer(1,{role:'recluse'})]);
+    let responderCalls=0;
+    const deps=makeDeps([plugin('recluse',{
+      onIdentityRegistration:(_ctx,event)=>{responderCalls++;return event.truth;},
+      onIdentityRegistrationOptions:(_ctx,event)=>[event.truth,{...event.truth,alignment:'evil'}],
+    },'outsider')]);
+    const source={actionId:'action:1',actionKey:'count',askerSeat:2,abilityRole:'empath',abilityInstanceId:'instance:1',abilityMode:'actual' as const};
+    const planner=createRegistrationPlanner(state,{...deps,authority:()=>JSON.stringify([state.phase,state.dayNumber,state.players]),source:()=>source});
+    return {state,planner,source,responderCalls:()=>responderCalls};
+  }
+  it('prepares stable pure candidates, separates reading purposes and records only committed changes',async()=>{
+    const {state,planner,responderCalls}=fixture();
+    const reads=[{player:ref(1),reading:'alignment' as const,purpose:'evilNeighborCount' as const}];
+    const plan=await planner.prepare(reads,{queryId:'logical-query'});
+    expect(await planner.prepare(reads,{queryId:'logical-query'})).toBe(plan);
+    expect(state.journal.entries).toHaveLength(0); expect(responderCalls()).toBe(0);
+    const query=plan.queries[0]!;
+    expect(query.scope).toMatchObject({queryId:'logical-query',actionId:'action:1',abilityInstanceId:'instance:1',reading:'alignment',purpose:'evilNeighborCount'});
+    const choices=[{queryId:query.id,identity:query.candidates[1]!}];
+    await planner.commit(plan,choices); await planner.commit(plan,choices);
+    expect(state.journal.entries).toHaveLength(1);
+    expect(state.players[0]!.alignment).toBe('good');
+    expect(state.journal.entries[0]).toMatchObject({event:{type:'registration.resolved',after:{alignment:'evil'},query:{queryId:'logical-query'}}});
+    await expect(planner.commit(plan,[{queryId:query.id,identity:query.actual}])).rejects.toThrow('already committed');
+  });
+  it('validates the whole batch and rejects stale snapshots before any journal mutation',async()=>{
+    const {state,planner}=fixture();
+    const plan=await planner.prepare([{player:ref(1),reading:'alignment'}]);
+    const query=plan.queries[0]!;
+    await expect(planner.commit(plan,[{queryId:query.id,identity:{...query.actual,role:'unknown'}}])).rejects.toThrow('illegal');
+    expect(state.journal.entries).toHaveLength(0);
+    state.players[0]!.alive=false;
+    await expect(planner.commit(plan,[{queryId:query.id,identity:query.candidates[1]!}])).rejects.toThrow('stale');
+    expect(state.journal.entries).toHaveLength(0);
+  });
+  it('returns only truth for impaired registration and never fabricates unchanged facts',async()=>{
+    const {state,planner}=fixture();
+    impair(state.players[0]!,'poisoned');
+    const plan=await planner.prepare([{player:ref(1),reading:'alignment'}]);
+    expect(plan.queries[0]!.candidates).toEqual([plan.queries[0]!.actual]);
+    await planner.commit(plan,[{queryId:plan.queries[0]!.id,identity:plan.queries[0]!.actual}]);
+    expect(state.journal.entries).toHaveLength(0);
+  });
+});
 
 describe('identity registration resolver', () => {
   it('rejects an unoccupied seat for either identity reading', async () => {

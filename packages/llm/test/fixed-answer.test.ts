@@ -47,4 +47,9 @@ describe('fixed storyteller answers', () => {
     expect(resolveFixedStorytellerAnswer({ type: 'registerPlayer', prompt: 'confirmation', player: { seat: 1, alive: true }, allowed: [{ team: 'minion' }] })).toBeUndefined();
     expect(resolveFixedStorytellerAnswer(question({ type: 'future' } as unknown as QuestionForm))).toBeUndefined();
   });
+  it('resolves only a unique information plan with a unique registration basis', () => {
+    const plan = { id: 'p', revision: 1, actionId: 'a', options: [{ id: 'o', message: { type: 'evilNeighborCount' as const, count: 0 }, registrationVariantIds: [] }], defaultVariantByOption: {} };
+    expect(resolveFixedStorytellerAnswer(question({ type: 'informationPlan', plan, registrationVariants: [] }))).toEqual({ answer: { planId: 'p', revision: 1, optionId: 'o' } });
+    expect(resolveFixedStorytellerAnswer(question({ type: 'informationPlan', plan: { ...plan, options: [...plan.options, { ...plan.options[0]!, id: 'other' }] }, registrationVariants: [] }))).toBeUndefined();
+  });
 });

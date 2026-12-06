@@ -1,4 +1,4 @@
-import { hasRetainedAbility } from '../plugin/ability-presence.js';
+import { hasRetainedAbility, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -29,6 +29,7 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 export type DayEvent =
   | ({ readonly type: 'nomination' } & NominationEvent)
   | ({ readonly type: 'execution' } & ExecutionEvent)
+  | ({ readonly type: 'executionCommitted' } & ExecutionEvent)
   | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
   | ({ readonly type: 'voteResult' } & VoteResultEvent)
   | ({ readonly type: 'dawn' } & DawnEvent)
@@ -114,8 +115,8 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     // 这条公开声明必须送回它自己才能落定。
     const audience = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim'
       ? state.players.filter(player => player.alive
-        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbility(state, deps.registry, player))
-      : state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player));
+        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbilityLink(state, deps.registry, player))
+      : state.players.filter(player => player.alive || hasRetainedAbilityLink(state, deps.registry, player));
     for (const player of audience) {
       const hooks = deps.registry.get(player.role)?.hooks;
       if (!hooks) {
@@ -144,6 +145,10 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
             await deps.buildContext(player),
             event,
           );
+          break;
+        }
+        case 'executionCommitted': {
+          if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await deps.buildContext(player), event);
           break;
         }
         case 'voteResult': {
@@ -261,6 +266,7 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
       }};
     case 'dawn':
     case 'dusk':
+    case 'executionCommitted':
       return undefined;
   }
 }

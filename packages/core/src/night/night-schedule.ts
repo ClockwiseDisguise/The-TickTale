@@ -11,6 +11,8 @@ import type { NightInsertOptions } from './night-control.js';
  * 执行时按 `order` 从小到大跑；`order` 一样的，谁先插进来谁先跑。
  */
 export interface ScheduledAction extends NightInsertOptions {
+  /** Assigned by the scheduler; identical to the corresponding NightProgress id. */
+  readonly id?: string;
   /** 角色自己钩子派生的条目是 `role`；`NightControl.insert` 加进来的是 `inserted`。 */
   readonly kind: 'role' | 'inserted';
   /** 这条动作排在今晚哪个时段跑（行动值，小的先跑）。 */

@@ -352,3 +352,11 @@ export type { GrimoireForm, GrimoireSeat } from './storyteller/decision-point.js
 export type { PendingStorytellerInformation, StorytellerContextSnapshot } from './storyteller/context-snapshot.js';
 
 export * from './journal/index.js';
+export * from './interactions/types.js';
+export { createInteractionRegistry, emptyInteractionRegistry } from './interactions/registry.js';
+export * from './day/ability-types.js';
+export { resolveDayDeclaration, resolveDayPrivateVisit, projectKnownDayAbilities, getActualDayAbility, declarationQuota, declarationCanInterrupt, declarationStages, isPubliclyAlive } from './day/abilities.js';
+export * from './action/presentation.js';
+export * from './death/death-preview.js';
+export type { SubjectiveInformationForm, FishermanForm, RoleListInformationForm, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm, InformationPlanFilterForm } from './storyteller/decision-point.js';
+export type { RegistrationRead, RegistrationScope, RegistrationPlan, RegistrationPlanQuery, RegistrationPlanChoice } from './registration/registration-context.js';

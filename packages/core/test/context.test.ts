@@ -18,6 +18,7 @@ import { createDecisionGateway, DecisionGatewayError } from '../src/ports/decisi
 import type { DecisionGateway } from '../src/ports/decision-gateway.js';
 import type { RandomSource } from '../src/ports/random-source.js';
 import type { RegistrationOption } from '../src/registration/registration-context.js';
+import type { QuestionSource } from '../src/storyteller/decision-point.js';
 import { RoleChangeError } from '../src/rules/role-change.js';
 import { createStubDecisionGateway } from '../src/testing/stub-decision-gateway.js';
 import { makeRegistry, testPlayer, testState } from './night-test-kit.js';
@@ -177,6 +178,40 @@ describe('context factory identity', () => {
 });
 
 describe('context factory journal wiring', () => {
+ it('uses the delivered demon identity for concealed-role information without losing storyteller truth', async () => {
+   const hidden = plugin('lunatic', 'outsider', {});
+   const { state, factory } = setup([testPlayer(1, { role: 'lunatic' }), testPlayer(2, { role: 'imp' })], [hidden, imp]);
+   const context = factory.buildContext(state.players[0]!);
+   await context.action.run('recognition', async () => {
+     await context.informPlayer(ref(1), { type: 'identity', role: 'imp', alignment: 'evil' });
+     await context.inform({ type: 'evilRecognition', demon: { seat: 1 }, minions: [{ seat: 2 }] });
+   });
+   const own = journalEntriesFor(state.journal, { kind: 'player', seat: 1 });
+   expect(own.filter(entry => entry.event.type === 'information.received').every(entry => entry.event.type === 'information.received' && entry.event.displayRole === 'imp')).toBe(true);
+   expect(JSON.stringify(own)).not.toContain('lunatic');
+   expect(state.journal.entries.some(entry => entry.event.type === 'action.started' && entry.event.role === 'lunatic')).toBe(true);
+ });
+ it('allocates nested action steps within the scheduler group and keeps granted receipts safe',async()=>{
+   const {state,factory,gateway}=setup([testPlayer(1,{role:'washerwoman'}),testPlayer(2,{role:'imp'})],[washerwoman,imp]);
+   const context=factory.buildContext(state.players[0]!,{groupId:'night:1:7'});
+   await context.informPlayer(ref(2),{type:'identity',role:'imp',alignment:'evil'});
+   const pending=context.action.run('grant',async()=>context.action.run('child',async()=>context.chooseFor(ref(2)).player({prompt:'pick',candidates:[ref(1)],choiceOperation:'exchange'})));
+   const decision=gateway.pending()[0]!;
+   expect(decision.question).toMatchObject({presentation:{groupId:'night:1:7',stepIndex:1,parentActionId:expect.any(String)},roleId:'imp',grantedByOther:true,choiceOperation:'exchange'});
+   gateway.answer(decision.id,[1]); await pending;
+   expect(state.journal.entries.at(-1)).toMatchObject({presentation:(decision.question as QuestionSource).presentation,event:{type:'choice.made',displayRole:'imp',grantedByOther:true,choiceOperation:'exchange'}});
+ });
+ it('previews only pure protection predicates without opening registration or consuming state',async()=>{
+   let actualCalls=0;
+   const protectedRole=plugin('tea-lady','townsfolk',{passive:{deathImmunity:async()=>{actualCalls++;return true;},deathPreview:()=> 'needsRuling'}});
+   const {state,factory,gateway,pluginStates}=setup([testPlayer(1,{role:'tea-lady'}),testPlayer(2,{role:'imp'})],[protectedRole,imp]);
+   const context=factory.buildContext(state.players[1]!);
+   const before=JSON.stringify({entries:state.journal.entries,pending:gateway.pending(),states:[...pluginStates]});
+   await expect(context.preview.death(ref(2))).resolves.toMatchObject({state:'needsRuling',reasons:[],protected:false});
+   expect(actualCalls).toBe(0);
+   expect(JSON.stringify({entries:state.journal.entries,pending:gateway.pending(),states:[...pluginStates]})).toBe(before);
+   await expect(context.preview.death(ref(2),{tags:['pierce']})).resolves.toMatchObject({state:'knownUnprotected',reasons:[]});
+ });
  it('records delivered information for its recipient and correlates accepted choices', async () => {
    const {state,factory}=setup([testPlayer(1,{role:'washerwoman'}),testPlayer(2,{role:'imp'})],[washerwoman,imp],createStubDecisionGateway([[2]]));
    const context=factory.buildContext(state.players[0]!);
@@ -187,6 +222,8 @@ describe('context factory journal wiring', () => {
    });
    expect(state.journal.entries.map(e=>e.event.type)).toEqual(['action.started','choice.made','information.received','action.resolved']);
    expect(new Set(state.journal.entries.map(e=>e.actionId)).size).toBe(1);
+   expect(state.journal.entries.map(e=>e.presentation?.stepIndex)).toEqual([0,1,2,3]);
+   expect(journalEntriesFor(state.journal,{kind:'player',seat:1}).every(entry=>entry.presentation===undefined)).toBe(true);
    expect(state.journal.entries[2]).toMatchObject({audience:{kind:'seat',seat:2},event:{recipientSeat:2,actualMessage:{type:'noMinions'}}});
    expect(context.action.id).toBeUndefined();
  });
@@ -440,9 +477,13 @@ describe('context factory registration', () => {
       askerSeat: 1,
       reading: 'role',
       query: {askerSeat: 1, targetSeat: 2, reading: 'role', abilityRole: 'washerwoman',
-        abilityInstanceId: 'ability:1:washerwoman:1', abilityMode: 'actual'},
+        abilityInstanceId: 'ability:1:washerwoman:1', abilityMode: 'actual', actionId:'game-1:a1', actionKey:'passive'},
       truth: { seat: 2, role: 'spy', team: 'minion', alignment: 'evil' },
     });
+    context.action.resolve({outcome:'noChange'});
+    expect(state.journal.entries.filter(entry => ['registration.resolved','action.resolved'].includes(entry.event.type)))
+      .toEqual(expect.arrayContaining([expect.objectContaining({actionId:'game-1:a1',event:expect.objectContaining({type:'registration.resolved'})}),
+        expect.objectContaining({actionId:'game-1:a1',event:expect.objectContaining({type:'action.resolved'})})]));
 
     await expect(Promise.resolve({ seat: 2, role: context.players[1]!.role, team: context.players[1]!.team, alignment: context.players[1]!.alignment })).resolves.toEqual({
       seat: 2,
@@ -582,14 +623,16 @@ describe('context factory choose wiring', () => {
     const { factory, state, gateway } = setup([testPlayer(1, { role: 'washerwoman' }), testPlayer(2, { role: 'imp' })], [washerwoman, imp]);
     const context = factory.buildContext(state.players[0]!);
     const candidates = [ref(1), ref(2)];
-    const result = context.choose.players({ prompt: 'pick a pair or pass', candidates, count: 2, optional: true });
+    const result = context.choose.players({ prompt: 'pick a pair or pass', candidates, count: 2, optional: true, choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3 });
     const pending = gateway.pending()[0]!;
+    expect(pending.question).toMatchObject({ choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3 });
     const display = pending.question as { count: { allowedCounts: number[] } };
     display.count.allowedCounts.push(1);
     expect(() => gateway.answer(pending.id, [1])).toThrow(DecisionGatewayError);
     expect(gateway.pending()[0]?.id).toBe(pending.id);
     gateway.answer(pending.id, [1, 2]);
     await expect(result).resolves.toEqual(candidates);
+    expect(state.journal.entries.at(-1)?.event).toMatchObject({ choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3 });
   });
 
   it('supports counted and optional player choices', async () => {
@@ -667,6 +710,7 @@ describe('context factory storyteller wiring', () => {
       prompt: 'which side is ahead?',
       actorSeat: 1,
       roleId: 'washerwoman',
+      presentation: {actionId:'game-1:a1',groupId:'game-1:a1',stepIndex:0},
     });
 
     expect(() => gateway.answer(decision.id, 'neutral')).toThrow(DecisionGatewayError);

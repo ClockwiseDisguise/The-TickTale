@@ -1,5 +1,5 @@
 import type { DeathIntent, DeathTag } from '../death/death-intent.js';
-import type { Alignment } from '../domain/alignment.js';
+import type { Alignment, Team } from '../domain/alignment.js';
 import type { Phase } from '../domain/phase.js';
 import type { RoleId } from '../domain/role.js';
 import type { PlayerStatus } from '../domain/status.js';
@@ -49,6 +49,8 @@ export interface NominationResponse {
 
 export interface ExecutionEvent {
   readonly player: PlayerRef;
+  /** The nomination whose tally led to this execution; absent for ability-directed executions. */
+  readonly nominator?: PlayerRef;
 }
 
 /**
@@ -133,6 +135,9 @@ export interface DuskEvent {}
 
 
 export interface DeathEvent {
+  /** Identity fixed before the deceased's own death reactions can change their role. */
+  readonly deceasedIdentity?: {readonly role:RoleId;readonly team?:Team};
+  readonly executionNominator?: PlayerRef;
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
   readonly sourceSeat: number | null;
@@ -330,6 +335,8 @@ export interface GameVerdict {
 
 export interface WinCheckEvent {
   readonly trigger: WinCheckTrigger;
+  /** A character's independent victory claim has precedence over the base result. */
+  readonly abilityClaim?: boolean;
   /** 链上此刻的结论：基础规则先给初值，前面的插件可以改写。 */
   readonly current: GameVerdict | null;
 }
@@ -353,6 +360,8 @@ export type WinConditionEvaluator = (
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
 export interface PassiveModifier {
+  /** Synchronous read-only preview. Must not query registration, write state or open decisions. */
+  deathPreview?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | 'needsRuling';
   expectedNightWake?(ctx: PluginContext): boolean;
   informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
   /** Synchronous, side-effect-free protection against non-death harmful effects. */
@@ -397,7 +406,7 @@ export interface CharacterHooks {
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
   readonly onRoleChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: RoleId; readonly after: RoleId }) => Promise<void>;
   readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string }) => Promise<NominationResponse | void>;
-  readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: { readonly type: 'artist'; readonly question: string } | { readonly type: 'savant' } }) => Promise<void>;
+  readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: import('../day/ability-types.js').DayPrivateVisitRequest }) => Promise<void>;
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
   /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */
   readonly onPreventDeath?: (ctx: PluginContext, intent: DeathIntent, phase: Phase) => boolean | Promise<boolean>;
@@ -448,6 +457,8 @@ export interface CharacterHooks {
     event: NominationEvent,
   ) => Promise<NominationResponse | void>;
   readonly onExecution?: DayListener<ExecutionEvent>;
+  /** The execution is committed, before death prevention and death reactions run. */
+  readonly onExecutionCommitted?: DayListener<ExecutionEvent>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent>;
 
   /**
@@ -496,9 +507,13 @@ export interface CharacterHooks {
    * 一类的"可能被当作"由被查者自己的插件决定，需要裁定就问说书人。
    */
   readonly onIdentityRegistration?: IdentityRegistrationResponder;
+  /** Pure candidate enumeration; never opens decisions or mutates authority. */
+  readonly onIdentityRegistrationOptions?: (ctx: PluginContext, event: IdentityRegistrationEvent) => readonly RegisteredIdentity[];
 
-  /** 胜负判定：基础规则先给结论，这里可以确认、改写或推迟（见上方类型注释）。 */
+  /** 对聚合后的结论施加约束、变换或延后；独立的获胜条件使用 winClaim。 */
   readonly winCondition?: WinConditionEvaluator;
+  /** Independent ability victory, aggregated before constraints; cannot defer the game. */
+  readonly winClaim?: (ctx: PluginContext, event: WinCheckEvent) => GameVerdict | null | Promise<GameVerdict | null>;
 
   readonly passive?: PassiveModifier;
 }

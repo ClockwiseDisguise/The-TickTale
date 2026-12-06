@@ -123,13 +123,19 @@ export async function acceptNomination(state: GameState, request: NominationRequ
 export async function voteAcceptedNomination(state: GameState, token: string, deps: NominationDeps): Promise<NominationOutcome> {
   const request = state.dayState.acceptedNomination;
   if (!request || request.token !== token) throw new NominationError('no matching accepted nomination');
+  if (request.votingStarted) throw new NominationError('voting has already started for this nomination');
+  state.dayState.acceptedNomination = { ...request, votingStarted: true };
   const nominator = findPlayer(state, request.nominator)!;
   const nominee = findPlayer(state, request.nominee)!;
   const outcome = await runVoting(
     state,
     { nominator: nominator.seat, nominee: nominee.seat },
     { gateway: deps.gateway, bus: deps.bus, interruption: deps.interruption },
-  );
+  ).catch(error => {
+    // A failed ballot opening returns to the same public nomination window for retry.
+    if (state.dayState.acceptedNomination?.token === token) state.dayState.acceptedNomination = request;
+    throw error;
+  });
 
   const record: NominationRecord = {
     nominator: nominator.seat,

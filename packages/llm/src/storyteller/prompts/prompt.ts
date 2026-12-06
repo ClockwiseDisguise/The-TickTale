@@ -56,7 +56,9 @@ export function resolveStorytellerScenario(question: StorytellerQuestion): Story
         && (reference.reason === 'malady' || reference.reason === 'vortox') ? 'fake-info' : undefined;
     }
     case 'madness': return 'madness';
-    case 'savantInformation': case 'artistInformation': return 'special-info';
+    case 'savantInformation': case 'artistInformation': case 'subjectiveInformation': case 'fishermanAdvice': case 'roleListInformation': return 'special-info';
+    case 'informationPlanFilter': return 'registration';
+    case 'informationPlan': return 'special-info';
     default: return undefined;
   }
 }

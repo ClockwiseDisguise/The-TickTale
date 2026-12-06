@@ -43,6 +43,13 @@ export function createIdentityRegistrationResolver(
   deps: IdentityRegistrationResolverDeps,
 ): IdentityRegistrationResolver {
   const answers = new Map<string, Promise<RegisteredIdentity>>();
+  const authorityKey = () => JSON.stringify([
+    deps.cacheRevision?.() ?? 0, state.phase, state.dayNumber,
+    state.players.map(present => [
+      present.seat, present.role, present.alignment, present.alive,
+      present.status.ability?.incarnation ?? 1, statusOf(present),
+    ]),
+  ]);
 
   return async (target, reading, askerSeat = null, query) => {
     // Capture the originating action before awaiting a responder or follow-up.
@@ -55,23 +62,23 @@ export function createIdentityRegistrationResolver(
       return truth;
     }
 
+    // Materialize the target's host context before taking the authority snapshot,
+    // since legacy state restoration may initialize its ability identity on first build.
+    const context = await deps.buildContext(player);
+
     // Transactions revise private memory/effects; public truth may also change
     // through death or role settlement between queries on the same context.
-    const authority = JSON.stringify([
-      deps.cacheRevision?.() ?? 0, state.phase, state.dayNumber,
-      state.players.map(present => [
-        present.seat, present.role, present.alignment, present.alive,
-        present.status.ability?.incarnation ?? 1,
-        statusOf(present),
-      ]),
-    ]);
+    const authority = authorityKey();
     const key = JSON.stringify([askerSeat, player.seat, reading, actionId, query, authority]);
     const cached = answers.get(key);
     if (cached) {
       return cached;
     }
 
-    const pending = askResponder(player, truth, respond, reading, askerSeat, deps, query).then(answer => {
+    const pending = askResponder(player, truth, respond, reading, askerSeat, deps, query, context).then(answer => {
+      // Interactive registration can wait just like an information plan. Never let
+      // an answer authorized before a status/identity change drive later effects.
+      if (authorityKey() !== authority) throw new IdentityRegistrationError('stale identity registration');
       recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'registration.resolved',seat:player.seat,askerSeat,reading,...(query ? {query} : {}),before:{role:truth.role,team:truth.team,alignment:truth.alignment},after:{role:answer.role,team:answer.team,alignment:answer.alignment}}});
       return answer;
     }).catch(
@@ -92,9 +99,9 @@ async function askResponder(
   reading: IdentityReading,
   askerSeat: number | null,
   deps: IdentityRegistrationResolverDeps,
-  query?: RegistrationQuery,
+  query: RegistrationQuery | undefined,
+  context: PluginContext,
 ): Promise<RegisteredIdentity> {
-  const context = await deps.buildContext(player);
   const answer = await respond(context, { askerSeat, reading, truth, ...(query ? {query} : {}) });
   return validateAnswer(player, answer, deps.registry);
 }

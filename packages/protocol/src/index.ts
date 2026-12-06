@@ -17,3 +17,4 @@ export * from './rest/admin.js';
 export * from './errors.js';
 export * from './envelope.js';
 export { identifierSchema, roomCodeSchema, roomKeySchema } from './schemas/common.js';
+export * from './dto/action-cards.js';

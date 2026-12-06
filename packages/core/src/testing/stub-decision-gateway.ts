@@ -1,6 +1,21 @@
 import { confirmationFixtureAnswer } from './confirmation-answer.js';
 import type { DecisionGateway, DecisionRequest } from '../ports/decision-gateway.js';
 import { DecisionGatewayError } from '../ports/decision-gateway.js';
+import { gameInformationSchema } from '../journal/index.js';
+import type { InformationPlanForm } from '../storyteller/decision-point.js';
+
+function informationPlanFixture(question: unknown, answer: unknown): unknown {
+  const form = (question as { form?: InformationPlanForm } | null)?.form;
+  if (form?.type !== 'informationPlan') return answer;
+  const message = gameInformationSchema.safeParse(answer);
+  if (!message.success) return answer;
+  const canonical = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
+  const option = form.plan.options.find(option => canonical(option.message) === canonical(message.data));
+  if (!option) return answer;
+  return { planId: form.plan.id, revision: form.plan.revision, optionId: option.id };
+}
 
 /**
  * 脚本化的决策网关测试替身：`open()` 不挂起，直接按脚本顺序消费一条答案、
@@ -8,7 +23,7 @@ import { DecisionGatewayError } from '../ports/decision-gateway.js';
  * AI 即问即答的形态）。需要挂起/注入/放弃语义的测试直接用真的
  * `createDecisionGateway`（内存态、无 I/O，本身就是可测的）。
  */
-export function createStubDecisionGateway(answers: readonly unknown[] = [], options: { readonly autoConfirm?: boolean } = {}): DecisionGateway {
+export function createStubDecisionGateway(answers: readonly unknown[] = [], options: { readonly autoConfirm?: boolean; readonly informationPlans?: boolean } = {}): DecisionGateway {
   const script = [...answers];
   let closed = false;
 
@@ -21,11 +36,21 @@ export function createStubDecisionGateway(answers: readonly unknown[] = [], opti
       if (closed) {
         throw new DecisionGatewayError('decision gateway is closed');
       }
-      const fixture = options.autoConfirm ? confirmationFixtureAnswer(request.question) : undefined;
+      const form = (request.question as { form?: InformationPlanForm } | null)?.form;
+      // Match the former fixed-information fixture only when there is one outcome.
+      // This is an explicit testing policy; production still answers the real plan.
+      const fixedPlan = options.autoConfirm && options.informationPlans !== false
+        && form?.type === 'informationPlan' && form.plan.options.length === 1 ? form.plan.options[0] : undefined;
+      const fixture = (options.autoConfirm ? confirmationFixtureAnswer(request.question) : undefined)
+        ?? (fixedPlan && form?.type === 'informationPlan' ? { answer: {
+          planId: form.plan.id, revision: form.plan.revision, optionId: fixedPlan.id,
+        } } : undefined);
       if (!fixture && script.length === 0) {
         throw new DecisionGatewayError('stub decision gateway: answer script is exhausted');
       }
-      const answer = fixture ? fixture.answer : script.shift()!;
+      const scripted = fixture ? fixture.answer : script.shift()!;
+      // A legacy fixture may name the expected delivered message. Production still consumes option IDs only.
+      const answer = options.informationPlans === false ? scripted : informationPlanFixture(request.question, scripted);
       let parsed: unknown;
       try {
         parsed = request.parse(answer);

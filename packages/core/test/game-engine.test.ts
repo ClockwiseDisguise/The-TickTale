@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectGameView } from '../src/index.js';
+import { createInteractionRegistry, projectGameView } from '../src/index.js';
 import { CommandError } from '../src/engine/command.js';
 import type { Command, PlayerActor, StorytellerActor } from '../src/engine/command.js';
 import { createGameEngine, GameEngineError } from '../src/engine/game-engine.js';
@@ -100,6 +100,18 @@ async function waitFor(
 }
 
 describe('game engine', () => {
+  it('rejects an unsupported interaction selected by the script before initialization', async () => {
+    const interactions = createInteractionRegistry([{
+      id: 'unsupported-pair', participants: ['washerwoman', 'librarian'], revision: 'r1',
+      source: {url: 'https://example.com/r1', checkedAt: '2026-12-06'},
+      publicText: '尚未支持的规则', support: 'unsupported', hooks: {},
+    }], 'rules-1');
+    const registry = {...makeRegistry(basePlugins()), interactions};
+    const engine = createGameEngine({registry, gateway: createDecisionGateway(), random});
+    await expect(engine.start(startRequest())).rejects.toThrow(/unsupported.*unsupported-pair/i);
+    expect(engine.initialized).toBe(false);
+  });
+
   it('initializes authoritative state and runs the first night', async () => {
     const nightRuns: number[] = [];
     const plugins = basePlugins();
@@ -148,7 +160,7 @@ describe('game engine', () => {
     expect(state.players.every((entry) => entry.alive && entry.votes === UNLIMITED_VOTES)).toBe(true);
     expect(JSON.parse(JSON.stringify(state)).players[0].votes).toBe(UNLIMITED_VOTES);
     expect(state.players.every((entry) => entry.status.effects.length === 0)).toBe(true);
-    expect(state.setup).toEqual({ spectatorVisibility: 'storyteller' });
+    expect(state.setup).toEqual({ spectatorVisibility: 'storyteller', initialOutsiderCount:0 });
     expect(state.phase).toBe('night');
     expect(state.dayNumber).toBe(0);
     expect(state.status).toBe('running');

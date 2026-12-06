@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, journalPageSchema, JOURNAL_PAGE_SIZE, serverResponseSchema } from '../src/index.js';
+import { actionCardSchema, clientRequestSchema, loginRequestSchema, PROTOCOL_VERSION, gameSchema, decisionSchema, setupSchema, configurationSchema, operationFailedEventSchema, nominationRecordSchema, journalPageSchema, JOURNAL_PAGE_SIZE, serverResponseSchema } from '../src/index.js';
 
 describe('canonical transport', () => {
+  it('keeps storyteller card details out of strict player cards and historical decisions', () => {
+    const card = { viewer:'storyteller',cardId:'action:1:0',actionId:'action:1',groupId:'night:1:0',stepIndex:0,phaseKey:'N1',
+      family:'review',stage:'settled',revision:1,canSubmit:false,content:{type:'status',key:'history.settled'},
+      storytellerDetails:{actualRoleId:'drunk',reference:{poisoned:true},confirmationPolicy:'routine',questionKind:'storyteller',questionType:'confirmation'} };
+    expect(actionCardSchema.safeParse(card).success).toBe(true);
+    expect(actionCardSchema.safeParse({...card,viewer:'player'}).success).toBe(false);
+    const {storytellerDetails,...base}=card;
+    const own={...base,viewer:'player',stage:'completed',choiceOperation:'kill',choiceIndex:2,choiceTotal:3};
+    expect(actionCardSchema.safeParse(own).success).toBe(true);
+    for (const patch of [{choiceIndex:0},{choiceTotal:21},{choiceIndex:4},{choiceOperation:'private-marker'}])
+      expect(actionCardSchema.safeParse({...own,...patch}).success).toBe(false);
+    for(const privateField of [{reference:{}},{storytellerDetails},{actualRoleId:'drunk'},{decisionId:'consumed'}])
+      expect(actionCardSchema.safeParse({...own,...privateField}).success).toBe(false);
+    expect(actionCardSchema.safeParse({...own,canSubmit:true,decisionId:'consumed'}).success).toBe(false);
+  });
+  it('accepts an explicit boolean routine confirmation setting and rejects extra authority fields', () => {
+    const request={version:PROTOCOL_VERSION,kind:'request',requestId:'routine',type:'room.setRoutineConfirmation',payload:{roomId:'100001',confirmRoutineActions:false}};
+    expect(clientRequestSchema.safeParse(request).success).toBe(true);
+    expect(clientRequestSchema.safeParse({...request,payload:{...request.payload,actorSeat:1}}).success).toBe(false);
+    expect(clientRequestSchema.safeParse({...request,payload:{roomId:'100001'}}).success).toBe(false);
+  });
   it('updates a complete delay range and rejects partial or invalid ranges', () => {
     const request = { version: PROTOCOL_VERSION, kind: 'request', requestId: 'delay', type: 'room.setDeliveryDelay',
       payload: { roomId: '100001', minSeconds: 10, maxSeconds: 30 } };
@@ -38,7 +59,7 @@ describe('canonical transport', () => {
     expect(configurationSchema.parse(configuration)).toEqual({ ...configuration, aiSpeech: { preset: 'balanced' } });
     expect(configurationSchema.parse({ ...configuration, aiSpeech })).toEqual({ ...configuration, aiSpeech });
   });
-  it('accepts only a living Butler owner private vote policy with a valid known master', () => {
+  it('accepts an owner private vote policy with a valid known master', () => {
     const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
       players: [{ seat: 1, alive: true }, { seat: 2, alive: true }], self: { seat: 1, role: 'butler', alignment: 'good' },
       journalHead: 0, journalEpoch: 'game:seat1', decisions: [], voting: { id: 'vote', nominator: 1, nominee: 2, order: [1, 2], cursor: 0, deadline: 1000, ballots: [] },
@@ -47,7 +68,7 @@ describe('canonical transport', () => {
     expect(gameSchema.safeParse(game).success).toBe(true);
     expect(gameSchema.safeParse({ ...game, butlerVote: { master: null, unlocked: false } }).success).toBe(true);
     for (const patch of [
-      { self: undefined }, { self: { ...game.self, role: 'monk' } }, { voting: null },
+      { self: undefined }, { voting: null },
       { players: [{ seat: 1, alive: false }, { seat: 2, alive: true }] },
       { butlerVote: { master: 1, unlocked: false } }, { butlerVote: { master: 3, unlocked: false } },
       { butlerVote: { master: null, unlocked: true } },
@@ -114,8 +135,11 @@ describe('canonical transport', () => {
     expect(gameSchema.safeParse({ ...game, self: { seat: 2, role: null, alignment: null } }).success).toBe(false);
     const decision = { id: 'game:setup:1', kind: 'storyteller', type: 'choosePlayer', prompt: 'Choose', canAnswer: true, candidates: [1], min: 1, max: 1, roles: [], pairs: [], allowNone: false };
     expect(decisionSchema.safeParse(decision).success).toBe(true);
-    const grant = { ...decision, kind: 'choose', ownerSeat: 1, candidates: [1, 2], min: 0, max: 2, allowedCounts: [0, 2], grantedByOther: true };
+    const grant = { ...decision, kind: 'choose', ownerSeat: 1, candidates: [1, 2], min: 0, max: 2, allowedCounts: [0, 2], grantedByOther: true, choiceOperation: 'exchange' };
     expect(decisionSchema.parse(grant)).toEqual(grant);
+    expect(decisionSchema.safeParse({ ...grant, choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3 }).success).toBe(true);
+    for (const patch of [{ choiceIndex: 0 }, { choiceTotal: 21 }, { choiceIndex: 3, choiceTotal: 2 }, { choiceOperation: 'private-marker' }])
+      expect(decisionSchema.safeParse({ ...grant, ...patch }).success).toBe(false);
     for (const allowedCounts of [[], [2], [0, 2, 2], [0, 2, 3]]) {
       expect(decisionSchema.safeParse({ ...grant, allowedCounts }).success).toBe(false);
     }

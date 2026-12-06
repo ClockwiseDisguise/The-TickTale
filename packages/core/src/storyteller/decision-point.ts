@@ -1,10 +1,11 @@
-import type { Alignment } from '../domain/alignment.js';
+import type { Alignment, Team } from '../domain/alignment.js';
 import type { Role, RoleId } from '../domain/role.js';
 import type { JsonValue } from '../domain/json.js';
 export type { JsonValue } from '../domain/json.js';
-import type { RegistrationOption, RegistrationQuery } from '../registration/registration-context.js';
+import type { RegistrationOption, RegistrationQuery, RegisteredIdentity } from '../registration/registration-context.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { GameInformation } from '../journal/index.js';
+import type { ActionPresentationRef, ChoicePresentation, ConfirmationPolicy } from '../action/presentation.js';
 
 export interface QuestionSchema<TResult> { // 自定义问题的答案校验器：只要有 parse(value) 返回 TResult 就行（Zod 也符合）
   parse(value: unknown): TResult;
@@ -31,6 +32,9 @@ export function validPlayerCountRange({ min, max, allowedCounts }: PlayerCountRa
 
 /** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
 export interface QuestionSource {
+  readonly presentation?: ActionPresentationRef;
+  /** Unmarked confirmations require an explicit ruling. */
+  readonly confirmationPolicy?: ConfirmationPolicy;
   /** Original ability read; actorSeat/roleId still describe the responding plugin. */
   readonly registrationQuery?: RegistrationQuery;
   readonly actorSeat?: number;
@@ -38,7 +42,7 @@ export interface QuestionSource {
 }
 
 /** Safe to project to the chooser. Identifies no granting role or seat. */
-export interface PlayerChoiceOrigin {
+export interface PlayerChoiceOrigin extends ChoicePresentation {
   readonly grantedByOther?: true;
 }
 
@@ -148,8 +152,65 @@ export interface GrimoireForm {
 }
 export interface ConfirmationForm { readonly type: 'confirmation' }
 export interface BooleanRulingForm { readonly type: 'booleanRuling'; readonly yesLabel: string; readonly noLabel: string }
+export interface SubjectiveInformationForm {
+  readonly type: 'subjectiveInformation';
+  readonly references: readonly GameInformation[];
+  readonly messages?: readonly GameInformation[];
+  readonly policy: 'truthful' | 'unrestricted' | 'false';
+  readonly defaultReference?: GameInformation;
+}
+export interface FishermanForm {
+  readonly type: 'fishermanAdvice';
+  readonly alignment: 'good' | 'evil';
+  readonly truthPolicy: 'helpful' | 'unhelpful' | 'unrestricted';
+  readonly maxLength: 4096;
+}
+export interface RoleListInformationForm {
+  readonly type: 'roleListInformation';
+  readonly allowedRoleIds: readonly string[];
+  readonly minCount: number;
+  readonly maxCount: number;
+  readonly value: Extract<GameInformation, { type: 'outsiderRoles' }>;
+}
+export interface InformationOption {
+  readonly id: string;
+  readonly message: GameInformation;
+  readonly registrationVariantIds: readonly string[];
+}
+export interface InformationPlan {
+  readonly id: string;
+  readonly revision: number;
+  readonly actionId: string;
+  readonly options: readonly InformationOption[];
+  readonly defaultOptionId?: string;
+  readonly defaultVariantByOption: Readonly<Record<string, string>>;
+}
+export interface InformationPlanAnswer {
+  readonly planId: string;
+  readonly revision: number;
+  readonly optionId: string;
+  readonly registrationVariantId?: string;
+}
+export interface InformationPlanForm {
+  readonly type: 'informationPlan';
+  readonly plan: InformationPlan;
+  readonly registrationVariants: readonly { readonly id: string; readonly changes: readonly {
+    readonly queryId?: string; readonly purpose?: RegistrationQuery['purpose'];
+    readonly targetSeat: number; readonly reading: 'role' | 'team' | 'alignment'; readonly role: string; readonly team: Team; readonly alignment: Alignment;
+  }[] }[];
+}
+export interface InformationPlanFilterForm {
+  readonly type: 'informationPlanFilter';
+  readonly planId: string;
+  readonly revision: number;
+  readonly queryId: string;
+  readonly targetSeat: number;
+  readonly reading: 'role' | 'team' | 'alignment';
+  readonly candidates: readonly RegisteredIdentity[];
+}
 export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
-  | DreamerInformationForm | SavantInformationForm | ArtistInformationForm | MadnessForm | BooleanRulingForm;
+  | DreamerInformationForm | SavantInformationForm | ArtistInformationForm | MadnessForm | BooleanRulingForm
+  | SubjectiveInformationForm | FishermanForm | RoleListInformationForm | InformationPlanForm | InformationPlanFilterForm;
 
 export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出题，答案类型由 schema 推出来
   readonly type: 'freeform';

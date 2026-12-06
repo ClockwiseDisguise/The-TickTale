@@ -1,0 +1,39 @@
+import { findPlayer } from '../domain/game-state.js';
+import type { GameState } from '../domain/game-state.js';
+import { abilityPresent } from '../plugin/ability-presence.js';
+import type { DeathIntent } from './death-intent.js';
+import type { DeathResolverDeps } from './death-resolver.js';
+import { isPiercing } from './stages/arbitrate.js';
+
+export interface DeathPreview {
+  readonly state: 'knownProtected' | 'knownUnprotected' | 'needsRuling';
+  readonly reasons: readonly { readonly sourceSeat: number; readonly roleId: string }[];
+  /** Compatibility with existing confirmation summaries; unknown is never a claimed save. */
+  readonly protected: boolean;
+}
+
+/** Reads dedicated pure predicates only; never runs a real immunity or ruling hook. */
+export async function previewDeath(state: GameState, deps: DeathResolverDeps, intent: DeathIntent): Promise<DeathPreview> {
+  const target = findPlayer(state, intent.target.seat);
+  if (!target?.alive || isPiercing(intent)) return { state: 'knownUnprotected', reasons: [], protected: false };
+  const reasons: { sourceSeat: number; roleId: string }[] = [];
+  let needsRuling = false;
+  for (const player of state.players) {
+    if (!abilityPresent(state, deps.registry, player)) continue;
+    const hooks = deps.registry.get(player.role)?.hooks;
+    if (!hooks) continue;
+    if (hooks.passive?.deathImmunity) {
+      if (!hooks.passive.deathPreview) needsRuling = true;
+      else {
+        const result = hooks.passive.deathPreview(await deps.buildContext(player), intent, state.phase);
+        if (result === 'needsRuling') needsRuling = true;
+        else if (result === true) reasons.push({ sourceSeat: player.seat, roleId: player.role });
+        else if (result !== false) throw new Error('death preview must return a synchronous verdict');
+      }
+    }
+    if (hooks.onPreventDeath || (player.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
+  }
+  // A deterministic save already stops later discretionary prevention stages.
+  const result = reasons.length ? 'knownProtected' : needsRuling ? 'needsRuling' : 'knownUnprotected';
+  return { state: result, reasons, protected: result === 'knownProtected' };
+}

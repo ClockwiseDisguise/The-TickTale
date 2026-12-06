@@ -47,6 +47,41 @@ it('Boolean ruling contract returns a literal boolean and preserves both labels'
   expect(answer(form)).toBe(false); expect(projectQuestion(question(form)).question.form).toEqual(form);
 });
 
+it.each(['truthful', 'unrestricted', 'false'] as const)('subjective contract preserves %s and returns both values in one answer', policy => {
+  const references = [{ type: 'generalAdvantage' as const, advantage: 'good' as const }, { type: 'generalAdvantage' as const, advantage: 'evil' as const }];
+  const form: QuestionForm = { type: 'subjectiveInformation', references, policy };
+  expect(answer(form)).toEqual({ reference: references[0], message: references[policy === 'false' ? 1 : 0] });
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('Fisherman contract provides a typed suggestion and the policy-constrained private quality judgement', () => {
+  const form: QuestionForm = { type: 'fishermanAdvice', alignment: 'evil', truthPolicy: 'unhelpful', maxLength: 4096 };
+  expect(answer(form)).toMatchObject({ type: 'fishermanAdvice', helpsTeamWin: false });
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('Godfather list contract keeps empty lists legal and projects only authorized role choices', () => {
+  const form = { type: 'roleListInformation', allowedRoleIds: ['saint', 'recluse'], minCount: 0, maxCount: 2,
+    value: { type: 'outsiderRoles', roles: [] }, privateCache: 'private-marker' } as QuestionForm;
+  expect(answer(form)).toEqual({ type: 'outsiderRoles', roles: [] });
+  expect(projectQuestion(question(form)).question.form).toEqual({ type: 'roleListInformation', allowedRoleIds: ['saint', 'recluse'], minCount: 0, maxCount: 2, value: { type: 'outsiderRoles', roles: [] } });
+});
+
+it('information plans return server option identifiers and retain exact revision and variant', () => {
+  const form: QuestionForm = { type: 'informationPlan', plan: { id: 'plan1', revision: 4, actionId: 'action1', options: [
+    { id: 'option1', message: { type: 'evilNeighborCount', count: 1 }, registrationVariantIds: ['variant1'] }], defaultVariantByOption: { option1: 'variant1' } },
+    registrationVariants: [{ id: 'variant1', changes: [{ queryId: 'query1', purpose: 'firstNightInformation', targetSeat: 2, reading: 'alignment', role: 'recluse', team: 'outsider', alignment: 'evil' }] }] };
+  expect(answer(form)).toEqual({ planId: 'plan1', revision: 4, optionId: 'option1', registrationVariantId: 'variant1' });
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('candidate filters retain the server scope and return only an index in the current query', () => {
+  const form: QuestionForm = { type: 'informationPlanFilter', planId: 'p', revision: 2, queryId: 'q', targetSeat: 3, reading: 'alignment',
+    candidates: [{ seat: 3, role: 'recluse', team: 'outsider', alignment: 'good' }, { seat: 3, role: 'recluse', team: 'outsider', alignment: 'evil' }] };
+  expect(answer(form)).toEqual({ planId: 'p', revision: 2, queryId: 'q', candidateIndex: 0 });
+  expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
 it('information choice projects only authorized canonical alternatives and its example selects an alternative', () => {
   const form = { type: 'information', shape: 'choice', editable: true, targets: [2], value: { type: 'playerRole', player: { seat: 2, actualRole: 'private-marker' }, role: 'monk', privateCache: 'private-marker' },
     choices: [{ type: 'playerRole', player: { seat: 2, actualRole: 'private-marker' }, role: 'imp', privateCache: 'private-marker' }] } as unknown as QuestionForm;

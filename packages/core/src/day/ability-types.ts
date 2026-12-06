@@ -1,0 +1,97 @@
+import type { JournalEntry } from '../journal/index.js';
+import type { PublicClaim, NominationEvent } from '../plugin/hooks.js';
+import type { PluginContext } from '../plugin/plugin-context.js';
+import type { JsonValue } from '../domain/json.js';
+import type { RegistrationRead, RegistrationPlanChoice } from '../registration/registration-context.js';
+
+/** A pure description of the identity reads made by this declaration's real ability. */
+export interface DeclarationRegistrationReview {
+  readonly reads: readonly RegistrationRead[];
+  readonly actionKey?: string;
+  /** The single private-memory transaction permitted before these reads. */
+  readonly spend?: { readonly ability: string; readonly remaining: number };
+}
+export interface DeclarationRegistrationAnswer {
+  readonly planId: string;
+  readonly revision: number;
+  readonly authorityRevision: string;
+  readonly choices: readonly RegistrationPlanChoice[];
+}
+
+export type DayAbilityStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
+export interface DayPrivateVisitRequest {
+  readonly type: string;
+  readonly question?: string;
+}
+export interface KnownDayAbility {
+  readonly role: string;
+  readonly epoch: string;
+  readonly remaining: number;
+  readonly firstDay?: number;
+  readonly usedToday?: boolean;
+  readonly publiclyDead?: boolean;
+}
+export interface KnownDayAbilityProjection {
+  readonly abilities: readonly KnownDayAbility[];
+  /** Compatibility summary for existing owner snapshots. */
+  readonly remaining?: number;
+  /** Limits on the owner's known action, separate from public performance quotas. */
+  readonly declarationRemaining?: Readonly<Record<string, number>>;
+  readonly vote?: {readonly master: number | null; readonly unlocked: boolean};
+}
+export interface DayAbilityKnowledgeInput {
+  readonly seat: number;
+  readonly role?: string;
+  readonly day: number;
+  readonly entries: readonly JournalEntry[];
+  readonly publiclyAlive?: boolean;
+  readonly raisedSeats?: readonly number[];
+  readonly origin?: JournalEntry;
+  /** Authorized delivered identity boundary, using the same sequence coordinates as entries. */
+  readonly identityOrigin?: Readonly<Pick<JournalEntry, 'id' | 'seq' | 'day' | 'phase'>>;
+}
+export interface DayAbilityKnowledgeContext extends DayAbilityKnowledgeInput {
+  readonly role: string;
+  /** Delegation receives only the same authorized visible data. */
+  project(input: Pick<DayAbilityKnowledgeInput, 'role' | 'entries' | 'origin'>): KnownDayAbilityProjection;
+}
+export interface DayAbilityActualStatus {
+  readonly eligible: boolean;
+  readonly remaining: number;
+}
+export interface DayDeclarationPresentation {
+  readonly ability: string;
+  readonly target: number;
+  readonly intentId: string;
+}
+export interface DayDeclarationDefinition {
+  readonly id: string;
+  /** Admission uses only the public accepted nomination, never the actor's actual ability. */
+  readonly nomination?: 'nominee';
+  readonly matches: (claim: PublicClaim) => boolean;
+  readonly allowDead?: boolean;
+  readonly stages?: readonly DayAbilityStage[];
+  readonly interrupts?: readonly ('debate' | 'vote')[];
+  readonly quota?: {readonly key: string; readonly limit: number; readonly units?: (claim: PublicClaim) => number};
+  readonly validate?: (claim: PublicClaim, seatExists: (seat: number) => boolean) => void;
+  readonly confirm?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => Promise<void>;
+  readonly registrationReview?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => DeclarationRegistrationReview | undefined;
+  readonly presentation?: (claim: PublicClaim) => DayDeclarationPresentation | undefined;
+  readonly resultText?: (claim: PublicClaim, died: boolean) => string;
+  readonly logResolution?: boolean;
+}
+export interface DayPrivateVisitDefinition {
+  readonly id: string;
+  readonly matches: (request: DayPrivateVisitRequest) => boolean;
+  readonly allowDead?: boolean;
+  readonly stages?: readonly DayAbilityStage[];
+  readonly validate?: (request: DayPrivateVisitRequest) => void;
+}
+export interface CharacterDayAbilities {
+  readonly declarations?: readonly DayDeclarationDefinition[];
+  readonly visits?: readonly DayPrivateVisitDefinition[];
+  readonly project?: (view: DayAbilityKnowledgeContext) => KnownDayAbilityProjection;
+  readonly actual?: (ctx: PluginContext, actionId: string) => DayAbilityActualStatus | undefined;
+  readonly nominationReference?: (ctx: PluginContext, event: NominationEvent) => JsonValue;
+  readonly preview?: (ctx: PluginContext) => readonly string[];
+}

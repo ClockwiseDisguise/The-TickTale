@@ -158,6 +158,24 @@ function projectForm(form: QuestionForm): Record<string, unknown> {
       return { type: form.type, player: projectPlayer(form.player), evidence: form.evidence, ...(form.role === undefined ? {} : { role: form.role }) };
     case 'booleanRuling':
       return { type: form.type, yesLabel: form.yesLabel, noLabel: form.noLabel };
+    case 'subjectiveInformation':
+      return { type: form.type, references: form.references.map(projectInformationMessage), policy: form.policy,
+        ...(form.messages ? { messages: form.messages.map(projectInformationMessage) } : {}),
+        ...(form.defaultReference ? { defaultReference: projectInformationMessage(form.defaultReference) } : {}) };
+    case 'fishermanAdvice':
+      return { type: form.type, alignment: form.alignment, truthPolicy: form.truthPolicy, maxLength: form.maxLength };
+    case 'roleListInformation':
+      return { type: form.type, allowedRoleIds: [...form.allowedRoleIds], minCount: form.minCount, maxCount: form.maxCount, value: projectInformationMessage(form.value) };
+    case 'informationPlan':
+      return { type: form.type, plan: { id: form.plan.id, revision: form.plan.revision, actionId: form.plan.actionId,
+        options: form.plan.options.map(option => ({ id: option.id, message: projectInformationMessage(option.message), registrationVariantIds: [...option.registrationVariantIds] })),
+        ...(form.plan.defaultOptionId ? { defaultOptionId: form.plan.defaultOptionId } : {}), defaultVariantByOption: { ...form.plan.defaultVariantByOption } },
+        registrationVariants: form.registrationVariants.map(variant => ({ id: variant.id, changes: variant.changes.map(change => ({
+          ...(change.queryId ? { queryId: change.queryId } : {}), ...(change.purpose ? { purpose: change.purpose } : {}),
+          targetSeat: change.targetSeat, reading: change.reading, role: change.role, team: change.team, alignment: change.alignment })) })) };
+    case 'informationPlanFilter':
+      return { type: form.type, planId: form.planId, revision: form.revision, queryId: form.queryId, targetSeat: form.targetSeat, reading: form.reading,
+        candidates: form.candidates.map(candidate => ({ seat: candidate.seat, role: candidate.role, team: candidate.team, alignment: candidate.alignment })) };
     default:
       return assertNever(form);
   }
@@ -174,6 +192,7 @@ function projectSource(question: StorytellerQuestion): Record<string, unknown> {
 }
 
 const REGISTRATION_CONSEQUENCES: Record<NonNullable<RegistrationQuery['purpose']>, string> = {
+  demonKillerInformation: '恶魔击杀后信息的登记',
   demonAmongTwo: '占卜师读取两名目标中是否有登记为恶魔者，结合干扰项形成本次信息。',
   slayerShot: '猎手对目标的公开射击，恶魔登记可能影响命中结算；具体效果由引擎结合能力状态决定。',
   firstNightInformation: '影响首夜角色信息的候选、配对或最终告知。',

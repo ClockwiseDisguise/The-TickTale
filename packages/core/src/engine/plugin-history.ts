@@ -13,10 +13,18 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
   const votes: Array<PluginContext['history']['votes'][number]> = [];
   const executions: Array<PluginContext['history']['executions'][number]> = [];
   const resolutions: Array<PluginContext['history']['resolutions'][number]> = [];
-  const actions = new Map<string, {actor:number;mode:'actual'|'simulated'}>();
+  const attacks: Array<PluginContext['history']['attacks'][number]> = [];
+  const actions = new Map<string, {actor:number;mode:'actual'|'simulated';sourceRole?:string;abilityInstanceId?:string;abilityLineage?:readonly import('../interactions/types.js').AbilityLineageEntry[]}>();
   const messages = new Map<string, import('../journal/index.js').GameInformation>();
   for (const entry of state.journal.entries) {
-    if (entry.event.type === 'action.started' && entry.actionId) actions.set(entry.actionId, {actor:entry.actorSeat!,mode:entry.event.mode});
+    if (entry.event.type === 'action.started' && entry.actionId) actions.set(entry.actionId, {actor:entry.actorSeat!,mode:entry.event.mode,...(entry.event.sourceRole?{sourceRole:entry.event.sourceRole}:{}),...(entry.event.abilityInstanceId?{abilityInstanceId:entry.event.abilityInstanceId}:{}),...(entry.event.abilityLineage?{abilityLineage:entry.event.abilityLineage}:{})});
+    if (entry.event.type === 'attack.declared' && entry.actionId && entry.actorSeat) {
+      const event=entry.event;
+      attacks.push({id:entry.id,actionId:entry.actionId,batchId:event.batchId,abilityInstanceId:event.abilityInstanceId,actor:entry.actorSeat,
+        role:event.role,sourceRole:event.sourceRole,mode:event.mode,day:entry.day,phase:entry.phase,night:event.night,kind:event.kind,targets:event.targets,
+        ...(event.abilityLineage?{abilityLineage:event.abilityLineage}:{}),...(event.livingDemonSeats?{livingDemonSeats:event.livingDemonSeats}:{}),
+        ...(event.selectedRole?{selectedRole:event.selectedRole}:{})});
+    }
     if (entry.event.type === 'information.received' && entry.actionId && entry.event.channel === 'ability') messages.set(entry.actionId, entry.event.actualMessage);
   }
   for (let index = state.journal.entries.length - 1; index >= 0; index--) {
@@ -40,9 +48,11 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
     else if (event.type === 'action.resolved') {
       const meta = entry.actionId ? actions.get(entry.actionId) : undefined;
       resolutions.push({day:entry.day,phase:entry.phase,actor:meta?.actor ?? entry.actorSeat!,role:event.role,mode:meta?.mode ?? 'actual',outcome:event.outcome,
+        ...(entry.actionId?{actionId:entry.actionId}:{}),...(meta?.sourceRole?{sourceRole:meta.sourceRole}:{}),...(meta?.abilityInstanceId?{abilityInstanceId:meta.abilityInstanceId}:{}),
+        ...(meta?.abilityLineage?{abilityLineage:meta.abilityLineage}:{}),
         ...(event.reason ? {reason:event.reason}:{}),...(event.referenceMessage ? {referenceMessage:event.referenceMessage}:{}),
         ...(entry.actionId && messages.has(entry.actionId) ? {actualMessage:messages.get(entry.actionId)!}: {})});
     }
   }
-  return readonlySnapshot({ deaths: deaths.reverse(), claims: claims.reverse(), nominations:nominations.reverse(),votes:votes.reverse(),executions:executions.reverse(),resolutions:resolutions.reverse() });
+  return readonlySnapshot({ attacks, deaths: deaths.reverse(), claims: claims.reverse(), nominations:nominations.reverse(),votes:votes.reverse(),executions:executions.reverse(),resolutions:resolutions.reverse() });
 }

@@ -2,6 +2,9 @@ import type { Alignment } from '../domain/alignment.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
+import type { DayPrivateVisitRequest } from '../day/ability-types.js';
+import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { isPubliclyAlive, resolveDayPrivateVisit } from '../day/abilities.js';
 
 /**
  * 命令面（Architecture.md §9「引擎命令面与阶段推进」）。
@@ -27,7 +30,7 @@ export interface PlayerActor {
 }
 
 export type CommandActor = StorytellerActor | PlayerActor;
-export type PrivateVisitRequest = { readonly type: 'savant' } | { readonly type: 'artist'; readonly question: string };
+export type PrivateVisitRequest = DayPrivateVisitRequest;
 
 /**
  * 夜晚结束、进入白天。
@@ -102,6 +105,7 @@ export interface PublicClaimCommand {
   readonly type: 'publicClaim';
   readonly actor: PlayerActor;
   readonly claim: PublicClaim;
+  readonly intentId?: string;
 }
 
 /**
@@ -199,7 +203,7 @@ function commandRule(type: CommandType): CommandRule | undefined {
  * `enterDay` / `enterNight` 的方向与不变量交给 `engine/phase-machine.ts`，
  * 也不在这里重复。
  */
-export function assertCommand(state: GameState, command: Command): void {
+export function assertCommand(state: GameState, command: Command, registry?: CharacterRegistry): void {
   const rule = commandRule(command.type);
   if (!rule) {
     throw new CommandError(`unknown command type: ${String(command.type)}`);
@@ -228,9 +232,14 @@ export function assertCommand(state: GameState, command: Command): void {
 
   switch (command.type) {
     case 'privateVisit':
-      if (!findPlayer(state, command.actor.seat)?.alive) throw new CommandError('only living players can visit privately');
-      if (command.request?.type !== 'savant' && command.request?.type !== 'artist') throw new CommandError('invalid private visit request');
-      if (command.request.type === 'artist' && (typeof command.request.question !== 'string' || !command.request.question.trim() || command.request.question.length > 4096)) throw new CommandError('artist requires a question');
+      if (!command.request || typeof command.request.type !== 'string' || !command.request.type.trim()) throw new CommandError('invalid private visit request');
+      if (command.request.question !== undefined && typeof command.request.question !== 'string') throw new CommandError('invalid private visit question');
+      {
+        const definition = registry ? resolveDayPrivateVisit(registry, command.request) : undefined;
+        if (registry && !definition) throw new CommandError('unknown private visit request');
+        if (!isPubliclyAlive(state, command.actor.seat) && !definition?.allowDead) throw new CommandError('only living players can visit privately');
+        definition?.validate?.(command.request);
+      }
       if (typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('a stable intentId is required');
       return;
     case 'judgeMadness':
@@ -253,10 +262,11 @@ export function assertCommand(state: GameState, command: Command): void {
     case 'endNominations':
       return;
     case 'publicClaim':
-      if (command.claim.type === 'slayer' || command.claim.type === 'moonchild') {
+      if (command.intentId !== undefined && (typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId))) throw new CommandError('a stable declaration intentId is required');
+      if ('target' in command.claim) {
         assertSeat(state, command.claim.target, 'target');
-        if (typeof command.claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.claim.intentId)) throw new CommandError('a stable declaration intentId is required');
       }
+      if ('intentId' in command.claim && (typeof command.claim.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.claim.intentId))) throw new CommandError('a stable declaration intentId is required');
       return;
     case 'startVote':
       return;

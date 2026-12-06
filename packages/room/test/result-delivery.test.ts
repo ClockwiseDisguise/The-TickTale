@@ -236,21 +236,20 @@ it('reuses an interrupted declaration result while voting stays paused until pub
     declaration = game.interruptDeclaration(claim, actor);
     void declaration.catch(() => {});
     await reviewDeclarationForTest(game);
-    await expect.poll(() => game.pending.some(pending => pending.kind === 'storyteller')).toBe(true);
+    await expect.poll(() => game.snapshot(st).declarationPresentation?.stage).toBe('revealing');
     const before = draws;
-    game.answer(game.pending.find(pending => pending.kind === 'storyteller')!.id, { confirmed: true }, true);
     await flush();
-    expect(draws).toBe(before + 1);
+    expect(draws).toBe(before);
     expect(game.interruptDeclaration(claim, actor)).toBe(declaration);
     expect(game.snapshot(actor).declarationResult).toBeUndefined();
     expect(() => game.advanceVote(vote.id)).toThrow();
-    expect(publicationIds.at(-1)).toContain('publicClaim');
+    expect(game.snapshot(actor).declarationPresentation).toMatchObject({ revealAt: now + 2250 });
     now += 100_000; game.tick(); await declaration;
     expect(game.snapshot(actor).declarationResult?.text).toBe('没有发生任何事');
     expect(game.snapshot(st).voting?.cursor).toBe(0);
     for (let index = 0; index < vote.order.length; index++) game.advanceVote(vote.id);
     await ballot;
-    expect(draws).toBe(before + 1);
+    expect(draws).toBe(before);
     expect(game.state.journal.entries.filter(entry => entry.event.type === 'declaration.resolved')).toHaveLength(1);
     expect(game.state.journal.entries.filter(entry => entry.event.type === 'vote.cast')).toHaveLength(1);
   } finally { game.close(); await declaration?.catch(() => {}); await ballot?.catch(() => {}); }

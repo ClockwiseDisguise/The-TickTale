@@ -18,6 +18,7 @@ import { createNightScheduler } from './night-scheduler.js';
  * 都不需要认识具体上下文长什么样。
  */
 export interface NightContextRequest {
+  readonly groupId?: string;
   /** 要行动的那个座位，从状态里现读出来的记录。 */
   readonly owner: Player;
   /**
@@ -136,6 +137,7 @@ export async function runNight(
         const instanceId = abilityIdentityFor(player, entry.role).instanceId;
         if (entry.run && !entry.wakeSuppressed) {
           const context = await deps.buildContext({
+            ...(entry.id ? { groupId: entry.id } : {}),
             owner: player,
             role: entry.role,
             nightNumber,
@@ -152,6 +154,7 @@ export async function runNight(
             abilityIdentityFor(current, entry.role).instanceId === instanceId
           ) {
             const context = await deps.buildContext({
+              ...(entry.id ? { groupId: entry.id } : {}),
               owner: current,
               role: entry.role,
               nightNumber,
@@ -166,7 +169,7 @@ export async function runNight(
       }
       if(deps.registry.get(entry.role)?.team==='demon'&&state.arbitraryDeathNight===nightNumber){
         const owner=findPlayer(state,entry.owner.seat);
-        if(owner)await(await deps.buildContext({owner,role:owner.role,nightNumber,night:scheduler.controlFor(owner.seat,owner.role)})).nightDeathPolicy.resolve();
+        if(owner)await(await deps.buildContext({owner,role:owner.role,nightNumber,night:scheduler.controlFor(owner.seat,owner.role),...(entry.id?{groupId:entry.id}:{})})).nightDeathPolicy.resolve();
       }
       entry = scheduler.takeNext();
     }

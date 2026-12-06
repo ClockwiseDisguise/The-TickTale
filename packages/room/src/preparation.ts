@@ -247,6 +247,7 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
   }) }));
   return {
     ...roomSetupView(room, registry),
+    confirmRoutineActions: room.confirmRoutineActions ?? true,
     distribution: { current, target }, setupIssues, presetCandidates,
     rolePresets,
     pendingChoices: pendingChoices(room, registry),
