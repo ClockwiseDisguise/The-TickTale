@@ -207,8 +207,9 @@ export function createActionCardState(perceived: (seat: number) => string | unde
         if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails, actualResult: structuredClone(event) };
       }
     } else if (event.type === 'grimoire.display') {
-      const content: CardContent = { type: 'grimoireReceipt', completed: event.state === 'ended' };
-      build(`grimoire:${entry.id}`, ref, clock, content, source);
+      const phaseKey = phaseOf(clock);
+      const existing = [...truth.values()].findLast(card => card.phaseKey === phaseKey && card.content.type === 'grimoireReceipt');
+      if (existing) update(existing, { type: 'grimoireReceipt', completed: event.state === 'ended' }, event.state === 'ended' ? 'settled' : 'accepted');
     }
   }
   function deliveredToPlayer(entry: JournalEntry, eventId?: string) {
@@ -240,9 +241,12 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       update(card, card.content, 'delivered');
     } else if (event.type === 'grimoire.display') {
       const content: CardContent = { type: 'grimoireReceipt', completed: event.state === 'ended' };
-      const card = build(`grimoire:${entry.id}`, ref, clock, content, { roleId: perceived(seat) }, seat);
+      const phaseKey = phaseOf(clock);
+      const key = `grimoire:${phaseKey}`;
+      const existing = playerCards(seat).get(key);
+      const card = existing ?? build(key, ref, clock, content, { roleId: perceived(seat) }, seat);
       if (eventId) card.eventId = eventId;
-      update(card, content, 'delivered');
+      update(card, content, event.state === 'ended' ? 'completed' : 'delivered');
     }
   }
   function complete(phaseKey: PhaseKey, completedAt: number) {

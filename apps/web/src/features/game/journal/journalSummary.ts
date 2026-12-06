@@ -732,6 +732,15 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       continue;
     }
 
+    // 7. Drop redundant Fortune Teller choice-only row when immediately followed by its demonAmongTwo receipt:
+    if (event.type === 'information.received' && event.actualMessage.type === 'demonAmongTwo'
+      && previous.entries.every(item => item.event.type === 'choice.made' || item.event.type === 'action.started')
+      && previous.entries.some(item => item.event.type === 'choice.made' && item.event.chooserSeat === event.recipientSeat
+        && selectedMessageTargets([item.event], event.actualMessage))) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], row.text);
+      continue;
+    }
+
     combined.push(row);
   }
   return combined;
@@ -777,6 +786,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
+
+    if (entry.event.type === 'setup.applied' && entry.event.rule === 'redHerring') return `redHerring:${entry.id}`;
 
     if (entry.actionId && entry.audience.kind !== 'public') {
       const meta = actionAbilities.get(entry.actionId);

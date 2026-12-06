@@ -79,7 +79,8 @@ async function divine(ctx: NightContext): Promise<void> {
     const evaluate = (identities: ReadonlyMap<number, { team: string }>): GameInformation => message([first, second]
       .some(player => player.seat === redHerringSeat || identities.get(player.seat)?.team === 'demon'));
     await deliverInformationPlan(ctx, registration, { prompt: '请告知占卜师选择的两名玩家中有无恶魔：', outcomes: await registrationOutcomes(ctx, registration, evaluate, identity => identity.team === 'demon' ? 'demon' : 'other'),
-      messages: [message(false), message(true)], actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: [first.seat, second.seat] });
+      messages: [message(false), message(true)], actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: [first.seat, second.seat],
+      ...(redHerringSeat !== undefined ? { referenceDetails: { redHerringSeat, redHerringSelected: first.seat === redHerringSeat || second.seat === redHerringSeat } } : {}) });
   });
 }
 /** 占卜师：每夜选两名玩家，得知他们之中是否有恶魔；始终有一名善良干扰项。 */

@@ -119,6 +119,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   readonly messages: readonly GameInformation[];
   readonly actual?: GameInformation;
   readonly consideredSeats?: number[];
+  readonly referenceDetails?: Record<string, unknown>;
 }): Promise<GameInformation> {
   const forced = forcedFalseInformation(ctx); const malady = impaired(ctx);
   const hasRuling = registration.queries.some(query => query.candidates.length > 1);
@@ -168,7 +169,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   } };
   const forcedReference = forced && options.outcomes.some(outcome => !outcome.arbitrary);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
-    reference: { reason: forcedReference ? 'vortox' : malady ? 'malady' : 'information', ...(options.actual ? { truth: options.actual } : {}) } });
+    reference: { reason: forcedReference ? 'vortox' : malady ? 'malady' : 'information', ...(options.actual ? { truth: options.actual } : {}), ...(options.referenceDetails ?? {}) } });
   const selected = resolveInformationPlanAnswer(plan, answer);
   const row = rows[planOptions.findIndex(option => option.id === selected.id)]!;
   const variant = byId.get(answer.registrationVariantId ?? defaultVariantByOption[selected.id] ?? row.variants[0]!)!;

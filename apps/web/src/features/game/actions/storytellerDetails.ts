@@ -19,6 +19,11 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
   if (reference.drunk === true) result.push('该玩家当前醉酒，能力不会正常生效');
   else if (reference.poisoned === true) result.push('该玩家当前中毒，能力不会正常生效');
   else if (reference.impaired === true) result.push('该玩家受醉毒或伪装影响，能力不会正常生效');
+  if (typeof reference.redHerringSeat === 'number') {
+    result.push(reference.redHerringSelected
+      ? `${name(reference.redHerringSeat)}是占卜师的干扰项，本次会被视为恶魔`
+      : `占卜师的干扰项是${name(reference.redHerringSeat)}`);
+  }
 
   const registrations = Array.isArray(details.registration) ? details.registration : details.registration ? [details.registration] : [];
   for (const value of registrations) {
