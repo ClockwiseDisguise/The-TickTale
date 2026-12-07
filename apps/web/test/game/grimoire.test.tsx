@@ -11,17 +11,17 @@ const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_st
 vi.mock('../../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
 beforeEach(()=>{sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
-it('renders the authorized Drunk disguise and consumed vote without changing ordinary seats, then clears both',()=>{
- const snapshot=playerSnapshot({grimoire:{state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:2,role:'drunk',perceivedRole:'washerwoman',alignment:'good',alive:false,drunk:true,poisoned:false,deadVoteAvailable:false}]}});
+it.each(['drunk','test-mask'])('renders authorized perception and consumed vote independently of role %s, then clears both',role=>{
+ const snapshot=playerSnapshot({grimoire:{state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:2,role,perceivedRole:'washerwoman',alignment:'good',alive:false,drunk:true,poisoned:false,deadVoteAvailable:false}]}});
  const table=grimoireTable(snapshot);
  expect(table.seats[1]).toMatchObject({deadVoteUsed:true,perceivedReveal:'Washerwoman'});
  expect(snapshot.seats[1]).toMatchObject({alive:true,deadVoteUsed:false});
  const props={selection:null,onChoose(){},onSeat(){},onManage(){},now:0};
  const {rerender}=render(<SeatRing {...props} snapshot={table}/>);
- expect(screen.getByLabelText('2号酒鬼认知角色：洗衣妇')).toBeTruthy();
+ expect(screen.getByLabelText('2号认知角色：洗衣妇')).toBeTruthy();
  expect(screen.queryByRole('button',{name:/设置2号酒鬼/})).toBeNull();
  rerender(<SeatRing {...props} snapshot={grimoireTable({...snapshot,grimoire:undefined})}/>);
- expect(screen.queryByLabelText('2号酒鬼认知角色：洗衣妇')).toBeNull();
+ expect(screen.queryByLabelText('2号认知角色：洗衣妇')).toBeNull();
 });
 function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
  const {configuration:_,...base}=networkSnapshot();
@@ -58,7 +58,7 @@ it('opens the readonly left table only after server projection and clears secret
 it('edits prepared seats with typed controls and preserves the decision draft through revisions',()=>{
  const snapshot=hostSnapshot(); const send=vi.fn();
  const decision:import('@ticktale/protocol').DecisionDto={id:'prepare-spy',kind:'storyteller',type:'grimoire',prompt:'向 4 号展示魔典',actorSeat:4,roleId:'spy',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
-  grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp','drunk'],perceivedRoles:['washerwoman','librarian'],players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true,perceivedRole:null,deadVoteAvailable:true}]}};
+  grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp','drunk'],perceivedRoles:['washerwoman','librarian'],perceptionRoles:{drunk:['washerwoman','librarian']},players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true,perceivedRole:null,deadVoteAvailable:true}]}};
  let request: Parameters<BeginSelection>[0] | undefined;
  const begin: BeginSelection = value => { request = value; };
  const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send} begin={begin}/>);
@@ -71,12 +71,12 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  expect(screen.getByRole('button',{name:'1号角色'}).textContent).toContain('洗衣妇');
  expect(document.querySelector('textarea')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'1号角色'}));act(()=>request!.complete(['Drunk']));
- fireEvent.click(screen.getByRole('button',{name:'1号酒鬼认知角色'}));
+ fireEvent.click(screen.getByRole('button',{name:'1号认知角色'}));
  expect(request?.eligible).toEqual(['Washerwoman','Librarian']);
  act(()=>request!.complete(['Librarian']));
  expect(send).not.toHaveBeenCalled();
- rerender(<GrimoirePreparation decision={{ ...decision, grimoire: { ...decision.grimoire!, perceivedRoles: ['washerwoman'] } }} snapshot={snapshot} send={send} begin={begin}/>);
- expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).toContain('洗衣妇');
+ rerender(<GrimoirePreparation decision={{ ...decision, grimoire: { ...decision.grimoire!, perceivedRoles: ['washerwoman'], perceptionRoles:{drunk:['washerwoman']} } }} snapshot={snapshot} send={send} begin={begin}/>);
+ expect(screen.getByRole('button',{name:'1号认知角色'}).textContent).toContain('洗衣妇');
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
@@ -102,4 +102,15 @@ it('shows ended Spy display after reconnect without restoring secret rows, then 
  await act(async()=>transport.receive(projection('awaiting')));
  expect(screen.queryByText('本夜魔典展示已结束，等待黎明。')).toBeNull();
  expect((screen.getByRole('button',{name:'查看魔典'}) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('edits perception declared by an arbitrary role using its own two candidates',()=>{
+ const snapshot=hostSnapshot();let request:Parameters<BeginSelection>[0]|undefined;
+ const decision:import('@ticktale/protocol').DecisionDto={id:'arbitrary-display',kind:'storyteller',type:'grimoire',prompt:'展示',actorSeat:4,roleId:'test-reader',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
+ grimoire:{type:'grimoire',editable:true,roles:['test-mask'],perceivedRoles:['washerwoman','librarian'],perceptionRoles:{'test-mask':['washerwoman','librarian']},players:[{seat:1,role:'test-mask',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:true}]}};
+ render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={vi.fn()} begin={value=>{request=value;}}/>);
+ fireEvent.click(screen.getByRole('button',{name:'1号认知角色'}));
+ expect(request?.eligible).toEqual(['Washerwoman','Librarian']);
+ act(()=>request!.complete(['Librarian']));
+ expect(screen.getByRole('button',{name:'1号认知角色'}).textContent).toContain('图书管理员');
 });

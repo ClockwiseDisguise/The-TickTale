@@ -40,8 +40,6 @@ function harness(answers: readonly number[], extras: readonly CharacterPlugin[] 
   contexts = createContextFactory({
     state, registry, pluginStates, deathResolver: death,
     gateway: createStubDecisionGateway([
-      ...(registry.byTeam('minion').length ? [true] : []),
-      true, ['washerwoman', 'chef', 'empath'],
       ...answers.map(seat => [seat]),
     ], { autoConfirm: true }),
     random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
@@ -89,13 +87,13 @@ function harness(answers: readonly number[], extras: readonly CharacterPlugin[] 
   };
 }
 describe('普卡：可信插件管理跨夜中毒', () => {
-  it('首夜先完成邪恶互认与恶魔伪装，再在普卡时段下毒', async () => {
+  it('五人局首夜跳过系统互认，仍在普卡时段下毒', async () => {
     let checkedBeforePoison = false;
     const h = harness([2], [{
         id: 'villager-3', team: 'minion', firstNightOrder: 20, hooks: {
           onFirstNight: async (ctx) => {
             expect(ctx.players.find(player => player.seat === 2)?.status.poisoned).toBe(false);
-            expect(h.state.journal.entries.filter(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type !== 'identity')).toHaveLength(3);
+            expect(h.state.journal.entries.filter(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type !== 'identity')).toHaveLength(0);
             checkedBeforePoison = true;
           },
         }
@@ -104,16 +102,7 @@ describe('普卡：可信插件管理跨夜中毒', () => {
     await h.night(1);
     expect(checkedBeforePoison).toBe(true);
     const info = h.state.journal.entries.filter(entry => entry.event.type === 'information.received');
-    expect(info.map(entry => (entry.event.type === 'information.received' ? entry.event.actualMessage : entry.event).type)).toEqual(['evilRecognition', 'evilRecognition', 'demonBluffs']);
-    expect(info[0]?.audience).toEqual({
-      kind: 'seat', seat: 3
-    });
-    expect(info[1]?.audience).toEqual({
-      kind: 'seat', seat: 1
-    });
-    expect((info[2]?.event.type === 'information.received' ? info[2].event.actualMessage : undefined)).toMatchObject({
-      bluffs: ['washerwoman', 'chef', 'empath']
-    });
+    expect(info).toEqual([]);
     expect(statusOf(h.players[1]!).poisoned).toBe(false);
     await h.end(drunk);
   });

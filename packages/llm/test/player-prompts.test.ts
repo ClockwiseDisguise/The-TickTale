@@ -123,6 +123,28 @@ async function playerContent(): Promise<PlayerContent> {
   };
 }
 
+it('serializes recognition uncertainty without upgrading the first candidate or a Magician to a known teammate', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' });
+  const input: PlayerContext = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil',
+    table: [...context.self.table, { seat: 3, name: '三号', alive: true }] },
+    information: [
+      { id: 'r', day: 0, phase: 'night', text: '正式互认候选',
+        recognition: { audience: 'demon', demons: [1], minions: [3, 2] } },
+      { id: 'w', day: 0, phase: 'night', text: '寡妇在场', roleInPlay: 'widow' },
+    ] };
+  const user = JSON.parse(buildPlayerMessages(content, fixed, input,
+    { kind: 'choosePlayers', candidates: [3, 2], min: 1, max: 1 })[1].content);
+  expect(user.information[0].entries).toEqual([
+    { text: '正式互认候选', recognition: { audience: 'demon', demons: [1], minions: [3, 2] } },
+    { text: '寡妇在场', roleInPlay: 'widow' },
+  ]);
+  expect(user.task.candidateHints).toEqual([
+    { seat: 3, alive: true, recognitionCandidate: 'minion' },
+    { seat: 2, alive: true, recognitionCandidate: 'minion' },
+  ]);
+});
+
 it.each([1, 2])('keeps the alignment-shared prefix on appending a day %i public entry', async day => {
   const content = await playerContent();
   const input = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil' as const } };

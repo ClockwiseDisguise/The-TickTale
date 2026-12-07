@@ -47,6 +47,8 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'noOutsiders': return '没有外来者在场。';
     case 'noMinions': return '没有可告知的爪牙。';
     case 'noExecutionToday': return '今天没有玩家死于处决。';
+    case 'roleInPlay': return `${roleName(message.role)}在场。`;
+    case 'teamRecognition': return `恶魔候选：${message.demons.map(player=>name(player.seat)).join('、') || '无'}；爪牙候选：${message.minions.map(player=>name(player.seat)).join('、') || '无'}。`;
     case 'evilRecognition': return `恶魔：${name(message.demon.seat)}；爪牙：${message.minions.map(p => name(p.seat)).join('、') || '无'}。`;
     case 'demonBluffs': return `恶魔伪装：${message.bluffs.map(roleName).join('、') || '无'}。`;
     default: {

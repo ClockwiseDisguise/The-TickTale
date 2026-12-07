@@ -53,6 +53,30 @@ function chat(publishOrder: number, seq: number, body: string, to?: AuthorizedSe
       ...(to === undefined ? {} : { recipient: { accountId: 'recipient', displayName: '收件人' } }) } };
 }
 
+it('preserves delivered candidate arrays and role-in-play receipts without inferring true roles or exposing sources', async () => {
+  const audience = { kind: 'seat', seat: 1 } as const;
+  const recognition = journal(1, 1, { type: 'information.received', recipientSeat: 1, channel: 'setup',
+    actualMessage: { type: 'teamRecognition', audience: 'minions', demons: [{ seat: 3 }, { seat: 2 }], minions: [{ seat: 1 }] } }, audience);
+  const inPlayBase = journal(2, 2, { type: 'information.received', recipientSeat: 1, channel: 'ability',
+    actualMessage: { type: 'roleInPlay', role: 'widow' } }, audience);
+  const inPlay = { ...inPlayBase, entry: { ...inPlayBase.entry, actorSeat: 3, actionId: 'hidden-source-action' } };
+  const wrong = journal(3, 3, { type: 'information.received', recipientSeat: 2, channel: 'setup',
+    actualMessage: { type: 'teamRecognition', audience: 'demon', demons: [{ seat: 2 }], minions: [{ seat: 3 }] } }, { kind: 'seat', seat: 2 });
+  const store = createSeatFactsStore(historyBinding(seatHistory([recognition, inPlay, wrong])).binding);
+  try {
+    await store.initialize();
+    const facts = store.read();
+    expect(facts.information).toHaveLength(2);
+    expect(facts.information[0]).toMatchObject({ recognition: { audience: 'minions', demons: [3, 2], minions: [1] } });
+    expect(facts.information[0]?.recognition).not.toHaveProperty('demon');
+    expect(facts.information[1]).toMatchObject({ roleInPlay: 'widow' });
+    expect(facts.information[1]).not.toHaveProperty('source');
+    expect(facts.information[1]).not.toHaveProperty('abilitySource');
+    expect(facts.information[1]).not.toHaveProperty('actorSeat');
+    expect(JSON.stringify(facts)).not.toContain('hidden-source-action');
+  } finally { store.dispose(); }
+});
+
 type AuthorizedSeatEventChat = Extract<AuthorizedSeatEvent, { kind: 'chat' }>;
 
 it('keeps evil-group messages labeled as private without advancing the public speech cursor', async () => {

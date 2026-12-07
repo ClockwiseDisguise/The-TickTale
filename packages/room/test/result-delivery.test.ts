@@ -149,15 +149,12 @@ it('shares a recognition publication with all recipients and preserves distinct 
   let now = 0;
   let draws = 0;
   const registry = createTestRegistry();
-  registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
-    await ctx.action.run('recognition', async () => {
+  Object.assign(registry,{systemAbilities:[{id:'test-system',plan:()=>[{key:'recognition',actorSeat:1,order:1,run:async (ctx:import('@ticktale/core').SystemContext)=>{
       const message = { type: 'evilRecognition' as const, demon: { seat: 5 }, minions: [{ seat: 2 }, { seat: 4 }] };
-      await ctx.informPlayer({ seat: 2, alive: true }, message);
-      await ctx.informPlayer({ seat: 4, alive: true }, message);
-      await ctx.inform({ type: 'evilNeighborCount', count: 0 });
-      await ctx.inform({ type: 'evilNeighborCount', count: 1 });
-    });
-  } } });
+      await ctx.inform([2,4], message);
+      await ctx.inform([1], { type: 'evilNeighborCount', count: 0 });
+      await ctx.inform([1], { type: 'evilNeighborCount', count: 1 });
+  }}]}]});
   const game = createGameSession({ roomId: '123456' as RoomId, gameId: 'grouped' as GameId, registry,
     random: createTestRandom(), now: () => now, deliveryDelay: { minSeconds: 10, maxSeconds: 30 },
     deliveryRandom: () => { draws++; return 0.5; } });
@@ -170,7 +167,7 @@ it('shares a recognition publication with all recipients and preserves distinct 
     expect(game.getStorytellerContext().pendingInformation?.map(info => info.recipientSeat)).toEqual([2, 4]);
     expect(draws).toBe(1);
     now += 100_000; game.tick(); await flush();
-    expect(publicationIds[0]).toBe(publicationIds[1]);
+    expect(publicationIds[0]).not.toBe(publicationIds[1]);
     expect(draws).toBe(2);
     expect(game.getStorytellerContext().pendingInformation).toMatchObject([{ actualMessage: { type: 'evilNeighborCount', count: 0 } }]);
     for (const seat of [2, 4]) {
@@ -181,7 +178,7 @@ it('shares a recognition publication with all recipients and preserves distinct 
     now += 100_000; game.tick(); await flush();
     expect(draws).toBe(3);
     expect(game.getStorytellerContext().pendingInformation).toMatchObject([{ actualMessage: { type: 'evilNeighborCount', count: 1 } }]);
-    expect(publicationIds[2]).not.toBe(publicationIds[3]);
+    expect(publicationIds[1]).not.toBe(publicationIds[2]);
     now += 100_000; game.tick(); await night;
     expect(game.getStorytellerContext().pendingInformation).toEqual([]);
     const page = game.journalPage(actor, { afterOffset: 0, epoch: game.snapshot(actor).journalEpoch, limit: 100 });

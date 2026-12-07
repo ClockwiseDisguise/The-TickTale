@@ -74,9 +74,16 @@ function projectEvent(event: AuthorizedSeatEvent, seat: number): ProjectedEvent 
     } };
     case 'choice.passed': return { action: record };
     case 'information.received': return { information: { ...record,
+      ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'teamRecognition' ? { recognition: {
+        audience: entry.event.actualMessage.audience,
+        demons: entry.event.actualMessage.demons.map(player => player.seat),
+        minions: entry.event.actualMessage.minions.map(player => player.seat),
+      } } : {}),
       ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'evilRecognition' ? { recognition: {
         demon: entry.event.actualMessage.demon.seat, minions: entry.event.actualMessage.minions.map(player => player.seat),
       } } : {}),
+      ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'roleInPlay'
+        ? { roleInPlay: entry.event.actualMessage.role } : {}),
     } };
     case 'grimoire.display':
       return { action: record, ...(entry.event.state === 'opened' && event.grimoire

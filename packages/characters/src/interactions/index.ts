@@ -12,6 +12,13 @@ import { riotInteractions } from './riot/index.js';
 import { cerenovusInteractions } from './cerenovus/index.js';
 import { cannibalInteractions } from './cannibal/index.js';
 import { alHadikhiaInteractions } from './al-hadikhia/index.js';
+import { alchemistInteractions } from './alchemist/index.js';
+import { hereticInteractions } from './heretic/index.js';
+import { magicianInteractions } from './magician/index.js';
+import { lilMonstaInteractions } from './lil-monsta/index.js';
+import { spyInteractions } from './spy/index.js';
+import { summonerInteractions } from './summoner/index.js';
+import { widowInteractions } from './widow/index.js';
 
 export const officialInteractions = createInteractionRegistry([
   ...mathematicianInteractions,
@@ -26,4 +33,11 @@ export const officialInteractions = createInteractionRegistry([
   ...cerenovusInteractions,
   ...cannibalInteractions,
   ...alHadikhiaInteractions,
+  ...alchemistInteractions,
+  ...hereticInteractions,
+  ...magicianInteractions,
+  ...lilMonstaInteractions,
+  ...spyInteractions,
+  ...summonerInteractions,
+  ...widowInteractions,
 ], INTERACTION_RULES_VERSION);

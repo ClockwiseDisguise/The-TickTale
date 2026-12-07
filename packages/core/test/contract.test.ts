@@ -35,6 +35,14 @@ function codes(result: ReturnType<typeof validateCharacterContract>): string[] {
 }
 
 describe('validateCharacterContract', () => {
+  it('accepts the generic team-concealment declaration and rejects malformed values', () => {
+    const plugin = { id: 'custom-concealer', team: 'townsfolk', hooks: {},
+      recognition: { concealsTeam: true, project: (_ctx: unknown, plan: unknown) => plan } };
+    expect(validateCharacterContract(plugin).ok).toBe(true);
+    for (const value of [false, 'true', null]) {
+      expect(validateCharacterContract({ ...plugin, recognition: { ...plugin.recognition, concealsTeam: value } }).ok).toBe(false);
+    }
+  });
   it('accepts valid declarations, including order-only roles', () => {
     expect(validateCharacterContract(soldier).ok).toBe(true);
     expect(validateCharacterContract(washerwoman).ok).toBe(true);

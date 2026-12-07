@@ -11,7 +11,7 @@ it('requires the same complete seat shape for any authorized display and preserv
   expect(grimoireSchema.safeParse({ ...view, state: 'ready' }).success).toBe(false);
 });
 it('bounds prepared Drunk disguise choices and forbids disguise data on another role', () => {
-  const form = { type: 'grimoire', editable: true, roles: ['drunk', 'monk', 'imp'], perceivedRoles: ['monk'], players: [row] };
+  const form = { type: 'grimoire', editable: true, roles: ['drunk', 'monk', 'imp'], perceivedRoles: ['monk'], perceptionRoles: {drunk:['monk']}, players: [row] };
   expect(grimoireFormSchema.parse(form).players[0]).toEqual(row);
   for (const patch of [{ perceivedRole: 'imp' }, { perceivedRole: null }, { role: 'monk' }]) {
     expect(grimoireFormSchema.safeParse({ ...form, players: [{ ...row, ...patch }] }).success).toBe(false);

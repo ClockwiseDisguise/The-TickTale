@@ -1,3 +1,7 @@
+import { magician } from './townsfolk/magician.js';
+import { poppyGrower } from './townsfolk/poppy-grower.js';
+import { widow } from './minions/widow.js';
+import { evilInformation } from './system/evil-information.js';
 import { pukka } from './demons/pukka.js';
 import { goblin } from './minions/goblin.js';
 import { alsaahir } from './townsfolk/alsaahir.js';
@@ -100,6 +104,7 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
   const byId = new Map<RoleId, CharacterPlugin>(plugins.map((plugin) => [plugin.id, plugin]));
   const actionValue = (plugin: CharacterPlugin, firstNight: boolean): number | undefined => (firstNight ? plugin.firstNightOrder : plugin.order);
   return {
+    systemAbilities:[evilInformation],
     interactions,
     register: (plugin) => {
       byId.set(plugin.id, plugin);
@@ -206,6 +211,9 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   mastermind,
   poisoner,
   spy,
+  widow,
+  poppyGrower,
+  magician,
   scarletWoman,
   imp,
   pukka,

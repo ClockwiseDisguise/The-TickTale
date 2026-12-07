@@ -93,6 +93,8 @@ export interface DayState {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  systemRequests?: import('../system/recognition.js').SystemRequest[];
+  systemDeliveries?: string[];
   ruleState?: Record<string, import('./json.js').JsonValue>;
   retainedAbilities?: { source: number; sourceRole: string; sourceInstance: string; target: number; teams: readonly import('./alignment.js').Team[]; persistAfterSourceDeath?: boolean }[];
   arbitraryDeathNight?: number;

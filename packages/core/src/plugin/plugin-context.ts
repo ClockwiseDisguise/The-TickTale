@@ -121,6 +121,8 @@ export interface PluginContext<S extends PluginState = PluginState> {
       readonly deaths: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team; readonly tags: readonly DeathTag[] }[];
       readonly claims: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly claim: DeepReadonly<Extract<JournalEvent, { type: 'public.claim' }>['claim']> }[];
     };
+    abilityProviders(role: RoleId): readonly PluginPlayer[];
+    readonly systems: { request(systemId: string, key: string, night: number): void };
     readonly clock: { readonly phase: Phase; readonly dayNumber: number; readonly nightNumber: number };
     readonly nightAwakened: readonly number[];
     readonly nightExpectedAwakened: readonly number[];

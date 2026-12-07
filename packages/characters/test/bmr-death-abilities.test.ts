@@ -265,7 +265,6 @@ describe('刺客的限次穿透击杀', () => {
     const engine = createGameEngine({
       registry: createOfficialRegistry(),
       gateway: createStubDecisionGateway([
-        true, true, ['washerwoman', 'librarian', 'investigator'], // 首夜邪恶互认及伪装
         [2], [2], // 次夜：小恶魔先被茶艺师保护挡刀，刺客随后穿透保护
         [2], // 第三夜：小恶魔选死者；刺客已消耗，无需再给选择
       ], { autoConfirm: true }),

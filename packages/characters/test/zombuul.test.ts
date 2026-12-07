@@ -126,11 +126,11 @@ describe('僵怖的首次死亡与规则生死', () => {
 });
 
 describe('僵怖的条件夜杀', () => {
-  it('首夜仅安排互认和伪装，不选择杀人', async () => {
-    const h = await harness(table(), [true, true, ['washerwoman', 'librarian', 'investigator']]);
+  it('首夜角色不再安排互认，且不选择杀人', async () => {
+    const h = await harness(table(), []);
     await h.night(1);
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'choice.made')).toEqual([]);
-    expect(journalEntriesFor(h.state.journal, { kind: 'player', seat: 1 }).filter(entry => entry.event.type === 'information.received')).toHaveLength(2);
+    expect(journalEntriesFor(h.state.journal, { kind: 'player', seat: 1 }).filter(entry => entry.event.type === 'information.received')).toHaveLength(0);
     expect(h.state.players.every(player => player.alive)).toBe(true);
   });
 
@@ -238,7 +238,7 @@ describe('僵怖的条件夜杀', () => {
 it('真实引擎公开表现死亡、保持夜杀、限制提名，并在第二次死亡后善良获胜', async () => {
   const engine = createGameEngine({
     registry: await roleRegistry(),
-    gateway: createStubDecisionGateway([true, true, ['washerwoman', 'librarian', 'investigator'], [], [3], []], { autoConfirm: true }),
+    gateway: createStubDecisionGateway([[], [3], []], { autoConfirm: true }),
     random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
   });
   await engine.start({
@@ -270,7 +270,7 @@ it('真实引擎公开表现死亡、保持夜杀、限制提名，并在第二�
 it('猎手首枪命中僵怖时公开声明死亡，保留真实存活且游戏继续', async () => {
   const engine = createGameEngine({
     registry: await roleRegistry(),
-    gateway: createStubDecisionGateway([true, true, ['washerwoman', 'librarian', 'investigator']], { autoConfirm: true }),
+    gateway: createStubDecisionGateway([], { autoConfirm: true }),
     random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
   });
   await engine.start({

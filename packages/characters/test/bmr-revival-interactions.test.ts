@@ -167,7 +167,7 @@ describe('夜初已死亡的酒鬼由真实沙巴洛斯反刍', () => {
 
   it('首夜专属祖母伪装在反刍当夜立即重获一条假信息', async () => {
     const h = harness('drunk', [
-      'grandmother', true, ['chambermaid', 'empath', 'professor'],
+      'grandmother',
       [6], { type: 'playerRole', player: { seat: 6 }, role: 'courtier' },
       [2], [3], [2], [7], { type: 'playerRole', player: { seat: 7 }, role: 'professor' }, [4], [5],
     ]);

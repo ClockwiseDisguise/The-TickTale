@@ -6,7 +6,7 @@ type Clock = { phase: 'night' | 'day'; day: number };
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 type Card = Mutable<ActionCard>;
 type Source = ChoicePresentation & { actorSeat?: number; roleId?: string; presentation?: ActionPresentationRef;
-  type?: string;
+  type?: string; systemId?: string;
   prompt?: string; grantedByOther?: true; reference?: StorytellerCardDetails['reference'];
   form?: { type?: string;
     plan?: { id: string; revision: number; options: readonly { id: string; message: unknown }[] } } };
@@ -24,7 +24,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   const truth = new Map<string, Card>();
   const seats = new Map<number, Map<string, Card>>();
   const decisions = new Map<string, { truth: Card; own?: Card }>();
-  const actions = new Map<string, { role?: string; actor?: number; ref: ActionPresentationRef }>();
+  const actions = new Map<string, { role?: string; actor?: number; system?: true; ref: ActionPresentationRef }>();
   const seen = new Set<string>();
   const delivered = new Set<string>();
   const completions = new Map<PhaseKey, PhaseCompletion>();
@@ -76,7 +76,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const ref = source.presentation ?? { actionId: `decision:${decision.id}`, groupId: `decision:${decision.id}`, stepIndex: 0 };
     const key = keyOf(ref);
     const selection: CardContent = { type: 'selection', seats: [], roles: [], ...(source.prompt ? { prompt: source.prompt } : {}) };
-    const host = truth.get(key) ?? build(key, ref, clock, selection, source);
+    const host = truth.get(key) ?? build(key, ref, clock, selection, source.systemId ? {...source,roleId:undefined} : source);
     Object.assign(host, choicePresentationFor(source));
     if (source.grantedByOther) host.grantedByOther = true;
     if (host.viewer === 'storyteller') host.storytellerDetails = { ...host.storytellerDetails,
@@ -133,14 +133,14 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const key = keyOf(ref);
     const clock = { phase: entry.phase, day: entry.day };
     if (event.type === 'action.started' && entry.actionId) {
-      actions.set(entry.actionId, { role: event.role, actor: entry.actorSeat, ref });
+      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat, ref });
       return;
     }
     const action = actions.get(entry.actionId ?? '');
     const eventActor = 'sourceSeat' in event && typeof event.sourceSeat === 'number' ? event.sourceSeat
       : 'ownerSeat' in event && typeof event.ownerSeat === 'number' ? event.ownerSeat : undefined;
     const eventRole = 'role' in event && typeof event.role === 'string' ? event.role : undefined;
-    const source: Source = { actorSeat: entry.actorSeat ?? action?.actor ?? eventActor, roleId: action?.role ?? eventRole };
+    const source: Source = { actorSeat: entry.actorSeat ?? action?.actor ?? eventActor, roleId: action?.system ? undefined : action?.role ?? eventRole };
     if (event.type === 'choice.made' || event.type === 'choice.passed') {
       const content: CardContent = { type: 'selection', seats: event.type === 'choice.made' && 'seats' in event.selection ? [...event.selection.seats] : [],
         roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [] };
@@ -191,7 +191,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const targets = 'targetSeat' in event && typeof event.targetSeat === 'number' ? [event.targetSeat]
         : 'seat' in event && typeof event.seat === 'number' ? [event.seat] : [];
       const card = truth.get(key) ?? last ?? build(key, ref, clock, { type: 'status', key: 'history.settled', targets },
-        { ...source, roleId: source.roleId ?? ('role' in event && typeof event.role === 'string' ? event.role : undefined) });
+        { ...source, roleId: action?.system ? undefined : source.roleId ?? ('role' in event && typeof event.role === 'string' ? event.role : undefined) });
       if (card.viewer === 'storyteller') {
         card.storytellerDetails = { ...card.storytellerDetails, relatedEvents: [...(card.storytellerDetails.relatedEvents ?? []), structuredClone(event)].slice(-100) };
         if (card.content.type === 'status') card.content = { ...card.content,

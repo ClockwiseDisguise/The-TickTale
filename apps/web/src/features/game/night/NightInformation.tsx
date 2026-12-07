@@ -35,7 +35,7 @@ export function ChoiceResultCard({ playerIds, roleIds, seats, label = '已提交
 }
 
 function InformationPlayer({ id, seats, roleLabel }: { id: string; seats: Seat[]; roleLabel?: string }) {
-  const seat = seats.find(item => item.id === id);
+  const seat = seats.find(item => item.id === id || String(item.number) === id);
   return <div className="information-card__item" role="listitem">
     <PlayerToken seat={seat} showRevealedRole={false} />
     {seat ? <SeatLabels seat={seat} roleLabel={roleLabel} /> : <div className="seat-labels">
@@ -68,9 +68,9 @@ export function InformationContent({ info, seats, showDescription = true }: { in
   const description = showDescription ? info.text : undefined;
   return <>
     {info.recognition && <InformationCard label="邪恶互认">{[
-      { label: '恶魔', ids: info.recognition.demonId ? [info.recognition.demonId] : [] },
+      { label: (info.recognition.demonIds?.length ?? 0) > 1 ? '恶魔候选' : '恶魔', ids: info.recognition.audience === 'demon' ? [] : info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : []) },
       { label: '爪牙', ids: info.recognition.minionIds },
-    ].flatMap(group => group.ids.map(id => <InformationPlayer key={id} id={id} seats={seats} roleLabel={group.label} />))}</InformationCard>}
+    ].flatMap(group => group.ids.map(id => <InformationPlayer key={`${group.label}:${id}`} id={id} seats={seats} roleLabel={group.label} />))}</InformationCard>}
     {!info.recognition && !(info.messageType === 'demonBluffs' && info.roleIds?.length) && (hasTokens || description) &&
       <InformationCard label={label} description={description}>
         {hasTokens && <>

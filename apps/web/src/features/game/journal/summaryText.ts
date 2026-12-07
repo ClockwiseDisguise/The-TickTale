@@ -93,6 +93,11 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noOutsiders': return '场上没有外来者';
     case 'noMinions': return '没有可告知的爪牙';
     case 'noExecutionToday': return '今天无人死于处决';
+    case 'roleInPlay': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'teamRecognition': {
+      if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
+      return renderInformation(message, name).replace(/[。]+$/u, '');
+    }
     case 'evilRecognition': {
       const others = message.minions.filter(player => player.seat !== recipient).map(player => player.seat);
       if (recipient === message.demon.seat) {

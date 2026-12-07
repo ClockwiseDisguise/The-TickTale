@@ -32,6 +32,7 @@ export function validPlayerCountRange({ min, max, allowedCounts }: PlayerCountRa
 
 /** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
 export interface QuestionSource {
+  readonly systemId?: string;
   readonly presentation?: ActionPresentationRef;
   /** Original ability read; actorSeat/roleId still describe the responding plugin. */
   readonly registrationQuery?: RegistrationQuery;
@@ -91,6 +92,8 @@ export interface BluffsForm {
 
 export interface RecognitionForm {
   readonly type: 'recognition';
+  readonly demons?: readonly PlayerRef[];
+  readonly recipientSeats?: readonly number[];
   readonly audience: 'minions' | 'demon';
   readonly demon: PlayerRef;
   readonly minions: readonly PlayerRef[];
@@ -133,8 +136,8 @@ export interface MadnessForm {
 }
 export interface GrimoireSeat {
   readonly seat: number;
-  readonly role: string;
-  readonly alignment: 'good' | 'evil';
+  readonly role: string | null;
+  readonly alignment: 'good' | 'evil' | null;
   readonly alive: boolean;
   readonly drunk: boolean;
   readonly poisoned: boolean;
@@ -147,6 +150,7 @@ export interface GrimoireForm {
   readonly players: readonly GrimoireSeat[];
   readonly roles: readonly string[];
   readonly perceivedRoles: readonly string[];
+  readonly perceptionRoles?: Readonly<Record<string, readonly string[]>>;
 }
 export interface ConfirmationForm { readonly type: 'confirmation' }
 export interface BooleanRulingForm { readonly type: 'booleanRuling'; readonly yesLabel: string; readonly noLabel: string }

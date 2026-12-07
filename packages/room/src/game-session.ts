@@ -236,6 +236,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const delivery = createDeliveryClock(deps.deliveryDelay ?? DEFAULT_DELIVERY_DELAY, now, deps.deliveryRandom);
   let members = [...(deps.members ?? [])];
   let evilChatMembers: ChatParticipant[] | undefined;
+  // Frozen from public setup: availability cannot reveal who is in play or healthy.
+  let fixedEvilChatAllowed = false;
   const publicStatements: NonNullable<StorytellerContextSnapshot['publicStatements']>[number][] = [];
   let scriptRoles: StorytellerContextSnapshot['scriptRoles'] = [];
   const seatNames = members.flatMap(({ seat, displayName }) => seat !== null && displayName !== undefined ? [{ seat, name: displayName }] : []);
@@ -396,7 +398,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   /** 提交边界：新的基线快照 + 增量维护送达索引与公开生死。 */
   function commitBaseline(state: GameState): GameState {
     baseline = cloneBaseline(state);
-    if (evilChatMembers === undefined && state.phase === 'day' && state.dayNumber >= 1) {
+    if (fixedEvilChatAllowed && evilChatMembers === undefined && state.phase === 'day' && state.dayNumber >= 1) {
       const evilSeats = new Set(state.players.filter(player => player.alignment === 'evil').map(player => player.seat));
       evilChatMembers = members.flatMap(member => member.seat !== null && evilSeats.has(member.seat)
         ? [{ accountId: member.accountId, displayName: member.displayName ?? String(member.seat) }] : []);
@@ -593,7 +595,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const result = source.open(form ? { ...request, question: { ...request.question, form } } : request);
       const decision = source.pending().find(decision => decision.id === request.id);
       if (decision && form && question.actorSeat !== undefined) {
-        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer));
+        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability);
       }
       if (decision && engine.state.phase === 'night') actionState.opened(decision, engine.state.dayNumber + 1);
       if (decision) cardState.opened(decision, { phase: engine.state.phase, day: engine.state.dayNumber });
@@ -624,15 +626,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const routine = createRoutineConfirmationControl(gateway, changed, deps.confirmRoutineActions ?? true);
   engine = createGameEngine({
     deferFirstNight: true,
-    beforeInformation: async (seat, message, actionId) => {
-      const recognition = message.type === 'evilRecognition' && actionId
-        ? publicationId('recognition', actionId, seat === message.demon.seat ? 'demon' : 'minions') : undefined;
-      // The journal cursor distinguishes repeated messages inside one action.
-      // Recognition instead shares one publication across its whole audience.
-      const batchId = recognition ?? publicationId('information', actionId ?? operation,
+    beforeInformation: async (seat, message, actionId, informationDelivery) => {
+      const batchId = informationDelivery?.batchId ?? publicationId('information', actionId ?? operation,
         engine.state.journal.entries.at(-1)?.seq ?? 0, seat, message);
-      const recipients = recognition && message.type === 'evilRecognition'
-        ? seat === message.demon.seat ? [seat] : message.minions.map(player => player.seat) : [seat];
+      const recipients = informationDelivery?.recipientSeats ?? [seat];
       // Receipts are appended only after publication; keep the validated result
       // in the host read model while the recipient is waiting.
       const actualMessage = structuredClone(message);
@@ -1079,6 +1076,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         const metadata = deps.roleMetadata?.(id);
         return { id, ...metadata, team: metadata?.team ?? deps.registry.get(id)?.team };
       });
+      fixedEvilChatAllowed = request.seats.filter(seat => deps.registry.get(seat.role)?.team !== 'traveler').length >= 7
+        && !request.script.roles.some(id => deps.registry.get(id)?.recognition?.concealsTeam === true);
       return run(actorId, 'start', () => engine.start(request));
     },
     validate,

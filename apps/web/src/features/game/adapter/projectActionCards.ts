@@ -30,7 +30,7 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       status: stage === 'skipped' ? 'skipped' : ['waitingPlayer', 'editing', 'awaitingRuling', 'submitting'].includes(stage) ? decision?.delegated ? 'delegated' : 'active' : 'done',
       ...(content.type === 'selection' && content.prompt ? { trigger: content.prompt } : {}),
       ...(content.type === 'information' ? { information: informationContent(content.message, {
-        id: card.cardId, eventId: card.eventId, channel: ['identity', 'evilRecognition', 'demonBluffs'].includes(content.message.type) ? 'setup' : 'ability',
+        id: card.cardId, eventId: card.eventId, channel: ['identity', 'evilRecognition', 'teamRecognition', 'demonBluffs'].includes(content.message.type) ? 'setup' : 'ability',
         actionId: card.actionId, phaseKey: card.phaseKey, round: Number(card.phaseKey.slice(1)), messageType: content.message.type,
         sourceRoleId: uiRole(card.displayRoleId), ...(card.displayRoleId ? {} : { sourceLabel: '收到的信息' }), playerIds: [], text: renderInformation(content.message, name),
       }) } : {}),

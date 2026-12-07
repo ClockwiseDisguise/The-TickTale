@@ -282,7 +282,7 @@ describe('主谋的额外一夜一天', () => {
   it('真实引擎跨越恶魔处决、额外一夜和额外白天，处决免死者仍结束游戏', async () => {
     const engine = createGameEngine({
       registry: await roleRegistry(),
-      gateway: createStubDecisionGateway([true, true, ['washerwoman', 'librarian', 'investigator'], ...Array(10).fill('inFavor')], { autoConfirm: true }),
+      gateway: createStubDecisionGateway([...Array(10).fill('inFavor')], { autoConfirm: true }),
       random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
     });
     await engine.start({

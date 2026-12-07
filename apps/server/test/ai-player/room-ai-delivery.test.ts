@@ -641,6 +641,20 @@ it('replies to human evil-group messages in the same group without waking public
   await f.delivery.dispose();
 });
 
+it.each([false, true])('does not schedule evil-group AI speech when the authorized roster is unavailable (previously available: %s)', async previouslyAvailable => {
+  const f = fixture('nominations');
+  f.setWindowFlags({ executionResolved: true, ...(previouslyAvailable ? {
+    evilChat: { members: [{ accountId: 'human', displayName: 'human' }, { accountId: 'a', displayName: 'a' }] },
+  } : {}) });
+  const row = f.event('不应通过群聊泄漏同伴');
+  f.emit({ ...row, channel: 'evil', recipients: ['human', 'a', 'story'], entry: { ...row.entry, group: 'evil' } });
+  f.setWindowFlags({ executionResolved: true });
+  await f.at(2000); await f.at(4000); await f.at(28_000);
+  expect(f.scheduled).toEqual([]);
+  expect(f.sends).toEqual([]);
+  await f.delivery.dispose();
+});
+
 it.each([
   ['direct', 59_999, 119_999], ['direct', 60_000, undefined],
   ['evil', 59_999, 119_999], ['evil', 60_000, undefined],

@@ -774,9 +774,6 @@ describe('红唇女郎经引擎接班', () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters]),
       gateway: createStubDecisionGateway([
-        true,
-        true,
-        ['chef', 'empath', 'fortuneteller'],
       ], { autoConfirm: true }),
       random,
     });
@@ -797,9 +794,6 @@ describe('红唇女郎经引擎接班', () => {
       registry: createCharacterRegistry([...officialCharacters]),
       // 首夜互认与伪装之后只剩小恶魔自杀一刀：若再向说书人提问，脚本已空。
       gateway: createStubDecisionGateway([
-        true,
-        true,
-        ['chef', 'empath', 'fortuneteller'],
         [6],
       ], { autoConfirm: true }),
       random,

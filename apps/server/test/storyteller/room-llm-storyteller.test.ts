@@ -19,6 +19,23 @@ const credentials = [{ apiKey: 'test', baseUrl: 'https://test.invalid', model: '
 const snapshot = (): StorytellerContextSnapshot => ({ gameId: 'g', phase: 'night', day: 1,
   players: [], scriptRoles: [], journal: [], releasedJournalSeqs: [] });
 
+it('routes system bluff selection through the real host without loading a fictional character', async () => {
+  const systemId = createOfficialRegistry().systemAbilities![0]!.id;
+  const choices = ['washerwoman', 'librarian', 'chef'];
+  const fetch = vi.fn(async () => ({ok:true,status:200,json:async()=>({choices:[{message:{content:JSON.stringify({answer:choices})}}]})}));
+  const provider = createRoomLlmStoryteller({
+    ownerId:owner, getSnapshot:snapshot,
+    services:{aiSettings:{credentials:async()=>credentials}} as unknown as AccountServices,
+    fetch,
+  });
+  const answer = await provider.decide({type:'freeform',prompt:'选择三个不在场的善良伪装角色',systemId,roleId:systemId,
+    form:{type:'bluffs',roles:choices.map(id=>({id,name:id,team:'townsfolk'})),count:3},
+    schema:{parse:value=>value},
+  });
+  expect(answer).toEqual(choices);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 function recordPrompts(getSnapshot: (question: StorytellerQuestion) => StorytellerContextSnapshot) {
   const loadCredentials = vi.fn(async () => credentials);
   const services = { aiSettings: { credentials: loadCredentials } } as unknown as AccountServices;

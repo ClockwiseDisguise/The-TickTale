@@ -64,6 +64,8 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'noExecutionToday': return { ...base, empty: true };
+    case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role) };
+    case 'teamRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds: message.demons.map(player => String(player.seat)), audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
     case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: message.minions.map(p => String(p.seat)) } };
     case 'demonBluffs': return { ...base, sourceLabel: '恶魔伪装', roleIds: message.bluffs.map(journalRoleId) };
     default: return unreachable(message);

@@ -39,7 +39,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
   let choice: ReactNode;
   let footer: ReactNode;
   if (decision?.type === 'recognition') {
-    choice = <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
+    choice = <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), ...(Array.isArray(reference.demons) ? { demonIds: reference.demons.map(player => String((player as { seat: number }).seat)) } : {}), ...(reference.audience === 'demon' || reference.audience === 'minions' ? { audience: reference.audience } : {}), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
     footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>确认发送</button>;
   } else if (decision?.type === 'chooseAlignment') {
     choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良' }, { id: 'evil', label: '邪恶' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
@@ -71,11 +71,11 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const content = action.content;
   const specialAction = action.roleId.startsWith('__');
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
-  const noticeLabel = info && (info.messageType === 'evilRecognition' ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
+  const noticeLabel = info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
   const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(info ? info.sourceRoleId : action.roleId);
-  const informationRoleId = info?.messageType === 'evilRecognition' ? '__recognition' : info?.messageType === 'demonBluffs' ? '__bluffs' : undefined;
+  const informationRoleId = info && ['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '__recognition' : info?.messageType === 'demonBluffs' ? '__bluffs' : undefined;
   const headerRoleId = informationRoleId ?? (action.roleId === '__bluffs' ? action.queueRoleId ?? action.roleId : action.roleId);
   const evilSpecial = ['__recognition', '__minions', '__demon', '__bluffs'].includes(action.roleId) || noticeLabel === '邪恶互认' || noticeLabel === '伪装角色';
   const headerTitle = specialAction ? (evilSpecial ? <span className="game-text game-text--evil">{nightActionName(action)}</span> : nightActionName(action))
@@ -90,7 +90,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     const actorLabel = source ? playerName(source.number, source.name) : `${liveGrimoire.actorSeat}号`;
     const timedOut = liveGrimoire.deadline !== undefined && now >= liveGrimoire.deadline;
     const isHost = snapshot.viewer === 'storyteller';
-    const grimoirePrompt = isHost ? '等待间谍查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
+    const grimoirePrompt = isHost ? '等待玩家查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
     const grimoireBody = isHost
       ? (liveGrimoire.state === 'viewing' ? `${actorLabel} 正在查看魔典` : `等待 ${actorLabel} 打开魔典`)
       : (liveGrimoire.state === 'viewing' ? '魔典已在圆桌上展开，查看完毕后点击结束' : '点击下方按钮在圆桌上查看今晚的魔典');
@@ -118,14 +118,14 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : delivery?.footer ?? action.result ?? formatActionCopy(action.cardStage === 'delivered' ? 'history.sent' : action.cardStage === 'skipped' ? 'history.skipped' : action.cardStage === 'failed' ? 'history.failed' : action.cardStage === 'waitingPlayer' ? 'host.wait.submit' : 'history.settled');
   const message = content?.type === 'information' ? content.message : undefined;
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
-  const ownDemonRecognition = copyViewer === 'player' && info?.recognition && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId);
+  const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
   const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
-    : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '' } }} seats={snapshot.seats} showDescription={false} />
+    : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || !info!.sourceRoleId} />
     : content?.type === 'statement' ? <p>{content.text}</p>
-    : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '间谍'} 展示魔典` : (content.completed ? '你已完成今晚的魔典查看' : '你正在查看今晚的魔典')} seats={snapshot.seats} /></p></div>
+    : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '你已完成今晚的魔典查看' : '你正在查看今晚的魔典')} seats={snapshot.seats} /></p></div>
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
     : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p><GameText text={action.cardStage === 'waitingPlayer' && snapshot.viewer === 'storyteller' ? `等待 ${source ? playerName(source.number, source.name) : '玩家'} 完成选择` : action.status === 'waiting' ? '等待轮到本项行动…' : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';

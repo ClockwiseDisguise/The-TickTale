@@ -1,13 +1,11 @@
 import { impaired } from '../ability/ability.js';
 import { snvDemonKill, sourceActive } from '../ability/snv-conditions.js';
 import { defineCharacter } from '../define-character.js';
-import { scheduleDemonSetup } from './first-night.js';
 
 export const vortox = defineCharacter('vortox', '涡流', {
   team: 'demon', order: 168,
   hooks: {
     onNight: ctx => snvDemonKill(ctx, '涡流'),
-    onNightSchedule: scheduleDemonSetup,
     passive: {
       informationPolicy: ctx => sourceActive(ctx) && !impaired(ctx) ? { falseTownsfolk: true } : undefined,
     },

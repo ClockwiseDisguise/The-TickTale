@@ -90,7 +90,7 @@ it('revalidates Spy capability on real WS replay, reconnect, finish and membersh
   expect((await host.request('game.start',{roomId,configuration})).ok).toBe(true);
   await host.snapshot(s=>s.game?.lifecycle==='ready'&&!s.game.busy);
   expect((await host.request('game.command',{roomId,command:{type:'enterNight'}})).ok).toBe(true);
-  for(let i=0;i<3;i++) {
+  for(let i=0;i<(roles.length>=7?3:0);i++) {
     const current=await host.snapshot(s=>!!s.game?.decisions.length);
     const decision=current.game!.decisions[0]!;
     expect(['recognition','bluffs']).toContain(decision.type);
@@ -430,7 +430,7 @@ describe('minimal real HTTP + WebSocket game', () => {
       else throw new Error(`Unsupported live decision ${decision.type}`);
       const owner = decision.ownerSeat === undefined ? host : players[decision.ownerSeat - 1]!;
       await owner.snapshot(snapshot => snapshot.game?.decisions.some(candidate => candidate.id === decision.id && candidate.canAnswer) === true);
-      if (decision.ownerSeat === 4) {
+      if (decision.ownerSeat === 4 && seats.length >= 7) {
         // Setup recognition must arrive before the Poisoner is asked to act,
         // while the engine is still waiting inside its first-night command.
         const recognized = await owner.waitForLog(room.id, entries => entries.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition'), 'recognition before poison choice');
@@ -459,8 +459,8 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect((await players[0]!.logs(room.id)).some(entry => JSON.stringify(entry.event).includes('evilRecognition'))).toBe(false);
     await players[4]!.snapshot(snapshot => snapshot.game?.busy === false);
     const evilLog = await players[4]!.logs(room.id);
-    expect(evilLog.some(entry => JSON.stringify(entry.event).includes('evilRecognition'))).toBe(true);
-    expect(JSON.stringify(evilLog)).toContain('bluffs');
+    expect(evilLog.some(entry => JSON.stringify(entry.event).includes('evilRecognition'))).toBe(seats.length >= 7);
+    expect(JSON.stringify(evilLog).includes('bluffs')).toBe(seats.length >= 7);
     expect((await players[0]!.request('game.command', { roomId: room.id, command: { type: 'enterDay' } })).ok).toBe(false);
     expect((await host.request('game.command', { roomId: room.id, command: { type: 'enterDay' } })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.phase === 'day' && !snapshot.game.busy);

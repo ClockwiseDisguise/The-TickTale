@@ -28,12 +28,12 @@ export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapsh
 /** One decision-local draft, discarded when the approval card unmounts. */
 export function GrimoirePreparation({ decision, snapshot, send, begin, action, now }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; action?: NightAction; now?: number }) {
   const form = decision.grimoire!;
-  const current: NightAction = action ?? {id:decision.id,actorId:String(decision.actorSeat ?? ''),roleId:snapshot.roles.find(role=>role.id===decision.roleId)?.icon ?? 'Spy',mode:'M3',stage:'decision',status:'active',decision,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[]};
+  const current: NightAction = action ?? {id:decision.id,actorId:String(decision.actorSeat ?? ''),roleId:snapshot.roles.find(role=>role.id===decision.roleId)?.icon ?? '',mode:'M3',stage:'decision',status:'active',decision,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[]};
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));
   const submission = useActionSubmission(current,snapshot);
   const blocked = submission.blocked || !decision.canAnswer;
-  const validRoles = players.every(row => form.roles.includes(row.role) &&
-    (row.role === 'drunk' ? row.perceivedRole !== null && form.perceivedRoles.includes(row.perceivedRole) : row.perceivedRole === null));
+  const validRoles = players.every(row => row.role !== null && form.roles.includes(row.role) &&
+    (form.perceptionRoles?.[row.role] !== undefined ? row.perceivedRole !== null && form.perceptionRoles![row.role]!.includes(row.perceivedRole) : row.perceivedRole === null));
   const edit = (seat: number, patch: Partial<typeof players[number]>) => setPlayers(rows => rows.map(row => row.seat === seat ? { ...row, ...patch } : row));
   return <ActionFrame action={current} snapshot={snapshot} now={now} submitted={submission.submitted} contentMode={form.editable ? 'editor' : 'standard'}
     specialEffects={form.editable ? <ul className="action-shell__effect-list"><li>该玩家当前醉酒或中毒，可修改展示的魔典内容</li></ul> : undefined}
@@ -42,12 +42,12 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
       <div className="information-tokens grimoire-role-choices">
         <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable}
           onCancel={() => edit(row.seat, { role: row.role, perceivedRole: row.perceivedRole })}
-          onChange={ids => edit(row.seat, { role: ids[0] ?? '', perceivedRole: ids[0] === 'drunk' ? row.perceivedRole ?? form.perceivedRoles[0] ?? null : null })} />
-        {row.role === 'drunk' && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceivedRoles} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号酒鬼认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable}
+          onChange={ids => edit(row.seat, { role: ids[0] ?? '', perceivedRole: form.perceptionRoles?.[ids[0] ?? ''] ? form.perceptionRoles[ids[0] ?? '']![0] ?? null : null })} />
+        {row.role !== null && form.perceptionRoles?.[row.role] !== undefined && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceptionRoles?.[row.role] ?? []} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable}
           onCancel={() => edit(row.seat, { perceivedRole: row.perceivedRole })}
           onChange={ids => edit(row.seat, { perceivedRole: ids[0] ?? null })} />}
       </div>
-      <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
+      <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment ?? ''} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
       <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
     </fieldset>)}</div> : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示当前真实魔典`} seats={snapshot.seats} /></p></div>}
   </ActionFrame>;
@@ -59,8 +59,8 @@ export function grimoireTable(snapshot: RoomSnapshot): RoomSnapshot {
   if (!rows || snapshot.grimoire?.state !== 'viewing') return snapshot;
   return { ...snapshot, seats: snapshot.seats.map(seat => {
     const row = rows.find(player => player.seat === seat.number);
-    return row ? { ...seat, alive: row.alive, revealedRole: snapshot.roles.find(role => role.id === row.role)?.icon ?? row.role,
-      perceivedReveal: row.perceivedRole ? snapshot.roles.find(role => role.id === row.perceivedRole)?.icon ?? row.perceivedRole : undefined,
-      revealedFaction: row.alignment, deadVoteUsed: !row.alive && row.deadVoteAvailable === false } : seat;
+    return row ? { ...seat, alive: row.alive, revealedRole: row.role === null ? undefined : snapshot.roles.find(role => role.id === row.role)?.icon ?? row.role,
+      perceivedReveal: row.role !== null && row.perceivedRole ? snapshot.roles.find(role => role.id === row.perceivedRole)?.icon ?? row.perceivedRole : undefined,
+      revealedFaction: row.role === null ? undefined : row.alignment ?? undefined, deadVoteUsed: !row.alive && row.deadVoteAvailable === false } : seat;
   }) };
 }
