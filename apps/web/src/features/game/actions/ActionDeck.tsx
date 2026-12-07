@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
 import { formatActionCopy } from './actionCopy';
 import { ActionIcon } from '../night/ActionIcon';
@@ -16,6 +16,19 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
   const tablist = useRef<HTMLDivElement>(null);
   const panels = useRef(new Map<string, HTMLDivElement>());
   const focused = useRef<HTMLElement | undefined>(undefined);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const list = tablist.current;
+    if (!list) return;
+    const update = () => setEdges({ left: list.scrollLeft > 1, right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1 });
+    update();
+    list.addEventListener('scroll', update, { passive: true });
+    if (typeof ResizeObserver === 'undefined') return () => list.removeEventListener('scroll', update);
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    return () => { list.removeEventListener('scroll', update); observer.disconnect(); };
+  }, [groups.length]);
+  const scrollTabs = (direction: number) => tablist.current?.scrollBy({ left: direction * Math.max(160, tablist.current.clientWidth * 0.6), behavior: 'smooth' });
   useLayoutEffect(() => {
     if (focused.current && !focused.current.isConnected && document.activeElement === document.body && deck.cursor) panels.current.get(deck.cursor.cardId)?.focus({ preventScroll: true });
   });
@@ -55,15 +68,19 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
   };
   const roleQueue = groups.some(group => group.roleId);
   return <section className={`action-deck ${roleQueue ? 'action-deck--roles' : 'action-deck--phases'}`} aria-label={label} onFocusCapture={event => { if (event.target instanceof HTMLElement) focused.current = event.target; }}>
-    <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label="行动阶段" onKeyDown={event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault(); moveGroup(event.key === 'ArrowRight' ? 1 : -1);
-    }}>{groups.map((group,index) => <button key={group.id} ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
-      tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
-      onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
-        const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
-        return <><span className="action-deck__number">{String(index + 1).padStart(2,'0')}</span><span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span><span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span></>;
-      })() : group.label}</button>)}</div>
+    <div className="action-deck__tabs-row">
+      <button type="button" className="action-deck__scroll" aria-label="向左滑动" disabled={!edges.left} onClick={() => scrollTabs(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+      <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label="行动阶段" onKeyDown={event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault(); moveGroup(event.key === 'ArrowRight' ? 1 : -1);
+      }}>{groups.map((group,index) => <button key={group.id} ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
+        tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
+        onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
+          const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
+          return <><span className="action-deck__number">{String(index + 1).padStart(2,'0')}</span><span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span><span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span></>;
+        })() : group.label}</button>)}</div>
+      <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
+    </div>
     <div className="action-deck__toolbar">
       <nav className="action-deck__paging" aria-label={roleQueue ? '当前角色的行动步骤' : '当前阶段的卡片'}>
         <button type="button" className="button button--secondary" disabled={deck.index <= 0} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index - 1]!.id })}><ChevronUp size={14} aria-hidden="true" />{roleQueue ? '上一步' : '上一张'}</button>

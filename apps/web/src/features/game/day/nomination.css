@@ -60,7 +60,7 @@
 .voting-history { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; min-width: 0; }
 .game-app .voting-history h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-body); font-size: .9375rem; letter-spacing: 0; }
 .voting-history h3 > span { color: var(--muted); font-size: .75rem; font-weight: 400; }
-.voting-history-scroll { height: 6.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-block: 1px solid var(--line); }
+.voting-history-scroll { height: 6.5rem; overflow-y: auto; scrollbar-gutter: stable; border-block: 1px solid var(--line); }
 .voting-history-scroll:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
 .voting-history-scroll ol { list-style: none; padding: 0; margin: 0; }
 .voting-history-scroll li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: .8125rem; line-height: 1.5; }
