@@ -9,6 +9,7 @@ export { createPostgresAiSettingsRepository } from './postgres/repositories/ai-s
 export { createPostgresAvatarFrameRepository } from './postgres/repositories/avatar-frame-repository.js';
 export { createPostgresBubbleThemeRepository } from './postgres/repositories/bubble-theme-repository.js';
 export { createPostgresCardBackRepository } from './postgres/repositories/card-back-repository.js';
+export { createPostgresCustomScriptRepository } from './postgres/repositories/custom-script-repository.js';
 export { createPostgresFriendRepository } from './postgres/repositories/friend-repository.js';
 export { createPostgresGameArchiveRepository } from './postgres/repositories/game-archive-repository.js';
 export { createPostgresGameStatsRepository } from './postgres/repositories/game-stats-repository.js';
@@ -20,6 +21,7 @@ export { createInMemoryAiSettingsRepository } from './memory/ai-settings-reposit
 export { createInMemoryAvatarFrameRepository } from './memory/avatar-frame-repository.js';
 export { createInMemoryBubbleThemeRepository } from './memory/bubble-theme-repository.js';
 export { createInMemoryCardBackRepository } from './memory/card-back-repository.js';
+export { createInMemoryCustomScriptRepository } from './memory/custom-script-repository.js';
 export { createInMemoryInvitationCodeRepository } from './memory/invitation-code-repository.js';
 export { createInMemoryFriendRepository } from './memory/friend-repository.js';
 export { createInMemoryGameArchiveRepository } from './memory/game-archive-repository.js';

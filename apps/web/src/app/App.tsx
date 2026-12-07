@@ -13,11 +13,12 @@ import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
 import { MascotLayer } from '../features/live2d/MascotLayer';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
+import { loadSinglePlayerPage } from '../features/lobby/preloadPages';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { HubPage } from './shell/AccountLobby';
 
 const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
-const SinglePlayerPage = lazy(() => import('../features/single-player/SinglePlayerPage').then(module => ({ default: module.SinglePlayerPage })));
+const SinglePlayerPage = lazy(() => loadSinglePlayerPage().then(module => ({ default: module.SinglePlayerPage })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));
 const preloadGameRoom = () => { void loadGameRoom().catch(() => { /* Entering the room offers retry if loading fails. */ }); };
@@ -37,7 +38,7 @@ function routedSinglePlayer(): 'manual' | null {
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
+  return page === 'friends' || page === 'scripts' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {

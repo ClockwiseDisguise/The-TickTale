@@ -4,6 +4,7 @@ import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository,
+  createInMemoryCustomScriptRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -52,6 +53,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(),
       bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
+      customScriptRepository: createInMemoryCustomScriptRepository(),
       now,
     },
   );
@@ -67,6 +69,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
     recordsRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides, ...services, captcha,
+    scriptsRateLimit: overrides.scriptsRateLimit ?? { max: 1_000, windowMs: 60_000 },
     logger: { info() {}, warn() {}, error() {} },
   }));
   await new Promise<void>((resolve, reject) => {

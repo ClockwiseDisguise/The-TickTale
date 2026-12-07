@@ -150,11 +150,15 @@ export {
   expectedSetupCompositionForSeats,
   outsiderAdjustmentAlternatives,
   outsiderChoicesFromPresets,
+  scriptFeasibility,
   SETUP_TEAMS,
   SetupError,
   validateSetup,
 } from './rules/setup.js';
 export type {
+  ScriptFeasibility,
+  ScriptFeasibilityPlayerCount,
+  ScriptRequirementGap,
   SetupChoices,
   SetupComposition,
   SetupDeps,

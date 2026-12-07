@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
   createAccountAdministrationService, createAccountService, createAiPresetService, createAiSettingsService,
-  createAvatarFrameService, createBubbleThemeService, createCardBackService, createFriendsService, createGameStatsService,
+  createAvatarFrameService, createBubbleThemeService, createCardBackService, createCustomScriptService,
+  createFriendsService, createGameStatsService,
   createInvitationCodeService, createPasswordHasher, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
   AccountAdministrationService, AccountRepository, AccountService, AiPresetRepository, AiPresetService,
   AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
-  BubbleThemeService, CardBackRepository, CardBackService, CredentialCipher, FriendRepository, FriendsService,
+  BubbleThemeService, CardBackRepository, CardBackService, CredentialCipher, CustomScriptRepository,
+  CustomScriptService, FriendRepository, FriendsService,
   GameStatsRepository, GameStatsService, GameArchiveRepository, LlmRequestRepository,
   InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
@@ -27,6 +29,7 @@ export interface AccountServices {
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
   readonly cardBacks: CardBackService;
+  readonly customScripts: CustomScriptService;
 }
 
 export interface AccountServiceOptions {
@@ -36,6 +39,7 @@ export interface AccountServiceOptions {
   readonly avatarFrameRepository: AvatarFrameRepository;
   readonly bubbleThemeRepository: BubbleThemeRepository;
   readonly cardBackRepository: CardBackRepository;
+  readonly customScriptRepository: CustomScriptRepository;
   /** 缺少主密钥时配置服务仍存在，但读写会以 ai-settings-unavailable 拒绝。 */
   readonly aiSettingsCipher?: CredentialCipher;
   readonly now?: () => number;
@@ -47,6 +51,7 @@ export interface AccountServiceOptions {
   readonly avatarFrameId?: () => string;
   readonly bubbleThemeId?: () => string;
   readonly cardBackId?: () => string;
+  readonly scriptId?: () => string;
 }
 
 /** 账号、会话与好友服务共用同一账号仓库；令牌、摘要与申请 id 策略固定在包内。 */
@@ -109,6 +114,12 @@ export function createAccountServices(
     requestId: options.friendRequestId ?? (() => randomUUID()),
   });
   const gameStats = createGameStatsService(records.stats);
+  const customScripts = createCustomScriptService({
+    repository: options.customScriptRepository,
+    accounts: repository,
+    now,
+    ...(options.scriptId ? { scriptId: options.scriptId } : {}),
+  });
   const administration = createAccountAdministrationService({
     accounts: repository, friends: friendRepository, passwords, sessions,
   });
@@ -125,6 +136,6 @@ export function createAccountServices(
   });
   return {
     gameArchive: records.gameArchive, llmRequests: records.llmRequests,
-    accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings, avatarFrames, bubbleThemes, cardBacks,
+    accounts, sessions, friends, gameStats, administration, invitationCodes, aiPresets, aiSettings, avatarFrames, bubbleThemes, cardBacks, customScripts,
   };
 }

@@ -42,7 +42,11 @@ export type AccountErrorCode =
   | 'ai-settings-unreadable'
   | 'invalid-ai-preset'
   | 'ai-preset-not-found'
-  | 'ai-preset-limit-reached';
+  | 'ai-preset-limit-reached'
+  | 'invalid-script'
+  | 'script-not-found'
+  | 'script-forbidden'
+  | 'script-limit-reached';
 
 /** 可预期的领域失败。调用方按 code 映射响应，不从 message 猜原因；敏感输入不进消息。 */
 export class AccountError extends Error {

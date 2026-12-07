@@ -5,11 +5,14 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { ClockDial } from './ClockDial';
 import { CLOCK_RIM_EXTENT } from './ClockRingArtwork';
 import { useClockCarousel } from './useClockCarousel';
+import { playLobbyExit } from './lobbyExit';
+import { isSinglePlayerPageReady, isWikiPageReady, loadSinglePlayerPage, loadWikiPage } from './preloadPages';
 import './clock-lobby.css';
+import './lobby-exit.css';
 
 export type ClockLobbyProps = {
   profile: UserProfile;
-  onNavigate: (page: 'identity' | 'wiki' | 'about') => void;
+  onNavigate: (page: 'identity' | 'wiki' | 'about' | 'scripts') => void;
   activeRoom: RoomEntry | null;
   onResume: () => void;
   onEnterSinglePlayer?: () => void;
@@ -21,7 +24,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '尚未开放', label: '剧本工坊，尚未开放', icon: ScrollText, open: undefined },
+    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
     { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
     { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
@@ -65,6 +68,19 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
+  useEffect(() => {
+    // Route chunks are only worth warming when an exit transition can actually run.
+    if (!document.startViewTransition) return;
+    const preload = entry.id === 'wiki' ? loadWikiPage : entry.id === 'simulation' ? loadSinglePlayerPage : undefined;
+    void preload?.().catch(() => { /* The destination keeps its own loading state as a fallback. */ });
+  }, [entry.id]);
+  function leave(action: () => void, route?: 'wiki' | 'single-player') {
+    const element = stage.current;
+    if (!element) { action(); return; }
+    const rect = element.getBoundingClientRect();
+    const lazyRoutePending = route === 'wiki' ? () => !isWikiPageReady() : route === 'single-player' ? () => !isSinglePlayerPageReady() : undefined;
+    playLobbyExit({ x: rect.left + geometry.x, y: rect.top + geometry.y }, action, lazyRoutePending);
+  }
   function keyboard(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const direction = ['ArrowDown', 'ArrowRight', 'PageDown'].includes(event.key) ? 1 : ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key) ? -1 : 0;
@@ -135,7 +151,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
               <div className="clock-story__top"><CardIcon size={20} strokeWidth={1.2} /><span>{item.english}</span></div>
               <div className="clock-story__copy"><span className="clock-story__caption">{item.caption}</span><h2>{item.name}</h2><p>{item.description}</p>
                 <div className="clock-story__bottom">
-                  {item.open ? <button type="button" tabIndex={active ? 0 : -1} aria-label={item.label} onClick={event => { if (!active) { event.stopPropagation(); select(index); } else item.open?.(); }}>{item.action}</button>
+                  {item.open ? <button type="button" tabIndex={active ? 0 : -1} aria-label={item.label} onClick={event => { if (!active) { event.stopPropagation(); select(index); return; } const route = item.id === 'wiki' ? 'wiki' : item.id === 'simulation' ? 'single-player' : undefined; if (item.id === 'play' && activeRoom) item.open?.(); else leave(() => item.open?.(), route); }}>{item.action}</button>
                     : <div className="clock-story__availability"><Clock3 size={16} strokeWidth={1.4} aria-hidden="true" /><span>{item.action}</span></div>}
                   <span>{item.detail}</span>
                 </div>
@@ -165,7 +181,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
       </div>
       <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
     </div>
-    <footer className="clock-lobby__footer"><button type="button" onClick={() => onNavigate('about')}>关于本站</button></footer>
+    <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>
     <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>
   </main>;
 }

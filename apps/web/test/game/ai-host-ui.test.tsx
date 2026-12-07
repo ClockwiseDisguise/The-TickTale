@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { ROLES } from '../../src/shared/roles/catalog';
 import { playerSnapshot } from '../fixtures/snapshots';
 
-afterEach(cleanup);
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }))); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('uses unified script cards for the three base scripts even when Balloonist is enabled', () => {
   const send = vi.fn(() => true);
@@ -16,7 +17,7 @@ it('uses unified script cards for the three base scripts even when Balloonist is
   expect(screen.getByRole('button', { name: /黯月初升/ })).toBeTruthy();
   const snv = screen.getByRole('button', { name: /梦殒春宵/ });
   fireEvent.click(snv);
-  expect(send).toHaveBeenCalledWith({ type: 'script', id: 'snv' });
+  expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'snv', name: '梦殒春宵', minPlayers: 5, maxPlayers: 15 }) });
 });
 
 it('uses unified seat count control with human seat floor and local confirmation', () => {

@@ -124,6 +124,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       adminRateLimit: config.adminRateLimit,
       aiSettingsRateLimit: config.aiSettingsRateLimit,
       recordsRateLimit: config.recordsRateLimit,
+      scriptsRateLimit: config.scriptsRateLimit,
       aiSettingsBodyLimitBytes: config.aiSettingsBodyLimitBytes,
       accounts: container.accounts,
       sessions: container.sessions,
@@ -136,6 +137,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       avatarFrames: container.avatarFrames,
       bubbleThemes: container.bubbleThemes,
       cardBacks: container.cardBacks,
+      customScripts: container.customScripts,
       captcha,
       logger: silentLogger,
     }));

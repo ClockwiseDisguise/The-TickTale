@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
-import type { Category, RoomSnapshot } from '../model';
+import { isStoryteller, type Category, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
 
 export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt
@@ -13,7 +13,7 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
   if (hasScript) {
     if (snapshot.distribution) {
       Object.assign(counts, snapshot.distribution.current);
-    } else if (snapshot.viewer === 'storyteller') {
+    } else if (isStoryteller(snapshot)) {
       for (const secret of snapshot.secretSeats) {
         const category = roleById(secret.trueRole ?? secret.presetRole)?.category;
         if (category && category in counts) counts[category]++;

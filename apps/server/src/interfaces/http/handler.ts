@@ -14,6 +14,7 @@ import { handleAiSettingsRoutes } from './routes/ai-settings.js';
 import { handleAuthRoutes } from './routes/auth.js';
 import { handleFriendsRoutes } from './routes/friends.js';
 import { handleRoomsRoutes } from './routes/rooms.js';
+import { handleScriptsRoutes } from './routes/scripts.js';
 import { handleSinglePlayerRoutes } from './routes/single-player.js';
 import { handleSystemRoutes } from './routes/system.js';
 
@@ -23,6 +24,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
   const adminLimiter = createRateLimiter(deps.adminRateLimit);
   const aiSettingsLimiter = createRateLimiter(deps.aiSettingsRateLimit);
   const recordsLimiter = createRateLimiter(deps.recordsRateLimit);
+  const scriptsLimiter = createRateLimiter(deps.scriptsRateLimit);
   const logger = deps.logger ?? consoleLogger;
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -49,6 +51,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleAiSettingsRoutes(route, deps, aiSettingsLimiter)) return;
     if (await handleAdminRoutes(route, deps, adminLimiter)) return;
     if (await handleFriendsRoutes(route, deps, friendsLimiter)) return;
+    if (await handleScriptsRoutes(route, deps, scriptsLimiter)) return;
     if (await handleRoomsRoutes(route, deps)) return;
     sendError(res, 404, 'invalid-request', 'not found');
   }
@@ -74,13 +77,13 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'ai-settings-unavailable' ? 503
     : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
-    : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled'].includes(safe.code) ? 403
-    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found', 'avatar-frame-not-found', 'bubble-theme-not-found', 'card-back-not-found'].includes(safe.code) ? 404
+    : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled', 'script-forbidden'].includes(safe.code) ? 403
+    : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found', 'avatar-frame-not-found', 'bubble-theme-not-found', 'card-back-not-found', 'script-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',
       'already-friends', 'not-friends', 'friend-limit-reached', 'friend-request-exists',
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
-      'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached', 'avatar-frame-disabled', 'bubble-theme-disabled', 'card-back-disabled'].includes(safe.code) ? 409
+      'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached', 'avatar-frame-disabled', 'bubble-theme-disabled', 'card-back-disabled', 'script-limit-reached'].includes(safe.code) ? 409
     : safe.code === 'internal-error' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   // 主密钥缺失是部署状态，启动时已告警；按请求重复记 error 会淹没真实故障。

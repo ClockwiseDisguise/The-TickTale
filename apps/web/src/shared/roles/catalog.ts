@@ -18,6 +18,9 @@ export const SCRIPTS: readonly ScriptPreset[] = [
   { id: 'snv', name: '梦殒春宵', icon: '/compact/script-icon/Snv.webp', subtitle: '流言、疯狂与信息博弈交织，每句话都值得推敲。', roles: editionRoles.snv, ...playerRange },
 ];
 
+/** 剧本库里的自定义剧本没有专属图标，统一使用这一张。 */
+export const CUSTOM_SCRIPT_ICON = '/compact/script-icon/custom-script.webp';
+
 /** Older server rooms use the full edition id; the artwork uses the catalogue id. */
 export function scriptById(id: string) {
   const aliases: Record<string, string> = { 'trouble-brewing': 'tb', 'bad-moon-rising': 'bmr', 'sects-and-violets': 'snv' };

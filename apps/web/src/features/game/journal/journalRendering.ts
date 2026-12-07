@@ -58,7 +58,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
     case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
-    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], roleIds: message.roles?.map(journalRoleId) };
+    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], ...(message.roles?.length ? { roleIds: message.roles.map(journalRoleId) } : {}) };
     case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };

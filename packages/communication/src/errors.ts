@@ -49,6 +49,10 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'invalid-card-back': '牌背素材格式或尺寸无效',
   'card-back-not-found': '牌背素材不存在或已删除',
   'card-back-disabled': '该牌背已停用，请选择其他牌背',
+  'invalid-script': '剧本格式无效',
+  'script-not-found': '剧本不存在或已删除',
+  'script-forbidden': '没有权限操作该剧本',
+  'script-limit-reached': '剧本数量已达上限',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

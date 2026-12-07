@@ -8,7 +8,6 @@ import { chatChannel, type RoomChat } from '../chat/transport';
 import type { RoomEntry } from '../../../shared/types';
 import { Connection, type Request } from '../../../shared/network';
 import { notify } from '../../../shared/ui/useToast';
-import { SCRIPTS } from '../../../shared/roles/catalog';
 import { validateRoomKey, validateRoomTitle } from '../../lobby/validation';
 import type { Command, GameAdapter } from '../model';
 import { emptyInformation, informationChoice, reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
@@ -214,10 +213,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
       }
       case 'script': {
-        requirePublicSetup(); const selected = SCRIPTS.find(script => script.id === command.id);
+        requirePublicSetup(); const selected = command.script;
         if (!selected) throw new Error('请选择可用剧本');
-        const roles = latest!.roles.filter(role => role.enabled && selected.roles.includes(uiRole(role.id))).map(role => role.id);
-        if (!roles.length) throw new Error('此剧本尚无已启用角色');
+        // 剧本库存的是后端 RoleId；未启用或未注册的角色一律拒绝，避免把开不了局的剧本写进房间。
+        const enabled = new Set(latest!.roles.filter(role => role.enabled).map(role => role.id));
+        const roles = unique(selected.roles);
+        if (!roles.length) throw new Error('剧本未包含任何角色');
+        if (!roles.every(role => enabled.has(role))) throw new Error('该剧本含当前不可用角色');
         const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers: selected.maxPlayers };
         if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script } });
         preparation!.script(script); publish(); return;

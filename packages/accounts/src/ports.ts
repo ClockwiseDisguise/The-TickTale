@@ -1,4 +1,4 @@
-import type { AccountId, AiModelCapabilities } from '@ticktale/core';
+import type { AccountId, AiModelCapabilities, RoleId } from '@ticktale/core';
 import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
@@ -226,6 +226,83 @@ export interface AiPresetRepository {
   update(record: AiPresetRecord): Promise<void>;
   /** 物理删除；删除不存在的条目是空操作。 */
   delete(id: string): Promise<void>;
+}
+
+/** 自定义剧本本体；roles 保存后端 RoleId，creatorId 只用于展示与统计。 */
+export interface CustomScriptRecord {
+  readonly id: string;
+  readonly creatorId: AccountId;
+  readonly name: string;
+  readonly roles: readonly RoleId[];
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+  /** 写时复制生成的行记录来源，原创为 null；来源被删除后可能保留已不存在的 id，展示按「已删除」处理。 */
+  readonly derivedFromId: string | null;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+/** 账号对剧本的指针；同一账号对同一剧本只有一条。 */
+export interface CustomScriptRef {
+  readonly scriptId: string;
+  readonly accountId: AccountId;
+  readonly createdAt: number;
+}
+
+export interface CustomScriptListOptions {
+  readonly offset: number;
+  readonly limit: number;
+}
+
+/** 列表与详情共用的投影：refCount 是引用总量（含创建者）。 */
+export interface CustomScriptSummary {
+  readonly script: CustomScriptRecord;
+  readonly refCount: number;
+}
+
+export type CreateCustomScriptResult = 'created' | 'limit-reached';
+
+export type ImportCustomScriptResult = 'imported' | 'already-held' | 'not-found' | 'limit-reached';
+
+export type RemoveCustomScriptRefResult = 'removed' | 'absent' | 'not-found';
+
+export interface UpdateCustomScriptInput {
+  readonly scriptId: string;
+  readonly accountId: AccountId;
+  readonly name: string;
+  readonly roles: readonly RoleId[];
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+  readonly updatedAt: number;
+  /** 写时复制的新行 id；引用量为 1 时就地修改不使用。 */
+  readonly copyId: string;
+}
+
+export type UpdateCustomScriptResult =
+  | { readonly status: 'updated'; readonly script: CustomScriptRecord; readonly refCount: number }
+  | { readonly status: 'copied'; readonly script: CustomScriptRecord; readonly refCount: number }
+  | { readonly status: 'forbidden' }
+  | { readonly status: 'not-found' };
+
+/**
+ * 剧本本体与账号引用的共享存储。所有引用等价：能否编辑只看是否持有引用。
+ * 创建、导入在同一事务内按账号串行计数；编辑、删除对剧本行加锁，
+ * 保证归零删除与写时复制不会互相踩踏。
+ */
+export interface CustomScriptRepository {
+  /** 当前账号持有引用的剧本，按更新时间倒序；refCount 为引用总量。 */
+  listMine(accountId: AccountId, options: CustomScriptListOptions): Promise<readonly CustomScriptSummary[]>;
+  /** 任意登录账号可按 id 读取，不要求持有引用。 */
+  find(scriptId: string): Promise<CustomScriptSummary | undefined>;
+  /** 写入剧本与创建者引用；账号引用数达到 limit 时不写入。 */
+  create(script: CustomScriptRecord, limit: number): Promise<CreateCustomScriptResult>;
+  /** 幂等导入；已持有时返回 already-held，不增加引用。 */
+  importRef(scriptId: string, accountId: AccountId, createdAt: number, limit: number): Promise<ImportCustomScriptResult>;
+  /** 只移除自己的引用；引用归零时在同一事务内物理删除剧本。 */
+  removeRef(scriptId: string, accountId: AccountId): Promise<RemoveCustomScriptRefResult>;
+  /** 引用量为 1 就地修改；大于 1 时按 copyId 写时复制并转移编辑者的引用。 */
+  update(input: UpdateCustomScriptInput): Promise<UpdateCustomScriptResult>;
+  hasRef(scriptId: string, accountId: AccountId): Promise<boolean>;
 }
 
 /**

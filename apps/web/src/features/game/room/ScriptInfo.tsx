@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
-import { CATEGORY_NAMES, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
+import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { RoleName } from '../text/GameText';
 import type { Category, RoomSnapshot } from '../model';
@@ -22,8 +22,8 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
       <RoleIcon role={role} /><span className="script-role__identity"><strong><RoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
-  const artwork = scriptById(script.id)?.icon;
-  return <div className="script-info"><div className="script-info__heading">{artwork ? <img src={artwork} alt="" /> : <CircleHelp className="script-info__icon" size={48} aria-hidden="true" />}<div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
+  const artwork = scriptById(script.id)?.icon ?? CUSTOM_SCRIPT_ICON;
+  return <div className="script-info"><div className="script-info__heading"><img src={artwork} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;

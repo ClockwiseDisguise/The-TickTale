@@ -7,7 +7,7 @@ it('结算裁定只在实际非穿透死亡中运行，预览不询问', async (
   const registry = makeRegistry([{ id: 'guard', team: 'townsfolk', hooks: { onPreventDeath: async () => { decisions++; return true; } } }]);
   const state = testState('day', 1, [testPlayer(1), testPlayer(2, { role: 'guard' })]);
   const host = createTestHost(state, registry);
-  expect(await host.factory.buildContext(state.players[1]!).preview.death({ seat: 1, alive: true }, { tags: ['execution'] })).toEqual({ protected: false });
+  expect(await host.factory.buildContext(state.players[1]!).preview.death({ seat: 1, alive: true }, { tags: ['execution'] })).toMatchObject({ protected: false, state: 'needsRuling' });
   expect(decisions).toBe(0);
   await host.deathResolver.submit({ target: { seat: 1, alive: true }, source: 'test' as never, sourceSeat: null, tags: ['execution'] });
   expect(state.players[0]!.alive).toBe(true);

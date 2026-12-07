@@ -7,7 +7,7 @@ import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-se
 import { setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
-import type { SetupComposition } from './setup-composition.js';
+import type { SetupComposition, SetupTeam } from './setup-composition.js';
 
 export { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 export type { SetupComposition, SetupTeam } from './setup-composition.js';
@@ -202,4 +202,187 @@ export function assertValidSetup(request: SetupRequest, deps: SetupDeps): SetupV
   const validation = validateSetup(request, deps);
   if (!validation.ok) throw new SetupError(validation.issues);
   return validation;
+}
+
+export interface SetupPoolPlan {
+  readonly fixed: readonly SetupSeatWithOutsiderAdjustment[];
+  readonly pools: readonly { readonly roles: readonly RoleId[]; readonly count: number }[];
+}
+
+interface PoolPlanSearch {
+  readonly plans: readonly SetupPoolPlan[];
+  readonly shortages: readonly { readonly team: SetupTeam; readonly available: number; readonly required: number }[];
+  readonly tooManyModifiers: boolean;
+  readonly unresolvable: boolean;
+  readonly negativeSlots: boolean;
+}
+
+/** The distribution depends on the sum of numeric choices, so keep one assignment
+ * per reachable total instead of expanding the full Cartesian product. */
+function modifierPresets(roles: readonly RoleId[], registry: CharacterRegistry): SetupSeatWithOutsiderAdjustment[][] {
+  let variants = new Map<number, SetupSeatWithOutsiderAdjustment[]>([[0, []]]);
+  for (const [index, role] of roles.entries()) {
+    const alternatives = outsiderAdjustmentAlternatives(role, registry) ?? [undefined];
+    const next = new Map<number, SetupSeatWithOutsiderAdjustment[]>();
+    for (const [total, presets] of variants) {
+      for (const value of alternatives) {
+        const sum = total + (value ?? 0);
+        if (!next.has(sum)) next.set(sum, [...presets, {
+          seat: index + 1, role, ...(value === undefined ? {} : { outsiderAdjustment: value }),
+        }]);
+      }
+    }
+    variants = next;
+  }
+  return [...variants.values()];
+}
+
+/** Resolve setup modifiers before drawing the ordinary roles. Search alternatives,
+ * so an impossible Baron draw never poisons all subsequent retries. Failures also
+ * record why no plan survived, which the editor surfaces as a readable reason. */
+function searchPoolPlans(script: SetupScript, count: number, registry: CharacterRegistry): PoolPlanSearch {
+  const none: PoolPlanSearch = {
+    plans: [], shortages: [], tooManyModifiers: false, unresolvable: false, negativeSlots: false,
+  };
+  if (count < script.minPlayers || count > script.maxPlayers) return none;
+  const roles = [...new Set(script.roles)].filter((id) => registry.has(id));
+  const modifiers = roles.filter((id) => {
+    const setup = registry.get(id)?.setup;
+    return setup && (setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length);
+  });
+  // Bound work for custom scripts. Unsupported/ambiguous declarations do not
+  // produce an automatic plan; the canonical validator remains authoritative.
+  if (modifiers.length > 10) return { ...none, tooManyModifiers: true };
+  const ordinary = roles.filter((id) => !modifiers.includes(id));
+  const plans: SetupPoolPlan[] = [];
+  const required = new Map<SetupTeam, number>();
+  let unresolvable = false;
+  let negativeSlots = false;
+  for (let mask = 0; mask < 2 ** modifiers.length; mask++) {
+    const selected = modifiers.filter((_, index) => (mask & (1 << index)) !== 0);
+    for (const fixed of modifierPresets(selected, registry)) {
+      const target = expectedSetupCompositionForSeats(count, fixed, registry);
+      if (!target) {
+        unresolvable = true;
+        continue;
+      }
+      const pools = SETUP_TEAMS.map((team) => ({
+        roles: ordinary.filter((id) => registry.get(id)?.team === team),
+        count: target[team] - fixed.filter((preset) => registry.get(preset.role)?.team === team).length,
+      }));
+      if (pools.some((pool) => pool.count < 0)) {
+        negativeSlots = true;
+        continue;
+      }
+      pools.forEach((pool, index) => {
+        const team = SETUP_TEAMS[index]!;
+        const needed = required.get(team);
+        if (needed === undefined || pool.count < needed) required.set(team, pool.count);
+      });
+      if (pools.every((pool) => pool.roles.length >= pool.count)) plans.push({ fixed, pools });
+    }
+  }
+  const available = new Map<SetupTeam, number>();
+  for (const team of SETUP_TEAMS) {
+    available.set(team, ordinary.filter((id) => registry.get(id)?.team === team).length);
+  }
+  const shortages = SETUP_TEAMS.flatMap((team) => {
+    const needed = required.get(team);
+    const have = available.get(team) ?? 0;
+    return needed !== undefined && have < needed ? [{ team, available: have, required: needed }] : [];
+  });
+  return { plans, shortages, tooManyModifiers: false, unresolvable, negativeSlots };
+}
+
+function rolesFromPlans(plans: readonly SetupPoolPlan[]): Set<RoleId> {
+  return new Set(plans.flatMap((plan) => [
+    ...plan.fixed.map((preset) => preset.role), ...plan.pools.flatMap((pool) => pool.count > 0 ? pool.roles : []),
+  ]));
+}
+
+/** Raw plans for one player count; shared by random distribution and feasibility queries. */
+export function poolPlans(script: SetupScript, count: number, registry: CharacterRegistry): SetupPoolPlan[] {
+  return [...searchPoolPlans(script, count, registry).plans];
+}
+
+/** Roles that can occur in at least one available composition. */
+export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry): ReadonlySet<RoleId> {
+  return rolesFromPlans(poolPlans(script, count, registry));
+}
+
+export interface ScriptFeasibilityPlayerCount {
+  readonly players: number;
+  readonly playable: boolean;
+  readonly reason?: string;
+  readonly roles: readonly RoleId[];
+}
+
+export interface ScriptRequirementGap {
+  readonly role: RoleId;
+  readonly requirement: string;
+  readonly prompt: string;
+}
+
+export interface ScriptFeasibility {
+  readonly players: readonly ScriptFeasibilityPlayerCount[];
+  readonly requirementGaps: readonly ScriptRequirementGap[];
+}
+
+const SETUP_TEAM_LABELS: Readonly<Record<SetupTeam, string>> = {
+  townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔',
+};
+
+/**
+ * Editor hint only: whether each 5–15 player count has a legal composition and
+ * which roles can be seated there, plus script-level requirement gaps. Never
+ * blocks saving; start-game validation still uses validateSetup/randomSetupPresets.
+ */
+export function scriptFeasibility(script: SetupScript, registry: CharacterRegistry): ScriptFeasibility {
+  const players: ScriptFeasibilityPlayerCount[] = [];
+  for (let count = 5; count <= 15; count += 1) {
+    if (count < script.minPlayers || count > script.maxPlayers) {
+      players.push({
+        players: count, playable: false,
+        reason: `剧本人数范围为 ${script.minPlayers}–${script.maxPlayers}`, roles: [],
+      });
+      continue;
+    }
+    const search = searchPoolPlans(script, count, registry);
+    players.push(search.plans.length === 0
+      ? { players: count, playable: false, reason: unplayableReason(search), roles: [] }
+      : { players: count, playable: true, roles: [...rolesFromPlans(search.plans)] });
+  }
+  return { players, requirementGaps: scriptRequirementGaps(script, registry) };
+}
+
+function unplayableReason(search: PoolPlanSearch): string {
+  if (search.tooManyModifiers) return '带设置的角色超过 10 个，无法自动规划配比';
+  if (search.shortages.length > 0) {
+    return search.shortages.map(({ team, available, required }) =>
+      `${SETUP_TEAM_LABELS[team]}角色不足（至少需要 ${required} 名，可分配 ${available} 名）`).join('；');
+  }
+  if (search.unresolvable) return '角色设置无法得到合法配比';
+  if (search.negativeSlots) return '角色设置调整后的名额为负';
+  return '角色无法组成合法配比';
+}
+
+/** A requirement only counts as a gap when no candidate exists for the script at all. */
+function scriptRequirementGaps(script: SetupScript, registry: CharacterRegistry): ScriptRequirementGap[] {
+  const gaps: ScriptRequirementGap[] = [];
+  for (const role of new Set(script.roles)) {
+    const character = registry.get(role);
+    if (!character) continue;
+    for (const requirement of character.setup?.requirements ?? []) {
+      let candidates: readonly RoleId[];
+      try {
+        candidates = requirement.candidates({ scriptRoles: script.roles, seats: [], registry });
+      } catch {
+        continue;
+      }
+      if (Array.isArray(candidates) && candidates.length === 0) {
+        gaps.push({ role, requirement: requirement.id, prompt: requirement.prompt });
+      }
+    }
+  }
+  return gaps;
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
+import type { ScriptDto } from '@ticktale/protocol';
 import { Field } from '../../../shared/ui/Field';
 import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
@@ -35,8 +36,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
   // 酒鬼/疯子的认知角色在座位环入口设置，设置面板不再重复。
   const perceivedSeats = snapshot.secretSeats.filter(secret => isPerceivedRole(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
-  const changeScript = (id: string) => {
-    const action = () => send({ type: 'script', id });
+  const changeScript = (script: ScriptDto) => {
+    const action = () => send({ type: 'script', script });
     if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action);
     else action();
   };

@@ -2,7 +2,7 @@ import { createMemoryRecordRepositories } from '../../src/infrastructure/record-
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
 import type { InvitationCodeListResponse } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -38,6 +38,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
+      customScriptRepository: createInMemoryCustomScriptRepository(),
       now,
     },
   );
@@ -54,6 +55,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
     recordsRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsBodyLimitBytes: 32 * 1024,
     ...overrides, ...services, captcha,
+    scriptsRateLimit: overrides.scriptsRateLimit ?? { max: 1_000, windowMs: 60_000 },
     logger: {
       info(message) { logs.push(message); },
       warn(message) { logs.push(message); },

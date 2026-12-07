@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { LobbyHome } from '../../src/features/lobby/LobbyPages';
+import type { RoomEntry } from '../../src/shared/types';
 import { profile } from '../fixtures/snapshots';
 
 beforeEach(() => {
@@ -9,7 +10,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 16));
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); Reflect.deleteProperty(document, 'startViewTransition'); delete document.documentElement.dataset.lobbyExit; });
 function setup(simulation = true) {
   const navigate = vi.fn();
   const simulate = vi.fn();
@@ -241,8 +242,7 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   fireEvent.keyDown(selected(), { key: 'End' });
   expect(selected().textContent).toBe('剧本工坊');
   const workshop = within(screen.getByRole('tabpanel', { name: '剧本工坊' }));
-  expect(workshop.getByText('尚未开放')).toBeDefined();
-  expect(workshop.queryByRole('button')).toBeNull();
+  expect(workshop.getByRole('button', { name: '进入剧本工坊，编排与分享剧本' })).toBeDefined();
   expect(document.activeElement).toBe(selected());
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
@@ -252,6 +252,14 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /打开钟楼百科/ }));
   expect(navigate).toHaveBeenCalledWith('wiki');
+});
+
+it('opens the script workshop from its lobby card', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const { navigate } = setup(false);
+  fireEvent.keyDown(screen.getByRole('tablist'), { key: 'End' });
+  fireEvent.click(screen.getByRole('button', { name: '进入剧本工坊，编排与分享剧本' }));
+  expect(navigate).toHaveBeenCalledWith('scripts');
 });
 
 it('moves keyboard focus in visible navigation order across both ends', () => {
@@ -284,4 +292,36 @@ it('leaves vertical page scrolling available over copy when a short viewport ove
   Object.defineProperty(screen.getByRole('main'), 'scrollHeight', { configurable: true, value: 1200 });
   expect(fireEvent.wheel(screen.getByRole('heading', { level: 1 }), { deltaY: 120, cancelable: true })).toBe(true);
   expect(fireEvent.wheel(screen.getByRole('region', { name: '大厅卡片轮播' }), { deltaY: 120, cancelable: true })).toBe(false);
+});
+
+it('reveals the next page from the dial when leaving the lobby', async () => {
+  let commit!: () => unknown;
+  let finish!: () => void;
+  const finished = new Promise<void>(resolve => { finish = resolve; });
+  Object.defineProperty(document, 'startViewTransition', { configurable: true, value: (update: () => unknown) => {
+    commit = update;
+    return { finished };
+  } });
+  const { navigate } = setup(false);
+  fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入房间' }));
+  expect(navigate).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.lobbyExit).toBe('');
+  expect(document.documentElement.style.getPropertyValue('--lobby-exit-r')).toMatch(/px$/);
+  const pending = commit();
+  await act(async () => { await vi.advanceTimersByTimeAsync(20); await pending; });
+  expect(navigate).toHaveBeenCalledWith('identity');
+  await act(async () => { finish(); });
+  expect(document.documentElement.dataset.lobbyExit).toBeUndefined();
+});
+
+it('keeps the lobby in place when an active room intercepts play', () => {
+  const start = vi.fn(() => ({ finished: Promise.resolve() }));
+  Object.defineProperty(document, 'startViewTransition', { configurable: true, value: start });
+  const navigate = vi.fn();
+  const room: RoomEntry = { id: '123456', title: '测试房间', viewer: 'player', profile, mode: 'joined' };
+  render(<LobbyHome profile={profile} activeRoom={room} onResume={() => {}} onNavigate={navigate} />);
+  fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入房间' }));
+  expect(start).not.toHaveBeenCalled();
+  expect(navigate).toHaveBeenCalledWith('identity');
+  expect(document.documentElement.dataset.lobbyExit).toBeUndefined();
 });

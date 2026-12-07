@@ -2,7 +2,7 @@ import { createMemoryRecordRepositories } from '../../src/infrastructure/record-
 import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -14,11 +14,15 @@ export const PASSWORD = 'CorrectHorseBatteryStaple1';
 export const ROOM_KEY = 'Night-26';
 export async function createTestServer(
   options: ServerOptions = {},
-  overrides: { readonly gameStatsRepository?: GameStatsRepository } = {},
+  overrides: {
+    readonly gameStatsRepository?: GameStatsRepository;
+    readonly env?: Readonly<Record<string, string | undefined>>;
+  } = {},
 ) {
   const config = readServerConfig({
     TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000',
     TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64'),
+    ...overrides.env,
   });
   const records = createMemoryRecordRepositories();
   const services = createAccountServices(
@@ -31,6 +35,7 @@ export async function createTestServer(
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
+      customScriptRepository: createInMemoryCustomScriptRepository(),
       aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );

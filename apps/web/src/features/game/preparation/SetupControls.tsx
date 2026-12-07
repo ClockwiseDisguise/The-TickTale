@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { TIME_FIELDS } from '@ticktale/protocol';
+import { TIME_FIELDS, type CustomScriptDto, type ScriptDto } from '@ticktale/protocol';
 import { AlertTriangle, BookOpen, Bot, RefreshCw } from 'lucide-react';
-import { SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById } from '../../../shared/roles/catalog';
 import { Field } from '../../../shared/ui/Field';
+import { scriptsApi } from '../../scripts/transport';
 import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
@@ -61,15 +62,44 @@ export function StorytellerModeSection({ snapshot, disabled, send, canTakeStoryt
   </section>;
 }
 
+/** 剧本库按账号读取；只有还能换剧本时（含 AI 主持下的房主）才需要，本局锁定后不再请求。面板重新挂载会重试。 */
+function useLibraryScripts(enabled: boolean) {
+  const [scripts, setScripts] = useState<CustomScriptDto[]>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    setError('');
+    scriptsApi.list()
+      .then(items => { if (alive) setScripts(items); })
+      .catch(failure => { if (alive) setError(failure instanceof Error ? failure.message : '剧本库读取失败'); });
+    return () => { alive = false; };
+  }, [enabled]);
+  return { scripts, error };
+}
+
 export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSelect }: {
   snapshot: RoomSnapshot;
   mode: 'storyteller' | 'ai';
   locked: boolean;
   disabled: boolean;
-  onSelect(scriptId: string): void;
+  onSelect(script: ScriptDto): void;
 }) {
-  const selectedScriptId = scriptById(snapshot.scriptId)?.id;
+  const canChoose = !locked && (mode !== 'ai' || snapshot.isRoomHost === true);
+  const { scripts: library, error } = useLibraryScripts(canChoose);
+  const selectedScriptId = snapshot.script ? scriptById(snapshot.script.id)?.id ?? snapshot.script.id : undefined;
   const badge = locked ? '本局已锁定' : mode === 'ai' && !snapshot.isRoomHost ? '仅房主可调整' : undefined;
+  const choice = (key: string, name: string, icon: string, available: boolean, script: ScriptDto) => {
+    const selected = selectedScriptId === key;
+    return <button key={key} type="button" className={`script-choice ${selected ? 'is-selected' : ''}`}
+      aria-pressed={selected}
+      disabled={locked || disabled || !available}
+      onClick={() => onSelect(script)}>
+      <img src={icon} alt="" />
+      <strong>{name}</strong>
+      <small>{selected ? '当前剧本' : available ? '选择剧本' : '暂不可用'}</small>
+    </button>;
+  };
   return <section className="game-section">
     <div className="section-heading">
       <h3>选择剧本</h3>
@@ -77,20 +107,19 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
     </div>
     <div className="script-choices">
       {SCRIPTS.map(script => {
+        const roles = snapshot.roles.filter(role => role.enabled && script.roles.includes(role.icon)).map(role => role.id);
         const available = mode === 'ai'
           ? script.roles.every(role => snapshot.network.enabledRoleIds.includes(role))
-          : snapshot.roles.some(role => role.enabled && script.roles.includes(role.icon));
-        const selected = selectedScriptId === script.id;
-        return <button key={script.id} type="button" className={`script-choice ${selected ? 'is-selected' : ''}`}
-          aria-pressed={selected}
-          disabled={locked || disabled || !available}
-          onClick={() => onSelect(script.id)}>
-          <img src={script.icon} alt="" />
-          <strong>{script.name}</strong>
-          <small>{selected ? '当前剧本' : available ? '选择剧本' : '暂不可用'}</small>
-        </button>;
+          : roles.length > 0;
+        return choice(script.id, script.name, script.icon, available, { id: script.id, name: script.name, roles, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers });
       })}
+      {library?.map(script => choice(script.id, script.name, CUSTOM_SCRIPT_ICON,
+        script.roles.every(id => snapshot.roles.some(role => role.id === id && role.enabled)),
+        { id: script.id, name: script.name, roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers }))}
     </div>
+    {canChoose && !library && !error && <p className="muted">正在读取剧本库…</p>}
+    {canChoose && error && <p className="muted">剧本库读取失败：{error}</p>}
+    {canChoose && library?.length === 0 && <p className="muted">剧本库暂无剧本，可在剧本工坊新建或按 id 导入。</p>}
   </section>;
 }
 
