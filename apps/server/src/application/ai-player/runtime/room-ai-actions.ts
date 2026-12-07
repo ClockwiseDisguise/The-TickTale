@@ -166,7 +166,7 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
     && !game.busy && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview) {
     plans.push({ key: JSON.stringify(['teamGuess', game.dayNumber, self.seat]), ability: 'alsaahir', deadlineAt: game.phaseDeadline,
       task: { kind: 'teamGuess', candidates: game.players.map(player => player.seat), allowSkip: true,
-        prompt: 'Alsaahir：任何存活玩家均可公开伪装猜测当前全部爪牙与恶魔，含死者，按角色类型而非善恶阵营。一天一次完整提交，也可跳过；入口不代表拥有真实能力。' } });
+        prompt: '戏法师：任何存活玩家均可公开伪装猜测当前全部爪牙与恶魔，含死者，按角色类型而非善恶阵营。一天一次完整提交，也可跳过；入口不代表拥有真实能力。' } });
   }
   const vote = game.voting;
   if (vote && game.dayStage === 'vote' && game.phase === 'day' && !vote.writePaused && !game.pendingDeclaration && !game.pendingDeclarationReview) {

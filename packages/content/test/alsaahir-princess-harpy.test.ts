@@ -6,7 +6,7 @@ import { loadRoleStrategies } from '../src/role-strategies.js';
 
 describe('Alsaahir, Princess and Harpy published content', () => {
   it.each([
-    ['alsaahir', 'Alsaahir', 'townsfolk', 3588],
+    ['alsaahir', '戏法师', 'townsfolk', 3588],
     ['princess', '公主', 'townsfolk', 3684],
     ['harpy', '鹰身女妖', 'minion', 3629],
   ] as const)('makes %s discoverable with pinned rules and advice', async (id, name, category, revisionId) => {

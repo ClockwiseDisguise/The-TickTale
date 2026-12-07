@@ -214,7 +214,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   farmer: passive('农夫', '农夫死亡，已指定新农夫：', { hostTargetPrompt: '农夫在夜间死亡，请选择一名存活的善良玩家成为新农夫：' }),
   king: informed('国王', '一个仍在场的存活角色', '你得知以下角色仍在场并存活：'),
   choirboy: informed('唱诗男孩', '杀死国王的恶魔', '你得知杀死国王的恶魔是：'),
-  alsaahir: passive('Alsaahir', 'Alsaahir 的公开类型猜测已记录：'),
+  alsaahir: passive('戏法师', '戏法师的公开类型猜测已记录：'),
   princess: passive('公主', '公主的当夜致死限制已结算：'),
   butler: active('管家', '主人', '请选择一名除你以外的玩家作为明天的主人：', {
     submittedPrompt: '你今晚选择的主人是：',

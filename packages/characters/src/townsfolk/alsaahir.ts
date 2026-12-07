@@ -63,7 +63,7 @@ async function clear(ctx: PluginContext): Promise<void> {
   await ctx.update(draft => { delete draft.state.alsaahir; });
 }
 
-export const alsaahir = defineCharacter('alsaahir', 'Alsaahir', {
+export const alsaahir = defineCharacter('alsaahir', '戏法师', {
   team: 'townsfolk',
   dayAbilities: {
     declarations: [{ id: 'alsaahir', matches: claim => claim.type === 'teamGuess',
