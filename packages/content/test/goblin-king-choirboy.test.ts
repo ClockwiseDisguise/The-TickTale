@@ -31,7 +31,7 @@ describe('Goblin, King and Choirboy content', () => {
   });
 
   it('keeps the King threshold inclusive and the learned value a living role', async () => {
-    expect(publicRoleDescription('king')?.text).toContain('大于等于');
+    expect(publicRoleDescription('king')?.text).toContain('大于或等于');
     const rules = await readFull(KNOWLEDGE_VERSION, 'king', 'rules');
     const text = rules?.paragraphs.map(row => row.text).join(' ') ?? '';
     expect(text).toContain('结算时');

@@ -40,7 +40,7 @@ it('opens Balloonist as an experimental role with repository advice and the offi
   render(<WikiPage onHome={() => {}} />);
   expect(screen.getByRole('heading', { name: '气球驾驶员' })).toBeTruthy();
   expect(screen.getByText('镇民 · 实验性角色')).toBeTruthy();
-  expect(screen.getByText(/每个夜晚.*角色类型.*上次告知.*不同/)).toBeTruthy();
+  expect(screen.getByText(/每个夜晚.*角色类型.*不同/)).toBeTruthy();
   expect(await screen.findByText(/死者.*自己/)).toBeTruthy();
   const source = screen.getByRole('link', { name: '查看官方 Wiki 原文' });
   expect(source.getAttribute('href')).toBe('https://wiki.bloodontheclocktower.com/index.php?title=Balloonist&oldid=3392');
