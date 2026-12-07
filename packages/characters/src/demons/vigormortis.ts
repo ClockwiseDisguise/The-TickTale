@@ -3,7 +3,6 @@ import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 import { adjacentTownsfolk, sourceActive } from '../ability/snv-conditions.js';
 import { defineCharacter } from '../define-character.js';
-import { scheduleDemonSetup } from './first-night.js';
 
 interface RetainedRecord { readonly minion: number; readonly direction: 1 | -1; readonly poison?: BmrMaladyRecord }
 const records = (ctx: PluginContext) => (ctx.state.vigormortis as readonly RetainedRecord[] | undefined) ?? [];
@@ -77,7 +76,6 @@ export const vigormortis = defineCharacter('vigormortis', '亡骨魔', {
   team: 'demon', order: 170, setup: { outsiderDelta: -1 },
   hooks: {
     onNight: attack,
-    onNightSchedule: scheduleDemonSetup,
     onAbilityLost: (ctx, event) => clear(ctx, event.reason === 'death'),
     onRoleChanged: refresh,
     onStatusChanged: async (ctx, event) => { for (const record of records(ctx)) if (record.poison) await synchronizeBmrMalady(ctx, event, record.poison); },

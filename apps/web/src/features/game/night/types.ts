@@ -24,7 +24,7 @@ export interface NightInformation {
   messageType: GameInformation['type'];
   sourceRoleId: string;
   sourceLabel?: string;
-  recognition?: { demonId: string; minionIds: string[] };
+  recognition?: { demonId: string; demonIds?: string[]; audience?: 'demon' | 'minions'; minionIds: string[] };
   round: number;
   phaseLabel?: string;
   playerIds: string[];

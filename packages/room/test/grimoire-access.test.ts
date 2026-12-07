@@ -5,24 +5,29 @@ import { createGameSession } from '../src/game-session.js';
 import { spy } from '../../characters/src/minions/spy.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 const owner = 'p1' as AccountId;
-async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean; delayed?: boolean; retained?: boolean } = {}) {
+async function setup(options: { impaired?: boolean; automated?: boolean; seatFields?: boolean; perceptionRole?: string; delayed?: boolean; retained?: boolean; custom?: boolean; restricted?: boolean; denied?: boolean; preparedDenied?: boolean; undeclared?: boolean; simulated?: boolean; borrowed?: boolean } = {}) {
  let now=1000; let approvals=0;
  const registry = createTestRegistry(); registry.register(spy);
+ const perceptionRole = options.perceptionRole ?? 'drunk';
+ const role = options.custom ? 'test-reader' : 'spy';
+ if(options.custom) registry.register({...spy,id:role, ...(options.undeclared?{grimoire:undefined}:{}),
+  ...((options.simulated||options.borrowed)?{hooks:{onFirstNight:ctx=>spy.hooks.onFirstNight!(Object.assign(options.simulated?ctx.simulate('spy',['test']):ctx.borrow('spy',['test']),{nightNumber:ctx.nightNumber}))}}:{})});
+ if(options.restricted) registry.register({id:'test-filter',team:'townsfolk',hooks:{},grimoire:{project: (_ctx, view) => options.denied || (options.preparedDenied && view.players.some(p=>p.seat===2&&p.poisoned)) ? undefined : view.players.filter(p=>p.seat!==5)}});
  if (options.retained) registry.register({ id: 'vigormortis', team: 'demon', hooks: {} });
- registry.register({id:'drunk',team:'outsider',hooks:{}});
- if (options.impaired) registry.register({ ...spy, hooks: { ...spy.hooks, onFirstNight: async ctx => {
+ registry.register({id:perceptionRole,team:'outsider',hooks:{},grimoire:{perception: view=>view.scriptRoles.filter(id=>view.registry.get(id)?.team==='townsfolk')}});
+ if (options.impaired) registry.register({ ...spy, id: role, hooks: { ...spy.hooks, onFirstNight: async ctx => {
    await ctx.update(draft => { draft.effects.create({target:ctx.self,kind:'poisoned',key:'test-poison'}); });
    await spy.hooks.onFirstNight!(ctx);
  } } });
  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'spy-game' as GameId, registry, random: createTestRandom(), members: [{ accountId: owner, seat: 1 }],
    deliveryDelay: options.delayed ? {minSeconds:10,maxSeconds:10} : undefined, now:()=>now, decideStoryteller: options.automated ? async () => { approvals++; return {confirmed:true}; } : undefined });
  const demonRole = options.retained ? 'vigormortis' : 'imp';
- await game.start({ gameId: 'spy-game' as GameId, script: { roles: ['spy','washerwoman','librarian','investigator',demonRole,'drunk'], minPlayers: 5, maxPlayers: 5 }, seats: ['spy','washerwoman','librarian','investigator',demonRole].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
+ await game.start({ gameId: 'spy-game' as GameId, script: { roles: [role,...(options.restricted?['test-filter']:[]),'washerwoman','librarian','investigator',demonRole,perceptionRole], minPlayers: 5, maxPlayers: 5 }, seats: [role,options.restricted?'test-filter':'washerwoman','librarian','investigator',demonRole].map((role,i)=>({seat:i+1,role})), options: { spectatorVisibility:'public' } });
  if (options.retained) {
   game.state.players[0]!.alive = false;
   game.state.retainedAbilities = [{ source: 5, sourceRole: 'vigormortis', sourceInstance: abilityIdentityFor(game.state.players[4]!).instanceId, target: 1, teams: ['minion'] }];
  }
- if(options.seatFields){game.state.players[1]!.role='drunk';game.state.players[1]!.alive=false;game.state.players[1]!.votes=0;game.rememberIdentity(2,{role:'washerwoman',alignment:'good'});}
+ if(options.seatFields){game.state.players[1]!.role=perceptionRole;game.state.players[1]!.alive=false;game.state.players[1]!.votes=0;game.rememberIdentity(2,{role:'washerwoman',alignment:'good'});}
  const night = game.dispatch({type:'enterNight'},{kind:'storyteller'}); void night.catch(()=>{});
  return { game, night, advance:()=>{now+=100000;game.tick();}, approvals:()=>approvals };
 }
@@ -255,5 +260,65 @@ it.each([false,true])('publishes a confirmed Spy authorization through the share
   const grant=game.snapshot({kind:'player',seat:1},owner).grimoire!;
   game.grimoireOperation('finish',grant.id!,{kind:'player',seat:1},owner);
   await night;
+ }finally{game.close();await night.catch(()=>{});}
+});
+
+it.each([false,true])('authorizes arbitrary declared plugins and projects display and private history (prepared=%s)',async impaired=>{
+ const {game,night}=await setup({custom:true,restricted:true,impaired});
+ try {
+  await expect.poll(()=>game.snapshot({kind:'player',seat:1},owner).grimoire?.state).toBe('awaiting');
+  const form=(game.pending[0]!.question as {form:import('@ticktale/core').GrimoireForm}).form;
+  expect(JSON.stringify(game.pending)).not.toContain('grimoireCapability');
+  game.answer(game.pending[0]!.id,{confirmed:true,...(impaired?{players:form.players}:{})},true);
+  const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+  game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
+  expect(game.snapshot({kind:'player',seat:1},owner).grimoire!.players!.map(p=>p.seat)).toEqual([1,2,3,4]);
+  expect(game.getStorytellerContext().players).toHaveLength(5);
+  const history=game.seatHistory(1,owner).filter(e=>e.kind==='journal'&&e.grimoire);
+  expect(JSON.stringify(history)).not.toContain('"seat":5');
+  game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
+ }finally{game.close();await night.catch(()=>{});}
+});
+
+it.each([{undeclared:true},{simulated:true},{restricted:true,denied:true}])('never grants unauthorized display %j',async options=>{
+ const {game,night}=await setup({custom:true,...options});
+ try{await night; expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+ expect(game.seatHistory(1,owner).some(e=>e.kind==='journal'&&e.grimoire)).toBe(false);
+ }finally{game.close();}
+});
+it('allows a real borrowed ability without matching the owner role',async()=>{
+ const {game,night}=await setup({custom:true,borrowed:true});
+ try{
+ await expect.poll(()=>game.pending.length).toBe(1);game.answer(game.pending[0]!.id,{confirmed:true},true);
+ const grant=game.snapshot({kind:'player',seat:1},owner).grimoire!;expect(grant.state).toBe('ready');
+ game.grimoireOperation('finish',grant.id!,{kind:'player',seat:1},owner);await night;
+ }finally{game.close();await night.catch(()=>{});}
+});
+
+it('ends a display when the prepared content is denied by a projection',async()=>{
+ const {game,night}=await setup({impaired:true,restricted:true,preparedDenied:true});
+ try{
+ await expect.poll(()=>game.pending.length).toBe(1);
+ const form=(game.pending[0]!.question as {form:import('@ticktale/core').GrimoireForm}).form;
+ game.answer(game.pending[0]!.id,{confirmed:true,players:form.players.map(p=>p.seat===2?{...p,poisoned:true}:p)},true);
+ expect(game.snapshot({kind:'player',seat:1},owner).grimoire).toBeUndefined();
+ await night;
+ expect(game.state.journal.entries.some(e=>e.event.type==='grimoire.display'&&e.event.state==='opened')).toBe(false);
+ }finally{game.close();await night.catch(()=>{});}
+});
+
+it('projects and validates perception declared by an arbitrary role',async()=>{
+ const {game,night}=await setup({seatFields:true,impaired:true,perceptionRole:'test-mask'});
+ try{
+ await expect.poll(()=>game.pending.length).toBe(1);
+ const decision=game.pending[0]!;const form=(decision.question as {form:import('@ticktale/core').GrimoireForm}).form;
+ expect(form.players[1]).toMatchObject({role:'test-mask',perceivedRole:'washerwoman'});
+ expect(form.perceptionRoles?.['test-mask']).toContain('librarian');
+ expect(()=>game.answer(decision.id,{confirmed:true,players:form.players.map(p=>p.seat===2?{...p,perceivedRole:'imp'}:p)},true)).toThrow();
+ game.answer(decision.id,{confirmed:true,players:form.players.map(p=>p.seat===2?{...p,perceivedRole:'librarian'}:p)},true);
+ const grant=game.snapshot({kind:'player',seat:1},owner).grimoire!;
+ game.grimoireOperation('open',grant.id!,{kind:'player',seat:1},owner);
+ expect(game.snapshot({kind:'player',seat:1},owner).grimoire!.players![1]?.perceivedRole).toBe('librarian');
+ game.grimoireOperation('finish',grant.id!,{kind:'player',seat:1},owner);await night;
  }finally{game.close();await night.catch(()=>{});}
 });

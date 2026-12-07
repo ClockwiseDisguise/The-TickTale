@@ -29,7 +29,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const details = viewer === 'storyteller' ? record(action.cardReference) : {};
   const reference = record(details.reference ?? details.truth ?? details);
   const self = snapshot?.seats.find(seat => seat.id === snapshot.selfSeatId);
-  const ownDemonRecognition = info.recognition && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId);
+  const ownDemonRecognition = info.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const told = (statement: string) => viewer === 'storyteller' ? `已告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
     case 'twoPlayersOneRole': return viewer === 'storyteller' ? `已告知${actor}：${targets}中有一人是${role(info.roleId)}。` : `你得知以下两名玩家中有一人是${role(info.roleId)}：`;
@@ -77,7 +77,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'choirboyDemon': return told(`${target}是杀死国王的恶魔`);
     case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
-    case 'evilRecognition': return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
+    case 'roleInPlay': return told(`${role(info.roleId)}在场`);
+    case 'teamRecognition': case 'evilRecognition': return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
     // A bluff receipt does not expose whether its authorized roles were actually in play.
     case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';
     case 'lunaticChoice': return viewer === 'storyteller' ? `已向${actor}告知疯子的身份与选择：` : roles.length ? '你得知疯子的身份与今晚选择的角色：' : info.playerIds.length > 1 ? '你得知疯子的身份与今晚选择的目标：' : '你得知了疯子的身份：';

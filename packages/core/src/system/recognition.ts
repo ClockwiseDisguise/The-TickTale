@@ -1,0 +1,21 @@
+import type { PluginContext } from '../plugin/plugin-context.js';
+
+export interface RecognitionPlan {
+  readonly audience: 'minions' | 'demon';
+  readonly recipientSeats: readonly number[];
+  readonly demons: readonly number[];
+  readonly minions: readonly number[];
+  readonly nightNumber: number;
+}
+export interface CharacterRecognition {
+  /** A public script with this role must not expose a fixed, truthful evil-chat roster. */
+  readonly concealsTeam?: true;
+  /** Undefined suppresses the delivery. The host retains the original recipients. */
+  readonly project: (context: PluginContext, plan: RecognitionPlan) => RecognitionPlan | undefined;
+}
+export interface SystemRequest {
+  readonly id: string;
+  readonly systemId: string;
+  readonly key: string;
+  readonly night: number;
+}

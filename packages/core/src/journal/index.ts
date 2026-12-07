@@ -99,6 +99,8 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('noExecutionToday')
     }),
     z.strictObject({
+        type: z.literal('teamRecognition'), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref)
+    }), z.strictObject({type:z.literal('roleInPlay'),role}), z.strictObject({
         type: z.literal('evilRecognition'), demon: ref, minions: boundedArray(ref)
     }),
     z.strictObject({
@@ -202,7 +204,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         ]), actualMessage: gameInformationSchema
     }),
     z.strictObject({
-        type: z.literal('action.started'), ...ability, abilityInstanceId:z.string().min(1).max(4096).optional(), sourceRole: role.optional(), abilityLineage: abilityLineage.optional(), mode: z.enum([
+        type: z.literal('action.started'), ...ability, system:z.literal(true).optional(), abilityInstanceId:z.string().min(1).max(4096).optional(), sourceRole: role.optional(), abilityLineage: abilityLineage.optional(), mode: z.enum([
             'actual', 'simulated'
         ]), parentActionId: z.string().max(4096).optional()
     }),

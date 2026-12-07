@@ -16,7 +16,7 @@ it('keeps day admission and knowledge projection independent of character identi
   const files = [
     ...sources(path.join(root, 'packages/core/src/day')),
     ...sources(path.join(root, 'packages/core/src/engine')),
-    ...['day-abilities.ts', 'game-command.ts', 'game-session.ts', 'room-manager.ts'].map(file => path.join(root, 'packages/room/src', file)),
+    ...['grimoire-access.ts', 'day-abilities.ts', 'game-command.ts', 'game-session.ts', 'room-manager.ts'].map(file => path.join(root, 'packages/room/src', file)),
     path.join(root, 'packages/protocol/src/dto/game.ts'),
     path.join(root, 'packages/communication/src/ports.ts'),
     path.join(root, 'apps/server/src/application/rooms/view-mapper.ts'),
@@ -27,9 +27,6 @@ it('keeps day admission and knowledge projection independent of character identi
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node): void {
       if (ts.isTypeNode(node)) return;
-      // The existing night grimoire form is outside the day-action admission contract.
-      if (file.endsWith(path.join('protocol', 'src', 'dto', 'game.ts')) && ts.isVariableDeclaration(node)
-        && ts.isIdentifier(node.name) && node.name.text === 'grimoireFormSchema') return;
       // Wire discriminator/status labels are data; arbitrary-plugin transport is tested separately.
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
         && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'z'
@@ -46,4 +43,11 @@ it('keeps day admission and knowledge projection independent of character identi
     visit(ast);
   }
   expect(findings).toEqual([]);
+});
+
+it('keeps grimoire authority and presentation free of role identity predicates',()=>{
+ const paths=['packages/room/src/grimoire-access.ts','packages/core/src/plugin/grimoire.ts','packages/core/src/engine/context.ts','packages/protocol/src/dto/game.ts','apps/web/src/features/game/panels/GrimoirePanel.tsx'];
+ for(const file of paths){const source=fs.readFileSync(path.join(root,file),'utf8');
+ expect(source).not.toMatch(/(?:role|roleId)\s*[!=]==?\s*['"](?:spy|drunk|lunatic)['"]/);
+ }
 });

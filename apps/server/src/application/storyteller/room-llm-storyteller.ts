@@ -64,7 +64,10 @@ const officialRoleIds = () => createOfficialRegistry().all().map(role => role.id
 
 export async function loadRoomStorytellerContext(snapshot: StorytellerContextSnapshot, question: StorytellerQuestion,
   version = KNOWLEDGE_VERSION, directors = loadStorytellerRoles(officialRoleIds()), decisionId?: string): Promise<StorytellerPromptContext> {
-  const roleIds = [...new Set([question.roleId, question.registrationQuery?.abilityRole])]
+  const system = question.systemId === undefined ? undefined
+    : createOfficialRegistry().systemAbilities?.find(ability => ability.id === question.systemId);
+  if (question.systemId !== undefined && (!system || question.roleId !== system.id)) throw new Error('未知系统信息来源');
+  const roleIds = [...new Set([system ? undefined : question.roleId, question.registrationQuery?.abilityRole])]
     .filter((roleId): roleId is string => roleId !== undefined);
   const [cards, sectionsByRole] = await Promise.all([directors, Promise.all(roleIds.map(roleId => loadRoleSections(version, roleId)))]);
   if (cards.rulesSource.version !== version) throw new Error(`主持规则版本与导演卡来源不一致：${version} / ${cards.rulesSource.version}`);

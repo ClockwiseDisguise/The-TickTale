@@ -97,6 +97,11 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader): str
     if (single) return compactEntry(single, reader);
   }
 
+  // Keep each recipient's authorized candidate list; another audience may have a different projection.
+  if (receipts.some(item => item.actualMessage.type === 'teamRecognition')) {
+    return receipts.map(item => `${subject(item.recipientSeat, undefined, reader)}得知，${informationText(item.actualMessage, item.recipientSeat, reader)}。`).join('');
+  }
+
   const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat ?? evilRec?.recipientSeat ?? bluffsRec?.recipientSeat;
   if (start?.role === 'lunatic' && (evilRec || bluffsRec)) {
     const minions = evilRec?.actualMessage.minions.map(player => player.seat) ?? [];
@@ -110,7 +115,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader): str
 
   if (evilRec) {
     const demonSeat = evilRec.actualMessage.demon.seat;
-    const demonRole = start?.role ? `（${journalRoleName(start.role)}）` : '';
+    const demonRole = start?.role && !start.system ? `（${journalRoleName(start.role)}）` : '';
     const minions = evilRec.actualMessage.minions.map(player => player.seat);
     const demonClause = `${seatName(demonSeat, reader)}${demonRole}是恶魔`;
     const minionClause = minions.length ? `爪牙为${joinNames(minions, reader)}` : '本局没有爪牙';
@@ -124,7 +129,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader): str
 
   if (bluffsRec) {
     const bluffs = bluffsRec.actualMessage.bluffs;
-    return `${subject(bluffsRec.recipientSeat, start?.role, reader)}${bluffs.length ? `获知伪装角色：${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
+    return `${subject(bluffsRec.recipientSeat, start?.system ? undefined : start?.role, reader)}${bluffs.length ? `获知伪装角色：${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
   }
   return entries.map(entry => compactEntry(entry, reader)).join('');
 }
@@ -172,7 +177,7 @@ function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry
   const owner = receipt.recipientSeat;
   const sameOwner = receiptEntry.actorSeat === undefined || receiptEntry.actorSeat === owner;
   const message = receipt.actualMessage;
-  if (message.type === 'identity' || message.type === 'evilRecognition' || message.type === 'demonBluffs') {
+  if (message.type === 'identity' || ['evilRecognition', 'teamRecognition'].includes(message.type) || message.type === 'demonBluffs') {
     return compactEntry(receiptEntry, reader);
   }
 
@@ -402,7 +407,7 @@ function summarizeIdentityAndAlignment(entries: readonly JournalEntry[], reader:
 
 function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string {
   const start = eventOf(entries, 'action.started');
-  if (start?.abilityKey === 'recognition' || entries.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'evilRecognition')) {
+  if (start?.abilityKey === 'recognition' || entries.some(entry => entry.event.type === 'information.received' && ['evilRecognition','teamRecognition','demonBluffs'].includes(entry.event.actualMessage.type))) {
     return recognitionSummary(entries, reader);
   }
 
@@ -768,15 +773,17 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const actors = new Map<string, number>();
   const actionAbilities = new Map<string, { role: string; abilityKey: string; failed?: boolean }>();
   const recognitionActions = new Set<string>();
+  const systemActions = new Set<string>();
   for (const entry of entries) {
     if (!entry.actionId) continue;
+    if (entry.event.type === 'action.started' && entry.event.system) systemActions.add(entry.actionId);
     if (entry.actorSeat !== undefined && entry.event.type === 'action.started') actors.set(entry.actionId, entry.actorSeat);
     if ('abilityKey' in entry.event && 'role' in entry.event) {
       const current = actionAbilities.get(entry.actionId);
       const failed = current?.failed || ('outcome' in entry.event && entry.event.outcome === 'ineffective');
       actionAbilities.set(entry.actionId, { role: entry.event.role, abilityKey: entry.event.abilityKey, failed });
     }
-    if (entry.event.type === 'information.received' && (entry.event.actualMessage.type === 'evilRecognition' || entry.event.actualMessage.type === 'demonBluffs')) {
+    if (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs'].includes(entry.event.actualMessage.type)) {
       recognitionActions.add(entry.actionId);
     }
   }
@@ -793,11 +800,15 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       const meta = actionAbilities.get(entry.actionId);
       const personal = reader.selfSeat !== undefined && !reader.storyteller && ownerOf(entry) === reader.selfSeat;
 
+      if (systemActions.has(entry.actionId) && recognitionActions.has(entry.actionId)) {
+        return `system-information:${segment}:${entry.actionId}`;
+      }
+
       // Group Evil Recognition & Demon Bluffs (including Lunatic false setup) cleanly per viewer perspective:
       const isRecognition = (meta?.abilityKey === 'recognition' && !meta.failed) || recognitionActions.has(entry.actionId);
       if (isRecognition && (
         ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type) ||
-        (entry.event.type === 'information.received' && (entry.event.actualMessage.type === 'evilRecognition' || entry.event.actualMessage.type === 'demonBluffs'))
+        (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs'].includes(entry.event.actualMessage.type))
       )) {
         const isBluffOnly = entry.event.type === 'information.received' && entry.event.actualMessage.type === 'demonBluffs';
         if (!personal && meta?.role !== 'lunatic' && !isBluffOnly) {

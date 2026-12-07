@@ -247,10 +247,10 @@ describe('小恶魔', () => {
     sourceSeat: 5,
     phase: 'night',
   };
-  it('首夜只互认和选伪装，其他夜晚才下刀', () => {
+  it('互认由系统排期，角色只在其他夜晚下刀', () => {
     expect(imp.order).toBe(154);
-    expect(imp.firstNightOrder).toBe(14);
-    expect(imp.hooks.onNightSchedule).toBeTypeOf('function');
+    expect(imp.firstNightOrder).toBeUndefined();
+    expect(imp.hooks.onNightSchedule).toBeUndefined();
     expect(imp.hooks.onFirstNight).toBeUndefined();
   });
   it('选中一名玩家，经 ctx.kill 提交死亡', async () => {

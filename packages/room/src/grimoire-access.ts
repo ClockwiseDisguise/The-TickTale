@@ -1,4 +1,4 @@
-import { abilityPresent, statusOf, type AccountId, type CharacterRegistry, type DecisionId, type GameState, type GameViewer, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
+import { abilityPresent, statusOf, type AccountId, type CharacterRegistry, type DecisionId, type GameState, type GameViewer, type GrimoireCapability, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
 export interface GrimoireView {
@@ -23,7 +23,7 @@ export function createGrimoireAccess(deps: {
 }) {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
-    owner: AccountId; seat: number; form: GrimoireForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
+    capability: GrimoireCapability; owner: AccountId; seat: number; form: GrimoireForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
     id?: string; mode?: 'live' | 'prepared'; answer?: unknown; prepared?: readonly GrimoireSeat[]; viewing: boolean; deadline?: number } | undefined;
   // Retain only the completion identity, never rows, prepared answers or capabilities.
   let completion: { gameId: string; night: number; role: string; incarnation: number | undefined; owner: AccountId; seat: number } | undefined;
@@ -34,9 +34,9 @@ export function createGrimoireAccess(deps: {
       || !player || !abilityPresent(state, deps.registry, player) || player.role !== completion.role || player.status.ability?.incarnation !== completion.incarnation
       || !members.some(member => member.accountId === completion!.owner && member.seat === completion!.seat)) completion = undefined;
   }
-  function truthfulPlayers(): GrimoireSeat[] {
+  function truthfulPlayers() {
     return deps.state().players.map(player => ({ seat: player.seat, role: player.role, alignment: player.alignment,
-      ...statusOf(player), perceivedRole: player.role === 'drunk' ? deps.perceivedRole(player.seat) ?? null : null,
+      ...statusOf(player), perceivedRole: deps.registry.get(player.role)?.grimoire?.perception !== undefined ? deps.perceivedRole(player.seat) ?? null : null,
       deadVoteAvailable: player.votes > 0 }));
   }
   function end() {
@@ -54,20 +54,24 @@ export function createGrimoireAccess(deps: {
     validateCompletion();
     if (!active) return;
     const state = deps.state(); const player = state.players.find(row => row.seat === active!.seat);
-    if (!deps.pending(active.decisionId) || state.gameId !== active.gameId || state.dayNumber !== active.night || state.phase !== 'night' || state.status === 'ended'
+    if (!active.capability.valid() || !active.capability.project(active.mode === 'prepared' ? active.prepared! : truthfulPlayers()) || !deps.pending(active.decisionId) || state.gameId !== active.gameId || state.dayNumber !== active.night || state.phase !== 'night' || state.status === 'ended'
       || !player || !abilityPresent(state, deps.registry, player) || player.role !== active.role || player.status.ability?.incarnation !== active.incarnation
       || !members.some(member => member.accountId === active!.owner && member.seat === active!.seat)) end();
+  }
+  function visiblePlayers(): readonly GrimoireSeat[] {
+    if (!active) return [];
+    return active.capability.project(active.mode === 'prepared' ? active.prepared! : truthfulPlayers()) ?? [];
   }
   return {
     truthfulPlayers,
     syncMembers(next: readonly Member[]) { members = next.map(member => ({ ...member })); validate(); },
-    begin(decisionId: DecisionId, seat: number, form: GrimoireForm, parse: (answer: unknown) => unknown, settle: (answer: unknown) => void) {
+    begin(decisionId: DecisionId, seat: number, form: GrimoireForm, parse: (answer: unknown) => unknown, settle: (answer: unknown) => void, capability?: GrimoireCapability) {
       end(); completion = undefined;
       const state = deps.state(), player = state.players.find(row => row.seat === seat);
       const owner = members.find(member => member.seat === seat)?.accountId;
-      if (!owner || !player || !abilityPresent(state, deps.registry, player) || player.role !== 'spy') { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
+      if (!owner || !player || !abilityPresent(state, deps.registry, player) || !capability?.valid() || !capability.project(truthfulPlayers())) { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
       active = { decisionId, gameId: state.gameId, night: state.dayNumber, role: player.role, incarnation: player.status.ability?.incarnation,
-        owner, seat, form, parse, settle, viewing: false }; deps.changed();
+        capability, owner, seat, form, parse, settle, viewing: false }; deps.changed();
     },
     approve(id: DecisionId, answer: unknown): boolean {
       validate(); if (!active || active.decisionId !== id) return false;
@@ -104,7 +108,7 @@ export function createGrimoireAccess(deps: {
       } else if (operation === 'finish') { end(); return; }
       else {
         active.viewing = operation === 'open';
-        const display = active.viewing ? { owner: active.owner, players: active.mode === 'prepared' ? active.prepared! : truthfulPlayers() } : undefined;
+        const display = active.viewing ? { owner: active.owner, players: visiblePlayers() } : undefined;
         deps.log(active.seat, active.viewing ? 'opened' : 'collapsed', display);
       }
       deps.changed();
@@ -113,8 +117,7 @@ export function createGrimoireAccess(deps: {
       validate(); if (!active) return;
       const storyteller = viewer.kind === 'storyteller';
       if (!storyteller && !(viewer.kind === 'player' && viewer.seat === active.seat && account === active.owner)) return;
-      const players = active.id && active.viewing && !storyteller ? active.mode === 'prepared' ? structuredClone(active.prepared!)
-        : truthfulPlayers() : undefined;
+      const players = active.id && active.viewing && !storyteller ? visiblePlayers() : undefined;
       return { state: !active.id ? 'awaiting' : active.viewing ? 'viewing' : 'ready', actorSeat: active.seat,
         ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}) };
     },

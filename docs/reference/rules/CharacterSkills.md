@@ -1,3 +1,5 @@
+> 2026-12-07：寡妇、罂粟种植者、魔术师后端已实现，注册数增至 96，原 B 组完成 9／20、剩余 11。寡妇在自己的首夜查魔典并选一人持续中毒，内部行动值 62 对应官网首夜序 31；自毒阻止善良告知，来源醉毒暂停其毒、恢复后继续，死亡或失去能力后结束。罂粟种植者阻断互认但保留恶魔伪装信息，只在能力正常地死亡后于当夜补发，不启用醉毒或离场即补发的可选规则。魔术师混入互认候选，不改真实角色或阵营，也不建立主动夜间操作。正式相克新增 14 条，其中间谍／魔术师、寡妇／魔术师、间谍／罂粟种植者、寡妇／罂粟种植者四条自动生效；其余十条待对手与策略实现并拒绝相关组合开局，台账现共 32 条（10 automatic、2 assisted、20 unsupported）。固定正文为 [Widow 3616](https://wiki.bloodontheclocktower.com/index.php?title=Widow&oldid=3616)、[Poppy Grower 3550](https://wiki.bloodontheclocktower.com/index.php?title=Poppy_Grower&oldid=3550)、[Magician 3556](https://wiki.bloodontheclocktower.com/index.php?title=Magician&oldid=3556)，正式相克依 [Djinn 3669](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669)。具体边界与验收见[本批报告](../../experimental-roles-jinx-20261204/12-widow-poppy-magician-backend-20261207.md)，下方历史顺序表不作为当前运行时依据。
+
 > 2026-12-06：哥布林、国王、唱诗男孩后端已实现；能力与相克的当前解释、支持范围及测试见[实施报告](../../experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。本页其余摘录和顺序表继续作为历史参考。
 
 > 2026-12-06：Alsaahir、公主、鹰身女妖后端已实现，注册数增至 93，原 B 组完成 6／20。Alsaahir 每日公开猜测当前全部爪牙／恶魔（含死者）；公主按自身首日提名与处决事实，仅限制当夜恶魔能力致死，保留选人及其他效果；鹰身女妖依次选两名不同玩家，疯狂任务延续至下一次行动，由说书人裁决零至两人依序死亡。鹰身女妖夜序为 106，公主没有夜间主动操作。正式相克按 Djinn 3669 登记维齐尔／Alsaahir、食人族／公主、哈迪寂亚／公主，均待对手与策略实现并拒绝完整组合开局；鹰身女妖未列独立相克。固定正文为 [Alsaahir 3588](https://wiki.bloodontheclocktower.com/index.php?title=Alsaahir&oldid=3588)、[Princess 3684](https://wiki.bloodontheclocktower.com/index.php?title=Princess&oldid=3684)、[Harpy 3629](https://wiki.bloodontheclocktower.com/index.php?title=Harpy&oldid=3629)。具体边界与验收见[本批报告](../../experimental-roles-jinx-20261204/09-alsaahir-princess-harpy-backend-20261206.md)，下方历史顺序表不作为当前运行时依据。
@@ -489,10 +491,10 @@
 | 4 | 8 | 失忆者 | 失忆者 |
 | 5 | 10 | 哲学家 | 哲学家 |
 | 6 | 12 | 炼金术士 |  |
-| 7 | 14 | 小恶魔（首夜互认与三个伪装，不执行击杀） | 帽匠 |
-| 8 | 16 | 罂粟种植者 | 罂粟种植者 |
+| 7 | 14 | 邪恶互认与恶魔伪装（系统步骤） | 帽匠 |
+| 8 | 16 |  |  |
 | 9 | 18 | 卡扎力 |  |
-| 10 | 20 | 魔术师 |  |
+| 10 | 20 |  |  |
 | 11 | 22 | 告密者 |  |
 | 12 | 24 | 落难少女 |  |
 | 13 | 26 | 召唤师 |  |

@@ -109,3 +109,7 @@ export { snitch } from './outsiders/snitch.js';
 export { fearmonger } from './minions/fearmonger.js';
 export { xaan } from './minions/xaan.js';
 export { ojo } from './demons/ojo.js';
+
+export { widow } from './minions/widow.js';
+export { magician } from './townsfolk/magician.js';
+export { poppyGrower } from './townsfolk/poppy-grower.js';

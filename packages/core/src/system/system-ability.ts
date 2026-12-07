@@ -1,0 +1,39 @@
+import type { PluginPlayer, PluginContext } from '../plugin/plugin-context.js';
+import type { Role } from '../domain/role.js';
+import type { Storyteller } from '../ports/storyteller.js';
+import type { GameInformation } from '../journal/index.js';
+import type { NightInsertOptions } from '../night/night-control.js';
+
+export interface InformationDelivery {
+  readonly batchId: string;
+  readonly recipientSeats: readonly number[];
+}
+
+/** System actions have no player ability, wake, impairment or borrowing semantics. */
+export interface SystemContext {
+  readonly nightNumber: number;
+  readonly players: readonly PluginPlayer[];
+  readonly scriptRoles: readonly Role[];
+  recognition(plan: import('./recognition.js').RecognitionPlan): import('./recognition.js').RecognitionPlan | undefined;
+  readonly random: Pick<import('../ports/random-source.js').RandomSource,'shuffle'>;
+  readonly storyteller: Storyteller;
+  inform(recipientSeats: readonly number[], message: GameInformation): Promise<void>;
+}
+
+export interface SystemPlanView extends Pick<SystemContext, 'nightNumber' | 'players' | 'scriptRoles'> {
+  readonly requests: readonly import('./recognition.js').SystemRequest[];
+  readonly contexts: readonly Pick<PluginContext, 'self' | 'players' | 'state' | 'ability'>[];
+}
+
+export interface SystemNightPlan extends NightInsertOptions {
+  /** A queue display anchor, with no authority or lifecycle ownership. */
+  readonly actorSeat: number;
+  readonly key: string;
+  readonly deliveryKey?: string;
+  readonly run: (context: SystemContext) => Promise<void>;
+}
+
+export interface SystemAbility {
+  readonly id: string;
+  readonly plan: (view: SystemPlanView) => readonly SystemNightPlan[];
+}

@@ -39,6 +39,21 @@ function p(seat: number, role: string, alive = true): Player {
   return testPlayer(seat, { role, ...(alive ? {} : { alive: false }) });
 }
 
+it('keeps system entries when the queue anchor dies, changes role or has its own wake suppressed', async () => {
+  const {game, scheduler} = schedulerFor('night', 0, [p(1,'a')], {a:{firstNightOrder:10},b:{}});
+  let completed = false;
+  scheduler.insertSystem('test-system', {key:'recognition',actorSeat:1,order:14,run:async()=>{}}, async()=>{completed=true;});
+  game.players[0]!.alive = false;
+  game.players[0]!.role = 'b';
+  scheduler.rescheduleAfterRoleChange(1);
+  scheduler.controlFor(1,'b').suppress({seat:1,alive:false});
+  const entry = scheduler.takeNext();
+  expect(entry?.kind).toBe('system');
+  await entry?.runSystem?.();
+  expect(completed).toBe(true);
+  expect(scheduler.takeNext()).toBeUndefined();
+});
+
 function schedulerFor(
   phase: Phase,
   dayNumber: number,

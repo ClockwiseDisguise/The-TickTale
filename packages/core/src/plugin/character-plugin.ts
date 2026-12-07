@@ -47,6 +47,11 @@ export interface SetupModifier {
 }
 
 export interface CharacterPlugin {
+  readonly recognition?: import('../system/recognition.js').CharacterRecognition;
+  readonly providedAbilities?: (ctx: import('./plugin-context.js').PluginContext) => readonly RoleId[];
+  /** Use the recipient's communicated identity for private information presentation. */
+  readonly concealedInformationSource?: true;
+  readonly grimoire?: import('./grimoire.js').CharacterGrimoire;
   readonly dayAbilities?: import('../day/ability-types.js').CharacterDayAbilities;
   readonly id: RoleId;
   readonly team: Team;

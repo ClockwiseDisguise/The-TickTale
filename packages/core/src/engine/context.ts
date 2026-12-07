@@ -1,3 +1,5 @@
+import { createSystemRuntime } from '../system/system-runtime.js';
+import { grimoirePerceptions, parseGrimoireAnswer } from '../plugin/grimoire.js';
 import { previewDeath } from '../death/death-preview.js';
 import { createRegistrationPlanner } from '../registration/registration-options.js';
 import { prepareDeclarationRegistration, type DeclarationRegistration } from '../day/declaration-review.js';
@@ -93,7 +95,7 @@ export interface ContextOptions {
 
 export interface ContextFactoryDeps {
   /** Called with the validated message, before any player-visible receipt exists. */
-  readonly beforeInformation?: (seat: number, message: GameInformation, actionId?: string) => Promise<void>;
+  readonly beforeInformation?: (seat: number, message: GameInformation, actionId?: string, delivery?: import('../system/system-ability.js').InformationDelivery) => Promise<void>;
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   /** 一局一个的决策等待管道：`choose` / `decide` / 假信息都从这里开点。 */
@@ -117,6 +119,8 @@ export interface ContextFactoryDeps {
 }
 
 export interface ContextFactory {
+  systemView(): import('../system/system-ability.js').SystemPlanView;
+  runSystemAction(systemId: string, plan: import('../system/system-ability.js').SystemNightPlan, groupId: string): Promise<void>;
   prepareDeclarationRegistration(player: Player, review: DeclarationRegistrationReview): Promise<DeclarationRegistration>;
   /**
    * 白天总线 / 死亡结算 / 换角色以及状态与登记 resolver 共用的构建器。
@@ -358,9 +362,29 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
     async function decideFor(question: StorytellerQuestion): Promise<unknown> {
       const presentation = nextPresentation();
+      if (question.type === 'freeform' && question.form?.type === 'grimoire') {
+        const perceptionRoles = grimoirePerceptions(registry, question.form.roles);
+        const form = {...question.form, perceptionRoles, perceivedRoles: [...new Set(Object.values(perceptionRoles).flat())]};
+        const valid = () => plugin?.grimoire?.access === true && ability.active && mode === 'actual';
+        return gateway.open({kind:'storyteller', id:nextDecisionId(),
+          question:{...question,form,presentation,actorSeat:self.seat,roleId:ability.role},
+          parse: answer => parseGrimoireAnswer(form, answer),
+          grimoireCapability: { valid, project: rows => {
+            if (!valid()) return undefined;
+            let projected: readonly import('../storyteller/decision-point.js').GrimoireSeat[] = structuredClone(rows);
+            for (const owner of state.players) {
+              const project = registry.get(owner.role)?.grimoire?.project;
+              if (!project || !abilityPresent(state, registry, owner)) continue;
+              const context = buildContext(owner);
+              const next = project({self:context.self, players:context.players, state:context.state, ability:context.ability}, {observer:self.seat, players:projected});
+              if (!next) return undefined;
+              projected = structuredClone(next);
+            }
+            return context.interactions.projectGrimoire({observer:self.seat,abilityRole:ability.role,players:projected});
+          }},
+        });
+      }
       const answer = await decide({ ...question, presentation, actorSeat: self.seat, roleId: ability.role });
-      // Prepared Spy rows are capability data, never durable facts. Confirmations carry no payload.
-      if (question.type === 'freeform' && question.form?.type === 'grimoire') return answer;
       const recorded = question.type === 'freeform' && question.form?.type === 'madness' ? (answer as {execute:boolean}).execute : question.type === 'freeform' && question.form?.type === 'confirmation' ? true : question.type === 'choosePlayer'
         ? (answer as readonly PlayerRef[]).map(player => player.seat)
         : question.type === 'chooseRole' ? (answer as Role).id : answer;
@@ -480,7 +504,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       }
       const actualMessage = gameInformationSchema.parse(info);
       const actionId = activeAction?.id;
-      const concealedIdentity = ability.role === 'lunatic' || ability.role === 'drunk';
+      const concealedIdentity = plugin?.concealedInformationSource === true;
       const lastIdentity = concealedIdentity ? [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
         && entry.event.recipientSeat === recipientSeat && entry.event.actualMessage.type === 'identity')?.event : undefined;
       const displayRole = concealedIdentity ? actualMessage.type === 'identity' ? actualMessage.role
@@ -686,6 +710,23 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           return previewDeath(state, { registry, buildContext }, intent);
         },
       }),
+      abilityProviders: role => Object.freeze(state.players.filter(player => {
+        if (player.role === role) return true;
+        return registry.get(player.role)?.providedAbilities?.(buildContext(player)).includes(role) === true;
+      }).map(player => buildContext(player).self)),
+      systems: {
+        request(systemId, key, night) {
+          if (mode !== 'actual' || abilityIdentityFor(current).instanceId !== rootInstance) return;
+          if (!registry.systemAbilities?.some(system => system.id === systemId) || !key.trim()
+            || !Number.isSafeInteger(night) || night < state.dayNumber + 1) {
+            throw new EngineContextError('invalid system information request');
+          }
+          const id = JSON.stringify([identity.instanceId, systemId, key, night]);
+          if ((state.systemRequests ??= []).some(request => request.id === id)) return;
+          state.systemRequests.push({ id, systemId, key, night });
+          emitTruth({ type: 'rule.applied', abilityKey: key, role: ability.role, rule: 'system-information-requested' });
+        },
+      },
       scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
       update: edit => effects.update({
         ...identity,
@@ -736,7 +777,11 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     return context;
   }
 
-  return { buildContext, buildNightContext,
+  const systems = createSystemRuntime({
+    state, registry, buildContext, decide, random, beforeInformation:deps.beforeInformation,
+    nextActionId: () => `${state.gameId}:system:${++actionSeq}`,
+  });
+  return { buildContext, buildNightContext, systemView:systems.view, runSystemAction:systems.run,
     prepareDeclarationRegistration: (player, review) => prepareDeclarationRegistration(state, review, {
       registry, buildContext, context: buildContext(player), actionId: `${state.gameId}:a${++actionSeq}`,
       queryId: `${state.gameId}:declaration-query:${++registrationPlanSeq}`,

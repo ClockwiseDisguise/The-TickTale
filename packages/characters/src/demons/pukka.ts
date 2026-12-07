@@ -1,7 +1,6 @@
 import { confirmAction } from '../ability/ability.js';
 import type { EffectId, NightContext, PluginContext, StatusChangedEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { scheduleDemonSetup } from './first-night.js';
 interface Poisoning {
   readonly effectId: EffectId;
   readonly target: number;
@@ -149,7 +148,6 @@ export const pukka = defineCharacter('pukka', '普卡', {
   firstNightOrder: 112,
   order: 158,
   hooks: {
-    onNightSchedule: scheduleDemonSetup,
     onFirstNight: chooseTarget,
     onNight: chooseTarget,
     onNightResolve: resolvePrevious,

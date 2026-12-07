@@ -46,6 +46,7 @@ export interface NightProgress extends NightInsertOptions {
   readonly state: 'queued' | 'running' | 'completed' | 'skipped';
 }
 export interface NightScheduler {
+  insertSystem(role: string, plan: import('../system/system-ability.js').SystemNightPlan, run: () => Promise<void>): void;
   /** 夜晚结束后变成 true，之后表就不能再改了。 */
   readonly closed: boolean;
 
@@ -161,7 +162,7 @@ export function createNightScheduler(
   const removeSeatEntries = (seat: number): void => {
     for (let i = queue.length - 1; i >= 0; i -= 1) {
       const entry = queue[i];
-      if (entry && entry.action.owner.seat === seat) {
+      if (entry && entry.action.kind !== 'system' && entry.action.owner.seat === seat) {
         report(entry, 'skipped');
         queue.splice(i, 1);
       }
@@ -313,7 +314,7 @@ export function createNightScheduler(
       for (let next = queue.shift(); next; next = queue.shift()) {
         cursor = next.action.order;
         const player = findPlayer(state, next.action.owner.seat);
-        if (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role))) {
+        if (next.action.kind === 'system' || (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role)))) {
           active = next; report(next, 'running');
           return { ...next.action, id: `night:${state.dayNumber + 1}:${next.seq}` };
         }
@@ -326,6 +327,19 @@ export function createNightScheduler(
       return queue.map((entry) => entry.action);
     },
 
+    insertSystem(role, plan, run) {
+      plan = {...plan,order:Math.max(plan.order,cursor)};
+      if (closed || !Number.isFinite(plan.order) || plan.order < cursor) {
+        throw new NightScheduleError('invalid system night slot');
+      }
+      if (!role.trim() || !plan.key.trim() || !findPlayer(state, plan.actorSeat) || typeof run !== 'function') {
+        throw new NightScheduleError('invalid system night action');
+      }
+      enqueue({
+        kind: 'system', role, owner: { seat: plan.actorSeat, alive: true }, order: plan.order,
+        ...(plan.setup ? { setup: plan.setup } : {}), runSystem: run,
+      });
+    },
     controlFor,
 
     awaken,

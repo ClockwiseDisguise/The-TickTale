@@ -71,15 +71,16 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
       </div>}
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
-        const authorized = snapshot.grimoire?.players?.find(item => item.seat === seat.number);
-        const secret: SecretSeat | undefined = host ? snapshot.secretSeats.find(item => item.id === seat.id)
-          : authorized ? { id: seat.id, trueFaction: authorized.alignment, perceivedRole: seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
+        const authorized = snapshot.grimoire?.state === 'viewing' ? snapshot.grimoire.players?.find(item => item.seat === seat.number) : undefined;
+        const secret: (Omit<SecretSeat, 'trueFaction'> & { trueFaction?: SecretSeat['trueFaction'] }) | undefined = authorized
+          ? { id: seat.id, trueFaction: authorized.alignment ?? undefined, perceivedRole: authorized.role === null ? undefined : seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned }
+          : host ? snapshot.secretSeats.find(item => item.id === seat.id) : undefined;
         const role = visibleSeatRole(snapshot, seat);
         const note = !host && (snapshot.phase === 'night' || snapshot.phase === 'day') ? seatNotes?.[seat.id] : undefined;
         const notedRoles = !role && note?.roles.length ? note.roles.map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item) : [];
         const displayRole = role ?? notedRoles[0];
         const notedRoleLabel = !role && notedRoles.length > 1 ? notedRoles.map(item => item.name).join(' / ') : undefined;
-        const displayAlignment = role ? seat.revealedFaction ?? authorized?.alignment : note?.alignment;
+        const displayAlignment = role ? seat.revealedFaction ?? authorized?.alignment ?? undefined : note?.alignment;
         const isNotedLabel = !role && (notedRoles.length > 0 || !!note?.alignment);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}认知角色` : '';

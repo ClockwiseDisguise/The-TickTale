@@ -145,7 +145,19 @@ const hooks: CharacterHooks = {
         voteSettlement: async (ctx, d) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.voteSettlement?.(own.context, d) ?? false : false; },
     },
 };
-export const philosopher: CharacterPlugin = defineCharacter('philosopher', '哲学家', { team: 'townsfolk', order: 10, firstNightOrder: 10, actsWhileDead: true,
+export const philosopher: CharacterPlugin = defineCharacter('philosopher', '哲学家', {
+    providedAbilities: ctx => {
+        const own = acquired(ctx);
+        return own?.context.ability.mode === 'actual' ? [own.context.ability.role] : [];
+    },
+    recognition: {
+        project: (ctx, plan) => {
+            const own = acquired(ctx);
+            return own?.context.ability.mode === 'actual' && own.plugin.recognition
+                ? own.plugin.recognition.project(own.context, plan) : plan;
+        },
+    },
+    team: 'townsfolk', order: 10, firstNightOrder: 10, actsWhileDead: true,
     dayAbilities: {
         actual: (ctx, id) => { const own = acquired(ctx); return own?.plugin.dayAbilities?.actual?.(own.context, id); },
         nominationReference: (ctx, event) => { const own = acquired(ctx); return own?.plugin.dayAbilities?.nominationReference?.(own.context, event) ?? {}; },

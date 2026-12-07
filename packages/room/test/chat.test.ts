@@ -1,5 +1,6 @@
 import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import type { AccountId, RoomId } from '@ticktale/core';
+import { createOfficialRegistry } from '../../characters/src/registry.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
@@ -15,13 +16,26 @@ const CHAT_PAGE = 100;
 
 const player = (seat: number) => `p${seat}` as AccountId;
 
-async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: string; failPush?: boolean; asyncPushFailure?: boolean } = {}) {
+async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: string; failPush?: boolean; asyncPushFailure?: boolean;
+  seatCount?: 5 | 6 | 7; privacyRole?: 'poppygrower' | 'magician' | 'custom-concealer'; privacyInPlay?: boolean } = {}) {
   const clock = { value: 1000 };
   const events: RoomChatEvent[] = [];
   const onChange = vi.fn();
   const repository = createInMemoryRoomRepository();
+  const registry = createTestRegistry();
+  registry.register({ id: 'soldier', team: 'townsfolk', hooks: {} });
+  if (options.privacyRole) {
+    const plugin = createOfficialRegistry().get(options.privacyRole) ?? {
+      id: options.privacyRole, team: 'townsfolk' as const, hooks: {},
+      recognition: { concealsTeam: true as const, project: (_ctx: unknown, plan: import('@ticktale/core').RecognitionPlan) => plan },
+    };
+    registry.register({ ...plugin, hooks: {} });
+  }
+  const seatCount = options.seatCount ?? 5;
+  const roles: string[] = [...ROLES, ...(seatCount === 6 ? ['saint'] : seatCount === 7 ? ['monk', 'soldier'] : [])];
+  if (options.privacyInPlay) roles[2] = options.privacyRole!;
   const manager = createRoomManager({
-    repository, registry: createTestRegistry(), random: createTestRandom(),
+    repository, registry, random: createTestRandom(),
     roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => clock.value,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
     onChange, onChat: event => {
@@ -32,16 +46,16 @@ async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: strin
     ...(options.finishedRoomTtlMs === undefined ? {} : { finishedRoomTtlMs: options.finishedRoomTtlMs }),
   });
   let room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
-    title: '聊天', roomKey: 'Night-26', seatCount: 5,
+    title: '聊天', roomKey: 'Night-26', seatCount,
   });
   await manager.join(room.id, { accountId: SPECTATOR, displayName: '观众' }, 'Night-26');
-  for (let seat = 1; seat <= 5; seat += 1) {
+  for (let seat = 1; seat <= seatCount; seat += 1) {
     const accountId = player(seat);
     await manager.join(room.id, { accountId, displayName: accountId, ...(seat === 1 && options.playerAvatar ? { avatar: options.playerAvatar } : {}) }, 'Night-26');
     room = await manager.sit(room.id, accountId, seat);
   }
-  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
-  for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
+  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...new Set([...roles, ...(options.privacyRole ? [options.privacyRole] : [])])], minPlayers: seatCount, maxPlayers: seatCount });
+  for (const [index, role] of roles.entries()) await setTestPreset(manager, room.id, index + 1, role);
   return { manager, repository, roomId: room.id, events, onChange, clock };
 }
 
@@ -76,7 +90,7 @@ describe('room manager chat', () => {
   });
 
   it('creates the evil group on the first day and keeps its messages private to its fixed members and storyteller', async () => {
-    const f = await setup();
+    const f = await setup({ seatCount: 7 });
     const { manager, roomId } = f;
     const channel = { kind: 'evil' } as const;
     try {
@@ -118,6 +132,50 @@ describe('room manager chat', () => {
       await manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: '结算' }).completed;
       await expect(manager.getChatHistory(roomId, player(1), channel, 0, CHAT_PAGE)).rejects.toMatchObject({ code: 'forbidden' });
     } finally { manager.dispose(); }
+  });
+
+  it.each([5, 6] as const)('does not disclose an evil group in a %i-player game without default mutual recognition', async seatCount => {
+    const f = await setup({ seatCount });
+    try {
+      await start(f);
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterNight' }).completed;
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterDay' }).completed;
+      for (const actor of [HOST, player(4), player(5)]) {
+        expect((await f.manager.getGameSnapshot(f.roomId, actor)).evilChat).toBeUndefined();
+        await expect(f.manager.chatSend(f.roomId, actor, { kind: 'evil' }, '不能绕过互认'))
+          .rejects.toMatchObject({ code: 'forbidden' });
+        await expect(f.manager.getChatHistory(f.roomId, actor, { kind: 'evil' }, 0, CHAT_PAGE))
+          .rejects.toMatchObject({ code: 'forbidden' });
+      }
+      expect(f.events).toEqual([]);
+    } finally { f.manager.dispose(); }
+  });
+
+  it.each([
+    { privacyRole: 'poppygrower', privacyInPlay: false }, { privacyRole: 'poppygrower', privacyInPlay: true },
+    { privacyRole: 'magician', privacyInPlay: false }, { privacyRole: 'magician', privacyInPlay: true },
+    { privacyRole: 'custom-concealer', privacyInPlay: false },
+  ] as const)('keeps the fixed evil group unavailable for a public $privacyRole script (in play: $privacyInPlay)', async options => {
+    const f = await setup({ seatCount: 7, ...options });
+    try {
+      await start(f);
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterNight' }).completed;
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterDay' }).completed;
+      for (const actor of [HOST, player(3), player(4), player(5)]) {
+        expect((await f.manager.getGameSnapshot(f.roomId, actor)).evilChat).toBeUndefined();
+        await expect(f.manager.chatSend(f.roomId, actor, { kind: 'evil' }, '不能暴露真实名单'))
+          .rejects.toMatchObject({ code: 'forbidden' });
+        await expect(f.manager.getChatHistory(f.roomId, actor, { kind: 'evil' }, 0, CHAT_PAGE))
+          .rejects.toMatchObject({ code: 'forbidden' });
+      }
+      const gameId = (await f.manager.getGameSnapshot(f.roomId, HOST)).gameId;
+      expect((await f.manager.getSeatHistory(f.roomId, player(4), gameId, 4)).events.filter(event => event.kind === 'chat')).toEqual([]);
+      expect(f.events).toEqual([]);
+      await f.manager.dispatch(f.roomId, HOST, { type: 'storytellerKill', target: 3 }).completed;
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterNight' }).completed;
+      await f.manager.dispatch(f.roomId, HOST, { type: 'enterDay' }).completed;
+      expect((await f.manager.getGameSnapshot(f.roomId, player(4))).evilChat).toBeUndefined();
+    } finally { f.manager.dispose(); }
   });
 
   it('returns zero history rows on idle five-seat polls after 20,000 public messages', async () => {

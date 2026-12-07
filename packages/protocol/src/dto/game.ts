@@ -71,14 +71,14 @@ export const informationPlanFormSchema = z.strictObject({
   }
 });
 export const grimoirePlayerSchema = z.strictObject({
-  seat: seatSchema, role: identifierSchema, alignment: z.enum(['good', 'evil']), alive: z.boolean(),
+  seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable(), alive: z.boolean(),
   drunk: z.boolean(), poisoned: z.boolean(), perceivedRole: identifierSchema.nullable(), deadVoteAvailable: z.boolean(),
 });
 export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(),
-  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(100), perceivedRoles: z.array(identifierSchema).max(100) })
-  .refine(form => form.players.every(player => player.role === 'drunk'
-    ? player.perceivedRole !== null && form.perceivedRoles.includes(player.perceivedRole)
-    : player.perceivedRole === null), 'invalid grimoire perception');
+  players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(100), perceivedRoles: z.array(identifierSchema).max(100), perceptionRoles: z.record(identifierSchema, z.array(identifierSchema).max(100)).optional() })
+  .refine(form => form.players.every(player => player.role !== null && player.alignment !== null && (form.perceptionRoles?.[player.role]
+    ? player.perceivedRole !== null && form.perceptionRoles[player.role]!.includes(player.perceivedRole)
+    : player.perceivedRole === null)), 'invalid grimoire perception');
 export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready', 'viewing']), actorSeat: seatSchema,
   id: identifierSchema.optional(), deadline: timestampSchema.optional(), players: z.array(grimoirePlayerSchema).max(20).optional(),
 }).superRefine((view, ctx) => {

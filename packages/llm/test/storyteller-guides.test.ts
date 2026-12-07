@@ -87,6 +87,12 @@ it('retains the whitelisted balance of actual living seats, unused ghost votes a
   const prompt = llm.buildStorytellerPrompt(choose, { ...context, balanceSummary: { ...expected, debug: 'hidden' } as typeof expected,
     publicFacts: ['x'.repeat(65000)] }).messages[1]!.content;
   expect(JSON.parse(prompt.split('\n\n【当前决策】')[0]!.split('【游戏上下文】\n')[1]!).balanceSummary).toEqual(expected);
+  const hidden = llm.buildStorytellerContext({ ...snapshot,
+    players: snapshot.players.map(row => row.seat === 1 ? { ...row, role: null } : row),
+  }, choose);
+  expect(hidden.balanceSummary?.demonAlive).toBe(false);
+  const hiddenPrompt = llm.buildStorytellerPrompt(choose, hidden).messages[1]!.content;
+  expect(JSON.parse(hiddenPrompt.split('\n\n【当前决策】')[0]!.split('【游戏上下文】\n')[1]!).players[0].role).toBeNull();
 });
 
 it('varies unordered candidate presentation across games, pins repair and leaves the engine arrays intact', () => {

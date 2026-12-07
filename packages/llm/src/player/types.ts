@@ -42,7 +42,10 @@ interface PlayerDeliveredText {
 
 export interface PlayerInformation extends PlayerDeliveredText {
   /** Formal recognition delivered to this seat, never inferred from prose. */
-  readonly recognition?: { readonly demon: number; readonly minions: readonly number[] };
+  readonly recognition?:
+    | { readonly demon: number; readonly minions: readonly number[] }
+    | { readonly audience: 'demon' | 'minions'; readonly demons: readonly number[]; readonly minions: readonly number[] };
+  readonly roleInPlay?: string;
 }
 export interface PlayerActionRecord extends PlayerDeliveredText {
   readonly targetSeats?: readonly number[];
@@ -53,6 +56,8 @@ export interface ActionCandidateHint {
   readonly alive: boolean;
   readonly isSelf?: true;
   readonly knownTeammate?: 'demon' | 'minion';
+  /** Delivered recognition candidates can include a Magician and do not certify true roles. */
+  readonly recognitionCandidate?: 'demon' | 'minion';
   readonly priorTargetDays?: readonly number[];
 }
 export type PlayerChatSpeaker = number | {

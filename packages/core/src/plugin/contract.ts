@@ -45,6 +45,10 @@ const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'concealedInformationSource',
+  'recognition',
+  'providedAbilities',
+  'grimoire',
   'dayAbilities',
   'id',
   'team',
@@ -280,6 +284,22 @@ function validateCharacterAt(
     );
   }
 
+  if (value.concealedInformationSource !== undefined && value.concealedInformationSource !== true)
+    add(issues, path + '.concealedInformationSource', 'invalid-value', 'expected true');
+  if (value.providedAbilities !== undefined && typeof value.providedAbilities !== 'function')
+    add(issues, path+'.providedAbilities', 'invalid-value', 'expected a function');
+  if (value.recognition !== undefined && (!isRecord(value.recognition) || typeof value.recognition.project !== 'function'
+    || value.recognition.concealsTeam !== undefined && value.recognition.concealsTeam !== true
+    || Object.keys(value.recognition).some(key=>key!=='project' && key!=='concealsTeam')))
+    add(issues,path+'.recognition','invalid-value','invalid recognition declaration');
+  if (value.grimoire !== undefined) {
+    const declaration = value.grimoire;
+    if (!isRecord(declaration)) add(issues, path + '.grimoire', 'invalid-value', 'grimoire must be an object');
+    else for (const [key, entry] of Object.entries(declaration)) {
+      if (!(key === 'access' ? entry === true : ['perception','project'].includes(key) && typeof entry === 'function'))
+        add(issues, path + '.grimoire.' + key, 'invalid-value', 'invalid grimoire declaration');
+    }
+  }
   validateOrderField(value, 'order', path, issues);
   validateOrderField(value, 'firstNightOrder', path, issues);
 

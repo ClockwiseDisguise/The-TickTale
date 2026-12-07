@@ -54,7 +54,7 @@ const table = (role: string) => [
 
 describe('驱魔人的夜醒压制', () => {
   it('首夜不行动，次夜在恶魔之前行动并仅向恶魔告知驱魔人', async () => {
-    const h = await harness(table('exorcist'), [true, true, ['washerwoman', 'librarian', 'investigator'], [2]]);
+    const h = await harness(table('exorcist'), [[2]]);
     await h.night(1);
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'choice.made')).toEqual([]);
     const start = h.state.journal.entries.length;
@@ -116,7 +116,7 @@ describe('驱魔人的夜醒压制', () => {
   it('压制普卡的新选择，仍结算上一夜旧毒并解除中毒', async () => {
     const players = table('exorcist');
     players[1]!.role = 'pukka';
-    const h = await harness(players, [true, true, ['washerwoman', 'librarian', 'investigator'], [4], { type: 'evilNeighborPairs', count: 0 }, [2]]);
+    const h = await harness(players, [[4], { type: 'evilNeighborPairs', count: 0 }, [2]]);
     await h.night(1);
     expect(h.context(4).self.status.poisoned).toBe(true);
     await h.night(2);
@@ -140,7 +140,7 @@ describe('赌徒的角色猜测与普通死亡', () => {
   it('首夜不要求猜测，次夜在代言人和恶魔行动前猜错死亡', async () => {
     const players = table('gambler');
     players[4]!.role = 'devilsadvocate';
-    const h = await harness(players, [true, true, ['washerwoman', 'librarian', 'investigator'], [2], [3], 'chef', [4], [4]]);
+    const h = await harness(players, [[2], [3], 'chef', [4], [4]]);
     await h.night(1);
     expect(h.playerAt(1).alive).toBe(true);
     const start = h.state.journal.entries.length;
@@ -161,7 +161,7 @@ describe('赌徒的角色猜测与普通死亡', () => {
   it('只能猜当前剧本内角色', async () => {
     const engine = createGameEngine({
       registry: await registryWithNightRoles(),
-      gateway: createStubDecisionGateway([true, true, ['washerwoman', 'librarian', 'investigator'], [3], 'clockmaker'], { autoConfirm: true }),
+      gateway: createStubDecisionGateway([[3], 'clockmaker'], { autoConfirm: true }),
       random: { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items },
     });
     await engine.start({
@@ -230,7 +230,7 @@ describe('魔鬼代言人的处决保护', () => {
     const engine = createGameEngine({
       registry: await registryWithNightRoles(),
       gateway: createStubDecisionGateway([
-        true, true, ['washerwoman', 'librarian', 'investigator'], [2],
+        [2],
         'inFavor', 'inFavor', 'inFavor', 'inFavor', 'inFavor',
         [1], [3],
         'inFavor', 'inFavor', 'inFavor', 'inFavor', 'inFavor',

@@ -100,7 +100,7 @@ function summarizeBalance(snapshot: StorytellerContextSnapshot): StorytellerBala
   const demons = new Set(snapshot.scriptRoles.filter(role => role.team === 'demon').map(role => role.id));
   return {
     aliveTotal: alive.length, aliveGood: alive.filter(player => player.alignment === 'good').length,
-    aliveEvil: alive.filter(player => player.alignment === 'evil').length, demonAlive: alive.some(player => demons.has(player.role)),
+    aliveEvil: alive.filter(player => player.alignment === 'evil').length, demonAlive: alive.some(player => player.role !== null && demons.has(player.role)),
     deadVotesRemaining: snapshot.deadVotesRemaining ?? snapshot.players.filter(player => !player.alive && player.deadVoteAvailable).length,
     day: snapshot.day, executedCount: snapshot.journal.filter(entry => entry.event.type === 'execution.resolved').length,
     finalThreeApproaching: alive.length <= 4,

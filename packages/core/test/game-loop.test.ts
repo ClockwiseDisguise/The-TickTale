@@ -77,6 +77,8 @@ function makeLoop(state: GameState, plugins: readonly CharacterPlugin[]): LoopHa
   deathResolver = createDeathResolver(state, { registry, buildContext });
 
   const contexts: ContextFactory = {
+    systemView: () => { throw new Error('this harness has no system abilities'); },
+    runSystemAction: async () => { throw new Error('this harness has no system abilities'); },
     prepareDeclarationRegistration: async () => { throw new Error('this harness has no declaration registration metadata'); },
     buildContext,
     buildNightContext: (request, options) => {

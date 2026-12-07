@@ -53,7 +53,13 @@ export interface InteractionRoleChange {
   readonly beforeAlignment: Alignment;
   readonly previousInstanceId: string;
 }
+export interface GrimoireProjectionQuery {
+  readonly observer: number;
+  readonly abilityRole: string;
+  readonly players: readonly import('../storyteller/decision-point.js').GrimoireSeat[];
+}
 export interface InteractionHooks {
+  grimoireProjection?(ctx: PluginContext, query: GrimoireProjectionQuery): {denied?:true;players?:readonly import('../storyteller/decision-point.js').GrimoireSeat[]} | undefined;
   characterCandidates?(ctx: PluginContext, query: {readonly purpose:string;readonly candidates:readonly RoleId[]}): readonly RoleId[];
   forecastWakes?(ctx: PluginContext): readonly number[];
   informationCandidates?(ctx: PluginContext, query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;
@@ -72,6 +78,7 @@ export interface InteractionRegistry {
   forScript(roles: readonly RoleId[]): readonly InteractionDescription[];
 }
 export interface InteractionContext {
+  projectGrimoire(query: GrimoireProjectionQuery): readonly import('../storyteller/decision-point.js').GrimoireSeat[] | undefined;
   characterCandidates(query: {readonly purpose:string;readonly candidates:readonly RoleId[]}): readonly RoleId[];
   forecastWakes(): readonly number[];
   informationCandidates(query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;

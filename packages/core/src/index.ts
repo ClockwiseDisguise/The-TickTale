@@ -364,3 +364,10 @@ export * from './action/presentation.js';
 export * from './death/death-preview.js';
 export type { SubjectiveInformationForm, FishermanForm, RoleListInformationForm, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm, InformationPlanFilterForm } from './storyteller/decision-point.js';
 export type { RegistrationRead, RegistrationScope, RegistrationPlan, RegistrationPlanQuery, RegistrationPlanChoice } from './registration/registration-context.js';
+
+export { grimoirePerceptions, parseGrimoireAnswer } from './plugin/grimoire.js';
+export type { GrimoireCapability, CharacterGrimoire } from './plugin/grimoire.js';
+
+export type { SystemAbility, SystemContext, SystemNightPlan, SystemPlanView, InformationDelivery } from './system/system-ability.js';
+
+export type { RecognitionPlan, CharacterRecognition, SystemRequest } from './system/recognition.js';

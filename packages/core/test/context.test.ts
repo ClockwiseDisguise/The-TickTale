@@ -179,8 +179,8 @@ describe('context factory identity', () => {
 
 describe('context factory journal wiring', () => {
  it('uses the delivered demon identity for concealed-role information without losing storyteller truth', async () => {
-   const hidden = plugin('lunatic', 'outsider', {});
-   const { state, factory } = setup([testPlayer(1, { role: 'lunatic' }), testPlayer(2, { role: 'imp' })], [hidden, imp]);
+   const hidden = {...plugin('test-concealed', 'outsider', {}), concealedInformationSource:true as const};
+   const { state, factory } = setup([testPlayer(1, { role: 'test-concealed' }), testPlayer(2, { role: 'imp' })], [hidden, imp]);
    const context = factory.buildContext(state.players[0]!);
    await context.action.run('recognition', async () => {
      await context.informPlayer(ref(1), { type: 'identity', role: 'imp', alignment: 'evil' });
@@ -188,8 +188,8 @@ describe('context factory journal wiring', () => {
    });
    const own = journalEntriesFor(state.journal, { kind: 'player', seat: 1 });
    expect(own.filter(entry => entry.event.type === 'information.received').every(entry => entry.event.type === 'information.received' && entry.event.displayRole === 'imp')).toBe(true);
-   expect(JSON.stringify(own)).not.toContain('lunatic');
-   expect(state.journal.entries.some(entry => entry.event.type === 'action.started' && entry.event.role === 'lunatic')).toBe(true);
+   expect(JSON.stringify(own)).not.toContain('test-concealed');
+   expect(state.journal.entries.some(entry => entry.event.type === 'action.started' && entry.event.role === 'test-concealed')).toBe(true);
  });
  it('allocates nested action steps within the scheduler group and keeps granted receipts safe',async()=>{
    const {state,factory,gateway}=setup([testPlayer(1,{role:'washerwoman'}),testPlayer(2,{role:'imp'})],[washerwoman,imp]);

@@ -127,9 +127,9 @@ it('acquiring Drunk preserves the Philosopher true identity and never grants the
 });
 
 it('acquiring Lunatic simulates Demon choices and privately forwards them without changing true alignment', async () => {
-  const h = harness(['lunatic', 'imp', ['philosopher', 'lunatic', 'fixture'], [2]], undefined, ['philosopher', 'lunatic', 'imp', 'fixture']);
+  const h = harness(['lunatic', 'imp', [2]], undefined, ['philosopher', 'lunatic', 'imp', 'fixture']);
   await h.run();
-  // On the first night of the acquired Lunatic there is recognition; the following night has a fake kill.
+  // This small-game fixture skips setup information; the following night has a fake kill.
   h.state.dayNumber = 2; await h.run();
   expect(h.state.players[0]!.role).toBe('philosopher');
   expect(h.state.players[0]!.alignment).toBe('good');

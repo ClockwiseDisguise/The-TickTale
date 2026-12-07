@@ -4,6 +4,20 @@ import { summarizeJournal } from '../../src/features/game/journal/journalSummary
 import { personalJournalEntries } from '../../src/features/game/journal/journalRendering';
 import { journalEntry } from '../fixtures/journal';
 
+it.each(['recognition', 'bluffs'])('renders a system %s summary without treating its source as a character', key => {
+  const action = { actorSeat: 5, actionId: 'system-information' };
+  const entries = [
+    journalEntry(1, { type: 'action.started', role: 'test-system', abilityKey: key, mode: 'actual', system: true }, action),
+    journalEntry(2, { type: 'information.received', recipientSeat: 5, channel: 'setup', actualMessage: key === 'recognition'
+      ? { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 4 }] }
+      : { type: 'demonBluffs', bluffs: ['washerwoman', 'librarian', 'chef'] } }, action),
+    journalEntry(3, { type: 'action.resolved', role: 'test-system', abilityKey: key, outcome: 'effective' }, action),
+  ];
+  const text = summarizeJournal(entries, { storyteller: true }).map(row => row.text).join('');
+  expect(text).not.toContain('test-system');
+  expect(text).toContain(key === 'recognition' ? '是恶魔' : '伪装角色');
+});
+
 it('collapses only initial identity receipts for the storyteller while retaining later identity changes and player receipts', () => {
   const entries = [
     journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'washerwoman', alignment: 'good' } }),

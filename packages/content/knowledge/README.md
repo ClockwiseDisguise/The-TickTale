@@ -18,7 +18,7 @@
 
 ## 校对与发布
 
-Wiki 正文版本为 `wiki-2026-11-21.3`。角色文件保留来源段落 ID 与修订，角色简介的补充段落在 `overviewReferences` 中记录标识和指纹。清单记录 Codex 于 2026-11-21 进行的来源核查，独立人工签核仍待进行。
+当前知识清单版本为 `wiki-2026-12-07.1`。实验性角色通过 `repository/roles.json` 提供仓库摘要和官方固定修订引用，寡妇、罂粟种植者、魔术师分别固定至 3616、3550、3556；这些摘要不计入下述 72 份授权原文。角色文件保留来源段落 ID 与修订，角色简介的补充段落在 `overviewReferences` 中记录标识和指纹。清单记录 Codex 于 2026-11-21 进行的来源核查，独立人工签核仍待进行。
 
 在仓库根目录执行 `pnpm --filter @ticktale/content wiki:verify` 重建并比对本地清单。检查器校验完整章节、来源段落、分发授权和公开元数据的指纹。历史简卡及其来源修订核查见 [复核记录](../../../docs/records/validation/role-knowledge/ai-semantic-cards-20261121.json)。
 

@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-06.5",
+  "version": "content-2026-12-07.1",
   "knowledge": {
-    "version": "wiki-2026-12-06.3",
-    "digest": "153d1d872fefae10aa3b1af180631f35c1777ce132812acdb79bc9adddcfffb8"
+    "version": "wiki-2026-12-07.1",
+    "digest": "87c23436c633651d1d2eb0edc73b92f3182d300efd3fb0044d67e04da35cc2c4"
   },
-  "roleCatalogueVersion": "roles-2026-12-06.3",
+  "roleCatalogueVersion": "roles-2026-12-07.1",
   "roleActions": [
     "acrobat",
     "alsaahir",
@@ -53,6 +53,7 @@
     "snakecharmer",
     "vigormortis",
     "vortox",
+    "widow",
     "witch",
     "zombuul"
   ],
@@ -122,6 +123,7 @@
     "knight",
     "librarian",
     "lunatic",
+    "magician",
     "mastermind",
     "mathematician",
     "mayor",
@@ -139,8 +141,9 @@
     "pithag",
     "po",
     "poisoner",
-    "professor",
+    "poppygrower",
     "princess",
+    "professor",
     "pukka",
     "ravenkeeper",
     "recluse",
@@ -168,6 +171,7 @@
     "virgin",
     "vortox",
     "washerwoman",
+    "widow",
     "witch",
     "xaan",
     "zombuul"
@@ -182,7 +186,7 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-06.4",
-    "digest": "b4264345f025b3cf4e89b785f20b3d11a1a10f98cb639ba4083033f33b689bdc"
+    "version": "jinx-2026-12-07.1",
+    "digest": "82ec6455a77669a08aa0d9de054abfb705505b290ba471e604f083772a311f78"
   }
 }

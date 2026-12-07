@@ -46,6 +46,7 @@ export type NightContextBuilder = (
 ) => NightContext | Promise<NightContext>;
 
 export interface NightPipelineDeps {
+  readonly refreshSystems?: () => void;
   readonly registry: CharacterRegistry;
   readonly buildContext: NightContextBuilder;
   /**
@@ -120,8 +121,15 @@ export async function runNight(
 
   try {
     await schedulePlannedActions();
+    deps.refreshSystems?.();
     let entry = scheduler.takeNext();
     while (entry) {
+      if (entry.kind === 'system') {
+        await entry.runSystem?.();
+        deps.refreshSystems?.();
+        entry = scheduler.takeNext();
+        continue;
+      }
       // 记录每次现读：从排好这条到现在，他可能已经死了，也可能换过角色。
       // 死者的条目已经在 takeNext 里被过滤掉了；换角时旧角色的待跑条目
       // （包括插入的）已由调度器摘掉。这里现读是为了让上下文拿到最新的
@@ -171,6 +179,7 @@ export async function runNight(
         const owner=findPlayer(state,entry.owner.seat);
         if(owner)await(await deps.buildContext({owner,role:owner.role,nightNumber,night:scheduler.controlFor(owner.seat,owner.role),...(entry.id?{groupId:entry.id}:{})})).nightDeathPolicy.resolve();
       }
+      deps.refreshSystems?.();
       entry = scheduler.takeNext();
     }
   } finally {

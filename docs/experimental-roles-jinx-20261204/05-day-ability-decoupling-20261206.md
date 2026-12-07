@@ -154,3 +154,6 @@ Philosopher 在公开复活公告之前已经作出的新选择仍可作为新�
 附加执行了现有前端的 `tsc --noEmit` 兼容性检查，未通过：`journalRendering.ts`、`journalSeats.ts`、`summaryText.ts` 尚未穷尽前两轮加入的 `interaction.applied`、`attack.declared`、`ability.announced` 与 A 组信息类型。此次权限改造没有增加新的日志／信息判别类型。按用户要求，前端接入继续暂缓，未修改前端源码；这项检查不记为通过，也不影响上述后端验收结果。
 
 复验命令：在各包目录运行 `node node_modules/vitest/vitest.mjs run --reporter=dot`；server 和 llm 最终回归增加 `--fileParallelism=false`。类型检查使用 `node node_modules/typescript/bin/tsc -p tsconfig.json --pretty false`。server 的完整 HTTP／WebSocket 测试需要允许本机测试端口。
+
+
+2026-12-07：上述夜间魔典遗留已在[魔典授权与展示解耦](10-grimoire-decoupling-20261207.md)迁移；历史范围说明保留。
