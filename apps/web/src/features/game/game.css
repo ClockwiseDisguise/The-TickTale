@@ -489,6 +489,74 @@
 .game-app .role-group__clip .script-role:focus-visible{
   outline-offset:-2px
 }
+.script-night-order__body{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  padding:4px 0 6px
+}
+.script-night-order__block{
+  display:flex;
+  flex-direction:column;
+  gap:8px
+}
+.script-night-order__label{
+  margin:0;
+  font-size:.8125rem;
+  font-weight:500;
+  color:var(--muted)
+}
+.script-night-order__list{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px 6px;
+  margin:0;
+  padding:0;
+  list-style:none
+}
+.script-night-order__item{
+  flex:0 0 66px;
+  width:66px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px
+}
+.script-night-order__icon{
+  width:32px;
+  height:32px;
+  display:grid;
+  place-items:center
+}
+.script-night-order__icon>.role-icon{
+  width:32px!important;
+  height:32px!important;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--muted)
+}
+.script-night-order__icon .role-icon img{
+  width:30px;
+  height:30px;
+  object-fit:contain
+}
+.script-night-order__name{
+  max-width:100%;
+  font-size:.75rem;
+  line-height:1.25;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
+.script-night-order__name--good{
+  color:var(--blue)
+}
+.script-night-order__name--evil{
+  color:var(--danger)
+}
 .script-role{
   background:transparent;
   border:1px solid transparent;
