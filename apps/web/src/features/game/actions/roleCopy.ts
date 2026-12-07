@@ -216,6 +216,8 @@ export const rolePresentation: Record<string, RolePresentation> = {
   choirboy: informed('唱诗男孩', '杀死国王的恶魔', '你得知杀死国王的恶魔是：'),
   alsaahir: passive('戏法师', '戏法师的公开类型猜测已记录：'),
   princess: passive('公主', '公主的当夜致死限制已结算：'),
+  magician: passive('魔术师', '魔术师已隐藏邪恶阵营的互认信息：'),
+  poppygrower: passive('罂粟种植者', '罂粟种植者已隐藏恶魔与爪牙的互认信息：'),
   butler: active('管家', '主人', '请选择一名除你以外的玩家作为明天的主人：', {
     submittedPrompt: '你今晚选择的主人是：',
     hostPrompt: '管家选择的主人是：',
@@ -235,6 +237,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
   tinker: passive('修补匠', '修补匠的死亡裁定已结算：'),
   snitch: passive('告密者', '告密者生效，已向爪牙发送伪装角色：'),
   poisoner: active('投毒者', '下毒', '请选择一名玩家，使其今晚和明天白天中毒：'),
+  widow: active('寡妇', '下毒', '请选择一名玩家，使其持续中毒：', {
+    hostTargetPrompt: '请选择一名善良玩家得知寡妇在场：',
+  }),
   spy: informed('间谍', '今晚的魔典', '你今晚查看了魔典。', {
     waitingPrompt: '正在准备今晚的魔典…',
     hostPrompt: '请准备向间谍展示的魔典：',

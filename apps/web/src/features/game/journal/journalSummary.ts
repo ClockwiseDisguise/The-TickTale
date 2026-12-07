@@ -129,7 +129,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader): str
 
   if (bluffsRec) {
     const bluffs = bluffsRec.actualMessage.bluffs;
-    return `${subject(bluffsRec.recipientSeat, start?.system ? undefined : start?.role, reader)}${bluffs.length ? `获知伪装角色：${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
+    return `${subject(bluffsRec.recipientSeat, start?.system ? undefined : start?.role, reader)}得知，${bluffs.length ? `伪装角色是${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
   }
   return entries.map(entry => compactEntry(entry, reader)).join('');
 }
