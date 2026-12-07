@@ -107,3 +107,30 @@ it('authority changes while filtering reject the old draft without committing re
   expect(h.received()).toEqual([]);
   expect(h.state.journal.entries.filter(entry => entry.event.type === 'registration.resolved')).toEqual([]);
 });
+
+it('reports interferenceSources only for seats whose misregistration can actually alter the plan options', async () => {
+  // Empath (seat 1) has Recluse (seat 2) and Spy (seat 5) as neighbors: both can alter count (0 / 1 / 2).
+  const empathHarness = harness(empath, { type: 'evilNeighborCount', count: 1 });
+  await empathHarness.run();
+  const empathRef = (empathHarness.questions[0] as { reference?: Record<string, unknown> }).reference;
+  expect(empathRef?.interferenceSources).toEqual([{ seat: 2, roleId: 'recluse' }, { seat: 5, roleId: 'spy' }]);
+
+  // Chef: Recluse (2) is next to Imp (3), so Recluse can raise count 0 -> 1; Spy (5) sits between Monk (4) and Chef (1), so Spy cannot alter pairs.
+  const chefHarness = harness(chef, { type: 'evilNeighborPairs', count: 0 });
+  await chefHarness.run();
+  const chefRef = (chefHarness.questions[0] as { reference?: Record<string, unknown> }).reference;
+  expect(chefRef?.interferenceSources).toEqual([{ seat: 2, roleId: 'recluse' }]);
+
+  // Fortune Teller picking Recluse (2) + Imp (3): Imp guarantees yes:true, so Recluse cannot alter options.
+  const ftHarness = harness(fortuneTeller, { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: true });
+  await ftHarness.run();
+  const ftPlanQuestion = ftHarness.questions.find(q => q.type === 'freeform' && q.form?.type === 'informationPlan') as { reference?: Record<string, unknown> };
+  expect(ftPlanQuestion.reference?.interferenceSources).toBeUndefined();
+
+  // Impaired Empath: all options are already reachable with zero registration changes, so interferenceSources is omitted.
+  const drunkEmpath = harness(empath, { type: 'evilNeighborCount', count: 2 });
+  await drunkEmpath.context().update(draft => { draft.effects.create({ target: 1, kind: 'drunk' }); });
+  await drunkEmpath.run();
+  const drunkRef = (drunkEmpath.questions[0] as { reference?: Record<string, unknown> }).reference;
+  expect(drunkRef?.interferenceSources).toBeUndefined();
+});

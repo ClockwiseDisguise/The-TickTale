@@ -25,6 +25,16 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
       : `占卜师的干扰项是${name(reference.redHerringSeat)}`);
   }
 
+  const actual = journalEventSchema.safeParse(details.actualResult);
+  if (!actual.success && Array.isArray(reference.interferenceSources)) {
+    for (const source of reference.interferenceSources) {
+      const item = record(source);
+      if (typeof item.seat === 'number' && typeof item.roleId === 'string') {
+        result.push(`${name(item.seat)}（${roleName(item.roleId)}）可能干扰本次结果`);
+      }
+    }
+  }
+
   const registrations = Array.isArray(details.registration) ? details.registration : details.registration ? [details.registration] : [];
   for (const value of registrations) {
     const parsed = journalEventSchema.safeParse(value);
@@ -34,7 +44,6 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
     }
   }
 
-  const actual = journalEventSchema.safeParse(details.actualResult);
   if (actual.success) {
     const event = actual.data;
     if (event.type === 'action.resolved') {

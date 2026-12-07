@@ -155,6 +155,19 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const planOptions: InformationOption[] = rows.map((row, index) => ({ id: `${id}:o${index}`, message: row.message,
     registrationVariantIds: hasRuling ? [...row.variants].sort(rank) : [] }));
   const defaultVariantByOption = Object.fromEntries(planOptions.flatMap(option => option.registrationVariantIds[0] ? [[option.id, option.registrationVariantIds[0]]] : []));
+  const interferenceSources = hasRuling && planOptions.length > 1
+    ? [...new Map(
+      planOptions.flatMap(option => {
+        const defaultId = defaultVariantByOption[option.id];
+        const changes = defaultId ? byId.get(defaultId)?.changes ?? [] : [];
+        return changes.flatMap(change => {
+          const query = registration.queries.find(candidate => candidate.id === change.queryId);
+          const roleId = query?.actual.role ?? ctx.players.find(player => player.seat === change.targetSeat)?.role;
+          return roleId ? [[change.targetSeat, { seat: change.targetSeat, roleId }] as const] : [];
+        });
+      }),
+    ).values()].sort((a, b) => a.seat - b.seat)
+    : [];
   const defaultOptionId = options.defaultOnlyWhenUnique ? planOptions.length === 1 ? planOptions[0]!.id : undefined
     : !forced ? planOptions.find(option => informationEqual(option.message, options.actual))?.id : planOptions.length === 1 ? planOptions[0]!.id : undefined;
   const plan: InformationPlan = { id, revision: registration.revision, actionId: ctx.action.id!, options: planOptions, defaultVariantByOption,
@@ -169,7 +182,8 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   } };
   const forcedReference = forced && options.outcomes.some(outcome => !outcome.arbitrary);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
-    reference: { reason: forcedReference ? 'vortox' : malady ? 'malady' : 'information', ...(options.actual ? { truth: options.actual } : {}), ...(options.referenceDetails ?? {}) } });
+    reference: { reason: forcedReference ? 'vortox' : malady ? 'malady' : 'information', ...(options.actual ? { truth: options.actual } : {}),
+      ...(interferenceSources.length ? { interferenceSources } : {}), ...(options.referenceDetails ?? {}) } });
   const selected = resolveInformationPlanAnswer(plan, answer);
   const row = rows[planOptions.findIndex(option => option.id === selected.id)]!;
   const variant = byId.get(answer.registrationVariantId ?? defaultVariantByOption[selected.id] ?? row.variants[0]!)!;
