@@ -1,8 +1,7 @@
-import { Disclosure } from '../../../shared/ui/Disclosure';
 import { useState } from 'react';
 import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
 import { Field } from '../../../shared/ui/Field';
-import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { RoleSelection } from '../selection/SelectionChoices';
 import { isPerceivedRole } from '../seats/perceivedRole';
@@ -26,7 +25,6 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
 }
 
 export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void }) {
-  const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
   if (!isStoryteller(snapshot)) return null;
@@ -75,7 +73,6 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
       )))} />
     <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
     <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
-    {snapshot.confirmRoutineActions !== undefined && <label className="checkbox-row"><input type="checkbox" checked={snapshot.confirmRoutineActions} disabled={writeBlocked || ended} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} />逐项确认常规行动</label>}
     {!locked && <section className="setup-readiness">
       <h3>开场检查</h3>
       <SetupIssues snapshot={snapshot} />
@@ -85,6 +82,5 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
-    {locked && !ended && <Disclosure title="异常结束对局" className="game-section"><p className="muted">选定获胜阵营后提前结束本局并保存结算。</p><div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div><button className="button button--danger" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button></Disclosure>}
   </div>;
 }

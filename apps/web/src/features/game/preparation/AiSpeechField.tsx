@@ -47,20 +47,12 @@ function sameGap(input: GapInput, saved?: Gap): boolean {
 
 export function AiSpeechField({ editable, ...props }: EditorProps & { editable: boolean }) {
   const titleId = useId();
-  const { value } = props;
-  return <section className="game-section game-stack ai-speech-field" aria-labelledby={titleId}>
-    <h3 id={titleId}>AI 发言节奏</h3>
-    {editable ? <AiSpeechEditor {...props} titleId={titleId} /> : <>
-      <p className="muted"><strong>{presets[value.preset]}</strong></p>
-      {gapKeys.map(key => {
-        const gap = value[key];
-        return gap && <p key={key} className="muted">{gaps[key]} {gap.minSeconds}–{gap.maxSeconds} 秒</p>;
-      })}
-    </>}
+  return <section className="game-section ai-speech-field" aria-labelledby={titleId}>
+    <AiSpeechEditor {...props} disabled={props.disabled || !editable} showSave={editable} titleId={titleId} />
   </section>;
 }
 
-function AiSpeechEditor({ value, disabled, send, onDirty, titleId }: EditorProps & { titleId: string }) {
+function AiSpeechEditor({ value, disabled, send, onDirty, titleId, showSave = true }: EditorProps & { titleId: string; showSave?: boolean }) {
   const base: SpeechDraft = { preset: value.preset, publicGap: toGapInput(value.publicGap), ambientGap: toGapInput(value.ambientGap) };
   // Polls can copy the saved value without changing it. Keep the draft through those updates.
   const revision = JSON.stringify(base);
@@ -86,22 +78,28 @@ function AiSpeechEditor({ value, disabled, send, onDirty, titleId }: EditorProps
   }
 
   return <>
+    <div className="section-heading">
+      <h3 id={titleId}>AI 发言节奏</h3>
+      {showSave && <div className="ai-speech-heading-actions">
+        {dirty && <span className="settings-dirty-tag" role="status">未保存</span>}
+        <button type="button" className={`button button--small ${dirty ? 'button--primary' : 'button--secondary'}`} disabled={disabled || !dirty} onClick={save}>保存</button>
+      </div>}
+    </div>
     <div className="ai-speech-presets" role="radiogroup" aria-labelledby={titleId}>
-      {presetKeys.map(preset => <label key={preset} className="button button--secondary">
+      <span className="ai-speech-presets__thumb" aria-hidden="true" style={{ transform: `translateX(${Math.max(0, presetKeys.indexOf(draft.preset)) * 100}%)` }} />
+      {presetKeys.map(preset => <label key={preset} className="button button--small ai-speech-presets__option">
         <input className="sr-only" type="radio" name={titleId} checked={draft.preset === preset} disabled={disabled}
           onChange={() => updateDraft({ preset })} />
         {presets[preset]}
       </label>)}
     </div>
-    <Disclosure title="高级设置" headingLevel={4} revealKey={invalidAttempts ? String(invalidAttempts) : undefined}>
+    <Disclosure title="高级设置" headingLevel={4} className="ai-speech-disclosure" revealKey={invalidAttempts ? String(invalidAttempts) : undefined}>
       <div className="ai-speech-advanced">
-        <p className="muted">两项留空时使用档位默认值。自定义范围为 0.5–30 秒。</p>
+        <p className="muted settings-hint">留空使用档位默认值，范围 0.5–30 秒。</p>
         {gapKeys.map(key => <SpeechGapField key={key} label={gaps[key]} value={draft[key]} disabled={disabled}
           error={invalidAttempts ? gapError(draft[key]) : undefined} onChange={gap => updateDraft({ [key]: gap })} />)}
       </div>
     </Disclosure>
-    <button type="button" className="button button--secondary" disabled={disabled || !dirty} onClick={save}>保存发言节奏</button>
-    {dirty && <p className="muted" role="status">发言节奏有未保存的设置。</p>}
   </>;
 }
 

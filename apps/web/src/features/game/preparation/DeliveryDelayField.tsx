@@ -31,17 +31,21 @@ export function DeliveryDelayField({ value, disabled, send, onDirty }: {
     setError('');
     send({ type: 'deliveryDelay', minSeconds, maxSeconds });
   };
-  return <section className="game-section game-stack" aria-label="裁决结果随机延迟">
-    <h3>裁决结果随机延迟</h3>
+  return <section className="game-section" aria-label="裁决结果随机延迟">
+    <div className="section-heading">
+      <h3>裁决结果随机延迟</h3>
+      <div className="ai-speech-heading-actions">
+        {dirty && <span className="settings-dirty-tag" role="status">未保存</span>}
+        <button type="button" className={`button button--small ${dirty ? 'button--primary' : 'button--secondary'}`} disabled={disabled || !dirty} onClick={save}>保存</button>
+      </div>
+    </div>
     <div className="time-fields">
       <Field label="最短延迟（秒）"><input type="number" min={0} step={1} aria-label="最短延迟（秒）"
         disabled={disabled} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field>
       <Field label="最长延迟（秒）"><input type="number" min={0} step={1} aria-label="最长延迟（秒）"
         disabled={disabled} value={maximum} onChange={event => setMaximum(event.target.value)} /></Field>
     </div>
-    <p className="muted">裁定完成后，将在该秒数范围内随机等待再发送；两项均为 0 时立即发送。</p>
+    <p className="muted settings-hint">裁定后在该秒数内随机等待再发送，均为 0 则立即发送。</p>
     {error && <p role="alert">{error}</p>}
-    <button type="button" className="button button--secondary" disabled={disabled || !dirty} onClick={save}>保存随机延迟</button>
-    {dirty && <p role="status">保存随机延迟后可开始对局。</p>}
   </section>;
 }

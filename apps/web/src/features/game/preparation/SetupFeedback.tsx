@@ -8,12 +8,29 @@ export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 
   && snapshot.checklist.length > 0 && snapshot.checklist.every(item => item.done);
 
 export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
-  const distribution = snapshot.distribution;
-  if (!distribution || !snapshot.scriptId) return null;
+  const hasScript = !!snapshot.scriptId;
+  const counts: Record<Category, number> = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+  if (hasScript) {
+    if (snapshot.distribution) {
+      Object.assign(counts, snapshot.distribution.current);
+    } else if (snapshot.viewer === 'storyteller') {
+      for (const secret of snapshot.secretSeats) {
+        const category = roleById(secret.trueRole ?? secret.presetRole)?.category;
+        if (category && category in counts) counts[category]++;
+      }
+    }
+  }
+  const targetMap = hasScript ? snapshot.distribution?.target : undefined;
   return <div className="allocation-counts" aria-label="角色配比">{(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
-    const current = distribution.current[category]; const target = distribution.target?.[category];
-    return <span key={category} className={target === current ? 'is-valid' : target !== undefined && current > target ? 'is-invalid' : ''}>
-      {CATEGORY_NAMES[category]}<strong>{current}<small> / {target ?? '—'}</small></strong>{current === target && <Check size={12} />}
+    const current = counts[category];
+    const target = targetMap?.[category];
+    const tone = category === 'minion' || category === 'demon' ? 'evil' : 'good';
+    const state = hasScript && target === current ? 'is-valid' : hasScript && target !== undefined && current > target ? 'is-invalid' : '';
+    return <span key={category} className={`allocation-counts__item--${tone}${state ? ` ${state}` : ''}`}>
+      <span className={`game-text game-text--${tone}`}>{CATEGORY_NAMES[category]}</span>
+      {hasScript
+        ? <><strong>{current}{target !== undefined && <small> / {target}</small>}</strong>{target !== undefined && current === target && <Check size={12} />}</>
+        : <strong>-<small> / -</small></strong>}
     </span>;
   })}</div>;
 }

@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { VotingPanel } from '../day/VotingPanel';
 import { JournalList } from '../journal/JournalList';
-import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
+import { isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import { ActionCard } from '../night/ActionCard';
 import { FirstNightControl } from '../preparation/FirstNightControl';
 import { PlayerSelection } from '../selection/SelectionChoices';
-import { GrimoireControls } from './GrimoirePanel';
 import type { AskConfirm, PanelProps } from './types';
 import { ActionDeck } from '../actions/ActionDeck';
+import { ActionCardShell } from '../actions/ActionCardShell';
+import { ActionIcon } from '../night/ActionIcon';
+import { formatActionCopy } from '../actions/actionCopy';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../actions/storytellerTimeline';
 
 const STORYTELLER_STATUS_LABELS: Record<string, string> = {
@@ -81,7 +83,8 @@ function MadnessRuling({ snapshot, begin, send }: PanelProps) {
 }
 
 export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
-  const { snapshot, send, begin, now } = props;
+  const { snapshot, send, begin, now, confirm } = props;
+  const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   if (!isStoryteller(snapshot)) return null;
   const action = snapshot.phase === 'setup' ? snapshot.preparationAction ?? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status))
     : snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
@@ -89,22 +92,58 @@ export function DecisionsPanel(props: PanelProps & { confirm: AskConfirm }) {
   const nightComplete = !snapshot.unifiedActions || snapshot.phaseCompletions?.some(completion => completion.phaseKey === `N${snapshot.round}`);
   const waitingForNight = snapshot.resolving || !nightComplete || snapshot.queue.some(item => item.status !== 'done' && item.status !== 'skipped');
   const timeline = composeStorytellerTimeline(snapshot.queue, snapshot.seats);
-  const groups = storytellerTimelineGroups(timeline, snapshot.seats);
+  const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats);
+  const dawnReady = !waitingForNight && !snapshot.grimoire?.id;
+  const dawnItem = { id: '__dawn', sourceIds: ['__dawn'], action: { id: '__dawn', actorId: '', roleId: '__dawn', mode: 'M3' as const, stage: 'complete' as const, status: dawnReady ? 'active' as const : 'waiting' as const, targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } };
+  const groups = baseGroups.length ? [...baseGroups, { id: '__dawn', label: '黎明结算', title: '黎明结算', roleId: '__dawn', cards: [dawnItem] }] : [];
   const currentAction = action ?? snapshot.queue.find(item => item.status === 'active' || item.status === 'delegated')
     ?? (waitingForNight ? snapshot.queue.find(item => item.status === 'waiting') : undefined) ?? snapshot.queue.at(-1);
   const currentCard = currentAction && timeline.find(item => item.sourceIds.includes(currentAction.id));
-  const completedGroups = groups.filter(group => group.cards.every(card => ['done', 'skipped'].includes(card.action.status))).length;
-  const deck = !!groups.length && <ActionDeck groups={groups} current={currentCard && { groupId: currentCard.action.groupId ?? currentCard.action.actionId ?? currentCard.action.id, cardId: currentCard.id }} render={item => <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} />} label="说书人行动队列" />;
-  return <div className="game-panel-body game-stack">
+  const currentCursor = dawnReady && groups.length ? { groupId: '__dawn', cardId: '__dawn' }
+    : currentCard ? { groupId: currentCard.action.groupId ?? currentCard.action.actionId ?? currentCard.action.id, cardId: currentCard.id } : undefined;
+  const completedGroups = baseGroups.filter(group => group.cards.every(card => ['done', 'skipped'].includes(card.action.status))).length;
+  const dawnEntries = snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round);
+  const deck = !!groups.length && <ActionDeck groups={groups} current={currentCursor} render={item => {
+    if (item.id === '__dawn') {
+      return <ActionCardShell viewer="storyteller"
+        header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>黎明结算</h3><span className="action-shell__source">第 {snapshot.round} 夜结束</span></div></div>}
+        prompt={dawnReady ? '今夜行动已全部完成，核对变化后即可进入白天：' : '等待今夜剩余行动完成…'}
+        choice={dawnReady
+          ? <div className="dawn-review__list"><JournalList entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /></div>
+          : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p>等待今夜剩余行动完成…</p></div>}
+        hasEffects={false}
+        effects={<p>{formatActionCopy('host.no.effects')}</p>}
+        footer={dawnReady
+          ? <button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button>
+          : <p role="status" className="action-shell__status--muted">等待夜间行动完成</p>} />;
+    }
+    return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} />;
+  }} label="说书人行动队列" />;
+  return <div className="game-panel-body game-stack decisions-panel">
     {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
-    {snapshot.phase === 'night' && <><div className="night-actions__heading"><h2>夜晚行动</h2>{groups.length > 0 && <span>{completedGroups}/{groups.length}</span>}</div>{deck}{snapshot.grimoire?.id && <GrimoireControls snapshot={snapshot} send={send} now={now} />}{!groups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}{!waitingForNight && !snapshot.grimoire?.id && <section className="dawn-review"><Sun size={30} /><h3>黎明结算</h3><p>今夜行动已全部完成，核对死亡、复活与状态变化后即可进入白天。</p><JournalList entries={snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round)} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /><button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button></section>}</>}
+    {snapshot.phase === 'night' && <><div className="night-actions__heading"><div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>{snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}</div>{deck}{!groups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}</>}
     {snapshot.phase === 'day' && <>
       <VotingPanel {...props} decisionCard={action && <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />} />
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
     </>}
-    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <><MadnessRuling key={`madness:${snapshot.phase}:${snapshot.round}`} {...props} /><DeathRuling key={`${snapshot.phase}:${snapshot.round}`} {...props} /></>}
-    {snapshot.storytellerControl && <section className="game-section"><h3>说书人控制</h3><p>{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {STORYTELLER_STATUS_LABELS[snapshot.storytellerControl.status] ?? snapshot.storytellerControl.status}</p><button className="button button--secondary" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button></section>}
-    {snapshot.confirmRoutineActions !== undefined && <label className="checkbox-row"><input type="checkbox" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} />逐项确认常规行动</label>}
+    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <div className="decisions-panel__section">
+      <MadnessRuling key={`madness:${snapshot.phase}:${snapshot.round}`} {...props} />
+      <DeathRuling key={`${snapshot.phase}:${snapshot.round}`} {...props} />
+      <Disclosure title="异常结束对局" className="game-section">
+        <p className="muted settings-hint">选定获胜阵营后提前结束本局并保存结算。</p>
+        <div className="force-finish-row">
+          <div className="button-row"><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label><label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label></div>
+          <button className="button button--danger button--small" disabled={remoteWriteBlocked(snapshot)} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button>
+        </div>
+      </Disclosure>
+    </div>}
+    {snapshot.storytellerControl && <section className="decisions-panel__section storyteller-control-row" aria-label="说书人控制">
+      <div className="storyteller-control-row__info">
+        <h3 className="panel-subheading">说书人控制</h3>
+        <span className="storyteller-control-row__status">{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {STORYTELLER_STATUS_LABELS[snapshot.storytellerControl.status] ?? snapshot.storytellerControl.status}</span>
+      </div>
+      <button className="button button--secondary button--small" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button>
+    </section>}
 
   </div>;
 }

@@ -2,7 +2,7 @@
 .action-card.action-shell--player { grid-template-rows: var(--action-header-height) var(--action-prompt-height) var(--action-choice-height) var(--action-footer-height); height: calc(var(--action-header-height) + var(--action-prompt-height) + var(--action-choice-height) + var(--action-footer-height) + 48px + 44px + 2px); }
 .action-card.action-shell { --surface: var(--action-surface); --surface-soft: var(--action-surface-soft); --surface-raised: var(--action-surface-raised); --line: var(--action-line); --text: var(--action-text); --muted: var(--action-muted); --subtle: var(--action-subtle); --gold: var(--action-gold); --gold-bright: var(--action-gold-bright); --gold-soft: var(--action-gold-soft); --blue: var(--action-blue); --paper: var(--action-paper); --ink: var(--action-ink); --success: var(--action-success); --warning: var(--action-warning); }
 .action-shell__header { height: var(--action-header-height); min-height: 0; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
-.action-shell__header h3, .game-app .action-card.action-shell .action-shell__header h3 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 900; line-height: 1.25; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-shell__header h3, .game-app .action-card.action-shell .action-shell__header h3 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; line-height: 1.25; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-shell__header .action-card__ownership { min-width: 0; overflow-wrap: anywhere; }
 .action-shell__prompt { height: var(--action-prompt-height); min-height: 0; display: flex; align-items: safe center; overflow: auto; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
 .action-shell__prompt > div { width: 100%; max-height: 100%; }
@@ -12,9 +12,17 @@
 .action-shell__waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 12px; }
 .action-shell__orb { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 1px dashed color-mix(in srgb, var(--gold) 48%, transparent); background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--gold); }
 .action-shell__waiting p { margin: 0; font-size: .9375rem; line-height: 1.65; color: var(--text); }
-.night-actions__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.night-actions__heading h2 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 900; color: var(--gold-bright); line-height: 1.3; }
-.night-actions__heading span { font-size: .8125rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.night-actions__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.night-actions__title-row { display: flex; align-items: baseline; gap: 10px; }
+.night-actions__heading h2 { margin: 0; font-family: var(--font-display); font-size: 1.625rem; font-weight: 900; color: var(--gold-bright); line-height: 1.3; }
+.night-actions__title-row span { font-size: .8125rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.night-actions__routine { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .8125rem; color: var(--muted); cursor: pointer; user-select: none; }
+.night-actions__switch { position: relative; width: 38px; height: 22px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--line) 75%, transparent); background: color-mix(in srgb, var(--surface-soft) 85%, transparent); transition: border-color 180ms ease, background 180ms ease; flex-shrink: 0; }
+.night-actions__switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); transition: transform 200ms cubic-bezier(.16, 1, .3, 1), background 180ms ease; }
+.night-actions__routine input:checked + .night-actions__switch { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 22%, var(--surface-soft)); }
+.night-actions__routine input:checked + .night-actions__switch::after { transform: translateX(16px); background: var(--gold-bright); }
+.night-actions__routine input:focus-visible + .night-actions__switch { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.night-actions__routine input:disabled + .night-actions__switch { opacity: .5; cursor: not-allowed; }
 .player-action-timeline > h3 { margin: 0 0 12px; }
 .action-card.action-shell .action-shell__choice .information-card { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; max-width: none; }
 .action-shell__choice > .information-tokens { margin: 0; }
@@ -56,6 +64,32 @@
 .action-shell__effect-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; }
 .action-shell__footer { height: var(--action-footer-height); min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; }
 .action-shell__footer .button { width: 100%; height: var(--action-footer-height); min-height: 0; }
+.action-shell__footer-actions { display: flex; align-items: center; gap: 10px; width: 100%; }
+.action-shell__footer-actions .button { flex: 1 1 0; }
+.remaining-uses-inline { color: var(--gold-bright); }
+.dawn-review__list { width: 100%; text-align: left; }
+.role-icon--dawn { color: var(--gold-bright); }
+.panel-subheading, .settings-panel h3, .decisions-panel .game-section > h3, .decisions-panel .disclosure > summary { color: var(--gold); font-size: 1.125rem; font-weight: 600; }
+.decisions-panel__section { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--line) 32%, transparent); }
+.storyteller-control-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.storyteller-control-row__info { display: flex; align-items: baseline; gap: 10px; }
+.storyteller-control-row__status { font-size: .8125rem; color: var(--subtle); }
+.settings-panel .game-section, .settings-panel .setup-readiness { padding: 14px 0 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 30%, transparent); border-radius: 0; background: transparent; }
+.settings-panel .game-section:first-of-type { padding-top: 0; border-top: 0; }
+.settings-panel .section-heading { margin-bottom: 10px; }
+.settings-panel .game-section > h3, .settings-panel .setup-readiness > h3, .settings-panel .section-heading > h3 { font-size: 1.125rem; font-weight: 600; color: var(--gold); }
+.settings-panel .time-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px 12px; }
+.settings-panel .time-fields input { min-height: 36px; padding: 6px 10px; }
+.settings-hint { margin: 6px 0 0; font-size: .8125rem; line-height: 1.5; }
+.first-night-control { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.first-night-control > div { flex: 1 1 220px; min-width: 0; }
+.first-night-control > div > h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--gold); }
+.first-night-control > .button { flex-shrink: 0; }
+.force-finish-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.force-finish-row .button-row, .force-finish-row .checkbox-row, .force-finish-row .button { margin: 0; }
+.force-finish-row .checkbox-row { min-height: 34px; display: inline-flex; align-items: center; }
+.allocation-counts .allocation-counts__item--evil, .allocation-counts .allocation-counts__item--evil :is(strong, small, svg) { color: var(--danger); }
+.allocation-counts .allocation-counts__item--good, .allocation-counts .allocation-counts__item--good :is(strong, small, svg) { color: var(--blue); }
 .action-shell__footer p { margin: 0; }
 .action-shell__footer > p { width: 100%; height: var(--action-footer-height); display: flex; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--success) 38%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--success) 10%, var(--surface-soft)); font-size: .9375rem; color: var(--success); }
 .action-shell__footer > .action-shell__status--muted { color: var(--muted); border-color: color-mix(in srgb, var(--line) 55%, transparent); background: color-mix(in srgb, var(--surface-soft) 80%, var(--surface)); }
@@ -68,7 +102,11 @@
 .action-shell__header > .game-clock { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }
 .action-shell__header > .game-clock strong { color: var(--gold); font-family: var(--font-display); font-size: 1.0625rem; }
 .action-deck { min-width: 0; }
-.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin-bottom: 16px; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); scrollbar-width: thin; scrollbar-color: var(--gold) var(--surface); }
+.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); scrollbar-width: none; }
+.action-deck__tabs::-webkit-scrollbar { height: 3px; }
+.action-deck__tabs::-webkit-scrollbar-track { background: transparent; }
+.action-deck__tabs::-webkit-scrollbar-thumb { border-radius: 999px; background: transparent; }
+.action-deck__tabs:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--gold) 45%, transparent); }
 .action-deck__tabs [role="tab"] { position: relative; flex: 0 0 76px; width: 76px; height: 36px; min-height: 36px; min-width: 0; border: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); padding: 6px 10px; transition: color 150ms ease, background 150ms ease; }
 .action-deck__tabs [role="tab"]:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-raised) 30%, transparent); color: var(--text); }
 .action-deck__tabs [role="tab"]::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background 180ms ease; }
@@ -78,10 +116,12 @@
 .action-deck__number { font-size: .6875rem; line-height: 1.15; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .action-deck__role-icon { width: 32px; height: 32px; display: grid; place-items: center; }
 .action-deck__role-icon > .role-icon { width: 32px !important; height: 32px !important; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.action-deck__role-icon > .role-icon--dawn { color: var(--gold); }
 .action-deck__role-icon .role-icon img { width: 30px; height: 30px; object-fit: contain; }
 .action-deck__name { max-width: 100%; font-size: .75rem; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-deck__name--good { color: var(--blue); }
 .action-deck__name--evil { color: var(--danger); }
+.action-deck__name--dawn { color: var(--gold); }
 .action-deck__tabs [aria-selected="true"] :is(.action-deck__number,.role-icon) { color: var(--gold-bright); }
 .action-deck__tabs [aria-selected="true"] .action-deck__name { font-weight: 600; }
 .night-queue.night-queue--overview > ol { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); }
@@ -90,7 +130,7 @@
 .action-deck__overview-node--done { opacity: .72; }
 .action-deck__overview-node--skipped .action-deck__name { text-decoration: line-through; }
 .action-deck__tabs button:disabled { opacity: .45; }
-.action-deck__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-inline: contain; }
+.action-deck__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-inline: contain; }
 .action-deck__toolbar::-webkit-scrollbar { display: none; }
 .action-deck__paging { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding: 2px 10px; gap: 6px; border: 1px solid color-mix(in srgb, var(--action-line) 55%, transparent); background: transparent; color: var(--action-muted); font-size: .8125rem; line-height: 1.4; white-space: nowrap; }

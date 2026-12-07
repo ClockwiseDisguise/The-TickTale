@@ -7,7 +7,6 @@ import { JournalList } from '../journal/JournalList';
 import { journalRoleId, personalJournalEntries } from '../journal/journalRendering';
 import { ActionCard } from '../night/ActionCard';
 import { roleIdle } from '../night/roleIdle';
-import { GrimoireControls } from './GrimoirePanel';
 import type { PanelProps } from './types';
 import { GameText, RoleName } from '../text/GameText';
 import { ActionDeck } from '../actions/ActionDeck';
@@ -55,6 +54,14 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       targets: event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(String) : [], roleTargets: event.type === 'choice.made' && 'role' in event.selection ? [journalRoleId(event.selection.role)] : [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
   }
   if (action) timeline.push({ id: action.id, phaseKey: action.phaseKey ?? currentPhase, action });
+  if (snapshot.grimoire?.id && !timeline.some(item => item.phaseKey === currentPhase && item.action?.content?.type === 'grimoireReceipt')) {
+    timeline.push({ id: `grimoire:${currentPhase}`, phaseKey: currentPhase, action: {
+      id: `grimoire:${currentPhase}`, actorId: snapshot.selfSeatId ?? '', roleId: role.id, phaseKey: currentPhase,
+      mode: 'M3', stage: 'complete', status: 'active', cardStage: 'delivered',
+      targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
+      content: { type: 'grimoireReceipt', completed: false },
+    } });
+  }
   const cards = composePlayerTimeline(timeline);
   if (!cards.some(item => item.phaseKey === currentPhase)) cards.push({ id: `idle:${currentPhase}`, phaseKey: currentPhase, idle: true });
   const groups: DeckGroup<TimelineItem>[] = Array.from({ length: Math.max(3, snapshot.round) * 2 }, (_, index) => {
@@ -68,13 +75,11 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)
     : snapshot.phase === 'finished' ? '本局已结束。' : '夜晚技能将在轮到你的行动时开启。';
   return <div className="game-panel-body"><div className="my-role-summary">
-    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}><GameText text={snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} /> · {CATEGORY_NAMES[role.category]}</span></div></div>
+    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}><GameText text={snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} /> · {CATEGORY_NAMES[role.category]}{snapshot.myRole?.remaining !== undefined && <> · <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span></>}</span></div></div>
     <p className="ability-description">{role.text}</p>
     {snapshot.myRole?.abilityRoleId && <p className="ability-description">已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</p>}
-    {snapshot.myRole?.remaining !== undefined && <p className="remaining-uses">剩余次数 <strong>{snapshot.myRole.remaining}</strong></p>}
     </div>
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
-      {snapshot.grimoire && <GrimoireControls snapshot={snapshot} send={send} now={now} />}
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
 import { formatActionCopy } from './actionCopy';
@@ -35,6 +35,18 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
     observer.observe(list);
     return () => observer.disconnect();
   }, [deck.group?.id, groups.length]);
+  useEffect(() => {
+    const list = tablist.current;
+    if (!list) return;
+    const onWheel = (event: WheelEvent) => {
+      if (list.scrollWidth <= list.clientWidth) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      event.preventDefault();
+      list.scrollLeft += event.deltaY;
+    };
+    list.addEventListener('wheel', onWheel, { passive: false });
+    return () => list.removeEventListener('wheel', onWheel);
+  }, []);
   const selectable = groups.filter(group => !group.disabled && group.cards.length);
   const moveGroup = (direction: number) => {
     const index = selectable.findIndex(group => group.id === deck.group?.id);
@@ -49,7 +61,7 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
     }}>{groups.map((group,index) => <button key={group.id} ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
       tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
       onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
-        const tone = ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
+        const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
         return <><span className="action-deck__number">{String(index + 1).padStart(2,'0')}</span><span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span><span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span></>;
       })() : group.label}</button>)}</div>
     <div className="action-deck__toolbar">

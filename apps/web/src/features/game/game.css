@@ -1286,20 +1286,30 @@
   margin-top:20px
 }
 .distribution-review>div{
-  display:flex;
+  display:grid;
+  grid-template-columns:3.2em minmax(0,1fr) 36px 7.5em;
   align-items:center;
-  gap:14px;
+  gap:10px;
   padding:10px 0;
   border-bottom:1px solid #52607744;
   font-size:0.9375rem
 }
 .distribution-review>div>strong{
-  flex:1;
-  font-weight:500
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-weight:500;
+  color:var(--gold)
 }
 .distribution-review>div>span:first-child{
-  font-size:0.8125rem;
-  color:var(--muted)
+  font-size:0.875rem;
+  font-variant-numeric:tabular-nums;
+  color:var(--gold)
+}
+.distribution-review>div>span:last-child{
+  text-align:left;
+  white-space:nowrap
 }
 .revealed-role,.game-result{
   display:flex;

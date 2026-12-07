@@ -1,55 +1,109 @@
+.ai-speech-heading-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-dirty-tag {
+  font-size: .75rem;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
 .ai-speech-presets {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  padding: 2px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+  border-radius: 8px;
+  background: var(--surface-soft);
 }
 
-.ai-speech-presets > .button {
-  position: relative;
-  min-height: 44px;
-  padding-inline: 4px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.ai-speech-presets > .button:has(:checked) {
-  border-color: var(--gold);
+.ai-speech-presets__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  bottom: 3px;
+  width: calc((100% - 6px) / 3);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
   background: var(--surface-raised);
+  box-shadow: 0 2px 8px #04131f66;
+  transition: transform 220ms cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+}
+
+.ai-speech-presets > .ai-speech-presets__option {
+  position: relative;
+  z-index: 1;
+  min-height: 36px;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  transition: color 180ms ease;
+}
+
+.ai-speech-presets > .ai-speech-presets__option:hover:not(:has(:disabled)) {
+  color: var(--text);
+}
+
+.ai-speech-presets > .ai-speech-presets__option:has(:checked) {
   color: var(--gold-bright);
   font-weight: 700;
 }
 
-.ai-speech-presets > .button:has(:focus-visible) {
+.ai-speech-presets > .ai-speech-presets__option:has(:focus-visible) {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
 }
 
-.ai-speech-presets > .button:has(:disabled) {
+.ai-speech-presets > .ai-speech-presets__option:has(:disabled) {
   cursor: not-allowed;
   opacity: .55;
 }
 
+.ai-speech-disclosure {
+  margin-top: 14px;
+}
+
 .ai-speech-advanced {
   display: grid;
-  gap: 10px;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.ai-speech-advanced > .settings-hint {
+  margin: 0;
+}
+
+.ai-speech-gap {
+  display: grid;
+  gap: 8px;
 }
 
 .ai-speech-gap > .section-heading {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 .ai-speech-gap h5 {
   margin: 0;
-  color: var(--text);
-  font-size: inherit;
+  color: var(--gold-bright);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.ai-speech-gap .time-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .ai-speech-gap .text-button {
-  min-height: 44px;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: .8125rem;
+  color: var(--subtle);
 }
 
 .ai-speech-gap input[aria-invalid='true'] {
