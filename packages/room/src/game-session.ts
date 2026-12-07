@@ -195,6 +195,8 @@ export interface GameSession {
   declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined;
   supportsDeclarationInterrupt(claim: RoomPublicClaim): boolean;
   interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult>;
+  supportsMadnessInterrupt(): boolean;
+  interruptMadness(command: Extract<RoomGameCommand, { type: 'judgeMadness' }>, actor: CommandActor): Promise<RoomCommandResult>;
   readonly lifecycle: SessionLifecycle;
   start(request: StartGameRequest, actorId?: AccountId): Promise<GameLoopResult>;
   validate(command: RoomGameCommand, actor: CommandActor): void;
@@ -677,7 +679,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       // A winning shot closes the engine ballot before its public result is due.
       // The original ballot writer and the declaration share one publication.
       if (name === 'startVote' && ballotDeclaration) await ballotDeclaration;
-      if (['nominate', 'execute', 'enterDay', 'endDay', 'storytellerKill'].includes(name)) await delivery.wait(publicResultId(name, journalHead));
+      if (['nominate', 'execute', 'enterDay', 'endDay', 'storytellerKill', 'judgeMadness'].includes(name)) await delivery.wait(publicResultId(name, journalHead));
       if (name === 'enterNight' && engine.state.status === 'ended') await delivery.wait(publicResultId(name, journalHead));
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       if (name === 'enterDay') {
@@ -692,7 +694,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const interrupted = name === 'startVote' && !!result && typeof result === 'object'
         && 'nomination' in result
         && (result as { nomination?: { interrupted?: boolean } }).nomination?.interrupted === true;
-      if (name === 'execute' || name === 'endDay' || interrupted || ((name === 'nominate' || (name === 'judgeMadness' && engine.state.phase === 'day')) && engine.state.dayState.executedToday)) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
+      const ballotCancelled = name === 'startVote' && !!result && typeof result === 'object'
+        && 'nomination' in result
+        && (result as { nomination?: { cancelled?: boolean } }).nomination?.cancelled === true;
+      if (name === 'execute' || name === 'endDay' || interrupted || ((name === 'nominate' || name === 'startVote' || (name === 'judgeMadness' && engine.state.phase === 'day')) && engine.state.dayState.executedToday)) { executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; }
+      if (ballotCancelled) { dayStage = 'complete'; phaseDeadline = undefined; }
+      if (name === 'judgeMadness' && engine.state.phase === 'day' && engine.state.dayState.executedToday) nomination = null;
       if (name === 'enterDay') {
         executionResolved = false;
         dayStage = 'chat';
@@ -702,7 +709,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         if (engine.state.dayState.executedToday) nomination = null;
         else { dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000; }
       }
-      if (name === 'startVote' && !interrupted) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
+      if (name === 'startVote' && !interrupted && !ballotCancelled) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       return result;
     } catch (cause) {
@@ -800,7 +807,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const definition = resolveDayPrivateVisit(deps.registry, command.request);
       if (!definition || !(definition.stages ?? ['chat', 'nominations', 'execution', 'complete']).includes(dayStage)) throw new RoomError('wrong-phase', '当前阶段不能使用此能力');
     }
-    if (dayStage === 'debate' && command.type !== 'forceEnd'
+    if (dayStage === 'debate' && command.type !== 'forceEnd' && command.type !== 'judgeMadness'
       && !(command.type === 'publicClaim' && engine.canInterruptDeclaration(normalizedClaim(command.claim), 'debate'))
       && !(command.type === 'privateVisit' && resolveDayPrivateVisit(deps.registry, command.request)?.stages?.includes('debate'))) throw new RoomError('game-busy', '请先完成当前提名');
     if (command.type === 'execute' && (executionResolved || dayStage !== 'execution')) throw new RoomError('invalid-game', '请先结束提名，再结算今天的处决');
@@ -812,16 +819,19 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
   function normalizedClaim(claim: RoomPublicClaim): PublicClaim {
     if (!('guesses' in claim)) return structuredClone(claim);
-    return { ...claim, guesses: claim.guesses.map(guess => {
+    const target = (guess: {target: number | {seat:number}}) => {
       // Admission sees only public life; actual effects query their bound plugin context.
       const seat = typeof guess.target === 'number' ? guess.target : guess.target.seat;
       const player = engine.state.players.find(player => player.seat === seat);
       if (!player) throw new RoomError('invalid-game', '声明目标不存在');
-      return { role: guess.role, target: { seat, alive: publicAlive.get(seat) ?? true } };
-    }) };
+      return { seat, alive: publicAlive.get(seat) ?? true };
+    };
+    return claim.type === 'teamGuess'
+      ? { ...claim, guesses: claim.guesses.map(guess => ({team:guess.team,target:target(guess)})) }
+      : { ...claim, guesses: claim.guesses.map(guess => ({role:guess.role,target:target(guess)})) };
   }
   function claimSignature(claim: RoomPublicClaim): string {
-    return JSON.stringify('guesses' in claim ? { ...claim, guesses: claim.guesses.map(guess => ({ role: guess.role, target: typeof guess.target === 'number' ? guess.target : guess.target.seat })) } : claim);
+    return JSON.stringify('guesses' in claim ? { ...claim, guesses: claim.guesses.map(({target,...guess}) => ({ ...guess, target: typeof target === 'number' ? target : target.seat })) } : claim);
   }
   function declarationLabel(claim: RoomPublicClaim): string {
     return 'tag' in claim ? claim.type + '-' + claim.tag : claim.type;
@@ -957,6 +967,39 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       && engine.canInterruptDay && !declarationInProgress
       && engine.canInterruptDeclaration(normalizedClaim(claim), 'vote');
   }
+  function supportsMadnessInterrupt(): boolean {
+    return !!voting && voting.cursor < voting.order.length && operation === 'startVote'
+      && lifecycle === 'running' && engine.canInterruptDay && !declarationInProgress;
+  }
+  function interruptMadness(command: Extract<RoomGameCommand, { type: 'judgeMadness' }>, actor: CommandActor): Promise<RoomCommandResult> {
+    const authenticated = toEngineCommand(command, actor);
+    assertCommand(engine.state, authenticated, deps.registry);
+    const replay = declarationReplay(command, actor); if (replay) return replay;
+    if (disposed || !supportsMadnessInterrupt()) throw new RoomError('game-busy', '请先完成当前行动');
+    if (authenticated.type !== 'judgeMadness') throw new RoomError('invalid-game', 'invalid madness judgment');
+    const voteRemaining = Math.max(0, voting!.deadline - now());
+    declarationInProgress = true;
+    changed();
+    const journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0;
+    const promise = engine.interruptMadness(authenticated).then(async result => {
+      await delivery.wait(publicResultId('judgeMadness', journalHead));
+      if (disposed) throw new RoomError('invalid-game', 'session was closed');
+      checkpoint();
+      if (engine.state.dayState.executedToday) {
+        executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; nomination = null;
+      }
+      return result;
+    }).finally(() => {
+      declarationInProgress = false;
+      if (lifecycle === 'running' && !disposed && voting) voting.deadline = now() + voteRemaining;
+      changed();
+    });
+    abilityIntents.set(`storyteller:judgeMadness:${command.intentId}`, { signature: JSON.stringify(command), promise });
+    ballotDeclaration = promise;
+    const clear = () => { if (ballotDeclaration === promise) ballotDeclaration = undefined; };
+    void promise.then(clear, clear);
+    return promise;
+  }
   function interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> {
     const replay = declarationReplay(command, actor); if (replay) return replay;
     if (disposed || !voting || voting.cursor >= voting.order.length || lifecycle !== 'running' || operation !== 'startVote' || !engine.canInterruptDay || declarationInProgress || command.type !== 'publicClaim' || !supportsDeclarationInterrupt(command.claim)) throw new RoomError('game-busy', '请先完成当前行动');
@@ -1025,6 +1068,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get busy() { return busy || declarationInProgress; },
     get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !declarationInProgress; },
     supportsDeclarationInterrupt,
+    supportsMadnessInterrupt,
+    interruptMadness,
     declarationReplay,
     interruptDeclaration,
     async start(request, actorId) {

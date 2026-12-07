@@ -29,6 +29,7 @@ export const cerenovus = defineCharacter('cerenovus', '洗脑师', {
     onDawn: async ctx => { await ctx.update(draft => { draft.state.cerenovus = records(ctx).filter(record => record.untilDawn > ctx.clock.dayNumber); }); },
     onAbilityLost: async ctx => { await ctx.update(draft => { delete draft.state.cerenovus; }); },
     onMadness: async (ctx, event) => {
+      if (event.executionAllowed === false) return;
       const marked = records(ctx).find(record => record.target === event.player.seat && record.startsDay <= ctx.clock.dayNumber && record.untilDawn >= ctx.clock.nightNumber);
       if (!marked) return;
       return adjudicateMadness(ctx, event.player, event.evidence, marked.role);

@@ -62,7 +62,7 @@ interface NominationFlight {
   beginAsk(): void;
   providerDone?: Promise<void>;
 }
-const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate';
+const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate' && task.kind !== 'teamGuess';
 const paused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
 const voteQualification = (task: PlayerActionTask) => task.kind === 'vote'
   ? JSON.stringify([task.canRaise, task.deadVoteAvailable, task.isDead]) : undefined;

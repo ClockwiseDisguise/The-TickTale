@@ -4,7 +4,7 @@
 
 最新进展：2026-12-06 已完成 A 组 14 个角色的后端，注册数增至 87；下文角色小节已更新后端状态，数量与分批建议保留首次评估口径。详见[实施与验收](03-a-backend-implementation-20261206.md)。
 
-B 组更新：哥布林、国王、唱诗男孩已接入后端，注册数增至 90；原 B 组 20 个角色中现完成 3 个。调用链、相关相克及胜负声明接口见[本批实施报告](07-goblin-king-choirboy-backend-20261206.md)。原分级数量继续作为首次评估口径。
+B 组更新：哥布林、国王、唱诗男孩及 Alsaahir、公主、鹰身女妖已接入后端，注册数增至 93；原 B 组 20 个角色中现完成 6 个、剩余 14 个，前端入口继续暂缓。调用链与相克边界分别见[哥布林等三角色报告](07-goblin-king-choirboy-backend-20261206.md)、[Alsaahir 等三角色报告](09-alsaahir-princess-harpy-backend-20261206.md)。原分级数量继续作为首次评估口径。
 
 配套文档：[相克规则与解耦方向](02-jinx-rules-and-decoupling.md)。前置记录：[首次评估与最小复现](../records/validation/role-knowledge/role-expansion-and-jinx-assessment-20261204.md)。本篇将首次评估的分组展开到每个角色，并以本次查阅的官网规则修正旧材料。
 
@@ -83,9 +83,9 @@ B 组更新：哥布林、国王、唱诗男孩已接入后端，注册数增至
 ### T03 Alsaahir
 
 - **技能**：白天公开猜出哪些玩家是爪牙、哪些是恶魔，全部正确则善良获胜；同日不能重新猜，死亡的恶魔与爪牙也影响答案。[官网](https://wiki.bloodontheclocktower.com/Alsaahir)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：复用公开声明与胜负钩子；新增“角色类型猜测”的结构，不把 `roleGuess` 中的具体角色 ID 当成类型。
-- **验收重点**：多恶魔、死亡邪恶角色、Legion 双重登记的专门归类、任意玩家伪装宣称、Vizier 公告例外；错误猜测不泄漏差错位置。
+- **状态 / 亲和度**：**后端已实现**，B。每日 `teamGuess` 公开声明、类型登记、胜利声明与伪装受理已接通，前端暂缓。[实施报告](09-alsaahir-princess-harpy-backend-20261206.md)
+- **适配**：复用公开声明与胜负钩子；“角色类型猜测”使用 `teamGuess`，不把 `roleGuess` 中的具体角色 ID 当成类型。按当前类型而非阵营判断，包含死亡爪牙／恶魔，双重登记按恶魔。
+- **验收重点**：每日额度、醉毒、模拟／借用、换角、任意玩家伪装与失败隐私；Vizier 公告例外已按 [Djinn 3669](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669) 登记 `unsupported`，完整组合开局拒绝。正文固定 [Alsaahir 3588](https://wiki.bloodontheclocktower.com/index.php?title=Alsaahir&oldid=3588)。
 
 ### T04 Amnesiac（失忆者）
 
@@ -248,12 +248,12 @@ B 组更新：哥布林、国王、唱诗男孩已接入后端，注册数增至
 - **适配**：需要可暂停/恢复、带来源的能力禁用；不能附加一个“中毒”效果替代。
 - **验收重点**：来源死亡或失效时恢复、同目标多个禁用来源、被禁用与醉毒的区别、死者选择；Legion/Vizier/Summoner 各自的能力保留或接管例外。
 
-### T27 Princess
+### T27 Princess（公主）
 
 - **技能**：自己作为公主的第一个白天若提名并处决了一名玩家，当夜恶魔不能杀人。[官网](https://wiki.bloodontheclocktower.com/Princess)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：需提名到处决的关联，以及只限制恶魔致死效果的策略；保留恶魔选择与其他能力。
-- **验收重点**：处决但未死也算；自己提名并处决自己不能阻止恶魔；夜间是否有能力才决定阻止效果；局中首日、Cannibal 与 Al-Hadikhia 相克。
+- **状态 / 亲和度**：**后端已实现**，B。能力实例首日、提名／处决事实和夜间恶魔致死限制已接通，无夜间主动操作，前端暂缓。[实施报告](09-alsaahir-princess-harpy-backend-20261206.md)
+- **适配**：事实记录不按白天醉毒过滤；夜间通过 `passive.suppressDeath` 只限制 `demon-ability` 来源，保留恶魔选人、投毒与其他能力；穿透保护不能绕过能力本身的致死限制。
+- **验收重点**：处决但未死也算；自己被处决并死亡后不能阻止恶魔；夜间能力、局中首日、换角／借用。Cannibal 和 Al-Hadikhia 两条正式相克均为 `unsupported`，完整组合开局拒绝。正文固定 [Princess 3684](https://wiki.bloodontheclocktower.com/index.php?title=Princess&oldid=3684)。
 
 ### T28 Shugenja（修行者）
 
@@ -388,9 +388,9 @@ B 组更新：哥布林、国王、唱诗男孩已接入后端，注册数增至
 ### M05 Harpy（鹰身女妖）
 
 - **技能**：每夜依次选两人，第一人需疯狂地表现为第二人邪恶，否则说书人可以杀死其中一人或两人。[官网](https://wiki.bloodontheclocktower.com/Harpy)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：复用疯狂裁决和死亡管道，扩展“针对某玩家阵营”的疯狂任务与两个目标的有效期。
-- **验收重点**：选择顺序不可交换；目标可死、可只杀一人、连续夜晚替换任务；语句识别只能提供证据，不代替说书人判断是否疯狂。
+- **状态 / 亲和度**：**后端已实现**，B。有序选人、`madnessAlignment` 私密信息、疯狂证据及零至两人死亡裁决已接通，前端暂缓。[实施报告](09-alsaahir-princess-harpy-backend-20261206.md)
+- **适配**：首夜与其他夜晚顺序均为 106；复用疯狂裁决和死亡管道，任务保留至来源下一次行动，不在黄昏提前结束。
+- **验收重点**：两名不同目标均可为死者，裁决仅可杀存活目标且数组决定死亡顺序；死亡不是处决，语句识别只提供证据。官网本轮未列独立正式相克，不人为添加。正文固定 [Harpy 3629](https://wiki.bloodontheclocktower.com/index.php?title=Harpy&oldid=3629)。
 
 ### M06 Marionette（提线木偶）
 

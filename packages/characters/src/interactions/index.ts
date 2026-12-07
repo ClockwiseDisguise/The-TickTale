@@ -10,6 +10,8 @@ import { vizierInteractions } from './vizier/index.js';
 import { leviathanInteractions } from './leviathan/index.js';
 import { riotInteractions } from './riot/index.js';
 import { cerenovusInteractions } from './cerenovus/index.js';
+import { cannibalInteractions } from './cannibal/index.js';
+import { alHadikhiaInteractions } from './al-hadikhia/index.js';
 
 export const officialInteractions = createInteractionRegistry([
   ...mathematicianInteractions,
@@ -22,4 +24,6 @@ export const officialInteractions = createInteractionRegistry([
   ...leviathanInteractions,
   ...riotInteractions,
   ...cerenovusInteractions,
+  ...cannibalInteractions,
+  ...alHadikhiaInteractions,
 ], INTERACTION_RULES_VERSION);

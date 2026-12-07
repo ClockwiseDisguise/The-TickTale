@@ -1,13 +1,14 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-06.4",
+  "version": "content-2026-12-06.5",
   "knowledge": {
-    "version": "wiki-2026-12-06.2",
-    "digest": "480e113830ea7716f190517bbc8e81cd02626dd34749c35c4ebbd37e261d8068"
+    "version": "wiki-2026-12-06.3",
+    "digest": "153d1d872fefae10aa3b1af180631f35c1777ce132812acdb79bc9adddcfffb8"
   },
-  "roleCatalogueVersion": "roles-2026-12-06.2",
+  "roleCatalogueVersion": "roles-2026-12-06.3",
   "roleActions": [
     "acrobat",
+    "alsaahir",
     "artist",
     "assassin",
     "barber",
@@ -26,6 +27,7 @@
     "goblin",
     "godfather",
     "gossip",
+    "harpy",
     "imp",
     "innkeeper",
     "juggler",
@@ -76,6 +78,7 @@
   ],
   "roleStrategies": [
     "acrobat",
+    "alsaahir",
     "artist",
     "assassin",
     "balloonist",
@@ -108,6 +111,7 @@
     "goon",
     "gossip",
     "grandmother",
+    "harpy",
     "highpriestess",
     "imp",
     "innkeeper",
@@ -136,6 +140,7 @@
     "po",
     "poisoner",
     "professor",
+    "princess",
     "pukka",
     "ravenkeeper",
     "recluse",
@@ -177,7 +182,7 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-06.3",
-    "digest": "a76743cd8d1493d064b06800fb4ad69f5de8e82e0f8d4cebb305de2ea161df7d"
+    "version": "jinx-2026-12-06.4",
+    "digest": "b4264345f025b3cf4e89b785f20b3d11a1a10f98cb639ba4083033f33b689bdc"
   }
 }

@@ -1,5 +1,7 @@
 > 2026-12-06：哥布林、国王、唱诗男孩后端已实现；能力与相克的当前解释、支持范围及测试见[实施报告](../../experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。本页其余摘录和顺序表继续作为历史参考。
 
+> 2026-12-06：Alsaahir、公主、鹰身女妖后端已实现，注册数增至 93，原 B 组完成 6／20。Alsaahir 每日公开猜测当前全部爪牙／恶魔（含死者）；公主按自身首日提名与处决事实，仅限制当夜恶魔能力致死，保留选人及其他效果；鹰身女妖依次选两名不同玩家，疯狂任务延续至下一次行动，由说书人裁决零至两人依序死亡。鹰身女妖夜序为 106，公主没有夜间主动操作。正式相克按 Djinn 3669 登记维齐尔／Alsaahir、食人族／公主、哈迪寂亚／公主，均待对手与策略实现并拒绝完整组合开局；鹰身女妖未列独立相克。固定正文为 [Alsaahir 3588](https://wiki.bloodontheclocktower.com/index.php?title=Alsaahir&oldid=3588)、[Princess 3684](https://wiki.bloodontheclocktower.com/index.php?title=Princess&oldid=3684)、[Harpy 3629](https://wiki.bloodontheclocktower.com/index.php?title=Harpy&oldid=3629)。具体边界与验收见[本批报告](../../experimental-roles-jinx-20261204/09-alsaahir-princess-harpy-backend-20261206.md)，下方历史顺序表不作为当前运行时依据。
+
 # 善良阵营·镇民
 
 ## 首个夜晚·你会得知
@@ -555,7 +557,6 @@
 | 72 | 144 |  | 驱魔人 |
 | 73 | 146 |  | 道士 |
 | 74 | 148 |  | 半兽人 |
-| 75 | 150 |  | 公主 |
 | 76 | 152 |  | 军团 |
 | 77 | 154 |  | 小恶魔 |
 | 78 | 156 |  | 僵怖 |

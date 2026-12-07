@@ -39,6 +39,7 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
 }
 export function informationContent(message: GameInformation, base: NightInformation): NightInformation {
   switch (message.type) {
+    case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };
     case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'noblePlayers': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };

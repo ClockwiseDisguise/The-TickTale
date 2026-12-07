@@ -26,6 +26,7 @@ export function DeclarationFlowDialog({ snapshot, presentation, review, outcome,
       <div className="public-declaration__summary"><p><strong>{name(presentation.actor)}</strong>的公开声明</p>{roleId && <CharacterToken roleId={roleId} />}
         {claim.type === 'slayer' || claim.type === 'moonchild' ? <p>{claim.type === 'slayer' ? '对' : '公开选择'} <strong>{name(claim.target)}</strong>{claim.type === 'slayer' ? ' 使用猎手能力。' : '。'}</p>
           : claim.type === 'statement' ? <p className="public-declaration__text">{claim.text}</p>
+          : claim.type === 'teamGuess' ? <ol>{claim.guesses.map((guess, index) => <li key={index}>{typeof guess.target === 'number' && Number.isSafeInteger(guess.target) ? name(guess.target) : '玩家'}：{guess.team === 'demon' ? '恶魔' : '爪牙'}</li>)}</ol>
           : claim.type === 'roleGuess' ? <ol>{claim.guesses.map((guess, index) => <li key={index}>{typeof guess.target === 'number' && Number.isSafeInteger(guess.target) ? name(guess.target) : '玩家'}：{snapshot.roles.find(role => role.id === guess.role || role.icon === guess.role)?.name ?? roleById(journalRoleId(guess.role))?.name ?? '未知角色'}</li>)}</ol>
           : claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) ? <p>公开选择 <strong>{name(Number(claim.text))}</strong>。</p>
           : claim.type === 'custom' ? <p className="public-declaration__text">{claim.text || (claim.tag === 'goblin' ? '我声明自己是哥布林。' : claim.tag)}</p> : null}

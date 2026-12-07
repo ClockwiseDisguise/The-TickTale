@@ -310,6 +310,8 @@ const slayer: CharacterPlugin = {
 
 ### 运行时语义（已实现）
 
+2026-12-06 补充：`PublicClaim.teamGuess` 表达对座位角色类型的公开猜测，通用宿主只处理结构、审核、公开事实和插件声明配额；身份登记、成功条件与 `winClaim` 留在角色插件。`passive.suppressDeath` 约束致死效果本身，在免死与穿透仲裁之前执行；预览与实际死亡共用该收集器，插件自行声明来源标签、阶段、有效期与资格。第三方 `informAbilityPlayer` 默认不公开能力来源，只有插件显式 `{revealSource:true}` 才在私密回执填入能力角色；不改变收件人的自身唤醒统计。完整角色与相克接线见 [Alsaahir、公主与鹰身女妖实施报告](../../experimental-roles-jinx-20261204/09-alsaahir-princess-harpy-backend-20261206.md)。
+
 白天运行时落在 `core/day/day-bus.ts`：`createDayBus(state, { registry, buildContext })` 返回一局一个的 `DayBus`，`emit(event)` 是唯一动词，另有一个结算入口 `settleVotes(draft)`。事件载荷沿用 `hooks.ts` 里插件钩子的事件形状（`NominationEvent` / `ExecutionEvent` / `PublicClaimEvent` / `VoteResultEvent`），加 `type` 判别符组成 `DayEvent` 联合；`dawn` / `dusk` 两种昼夜切换也放进同一张联合 —— 宿主在夜晚结算完、进入白天时 emit `dawn`，在处决结算完、入夜前 emit `dusk`，分发机制完全一致。
 
 - **受众与顺序**：分发开始那一刻还活着的玩家快照，按座位序逐个询问；记录活读，被前面钩子带走的成员照常收到事件（上下文照实读出 `alive: false`）—— 与死亡管道阶段 4 同一条受众规则（他响应的事发生时他还在场，就该听到）。"只对活着的角色分发"（含 `onDawn` / `onDusk`）一律按分发开始那一刻计。角色未注册或未声明匹配钩子的成员直接跳过，不为它建上下文。
@@ -423,8 +425,9 @@ interface DeathOutcome {
 
 ### 运行时语义（已实现）
 
-管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段（另加阶段 2.5 的代死询问）的实现语义如下：
+管道按目录规划落在 `core/death`（`death-resolver.ts` + `stages/`），五阶段（另加致死限制预检查和阶段 2.5 的代死询问）的实现语义如下：
 
+- **致死限制预检查**：先按 `abilityPresent` 收集 `passive.suppressDeath` 的纯判词，预览与实际结算共用 `stages/collect-restriction.ts`。任一限制生效则本次致死效果不能发生，跳过普通免死、代死与落死阶段；`pierce` 不能恢复已受限制的能力致死效果。限制的阶段、来源标签、醉毒和有效期由插件声明，宿主不识别角色或读取角色私有状态。
 - **阶段 1（收集阻止）**：向每一名**存活**玩家的 `passive.deathImmunity` 逐个询问，ctx 为该玩家自己的上下文，钩子从 `ctx.self` / `intent.target` / `intent.tags` / `intent.sourceSeat` / `phase` 里取判断依据——士兵判目标是自己加标签含 `demon-ability`（已落地：`packages/characters/src/townsfolk/soldier.ts`，处决与说书人下刀不挡），茶艺师判目标是受保护的邻居，僧侣（已落地：`packages/characters/src/townsfolk/monk.ts`）/旅店老板判目标是否在自己今晚经 `ctx.update` 写入私有记账 的名单里。**这是纯判词，不得有副作用**：阶段 1 询问所有存活玩家，带副作用的代死/转嫁走阶段 2.5。**保护没有中央登记表**：谁护了谁、什么时候撤销都由角色插件通过 `ctx.update` 记录，插件在 `onDawn` / `onDusk` / `onAbilityLost` 里清自己的名单；核心不存 `until`，也不在阶段切换时扫场。说书人通过插件写入的行动日志了解谁受保护。**醉毒拥有者同样被询问**：角色根据真实状态决定保护是否生效，宿主不作统一门控。询问集合在收集开始时快照：连锁死亡中途带走的玩家仍会被问到（记录是活对象，上下文照实读出 `alive: false`）。穿透意图也照常询问（见阶段 2）。
 - **阶段 2（仲裁）**：`pierce` 标签（刺客式"即使因为任何原因让他不会死亡"）**使阻止无效但不跳过询问**——免疫照常被逐个询问，宿主保留统一的保护收集阶段；仲裁无视阻止结果，目标死亡，`preventedBy` 为空。穿透意图也不进阶段 2.5：代死不能取代原目标死亡，替死只会多死一人。
 - **阶段 2.5（代死询问）**：阶段 2 判定死亡要落实、且意图不带 `pierce` 时，宿主只向**死者自己的**角色插件询问 `hooks.onWillDeath(ctx, intent, phase)`——"即将死亡"是死者自己的事，不广播给全场。返回 true 表示这次死亡被替代/处理掉（镇长经说书人挑替死者，再用 `ctx.kill` 提交替死意图；替死作为连锁递归走完整管道），宿主把它记进 `preventedBy`，本次原目标不死亡；返回 false 则照常落实。**保护天然优先**：阶段 2 已判 prevented 时根本不会问到这里，所以僧侣护住镇长时不会再触发代死。钩子从原 intent 读到 `sourceSeat` 与 tags；要按规则把死亡仍归因于原来源（贤者/唱诗男孩看的是"杀死你的那个恶魔"），提交替死时显式带上 `sourceSeat: intent.sourceSeat` 与 `tags: intent.tags`——来源不做隐式继承，月之子式的新起因才不会被算到当初杀他的恶魔头上。**穿透不询问**：`pierce` 是"即使因为任何原因让他不会死亡"，代死在本阶段之前就被跳过；该钩子只有说书人可见，跳过不构成玩家可观察的泄漏。**醉毒死者同样收到钩子**；镇长等角色在插件内判断是否允许代死。
@@ -728,7 +731,7 @@ await ctx.action.run('information', async () => {
 
 所有固定字段按白名单构造，投影与权威数据分离；日志复用 core/journal 的严格事件 schema 与不可变历史。projectGameView 支持 withJournal:false，并接受已提交 publicAlive 表。core afterSeq 针对授权序号过滤；网络使用送达 afterOffset。终局揭示切换 epoch，客户端清空旧流从零重拉，不跨 epoch 合并 ID。权限、元数据重编号与提交白名单详见 [Logging.md](../../reference/platform/Logging.md)。
 
-当前 protocol 使用统一 v8 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
+当前 protocol 使用统一 v14 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
 
 ---
 
@@ -750,8 +753,10 @@ await ctx.action.run('information', async () => {
 | `endDay` 的处决结算完成 | `execution` | 死亡管道跑完 **且** `execution` 事件分发完（圣徒等已在 `onDeath` / `onExecution` 记账） |
 | 公开声明命令完成 | `publicClaim` | 声明分发完、猎手开枪一类死亡落实之后 |
 | `endDay` 的黄昏阶段 | `dusk` | 分发 `onDusk` 之后、置 `dayEnded` / 进入夜晚之前（利维坦“第五天结束”这类条件） |
-| 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀用 `death` |
+| 其他改写真值的命令 | `ability` / `death` | 换角、复活、说书人直接下刀等命令的末尾；直接下刀和疯狂能力死亡批次完成后用 `death` |
 | 说书人强制结束 | —（不判定） | `forceEnd` 命令本身：直接采用说书人载荷的结论，不询问插件 |
+
+疯狂裁决统一经 `judgeMadness → hooks.onMadness` 分发。`executionAllowed:false` 表示当天已处决或已结束白天，插件仍可处理直接能力后果，宿主同时拒绝其额外处决响应。直接能力死亡整批完成后运行 `death` 检查点，白天公开生死、夜间留到黎明；处决响应沿用 `execution` 检查点。辩论期允许说书人裁决；投票期经 `interruptMadness` 进入已有投票写入通道，与公开能力共用单个中断写入者。普通死亡后恢复原投票，处决、结束白天或终局则取消旧计票，不追加旧提名结论或新待处决项，保留已经消费的死人票。授权、去重和意图冲突仍走通用命令校验。
 
 圣徒（`packages/characters/src/outsiders/saint.ts`）是这条时机的落地样板：`onDeath` 只在 `DeathEvent.tags` 含 `execution` 时落旗（夜杀、说书人下刀都不算），`winClaim` 只在 `execution` 检查点读旗并声明为"本方落败"；死亡本身保留旗子（判定要读），换角色才在 `onAbilityLost` 里清掉。
 

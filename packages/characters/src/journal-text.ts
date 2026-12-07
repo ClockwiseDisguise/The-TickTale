@@ -105,6 +105,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
         : claim.type === 'custom' && claim.tag === 'gossip' ? `公开造谣${claim.text === undefined ? '' : `：${claim.text}`}`
         : claim.type === 'custom' && claim.tag === 'goblin' ? '公开宣称自己是哥布林'
         : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.type === 'teamGuess' ? claim.guesses.map(g => `${name(g.target.seat)}是${g.team === 'demon' ? '恶魔' : '爪牙'}`).join('；')
         : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
       return `${name(event.seat)}公开声明：${text}。`;
     }

@@ -142,6 +142,8 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
       return { ...instruction, kind: task.kind, candidates: array(task.candidates, alignment => member(alignment, ['good', 'evil'] as const)) };
     case 'nominate':
       return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)) };
+    case 'teamGuess':
+      return { ...instruction, kind: task.kind, candidates: snapshotSeats(task.candidates), allowSkip: member(task.allowSkip, [true] as const) };
     case 'vote':
       return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
         canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };

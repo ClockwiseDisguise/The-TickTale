@@ -15,6 +15,7 @@ function publicClaimShape(target: z.ZodType) {
     z.strictObject({ type: z.literal('slayer'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
     z.strictObject({ type: z.literal('moonchild'), target: seatSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
     z.strictObject({ type: z.literal('statement'), text: visibleTextSchema(512) }),
+    z.strictObject({ type: z.literal('teamGuess'), guesses: z.array(z.strictObject({ target, team: z.enum(['minion', 'demon']) })).min(1).max(20) }),
     z.strictObject({
       type: z.literal('roleGuess'),
       guesses: z.array(z.strictObject({ target, role: roleIdSchema })).min(1).max(20),

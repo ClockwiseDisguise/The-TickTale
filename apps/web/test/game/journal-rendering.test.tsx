@@ -129,6 +129,7 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{type:'madnessAlignment',player:{seat:2},alignment:'evil'},'疯狂地证明2号'],
   [{ type: 'kingRole', role: 'monk' }, '仍存活的角色：僧侣'],
   [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王'],
   [{ type: 'choirboyDemon', player: { seat: 2 } }, '2号是杀死国王的恶魔'],

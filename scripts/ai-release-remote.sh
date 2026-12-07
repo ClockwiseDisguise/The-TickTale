@@ -147,7 +147,7 @@ case "$1" in
     owns_transaction
     test -f "$state/prepared"
     # Reject old-format candidates even when they ship an old verifier.
-    node -e 'if(require(process.argv[1]).playerProtocol!=="player-turn-v5")process.exit(1)' "$root/apps/server/release.json"
+    node -e 'if(require(process.argv[1]).playerProtocol!=="player-turn-v6")process.exit(1)' "$root/apps/server/release.json"
     # The verifier owns the remaining schema and paired artifact hashes.
     node "$root/scripts/ai-release.mjs" verify "$3" "$web"
     begin_verification

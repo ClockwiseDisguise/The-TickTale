@@ -65,6 +65,7 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
           : claim?.type === 'moonchild' ? <><div className="public-declaration__role"><CharacterToken roleId="Moonchild" /><strong>月之子</strong></div><p>公开选择 <strong>{seatName(claim.target)}</strong>。</p></>
           : claim?.type === 'statement' ? <p className="game-callout public-declaration__text">{claim.text}</p>
           : claim?.type === 'roleGuess' ? <div>{claim.guesses.map((guess, index) => <p key={index}>{seatName(Number(guess.target))}：{snapshot.roles.find(role => role.id === guess.role)?.name ?? guess.role}</p>)}</div>
+          : claim?.type === 'teamGuess' ? <div>{claim.guesses.map((guess,index)=><p key={index}>{seatName(Number(guess.target))}：{guess.team === 'demon' ? '恶魔' : '爪牙'}</p>)}</div>
           : claim?.type === 'custom' ? (() => {
               const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
               if (klutzSeat !== undefined) return <><div className="public-declaration__role"><CharacterToken roleId="Klutz" /><strong>呆瓜</strong></div><p>公开选择 <strong>{seatName(klutzSeat)}</strong>。</p></>;

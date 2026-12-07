@@ -134,6 +134,7 @@ export interface GameLoop {
   /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
   readonly canInterruptDay: boolean;
   interruptPublicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
+  interruptMadness(target: number, evidence: string, intentId: string): Promise<GameLoopResult>;
   start(): Promise<GameLoopResult>;
   acceptNomination(request: NominationRequest): Promise<GameLoopResult>;
   startVote(token: string): Promise<NominationCommandResult>;
@@ -340,7 +341,13 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     state.dayState.pendingExecution = null;
     return result([await checkpoint('execution')]);
   };
-  const interruption = createVotingInterruption<PublicClaimRequest, GameLoopResult>(request => publicClaim(request));
+  const interruption = createVotingInterruption<() => Promise<GameLoopResult>, GameLoopResult>(async execute => {
+    const outcome = await execute();
+    if (state.dayState.executedToday || state.dayState.dayEnded) {
+      for (const decision of gateway.pending()) if (decision.kind === 'vote') gateway.abandon(decision.id);
+    }
+    return outcome;
+  });
   const startVote = async (token: string): Promise<NominationCommandResult> => {
     assertRunningDay('startVote');
     const outcome = await voteAcceptedNomination(state, token, { bus, gateway, interruption });
@@ -474,24 +481,33 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result([await checkpoint('ability')]);
   };
   const judgeMadness = async (target: number, evidence: string, intentId: string): Promise<GameLoopResult> => {
-    assertRunning('judgeMadness');
     const player = findPlayer(state, target);
     if (!player) throw new GameLoopError('unknown madness target');
     const key = `judgeMadness:${intentId}`;
     const signature = JSON.stringify({ day: state.dayNumber, phase: state.phase, target, evidence });
     if (completedIntent(key, signature)) return result();
-    if (state.phase === 'day' && (state.dayState.executedToday || state.dayState.dayEnded)) throw new GameLoopError('cannot judge madness after today has ended or an execution has occurred');
+    assertRunning('judgeMadness');
+    const executionAllowed = state.phase !== 'day' || (!state.dayState.executedToday && !state.dayState.dayEnded);
     for (const source of state.players) {
       if (!abilityPresent(state, registry, source)) continue;
-      const response = await registry.get(source.role)?.hooks.onMadness?.(contexts.buildContext(source), { player: { seat: target, alive: player.alive }, evidence });
-      if (!response?.immediateExecution) continue;
+      const response = await registry.get(source.role)?.hooks.onMadness?.(contexts.buildContext(source), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
+      if (!response?.immediateExecution || !executionAllowed) continue;
       await executeSeat(state, response.immediateExecution.seat, { bus, deathResolver });
-      if (state.phase === 'day') state.dayState.pendingExecution = null;
+      if (state.phase === 'day') {
+        state.dayState.pendingExecution = null;
+        delete state.dayState.acceptedNomination;
+      }
       completeIntent(key, signature);
-      return result([await checkpoint('execution')]);
+      const checkpoints = [await checkpoint('execution')];
+      if (state.phase === 'day') announcePublicLifecycle();
+      return result(checkpoints);
     }
     completeIntent(key, signature);
-    return result();
+    // Hooks can resolve an entire batch of direct ability deaths without asking
+    // for execution. Check only after that batch, then publish current day life.
+    const checkpoints = [await checkpoint('death')];
+    if (state.phase === 'day') announcePublicLifecycle();
+    return result(checkpoints);
   };
 
   const storytellerKill = async (target: number): Promise<GameLoopResult> => {
@@ -560,8 +576,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     get canInterruptDay() { return interruption.available; },
     interruptPublicClaim: async request => {
       if (!declarationCanInterrupt(resolveDayDeclaration(registry, request.claim), 'vote')) throw new GameLoopError('declaration cannot interrupt voting');
-      return interruption.enqueue(request);
+      return interruption.enqueue(() => publicClaim(request));
     },
+    interruptMadness: (target, evidence, intentId) => interruption.enqueue(() => judgeMadness(target, evidence, intentId)),
     start,
     enterDay,
     execute,

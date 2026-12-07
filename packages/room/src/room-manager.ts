@@ -1258,6 +1258,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           accept({ gameId: session.gameId });
           return result;
         }
+        if (command.type === 'judgeMadness' && session.supportsMadnessInterrupt()) {
+          const result = session.interruptMadness(command, actor);
+          accept({ gameId: session.gameId });
+          return result;
+        }
         const owned = dispatchOwned(id, actorId, command, guard);
         accept(await owned.accepted);
         return owned.completed;

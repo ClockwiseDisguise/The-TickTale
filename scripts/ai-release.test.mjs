@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { after, test } from 'node:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describePlayerBundle, stampRelease, verifyRelease } from './ai-release.mjs';
+
+test('remote candidate gate accepts the current player contract and rejects older contracts', () => {
+  const stage = mkdtempSync(join(tmpdir(), 'ticktale-protocol-gate-'));
+  after(() => rmSync(stage, { recursive: true, force: true }));
+  const file = join(stage, 'release.json');
+  const helper = readFileSync(new URL('./ai-release-remote.sh', import.meta.url), 'utf8');
+  // Execute the production inline validator on Windows too; the full shell transaction
+  // is covered by ai-release-remote.test.sh on hosts with Bash and rsync.
+  const gate = helper.match(/^\s*node -e '([^']+)' "\$root\/apps\/server\/release\.json"\s*$/m)?.[1];
+  assert.ok(gate, 'remote candidate validator must be exercised');
+  const current = JSON.parse(readFileSync(new URL('../packages/llm/content/player/manifest.json', import.meta.url), 'utf8')).protocolVersion;
+  const check = playerProtocol => {
+    writeFileSync(file, JSON.stringify({ playerProtocol }));
+    const result = spawnSync(process.execPath, ['-e', gate, file], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    return result.status;
+  };
+  assert.equal(check(current), 0, 'current stamped candidates must pass the remote gate');
+  assert.equal(check('player-turn-v5'), 1, 'previous player contracts must be rejected');
+  assert.equal(check('obsolete'), 1);
+});
 
 test('detects split frontend/backend releases and verifies a paired restore on disk', async () => {
   const stage = mkdtempSync(join(tmpdir(), 'ticktale-pair-'));

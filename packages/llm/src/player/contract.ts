@@ -15,7 +15,7 @@ export const turnContractOutline = [
   `bluff 为 null 或对象。新建或更换伪装必填 roleId、why（${bluffReasons.join('|')}）、stage（${bluffStages.join('|')}）；延续 contract.priorBluffRole 可局部更新。`,
   `bluff 可选 reading（字符串或 null）、exit（null 或对象，可含 when、line 字符串及 how：${bluffExitMethods.join('|')}）。`,
   `persona 仅含 mood 对象，其可选键为 kind（${moodKinds.join('|')}）、intensity（数字 ${moodIntensities.join('|')}）。`,
-  'answer 选用 contract.answer.oneOf 中的一种形状。单值字段列出候选数组时只取其中一项。say、mentions、seats 返回数组。',
+  'answer 选用 contract.answer.oneOf 中的一种形状。单值字段列出候选数组时只取其中一项。say、mentions、seats、guesses 返回数组。',
   `say 每条为非空单行 NFC 可见字符串，最多 ${maxSpeechCodePoints} 个 Unicode 码点，无首尾空白、控制字符或不可见格式字符。`,
 ].join('\n');
 
@@ -90,6 +90,14 @@ function actionShape(kind: PlayerActionAnswer['kind'], fields: Properties = {}):
 
 function actionSchema(task: PlayerActionTask): JsonSchema {
   switch (task.kind) {
+    case 'teamGuess':
+      return alternatives(task.candidates.length > 0 && actionShape(task.kind, {
+        guesses: { type: 'array', minItems: 1, maxItems: task.candidates.length, uniqueItems: true,
+          items: shape({ target: choice(task.candidates), team: choice(['minion', 'demon']) }, ['target', 'team']),
+          // Each public seat occurs at most once even when its proposed type differs.
+          allOf: task.candidates.map(target => ({ contains: shape({ target: { const: target }, team: choice(['minion', 'demon']) }, ['target']), minContains: 0, maxContains: 1 })),
+        },
+      }), actionShape('skip'));
     case 'choosePlayers':
       return actionShape(task.kind, {
         seats: { type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true,
@@ -152,6 +160,9 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
     case 'choosePlayers':
       return [{ kind: task.kind, seats: `从 task.candidates 选互异座位号，数量 ${task.min}..${task.max}`
         + (task.allowedCounts ? `，且限于 ${JSON.stringify(task.allowedCounts)}` : '') }];
+    case 'teamGuess':
+      return [...(task.candidates.length ? [{ kind: task.kind, guesses: `1..${task.candidates.length} 个 {target: task.candidates 中的互异座位号, team: minion|demon}，一次提交完整名单` }] : []),
+        { kind: 'skip' }];
     case 'chooseRole':
       return [{ kind: task.kind, roleId: roleChoices(task) }];
     case 'chooseAlignment':

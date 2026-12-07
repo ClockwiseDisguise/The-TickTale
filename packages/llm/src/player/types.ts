@@ -6,7 +6,7 @@ import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js'
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type PlayerAlignment = 'good' | 'evil';
-export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v5';
+export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v6';
 
 export interface PublicRoleCard {
   readonly id: string;
@@ -154,6 +154,7 @@ export type PlayerActionTask = TaskInstruction & (
   | (PlayerChoiceOrigin & { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean })
   | { readonly kind: 'chooseAlignment'; readonly candidates: readonly PlayerAlignment[] }
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
+  | { readonly kind: 'teamGuess'; readonly candidates: readonly number[]; readonly allowSkip: true }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
       readonly isDead: boolean; readonly deadVoteAvailable: boolean }
   | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string; readonly targetSeats?: readonly number[] }[];
@@ -169,6 +170,7 @@ export type PlayerActionAnswer =
   | { readonly kind: 'chooseRole'; readonly roleId: string | null }
   | { readonly kind: 'chooseAlignment'; readonly alignment: PlayerAlignment }
   | { readonly kind: 'nominate'; readonly targetSeat: number }
+  | { readonly kind: 'teamGuess'; readonly guesses: readonly { readonly target: number; readonly team: 'minion' | 'demon' }[] }
   | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean }
   | { readonly kind: 'ability'; readonly optionId: string }
   | { readonly kind: 'confirm' }

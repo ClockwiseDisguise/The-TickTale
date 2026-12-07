@@ -42,7 +42,7 @@ const FUNCTION_HOOKS: readonly string[] = [
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'deathPreview', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
+const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'dayAbilities',
@@ -465,6 +465,9 @@ function validatePassive(
       'invalid-passive',
       'passive.deathImmunity must be a function',
     );
+  }
+  if (value.suppressDeath !== undefined && typeof value.suppressDeath !== 'function') {
+    add(issues, `${path}.suppressDeath`, 'invalid-passive', 'passive.suppressDeath must be a function');
   }
 
   if (value.voteSettlement !== undefined && typeof value.voteSettlement !== 'function') {

@@ -214,6 +214,8 @@ export const rolePresentation: Record<string, RolePresentation> = {
   farmer: passive('农夫', '农夫死亡，已指定新农夫：', { hostTargetPrompt: '农夫在夜间死亡，请选择一名存活的善良玩家成为新农夫：' }),
   king: informed('国王', '一个仍在场的存活角色', '你得知以下角色仍在场并存活：'),
   choirboy: informed('唱诗男孩', '杀死国王的恶魔', '你得知杀死国王的恶魔是：'),
+  alsaahir: passive('Alsaahir', 'Alsaahir 的公开类型猜测已记录：'),
+  princess: passive('公主', '公主的当夜致死限制已结算：'),
   butler: active('管家', '主人', '请选择一名除你以外的玩家作为明天的主人：', {
     submittedPrompt: '你今晚选择的主人是：',
     hostPrompt: '管家选择的主人是：',
@@ -267,6 +269,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   }),
   xaan: setup('限', '请选择限的初始外来者数量：', '限的中毒效果已生效：'),
   goblin: passive('哥布林', '哥布林声明已记录：', { playerPrompt: '请公开声明你是哥布林：', submittedPrompt: '你已公开声明你是哥布林。' }),
+  harpy: active('鹰身女妖', '设置疯狂任务', '请选择本次疯狂任务的玩家（先选需要疯狂者，再选被指认为邪恶者）：'),
   imp: kill('小恶魔'),
   pukka: active('普卡', '下毒', '请选择一名要下毒的玩家：', { historyPrompt: '普卡选择下毒：' }),
   zombuul: kill('僵怖', { targetPrompt: '今天白天无人死亡，请选择一名要杀害的玩家：' }),

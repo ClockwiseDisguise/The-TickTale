@@ -36,6 +36,8 @@ export interface NominationDeps {
 
 /** 一次提名走完的完整结果：提名事实、票数、结论。 */
 export interface NominationOutcome extends NominationRecord {
+  /** No tally was committed because another operation closed the ballot. */
+  readonly cancelled?: true;
   /** 达到门槛但与今日最高票相同（平票，待处决项清空）。 */
   readonly tied: boolean;
   /** 本次计票的处决门槛。 */
@@ -143,7 +145,10 @@ export async function voteAcceptedNomination(state: GameState, token: string, de
     votes: outcome.votes,
     result: outcome.result,
   };
-  if (state.status === 'ended') return { ...record, ...outcome, interrupted: false };
+  if (outcome.cancelled) {
+    delete state.dayState.acceptedNomination;
+    return { ...record, ...outcome, interrupted: false };
+  }
   state.dayState.nominations.push(record);
   delete state.dayState.acceptedNomination;
 

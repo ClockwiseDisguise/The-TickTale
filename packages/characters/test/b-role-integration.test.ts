@@ -6,8 +6,8 @@ import { drunkDisguiseCandidates } from '../src/outsiders/drunk.js';
 
 it('registers the three B-group roles and their Townsfolk simulation candidates', () => {
   const registry=createOfficialRegistry();
-  expect(registry.all()).toHaveLength(90);
-  for(const id of ['goblin','king','choirboy']) expect(registry.get(id),id).toBeDefined();
+  expect(registry.all()).toHaveLength(93);
+  for(const id of ['goblin','king','choirboy','alsaahir','princess','harpy']) expect(registry.get(id),id).toBeDefined();
   const candidates=drunkDisguiseCandidates({scriptRoles:['king','choirboy'],seats:[],self:{seat:1,role:'drunk'}} as Parameters<typeof drunkDisguiseCandidates>[0]);
   expect(candidates).toEqual(expect.arrayContaining(['king','choirboy']));
 });

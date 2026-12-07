@@ -96,6 +96,7 @@ export type SeatActionCommand =
   | { type: 'publicClaim'; claim: { type: 'slayer' | 'moonchild'; target: number; intentId: string } }
   | { type: 'publicClaim'; intentId: string; claim: { type: 'custom'; tag: string; text: string } }
   | { type: 'publicClaim'; intentId: string; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
+  | { type: 'publicClaim'; intentId: string; claim: { type: 'teamGuess'; guesses: readonly { target: number; team: 'minion'|'demon' }[] } }
   | { type: 'grimoire.open' | 'grimoire.finish'; grantId: string };
 
 export type SeatActionReceipt = Pick<SeatChatReceipt, 'gameId' | 'playerId' | 'operationId' | 'accepted'>;

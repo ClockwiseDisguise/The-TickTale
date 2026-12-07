@@ -33,6 +33,7 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('madnessAlignment'), player: ref, alignment }),
     z.strictObject({ type: z.literal('kingRole'), role }),
     z.strictObject({ type: z.literal('kingKnown'), player: ref }),
     z.strictObject({ type: z.literal('choirboyDemon'), player: ref }),
@@ -151,6 +152,8 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             z.strictObject({
                 type: z.literal('statement'), text: z.string().max(4096)
             }), z.strictObject({
+                type: z.literal('teamGuess'), guesses: boundedArray(z.strictObject({ target: ref, team: z.enum(['minion', 'demon']) })),
+            }), z.strictObject({
                 type: z.literal('roleGuess'), guesses: boundedArray(z.strictObject({
                     target: ref, role
                 }))
@@ -265,7 +268,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             abilityMode: z.enum(['actual', 'simulated']).optional(), actionId: z.string().max(4096).optional(),
             actionKey: z.string().max(4096).optional(), purpose: z.enum(['demonKillerInformation', 'demonAmongTwo', 'slayerShot', 'firstNightInformation',
                 'evilPairCount', 'evilNeighborCount', 'nominationTrigger', 'executedRole', 'selectedRole',
-                'balloonistPrevious', 'balloonistCandidate']).optional(),
+                'balloonistPrevious', 'balloonistCandidate', 'teamGuess']).optional(),
             targetSeat: seat, reading: z.enum(['role', 'team', 'alignment']),
         }).optional(), reading: z.enum([
             'role', 'team', 'alignment', 'status'

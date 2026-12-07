@@ -21,8 +21,9 @@ it('keeps the three new characters out of all engine and room behavior and impor
       if(ts.isImportDeclaration(node)&&ts.isStringLiteral(node.moduleSpecifier)&&/characters/.test(node.moduleSpecifier.text)) findings.push(path.relative(root,file)+': imports role implementation');
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&ts.isIdentifier(node.expression.expression)
         &&node.expression.expression.text==='z'&&['literal','enum'].includes(node.expression.name.text))return;
-      if(ts.isStringLiteral(node)&&['goblin','king','choirboy'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+      if(ts.isStringLiteral(node)&&['goblin','king','choirboy','alsaahir','princess','harpy'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Gg]oblin|[Cc]hoirboy|[Kk]ing)(?:Ability|Policy|Role|State|Check|Allowed|Eligible)$/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+      if(ts.isIdentifier(node)&&/(?:[Aa]lsaahir|[Pp]rincess|[Hh]arpy)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       ts.forEachChild(node,visit);
     }
     visit(ast);

@@ -9,7 +9,7 @@ const root = new URL('../../content/player/', import.meta.url);
 const manifestPath = 'manifest.json';
 const alignments = ['good', 'evil', 'unknown'] as const;
 const speech = ['guide'] as const;
-const actions = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm'] as const satisfies readonly PlayerActionTask['kind'][];
+const actions = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'teamGuess', 'confirm'] as const satisfies readonly PlayerActionTask['kind'][];
 
 function record(value: unknown, fields: readonly string[], location: string): Record<string, unknown> {
   if (typeof value !== 'object' || !value || Array.isArray(value)) throw Error('Expected JSON object: ' + location);

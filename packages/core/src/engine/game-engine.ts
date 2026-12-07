@@ -123,6 +123,7 @@ export interface GameEngine {
   dispatch(command: Command): Promise<CommandResult>;
   readonly canInterruptDay: boolean;
   interruptPublicClaim(command: Extract<Command, { type: 'publicClaim' }>): Promise<CommandResult>;
+  interruptMadness(command: Extract<Command, { type: 'judgeMadness' }>): Promise<CommandResult>;
 }
 
 export function createGameEngine(deps: GameEngineDeps): GameEngine {
@@ -367,6 +368,13 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       const before = started.state.journal.entries.length;
       const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim, intentId: command.intentId });
       return { type: 'publicClaim', ...result, journalSeq: appendedRange(started.state, before) };
+    },
+    async interruptMadness(command) {
+      const started = requireRunning();
+      assertCommand(started.state, command, registry);
+      const before = started.state.journal.entries.length;
+      const result = await started.loop.interruptMadness(command.target, command.evidence, command.intentId);
+      return { type: 'judgeMadness', ...result, journalSeq: appendedRange(started.state, before) };
     },
     dispatch,
   };

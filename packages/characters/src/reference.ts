@@ -8,6 +8,7 @@ const defaultName = (seat: number) => `${seat}号`;
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${faction(message.alignment)}阵营，直到该能力来源再次行动。`;
     case 'kingRole': return `你得知仍存活的角色：${roleName(message.role)}。`;
     case 'kingKnown': return `${name(message.player.seat)}是国王。`;
     case 'choirboyDemon': return `${name(message.player.seat)}是杀死国王的恶魔。`;

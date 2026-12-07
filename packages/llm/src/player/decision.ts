@@ -27,7 +27,7 @@ function seatField(field: string, value: unknown): string {
 }
 
 export function allowsDecisionSkip(task: PlayerActionTask): boolean {
-  return task.kind === 'nominate' || (task.kind === 'ability' && task.allowSkip === true);
+  return task.kind === 'nominate' || task.kind === 'teamGuess' || (task.kind === 'ability' && task.allowSkip === true);
 }
 
 export function canRaiseVote(task: VoteTask): boolean {
@@ -50,6 +50,23 @@ export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): Pla
   }
 
   switch (task.kind) {
+    case 'teamGuess': {
+      keys(answer, ['kind', 'guesses']);
+      if (!Array.isArray(answer.guesses) || answer.guesses.length < 1 || answer.guesses.length > task.candidates.length) {
+        throw new Error(`guesses 必须包含 1..${task.candidates.length} 个类型猜测`);
+      }
+      const seen = new Set<number>();
+      const guesses = Array.from(answer.guesses, (value, index) => {
+        const guess = object(value);
+        keys(guess, ['target', 'team']);
+        const target = decisionCandidate(guess.target, task.candidates, seatField(`guesses[${index}].target`, guess.target), skipCorrection);
+        if (seen.has(target)) throw new Error(`guesses 中的座位 ${target} 重复，请选择不同座位`);
+        seen.add(target);
+        const team = decisionCandidate(guess.team, ['minion', 'demon'] as const, `guesses[${index}].team`);
+        return { target, team };
+      });
+      return { kind: task.kind, guesses };
+    }
     case 'choosePlayers': {
       keys(answer, ['kind', 'seats']);
       if (!Array.isArray(answer.seats)) throw new Error('seats 必须是候选座位数组');

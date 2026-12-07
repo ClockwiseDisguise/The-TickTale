@@ -7,6 +7,7 @@ import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 
 it.each<[GameInformation, string, number[], { playerIds: string[]; roleId?: string; roleIds?: string[] }]>([
+  [{type:'madnessAlignment',player:{seat:2},alignment:'evil'},'疯狂地证明2号',[1,2],{playerIds:['2']}],
   [{ type: 'kingRole', role: 'monk' }, '僧侣', [1], { playerIds: [], roleId: 'Monk' }],
   [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王', [1, 2], { playerIds: ['2'] }],
   [{ type: 'choirboyDemon', player: { seat: 2 } }, '2号是杀死国王的恶魔', [1, 2], { playerIds: ['2'] }],
@@ -39,4 +40,11 @@ it.each<[JournalEvent, string, number[]]>([
   expect(compactEntry(entry, {})).toContain(expected);
   expect(compactEntry(entry, {})).not.toMatch(/opaque-instance|opaque-action|undefined/);
   expect(journalSeats([entry])).toEqual(seats);
+});
+
+it('keeps structured type guesses visible without substituting character names',()=>{
+  const entry=journalEntry(1,{type:'public.claim',seat:1,claim:{type:'teamGuess',guesses:[{target:{seat:2},team:'minion'},{target:{seat:3},team:'demon'}]}});
+  expect(compactEntry(entry,{})).toContain('2号是爪牙');
+  expect(compactEntry(entry,{})).toContain('3号是恶魔');
+  expect(journalSeats([entry])).toEqual([1,2,3]);
 });

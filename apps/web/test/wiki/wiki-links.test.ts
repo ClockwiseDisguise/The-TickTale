@@ -46,10 +46,10 @@ describe('wiki links', () => {
     expect(wikiRoleHash('Washerwoman')).toBe('#wiki/Washerwoman');
   });
 
-  it('produces unique Chinese-title urls for all roles instead of slugifying ids', () => {
+  it('produces unique role-title urls, preserving explicitly untranslated role names', () => {
     const urls = ROLES.map(wikiSourceUrl);
     expect(new Set(urls).size).toBe(ROLES.length);
-    for (const role of ROLES) expect(wikiSourceUrl(role)).not.toContain(role.id);
+    for (const role of ROLES) if (wikiTitle(role) !== role.id) expect(wikiSourceUrl(role)).not.toContain(role.id);
   });
 
   it('ships a local avatar for every role in the three standard scripts', () => {

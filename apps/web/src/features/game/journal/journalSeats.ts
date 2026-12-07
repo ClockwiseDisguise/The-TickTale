@@ -3,7 +3,7 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
     case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
-    case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
+    case 'madnessAlignment': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
     case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
     default: return [];
@@ -18,7 +18,7 @@ function eventSeats(event: JournalEvent): number[] {
       const claim = event.claim;
       const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? [Number(claim.text)] : [];
       const targets = 'target' in claim ? [claim.target]
-        : claim.type === 'roleGuess' ? claim.guesses.map(guess => guess.target.seat)
+        : claim.type === 'roleGuess' || claim.type === 'teamGuess' ? claim.guesses.map(guess => guess.target.seat)
         : klutzSeat;
       return [event.seat, ...targets];
     }

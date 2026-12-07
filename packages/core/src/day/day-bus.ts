@@ -258,7 +258,9 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
     case 'publicClaim':
       return {audience, event: {
         type: 'public.claim', seat: event.player.seat,
-        claim: event.claim.type === 'roleGuess'
+        claim: event.claim.type === 'teamGuess'
+          ? {type:'teamGuess',guesses:event.claim.guesses.map(guess=>({target:{seat:guess.target.seat},team:guess.team}))}
+          : event.claim.type === 'roleGuess'
           ? {type: 'roleGuess', guesses: event.claim.guesses.map(guess => ({
             target: {seat: guess.target.seat}, role: guess.role,
           }))}

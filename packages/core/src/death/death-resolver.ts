@@ -10,6 +10,7 @@ import { arbitrateDeath, isPiercing } from './stages/arbitrate.js';
 import { absorbChain, foldChainOutcome, openChainFrame } from './stages/chain-deaths.js';
 import type { ChainFrame } from './stages/chain-deaths.js';
 import { collectPreventions } from './stages/collect-prevention.js';
+import { collectDeathRestrictions } from './stages/collect-restriction.js';
 import { applyDeath } from './stages/apply-death.js';
 import { runDeathTriggers } from './stages/death-triggers.js';
 import { runWillDeath } from './stages/will-die.js';
@@ -85,12 +86,13 @@ export function createDeathResolver(
       let preventedBy: readonly PreventedDeath[] = [];
       let bypassedPreventions: readonly PreventedDeath[] = [];
       if (target.alive) {
-        // Stage 1 runs unchanged for piercing intents — the consultation must
-        // be indistinguishable from an honored immunity, or players could
-        // tell a pierce apart. Stage 2 voids the verdict instead.
-        const preventions = await collectPreventions(state, deps, intent);
-        const verdict = arbitrateDeath(intent, preventions);
-        if (isPiercing(intent)) bypassedPreventions = preventions;
+        // Restrictions stop the lethal effect before ordinary protection.
+        // Without a restriction, piercing still consults ordinary immunities;
+        // stage 2 voids those verdicts without exposing a different question.
+        const restrictions = await collectDeathRestrictions(state, deps, intent);
+        const preventions = restrictions.length ? [] : await collectPreventions(state, deps, intent);
+        const verdict = arbitrateDeath(intent, preventions, restrictions);
+        if (isPiercing(intent) && !restrictions.length) bypassedPreventions = preventions;
         if (verdict.kind === 'prevented') {
           preventedBy = verdict.preventions;
         } else {

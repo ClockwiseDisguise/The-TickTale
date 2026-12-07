@@ -13,6 +13,7 @@ const previewTasks = {
   nominate: { kind: 'nominate', candidates: [2] },
   vote: { kind: 'vote', nominator: 1, nominee: 2, canRaise: true, isDead: false, deadVoteAvailable: false },
   ability: { kind: 'ability', options: [{ id: 'slayer-2', description: '2 号' }], allowSkip: true },
+  teamGuess: { kind: 'teamGuess', candidates: [1, 2, 3, 4, 5], allowSkip: true },
   confirm: { kind: 'confirm' },
 } satisfies { [K in PlayerTask['kind']]: Extract<PlayerTask, { kind: K }> };
 

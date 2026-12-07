@@ -1,5 +1,12 @@
 import { chatViewSchema, type ChatEntryDto, type ChatViewDto, decisionSchema, gameSchema, journalPageSchema, type DecisionDto, type GameDto, type JournalPageDto } from '@ticktale/protocol';
 import type { ChatEntry, ChatPage, GameJournalPage, GameSessionSnapshot } from '@ticktale/room';
+import type { PublicClaim } from '@ticktale/core';
+
+function mapPublicClaim(claim: PublicClaim) {
+  return 'guesses' in claim
+    ? { ...claim, guesses: claim.guesses.map(({ target, ...guess }) => ({ ...guess, target: target.seat })) }
+    : claim;
+}
 
 export function mapJournalPage(page: GameJournalPage): JournalPageDto {
   return journalPageSchema.parse(page);
@@ -39,9 +46,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     manualProgression: snapshot.manualProgression,
     declarationPresentation: snapshot.declarationPresentation ? { ...snapshot.declarationPresentation,
-      claim: snapshot.declarationPresentation.claim.type === 'roleGuess'
-        ? { ...snapshot.declarationPresentation.claim, guesses: snapshot.declarationPresentation.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
-        : snapshot.declarationPresentation.claim } : undefined,
+      claim: mapPublicClaim(snapshot.declarationPresentation.claim) } : undefined,
     declarationReviewDetails: snapshot.declarationReviewDetails,
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
@@ -62,14 +67,10 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     dayStage: snapshot.dayStage,
     pendingDeclaration: snapshot.pendingDeclaration, declarationResult: snapshot.declarationResult,
     declarationPresentation: snapshot.declarationPresentation ? { ...snapshot.declarationPresentation,
-      claim: snapshot.declarationPresentation.claim.type === 'roleGuess'
-        ? { ...snapshot.declarationPresentation.claim, guesses: snapshot.declarationPresentation.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
-        : snapshot.declarationPresentation.claim } : undefined,
+      claim: mapPublicClaim(snapshot.declarationPresentation.claim) } : undefined,
     declarationReviewDetails: snapshot.declarationReviewDetails,
     ...(snapshot.pendingDeclarationReview ? { pendingDeclarationReview: { ...snapshot.pendingDeclarationReview,
-      claim: snapshot.pendingDeclarationReview.claim.type === 'roleGuess'
-        ? { ...snapshot.pendingDeclarationReview.claim, guesses: snapshot.pendingDeclarationReview.claim.guesses.map(guess => ({ role: guess.role, target: guess.target.seat })) }
-        : snapshot.pendingDeclarationReview.claim } } : {}),
+      claim: mapPublicClaim(snapshot.pendingDeclarationReview.claim) } } : {}),
     ...(snapshot.declarationReviewResult ? { declarationReviewResult: snapshot.declarationReviewResult } : {}),
     executedToday: snapshot.executedToday, dayPreview: snapshot.dayPreview,
     ...(snapshot.dawn ? { dawn: { day: snapshot.dawn.day, deaths: [...snapshot.dawn.deaths] } } : {}),

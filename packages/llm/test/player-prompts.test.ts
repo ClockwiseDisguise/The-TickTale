@@ -406,7 +406,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(task).toEqual(speech);
   expect(voteTask).toEqual(vote);
   expect(voteGuide).toBe(content.prompts.action.tasks.vote);
-  expect(fixed.version).toBe('player-turn-v5');
+  expect(fixed.version).toBe('player-turn-v6');
   expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
   expect(voteContract).toMatchObject({ allowMemory: false, priorBluffRole: null, answer: { oneOf: [
     { kind: 'vote', raised: true, useDeadVote: false }, { kind: 'vote', raised: false, useDeadVote: false },

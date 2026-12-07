@@ -166,7 +166,7 @@ export interface PluginContext<S extends PluginState = PluginState> {
     readonly action: ActionContext;
     inform(info: GameInformation): Promise<void>;
     /** Third-party ability output; the recipient is not waking due to their own ability. */
-    informAbilityPlayer(target: PlayerRef, info: GameInformation): Promise<void>;
+    informAbilityPlayer(target: PlayerRef, info: GameInformation, options?: { readonly revealSource?: boolean }): Promise<void>;
     /** Public ability notice with no hidden source or target metadata. */
     announce(text: string): Promise<void>;
     /** 开局认知/互认通知，按目标私密送达；不属于会被醉毒篡改的能力输出。 */

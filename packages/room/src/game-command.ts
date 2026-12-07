@@ -9,7 +9,8 @@ import { RoomError } from './errors.js';
  * 操作者由房间层按已认证账号与房间职务构造（说书人 / 入座玩家），
  * 与 core `Command` 的分工一致。载荷只保留客户端真正应提供的内容。
  */
-export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] };
+export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] }
+  | { readonly type:'teamGuess';readonly guesses:readonly {readonly target:number;readonly team:'minion'|'demon'}[] };
 export type RoomGameCommand =
   | { readonly type: 'privateVisit'; readonly request: DayPrivateVisitRequest; readonly intentId: string }
   | { readonly type: 'judgeMadness'; readonly target: number; readonly evidence: string; readonly intentId: string }
@@ -85,7 +86,8 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
         type: 'publicClaim',
         actor: playerActor(actor),
         ...(action.intentId ? {intentId: action.intentId} : {}),
-        claim: action.claim.type==='roleGuess' ? {...action.claim,guesses:action.claim.guesses.map(guess=>({...guess,target:typeof guess.target==='number'?{seat:guess.target,alive:true}:guess.target}))} : action.claim,
+        claim: action.claim.type==='roleGuess' ? {...action.claim,guesses:action.claim.guesses.map(guess=>({...guess,target:typeof guess.target==='number'?{seat:guess.target,alive:true}:guess.target}))}
+          : action.claim.type==='teamGuess' ? {...action.claim,guesses:action.claim.guesses.map(guess=>({...guess,target:typeof guess.target==='number'?{seat:guess.target,alive:true}:guess.target}))} : action.claim,
       };
     default: {
       const type = (action as { type?: unknown }).type;

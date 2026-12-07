@@ -110,6 +110,7 @@ export interface VoteResultEvent extends VoteTally {
 }
 
 export type PublicClaim =
+  | { readonly type: 'teamGuess'; readonly guesses: readonly { readonly target: PlayerRef; readonly team: 'minion' | 'demon' }[] }
   | { readonly type: 'slayer'; readonly target: number; readonly intentId: string }
   | { readonly type: 'moonchild'; readonly target: number; readonly intentId: string }
   | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
@@ -362,6 +363,8 @@ export type WinConditionEvaluator = (
 export interface PassiveModifier {
   /** Synchronous read-only preview. Must not query registration, write state or open decisions. */
   deathPreview?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | 'needsRuling';
+  /** Pure restriction on the lethal effect itself; piercing immunity does not bypass it. */
+  suppressDeath?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | Promise<boolean>;
   expectedNightWake?(ctx: PluginContext): boolean;
   informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
   /** Synchronous, side-effect-free protection against non-death harmful effects. */
@@ -405,7 +408,7 @@ export interface CharacterHooks {
   readonly onRevived?: (ctx: PluginContext) => Promise<void>;
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
   readonly onRoleChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: RoleId; readonly after: RoleId }) => Promise<void>;
-  readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string }) => Promise<NominationResponse | void>;
+  readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string; /** False once today's execution or day has finished; direct ability consequences remain available. */ readonly executionAllowed?: boolean }) => Promise<NominationResponse | void>;
   readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: import('../day/ability-types.js').DayPrivateVisitRequest }) => Promise<void>;
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
   /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */

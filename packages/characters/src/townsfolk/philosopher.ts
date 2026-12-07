@@ -140,6 +140,7 @@ const hooks: CharacterHooks = {
     passive: {
         expectedNightWake: ctx => { const own = acquired(ctx); return own?.plugin.hooks.passive?.expectedNightWake?.(own.context) ?? false; },
         deathImmunity: async (ctx, i, p) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.deathImmunity?.(own.context, i, p) ?? false : false; },
+        suppressDeath: async (ctx, i, p) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.suppressDeath?.(own.context, i, p) ?? false : false; },
         effectImmunity: (ctx, i) => { const own = acquired(ctx); return own?.plugin.hooks.passive?.effectImmunity?.(own.context, i) ?? false; },
         voteSettlement: async (ctx, d) => { const own = acquired(ctx); return own ? await own.plugin.hooks.passive?.voteSettlement?.(own.context, d) ?? false : false; },
     },

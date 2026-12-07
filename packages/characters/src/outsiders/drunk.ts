@@ -1,4 +1,6 @@
 import { noble } from '../townsfolk/noble.js';
+import { alsaahir } from '../townsfolk/alsaahir.js';
+import { princess } from '../townsfolk/princess.js';
 import { king } from '../townsfolk/king.js';
 import { choirboy } from '../townsfolk/choirboy.js';
 import { steward } from '../townsfolk/steward.js';
@@ -69,6 +71,8 @@ interface DrunkRecord {
 */
 const TOWNSFOLK = [
   king,
+  alsaahir,
+  princess,
   choirboy,
   noble,
   steward,

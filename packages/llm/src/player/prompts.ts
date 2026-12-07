@@ -120,7 +120,7 @@ export function buildPlayerMessages(
   const repair = diagnostic ? `${shared.repair}\n校验错误：${diagnostic}` : shared.repair;
   const { maxBubbles, summary, traits, style, stress, rewrites, avoid } = card;
   const granted = (task.kind === 'choosePlayers' || task.kind === 'chooseRole') && task.grantedByOther;
-  const roleAction = !isSpeech && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
+  const roleAction = !isSpeech && task.kind !== 'teamGuess' && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
     ? { roleId: self.role, text: content.roleActions.cards[self.role]! } : undefined;
   const candidateHints = task.kind === 'choosePlayers' || task.kind === 'ability' ? buildActionCandidateHints(context, task) : [];
   const personaPayload = isSpeech

@@ -43,6 +43,8 @@ export interface VoteDecisionQuestion {
 
 /** 指针计票一次走完的结论。 */
 export interface VoteOutcome {
+  /** The owning day operation ended this ballot before tallying. */
+  readonly cancelled?: true;
   /** 被提名的座位。 */
   readonly nominee: number;
   /** 结算后的最终票数：各票 `votes` 之和；整项提名被判无效时为 0。 */
@@ -165,14 +167,15 @@ export async function runVoting(
   for (const entry of opened) void entry.settled.catch(() => undefined);
   const ballots: VoteBallot[] = [];
   const casts: VoteCastRecord[] = [];
+  const cancelled = () => state.status === 'ended' || state.dayState.executedToday || state.dayState.dayEnded;
   deps.interruption?.begin();
   try {
   for (const entry of opened) {
     try {
       await (deps.interruption?.wait(entry.settled) ?? entry.settled);
-      if (state.status === 'ended') break;
+      if (cancelled()) break;
     } catch (error) {
-      if (state.status === 'ended') break;
+      if (cancelled()) break;
       if (error instanceof DecisionAbandonedError) {
         casts.push({ voter: entry.seat, inFavor: false, deadVoteConsumed: false });
         continue;
@@ -195,8 +198,14 @@ export async function runVoting(
     casts.push({ voter: voterRef.seat, inFavor: true, deadVoteConsumed: entry.sealed.debit });
   }
 
-  } finally { deps.interruption?.end(); }
-  if (state.status === 'ended') return { nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false };
+  } finally {
+    deps.interruption?.end();
+    if (cancelled()) {
+      for (const entry of opened) deps.gateway.abandon(entry.id);
+      await Promise.allSettled(opened.map(entry => entry.settled));
+    }
+  }
+  if (cancelled()) return { nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false, cancelled: true };
   const draft: VoteDraft = {
     nominator: toRef(nominator),
     nominee: toRef(nominee),

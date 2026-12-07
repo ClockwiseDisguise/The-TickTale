@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-06.3",
+  "version": "jinx-2026-12-06.4",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -142,6 +142,17 @@
       "support": "unsupported"
     },
     {
+      "id": "vizier-alsaahir",
+      "participants": ["vizier", "alsaahir"],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "说书人不公开宣布维齐尔在场。",
+      "support": "unsupported"
+    },
+    {
       "id": "leviathan-farmer",
       "participants": [
         "leviathan",
@@ -210,6 +221,28 @@
       },
       "publicText": "洗脑师可以要求玩家疯狂地证明自己是哥布林。",
       "support": "automatic"
+    },
+    {
+      "id": "cannibal-princess",
+      "participants": ["cannibal", "princess"],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "如果食人族今天提名公主，且公主被处决并因此死亡，恶魔在当晚不能杀人。",
+      "support": "unsupported"
+    },
+    {
+      "id": "al-hadikhia-princess",
+      "participants": ["alhadikhia", "princess"],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-06"
+      },
+      "publicText": "如果公主在自己的首个白天提名并处决了一名玩家，当晚没有玩家会因哈迪寂亚的能力死亡。",
+      "support": "unsupported"
     }
   ]
 }

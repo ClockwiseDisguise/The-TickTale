@@ -474,7 +474,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           ...(rule.type === 'information.rulingRecorded' ? { abilityInstanceId: ability.instanceId } : {})});
       },
     };
-    async function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup'): Promise<void> {
+    async function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup', revealSource = false): Promise<void> {
       if (!findPlayer(state, recipientSeat)) {
         throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
       }
@@ -498,7 +498,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         event: {
           type: 'information.received',
           recipientSeat,
-          ...(recipientSeat === self.seat && displayRole ? {displayRole} : {}),
+          ...((recipientSeat === self.seat || revealSource) && displayRole ? {displayRole} : {}),
           channel,
           actualMessage,
         },
@@ -705,7 +705,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       night,
       action,
       inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
-      informAbilityPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'ability'),
+      informAbilityPlayer: async (target: PlayerRef, info: GameInformation, options?: {readonly revealSource?:boolean}) => deliver(target.seat, info, 'ability', options?.revealSource),
       announce: async (text: string) => { recordGameEvent(state, { audience: {kind:'public'}, event:{type:'ability.announced',text} }); },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {

@@ -6,7 +6,7 @@ export type IdentityReading = 'role' | 'team' | 'alignment';
 /** Consequence of an identity read, visible only to trusted plugins/storytellers. */
 export type RegistrationPurpose = 'demonKillerInformation' | 'demonAmongTwo' | 'slayerShot' | 'firstNightInformation'
   | 'evilPairCount' | 'evilNeighborCount' | 'nominationTrigger' | 'executedRole' | 'selectedRole'
-  | 'balloonistPrevious' | 'balloonistCandidate';
+  | 'balloonistPrevious' | 'balloonistCandidate' | 'teamGuess';
 export interface RegistrationQuery {
   readonly queryId?: string;
   readonly authorityRevision?: string;

@@ -1,6 +1,6 @@
 import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
 import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
-import { buildActionCandidateHints, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext, type PlayerState } from '@ticktale/llm/player';
+import { buildActionCandidateHints, parseDecisionAnswer, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext, type PlayerState } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
 import { mapGameSnapshot } from '../../rooms/view-mapper.js';
@@ -161,6 +161,13 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   }
   const own = game.players.find(player => player.seat === self.seat);
   if (!own) return plans;
+  if (game.phase === 'day' && ['chat', 'nominations', 'debate'].includes(game.dayStage ?? '')
+    && own.alive && snapshot.setup.script?.roles.includes('alsaahir') && !self.usedDeclarationsToday?.includes('teamGuess')
+    && !game.busy && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview) {
+    plans.push({ key: JSON.stringify(['teamGuess', game.dayNumber, self.seat]), ability: 'alsaahir', deadlineAt: game.phaseDeadline,
+      task: { kind: 'teamGuess', candidates: game.players.map(player => player.seat), allowSkip: true,
+        prompt: 'Alsaahir：任何存活玩家均可公开伪装猜测当前全部爪牙与恶魔，含死者，按角色类型而非善恶阵营。一天一次完整提交，也可跳过；入口不代表拥有真实能力。' } });
+  }
   const vote = game.voting;
   if (vote && game.dayStage === 'vote' && game.phase === 'day' && !vote.writePaused && !game.pendingDeclaration && !game.pendingDeclarationReview) {
     const index = vote.order.indexOf(self.seat);
@@ -249,6 +256,12 @@ export function shortcutVoteAnswer(
 
 export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, operationId: string): SeatActionCommand {
   switch (answer.kind) {
+    case 'teamGuess': {
+      if (plan.task.kind !== 'teamGuess') throw new Error('Invalid team guess task');
+      const validated = parseDecisionAnswer(answer, plan.task);
+      if (validated.kind !== 'teamGuess') throw new Error('Invalid team guess answer');
+      return { type: 'publicClaim', intentId: operationId, claim: { type: 'teamGuess', guesses: validated.guesses } };
+    }
     case 'choosePlayers': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: [...answer.seats] };
     case 'chooseRole': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.roleId };
     case 'chooseAlignment': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.alignment };
@@ -271,7 +284,7 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
 }
 
 const hostileFallbackRoles = new Set(['imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
-  'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus']);
+  'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus', 'harpy']);
 const carefulFallbackRoles = new Set(['fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
   'monk', 'innkeeper', 'exorcist', 'butler', 'sailor', 'devilsadvocate', 'philosopher']);
 
@@ -279,6 +292,7 @@ const carefulFallbackRoles = new Set(['fortuneteller', 'dreamer', 'chambermaid',
 export function defaultAnswer(task: PlayerActionTask, context?: PlayerContext, random: () => number = Math.random): PlayerActionAnswer | undefined {
   const pick = <T>(values: readonly T[]): T | undefined => values.length ? values[randomIndex(values.length, random)] : undefined;
   switch (task.kind) {
+    case 'teamGuess': return;
     case 'ability': {
       const option = task.allowSkip === false ? pick(task.options) : undefined;
       return option ? { kind: 'ability', optionId: option.id } : undefined;

@@ -28,9 +28,10 @@ interactions/
 │   ├── index.ts
 │   ├── fearmonger.ts
 │   └── goblin.ts
-├── vizier/                     # unsupported：等待共同选人证据与立即处决策略
+├── vizier/                     # unsupported：等待维齐尔及公告／立即处决策略
 │   ├── index.ts
-│   └── fearmonger.ts
+│   ├── fearmonger.ts
+│   └── alsaahir.ts
 ├── leviathan/                  # unsupported：等待非致死能力触发与对手角色
 │   ├── index.ts
 │   ├── farmer.ts
@@ -39,9 +40,15 @@ interactions/
 │   ├── index.ts
 │   ├── farmer.ts
 │   └── king.ts
-└── cerenovus/
+├── cerenovus/
+│   ├── index.ts
+│   └── goblin.ts
+├── cannibal/                   # unsupported：等待食人族与首日历史继承
+│   ├── index.ts
+│   └── princess.ts
+└── al-hadikhia/                # unsupported：等待哈迪寂亚与批次死亡／复活
     ├── index.ts
-    └── goblin.ts
+    └── princess.ts
 ```
 
 每个角色目录的 `index.ts` 导出该角色的只读规则数组，根 `index.ts` 统一注册。新增条款时，在官网归属角色的目录下添加另一方角色文件，加入该目录的规则数组；新增归属角色时再接入根入口。
@@ -50,6 +57,8 @@ interactions/
 
 公开条款仍由 `@ticktale/content/interaction-rules` 提供，通用分发机制仍位于 `core/src/interactions/`。目录归属只负责组织源码，不参与运行时规则匹配。
 
-当前共 10 个归属目录、15 条规则：6 条 `automatic`、2 条 `assisted`、7 条 `unsupported`。哥布林／国王／唱诗男孩这一批新增洗脑师／哥布林自动候选扩展，以及瘟疫医生／哥布林、利维坦／国王、暴乱／国王三条待支持登记。空 `hooks` 表示尚无结算实现；它们进入同一个注册表，由现有通用开局检查拒绝包含完整组合的剧本。仅补上对手角色插件不会自动解除限制。实施与调用链见[三角色后端报告](../../../../docs/experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
+当前共 12 个归属目录、18 条规则：6 条 `automatic`、2 条 `assisted`、10 条 `unsupported`。哥布林／国王／唱诗男孩这一批新增洗脑师／哥布林自动候选扩展，以及瘟疫医生／哥布林、利维坦／国王、暴乱／国王三条待支持登记。空 `hooks` 表示尚无结算实现；它们进入同一个注册表，由现有通用开局检查拒绝包含完整组合的剧本。仅补上对手角色插件不会自动解除限制。实施与调用链见[三角色后端报告](../../../../docs/experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
+
+Alsaahir／公主／鹰身女妖批次按 [Djinn 固定修订 3669](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669) 新增三条 `unsupported`：维齐尔／Alsaahir 不公开宣布维齐尔在场；食人族须今天提名公主且公主被处决并因此死亡，才阻止当夜恶魔击杀；公主首日提名并处决玩家后，当夜无人因哈迪寂亚能力死亡。三名对手角色均未实现，描述不代表可执行策略。鹰身女妖页面未列独立正式相克，不创建空目录。角色固定修订分别为 [3588](https://wiki.bloodontheclocktower.com/index.php?title=Alsaahir&oldid=3588)、[3684](https://wiki.bloodontheclocktower.com/index.php?title=Princess&oldid=3684)、[3629](https://wiki.bloodontheclocktower.com/index.php?title=Harpy&oldid=3629)，本批边界见[实施报告](../../../../docs/experimental-roles-jinx-20261204/09-alsaahir-princess-harpy-backend-20261206.md)。
 
 A 组中，农夫和恐惧之灵各关联两条官网相克；其余 12 个角色本次未查到正式条款，不建立空目录，也不把醉毒、涡流等普通交互另造为相克。完整 14 角色核对表、固定来源与后续接入条件见 [A 组相克补核报告](../../../../docs/experimental-roles-jinx-20261204/06-a-jinx-coverage-20261206.md)。

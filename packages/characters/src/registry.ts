@@ -1,5 +1,8 @@
 import { pukka } from './demons/pukka.js';
 import { goblin } from './minions/goblin.js';
+import { alsaahir } from './townsfolk/alsaahir.js';
+import { princess } from './townsfolk/princess.js';
+import { harpy } from './minions/harpy.js';
 import { king } from './townsfolk/king.js';
 import { choirboy } from './townsfolk/choirboy.js';
 import { officialInteractions } from './interactions/index.js';
@@ -116,6 +119,9 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  alsaahir,
+  princess,
+  harpy,
   goblin,
   king,
   choirboy,

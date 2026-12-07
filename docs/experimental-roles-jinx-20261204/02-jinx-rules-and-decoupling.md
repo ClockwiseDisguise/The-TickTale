@@ -2,6 +2,8 @@
 
 评估日期：2026-12-04。源码核对基线：`f74af14`。本文保留当时的规则评估与分阶段设计；七组相克的首阶段后端解耦已于 2026-12-06 落地，当前目录、行为与验收见[后端解耦实施报告](04-jinx-backend-20261206.md)。以下“当前／未来”均按原评估基线阅读。
 
+最新实施：A 组与两批 B 组角色接入后，统一注册表现有 18 条规则（6 automatic、2 assisted、10 unsupported），按官网归属分为 12 个角色目录。本轮新增的维齐尔／Alsaahir、食人族／公主、哈迪寂亚／公主仍等待对手角色，不允许完整组合开局；策略边界与后续解锁条件见 [Alsaahir、公主与鹰身女妖实施报告](09-alsaahir-princess-harpy-backend-20261206.md)。
+
 配套文档：[实验性角色范围与实现状态](01-experimental-roles.md)。历史证据：[首次评估与最小复现](../records/validation/role-knowledge/role-expansion-and-jinx-assessment-20261204.md)。
 
 ## 1. 结论与采用的规则基线

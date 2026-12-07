@@ -28,7 +28,9 @@ export type DeathVerdict =
 export function arbitrateDeath(
   intent: DeathIntent,
   preventions: readonly PreventedDeath[],
+  restrictions: readonly PreventedDeath[] = [],
 ): DeathVerdict {
+  if (restrictions.length) return { kind: 'prevented', preventions: [...restrictions] };
   if (preventions.length > 0 && !isPiercing(intent)) {
     return { kind: 'prevented', preventions: [...preventions] };
   }

@@ -45,7 +45,7 @@ async function loadContentAssetPaths(root) {
   return contentAssetPaths();
 }
 
-const currentProtocol = 'player-turn-v5';
+const currentProtocol = 'player-turn-v6';
 const compareKeys = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0;
 const fingerprint = value => sha(JSON.stringify(value));
 async function assetText(root, path) {
@@ -61,7 +61,7 @@ export async function describePlayerBundle(root) {
   if (prompt.protocolVersion !== currentProtocol) throw new Error('Unsupported player protocol');
   const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.shared.alignments[key]]);
   const speech = ['guide'].map(key => [key, prompt.speech[key]]);
-  const tasks = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'confirm']
+  const tasks = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'teamGuess', 'confirm']
     .map(key => [key, prompt.action.tasks[key]]);
   const paths = [prompt.shared.common, prompt.shared.output, prompt.shared.repair, ...alignments.map(row => row[1]),
     ...speech.map(row => row[1]), prompt.action.commonRules, ...tasks.map(row => row[1])];
