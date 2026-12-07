@@ -81,7 +81,6 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const displayRole = role ?? notedRoles[0];
         const notedRoleLabel = !role && notedRoles.length > 1 ? notedRoles.map(item => item.name).join(' / ') : undefined;
         const displayAlignment = role ? seat.revealedFaction ?? authorized?.alignment ?? undefined : note?.alignment;
-        const isNotedLabel = !role && (notedRoles.length > 0 || !!note?.alignment);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}认知角色` : '';
         const perceived = isPerceivedRole(role?.id);
@@ -105,7 +104,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
             <span className={`game-seat seat-perceived-role__portrait${perceivedRole ? '' : ' game-seat--empty'}`} aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
             <span className="seat-perceived-role__name" id={`perceived-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
           </PerceivedMarker>}
-          <SeatLabels seat={seat} role={notedRoleLabel ? undefined : displayRole} roleLabel={notedRoleLabel} alignment={displayAlignment} noted={isNotedLabel} me={me} disabled={disabled}
+          <SeatLabels seat={seat} role={notedRoleLabel ? undefined : displayRole} roleLabel={notedRoleLabel} alignment={displayAlignment} me={me} disabled={disabled}
             onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)}
             style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }} />
           {secret && (secret.drunk || secret.poisoned || secret.madness) ? <span className="seat-status-tags">
@@ -113,9 +112,9 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
             {secret.drunk && <span className="seat-status-tag" role="img" aria-label="醉酒" title="醉酒">醉</span>}
             {secret.madness && <span className="seat-status-tag" role="img" aria-label={`疯狂：${secret.madness}`} title={`疯狂：${secret.madness}`}>疯</span>}
           </span> : note && (note.drunk || note.poisoned || note.mad) ? <span className="seat-status-tags">
-            {note.poisoned && <span className="seat-status-tag seat-status-tag--poisoned seat-status-tag--note" role="img" aria-label="备注：中毒" title="备注：中毒">毒</span>}
-            {note.drunk && <span className="seat-status-tag seat-status-tag--note" role="img" aria-label="备注：醉酒" title="备注：醉酒">醉</span>}
-            {note.mad && <span className="seat-status-tag seat-status-tag--note" role="img" aria-label="备注：疯狂" title="备注：疯狂">疯</span>}
+            {note.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="备注：中毒" title="备注：中毒">毒</span>}
+            {note.drunk && <span className="seat-status-tag" role="img" aria-label="备注：醉酒" title="备注：醉酒">醉</span>}
+            {note.mad && <span className="seat-status-tag" role="img" aria-label="备注：疯狂" title="备注：疯狂">疯</span>}
           </span> : null}
         </div>;
       })}

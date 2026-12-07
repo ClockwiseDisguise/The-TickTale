@@ -150,17 +150,3 @@
   gap: 12px;
   width: 100%;
 }
-
-/* 圆桌上的玩家自标样式：与系统真实身份视觉区分，不新增多余角标 */
-.seat-role--note {
-  opacity: .84;
-  font-style: italic;
-  font-synthesis: style;
-}
-
-.seat-status-tag--note {
-  border: 1px dashed currentColor;
-  opacity: .88;
-  font-style: italic;
-  font-synthesis: style;
-}
