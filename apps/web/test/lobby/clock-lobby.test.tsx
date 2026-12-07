@@ -20,6 +20,98 @@ function setup(simulation = true) {
 const settle = () => act(() => vi.advanceTimersByTime(1800));
 const selected = () => screen.getByRole('tab', { selected: true });
 
+it('updates the moving clock elements without changing inherited styles on the lobby root', () => {
+  setup();
+  const lobby = screen.getByRole('main');
+  const initialStyle = lobby.getAttribute('style');
+  const rotor = document.querySelector<HTMLElement>('.clock-dial__rotor')!;
+  const needle = document.querySelector<SVGSVGElement>('.clock-dial__hand')!;
+  const initialRotation = rotor.style.transform;
+  fireEvent.wheel(lobby, { deltaY: 200 });
+  act(() => vi.advanceTimersByTime(80));
+  expect(lobby.getAttribute('style')).toBe(initialStyle);
+  expect(rotor.style.transform).not.toBe(initialRotation);
+  expect(needle.style.transform).toContain('rotate(');
+  settle();
+  expect(rotor.style.transform).toBe('rotate(60deg)');
+  expect(needle.style.transform).toBe('rotate(calc(var(--hand-bearing) + 0deg))');
+});
+
+it('tracks touch movement on the next frame and only eases after release', () => {
+  setup();
+  const lobby = screen.getByRole('main');
+  const surface = screen.getByRole('region', { name: '大厅卡片轮播' });
+  fireEvent.touchStart(surface, { touches: [{ clientX: 340, clientY: 400, identifier: 1 }] });
+  fireEvent.touchMove(surface, { touches: [{ clientX: 280, clientY: 400, identifier: 1 }] });
+  fireEvent.touchMove(surface, { touches: [{ clientX: 220, clientY: 400, identifier: 1 }] });
+  expect(Number(lobby.dataset.position)).toBe(1);
+  act(() => vi.advanceTimersByTime(16));
+  expect(Number(lobby.dataset.position)).toBeCloseTo(1.4);
+  act(() => vi.advanceTimersByTime(160));
+  expect(Number(lobby.dataset.position)).toBeCloseTo(1.4);
+  fireEvent.touchEnd(surface, { touches: [] });
+  expect(Number(lobby.dataset.position)).toBeCloseTo(1.4);
+  act(() => vi.advanceTimersByTime(16));
+  expect(Number(lobby.dataset.position)).toBeGreaterThan(1.4);
+  expect(Number(lobby.dataset.position)).toBeLessThan(2);
+  settle();
+  expect(selected().textContent).toBe('说书助手');
+});
+
+it('grabs the visible mouse position during settling and follows the next drag frame', () => {
+  setup();
+  const lobby = screen.getByRole('main');
+  const card = document.querySelector<HTMLElement>('[data-clock-card="1"]')!;
+  // jsdom has no pointer capture; preserve the real event listeners and movement.
+  card.setPointerCapture = () => {};
+  const pointer = (type: string, clientX: number) => fireEvent(card, Object.assign(new Event(type, { bubbles: true }), {
+    pointerType: 'mouse', button: 0, pointerId: 1, clientX,
+  }));
+  fireEvent.wheel(lobby, { deltaY: 200 });
+  act(() => vi.advanceTimersByTime(80));
+  const visible = Number(lobby.dataset.position);
+  pointer('pointerdown', 340);
+  pointer('pointermove', 256);
+  act(() => vi.advanceTimersByTime(16));
+  expect(Number(lobby.dataset.position)).toBeCloseTo(visible + .2);
+  pointer('pointerup', 256);
+  settle();
+  expect(Number(lobby.dataset.position)).toBe(2);
+});
+
+it.each([
+  { input: 'mouse', direction: '下一个入口', endX: 256, station: 2 },
+  { input: 'mouse', direction: '上一个入口', endX: 424, station: 0 },
+  { input: 'touch', direction: '下一个入口', endX: 280, station: 2 },
+  { input: 'touch', direction: '上一个入口', endX: 400, station: 0 },
+])('does not skip the nearby station after a fractional $input grab toward $direction', ({ input, direction, endX, station }) => {
+  setup();
+  const lobby = screen.getByRole('main');
+  fireEvent.click(screen.getByRole('button', { name: direction }));
+  act(() => vi.advanceTimersByTime(96));
+  const visible = Number(lobby.dataset.position);
+  expect(Math.abs(visible - station)).toBeGreaterThan(.2);
+  expect(Math.abs(visible - station)).toBeLessThan(.5);
+  const surface = screen.getByRole('region', { name: '大厅卡片轮播' });
+  if (input === 'mouse') {
+    lobby.setPointerCapture = () => {};
+    const pointer = (type: string, clientX: number) => fireEvent(surface, Object.assign(new Event(type, { bubbles: true }), {
+      pointerType: 'mouse', button: 0, pointerId: 1, clientX,
+    }));
+    pointer('pointerdown', 340);
+    pointer('pointermove', endX);
+    act(() => vi.advanceTimersByTime(16));
+    pointer('pointerup', endX);
+  } else {
+    fireEvent.touchStart(surface, { touches: [{ clientX: 340, clientY: 400, identifier: 1 }] });
+    fireEvent.touchMove(surface, { touches: [{ clientX: endX, clientY: 400, identifier: 1 }] });
+    act(() => vi.advanceTimersByTime(16));
+    fireEvent.touchEnd(surface, { touches: [] });
+  }
+  settle();
+  expect(Number(lobby.dataset.position)).toBe(station);
+});
+
 it('finishes the clock entrance when the carousel is used and preserves the dial through later selections', () => {
   setup();
   const dial = document.querySelector<HTMLElement>('.clock-dial')!;
@@ -151,8 +243,14 @@ it('slides one underline continuously with the cards and reconnects it across th
 function pointedNumber() {
   const lobby = screen.getByRole('main');
   const numerals = lobby.querySelectorAll('.clock-dial__numeral');
-  const station = Math.round(parseFloat(lobby.style.getPropertyValue('--clock-turn')) / 30);
+  const rotation = lobby.querySelector<HTMLElement>('.clock-dial__rotor')!.style.transform;
+  const station = Math.round(parseFloat(rotation.slice('rotate('.length)) / 30);
   return numerals[((station % numerals.length) + numerals.length) % numerals.length]?.textContent;
+}
+
+function handDeflection() {
+  const transform = document.querySelector<SVGSVGElement>('.clock-dial__hand')!.style.transform;
+  return Number(transform.match(/\+\s*([-\d.]+)deg/)?.[1]);
 }
 
 it('repeats I–IV on the dial and keeps I aligned with play through both loop directions', () => {
@@ -191,15 +289,15 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
   const fractional = Number(lobby.getAttribute('data-position'));
   expect(fractional).toBeGreaterThan(1);
   expect(fractional).toBeLessThan(2);
-  const handDeflection = Math.abs(parseFloat(lobby.style.getPropertyValue('--hand-deflection')));
-  expect(handDeflection).toBeGreaterThan(0);
-  expect(handDeflection).toBeLessThan(2);
+  const deflection = Math.abs(handDeflection());
+  expect(deflection).toBeGreaterThan(0);
+  expect(deflection).toBeLessThan(2);
   expect(card.style.getPropertyValue('--offset')).not.toBe('0');
   expect(document.querySelector('[data-clock-card="1"]')).toBe(card);
   settle();
   expect(Number(lobby.getAttribute('data-position'))).toBe(2);
-  expect(lobby.style.getPropertyValue('--clock-turn')).toBe('60deg');
-  expect(lobby.style.getPropertyValue('--hand-deflection')).toBe('0deg');
+  expect(document.querySelector<HTMLElement>('.clock-dial__rotor')!.style.transform).toBe('rotate(60deg)');
+  expect(handDeflection()).toBe(0);
   expect(selected().textContent).toContain('说书助手');
   fireEvent.click(screen.getByRole('button', { name: /打开说书助手/ }));
   expect(simulate).toHaveBeenCalledOnce();
@@ -248,7 +346,7 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   fireEvent.keyDown(selected(), { key: 'ArrowLeft' });
   expect(selected().textContent).toContain('钟楼百科');
   expect(document.activeElement).toBe(selected());
-  expect(screen.getByRole('main').style.getPropertyValue('--hand-deflection')).toBe('0deg');
+  expect(handDeflection()).toBe(0);
   expect(navigate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /打开钟楼百科/ }));
   expect(navigate).toHaveBeenCalledWith('wiki');

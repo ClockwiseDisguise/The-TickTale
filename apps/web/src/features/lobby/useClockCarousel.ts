@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 const modulo = (value: number, count: number) => ((value % count) + count) % count;
 const wrappedOffset = (value: number, count: number) => modulo(value + count / 2, count) - count / 2;
 
-/** A single damped RAF, no boundary clamp and no React renders on animation frames. */
+/** One RAF: direct tracking during drags, damped settling, no per-frame React renders. */
 export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>) {
   const [selected, setSelected] = useState(1);
   const position = useRef(1);
@@ -14,8 +14,11 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const lastTime = useRef(0);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduced = useRef(false);
+  const followingPointer = useRef(false);
   const hand = useRef({ angle: 0, velocity: 0 });
   const cards = useRef<HTMLElement[]>([]);
+  const rotor = useRef<HTMLElement | null>(null);
+  const needle = useRef<SVGSVGElement | null>(null);
   const navigation = useRef<{ marker: HTMLElement | null; centers: number[]; cycle: number; startIndex: number }>({ marker: null, centers: [], cycle: 0, startIndex: 0 });
 
   const paint = useCallback((value: number) => {
@@ -23,8 +26,9 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     const element = root.current;
     if (!element) return;
     element.dataset.position = String(value);
-    element.style.setProperty('--clock-turn', `${value * 30}deg`);
-    element.style.setProperty('--hand-deflection', `${hand.current.angle}deg`);
+    // Keep animation writes on the moving elements, outside the inherited SVG styles.
+    if (rotor.current) rotor.current.style.transform = `rotate(${value * 30}deg)`;
+    if (needle.current) needle.current.style.transform = `rotate(calc(var(--hand-bearing) + ${hand.current.angle}deg))`;
     cards.current.forEach((card, index) => {
       const offset = wrappedOffset(index - value, count);
       card.style.setProperty('--offset', String(offset));
@@ -68,7 +72,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
         hand.current = { angle: 0, velocity: 0 };
         paint(target.current); frame.current = 0; return;
       }
-      paint(positionSettled ? target.current : position.current + difference * (1 - Math.exp(-dt / 85)));
+      paint(followingPointer.current || positionSettled ? target.current : position.current + difference * (1 - Math.exp(-dt / 85)));
       frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
@@ -86,6 +90,8 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const step = useCallback((direction: number) => moveTo(Math.round(target.current) + direction), [moveTo]);
 
   useLayoutEffect(() => {
+    rotor.current = root.current?.querySelector<HTMLElement>('.clock-dial__rotor') ?? null;
+    needle.current = root.current?.querySelector<SVGSVGElement>('.clock-dial__hand') ?? null;
     cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);
     const list = root.current?.querySelector<HTMLElement>('[data-clock-navigation]');
     const marker = list?.querySelector<HTMLElement>('[data-clock-indicator]') ?? null;
@@ -136,17 +142,23 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     let dragging = false;
     let suppressClick = false;
     const settle = () => {
+      followingPointer.current = false;
       idle.current = undefined;
       let nearest = Math.round(target.current);
-      // A deliberate wheel notch advances one station; tiny trackpad noise may return.
+      // Deliberate input reaches the adjacent station, even when grabbed between stations.
       if (nearest === Math.round(origin) && Math.abs(target.current - origin) > .12) {
-        nearest = Math.round(origin) + Math.sign(target.current - origin);
+        nearest = target.current > origin ? Math.floor(origin) + 1 : Math.ceil(origin) - 1;
       }
       target.current = nearest; animate();
     };
-    const push = (delta: number, sensitivity = 520) => {
+    const push = (delta: number, sensitivity = 520, direct = false) => {
       // Internal settling after a native page scroll must not consume the entrance.
       if (delta) finishEntrance();
+      if (direct && !followingPointer.current) {
+        // Grabbing an easing carousel starts at its visible position, not its old destination.
+        origin = target.current = position.current;
+        followingPointer.current = true;
+      }
       target.current += delta / sensitivity;
       animate();
     };
@@ -183,7 +195,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       if (!touch.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) touch.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       if (!touch.axis || (touch.axis === 'y' && !touch.clock)) return;
       event.preventDefault();
-      push(touch.axis === 'x' ? dx : dy, 300);
+      push(touch.axis === 'x' ? dx : dy, 300, true);
       touch.x = next.clientX; touch.y = next.clientY;
     };
     const end = () => { if (touch) { touch = null; settle(); } };
@@ -194,7 +206,9 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       suppressClick = false;
       const source = event.target instanceof Element ? event.target : null;
       if (!source?.closest('.clock-deck') || source.closest('button')) return;
-      origin = target.current; mouseX = event.clientX; mouseStart = event.clientX; dragging = true;
+      origin = target.current = position.current;
+      followingPointer.current = true;
+      mouseX = event.clientX; mouseStart = event.clientX; dragging = true;
       clearTimeout(idle.current); idle.current = undefined;
       // Keep an ordinary click targeted at the card; main capture would swallow it.
       (source.closest<HTMLElement>('[data-clock-card]') ?? element).setPointerCapture(event.pointerId);
@@ -203,7 +217,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       if (!dragging) return;
       const delta = mouseX - event.clientX;
       if (Math.abs(mouseStart - event.clientX) > 6) suppressClick = true;
-      push(delta, 420); mouseX = event.clientX;
+      push(delta, 420, true); mouseX = event.clientX;
     };
     const mouseUp = (event: PointerEvent) => { if (dragging) { dragging = false; settle(); } if (event.type === 'pointercancel') suppressClick = false; };
     const click = (event: MouseEvent) => { if (suppressClick) { event.preventDefault(); event.stopPropagation(); suppressClick = false; } };
@@ -218,6 +232,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     element.addEventListener('pointercancel', mouseUp);
     element.addEventListener('click', click, true);
     return () => {
+      followingPointer.current = false;
       cancelAnimationFrame(frame.current); frame.current = 0; clearTimeout(idle.current);
       element.removeEventListener('wheel', wheel);
       element.removeEventListener('touchstart', start);
