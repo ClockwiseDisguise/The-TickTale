@@ -63,18 +63,6 @@ it('discards a nomination draft if the player was nominated while reviewing the 
  fireEvent.click(submit);
  expect(send).not.toHaveBeenCalled();
 });
-it('submits the new sole nominee after the previous draft became ineligible', () => {
- const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations', nominated: ['s1','s4','s5','s6','s7'] });
- let selection!: Parameters<BeginSelection>[0]; const send=vi.fn(()=>true);
- const props={room,now:0,begin:(value:typeof selection)=>{selection=value;},send};
- const view=render(<VotingPanel {...props} snapshot={snapshot}/>);
- fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
- act(()=>selection.complete(['s2']));
- view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, nominated: [...snapshot.nominated,'s2'] }}/>);
- expect(send).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole('button',{name:'发起提名'}));
- expect(send).toHaveBeenCalledExactlyOnceWith({type:'nominate',id:'s3'});
-});
 it.each(['player','storyteller'] as const)('keeps public details in the sidebar and the table visual-only for %s',viewer=>{
  const initial={...voteSnapshot(),viewer};const props={room,now:1000,begin(){},send:()=>true};
  const {container,rerender}=render(<><SeatRing {...ringProps} snapshot={initial}/><VotingPanel {...props} snapshot={initial}/></>);

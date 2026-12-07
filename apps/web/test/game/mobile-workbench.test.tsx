@@ -65,7 +65,7 @@ it('retains Dreamer role selection through mobile panel switches and live snapsh
   act(() => store.replace({ ...snapshot }));
   fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
   fireEvent.click(screen.getByRole('button', { name: '完成返回' }));
-  fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(store.commands.filter(command => command.type === 'answer')).toEqual([{ type: 'answer', actionId: action.id,
     answer: { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'empath', evilRole: 'imp' } }]);
 });

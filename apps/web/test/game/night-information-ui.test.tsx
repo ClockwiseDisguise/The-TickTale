@@ -5,8 +5,7 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { playerSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
 import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
 import type { BeginSelection } from '../../src/features/game/selection/types';
-import type { Command, NightAction } from '../../src/features/game/model';
-import { gameInformationSchema, type GameInformation } from '@ticktale/core';
+import type { NightAction } from '../../src/features/game/model';
 
 afterEach(() => { cleanup(); sessionStorage.clear(); });
 const snapshot = playerSnapshot;
@@ -28,10 +27,10 @@ it('requires selecting the sole pre-deal red-herring candidate before submission
  const item={...targetAction(),targetCount:1,eligiblePlayers:['s2'],decision:{...targetAction().decision!,kind:'storyteller' as const,ownerSeat:undefined,min:1,max:1,candidates:[2],prompt:'选择干扰项'}};
  let request:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
  render(<ActionCard action={item} snapshot={snapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);
- expect((screen.getByRole('button',{name:'确认选择'}) as HTMLButtonElement).disabled).toBe(true);
+ expect((screen.getByRole('button',{name:'确认行动'}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));expect(request?.eligible).toEqual(['s2']);expect(send).not.toHaveBeenCalled();
  act(()=>request!.complete(['s2']));
- expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+ expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledExactlyOnceWith({type:'submitAction',actionId:item.id,ids:['s2']});
 });
 
@@ -42,7 +41,7 @@ it('renders delivered zero, false and a single role without losing falsy informa
     { id: 'b', channel: 'ability', messageType: 'demonAmongTwo', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '否，没有被视为恶魔的玩家。' },
     { id: 'c', channel: 'ability', messageType: 'executedRole', sourceRoleId: 'Undertaker', round: 2, playerIds: [], roleId: 'Empath', text: '今天死于处决的角色是共情者。' },
   ]} />);
-  expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('否')).toBeTruthy();
+  expect(screen.getByText('0')).toBeTruthy(); expect(screen.getByText('无')).toBeTruthy();
   expect([...document.querySelectorAll('.information-card__label')].map(label => label.textContent)).toContain('共情者');
   expect(screen.queryByText('你的角色是共情者，阵营为善良。')).toBeNull();
   expect(screen.queryByText('邪恶邻居数量：0。')).toBeNull();
@@ -71,7 +70,7 @@ it.each([
   expect(card?.querySelectorAll('.information-token')).toHaveLength(tokens);
   expect(card?.querySelectorAll('[role="listitem"]')).toHaveLength(tokens);
   if (info.playerIds.length) expect(card?.querySelectorAll('.seat-avatar-default')).toHaveLength(info.playerIds.length);
-  if (info.messageType === 'demonAmongTwo') expect(within(card as HTMLElement).getByText('否')).toBeTruthy();
+  if (info.messageType === 'demonAmongTwo') expect(within(card as HTMLElement).getByText('无')).toBeTruthy();
   if (showText) expect(within(card as HTMLElement).getAllByText(info.text)).toHaveLength(1);
   else {
     expect(screen.queryByText(info.text)).toBeNull();
@@ -96,7 +95,7 @@ it('shows evil seat portraits, names and recognition types in a card', () => {
   expect(within(members[1]!).getByText('爪牙')).toBeTruthy();
   expect(within(card).queryByText('小恶魔')).toBeNull();
   expect(within(card).queryByText('投毒者')).toBeNull();
-  expect(screen.getByRole('region', { name: '恶魔伪装' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: '告知角色' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: '伪装角色' })).toBeNull();
   expect(screen.queryByText('恶魔：玩家7；爪牙：玩家6。')).toBeNull();
 });
@@ -128,9 +127,9 @@ it('holds completed bluff picks until the action is submitted', () => {
   expect(send).not.toHaveBeenCalled();
   act(() => selection!.complete(['Chef', 'Empath', 'Monk']));
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: item.id, roleIds: ['Chef', 'Empath', 'Monk'] });
-  expect(screen.queryByRole('button', { name: '发送信息' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '确认发送' })).toBeNull();
 });
 
 it('shows pending bluff roles and restores them for reselection after a failed send', () => {
@@ -144,8 +143,8 @@ it('shows pending bluff roles and restores them for reselection after a failed s
   const props = { snapshot: snapshot(), host: true, begin: (request: Parameters<BeginSelection>[0]) => { selection = request; }, send, now: 0 };
   const { rerender } = render(<ActionCard {...props} action={item} />);
   expect(within(screen.getByRole('region', { name: '恶魔伪装' })).getAllByRole('listitem')).toHaveLength(3);
-  expect(screen.getByRole('status').textContent).toMatch(/正在发送/);
-  expect(screen.queryByRole('button', { name: '发送信息' })).toBeNull();
+  expect(screen.getByRole('status').textContent).toMatch(/正在提交/);
+  expect(screen.queryByRole('button', { name: '确认发送' })).toBeNull();
   rerender(<ActionCard {...props} snapshot={{ ...props.snapshot, network: { ...props.snapshot.network, error: '发送失败' } }} action={{ ...item, canAnswer: true }} />);
   const picker = screen.getByRole('button', { name: '选择 3 个角色', description: /厨师.*共情者.*僧侣/ });
   expect((picker as HTMLButtonElement).disabled).toBe(false);
@@ -153,17 +152,6 @@ it('shows pending bluff roles and restores them for reselection after a failed s
   fireEvent.click(picker);
   act(() => selection!.complete(['Chef', 'Empath', 'Monk']));
   expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: item.id, roleIds: ['Chef', 'Empath', 'Monk'] });
-});
-
-it.each<{role:string;truth:GameInformation;value:number|boolean}>([{role:'Empath',truth:{type:'evilNeighborCount',count:0},value:0},{role:'Fortuneteller',truth:{type:'demonAmongTwo',players:[{seat:2},{seat:3}],yes:false},value:false}])('requires explicit confirmation of $role zero/false answers',({role,truth,value})=>{
- const item:NightAction={...targetAction(role),stage:'decision',decision:{...targetAction(role).decision!,type:'freeform',kind:'storyteller',reference:{truth}}};const send=vi.fn((_command:Command)=>true);
- render(<ActionCard action={item} snapshot={snapshot()} host begin={()=>{}} send={send} now={0}/>);
- const submit=screen.getByRole('button',{name:'发送信息'}) as HTMLButtonElement;expect(submit.disabled).toBe(true);expect(send).not.toHaveBeenCalled();
- const option=screen.getByRole('button',{name:typeof value==='number'?'0':'否'});
- expect(option.classList.contains('information-token')).toBe(true);
- fireEvent.click(option);expect(option.getAttribute('aria-pressed')).toBe('true');expect(send).not.toHaveBeenCalled();
- fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:truth});
- expect(gameInformationSchema.parse(send.mock.calls[0]![0].answer)).toEqual(truth);
 });

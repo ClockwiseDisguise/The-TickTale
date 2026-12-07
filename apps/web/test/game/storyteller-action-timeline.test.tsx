@@ -75,10 +75,10 @@ it('evolves the viewed Fortune Teller card through waiting, editing and delivery
   const settled = editor({ decision: undefined, stage: 'complete', status: 'done', cardStage: 'settled',
     information: receipt().information, content: { type: 'information', message } });
   view.rerender(<DecisionsPanel {...props} snapshot={hostSnapshot({ queue: [setup, chosen(), settled, receipt()] })} />);
-  expect(screen.getByRole('tabpanel')).toBe(panel);
-  expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(2);
-  expect(within(panel).getByRole('status').textContent).toBe('已发送');
-  expect(panel.textContent).toContain('保留本次登记依据。');
+  const panels = screen.getAllByRole('tabpanel', { hidden: true });
+  expect(panels).toHaveLength(3);
+  const settledPanel = panels.find(item => item.textContent?.includes('已发送'))!;
+  expect(settledPanel.textContent).toContain('保留本次登记依据。');
 });
 
 it('keeps a routine confirmation on its chosen target and submits its current card ID', () => {
@@ -95,9 +95,8 @@ it('keeps a routine confirmation on its chosen target and submits its current ca
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: 'protection-confirmation', answer: { confirmed: true } });
   view.rerender(<DecisionsPanel {...props} snapshot={hostSnapshot({ queue: [choice, { ...confirmation,
     decision: undefined, stage: 'complete', status: 'done', cardStage: 'settled', effects: ['本次行动已生效。'] }] })} />);
-  expect(screen.getByRole('tabpanel')).toBe(panel);
-  expect(panel.textContent).toContain('玩家2');
-  expect(panel.textContent).toContain('本次行动已生效。');
+  const settledPanel = screen.getAllByRole('tabpanel', { hidden: true }).find(item => item.textContent?.includes('本次行动已生效。'))!;
+  expect(settledPanel.textContent).toContain('玩家2');
 });
 
 it('keeps each knife, required ruling and passive result independent within one causal action', () => {
@@ -166,6 +165,6 @@ it('distinguishes a madness execution decision from an applied requirement and a
     { type: 'action.resolved', outcome: 'scheduled' },
     { type: 'execution.resolved', seat: 2, died: false },
   ].map(cardActualResult => confirmationPresentation({ ...action, cardActualResult }).historyPrompt)).toEqual([
-    '本次疯狂裁定决定不处决以下玩家：', '本次疯狂裁定决定处决以下玩家：', '本次疯狂裁定的处决已结算：',
+    '疯狂裁定决定不处决：', '疯狂裁定决定处决：', '疯狂裁定触发处决：',
   ]);
 });

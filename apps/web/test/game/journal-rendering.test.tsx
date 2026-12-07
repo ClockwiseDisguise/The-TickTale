@@ -192,7 +192,7 @@ it('renders historical cards with actual zero/false values and no revealed targe
   const seats = playerSnapshot().seats.map(seat => ({ ...seat, id: String(seat.number), revealedRole: 'Imp' }));
   render(<ReceivedNightInformation information={ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'game:revealed'))} seats={seats} />);
   expect(screen.getByText('0', { selector: '.information-token' })).toBeTruthy();
-  expect(screen.getByText('否', { selector: '.information-token' })).toBeTruthy();
+  expect(screen.getByText('无', { selector: '.information-token' })).toBeTruthy();
   expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 厨师');
   expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
   expect(document.querySelectorAll('.role-icon')).toHaveLength(0);

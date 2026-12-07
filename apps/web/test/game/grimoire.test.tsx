@@ -18,10 +18,10 @@ it('renders the authorized Drunk disguise and consumed vote without changing ord
  expect(snapshot.seats[1]).toMatchObject({alive:true,deadVoteUsed:false});
  const props={selection:null,onChoose(){},onSeat(){},onManage(){},now:0};
  const {rerender}=render(<SeatRing {...props} snapshot={table}/>);
- expect(screen.getByLabelText('2号酒鬼认知角色：洗衣妇')).toBeTruthy();
- expect(screen.queryByRole('button',{name:/设置2号酒鬼/})).toBeNull();
+ expect(screen.getByLabelText('2号认知角色：洗衣妇')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/设置2号认知角色/})).toBeNull();
  rerender(<SeatRing {...props} snapshot={grimoireTable({...snapshot,grimoire:undefined})}/>);
- expect(screen.queryByLabelText('2号酒鬼认知角色：洗衣妇')).toBeNull();
+ expect(screen.queryByLabelText('2号认知角色：洗衣妇')).toBeNull();
 });
 function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
  const {configuration:_,...base}=networkSnapshot();
@@ -30,7 +30,7 @@ function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
 it('opens the readonly left table only after server projection and clears secrets on collapse, revoke and disconnect',async()=>{
  render(<GameRoom room={{...room,viewer:'player',profile:{...room.profile,id:'p1'}}} onLeave={()=>{}} onProfile={()=>{}}/>);
  await act(async()=>{transport.status('connected');transport.receive(projection('awaiting'));});
- expect((screen.getByRole('button',{name:'查看魔典'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.queryByRole('button',{name:'查看魔典'})).toBeNull();
  await act(async()=>transport.receive(projection('ready')));
  fireEvent.click(screen.getByRole('button',{name:'查看魔典'}));
  await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'grimoire.open',payload:{roomId:room.id,grantId:'grant-one'}}));
@@ -40,7 +40,7 @@ it('opens the readonly left table only after server projection and clears secret
  expect(screen.getByRole('button',{name:/7号，玩家7，小恶魔，死亡/})).toBeTruthy();
  const left=screen.getByLabelText('对局静态展示'); expect(within(left).getByLabelText('中毒')).toBeTruthy();
  expect(screen.queryByText('说书人裁定死亡')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'收起'}));
+ fireEvent.click(screen.getByRole('button',{name:'收起魔典'}));
  await act(async()=>transport.receive(projection('ready')));
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
  await act(async()=>transport.receive(projection('viewing')));
@@ -76,8 +76,12 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  act(()=>request!.complete(['Librarian']));
  expect(send).not.toHaveBeenCalled();
  rerender(<GrimoirePreparation decision={{ ...decision, grimoire: { ...decision.grimoire!, perceivedRoles: ['washerwoman'] } }} snapshot={snapshot} send={send} begin={begin}/>);
- expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).toContain('洗衣妇');
+ expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).not.toContain('图书管理员');
  expect(send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'1号酒鬼认知角色'}));
+ expect(request?.eligible).toEqual(['Washerwoman']);
+ act(()=>request!.complete(['Washerwoman']));
+ expect(screen.getByRole('button',{name:'1号酒鬼认知角色'}).textContent).toContain('洗衣妇');
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:false}]}});
@@ -101,5 +105,5 @@ it('shows ended Spy display after reconnect without restoring secret rows, then 
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
  await act(async()=>transport.receive(projection('awaiting')));
  expect(screen.queryByText('本夜魔典展示已结束，等待黎明。')).toBeNull();
- expect((screen.getByRole('button',{name:'查看魔典'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.queryByRole('button',{name:'查看魔典'})).toBeNull();
 });

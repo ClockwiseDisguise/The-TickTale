@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -31,7 +31,7 @@ it('renames the room from a dialog opened by the header settings popover and fol
   const input = screen.getByRole('textbox', { name: '房间名称' });
   expect(input).toHaveProperty('value', '旧房间名');
   fireEvent.change(input, { target: { value: '新的房间名' } });
-  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '保存' }));
   expect(store.commands).toContainEqual({ type: 'renameRoom', text: '新的房间名' });
   expect(screen.queryByRole('dialog')).toBeNull();
 

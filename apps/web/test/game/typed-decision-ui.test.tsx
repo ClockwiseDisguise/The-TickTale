@@ -104,9 +104,9 @@ it('Investigator exposes server-authorized no-minions even when no pairs exist',
 });
 it('bounded impaired Empath uses legal counts including zero',()=>{
  const value={type:'evilNeighborCount',count:0};const {send,item}=open({type:'information',information:{type:'information',shape:'number',field:'count',min:0,max:2,editable:true,targets:[],value}});
- expect(screen.getByText('真实结果：0')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'0（真实结果）'})).toBeTruthy();
  const submit=screen.getByRole('button',{name:'确认发送'});expect((submit as HTMLButtonElement).disabled).toBe(true);
- const counts = ['0','1','2'].map(name => screen.getByRole('button',{name}));
+ const counts = ['0（真实结果）','1','2'].map(name => screen.getByRole('button',{name}));
  expect(counts.every(button => button.closest('.information-card'))).toBe(true);
  fireEvent.click(counts[0]!);expect(counts[0]!.getAttribute('aria-pressed')).toBe('true');expect(send).not.toHaveBeenCalled();fireEvent.click(submit);expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:value});expect(screen.queryByRole('textbox')).toBeNull();
 });
@@ -126,9 +126,9 @@ it('healthy false information keeps both options visible and previews the fixed 
 it('lets an impaired Fortune Teller switch the boolean result before sending it', () => {
   const value = { type:'demonAmongTwo', players:[{seat:2}, {seat:3}], yes:true };
   const { item, send } = open({ type:'information', information:{ type:'information', shape:'boolean', field:'yes', editable:true, targets:[2,3], value } });
-  expect(screen.getByText('请选择本次允许告知的结果；真实参考与实际告知分开记录。')).toBeTruthy();
+  expect(screen.getByRole('button', { name:'有（真实结果）' })).toBeTruthy();
   expect(screen.queryByText(/该玩家醉酒或中毒/)).toBeNull();
-  const yes = screen.getByRole('button', { name:'有' });
+  const yes = screen.getByRole('button', { name:'有（真实结果）' });
   const no = screen.getByRole('button', { name:'无' });
   expect(no.closest('.information-card')).toBe(yes.closest('.information-card'));
   const preview = screen.getByRole('region', { name:'待发送的信息' });
@@ -213,20 +213,20 @@ it('requires a fresh registration choice if multiple roles return after permissi
 });
 it('confirmation describes protection without promising death and sends exact acknowledgment',()=>{
  const {send,item}=open({type:'confirmation',reference:{action:'kill',targets:[2],impaired:false,protected:true,outcome:'passive-protection-only'}});
- expect(screen.getByText('当前存在可用保护；实际结果以逐步结算为准。')).toBeTruthy();expect(screen.getByText(/后续替死/)).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
+ expect(screen.getByText('目标当前受到保护，本次不会死亡。')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 it.each([
- { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择要求玩家疯狂证明指定角色：' },
+ { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择让该玩家明天疯狂证明：' },
  { roleId: 'Pithag', action: 'transform', selectedRole: 'chef', field: 'role', prompt: '麻脸巫婆选择变更角色：' },
- { roleId: 'Ojo', action: 'kill-character', selectedRole: 'chef', field: 'chosenRole', prompt: '奥赫选择杀害角色：' },
+ { roleId: 'Ojo', action: 'kill-character', selectedRole: 'chef', field: 'chosenRole', prompt: '奥赫选择袭击角色：' },
 ])('previews the actual $action operation with its chosen role and submits only acknowledgment', ({ roleId, action, selectedRole, field, prompt }) => {
  const item = targetAction(roleId);
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'confirmation',
    reference: { action, targets: [2], [field]: selectedRole, impaired: false } };
  const send = vi.fn(() => true);
- render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
- expect(screen.getByText(prompt)).toBeTruthy();
+ const { container } = render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+ expect(container.querySelector('.action-shell__prompt')?.textContent).toContain(prompt);
  const preview = screen.getByRole('region', { name: '行动目标' });
  expect(within(preview).getByText('玩家2')).toBeTruthy();
  expect(within(preview).getByText('厨师')).toBeTruthy();
@@ -258,15 +258,15 @@ it('previews confirmation targets with shared player tokens and keeps revealed r
   const snapshot = hostSnapshot();
   snapshot.seats[1] = { ...snapshot.seats[1]!, revealedRole: 'Imp' };
   const send = vi.fn(() => true);
-  render(<ActionCard action={item} snapshot={snapshot} host begin={() => {}} send={send} now={0} />);
+  const { container } = render(<ActionCard action={item} snapshot={snapshot} host begin={() => {}} send={send} now={0} />);
   const targets = screen.getByRole('region', { name: '行动目标' });
   expect(within(targets).getAllByRole('listitem')).toHaveLength(2);
   expect(within(targets).getByText('玩家2')).toBeTruthy();
   expect(within(targets).getByText('玩家7')).toBeTruthy();
   expect(targets.querySelectorAll('.information-token')).toHaveLength(2);
   expect(targets.querySelector('img[src*="char-avatar"]')).toBeNull();
-  expect(screen.getAllByRole('definition').map(item => item.textContent)).toContain('施加中毒');
-  expect(screen.getByText('能力当前有效')).toBeTruthy();
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toContain('普卡选择下毒：');
+  expect(screen.getByText('当前行动不受任何特殊效果影响')).toBeTruthy();
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: item.id, answer: { confirmed: true } });
@@ -276,8 +276,7 @@ it('preserves a confirmation target whose seat profile is unavailable', () => {
   open({ type: 'confirmation', reference: { action: 'kill', targets: [19], impaired: true, protected: false } });
   const targets = screen.getByRole('region', { name: '行动目标' });
   expect(within(targets).getByText('19号')).toBeTruthy();
-  expect(screen.getByText('处于醉酒、中毒或伪装状态，本次不产生实际效果')).toBeTruthy();
-  expect(screen.getByText(/后续替死/)).toBeTruthy();
+  expect(screen.getByText('来源处于醉酒、中毒或伪装状态，本次能力不会生效。')).toBeTruthy();
 });
 
 it('waits for the ruling when the chosen role has multiple permitted registrations', () => {
@@ -298,7 +297,7 @@ it('Mayor can explicitly choose no redirect without selecting a target',()=>{
  const {send,item,selection}=open({type:'choosePlayer',roleId:'mayor',min:0,max:1,candidates:[2]},'Mayor');fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
  const confirm = screen.getByRole('button',{name:'确认行动'}) as HTMLButtonElement;
  expect(confirm.disabled).toBe(false);expect(selection()).toMatchObject({min:0,count:1});
- act(()=>selection()!.complete([]));expect(screen.getByRole('status').textContent).toContain('本次不安排替死。');
+ act(()=>selection()!.complete([]));expect(screen.getByRole('status').textContent).toContain('本次不替死。');
  expect(send).not.toHaveBeenCalled();fireEvent.click(confirm);expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:item.id,ids:[]});
 });
 it.each([
@@ -308,12 +307,12 @@ it.each([
  {remaining:1,alive:true,drunk:false,poisoned:true},
 ])('shows the server-provided Virgin uses in the private acceptance preview: %j',state=>{
  open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'virgin',...state}});
- expect(screen.getByText(/被提名者真实角色/).textContent).toContain(`真实剩余次数：${state.remaining}`);
+ expect(screen.getByText(/被提名者是贞洁者/).textContent).toContain(`剩余 ${state.remaining} 次`);
 });
 it('does not present the generic preview remaining field as a Virgin ability for another actual role',()=>{
  open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'drunk',remaining:1,alive:true,drunk:true,poisoned:false}});
- expect(screen.queryByText(/被提名者真实角色/)).toBeNull();
- expect(screen.queryByText(/真实剩余次数/)).toBeNull();
+ expect(screen.queryByText(/被提名者是贞洁者/)).toBeNull();
+ expect(screen.queryByText(/剩余 \d+ 次/)).toBeNull();
 });
 
 it.each([
@@ -322,14 +321,14 @@ it.each([
 ] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ reference }) => {
  const item = targetAction('Mayor');
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, roleId: 'mayor', type: 'confirmation', reference };
- const { container } = render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
+ render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
  expect(screen.getByRole('heading', { name: '镇长' })).toBeTruthy();
- expect(container.querySelector('.confirmation-notes')?.textContent).not.toMatch(/镇长|mayor|Mayor/);
+ expect(screen.getByRole('complementary', { name: '特殊提示' }).textContent).not.toMatch(/镇长|mayor|Mayor/);
 });
 
 it('confirms and announces a triggered Mayor victory', () => {
  const { send, item } = open({ type: 'confirmation', reference: { action: 'mayor-victory', winner: 'good', targets: [1] } });
- fireEvent.click(screen.getByRole('button', { name: '确认并宣布游戏胜利' }));
+ fireEvent.click(screen.getByRole('button', { name: '确认宣布胜利' }));
  expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: item.id, answer: { confirmed: true } });
 });
 

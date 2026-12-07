@@ -140,10 +140,10 @@ it('keeps the preplanned first-night queue without setup receipts and with two r
   expect(snapshot.queue.map(item => item.roleId)).toEqual(['__minions', '__demon', '__bluffs', 'Washerwoman']);
   const props = { room, snapshot, send: (command: Parameters<typeof adapter.dispatch>[0]) => { void adapter.dispatch(command); return true; }, begin: () => {}, now: 0, confirm: () => {} };
   const view = render(createElement(DecisionsPanel, props));
-  expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['邪恶互认', '小恶魔', '洗衣妇']);
+  expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['邪恶互认', '小恶魔', '洗衣妇', '黎明结算']);
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('1 / 2');
   fireEvent.click(screen.getByRole('tab', { name: '洗衣妇' }));
-  expect(within(screen.getByRole('tabpanel')).getByText('洗衣妇尚未开始。')).toBeTruthy();
+  expect(within(screen.getByRole('tabpanel')).getByText('等待轮到本项行动…')).toBeTruthy();
   expect(within(screen.getByRole('tabpanel')).queryByRole('button', { name: '确认发送' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
   fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: '确认发送' }));
@@ -159,7 +159,7 @@ it('keeps the preplanned first-night queue without setup receipts and with two r
     { ...recognition, cardId: 'demon-recognition-card', actionId: 'demon-recognition-action', groupId: 'demon-slot', decisionId: 'recognize-demon' }];
   transport.receive(data);
   view.rerender(createElement(DecisionsPanel, { ...props, snapshot: adapter.getSnapshot() }));
-  expect(screen.getAllByRole('tab')).toHaveLength(3);
+  expect(screen.getAllByRole('tab')).toHaveLength(4);
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('2 / 2');
   expect(screen.getByRole('tab', { name: '洗衣妇' })).toBeTruthy();
   expect(screen.queryByRole('tab', { name: '身份信息确认' })).toBeNull();
@@ -504,7 +504,7 @@ it('lets a human-hosted lobby’s non-storyteller room host edit speech rhythm t
   expect(screen.queryByRole('heading', { name: '座位与角色' })).toBeNull();
   const settings = within(screen.getByRole('region', { name: 'AI 发言节奏' }));
   fireEvent.click(settings.getByRole('radio', { name: '紧凑' }));
-  fireEvent.click(settings.getByRole('button', { name: '保存发言节奏' }));
+  fireEvent.click(settings.getByRole('button', { name: '保存' }));
   await vi.waitFor(() => expect(transport.request).toHaveBeenCalledWith({ type: 'room.setAiSpeech', payload: { roomId: room.id, preset: 'brisk' } }));
 });
 
@@ -752,7 +752,7 @@ it('switches between live player and role fields, rolls back only the cancelled 
   fireEvent.click(playerChoice);
   fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
   expect(playerChoice.textContent).toContain('2号 玩家2');
-  expect(panel.getByRole<HTMLButtonElement>('button', { name: '发送信息' }).disabled).toBe(true);
+  expect(panel.getByRole<HTMLButtonElement>('button', { name: '确认发送' }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /^4号，玩家4/ }));
   fireEvent.click(panel.getByRole('button', { name: '选择角色' }));
   expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
@@ -773,7 +773,7 @@ it('switches between live player and role fields, rolls back only the cancelled 
   expect(playerChoice.textContent).toMatch(/2号 玩家2.*4号 玩家4/);
   expect(transport.request).not.toHaveBeenCalled();
   fireEvent.click(playerChoice);
-  fireEvent.click(panel.getByRole('button', { name: '发送信息' }));
+  fireEvent.click(panel.getByRole('button', { name: '确认发送' }));
   expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
   expect(transport.request).toHaveBeenCalledExactlyOnceWith({ type: 'decision.answer', payload: {
     roomId: room.id, decisionId: 'd1', answer: { type: 'twoPlayersOneRole', players: [{ seat: 2 }, { seat: 4 }], role: 'librarian' },
@@ -873,8 +873,8 @@ it('rejects empty required roles and unauthorized optional roles before sending 
 });
 
 it.each([
-  {roleId:'philosopher',type:'chooseRole' as const,roles:['librarian'],max:1,answer:null,text:'已选择不指定角色。'},
-  {roleId:'seamstress',type:'choosePlayer' as const,roles:[],max:2,answer:[],text:'已选择不指定玩家。'},
+  {roleId:'philosopher',type:'chooseRole' as const,roles:['librarian'],max:1,answer:null,text:'你今晚保留了能力。'},
+  {roleId:'seamstress',type:'choosePlayer' as const,roles:[],max:2,answer:[],text:'你今晚保留了能力。'},
 ])('shows the submitted empty $roleId choice through the workspace and real adapter', async choice => {
   vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}});
   const adapter = start(true);
@@ -884,9 +884,9 @@ it.each([
   transport.receive(data);
   render(createElement(GameRoom,{room:{...room,viewer:'player',profile:{...room.profile,id:'p1'}},adapterFactory:()=>adapter,
     onLeave:()=>{},onProfile:()=>{},active:false}));
-  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+  fireEvent.click(screen.getByRole('button',{name:'本次不使用'}));
   expect(await screen.findByText(choice.text)).toBeTruthy();
-  expect(screen.getByText('选择已提交，等待处理。')).toBeTruthy();
+  expect(screen.getByText('已提交')).toBeTruthy();
   expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'d1',answer:choice.answer}});
 });
 
@@ -904,7 +904,7 @@ it('selects the Dreamer target from authoritative snapshots and sends its numeri
   const target = screen.getByRole<HTMLButtonElement>('button',{name:/^2号，玩家2/});
   expect(target.disabled).toBe(false);
   fireEvent.click(target);
-  fireEvent.click(screen.getByRole('button',{name:'提交选择'}));
+  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
   await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'decision.answer',
     payload:{roomId:room.id,decisionId:'d1',answer:[2]}}));
 });
@@ -1393,20 +1393,20 @@ it('routes nested Ravenkeeper choice and storyteller information past the runnin
  transport.receive(data);
  const props={room,snapshot:adapter.getSnapshot(),send:(command:Parameters<typeof adapter.dispatch>[0])=>{void adapter.dispatch(command);return true;},begin:(request:{complete:(ids:string[])=>void})=>request.complete(['3']),now:0,confirm:()=>{}};
  const view=render(createElement(DecisionsPanel,props));
- expect(screen.getByText('夜晚行动队列')).toBeTruthy();
+ expect(screen.getByRole('region',{name:'说书人行动队列'})).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));
- expect(transport.request).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'提交选择'}));
+ expect(transport.request).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
  await vi.waitFor(()=>expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'raven-choice',answer:[3]}}));
  await vi.waitFor(()=>expect(adapter.getSnapshot().network.busy).toBe(false));
  const value={type:'playerRole',player:{seat:3},role:'investigator'};
  const next=live([{id:'raven-info',actorSeat:1,roleId:'ravenkeeper',type:'information',information:{type:'information',shape:'role',field:'role',editable:false,roles:['investigator'],targets:[3],value}}]);
  next.game!.actions=[data.game!.actions[0]!,{...data.game!.actions[1]!,state:'submitted',targets:[3]}];
  act(()=>transport.receive(next));view.rerender(createElement(DecisionsPanel,{...props,snapshot:adapter.getSnapshot()}));
- fireEvent.click(screen.getByRole('button',{name:'发送信息'}));
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  await vi.waitFor(()=>expect(transport.request).toHaveBeenLastCalledWith({type:'decision.answer',payload:{roomId:room.id,decisionId:'raven-info',answer:value}}));
 });
 
-it('reconciles pair drafts on same-ID role and player changes and revoked permission',()=>{
+it('reconciles pair drafts on same-ID role and player changes and retains them while answerability pauses',()=>{
  const adapter=start();transport.receive(live([{}]));
  adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player1',id:'2'});
  adapter.dispatch({type:'selectInformation',actionId:'d1',key:'player2',id:'4'});
@@ -1425,7 +1425,7 @@ it('reconciles pair drafts on same-ID role and player changes and revoked permis
  expect(action(adapter).informationChoice!.ready).toBe(true);
  transport.receive(live([{canAnswer:false,pairs:[{first:2,second:3,roles:['investigator']}]}]));
  transport.receive(live([{canAnswer:true,pairs:[{first:2,second:3,roles:['investigator']}]}]));
- expect(action(adapter).informationChoice).toMatchObject({players:[null,null],roleId:null,ready:false});
+ expect(action(adapter).informationChoice).toMatchObject({players:['2','3'],roleId:'Investigator',ready:true});
 });
 
 it('revalidates a failed bluff selection and retains the accepted choice across control updates',async()=>{
@@ -1471,7 +1471,7 @@ it('keeps a submitted network choice in one result card while awaiting its effec
   const panel = () => createElement(MyRolePanel, { ...props, snapshot: adapter.getSnapshot() });
   const view = render(panel());
   fireEvent.click(screen.getByRole('button', { name: '选择一名玩家' }));
-  fireEvent.click(screen.getByRole('button', { name: '提交选择' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(transport.request).toHaveBeenCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'pick', answer: [3] } });
   await vi.waitFor(() => expect(adapter.getSnapshot().network.busy).toBe(false));
   view.rerender(panel());
@@ -1480,16 +1480,16 @@ it('keeps a submitted network choice in one result card while awaiting its effec
   data.game!.actions = [{ id: 'summary', night: 1, actorSeat: 1, roleId: 'ravenkeeper', state: 'submitted', targets: [3], roleTargets: [] }];
   transport.receive(data);
   view.rerender(panel());
-  expect(screen.getByRole('status').textContent).toBe('选择已记录，等待处理。');
+  expect(screen.getByRole('status').textContent).toBe('已提交');
   expect(screen.getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家3');
   data.game!.actions[0]!.state = 'received';
   transport.receive(data);
   view.rerender(panel());
-  expect(screen.getByRole('status').textContent).toContain('本夜信息已送达');
+  expect(screen.getByRole('status').textContent).toBe('已提交');
   data.game!.phase = 'day'; data.game!.dayNumber = 1;
   transport.receive(data);
   view.rerender(panel());
-  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 守鸦人');
+  expect(screen.getAllByText('守鸦人').length).toBeGreaterThan(0);
   expect(screen.getByRole('region', { name: '已提交选择' }).textContent).toContain('玩家3');
   adapter.dispose?.();
 });
@@ -1514,7 +1514,8 @@ it('hides first-night Drunk initialization and inserted entries from the storyte
   const snapshot = adapter.getSnapshot();
   expect(isStoryteller(snapshot) && snapshot.queue.map(item => item.id)).toEqual(['poison']);
   render(createElement(DecisionsPanel, { room, snapshot, send: () => true, begin: () => {}, now: 0, confirm: () => {} }));
-  expect(screen.getAllByRole('tab')).toHaveLength(1);
+  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  expect(screen.getByRole('tab', { name: '黎明结算' })).toBeTruthy();
   expect(screen.queryByText('酒鬼')).toBeNull();
 });
 

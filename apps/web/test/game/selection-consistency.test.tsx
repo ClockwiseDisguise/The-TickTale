@@ -45,7 +45,7 @@ it('does not describe a submitted numeric information answer as an empty role ch
     kind: 'storyteller' as const, information: {type:'information' as const,shape:'number' as const,field:'count' as const,min:0,max:2,editable:true,targets:[],value:{type:'evilNeighborCount',count:1}} } };
   const send = vi.fn(() => true);
   render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  fireEvent.click(screen.getByRole('button', { name: '1（真实结果）' }));
   fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:action.id,answer:{type:'evilNeighborCount',count:1}});
   expect(screen.queryByText('已选择不指定角色。')).toBeNull();

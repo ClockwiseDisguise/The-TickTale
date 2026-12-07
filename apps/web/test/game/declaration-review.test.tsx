@@ -30,7 +30,7 @@ it.each([true, false])('lets the storyteller allow or block the current private 
   expect(dialog.textContent).toContain(review.claim.text);
   expect(dialog.textContent).toContain('玩家1');
   expect(within(dialog).queryByRole('button', { name: '关闭弹窗' })).toBeNull();
-  fireEvent.click(within(dialog).getByRole('button', { name: allow ? '公开' : '驳回' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: allow ? '公开并公布结果' : '驳回' }));
   expect(game.commands).toEqual([{ type: 'reviewDeclaration', id: 'review-1', actorId: '1', value: 1, yes: allow }]);
   expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
 });
@@ -40,8 +40,8 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   const game = openRoom(state);
   const waiting = screen.getByRole('dialog', { name: title });
   expect(waiting.textContent).toContain('你提交了公开声明。');
-  expect(waiting.textContent).toContain('等待说书人确认');
-  expect(within(waiting).queryByRole('button', { name: '公开' })).toBeNull();
+  expect(waiting.textContent).toContain('声明已提交，等待处理。');
+  expect(within(waiting).queryByRole('button', { name: '公开并公布结果' })).toBeNull();
   expect(within(waiting).queryByRole('button', { name: '继续' })).toBeNull();
   const blocked = { ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } };
   game.update(blocked);
@@ -57,8 +57,8 @@ it('lets the author acknowledge approved text while another player never sees pr
   const state = playerSnapshot({ phase: 'day', pendingDeclarationReview: review });
   const game = openRoom(state);
   game.update({ ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: true } });
-  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已通过该声明');
-  fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '继续' }));
+  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('声明正在处理。');
+  expect(within(screen.getByRole('dialog', { name: title })).queryByRole('button', { name: '继续' })).toBeNull();
   game.update({ ...state, selfSeatId: 's2' });
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
   expect(document.body.textContent).not.toContain(review.claim.text);
@@ -84,7 +84,7 @@ it('prioritizes a new pending review over the storyteller previous outcome', () 
     declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } }));
   const dialog = screen.getByRole('dialog', { name: title });
   expect(dialog.textContent).toContain('玩家2');
-  expect(within(dialog).getByRole('button', { name: '公开' })).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: '公开并公布结果' })).toBeTruthy();
   expect(within(dialog).queryByRole('button', { name: '继续' })).toBeNull();
 });
 
@@ -98,7 +98,7 @@ it('lets a simulation author switch to the storyteller to review the waiting dec
 it('unlocks an unconfirmed storyteller review after reconnecting to the same authoritative pending review', () => {
   const state = hostSnapshot({ phase: 'day', pendingDeclarationReview: review });
   const game = openRoom(state);
-  const allow = () => within(screen.getByRole('dialog', { name: title })).getByRole<HTMLButtonElement>('button', { name: '公开' });
+  const allow = () => within(screen.getByRole('dialog', { name: title })).getByRole<HTMLButtonElement>('button', { name: '公开并公布结果' });
   fireEvent.click(allow());
   expect(allow().disabled).toBe(true);
   game.update({ ...state, network: { ...state.network, connection: 'disconnected' } });

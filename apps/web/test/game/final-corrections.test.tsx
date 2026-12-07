@@ -18,9 +18,10 @@ beforeEach(()=>{vi.stubGlobal('ResizeObserver',class {observe(){}disconnect(){}}
 afterEach(() => {cleanup(); vi.restoreAllMocks();vi.unstubAllGlobals();});
 it.each([false,true])('requires explicit ghost consent after real Slayer death and reconnect (recover=%s)', async recover => {
  const registry=createTestRegistry(); for(const role of [slayer,virgin,scarletWoman]) registry.register(role);
- const game=createGameSession({roomId:'100001' as RoomId,gameId:'consent-game' as GameId,registry,random:createTestRandom()});
+ const game=createGameSession({roomId:'100001' as RoomId,gameId:'consent-game' as GameId,registry,random:createTestRandom(),now:()=>clock});
  const roles=['slayer','virgin','monk','scarlet-woman','imp'];
  const st={kind:'storyteller'} as const;
+ let clock=0;
  let adapter: ReturnType<typeof createRemoteAdapter> | undefined;
  try {
  await game.start({gameId:game.gameId,script:{roles,minPlayers:5,maxPlayers:5},seats:roles.map((role,i)=>({seat:i+1,role})),options:{spectatorVisibility:'public'}});
@@ -32,8 +33,9 @@ it.each([false,true])('requires explicit ghost consent after real Slayer death a
  const hit=game.interruptDeclaration({type:'publicClaim',claim:{type:'slayer',target:5,intentId:'unsealed-death'}},{kind:'player',seat:1});
  await expect.poll(()=>game.snapshot(st).pendingDeclarationReview?.id).toBe('unsealed-death');
  await game.dispatch({type:'reviewDeclaration',id:'unsealed-death',actor:1,day:1,allow:true},st);
- await expect.poll(()=>game.pending.some(p=>p.kind==='storyteller')).toBe(true);
- game.answer(game.pending.find(p=>p.kind==='storyteller')!.id,{confirmed:true},true); await hit;
+ await expect.poll(()=>game.snapshot(st).declarationPresentation?.stage).toBe('revealing');
+ clock=game.snapshot(st).declarationPresentation!.revealAt;game.tick();
+ await hit;
  transport.request.mockImplementation((request: import('@ticktale/protocol').ClientRequest) => Promise.resolve(
   request.type === 'session.journal' ? game.journalPage({kind:'player',seat:5},{...request.payload,limit:500}) : {accepted:true}
  ));

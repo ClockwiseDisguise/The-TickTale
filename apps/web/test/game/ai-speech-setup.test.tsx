@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const section = () => within(screen.getByRole('region', { name: 'AI 发言节奏' }));
 const radio = (name: string) => section().getByRole<HTMLInputElement>('radio', { name });
 const input = (name: string) => section().getByLabelText<HTMLInputElement>(name);
-const save = () => section().getByRole<HTMLButtonElement>('button', { name: '保存发言节奏' });
+const save = () => section().getByRole<HTMLButtonElement>('button', { name: '保存' });
 const openAdvanced = () => fireEvent.click(section().getByText('高级设置'));
 
 it('blocks AI-led game start from the first unsaved edit until the server echoes the save', () => {
@@ -119,7 +119,7 @@ it('echoes custom ranges and lets the room host clear one override before distri
   } });
 });
 
-it('resets the draft from a new authoritative configuration and on loss of lobby edit authority', () => {
+it('resets the draft from a new authoritative configuration and locks it without edit authority', () => {
   const send = vi.fn(() => true);
   const snapshot = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true });
   const view = render(<PublicSetupPanel snapshot={snapshot} send={send} />);
@@ -137,14 +137,14 @@ it('resets the draft from a new authoritative configuration and on loss of lobby
   expect(save().disabled).toBe(true);
   fireEvent.click(radio('紧凑'));
   view.rerender(<PublicSetupPanel snapshot={{ ...updated, isRoomHost: false }} send={send} />);
-  expect(section().queryByRole('radio')).toBeNull();
+  expect(section().getAllByRole('radio').every(option => (option as HTMLInputElement).disabled)).toBe(true);
   expect(section().getByText('舒缓')).toBeTruthy();
-  expect(section().queryByRole('button', { name: '保存发言节奏' })).toBeNull();
+  expect(section().queryByRole('button', { name: '保存' })).toBeNull();
   view.rerender(<PublicSetupPanel snapshot={updated} send={send} />);
-  expect(radio('舒缓').checked).toBe(true);
-  expect(save().disabled).toBe(true);
+  expect(radio('紧凑').checked).toBe(true);
+  expect(save().disabled).toBe(false);
   view.rerender(<PublicSetupPanel snapshot={{ ...updated, rolesDealt: true }} send={send} />);
-  expect(section().queryByRole('radio')).toBeNull();
+  expect(section().getAllByRole('radio').every(option => (option as HTMLInputElement).disabled)).toBe(true);
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -152,7 +152,7 @@ it('keeps a non-host storyteller’s speech settings read-only alongside role pr
   const snapshot = hostSnapshot({ phase: 'setup', isRoomHost: false, aiSpeech: { preset: 'relaxed' } });
   render(<SettingsPanel room={room} snapshot={snapshot} send={() => true} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
   expect(section().getByText('舒缓')).toBeTruthy();
-  expect(section().queryByRole('radio')).toBeNull();
+  expect(section().getAllByRole('radio').every(option => (option as HTMLInputElement).disabled)).toBe(true);
   expect(screen.getByRole('heading', { name: '座位与角色' })).toBeTruthy();
 });
 

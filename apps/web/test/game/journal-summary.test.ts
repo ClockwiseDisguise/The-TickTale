@@ -12,7 +12,7 @@ it('collapses only initial identity receipts for the storyteller while retaining
     journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'monk', alignment: 'good' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.map(row => row.text)).toEqual(['已向所有玩家分发身份', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
+  expect(rows.map(row => row.text)).toEqual(['已向所有玩家分发身份。', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
   expect(rows[0]!.entries).toHaveLength(2);
   expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 1 })[0]!.text).toContain('你的角色是洗衣妇');
 });
@@ -25,7 +25,7 @@ it('retains evil recognition receipts without a redundant successful-action sent
     journalEntry(3, { type: 'action.resolved', role: 'imp', abilityKey: 'recognition', outcome: 'effective' }, action),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.map(row => row.text).join('')).toContain('5号是恶魔');
+  expect(rows.map(row => row.text).join('')).toContain('5号（小恶魔）是恶魔');
   expect(rows.map(row => row.text).join('')).not.toMatch(/邪恶互认已生效|开始邪恶互认/);
   expect(rows.flatMap(row => row.entries)).toHaveLength(3);
 });
@@ -39,7 +39,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(5, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.at(-1)!.text).toBe('已向所有玩家分发身份');
+  expect(rows.at(-1)!.text).toBe('已向所有玩家分发身份。');
   expect(rows.at(-1)!.entries).toHaveLength(2);
   expect(rows.flatMap(row => row.entries)).toHaveLength(entries.length);
   const firstNight = [...entries,
@@ -47,7 +47,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(7, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const later = summarizeJournal(firstNight, { storyteller: true });
-  expect(later.filter(row => row.text === '已向所有玩家分发身份')).toHaveLength(1);
+  expect(later.filter(row => row.text === '已向所有玩家分发身份。')).toHaveLength(1);
   expect(later.at(-1)!.text).toContain('收到的身份是小恶魔');
   expect(later.flatMap(row => row.entries)).toHaveLength(firstNight.length);
 });
@@ -64,8 +64,8 @@ function divination(yes = false): JournalEntry[] {
 
 it('merges a player choice with the actual false receipt and keeps partial delivery readable', () => {
   const entries = personalJournalEntries(divination(), 5);
-  expect(summarizeJournal(entries, { selfSeat: 5 }).map(row => row.text)).toEqual(['你选择了2号和7号，得知他们之中没有恶魔。']);
-  expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 5 })[0]!.text).toBe('你选择了2号和7号。');
+  expect(summarizeJournal(entries, { selfSeat: 5 }).map(row => row.text)).toEqual(['你选择占卜2号和7号，得知他们之中没有恶魔。']);
+  expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 5 })[0]!.text).toBe('你选择占卜2号和7号。');
   expect(entries).toHaveLength(2);
 });
 
@@ -90,7 +90,7 @@ it('uses neutral impairment wording for older entries without status and identif
   expect(summarizeJournal(entries, { storyteller: true })[0]!.text).not.toContain('5号中毒');
   entries[0] = journalEntry(1, { type: 'action.started', role: 'fortuneteller', sourceRole: 'drunk', abilityKey: 'divination', mode: 'simulated' }, { actorSeat: 5, actionId: 'divination' });
   const text = summarizeJournal(entries, { storyteller: true })[0]!.text;
-  expect(text).toContain('5号酒鬼以占卜师身份选择了2号和7号');
+  expect(text).toContain('5号酒鬼以占卜师身份选择占卜2号和7号');
   expect(text).toContain('参考结果');
 });
 
@@ -108,7 +108,7 @@ it('keeps cross-recipient messages separate and never includes truth in personal
 it('does not infer selection or unique truth from unlinked or incomplete receipts', () => {
   const entries = divination().map(entry => ({ ...entry, actionId: undefined }));
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows).toHaveLength(4);
+  expect(rows).toHaveLength(3);
   expect(rows[2]!.text).not.toContain('本应');
   expect(rows[2]!.text).not.toContain('选择');
 });
@@ -125,8 +125,8 @@ it('does not describe information about different seats as information about the
   const entries = personalJournalEntries(divination(), 5);
   entries[1] = journalEntry(3, { type: 'information.received', recipientSeat: 5, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 1 }, { seat: 4 }], yes: false } }, { actorSeat: 5, actionId: 'divination' });
   const text = summarizeJournal(entries, { selfSeat: 5 })[0]!.text;
-  expect(text).toContain('选择了2号和7号');
-  expect(text).toContain('1号和4号之中没有恶魔');
+  expect(text).toContain('选择占卜2号和7号');
+  expect(text).toContain('1号和4号中没有恶魔');
   expect(text).not.toContain('他们之中');
 });
 
@@ -262,12 +262,12 @@ it('merges multi-step choices, role-change identity receipts, Vortox/Philosopher
     journalEntry(24, { type: 'action.resolved', role: 'fortuneteller', abilityKey: 'divination', outcome: 'ineffective', reason: 'vortox', referenceMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 7 }], yes: true } }, philoAction),
   ];
   const [philoRow] = summarizeJournal(philoEntries, { storyteller: true });
-  expect(philoRow!.text).toContain('3号哲学家使用占卜师能力选择了2号和7号');
+  expect(philoRow!.text).toContain('3号哲学家使用占卜师能力选择占卜2号和7号');
   expect(philoRow!.text).toContain('受涡流影响，实际告知「没有恶魔」');
   expect(philoRow!.text).toContain('本次查验中7号陌客被视为小恶魔');
 });
 
-it('unifies multi-recipient evil recognition and demon bluffs without second-person pronoun leaks', () => {
+it('keeps multi-recipient evil recognition and demon bluffs readable without second-person pronoun leaks', () => {
   const rec = { actionId: 'rec-1', actorSeat: 5 };
   const entries = [
     journalEntry(1, { type: 'action.started', role: 'imp', abilityKey: 'recognition', mode: 'actual' }, rec),
@@ -278,9 +278,11 @@ it('unifies multi-recipient evil recognition and demon bluffs without second-per
     journalEntry(6, { type: 'action.resolved', role: 'imp', abilityKey: 'recognition', outcome: 'effective' }, rec),
   ];
   const storyRows = summarizeJournal(entries, { storyteller: true });
-  expect(storyRows).toHaveLength(1);
-  expect(storyRows[0]!.text).toBe('邪恶阵营完成互认：5号是恶魔（小恶魔），爪牙为2号和7号；恶魔获知伪装角色：厨师、僧侣、圣徒。');
-  expect(storyRows[0]!.text).not.toMatch(/你的|你是/);
+  expect(storyRows.map(row => row.text)).toEqual([
+    '邪恶阵营完成互认：5号（小恶魔）是恶魔，爪牙为2号和7号。',
+    '5号得知，伪装角色是厨师、僧侣、圣徒。',
+  ]);
+  expect(storyRows.map(row => row.text).join('')).not.toMatch(/你的|你是/);
 
   const demonPersonal = summarizeJournal(personalJournalEntries(entries, 5), { selfSeat: 5 });
   expect(demonPersonal.map(r => r.text)).toEqual(['你得知，你的爪牙是2号和7号；伪装角色是厨师、僧侣、圣徒。']);

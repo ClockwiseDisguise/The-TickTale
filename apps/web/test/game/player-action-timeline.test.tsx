@@ -40,7 +40,7 @@ it.each(results)('keeps the %s selection and delivered result in one visual card
   open([selection(roleId), selection(roleId, { id: 'delivered', stepIndex: 1, cardStage: 'delivered', targets: [], information: info })]);
   expect(screen.getByLabelText('当前张数与总张数').textContent).toBe('1 / 1');
   const panel = screen.getByRole('tabpanel');
-  expect(within(panel).getByRole('status').textContent).toBe('信息已送达');
+  expect(within(panel).getByRole('status').textContent).toBe('已收到');
   expect(panel.textContent).toContain('玩家2');
   if (roleId === 'Chambermaid') expect(panel.textContent).toContain('玩家3');
 });
@@ -54,7 +54,7 @@ it('updates the same viewed card when a journal receipt arrives after acceptance
   view.rerender(<MyRolePanel {...props} snapshot={{ ...snapshot, nightInformation: [receipt()] }} />);
   expect(screen.getByRole('tabpanel')).toBe(panel);
   expect(screen.getByLabelText('当前张数与总张数').textContent).toBe('1 / 1');
-  expect(within(panel).getByRole('status').textContent).toBe('信息已送达');
+  expect(within(panel).getByRole('status').textContent).toBe('已收到');
 });
 
 it('preserves repeated receipts and independent identity notifications', () => {
@@ -107,7 +107,7 @@ it.each([false, true])('composes paginated journal choices with a receipt (nativ
     actionHistory: native ? [nativeReceipt] : [], nightInformation: [info], journal: [chosen, delivered],
   })} send={() => true} begin={() => {}} now={0} />);
   expect(screen.getByLabelText('当前张数与总张数').textContent).toBe('1 / 1');
-  expect(within(screen.getByRole('tabpanel')).getByRole('status').textContent).toBe('信息已送达');
+  expect(within(screen.getByRole('tabpanel')).getByRole('status').textContent).toBe('已收到');
 });
 
 it('keeps revealed history when its raw event ID only shares a suffix with a native event', () => {
