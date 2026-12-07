@@ -4,24 +4,22 @@ import { createRoutineConfirmationControl } from '../src/routine-confirmation.js
 import { createGameSession } from '../src/game-session.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
-it('automates only newly opened routine confirmations and leaves existing/manual questions pending', async () => {
+it('automates only newly opened confirmations and leaves existing or non-confirmation questions pending', async () => {
   const gateway = createDecisionGateway();
   const control = createRoutineConfirmationControl(gateway, () => {});
-  const open = (id: string, confirmationPolicy?: string, form = 'confirmation', kind = 'storyteller') => {
-    const promise = gateway.open({ id: id as DecisionId, kind, question: { confirmationPolicy, form: { type: form } }, parse: answer => answer });
+  const open = (id: string, form = 'confirmation') => {
+    const promise = gateway.open({ id: id as DecisionId, kind: 'storyteller', question: { form: { type: form } }, parse: answer => answer });
     control.opened(gateway.pending().find(decision => decision.id === id)!);
     return promise;
   };
-  const old = open('old', 'routine');
+  const old = open('old');
   control.set(false);
-  const required = open('required', 'required');
-  const unknown = open('unknown');
-  const information = open('information', 'routine', 'information');
-  const automated = open('automated', 'routine');
+  const information = open('information', 'information');
+  const automated = open('automated');
   expect(await automated).toEqual({ confirmed: true });
-  expect(gateway.pending().map(decision => decision.id)).toEqual(['old', 'required', 'unknown', 'information']);
+  expect(gateway.pending().map(decision => decision.id)).toEqual(['old', 'information']);
   for (const decision of gateway.pending()) gateway.answer(decision.id, { confirmed: true });
-  await Promise.all([old, required, unknown, information]);
+  await Promise.all([old, information]);
   control.dispose(); gateway.close();
 });
 
@@ -30,7 +28,7 @@ it('records one accepted choice and effect when a request is replayed after auto
   registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {
     await ctx.action.run('test', async () => {
       await ctx.choose.player({ prompt: 'Choose', candidates: [{ seat: 2, alive: true }] });
-      await ctx.storyteller.decide({ type: 'freeform', prompt: 'Routine', confirmationPolicy: 'routine',
+      await ctx.storyteller.decide({ type: 'freeform', prompt: 'Routine',
         form: { type: 'confirmation' }, schema: { parse: value => value } });
       ctx.action.resolve({ outcome: 'effective' });
     });

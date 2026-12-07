@@ -5,7 +5,7 @@ export type { JsonValue } from '../domain/json.js';
 import type { RegistrationOption, RegistrationQuery, RegisteredIdentity } from '../registration/registration-context.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { GameInformation } from '../journal/index.js';
-import type { ActionPresentationRef, ChoicePresentation, ConfirmationPolicy } from '../action/presentation.js';
+import type { ActionPresentationRef, ChoicePresentation } from '../action/presentation.js';
 
 export interface QuestionSchema<TResult> { // 自定义问题的答案校验器：只要有 parse(value) 返回 TResult 就行（Zod 也符合）
   parse(value: unknown): TResult;
@@ -33,8 +33,6 @@ export function validPlayerCountRange({ min, max, allowedCounts }: PlayerCountRa
 /** 展示来源，不参与决策授权；宿主从上下文身份填入。 */
 export interface QuestionSource {
   readonly presentation?: ActionPresentationRef;
-  /** Unmarked confirmations require an explicit ruling. */
-  readonly confirmationPolicy?: ConfirmationPolicy;
   /** Original ability read; actorSeat/roleId still describe the responding plugin. */
   readonly registrationQuery?: RegistrationQuery;
   readonly actorSeat?: number;

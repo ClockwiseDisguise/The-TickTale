@@ -66,7 +66,7 @@ async function attack(ctx: NightContext): Promise<void> {
       if (currentSource(ctx)) await ctx.update(draft => {
         draft.state.shabaloth = { selectedNight: ctx.nightNumber, targets: [...chosen], originActionId: ctx.action.id! } satisfies ShabalothRecord;
       });
-      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
+      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
       if (impaired(ctx) || !currentSource(ctx)) continue;
       const result = await ctx.kill(target, { tags: ['demon-ability'] });
       deaths += result.actuallyDied.length;

@@ -25,7 +25,7 @@ async function chooseWard(ctx: NightContext): Promise<void> {
       prompt: '僧侣：选择一名除你以外的玩家，当晚恶魔的负面能力对他无效',
       candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
     });
-    await confirmAction(ctx, { action: 'protect', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'protect', targets: [target.seat], impaired: impaired(ctx) });
     const previous = monkRecord(ctx);
     await ctx.update(draft => {
       delete draft.state.monk;

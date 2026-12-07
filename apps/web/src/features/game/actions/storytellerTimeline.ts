@@ -138,7 +138,7 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
           join(current, action); consumed.add(action.id);
         } else current = items.get(action.id)!;
         current.informationQuestion = true;
-      } else if (kind === 'storyteller' && type === 'confirmation' && (action.decision?.confirmationPolicy ?? action.confirmationPolicy) === 'routine') {
+      } else if (kind === 'storyteller' && type === 'confirmation') {
         const targets = referenceTargets(action, seats);
         const reference = record(action.decision?.reference ?? action.cardReference);
         const role = reference.role ?? reference.chosenRole ?? reference.guessedRole;

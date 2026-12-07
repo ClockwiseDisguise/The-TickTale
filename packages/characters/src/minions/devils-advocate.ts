@@ -27,7 +27,7 @@ async function protect(ctx: NightContext): Promise<void> {
       prompt: '魔鬼代言人：选择一名与上个夜晚不同的存活玩家，他明天白天不会死于处决',
       candidates: ctx.players.filter(player => player.alive && player.seat !== lastTarget).map(playerRef),
     });
-    await confirmAction(ctx, { action: 'protect-execution', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'protect-execution', targets: [target.seat], impaired: impaired(ctx) });
     await endProtection(ctx);
     const effective = !impaired(ctx) && ctx.ability.active;
     // 醉毒下仍记住所选玩家，但不建立恢复后才突然出现的真实保护。

@@ -173,11 +173,11 @@ async function learnFalseInformation(ctx: PluginContext, truth: GameInformation,
 
 /** Shared acknowledgment for night effects and later day ceremonies. */
 export async function confirmAction(ctx: PluginContext, preview: JsonValue,
-  options: string | { readonly prompt?: string; readonly confirmationPolicy?: 'routine' | 'required' } = {},
+  options: string | { readonly prompt?: string } = {},
 ): Promise<void> {
-  const { prompt = '请确认本次行动；执行时将重新检查状态与保护', confirmationPolicy = 'required' } = typeof options === 'string' ? { prompt: options } : options;
+  const { prompt = '请确认本次行动；执行时将重新检查状态与保护' } = typeof options === 'string' ? { prompt: options } : options;
   await ctx.storyteller.decide({
-    type: 'freeform', prompt, confirmationPolicy,
+    type: 'freeform', prompt,
     form: { type: 'confirmation' }, reference: preview,
     schema: { parse(value: unknown) {
       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1 || (value as { confirmed?: unknown }).confirmed !== true) throw new Error('confirmation requires { confirmed: true }');

@@ -55,7 +55,7 @@ async function revenge(ctx: NightContext): Promise<void> {
   await ctx.action.run('kill', async () => {
     await ctx.update(draft => { draft.state.godfather = { resolvedDay: ctx.clock.dayNumber } satisfies GodfatherRecord; });
     const target = await ctx.choose.player({ prompt: '教父：今天有外来者死亡，选择一名玩家，他死亡', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target) });
     if (impaired(ctx) || !ctx.ability.active) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

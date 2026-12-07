@@ -47,7 +47,7 @@ async function attack(ctx: NightContext): Promise<void> {
   await ctx.action.run('kill', async () => {
     const target = await ctx.choose.player({ prompt: '亡骨魔：选择一名玩家，他死亡；被你杀死的爪牙保留能力', candidates: ctx.players.map(playerRef) });
     ctx.attack.record({ kind: 'attack', targets: [target.seat] });
-    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     const minion = ctx.players.find(player => player.seat === target.seat);
     const canRetain = minion?.alive && minion.team === 'minion';

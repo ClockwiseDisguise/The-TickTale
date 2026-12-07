@@ -6,7 +6,7 @@ import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
 import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
 import { identifierSchema, roomCodeSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
-import { actionCardSchema, actionPresentationRefSchema, phaseCompletionSchema, confirmationPolicySchema, choicePresentationSchema } from './action-cards.js';
+import { actionCardSchema, actionPresentationRefSchema, phaseCompletionSchema, choicePresentationSchema } from './action-cards.js';
 
 export const roleSchema = z.strictObject({
   id: identifierSchema, name: z.string().min(1).max(40), enabled: z.boolean(),
@@ -92,7 +92,7 @@ export const decisionSchema = z.strictObject({
   type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
   prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
-  presentation: actionPresentationRefSchema.optional(), confirmationPolicy: confirmationPolicySchema.optional(),
+  presentation: actionPresentationRefSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   allowedCounts: z.array(z.number().int().min(0).max(20)).max(21).optional(),
@@ -127,7 +127,7 @@ export const decisionSchema = z.strictObject({
     || (decision.type === 'roleListInformation') !== !!decision.roleListInformation
     || (decision.type === 'informationPlan') !== !!decision.informationPlan
     || (decision.type === 'informationPlanFilter') !== !!decision.informationPlanFilter
-    || (decision.kind !== 'storyteller' && (decision.confirmationPolicy || decision.subjectiveInformation || decision.fishermanAdvice || decision.roleListInformation || decision.informationPlan || decision.informationPlanFilter))
+    || (decision.kind !== 'storyteller' && (decision.subjectiveInformation || decision.fishermanAdvice || decision.roleListInformation || decision.informationPlan || decision.informationPlanFilter))
     || (decision.kind !== 'storyteller' && (decision.reference !== undefined || decision.information || decision.grimoire || decision.registration || decision.dreamerInformation || decision.savantInformation || decision.artistInformation || decision.madness || decision.booleanRuling || decision.type === 'confirmation'))
     || (decision.information?.shape === 'number' && decision.information.min > decision.information.max)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent typed storyteller form' });

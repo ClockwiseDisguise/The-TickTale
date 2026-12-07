@@ -32,7 +32,7 @@ function receipt(id = 'delivered', stepIndex = 6, patch: Partial<NightAction> = 
 }
 function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}): NightAction {
   return chosen(id, stepIndex, { roleId: 'Monk', cardFamily: 'review', decisionKind: 'storyteller', decisionType: 'confirmation',
-    confirmationPolicy: 'routine', cardReference: { action: 'protect', targets: [2], impaired: false }, targets: [],
+    cardReference: { action: 'protect', targets: [2], impaired: false }, targets: [],
     ...patch });
 }
 const seats = hostSnapshot().seats;
@@ -85,7 +85,7 @@ it('keeps a routine confirmation on its chosen target and submits its current ca
   const choice = chosen('protection-choice', 0, { roleId: 'Monk', targets: ['s2'] });
   const confirmation = routine('protection-confirmation', 2, { stage: 'decision', status: 'active', canAnswer: true, cardStage: 'editing',
     decision: { ...targetAction('Monk').decision!, id: 'confirm-decision', kind: 'storyteller', ownerSeat: undefined,
-      type: 'confirmation', confirmationPolicy: 'routine', reference: { action: 'protect', targets: [2], impaired: false } } });
+      type: 'confirmation', reference: { action: 'protect', targets: [2], impaired: false } } });
   const send = vi.fn(() => true);
   const props = { room, send, begin: () => {}, now: 0, confirm: () => {} };
   const view = render(<DecisionsPanel {...props} snapshot={hostSnapshot({ queue: [choice, confirmation] })} />);
@@ -105,7 +105,7 @@ it('keeps each knife, required ruling and passive result independent within one 
   const second = chosen('knife-2', 5, { roleId: 'Po', targets: ['s3'] });
   const death = chosen('death-1', 3, { roleId: 'Po', cardFamily: 'result', decisionKind: undefined, decisionType: undefined,
     targets: ['s2'], content: { type: 'status', key: 'history.settled', targets: [2] } });
-  const required = routine('required-registration', 8, { roleId: 'Po', confirmationPolicy: 'required' });
+  const required = routine('required-registration', 8, { roleId: 'Po' });
   const protection = { ...death, id: 'protected', stepIndex: 9, roleId: 'Monk', actorId: 's4', content: { type: 'status' as const, key: 'history.protected' as const, targets: [3] } };
   const items = composeStorytellerTimeline([first, routine('confirm-1', 2, { roleId: 'Po' }), death, second,
     routine('confirm-2', 7, { roleId: 'Po', cardReference: { action: 'kill', targets: [3] } }), required, protection], seats);

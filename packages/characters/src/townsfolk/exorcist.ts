@@ -17,7 +17,7 @@ async function exorcise(ctx: NightContext): Promise<void> {
       prompt: '驱魔人：选择一名与上个夜晚不同的玩家，若他是恶魔，他今晚不会因自身能力被唤醒',
       candidates: ctx.players.filter(player => player.seat !== lastTarget).map(playerRef),
     });
-    await confirmAction(ctx, { action: 'exorcise', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'exorcise', targets: [target.seat], impaired: impaired(ctx) });
     // 即使醉毒也移动“被选择”标记，限制下一夜的目标。
     await ctx.update(draft => { draft.state.exorcist = { lastTarget: target.seat } satisfies ExorcistRecord; });
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {

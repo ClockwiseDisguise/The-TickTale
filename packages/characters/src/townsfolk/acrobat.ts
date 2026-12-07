@@ -27,7 +27,7 @@ async function observe(ctx: PluginContext): Promise<void> {
 async function choose(ctx: NightContext): Promise<void> {
   await ctx.action.run('observe', async () => {
     const target = await ctx.choose.player({ prompt: '杂技演员：选择一名玩家；他今晚醉酒或中毒时，你死亡', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'observe', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'observe', targets: [target.seat], impaired: impaired(ctx) });
     // 选择仍然被保存；莽夫可在选择发生时先使杂技演员醉酒。
     await ctx.update(draft => { draft.state.acrobat = { target: target.seat, night: ctx.nightNumber } satisfies AcrobatRecord; });
     ctx.action.resolve({ outcome: impaired(ctx) ? 'ineffective' : 'scheduled', targetSeat: target.seat });

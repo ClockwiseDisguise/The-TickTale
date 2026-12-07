@@ -30,14 +30,14 @@ async function attack(ctx: NightContext): Promise<void> {
         : await ctx.choose.player(options);
       if (!target) {
         ctx.attack.record({ kind: 'charge', targets: [] });
-        await confirmAction(ctx, { action: 'charge', targets: [], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+        await confirmAction(ctx, { action: 'charge', targets: [], impaired: impaired(ctx) });
         if (currentSource(ctx)) await ctx.update(draft => { draft.state.po = { charged: true } satisfies PoRecord; });
         ctx.action.resolve({ outcome: currentSource(ctx) ? 'scheduled' : 'ineffective' });
         return;
       }
       chosen.push(target.seat);
       ctx.attack.record({ kind: 'attack', targets: [target.seat] });
-      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, attacks, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
+      await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, attacks, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
       if (currentSource(ctx) && index === 0) await ctx.update(draft => { draft.state.po = { charged: false } satisfies PoRecord; });
       if (impaired(ctx) || !currentSource(ctx)) continue;
       const result = await ctx.kill(target, { tags: ['demon-ability'] });

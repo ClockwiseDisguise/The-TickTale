@@ -26,7 +26,7 @@ async function chooseTarget(ctx: NightContext): Promise<void> {
       candidates: ctx.players,
     });
     ctx.attack.record({ kind: 'attack', targets: [target.seat] });
-    await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'poison', targets: [target.seat], impaired: impaired(ctx), ...ctx.preview.effect(target, 'poisoned') });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'pukka') {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat
@@ -108,7 +108,7 @@ async function resolvePrevious(ctx: NightContext): Promise<void> {
     if (!target) throw new Error(`普卡的旧目标座位 ${poisoning.target} 不存在`);
 
     await confirmAction(ctx, { action: 'settle-poison', targets: [target.seat], impaired: impaired(ctx),
-      ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' }, { confirmationPolicy: 'routine' });
+      ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== 'pukka') return;
     if (ctx.effects.get(effectId)?.state !== 'active'
       || !record(ctx)?.poisonings.some(item => item.effectId === effectId && !item.settling)) continue;

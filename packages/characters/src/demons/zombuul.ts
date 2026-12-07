@@ -35,7 +35,7 @@ async function killWhenNoDayDeath(ctx: NightContext): Promise<void> {
     await confirmAction(ctx, {
       action: 'kill', targets: [target.seat], impaired: impaired(ctx),
       ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only',
-    }, { confirmationPolicy: 'routine' });
+    });
     if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

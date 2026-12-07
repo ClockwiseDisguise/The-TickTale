@@ -8,7 +8,7 @@ type Card = Mutable<ActionCard>;
 type Source = ChoicePresentation & { actorSeat?: number; roleId?: string; presentation?: ActionPresentationRef;
   type?: string;
   prompt?: string; grantedByOther?: true; reference?: StorytellerCardDetails['reference'];
-  confirmationPolicy?: 'routine' | 'required'; form?: { type?: string;
+  form?: { type?: string;
     plan?: { id: string; revision: number; options: readonly { id: string; message: unknown }[] } } };
 const phaseOf = ({ phase, day }: Clock): PhaseKey => phase === 'night' ? `N${day + 1}` : `D${day}`;
 const keyOf = (ref: ActionPresentationRef) => `${ref.actionId}:step:${ref.stepIndex}`;
@@ -50,7 +50,6 @@ export function createActionCardState(perceived: (seat: number) => string | unde
           ...(source.actorSeat === undefined ? {} : { sourceSeat: source.actorSeat }),
           ...(source.roleId ? { sourceRoleId: source.roleId } : {}),
           ...(source.reference === undefined ? {} : { reference: structuredClone(source.reference) }),
-          ...(source.confirmationPolicy ? { confirmationPolicy: source.confirmationPolicy } : {}),
         } };
       truth.set(key, card);
       return card;

@@ -12,7 +12,7 @@ async function curse(ctx: NightContext): Promise<void> {
   if (!sourceActive(ctx) || countLivingPlayers(ctx) <= 3) { await clear(ctx); return; }
   await ctx.action.run('curse', async () => {
     const target = await ctx.choose.player({ prompt: '女巫：选择一名玩家，如果他明天白天发起提名，他死亡', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'curse', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'curse', targets: [target.seat], impaired: impaired(ctx) });
     if (!sourceActive(ctx) || impaired(ctx) || countLivingPlayers(ctx) <= 3) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     await ctx.update(draft => { draft.state.witch = { target: target.seat } satisfies WitchRecord; });
     ctx.action.resolve({ outcome: 'effective', targetSeat: target.seat });

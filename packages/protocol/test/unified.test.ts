@@ -5,7 +5,7 @@ describe('canonical transport', () => {
   it('keeps storyteller card details out of strict player cards and historical decisions', () => {
     const card = { viewer:'storyteller',cardId:'action:1:0',actionId:'action:1',groupId:'night:1:0',stepIndex:0,phaseKey:'N1',
       family:'review',stage:'settled',revision:1,canSubmit:false,content:{type:'status',key:'history.settled'},
-      storytellerDetails:{actualRoleId:'drunk',reference:{poisoned:true},confirmationPolicy:'routine',questionKind:'storyteller',questionType:'confirmation'} };
+      storytellerDetails:{actualRoleId:'drunk',reference:{poisoned:true},questionKind:'storyteller',questionType:'confirmation'} };
     expect(actionCardSchema.safeParse(card).success).toBe(true);
     expect(actionCardSchema.safeParse({...card,viewer:'player'}).success).toBe(false);
     const {storytellerDetails,...base}=card;

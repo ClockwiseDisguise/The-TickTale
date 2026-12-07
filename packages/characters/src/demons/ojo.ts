@@ -12,7 +12,7 @@ async function killCharacter(ctx: NightContext): Promise<void> {
     const chosen = await ctx.choose.role({ prompt: '奥赫：选择一个角色；在场时该角色死亡，不在场时由说书人决定死亡玩家', candidates: ctx.scriptRoles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
     if (impaired(ctx) || !ctx.ability.active) {
       ctx.attack.record({ kind: 'attack', targets: [], selectedRole: chosen.id });
-      await confirmAction(ctx, { action: 'kill-character', chosenRole: chosen.id, impaired: true }, { confirmationPolicy: 'routine' });
+      await confirmAction(ctx, { action: 'kill-character', chosenRole: chosen.id, impaired: true });
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired' });
       return;
     }
@@ -28,7 +28,7 @@ async function killCharacter(ctx: NightContext): Promise<void> {
     ctx.attack.record({ kind: 'attack', targets: targets.map(target => target.seat), selectedRole: chosen.id });
     let deaths = 0;
     for (const target of targets) {
-      if (matches.length === 1) await confirmAction(ctx, { action: 'kill-character', chosenRole: chosen.id, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }) }, { confirmationPolicy: 'routine' });
+      if (matches.length === 1) await confirmAction(ctx, { action: 'kill-character', chosenRole: chosen.id, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }) });
       if (impaired(ctx) || !ctx.ability.active) break;
       const result = await ctx.kill(target, { tags: ['demon-ability'] });
       deaths += result.actuallyDied.length;

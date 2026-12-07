@@ -14,7 +14,7 @@ async function gamble(ctx: NightContext): Promise<void> {
     });
     await confirmAction(ctx, {
       action: 'guess-role', targets: [target.seat], guessedRole: guess.id, impaired: impaired(ctx),
-    }, { confirmationPolicy: 'routine' });
+    });
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

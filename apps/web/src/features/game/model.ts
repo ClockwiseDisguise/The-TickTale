@@ -19,7 +19,7 @@ export interface NightAction {
   cardRecipientIds?: string[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
   decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
-  confirmationPolicy?: 'routine' | 'required'; cardReference?: unknown;
+  cardReference?: unknown;
   cardActualResult?: unknown;
   cardId?: string; eventId?: string; groupId?: string; actionId?: string; parentActionId?: string; stepIndex?: number; revision?: number;
   phaseKey?: `N${number}` | `D${number}`;

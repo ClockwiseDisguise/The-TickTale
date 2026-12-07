@@ -37,7 +37,7 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       ...(card.viewer === 'storyteller' ? { effects: storytellerDetails(card, id => roleById(uiRole(id))?.name ?? id, name),
         ...(card.storytellerDetails.recipientSeat !== undefined ? { cardRecipientId: String(card.storytellerDetails.recipientSeat) } : {}),
         decisionKind: card.storytellerDetails.questionKind, decisionType: card.storytellerDetails.questionType,
-        confirmationPolicy: card.storytellerDetails.confirmationPolicy, cardReference: card.storytellerDetails.reference,
+        cardReference: card.storytellerDetails.reference,
         cardActualResult: card.storytellerDetails.actualResult } : {}),
       result: content.type === 'status' ? formatActionCopy(content.key, { actor: actorSeat === undefined ? '玩家' : name(actorSeat) })
         : stage === 'completed' ? formatActionCopy('player.night.complete') : stage === 'accepted' ? formatActionCopy('player.accepted')

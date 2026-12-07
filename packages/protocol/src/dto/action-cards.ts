@@ -4,7 +4,6 @@ import { identifierSchema, timestampSchema } from '../schemas/common.js';
 import { seatSchema } from './room.js';
 
 const causalId = z.string().min(1).max(4096);
-export const confirmationPolicySchema = z.enum(['routine', 'required']);
 export const choicePresentationSchema = z.strictObject({
   choiceOperation: z.enum(['exchange', 'kill']).optional(),
   choiceIndex: z.number().int().min(1).max(20).optional(),
@@ -30,7 +29,7 @@ export const storytellerCardDetailsSchema = z.strictObject({
   sourceSeat: seatSchema.optional(), recipientSeat: seatSchema.optional(), sourceRoleId: identifierSchema.optional(), actualRoleId: identifierSchema.optional(),
   reference: z.json().optional(), registration: z.json().optional(), actualResult: z.json().optional(),
   relatedEvents: z.array(z.json()).max(100).optional(),
-  specialHints: z.array(z.string().max(4096)).max(100).optional(), confirmationPolicy: confirmationPolicySchema.optional(),
+  specialHints: z.array(z.string().max(4096)).max(100).optional(),
 });
 const cardBase = {
   ...choicePresentationSchema.shape,

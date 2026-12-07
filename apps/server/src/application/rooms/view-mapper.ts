@@ -127,7 +127,6 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
     ...(question.presentation ? { presentation: question.presentation } : {}),
-    ...(storyteller && question.confirmationPolicy ? { confirmationPolicy: question.confirmationPolicy } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     ...(type === 'choosePlayer' && count.allowedCounts !== undefined ? { allowedCounts: count.allowedCounts } : {}),
     ...(decision.kind === 'choose' && question.grantedByOther === true ? { grantedByOther: true } : {}),

@@ -20,7 +20,7 @@ async function chooseMaster(ctx: NightContext): Promise<void> {
       prompt: '管家：选择一名除你以外的玩家，明天白天只有他投票时你才能投票',
       candidates: ctx.players.filter((player) => player.seat !== ctx.self.seat).map(playerRef),
     });
-    await confirmAction(ctx, { action: 'master', targets: [master.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'master', targets: [master.seat], impaired: impaired(ctx) });
     const previous = butlerRecord(ctx);
     await ctx.update(draft => {
       delete draft.state.butler;

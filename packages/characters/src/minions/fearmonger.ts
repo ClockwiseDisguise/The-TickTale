@@ -10,7 +10,7 @@ async function clear(ctx: PluginContext): Promise<void> {
 async function choose(ctx: NightContext): Promise<void> {
   await ctx.action.run('fear', async () => {
     const target = await ctx.choose.player({ prompt: '恐惧之灵：选择一名玩家；由你提名并处决他时，他的阵营落败', candidates: ctx.players.map(playerRef) });
-    await confirmAction(ctx, { action: 'fear', targets: [target.seat], impaired: impaired(ctx) }, { confirmationPolicy: 'routine' });
+    await confirmAction(ctx, { action: 'fear', targets: [target.seat], impaired: impaired(ctx) });
     const previous = record(ctx);
     const effective = ctx.ability.active && !impaired(ctx);
     const announce = effective && previous?.announcedTarget !== target.seat;

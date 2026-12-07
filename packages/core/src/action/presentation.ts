@@ -1,8 +1,6 @@
 import type { JsonValue } from '../domain/json.js';
 import type { GameInformation } from '../journal/index.js';
 
-export type ConfirmationPolicy = 'routine' | 'required';
-
 /** Public meaning explicitly supplied for this chooser's operation, not hidden progress. */
 export interface ChoicePresentation {
   readonly choiceOperation?: 'exchange' | 'kill';
@@ -51,7 +49,6 @@ export interface StorytellerCardDetails {
   readonly actualResult?: JsonValue;
   readonly relatedEvents?: readonly JsonValue[];
   readonly specialHints?: readonly string[];
-  readonly confirmationPolicy?: ConfirmationPolicy;
 }
 interface ActionCardBase extends ActionPresentationRef, ChoicePresentation {
   readonly grantedByOther?: true;

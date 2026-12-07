@@ -1,6 +1,6 @@
 import type { DecisionGateway, PendingDecision } from '@ticktale/core';
 
-/** Captures policy when a question opens; changing settings never answers an old question. */
+/** Captures the setting when a question opens; changing it never answers an old question. */
 export function createRoutineConfirmationControl(gateway: DecisionGateway, changed: () => void, initial = true) {
   let confirmRoutineActions = initial;
   let disposed = false;
@@ -16,10 +16,9 @@ export function createRoutineConfirmationControl(gateway: DecisionGateway, chang
     },
     owns(id: string) { return automated.has(id); },
     opened(decision: PendingDecision) {
-      const question = decision.question as { confirmationPolicy?: string; form?: { type?: string } };
+      const question = decision.question as { form?: { type?: string } };
       if (disposed || failed || confirmRoutineActions || decision.kind !== 'storyteller'
-        || decision.ownerSeat !== undefined || question.confirmationPolicy !== 'routine'
-        || question.form?.type !== 'confirmation') return;
+        || decision.ownerSeat !== undefined || question.form?.type !== 'confirmation') return;
       automated.add(decision.id);
       // The wrapper has to finish registering the opened decision before it is answered.
       void Promise.resolve().then(() => {

@@ -32,7 +32,7 @@ async function chooseCharacter(ctx: NightContext): Promise<void> {
     const target = matching.length > 1
       ? await chooseBmrDrunk(ctx, matching, '侍臣：同一角色有多名玩家，指定其中一名醉酒')
       : matching[0];
-    if (matching.length <= 1) await confirmAction(ctx, { action: 'inebriate', role: role.id, targets: target ? [target.seat] : [], impaired: impaired(ctx), ...(target ? ctx.preview.effect(target, 'drunk') : {}) }, { confirmationPolicy: 'routine' });
+    if (matching.length <= 1) await confirmAction(ctx, { action: 'inebriate', role: role.id, targets: target ? [target.seat] : [], impaired: impaired(ctx), ...(target ? ctx.preview.effect(target, 'drunk') : {}) });
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, courtier: 0 }; });
     ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {

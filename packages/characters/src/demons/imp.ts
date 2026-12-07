@@ -23,7 +23,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
           candidates: ctx.players.map(playerRef),
         });
         ctx.attack.record({ kind: 'attack', targets: [target.seat] });
-    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target), outcome: 'passive-protection-only' }, { confirmationPolicy: target.seat === ctx.self.seat ? 'required' : 'routine' });
+    await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target), outcome: 'passive-protection-only' });
         if (impaired(ctx) || !ctx.self.alive || ctx.self.role !== ctx.ability.role) {
           ctx.action.resolve({
             outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat
