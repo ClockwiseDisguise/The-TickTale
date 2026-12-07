@@ -557,6 +557,13 @@
 .script-night-order__name--evil{
   color:var(--danger)
 }
+@media (max-width:540px){
+  .script-night-order__list{gap:8px 4px}
+  .script-night-order__item{flex:0 0 54px;width:54px;gap:3px}
+  .script-night-order__icon,.script-night-order__icon>.role-icon{width:26px!important;height:26px!important}
+  .script-night-order__icon .role-icon img{width:24px;height:24px}
+  .script-night-order__name{font-size:.6875rem}
+}
 .script-role{
   background:transparent;
   border:1px solid transparent;

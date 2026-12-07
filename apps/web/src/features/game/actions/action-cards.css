@@ -107,7 +107,7 @@
 .action-deck__scroll { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); transition: color 150ms ease, background 150ms ease; }
 .action-deck__scroll:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-raised) 30%, transparent); color: var(--text); }
 .action-deck__scroll:disabled { opacity: .35; cursor: default; }
-.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; }
+.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
 .action-deck__tabs::-webkit-scrollbar { height: 3px; }
 .action-deck__tabs::-webkit-scrollbar-track { background: transparent; }
 .action-deck__tabs::-webkit-scrollbar-thumb { border-radius: 999px; background: transparent; }
@@ -129,7 +129,7 @@
 .action-deck__name--dawn { color: var(--gold); }
 .action-deck__tabs [aria-selected="true"] :is(.action-deck__number,.role-icon) { color: var(--gold-bright); }
 .action-deck__tabs [aria-selected="true"] .action-deck__name { font-weight: 600; }
-.night-queue.night-queue--overview > ol { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); }
+.night-queue.night-queue--overview > ol { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
 .action-deck__overview-node { flex: 0 0 66px; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 2px 8px; }
 .action-deck__overview-node--waiting, .action-deck__overview-node--skipped { opacity: .38; }
 .action-deck__overview-node--done { opacity: .72; }
@@ -166,6 +166,14 @@
   .game-app .action-card.action-shell .action-shell__choice .round-options--compact .information-token { --information-token-size: 42px; font-size: 1.0625rem; }
   .game-app .action-card.action-shell .action-shell__choice .round-option--labelled { font-size: 1rem; }
   .game-app .action-card.action-shell .action-shell__choice .round-options--compact .round-option--labelled { font-size: .875rem; }
+  .action-deck__scroll { display: none; }
+  .action-deck__tabs { gap: 4px; }
+  .action-deck__tabs::-webkit-scrollbar { display: none; }
+  .action-deck--roles .action-deck__tabs [role="tab"], .action-deck__overview-node { flex: 0 0 54px; width: 54px; gap: 2px; padding: 2px 2px 6px; }
+  .action-deck__role-icon, .action-deck__role-icon > .role-icon { width: 26px !important; height: 26px !important; }
+  .action-deck__role-icon .role-icon img { width: 24px; height: 24px; }
+  .action-deck__number { font-size: .625rem; }
+  .action-deck__name { font-size: .6875rem; }
   .action-deck__toolbar { gap: 8px; }
   .action-deck__paging { gap: 6px; }
   .action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding-inline: 6px; font-size: .75rem; gap: 4px; }
