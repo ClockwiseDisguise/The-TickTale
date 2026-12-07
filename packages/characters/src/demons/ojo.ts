@@ -1,7 +1,6 @@
 import type { NightContext, PlayerRef } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { characterName, defineCharacter } from '../define-character.js';
-import { scheduleDemonSetup } from './first-night.js';
 
 /** 仅脚本确有可在一夜多杀的恶魔时，允许不在场分支伪装多刀。 */
 const MULTI_KILL_DEMONS = new Set(['shabaloth', 'po', 'alhadikhia', 'al-hadikhia', 'yaggababble']);
@@ -37,4 +36,4 @@ async function killCharacter(ctx: NightContext): Promise<void> {
   });
 }
 
-export const ojo = defineCharacter('ojo', '奥赫', { team: 'demon', order: 172, hooks: { onNight: killCharacter, onNightSchedule: scheduleDemonSetup } });
+export const ojo = defineCharacter('ojo', '奥赫', { team: 'demon', order: 172, hooks: { onNight: killCharacter } });

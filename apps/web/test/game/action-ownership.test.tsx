@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
 import type { DecisionDto } from '@ticktale/protocol';
@@ -15,8 +15,8 @@ const props = { snapshot: hostSnapshot(), host: true, begin: vi.fn(), now: 0 };
 
 it('identifies the storyteller and recipient for a grandmother assignment', () => {
   render(<ActionCard {...props} action={action({ type: 'choosePlayer', min: 1, max: 1 })} send={() => true} />);
-  expect(screen.getByText(/由说书人处理/).textContent).toContain('1号 玩家1');
-  expect(screen.getByRole('button', { name: '确认选择' })).toBeTruthy();
+  expect(screen.getByTitle('1号 玩家1').textContent).toContain('1号 玩家1');
+  expect(screen.getByRole('button', { name: '确认行动' })).toBeTruthy();
 });
 
 it.each([
@@ -27,29 +27,29 @@ it.each([
 ])('shows storyteller waiting instead of player waiting or an editor for $type', patch => {
   const item = action({ ...patch, canAnswer: false });
   render(<ActionCard {...props} action={{ ...item, canAnswer: false }} send={() => true} />);
-  expect(screen.getByRole('status').textContent).toMatch(/等待说书人/);
+  expect(within(document.querySelector('.action-shell__waiting') as HTMLElement).getByRole('status').textContent).toMatch(/等待.*完成选择/);
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
 it('does not mistake an in-flight storyteller submission for waiting on a player', () => {
   render(<ActionCard {...props} action={{ ...action({ type: 'choosePlayer' }), canAnswer: false }} send={() => true} />);
-  expect(screen.getByRole('status').textContent).toMatch(/已提交/);
+  expect(screen.getByRole('status').textContent).toMatch(/正在提交/);
   expect(screen.queryByText(/等待.*玩家.*选择/)).toBeNull();
 });
 
 it('guards recognition submission against repeated clicks until processing completes', () => {
   const send = vi.fn(() => true);
   render(<ActionCard {...props} action={action({ type: 'recognition', reference: { demon: { seat: 7 }, minions: [{ seat: 6 }] } })} send={send} />);
-  const button = screen.getByRole('button', { name: '发送信息' });
+  const button = screen.getByRole('button', { name: '确认发送' });
   fireEvent.click(button);
   fireEvent.click(button);
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: 'target-1', answer: true });
-  expect(screen.getByRole('status').textContent).toMatch(/已提交/);
+  expect(screen.getByRole('status').textContent).toMatch(/正在发送/);
 });
 
 it('hides a pair information editor when its decision permission is revoked', () => {
   const item = pairAction();
   render(<ActionCard {...props} action={{ ...item, canAnswer: false, decision: { ...item.decision!, canAnswer: false } }} send={() => true} />);
-  expect(screen.getByRole('status').textContent).toMatch(/等待说书人/);
+  expect(within(document.querySelector('.action-shell__waiting') as HTMLElement).getByRole('status').textContent).toMatch(/等待.*完成选择/);
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });

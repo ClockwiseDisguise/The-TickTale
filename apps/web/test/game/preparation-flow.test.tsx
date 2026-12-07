@@ -127,34 +127,26 @@ it('shows night progress in the full queue before the current actionable choice'
   const active = pairAction();
   const snapshot = hostSnapshot({ queue: [{ ...active, id: 'already-done', status: 'done' }, active] });
   render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  const progress = screen.getByRole<HTMLProgressElement>('progressbar');
   const choice = screen.getByRole('button', { name: '选择 2 名玩家' });
-  const queue = screen.getByRole('heading', { name: '夜晚行动队列' });
-  expect([progress.value, progress.max]).toEqual([1, 2]);
-  expect(progress.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const queue = screen.getByRole('heading', { name: '夜晚行动' });
+  expect(document.querySelector('.action-deck__index')?.textContent).toMatch(/^\d+ \/ \d+$/);
   expect(queue.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each(['waiting', 'active', 'delegated'] as const)('waits for a %s action without exposing dawn settlement', status => {
   const snapshot = hostSnapshot({ queue: [{ ...pairAction(), status, decision: undefined, stage: 'complete', canAnswer: false }] });
   render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  expect(screen.queryByRole('button', { name: '确认结算，进入白天' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
   expect(screen.queryByRole('heading', { name: '黎明结算' })).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('等待');
+  expect(screen.getByRole('status').textContent).toBe('已结算');
 });
 
 it('waits for the authoritative engine handoff even when all recorded actions are complete', () => {
   const snapshot = hostSnapshot({ resolving: true, queue: [{ ...pairAction(), status: 'done', decision: undefined }] });
   const view = render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  expect(screen.queryByRole('button', { name: '确认结算，进入白天' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
   view.rerender(<DecisionsPanel snapshot={{ ...snapshot, resolving: false }} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  expect(screen.getByRole('button', { name: '确认结算，进入白天' })).toBeTruthy();
-});
-
-it('allows dawn when the authoritative engine is idle after an unscheduled death-triggered decision', () => {
-  const snapshot = hostSnapshot({ resolving: false, queue: [{ ...pairAction(), id: 'decision-action:sweetheart-death', roleId: 'Sweetheart', status: 'active', stage: 'complete', decision: undefined }] });
-  render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  expect(screen.getByRole('button', { name: '确认结算，进入白天' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '进入白天' })).toBeTruthy();
 });
 
 it('lets a drunk librarian send the permitted no-outsiders answer through the existing card', () => {

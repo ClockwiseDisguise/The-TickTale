@@ -6,7 +6,12 @@ export function buildActionCandidateHints(context: PlayerContext, task: PlayerAc
   const table = new Map(context.self.table.map(row => [row.seat, row]));
   const recognition = context.information.findLast(row => row.recognition)?.recognition;
   const teammates = new Map<number, 'demon' | 'minion'>();
-  if (context.self.alignment === 'evil' && recognition
+  const recognitionCandidates = new Map<number, 'demon' | 'minion'>();
+  if (context.self.alignment === 'evil' && recognition && 'demons' in recognition) {
+    for (const seat of recognition.minions) recognitionCandidates.set(seat, 'minion');
+    for (const seat of recognition.demons) recognitionCandidates.set(seat, 'demon');
+    recognitionCandidates.delete(context.self.seat);
+  } else if (context.self.alignment === 'evil' && recognition && 'demon' in recognition
     && (recognition.demon === context.self.seat || recognition.minions.includes(context.self.seat))) {
     teammates.set(recognition.demon, 'demon');
     for (const seat of recognition.minions) teammates.set(seat, 'minion');
@@ -25,10 +30,12 @@ export function buildActionCandidateHints(context: PlayerContext, task: PlayerAc
     const player = table.get(seat);
     if (!player) return [];
     const knownTeammate = teammates.get(seat);
+    const recognitionCandidate = recognitionCandidates.get(seat);
     const days = previous.get(seat);
     return [{ seat, alive: player.alive,
       ...(seat === context.self.seat ? { isSelf: true as const } : {}),
       ...(knownTeammate ? { knownTeammate } : {}),
+      ...(recognitionCandidate ? { recognitionCandidate } : {}),
       ...(days?.size ? { priorTargetDays: [...days].sort((a, b) => a - b) } : {}),
     }];
   });

@@ -18,7 +18,7 @@ it('lets the storyteller choose the Balloonist notification from the permitted s
   expect(screen.getByRole('heading',{name:'气球驾驶员'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
   expect(request.eligible).toEqual(['s1','s3']);act(()=>request.complete(['s3']));
-  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));
+  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
   expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:action.id,ids:['s3']});
 });
 

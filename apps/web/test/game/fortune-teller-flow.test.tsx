@@ -5,7 +5,7 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 afterEach(cleanup);
-it('keeps the storyteller waiting for a player-owned choice',()=>{render(<ActionCard action={targetAction('Fortuneteller',false)} snapshot={hostSnapshot()} host begin={()=>{}} send={()=>true} now={0}/>);expect(screen.queryByRole('button',{name:'确认选择'})).toBeNull();expect(screen.getByText(/等待.*选择两名玩家/)).toBeTruthy();});
+it('keeps the storyteller waiting for a player-owned choice',()=>{render(<ActionCard action={targetAction('Fortuneteller',false)} snapshot={hostSnapshot()} host begin={()=>{}} send={()=>true} now={0}/>);expect(screen.queryByRole('button',{name:'确认选择'})).toBeNull();expect(screen.getByText(/等待.*选择占卜目标/)).toBeTruthy();});
 it('keeps both picker selections for the final action confirmation',()=>{
  let selection:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);
  render(<ActionCard action={targetAction()} snapshot={playerSnapshot()} host={false} begin={value=>{selection=value;}} send={send} now={0}/>);

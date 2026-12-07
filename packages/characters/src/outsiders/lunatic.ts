@@ -142,14 +142,15 @@ async function clear(ctx: PluginContext): Promise<void> {
 
 /** 疯子：模拟恶魔认知与行动，仅真恶魔私密获知其身份和夜间选择。 */
 export const lunatic = defineCharacter('lunatic', '疯子', {
-  team: 'outsider', firstNightOrder: 28, order: 142,
+  team: 'outsider',
+  concealedInformationSource: true, firstNightOrder: 28, order: 142,
   setup: { requirements: [{ id: 'disguise', kind: 'role', prompt: DISGUISE_PROMPT, candidates: lunaticDisguiseCandidates }] },
   hooks: {
     onSetup: setup,
     onFirstNight: async ctx => {
       if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
       await ensureDisguise(ctx);
-      await learnFalseSetup(ctx);
+      if (ctx.players.filter(player => player.team !== 'traveler').length >= 7) await learnFalseSetup(ctx);
       await simulateChoice(ctx, true);
     },
     onNight: ctx => simulateChoice(ctx, false),

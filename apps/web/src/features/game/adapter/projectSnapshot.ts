@@ -61,9 +61,11 @@ export function projectSnapshot({
     const recognition = decision.type === 'recognition';
     const minions = refSeats(reference.minions);
     const demon = String(asRecord(reference.demon).seat ?? '');
+    const demons = Array.isArray(reference.demons) ? refSeats(reference.demons) : demon ? [demon] : [];
+    const recipients = Array.isArray(reference.recipientSeats) ? reference.recipientSeats.filter((seat): seat is number => typeof seat === 'number').map(String) : reference.audience === 'minions' ? minions : [demon];
     return {
       decision, draftNotice: drafts.notices[decision.id], trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
-      ...(recognition ? { recognition: { recipientIds: reference.audience === 'minions' ? minions : [demon], playerIds: [demon, ...minions], text: decision.prompt } } : {}),
+      ...(recognition ? { recognition: { recipientIds: recipients, playerIds: [...demons, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
       stage: bluffs ? selectedBluffs?.length === decision.max ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'informationPlan', 'informationPlanFilter', 'roleListInformation'].includes(decision.type) ? 'decision' : 'choose',
       status: decision.delegated ? 'delegated' : 'active', deadline: decision.deadline, canAnswer: decision.canAnswer && !submitted.has(decision.id),

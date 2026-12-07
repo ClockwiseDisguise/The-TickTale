@@ -100,7 +100,7 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   expect(mocks.network).toHaveBeenCalledWith(room, expect.any(Function));
   for (const name of ['对局状态', '房间成员', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
-  expect(screen.getByText('夜晚行动队列')).toBeTruthy();
+  expect(screen.getByRole('region', { name: '说书人行动队列' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
   expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toMatch(/2号 玩家2.*4号 玩家4/);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
@@ -109,12 +109,12 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'selectInformation', actionId: 'server-information', key: 'players', ids: expect.arrayContaining(['s2', 's4']) }));
   expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resolve' }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'resolve', actionId: 'server-information' });
   const submitted = screen.getByRole('region', { name: '已提交信息' });
   expect(within(submitted).getAllByRole('listitem')).toHaveLength(3);
   expect(within(submitted).getByText('图书管理员')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '发送信息' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '确认发送' })).toBeNull();
   expect(screen.queryByText('信息已发送')).toBeNull();
   await act(async () => { resolve!(); });
   expect(screen.queryByText('信息已发送')).toBeNull();
@@ -257,7 +257,7 @@ it('keeps player-owned target decisions waiting on the storyteller and allows ex
   const action: NightAction = { ...information(), roleId: 'Poisoner', mode: 'M3', stage: 'choose', targetCount: 1, eligiblePlayers: ['s1'], canAnswer: false };
   const props = { action, snapshot, host: true, send: vi.fn(() => true), begin: vi.fn(), now: 1 };
   const view = render(<DirectTargetAction {...props} />);
-  expect(screen.queryByRole('button', { name: '选择一名玩家' })).toBeNull();
+  expect((screen.getByRole('button', { name: '选择一名玩家' }) as HTMLButtonElement).disabled).toBe(true);
   view.rerender(<DirectTargetAction {...props} action={{ ...action, canAnswer: true }} />);
-  expect(screen.getByRole('button', { name: '选择一名玩家' })).toBeTruthy();
+  expect((screen.getByRole('button', { name: '选择一名玩家' }) as HTMLButtonElement).disabled).toBe(false);
 });

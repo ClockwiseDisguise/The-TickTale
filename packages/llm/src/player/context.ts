@@ -51,9 +51,14 @@ function snapshotSeats(seats: readonly number[]): number[] {
 }
 
 function snapshotInformation(row: PlayerInformation): PlayerInformation {
-  return { ...snapshotRecord(row), ...(row.recognition === undefined ? {} : { recognition: {
-    demon: integer(row.recognition.demon), minions: snapshotSeats(row.recognition.minions),
-  } }) };
+  const recognition = row.recognition;
+  return { ...snapshotRecord(row),
+    ...(row.roleInPlay === undefined ? {} : { roleInPlay: text(row.roleInPlay) }),
+    ...(recognition === undefined ? {} : { recognition: 'demons' in recognition ? {
+      audience: member(recognition.audience, ['demon', 'minions'] as const),
+      demons: snapshotSeats(recognition.demons), minions: snapshotSeats(recognition.minions),
+    } : { demon: integer(recognition.demon), minions: snapshotSeats(recognition.minions) } }),
+  };
 }
 
 function snapshotAction(row: PlayerActionRecord): PlayerActionRecord {

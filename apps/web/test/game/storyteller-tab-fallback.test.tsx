@@ -22,5 +22,5 @@ it('leaves the settings tab after losing storyteller authority instead of render
 
   expect(screen.queryByRole('tab', { name: '对局设置' })).toBeNull();
   expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('heading', { name: '洗衣妇' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '洗衣妇', level: 2 })).toBeTruthy();
 });

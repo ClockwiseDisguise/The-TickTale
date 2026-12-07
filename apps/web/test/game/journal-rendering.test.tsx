@@ -129,6 +129,8 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'teamRecognition', audience: 'minions', demons: [{ seat: 3 }, { seat: 4 }], minions: [{ seat: 2 }] }, '恶魔候选：3号、4号；爪牙候选：2号'],
+  [{ type: 'roleInPlay', role: 'widow' }, '寡妇在场'],
   [{type:'madnessAlignment',player:{seat:2},alignment:'evil'},'疯狂地证明2号'],
   [{ type: 'kingRole', role: 'monk' }, '仍存活的角色：僧侣'],
   [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王'],
@@ -192,7 +194,7 @@ it('renders historical cards with actual zero/false values and no revealed targe
   const seats = playerSnapshot().seats.map(seat => ({ ...seat, id: String(seat.number), revealedRole: 'Imp' }));
   render(<ReceivedNightInformation information={ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'game:revealed'))} seats={seats} />);
   expect(screen.getByText('0', { selector: '.information-token' })).toBeTruthy();
-  expect(screen.getByText('否', { selector: '.information-token' })).toBeTruthy();
+  expect(screen.getByText('无', { selector: '.information-token' })).toBeTruthy();
   expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 厨师');
   expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
   expect(document.querySelectorAll('.role-icon')).toHaveLength(0);

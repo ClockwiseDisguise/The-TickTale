@@ -26,8 +26,8 @@ const supporting: CharacterPlugin[] = [
   { id: 'deadpicker', team: 'townsfolk', actsWhileDead: true, hooks: {} },
 ];
 
-function harness(role: string, answers: readonly unknown[] = [], disguise = 'imp', overrides: readonly Player[] = []) {
-  const defaults = [role, 'picker', 'evilpicker', 'imp', 'controller', 'doctor'].map((id, index) =>
+function harness(role: string, answers: readonly unknown[] = [], disguise = 'imp', overrides: readonly Player[] = [], count = 6) {
+  const defaults = [role, 'picker', 'evilpicker', 'imp', 'controller', 'doctor', ...(count>=7?['picker']:[])].map((id, index) =>
     testPlayer(index + 1, { role: id, alignment: ['imp', 'evilpicker', 'pukka'].includes(id) ? 'evil' : 'good' }));
   const players = overrides.length ? [...overrides] : defaults;
   const state = testState('night', 1, players);
@@ -203,7 +203,7 @@ describe('疯子的恶魔认知及私密选择转告', () => {
   });
 
   it('首夜给假爪牙和可在场的善良bluffs，只有真恶魔知道疯子座位', async () => {
-    const h = harness('lunatic', [[2], ['picker', 'controller', 'doctor']]);
+    const h = harness('lunatic', [[2], ['picker', 'controller', 'doctor']], 'imp', [], 7);
     h.state.dayNumber = 0;
     await h.setup();
     await lunatic.hooks.onFirstNight!(h.night());
@@ -233,7 +233,7 @@ describe('疯子的恶魔认知及私密选择转告', () => {
   });
 
   it('伪普卡首夜也选择，但不会留下真实毒层', async () => {
-    const h = harness('lunatic', [[2], ['picker', 'controller', 'doctor'], [3]], 'pukka');
+    const h = harness('lunatic', [[3]], 'pukka');
     h.state.dayNumber = 0;
     await h.setup();
     await lunatic.hooks.onFirstNight!(h.night());
@@ -353,4 +353,11 @@ describe('疯子的恶魔认知及私密选择转告', () => {
     expect(h.info(4)).toContainEqual({ type: 'lunaticChoice', player: { seat: 1 }, targets: [{ seat: 3 }] });
     expect(h.player(1).alignment).toBe('good');
   });
+});
+
+it.each([5,6])('small-game Lunatic skips false setup information (%i players)',async count=>{
+ const players=['lunatic','picker','evilpicker','imp','controller','doctor'].slice(0,count).map((role,index)=>testPlayer(index+1,{role}));
+ const h=harness('lunatic',[],'imp',players);h.state.dayNumber=0;
+ await h.setup();await lunatic.hooks.onFirstNight!(h.night());
+ expect(h.info(1).some(info=>info.type==='evilRecognition'||info.type==='demonBluffs')).toBe(false);
 });

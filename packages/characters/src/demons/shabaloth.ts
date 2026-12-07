@@ -1,7 +1,6 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
-import { scheduleDemonSetup } from './first-night.js';
 
 interface ShabalothRecord {
   readonly selectedNight: number;
@@ -79,9 +78,7 @@ export const shabaloth = defineCharacter('shabaloth', '沙巴洛斯', {
   team: 'demon', order: 160,
   hooks: {
     onNight: attack,
-    onNightSchedule: view => view.nightNumber === 1
-      ? scheduleDemonSetup(view)
-      : [{ order: 159, action: regurgitate }],
+    onNightSchedule: view => view.nightNumber === 1 ? [] : [{ order: 159, action: regurgitate }],
     onAbilityLost: clear,
   },
 });

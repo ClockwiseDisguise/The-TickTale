@@ -152,6 +152,6 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
     allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
-    ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, minions: form.minions } } : {}),
+    ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), minions: form.minions } } : {}),
   });
 }

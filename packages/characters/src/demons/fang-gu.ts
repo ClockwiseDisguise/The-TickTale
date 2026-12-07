@@ -1,7 +1,6 @@
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { characterSetupModifiers } from '../setup-modifiers.js';
-import { scheduleDemonSetup } from './first-night.js';
 
 const JUMP_USED = 'fanggu.jumpUsed';
 
@@ -10,7 +9,6 @@ export const fangGu = defineCharacter('fanggu', '方古', {
   team: 'demon', order: 164,
   setup: characterSetupModifiers.fanggu,
   hooks: {
-    onNightSchedule: scheduleDemonSetup,
     onNight: async ctx => {
       await ctx.action.run('kill', async () => {
         const target = await ctx.choose.player({ prompt: '方古：选择一名玩家，他死亡；本局首次杀死外来者时改为他变成邪恶方古且你代死', candidates: ctx.players.map(playerRef) });

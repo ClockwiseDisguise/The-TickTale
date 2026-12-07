@@ -18,7 +18,7 @@
 
 [提示文案](content/player/)由本包发布。[角色打法、人设与完整知识](../content/README.md)由共享内容包发布。 [运行架构](AIPlayerPlan.md)、[回合协议](../../docs/design/ai/prompt.md)和[当前离线评测](test/player-quality/README.md)提供接口和复核入口。
 
-候选提示只使用正式送达的队友认识、本人能力选择及公开生死，不从聊天或笔记猜测。模型失败后的宿主回退按角色用途优先避开自身、已知队友、死者或上夜重复目标，再在同级候选中随机抽取；强制选人只有人数不足时才逐级放宽，可选技能默认放弃。
+候选提示只使用正式送达的互认、本人能力选择及公开生死，不从聊天或笔记猜测。新 `teamRecognition` 保留 `audience`、`demons` 与 `minions` 候选数组，不从首项推断真实恶魔；对应提示为 `recognitionCandidate`，不把名单中的魔术师认证为真实邪恶队友。旧 `evilRecognition` 仍可读取；`roleInPlay` 仅保留被告知在场的角色，不披露能力来源。模型失败后的宿主回退按角色用途优先避开自身、已知队友、死者或上夜重复目标，再在同级候选中随机抽取；强制选人只有人数不足时才逐级放宽，可选技能默认放弃。
 
 ```powershell
 pnpm --filter @ticktale/llm typecheck

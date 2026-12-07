@@ -11,7 +11,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { standardScript } from '../../src/application/rooms/roles.js';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
-const USERNAMES = ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'observer'] as const;
+const USERNAMES = ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'player6', 'player7', 'observer'] as const;
 type Username = typeof USERNAMES[number];
 
 class ChatPeer {
@@ -79,13 +79,17 @@ async function connect(origin: string, cookie: string) {
 
 const CONFIGURATION = {
   seatCount: 5,
-  script: { ...standardScript(createOfficialRegistry()), id: 'chat-integration' },
+  script: { ...standardScript(createOfficialRegistry()), id: 'chat-integration',
+    roles: standardScript(createOfficialRegistry()).roles.filter(id => !createOfficialRegistry().get(id)?.recognition?.concealsTeam) },
   times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
   rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role })),
 };
 
-async function boot({ start = true } = {}) {
+async function boot({ start = true, seatCount = 5 } = {}) {
   const server = await createTestServer();
+  if (seatCount === 7) for (const username of ['player6', 'player7']) {
+    await server.services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username });
+  }
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
@@ -93,6 +97,7 @@ async function boot({ start = true } = {}) {
   const peers = new Map<Username, { cookie: string; accountId: string; peer: ChatPeer }>();
   let roomId = '';
   for (const username of USERNAMES) {
+    if (seatCount === 5 && (username === 'player6' || username === 'player7')) continue;
     const login = await fetch(`${origin}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password: PASSWORD, ...captchaInput(server) }),
@@ -103,7 +108,7 @@ async function boot({ start = true } = {}) {
     if (!roomId) {
       const created = await fetch(`${origin}/api/rooms`, {
         method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: '聊天集成', seatCount: 5, roomKey: ROOM_KEY }),
+        body: JSON.stringify({ title: '聊天集成', seatCount, roomKey: ROOM_KEY }),
       });
       expect(created.ok, 'create room').toBe(true);
       roomId = ((await created.json()) as { id: string }).id;
@@ -123,14 +128,14 @@ async function boot({ start = true } = {}) {
     }
   }
   if (!start) return { origin, roomId, peers };
-  const started = await peers.get('traveler')!.peer.request('game.start', { roomId, configuration: CONFIGURATION });
+  const configuration = seatCount === 7 ? { ...CONFIGURATION, seatCount,
+    rolePresets: [...CONFIGURATION.rolePresets, { seat: 6, role: 'monk' }, { seat: 7, role: 'soldier' }] } : CONFIGURATION;
+  const started = await peers.get('traveler')!.peer.request('game.start', { roomId, configuration });
   expect(started.ok, `start game: ${JSON.stringify(started)}`).toBe(true);
   return { origin, roomId, peers };
 }
 
-describe('chat over WebSocket', () => {
-  it('publishes the first-day evil group only to its members and storyteller and restores its history on reconnect', async () => {
-    const { origin, roomId, peers } = await boot();
+async function enterFirstDay(roomId: string, peers: Awaited<ReturnType<typeof boot>>['peers']) {
     const host = peers.get('traveler')!.peer;
     for (const { peer } of peers.values()) await peer.history(roomId, { channel: 'public' });
     const snapshot = async () => {
@@ -150,6 +155,8 @@ describe('chat over WebSocket', () => {
       const decision = current.game!.decisions[0]!;
       const pair = decision.pairs[0];
       const answer = decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, decision.max)
+        : decision.type === 'informationPlan' ? { planId: decision.informationPlan!.plan.id, revision: decision.informationPlan!.plan.revision,
+          optionId: decision.informationPlan!.plan.defaultOptionId ?? decision.informationPlan!.plan.options[0]!.id }
         : decision.type === 'choosePlayer' ? decision.candidates.slice(0, decision.min)
         : decision.type === 'information' ? decision.information!.value
         : decision.type === 'confirmation' ? { confirmed: true }
@@ -159,6 +166,13 @@ describe('chat over WebSocket', () => {
       expect((await owner.request('decision.answer', { roomId, decisionId: decision.id, answer })).ok).toBe(true);
     }
     expect((await host.request('game.command', { roomId, command: { type: 'enterDay' } })).ok).toBe(true);
+    return snapshot;
+}
+
+describe('chat over WebSocket', () => {
+  it('publishes the first-day evil group only to its members and storyteller and restores its history on reconnect', async () => {
+    const { origin, roomId, peers } = await boot({ seatCount: 7 });
+    const snapshot = await enterFirstDay(roomId, peers);
     await vi.waitFor(async () => { expect((await snapshot()).game?.evilChat?.members).toHaveLength(2); });
     const evil = peers.get('player4')!;
     expect((await evil.peer.request('chat.send', { roomId, channel: 'evil', body: '群内计划' })).ok).toBe(true);
@@ -178,6 +192,22 @@ describe('chat over WebSocket', () => {
     const page = await reconnected.history(roomId, { channel: 'evil' });
     expect(page.entries.map(entry => entry.body)).toEqual(['群内计划']);
     expect((await reconnected.history(roomId, { channel: 'public' })).entries).toEqual([]);
+  }, 20_000);
+
+  it('rejects evil-group snapshots, history and sends over the network in a five-player game', async () => {
+    const { roomId, peers } = await boot();
+    await enterFirstDay(roomId, peers);
+    for (const name of ['traveler', 'player4', 'player5'] as const) {
+      const peer = peers.get(name)!.peer;
+      await vi.waitFor(async () => {
+        const response = await peer.request('session.get', { roomId });
+        expect(response.ok && snapshotSchema.parse(response.result).game?.phase).toBe('day');
+        expect(response.ok && snapshotSchema.parse(response.result).game?.evilChat).toBeUndefined();
+      });
+      expect(await peer.request('chat.send', { roomId, channel: 'evil', body: '不可暴露同伴' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+      expect(await peer.request('chat.history', { roomId, channel: 'evil', afterOffset: 0 })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+      expect(peer.chats().some(event => event.payload.channel === 'evil')).toBe(false);
+    }
   }, 20_000);
 
   it('allows lobby chat and keeps the history across game start', async () => {

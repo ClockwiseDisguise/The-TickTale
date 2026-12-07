@@ -54,7 +54,7 @@ it('uses safe descriptions for hidden sources and granted choices', () => {
   const view = render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
   expect(screen.getByRole('heading', { name: '收到的信息' })).toBeTruthy();
   expect(view.container.textContent).not.toContain('投毒者');
-  expect(screen.getByText('你得知2号 玩家2是共情者：')).toBeTruthy();
+  expect(view.container.querySelector('.action-shell__prompt')?.textContent).toBe('你得知2号 玩家2是共情者：');
   expect(screen.getByRole('status').textContent).toBe('已收到');
   const granted = { ...targetAction('Imp'), grantedByOther: true, choiceOperation: 'exchange' as const, decision: { ...targetAction().decision!, prompt: '理发师死亡：可以选择两名玩家交换角色（不能选择其他恶魔），或留空放弃' } };
   expect(roleActionPrompt(granted)).toContain('交换角色');
@@ -97,14 +97,14 @@ it('shows the actual recipient and only calls an information card sent after del
   expect(screen.getByRole('status').textContent).toBe('等待送达');
   expect(view.container.textContent).not.toMatch(/已告知|已发送/);
   view.rerender(<ActionCard {...props} action={{ ...action, cardStage: 'delivered' }} />);
-  expect(screen.getByText('已告知3号 玩家3：2号 玩家2是共情者。')).toBeTruthy();
+  expect(view.container.querySelector('.action-shell__prompt')?.textContent).toBe('已告知3号 玩家3：2号 玩家2是共情者。');
   expect(screen.getByRole('status').textContent).toBe('已发送');
 });
 
 it('renders a delivered negative statement and an actual protection cause without guessing from the role', () => {
   const action: NightAction = { ...targetAction('Fortuneteller'), stage: 'complete', status: 'done', cardStage: 'delivered', information: { id: 'no', channel: 'ability', messageType: 'demonAmongTwo', sourceRoleId: 'Fortuneteller', round: 1, playerIds: ['s2', 's3'], value: false, text: '没有恶魔。' } };
   const view = render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
-  expect(screen.getByText('你得知2号 玩家2、3号 玩家3中没有恶魔：')).toBeTruthy();
+  expect(view.container.querySelector('.action-shell__prompt')?.textContent).toBe('你得知2号 玩家2、3号 玩家3中没有恶魔：');
   expect(screen.getByText('无')).toBeTruthy();
   view.unmount();
   const protectedAction: NightAction = { ...targetAction('Monk'), stage: 'complete', cardStage: 'settled', cardActualResult: { type: 'death.resolved', seat: 2, outcome: 'prevented', sourceSeat: 7, tags: ['demon-ability'], preventedBy: [{ seat: 2, role: 'soldier' }] } };

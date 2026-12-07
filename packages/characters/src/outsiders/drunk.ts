@@ -1,3 +1,5 @@
+import { magician } from '../townsfolk/magician.js';
+import { poppyGrower } from '../townsfolk/poppy-grower.js';
 import { noble } from '../townsfolk/noble.js';
 import { alsaahir } from '../townsfolk/alsaahir.js';
 import { princess } from '../townsfolk/princess.js';
@@ -70,6 +72,8 @@ interface DrunkRecord {
 * 否则说书人无法把他当作「不在场镇民」的伪装。实际候选还要再按剧本过滤。
 */
 const TOWNSFOLK = [
+  magician,
+  poppyGrower,
   king,
   alsaahir,
   princess,
@@ -240,7 +244,9 @@ async function disguisedOtherDeath(ctx: PluginContext, event: DeathEvent): Promi
     await disguisePlugin(record)?.hooks.onOtherDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
 }
 export const drunk = defineCharacter('drunk', '酒鬼', {
+  grimoire: { perception: drunkDisguiseCandidates },
   team: 'outsider',
+  concealedInformationSource: true,
   dayAbilities: {
     actual: (ctx, id) => { const record = drunkRecord(ctx); const plugin = disguisePlugin(record);
       return record && plugin ? plugin.dayAbilities?.actual?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), id) : undefined; },

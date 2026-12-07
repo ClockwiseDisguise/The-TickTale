@@ -183,7 +183,7 @@ describe('公主只限制恶魔能力的致死部分', () => {
 
   it('普卡继续选择并下毒，旧毒的延迟死亡被限制后仍正常解毒', async () => {
     const h = await harness({ phase: 'night', day: 0,
-      roles: ['princess', 'pukka', 'villager', 'villager', 'villager'], answers: [true, ['mayor', 'philosopher', 'bluff'], [4], [5]],
+      roles: ['princess', 'pukka', 'villager', 'villager', 'villager'], answers: [[4], [5]],
     });
     await h.night(1, true); expect(h.ctx(4).self.status.poisoned).toBe(true);
     await h.day(1); await h.nominate(); await h.execute(); await h.night(2, true);
@@ -196,7 +196,7 @@ describe('公主只限制恶魔能力的致死部分', () => {
 
   it('恶魔本夜先毒公主时，随后延迟死亡恢复正常', async () => {
     const h = await harness({ phase: 'night', day: 0,
-      roles: ['princess', 'pukka', 'villager', 'villager', 'villager'], answers: [true, ['mayor', 'philosopher', 'bluff'], [4], [1]],
+      roles: ['princess', 'pukka', 'villager', 'villager', 'villager'], answers: [[4], [1]],
     });
     await h.night(1, true); await h.day(1); await h.nominate(); await h.execute(); await h.night(2, true);
     expect(h.ctx().self.status.poisoned).toBe(true); expect(h.player(4).alive).toBe(false);

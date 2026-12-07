@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -27,6 +27,9 @@ function openKeyDialog() {
   fireEvent.click(screen.getByRole('button', { name: '密钥' }));
 }
 
+const keyDialog = () => within(screen.getByRole('dialog'));
+const keySave = () => keyDialog().getByRole('button', { name: '保存' });
+
 it('sets the room key from the header settings popover', () => {
   const store = setup({ isRoomHost: true, phase: 'setup' });
   openKeyDialog();
@@ -36,7 +39,7 @@ it('sets the room key from the header settings popover', () => {
   fireEvent.click(screen.getByRole('button', { name: '显示密码' }));
   expect(input.type).toBe('text');
   fireEvent.change(input, { target: { value: 'Next-27' } });
-  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.click(keySave());
   expect(store.commands).toContainEqual({ type: 'setRoomKey', text: 'Next-27' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
@@ -53,11 +56,11 @@ it('blocks invalid keys and keeps the dialog open', () => {
   const store = setup({ isRoomHost: true, phase: 'setup' });
   openKeyDialog();
   const input = screen.getByLabelText('房间密钥') as HTMLInputElement;
-  expect(screen.getByRole('button', { name: '保存' })).toHaveProperty('disabled', true);
+  expect(keySave()).toHaveProperty('disabled', true);
   expect(screen.queryByText('房间密钥需为 4–16 位字母、数字或常用符号')).toBeNull();
   fireEvent.change(input, { target: { value: 'abc' } });
   expect(screen.getByText('房间密钥需为 4–16 位字母、数字或常用符号')).toBeTruthy();
-  expect(screen.getByRole('button', { name: '保存' })).toHaveProperty('disabled', true);
+  expect(keySave()).toHaveProperty('disabled', true);
   expect(store.commands).not.toContainEqual(expect.objectContaining({ type: 'setRoomKey' }));
 });
 

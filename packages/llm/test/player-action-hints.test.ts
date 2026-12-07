@@ -54,6 +54,39 @@ it('uses explicit ability targets without guessing from option IDs or descriptio
   expect(buildActionCandidateHints(input, { kind: 'chooseRole', candidates: ['imp'] })).toEqual([]);
 });
 
+it('preserves both demon candidates without asserting that the first candidate is the Demon', () => {
+  const input = context();
+  const recognition = { audience: 'minions' as const, demons: [3, 4], minions: [2, 5] };
+  const copy = snapshotPlayerContext({ ...input, self: { ...input.self, alignment: 'evil' },
+    information: [{ id: 'r', day: 0, phase: 'night', text: '恶魔候选', recognition }] });
+  recognition.demons.reverse();
+  expect(copy.information[0]?.recognition).toEqual({ audience: 'minions', demons: [3, 4], minions: [2, 5] });
+  expect(buildActionCandidateHints(copy, { kind: 'choosePlayers', candidates: [3, 4, 5], min: 1, max: 1 })).toEqual([
+    { seat: 3, alive: true, recognitionCandidate: 'demon' },
+    { seat: 4, alive: true, recognitionCandidate: 'demon' },
+    { seat: 5, alive: true, recognitionCandidate: 'minion' },
+  ]);
+});
+
+it('treats the Demon audience minion list as candidates and does not certify an included Magician', () => {
+  const input = context();
+  expect(buildActionCandidateHints({ ...input, self: { ...input.self, role: 'imp', alignment: 'evil' },
+    information: [{ id: 'r', day: 0, phase: 'night', text: '爪牙候选',
+      recognition: { audience: 'demon', demons: [2], minions: [3, 4] } }],
+  }, { kind: 'choosePlayers', candidates: [2, 3, 4], min: 1, max: 1 })).toEqual([
+    { seat: 2, alive: true, isSelf: true },
+    { seat: 3, alive: true, recognitionCandidate: 'minion' },
+    { seat: 4, alive: true, recognitionCandidate: 'minion' },
+  ]);
+});
+
+it('snapshots only the delivered role-in-play fact without source metadata', () => {
+  const input = { ...context(), information: [{ id: 'r', day: 0, phase: 'night' as const, text: '寡妇在场',
+    roleInPlay: 'widow', source: { seat: 4, abilityRole: 'widow' } }] };
+  const copy = snapshotPlayerContext(input);
+  expect(copy.information[0]).toEqual({ id: 'r', day: 0, phase: 'night', text: '寡妇在场', roleInPlay: 'widow' });
+});
+
 it('snapshots only authorized recognition and choice fields without retaining caller references', () => {
   const input = { ...context(), information: [{ id: 'r', day: 0, phase: 'night' as const, text: '认识',
     recognition: { demon: 3, minions: [2, 4], accountId: 'do-not-send' } }],

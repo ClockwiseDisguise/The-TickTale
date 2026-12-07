@@ -19,6 +19,8 @@ export interface DecisionRequest<TQuestion = unknown, TAnswer = unknown> {
    * 首个取值是 `'storyteller'`，投票决策点随后落地。
    */
   readonly kind: string;
+  /** Trusted runtime grant; excluded from PendingDecision and wire projections. */
+  readonly grimoireCapability?: import('../plugin/grimoire.js').GrimoireCapability;
   /** 决策内容，形状由决策族约定；网关不解释，原样透传给 PendingDecision。 */
   readonly question: TQuestion;
   /**

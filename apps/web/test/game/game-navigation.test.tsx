@@ -84,7 +84,7 @@ it('returns the desktop storyteller to settings when dawn opens public chat', ()
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   act(() => store.replace({ ...initial, phase: 'day', dayStage: 'chat' }));
   expect(screen.getByRole('tab', { name: '对局设置' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: '结束公聊，进入提名' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '进入提名' })).toBeTruthy();
 });
 
 it('requires an explicit pick for the sole required player and keeps that draft synchronized', () => {
@@ -314,7 +314,7 @@ it('preserves a prior bluff draft on cancel and submits only the three confirmed
   fireEvent.click(screen.getByRole('button', { name: /^共情者：/ }));
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
   expect(trigger.textContent).toMatch(/洗衣妇.*图书管理员.*调查员/);
-  fireEvent.click(within(screen.getByRole('tabpanel', { name: '能力决策' })).getByRole('button', { name: '确认选择' }));
+  fireEvent.click(within(screen.getByRole('tabpanel', { name: '能力决策' })).getByRole('button', { name: '确认发送' }));
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([
     { type: 'submitAction', actionId: bluffs.id, roleIds: ['Washerwoman', 'Librarian', 'Investigator'] },
   ]);
@@ -336,7 +336,7 @@ it.each(['information','registration'] as const)('holds the typed %s role answer
  expect(screen.getByRole('tab',{name:'剧本信息'}).getAttribute('aria-selected')).toBe('true');
  expect(screen.getByRole('tab',{name:'能力决策'}).getAttribute('aria-selected')).toBe('true');
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([]);
- fireEvent.click(within(screen.getByRole('tabpanel',{name:'能力决策'})).getByRole('button',{name:kind === 'information' ? '发送信息' : '确认登记'}));
+ fireEvent.click(within(screen.getByRole('tabpanel',{name:'能力决策'})).getByRole('button',{name:kind === 'information' ? '确认发送' : '确认行动'}));
  expect(screen.queryByRole('button',{name:'取消'})).toBeNull();
  expect(store.commands.filter(command=>command.type!=='tick')).toEqual([{type:'answer',actionId:action.id,answer:kind==='information'?{...value,role:'imp'}:allowed[0]}]);
 });

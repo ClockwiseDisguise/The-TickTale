@@ -204,7 +204,7 @@ describe('沙巴洛斯逐刀攻击和前夜反刍', () => {
 
 describe('珀的主动空选蓄力', () => {
   it('未蓄力时每夜只选一人，首夜不视为空选', async () => {
-    const h = harness(po, [true, ['bluff-a', 'bluff-b', 'bluff-c'], [2], [3]]);
+    const h = harness(po, [[2], [3]]);
     await h.night(1);
     await h.night(2);
     await h.night(3);
@@ -303,11 +303,11 @@ describe.each([
   { plugin: shabaloth, answers: [[2], [3]], targets: [2, 3] },
   { plugin: po, answers: [[2]], targets: [2] },
 ])('$plugin.id 多目标恶魔公共边界', ({ plugin, answers, targets }) => {
-  it('首夜仅互认与伪装信息，不杀人且不算因自身能力主动夜醒', async () => {
-    const h = harness(plugin, [true, ['bluff-a', 'bluff-b', 'bluff-c']]);
+  it('首夜角色钩子不处理系统信息，不杀人且不算因自身能力主动夜醒', async () => {
+    const h = harness(plugin, []);
     await h.night(1);
     const infos = journalEntriesFor(h.state.journal, { kind: 'player', seat: 1 }).flatMap(entry => entry.event.type === 'information.received' ? [entry.event.actualMessage.type] : []);
-    expect(infos).toEqual(['evilRecognition', 'demonBluffs']);
+    expect(infos).toEqual([]);
     expect(h.selected()).toHaveLength(0);
     expect(h.ctx().nightAwakened).not.toContain(1);
     expect(h.player(2).alive).toBe(true);

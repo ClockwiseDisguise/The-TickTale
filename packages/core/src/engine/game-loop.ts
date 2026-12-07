@@ -173,8 +173,22 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     // 自己建调度器再交给管线：宿主要在夜晚期间拿它做换角补排。
     const scheduler = createNightScheduler(state, registry, deps.onNightProgress);
     onNightScheduler?.(scheduler);
+    const scheduledSystems = new Set<string>();
+    const refreshSystems = () => {
+      for (const system of registry.systemAbilities ?? []) {
+        for (const plan of system.plan(contexts.systemView())) {
+          const key = `${system.id}:${plan.key}:${plan.actorSeat}`;
+          if (scheduledSystems.has(key)) continue;
+          scheduledSystems.add(key);
+          scheduler.insertSystem(system.id, plan, () => contexts.runSystemAction(system.id, plan,
+            `system:${state.dayNumber + 1}:${system.id}:${plan.key}:${plan.actorSeat}`));
+        }
+      }
+    };
     try {
+      refreshSystems();
       await runNight(state, {
+        refreshSystems,
         registry,
         scheduler,
         buildContext: (request) =>
@@ -183,6 +197,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
             : contexts.buildNightContext(request),
       });
     } finally {
+      if (!scheduler.closed) scheduler.close();
       onNightScheduler?.(null);
     }
   };

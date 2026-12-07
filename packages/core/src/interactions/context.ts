@@ -8,6 +8,15 @@ export function createInteractionContext(
   applied: (rule: InteractionRule, stage: string) => void = () => {},
 ): InteractionContext {
   return {
+    projectGrimoire(query) {
+      let players = query.players;
+      for (const rule of registry.all()) {
+        const result = rule.hooks.grimoireProjection?.(ctx,{...query,players});
+        if (result?.denied) return undefined;
+        if (result?.players) players = result.players;
+      }
+      return players;
+    },
     characterCandidates(query) {
       const available = new Set(ctx.scriptRoles.map(role => role.id));
       const candidates = new Set(query.candidates.filter(role => available.has(role)));

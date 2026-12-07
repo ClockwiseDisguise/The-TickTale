@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-06.4",
+  "version": "jinx-2026-12-07.1",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -143,7 +143,10 @@
     },
     {
       "id": "vizier-alsaahir",
-      "participants": ["vizier", "alsaahir"],
+      "participants": [
+        "vizier",
+        "alsaahir"
+      ],
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -224,7 +227,10 @@
     },
     {
       "id": "cannibal-princess",
-      "participants": ["cannibal", "princess"],
+      "participants": [
+        "cannibal",
+        "princess"
+      ],
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -235,7 +241,10 @@
     },
     {
       "id": "al-hadikhia-princess",
-      "participants": ["alhadikhia", "princess"],
+      "participants": [
+        "alhadikhia",
+        "princess"
+      ],
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -243,6 +252,202 @@
       },
       "publicText": "如果公主在自己的首个白天提名并处决了一名玩家，当晚没有玩家会因哈迪寂亚的能力死亡。",
       "support": "unsupported"
+    },
+    {
+      "id": "alchemist-widow",
+      "participants": [
+        "alchemist",
+        "widow"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "炼金术士寡妇没有寡妇能力，且真正寡妇在场；每次处决后，存活的炼金术士寡妇可公开猜一名存活玩家是寡妇，猜对则恶魔当夜必须选择寡妇。",
+      "support": "unsupported"
+    },
+    {
+      "id": "heretic-widow",
+      "participants": [
+        "heretic",
+        "widow"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "异端分子与寡妇至多一者在场。",
+      "support": "unsupported"
+    },
+    {
+      "id": "magician-legion",
+      "participants": [
+        "magician",
+        "legion"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "魔术师在场时，军团在恶魔互认步骤分组醒来；各组得知哪些玩家善良，但不会得知魔术师。",
+      "support": "unsupported"
+    },
+    {
+      "id": "magician-marionette",
+      "participants": [
+        "magician",
+        "marionette"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "魔术师存活时，恶魔不知道哪名邻座是提线木偶。",
+      "support": "unsupported"
+    },
+    {
+      "id": "magician-spy",
+      "participants": [
+        "magician",
+        "spy"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "间谍查看魔典时，移除恶魔与魔术师的角色标记。",
+      "support": "automatic"
+    },
+    {
+      "id": "magician-vizier",
+      "participants": [
+        "magician",
+        "vizier"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "维齐尔在场时，魔术师没有能力，但免疫维齐尔的能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "magician-widow",
+      "participants": [
+        "magician",
+        "widow"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "寡妇查看魔典时，移除恶魔与魔术师的角色标记。",
+      "support": "automatic"
+    },
+    {
+      "id": "magician-wraith",
+      "participants": [
+        "magician",
+        "wraith"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "每次处决后，存活魔术师可公开猜一名存活玩家是怨魂，猜对则恶魔当夜必须选择怨魂。",
+      "support": "unsupported"
+    },
+    {
+      "id": "lil-monsta-magician",
+      "participants": [
+        "lilmonsta",
+        "magician"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "魔术师存活时，由说书人选择哪名爪牙照看小怪宝。",
+      "support": "unsupported"
+    },
+    {
+      "id": "lil-monsta-poppy-grower",
+      "participants": [
+        "lilmonsta",
+        "poppygrower"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "小怪宝与罂粟种植者均存活时，爪牙依次单独醒来，直到一人选择接过小怪宝标记。",
+      "support": "unsupported"
+    },
+    {
+      "id": "spy-poppy-grower",
+      "participants": [
+        "spy",
+        "poppygrower"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "罂粟种植者拥有能力时，间谍不能查看魔典。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-poppy-grower",
+      "participants": [
+        "summoner",
+        "poppygrower"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "第三夜罂粟种植者存活时，召唤师只选择恶魔角色，不选择玩家。",
+      "support": "unsupported"
+    },
+    {
+      "id": "widow-damsel",
+      "participants": [
+        "widow",
+        "damsel"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "寡妇现在或曾经在场时，落难少女中毒。",
+      "support": "unsupported"
+    },
+    {
+      "id": "widow-poppy-grower",
+      "participants": [
+        "widow",
+        "poppygrower"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-07"
+      },
+      "publicText": "罂粟种植者拥有能力时，寡妇不能查看魔典。",
+      "support": "automatic"
     }
   ]
 }

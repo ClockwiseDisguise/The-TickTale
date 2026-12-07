@@ -25,18 +25,18 @@ it('selects both players from one authorized pair and sends the information afte
   const action: NightAction = { ...pairAction(), roleId: 'Washerwoman', mode: 'M1', stage: 'decision', informationChoice: { players: [null, null], roleId: null, eligiblePlayers: [['s2'], ['s4']], eligiblePairs: [['s2', 's4'], ['s3', 's5']], eligibleRoles: ['Monk'], ready: false } };
   const send = vi.fn(() => true); let request: Parameters<BeginSelection>[0] | undefined;
   const { rerender } = render(<ActionCard action={action} snapshot={snapshot} host begin={value => { request = value; }} send={send} now={Date.now()} />);
-  expect((screen.getByRole('button', { name: '发送信息' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: '确认发送' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
   expect(request).toMatchObject({ kind: 'players', count: 2, eligible: ['s2', 's4', 's3', 's5'], allowedGroups: [['s2', 's4'], ['s3', 's5']] });
   request!.complete(['s2', 's5']);
-  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'selectInformation', actionId: action.id, key: 'role', id: 'Monk' });
+  expect(send).not.toHaveBeenCalled();
   request!.complete(['s4', 's2']);
   expect(send).toHaveBeenLastCalledWith({ type: 'selectInformation', actionId: action.id, key: 'players', ids: ['s4', 's2'] });
   fireEvent.click(screen.getByRole('button', { name: '选择角色' }));
   expect(request).toMatchObject({ kind: 'roles', count: 1, eligible: ['Monk'] });
   const ready = { ...action, informationChoice: { ...action.informationChoice!, players: ['s2', 's4'] as [string, string], roleId: 'Monk', ready: true } };
   rerender(<ActionCard action={ready} snapshot={snapshot} host begin={() => {}} send={send} now={Date.now()} />);
-  fireEvent.click(screen.getByRole('button', { name: '发送信息' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(send).toHaveBeenLastCalledWith({ type: 'resolve', actionId: action.id });
 });
 
@@ -90,14 +90,14 @@ it('notifies from another tab, navigates to My Role, and retains the receipt aft
   expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '去查看' }));
   expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
-  const information = screen.getByRole('region', { name: '收到的信息' });
-  expect(information.textContent).toContain('中有一人是');
-  await waitFor(() => expect(document.activeElement).toBe(information));
+  const information = screen.getByRole('region', { name: '洗衣妇信息' });
+  expect(information.closest('.action-shell')?.textContent).toContain('中有一人是');
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '角色与对局操作' })));
 
-  expect(screen.getByRole('region', { name: '收到的信息' }).textContent).toContain('中有一人是');
+  expect(screen.getByRole('region', { name: '洗衣妇信息' }).closest('.action-shell')?.textContent).toContain('中有一人是');
   view.unmount(); render(<GameRoom {...props} />);
   expect(screen.queryByRole('dialog', { name: '收到夜晚信息' })).toBeNull();
-  expect(screen.getByRole('region', { name: '收到的信息' }).textContent).toContain('中有一人是');
+  expect(screen.getByRole('region', { name: '洗衣妇信息' }).closest('.action-shell')?.textContent).toContain('中有一人是');
 });
 
 it.each([

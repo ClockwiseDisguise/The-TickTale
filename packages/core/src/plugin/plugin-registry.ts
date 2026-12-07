@@ -3,6 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import type { CharacterPlugin } from './character-plugin.js';
 
 export interface CharacterRegistry {
+  readonly systemAbilities?: readonly import('../system/system-ability.js').SystemAbility[];
   readonly interactions?: import('../interactions/types.js').InteractionRegistry;
   register(plugin: CharacterPlugin): void;
   get(id: RoleId): CharacterPlugin | undefined;

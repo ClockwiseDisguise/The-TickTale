@@ -23,3 +23,7 @@
 | 前端交互 | [按游戏阶段查需求](design/ui/requirements/00-索引.md) · [角色交互设计](design/ui/implemented-role-interactions.md) | [前端实现入口](reference/ui/README.md) · [角色交互验收](records/validation/ui/role-interactions-validation.md) |
 
 新增文档时按它主要回答的问题选择一级目录。同一功能可以有多份用途不同的文档，例如 AI 提示词的设计目标、当前源码出处和真实调用样本分别归入设计、参考和记录，通过链接互查。
+
+- [魔典授权与认知展示插件化（2026-12-07）](experimental-roles-jinx-20261204/10-grimoire-decoupling-20261207.md)
+
+- [邪恶互认系统能力（2026-12-07）](experimental-roles-jinx-20261204/11-system-recognition-20261207.md)

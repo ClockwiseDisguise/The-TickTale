@@ -5,6 +5,7 @@ function informationSeats(message: GameInformation): number[] {
     case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
     case 'madnessAlignment': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
+    case 'teamRecognition': return [...message.demons.map(player => player.seat), ...message.minions.map(player => player.seat)];
     case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
     default: return [];
   }
