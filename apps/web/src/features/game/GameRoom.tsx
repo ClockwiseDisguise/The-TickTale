@@ -34,6 +34,8 @@ import { SeatDisplaySettings } from './seats/SeatDisplaySettings';
 import { RenameRoomDialog } from './room/RenameRoomDialog';
 import { SetRoomKeyDialog } from './room/SetRoomKeyDialog';
 import { SeatRing } from './seats/SeatRing';
+import { SeatNoteDialog } from './seats/SeatNoteDialog';
+import { useSeatNotes } from './seats/useSeatNotes';
 import { SelectionBanner } from './selection/SelectionBanner';
 import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
@@ -165,6 +167,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const appliedFocus = useRef<number | undefined>(undefined);
   const [avatars, setAvatars] = useState(() => snapshot.phase !== 'finished' && snapshot.viewer !== 'storyteller');
   const [seatView, setSeatView] = useState<SeatView | null>(null);
+  const [noteSeatId, setNoteSeatId] = useState<string | null>(null);
+  const seatNotesActive = !isStoryteller(snapshot) && (snapshot.phase === 'night' || snapshot.phase === 'day');
+  const seatNotes = useSeatNotes(room.id, snapshot.startedAt, seatNotesActive);
+  useEffect(() => { if (!seatNotesActive) setNoteSeatId(null); }, [seatNotesActive]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const staticTab = selection ? (selection.kind === 'players' ? 'status' : 'script') : requestedStaticTab;
   const activeMobileView = selection && !publicDeclarationOpen ? 'table' : mobileView;
@@ -456,7 +462,18 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       staticPanel.current?.focus({ preventScroll: true });
     });
   }
-  function seatClick(seat: Seat) { if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); }
+  function pickSeatNoteRole(seat: Seat, slotIndex: number) {
+    if (!seatNotesActive) return;
+    const eligible = snapshot.script?.roles.length ? snapshot.script.roles : snapshot.roles.map(role => role.icon);
+    const existing = seatNotes.notes[seat.id]?.roles[slotIndex];
+    setNoteSeatId(null);
+    begin({ kind: 'roles', count: 1, eligible, initialSelected: existing ? [existing] : [],
+      title: `为 ${playerName(seat.number, seat.name)}选择推测角色`, finishOnPick: true,
+      complete: ([role]) => { seatNotes.setRoleSlot(seat.id, slotIndex, role); setNoteSeatId(seat.id); },
+      cancel: () => { setNoteSeatId(seat.id); } },
+    { panel: 'static' });
+  }
+  function seatClick(seat: Seat) { if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); else if (seatNotesActive) setNoteSeatId(seat.id); }
   useEffect(() => () => cancelAnimationFrame(navigationFrame.current ?? 0), []);
   useLayoutEffect(() => {
     if (selection && !selectionSourceAvailable(snapshot)) finishSelection();
@@ -679,8 +696,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
             {staticTab === 'status' && <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
               compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
               review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: relatedReviewSeats } : undefined}
+              seatNotes={seatNotes.notes}
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
-              onManage={seat => snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : undefined} now={now} />}
+              onManage={seat => snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
               aiSeats={canManageAiSeats ? { pick: chooseAiSeat, fill: () => send({ type: 'fillAiSeats' }), clear: () => send({ type: 'clearAiSeats' }) } : undefined}
               onTransferHost={roomManagement && snapshot.isRoomHost
@@ -738,6 +756,17 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       onDone={() => setRevealedGameId(snapshot.gameId)} />}
     {active && !publicDeclarationOpen && renameOpen && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
       onClose={() => setRenameOpen(false)} onSubmit={title => send({ type: 'renameRoom', text: title }, () => setRenameOpen(false))} />}
+    {active && !publicDeclarationOpen && seatNotesActive && noteSeatId && (() => {
+      const target = snapshot.seats.find(seat => seat.id === noteSeatId);
+      return target ? <SeatNoteDialog seat={target} note={seatNotes.notes[target.id]}
+        onPickRole={slotIndex => pickSeatNoteRole(target, slotIndex)}
+        onRemoveRole={slotIndex => seatNotes.setRoleSlot(target.id, slotIndex, undefined)}
+        onToggleAlignment={alignment => seatNotes.toggleAlignment(target.id, alignment)}
+        onToggleStatus={status => seatNotes.toggleStatus(target.id, status)}
+        onChangeText={text => seatNotes.setText(target.id, text)}
+        onClear={() => seatNotes.clearSeat(target.id)}
+        onClose={() => setNoteSeatId(null)} /> : null;
+    })()}
     {active && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)}
       onClose={() => setSetKeyOpen(false)} onSubmit={roomKey => send({ type: 'setRoomKey', text: roomKey }, () => setSetKeyOpen(false))} />}
     {active && !publicDeclarationOpen && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}

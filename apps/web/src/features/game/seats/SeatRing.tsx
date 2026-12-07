@@ -13,13 +13,15 @@ import { SeatLabels } from './SeatLabels';
 import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 import { isPerceivedRole } from './perceivedRole';
+import type { SeatNotesMap } from './useSeatNotes';
 import { playerName } from '../text/playerName';
 
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange }: {
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
   compact?: boolean;
   onSeatViewChange?(view: SeatView): void;
+  seatNotes?: SeatNotesMap;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const mobileList = selection?.kind !== 'players' && seatListActive(seatView, snapshot.seats.length);
@@ -73,20 +75,26 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const secret: SecretSeat | undefined = host ? snapshot.secretSeats.find(item => item.id === seat.id)
           : authorized ? { id: seat.id, trueFaction: authorized.alignment, perceivedRole: seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned } : undefined;
         const role = visibleSeatRole(snapshot, seat);
+        const note = !host && (snapshot.phase === 'night' || snapshot.phase === 'day') ? seatNotes?.[seat.id] : undefined;
+        const notedRoles = !role && note?.roles.length ? note.roles.map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item) : [];
+        const displayRole = role ?? notedRoles[0];
+        const notedRoleLabel = !role && notedRoles.length > 1 ? notedRoles.map(item => item.name).join(' / ') : undefined;
+        const displayAlignment = role ? seat.revealedFaction ?? authorized?.alignment : note?.alignment;
+        const isNotedLabel = !role && (notedRoles.length > 0 || !!note?.alignment);
         const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
-        const perceivedLabel = role ? `${role.name}认知角色` : '';
+        const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}认知角色` : '';
         const perceived = isPerceivedRole(role?.id);
         const canEditPerceived = perceived && host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onPerceivedRole;
         // 酒鬼对局内仍展示真实认知角色；疯子的伪装不在对局投影中，只在开局设置阶段提供入口。
-        const showPerceived = perceived && (role?.id === 'Drunk' || canEditPerceived);
+        const showPerceived = authorized ? !!authorized.perceivedRole : perceived && (role?.id === 'Drunk' || canEditPerceived);
         const PerceivedMarker = canEditPerceived ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
         const confirmed = !!ballots && Object.hasOwn(ballots, seat.id);
         const raised = confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         return <div key={seat.id} className="seat-position" data-seat-id={seat.id} style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
-          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${role ? `，${role.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
-            <SeatPortrait seat={seat} role={role} avatars={avatars} />
+          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
+            <SeatPortrait seat={seat} role={displayRole} avatars={avatars} />
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}
             {(confirmed || raised) && <span className={`seat-vote${raised ? '' : ' seat-vote--no'}`} role="img" aria-label={confirmed ? raised ? '已确认：举手' : '已确认：未举手' : '已举手，尚未确认'}><img src={`/grimoire/vote-${raised ? 'yes' : 'no'}.svg`} alt="" draggable={false} /></span>}
             {selected && <span className="seat-selected"><Check size={14} /></span>}
@@ -96,14 +104,18 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
             <span className={`game-seat seat-perceived-role__portrait${perceivedRole ? '' : ' game-seat--empty'}`} aria-hidden="true">{perceivedRole ? <RoleIcon role={perceivedRole} size={36} /> : <Armchair size={21} />}</span>
             <span className="seat-perceived-role__name" id={`perceived-role-${seat.id}`}>{perceivedRole?.name ?? '待设置'}</span>
           </PerceivedMarker>}
-          <SeatLabels seat={seat} role={role} alignment={role ? seat.revealedFaction ?? authorized?.alignment : undefined} me={me} disabled={disabled}
+          <SeatLabels seat={seat} role={notedRoleLabel ? undefined : displayRole} roleLabel={notedRoleLabel} alignment={displayAlignment} noted={isNotedLabel} me={me} disabled={disabled}
             onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)}
             style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }} />
-          {secret && (secret.drunk || secret.poisoned || secret.madness) && <span className="seat-status-tags">
+          {secret && (secret.drunk || secret.poisoned || secret.madness) ? <span className="seat-status-tags">
             {secret.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="中毒" title="中毒">毒</span>}
             {secret.drunk && <span className="seat-status-tag" role="img" aria-label="醉酒" title="醉酒">醉</span>}
             {secret.madness && <span className="seat-status-tag" role="img" aria-label={`疯狂：${secret.madness}`} title={`疯狂：${secret.madness}`}>疯</span>}
-          </span>}
+          </span> : note && (note.drunk || note.poisoned || note.mad) ? <span className="seat-status-tags">
+            {note.poisoned && <span className="seat-status-tag seat-status-tag--poisoned seat-status-tag--note" role="img" aria-label="备注：中毒" title="备注：中毒">毒</span>}
+            {note.drunk && <span className="seat-status-tag seat-status-tag--note" role="img" aria-label="备注：醉酒" title="备注：醉酒">醉</span>}
+            {note.mad && <span className="seat-status-tag seat-status-tag--note" role="img" aria-label="备注：疯狂" title="备注：疯狂">疯</span>}
+          </span> : null}
         </div>;
       })}
     </div>
