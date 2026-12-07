@@ -731,7 +731,7 @@ await ctx.action.run('information', async () => {
 
 所有固定字段按白名单构造，投影与权威数据分离；日志复用 core/journal 的严格事件 schema 与不可变历史。projectGameView 支持 withJournal:false，并接受已提交 publicAlive 表。core afterSeq 针对授权序号过滤；网络使用送达 afterOffset。终局揭示切换 epoch，客户端清空旧流从零重拉，不跨 epoch 合并 ID。权限、元数据重编号与提交白名单详见 [Logging.md](../../reference/platform/Logging.md)。
 
-当前 protocol 使用统一 v14 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
+当前 protocol 使用统一 v16 游戏、房间与准备契约。唯一 RoomManager 管理 GameSession、配置和生命周期，server 统一 HTTP/Cookie/WS。快照只有 journalHead/journalEpoch；内容经 session.journal 分页读取，最多 500 条及 262144 字节页面 JSON，直接复用 JournalEntry。授权选择与实际信息允许临时送达，工作中的公开事实与机制真相等待提交。对局和待决策持久化及重启恢复仍未实现。
 
 ---
 
@@ -830,3 +830,9 @@ await ctx.action.run('information', async () => {
 | 认知覆盖（酒鬼/疯子/提线木偶） | `hooks.onSetup` 定伪装 + `hooks.onNightSchedule` 每夜补插伪装行动 + `onDeath` / `onOtherDeath` 转发死亡唤醒 + 显式 simulated 模式 + 说书人决策 |
 | 设置调整（[+1外来者] 等） | 插件 `setup` 元数据 |
 | 行动顺序表 | 插件 `order` / `firstNightOrder` 字段 |
+
+
+魔典授权通过 `DecisionRequest.grimoireCapability` 传递进程内能力凭证，由角色 `grimoire.access` 声明和引擎的真实能力实例共同授权。房间不按角色 ID 放行；每次访问复查生命周期与投影策略。认知角色候选由 `grimoire.perception` 声明，`grimoire.project` 可裁剪或拒绝玩家展示；说书人真相独立保留。`concealedInformationSource` 声明控制私密信息来源的认知显示。细节见[魔典解耦报告](../../experimental-roles-jinx-20261204/10-grimoire-decoupling-20261207.md)。
+
+
+邪恶互认与恶魔伪装由注册表的 `systemAbilities` 安排独立系统步骤。通用执行器位于 `core/system`，官方规则位于 `characters/system`。系统步骤不使用角色死亡、换角与夜醒压制门控，不计入能力唤醒。私密批次通过显式接收座位投递，展示名单不参与授权。详见[邪恶互认系统能力](../../experimental-roles-jinx-20261204/11-system-recognition-20261207.md)。

@@ -4,7 +4,7 @@
 
 最新进展：2026-12-06 已完成 A 组 14 个角色的后端，注册数增至 87；下文角色小节已更新后端状态，数量与分批建议保留首次评估口径。详见[实施与验收](03-a-backend-implementation-20261206.md)。
 
-B 组更新：哥布林、国王、唱诗男孩及 Alsaahir、公主、鹰身女妖已接入后端，注册数增至 93；原 B 组 20 个角色中现完成 6 个、剩余 14 个，前端入口继续暂缓。调用链与相克边界分别见[哥布林等三角色报告](07-goblin-king-choirboy-backend-20261206.md)、[Alsaahir 等三角色报告](09-alsaahir-princess-harpy-backend-20261206.md)。原分级数量继续作为首次评估口径。
+B 组更新：哥布林、国王、唱诗男孩、Alsaahir、公主、鹰身女妖及寡妇、罂粟种植者、魔术师已接入后端，注册数增至 96；原 B 组 20 个角色中现完成 9 个、剩余 11 个，前端入口继续暂缓。调用链与相克边界分别见[哥布林等三角色报告](07-goblin-king-choirboy-backend-20261206.md)、[Alsaahir 等三角色报告](09-alsaahir-princess-harpy-backend-20261206.md)、[寡妇等三角色报告](12-widow-poppy-magician-backend-20261207.md)。原分级数量继续作为首次评估口径。
 
 配套文档：[相克规则与解耦方向](02-jinx-rules-and-decoupling.md)。前置记录：[首次评估与最小复现](../records/validation/role-knowledge/role-expansion-and-jinx-assessment-20261204.md)。本篇将首次评估的分组展开到每个角色，并以本次查阅的官网规则修正旧材料。
 
@@ -208,10 +208,10 @@ B 组更新：哥布林、国王、唱诗男孩及 Alsaahir、公主、鹰身女
 
 ### T21 Magician（魔术师）
 
-- **技能**：恶魔将自己也视作爪牙，爪牙将自己也视作恶魔，扰乱邪恶互认。[官网](https://wiki.bloodontheclocktower.com/Magician)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：需要把互认名单生成从直接读真实角色中抽出；对 Spy/Widow 魔典使用按观察者裁剪的视图。
-- **验收重点**：只影响相应认知，不改真实角色；Marionette、Legion、Lil' Monsta、Vizier、Wraith 等相克应随角色开放逐项兑现。
+- **技能**：恶魔的爪牙名单包含魔术师，爪牙的恶魔候选包含魔术师；自己不因此醒来或得知邪恶名单。[固定修订 3556](https://wiki.bloodontheclocktower.com/index.php?title=Magician&oldid=3556)
+- **状态 / 亲和度**：**后端已实现**，B。2026-12-07 更新；互认候选、补发互认与魔典遮挡已接通，无主动夜间操作，前端暂缓。[实施报告](12-widow-poppy-magician-backend-20261207.md)
+- **适配**：通过通用系统互认规则改变展示候选，真实接收者保持固定；间谍／寡妇魔典通过相克策略移除恶魔与魔术师角色标记，真实角色和阵营保持独立。
+- **验收重点**：首夜和罂粟种植者死亡后的互认均应用混淆；名单顺序与魔典信息不能揭穿遮挡。Marionette、Legion、Lil' Monsta、Vizier、Wraith 五条相克已登记为 `unsupported`，拒绝相关组合开局。
 
 ### T22 Nightwatchman（守夜人）
 
@@ -236,10 +236,10 @@ B 组更新：哥布林、国王、唱诗男孩及 Alsaahir、公主、鹰身女
 
 ### T25 Poppy Grower（罂粟种植者）
 
-- **技能**：爪牙与恶魔不知道彼此；自己死亡后，当夜他们得知彼此。[官网](https://wiki.bloodontheclocktower.com/Poppy_Grower)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：需要统一互认策略与延迟通知；恶魔伪装角色信息和阵营互认需分开。
-- **验收重点**：中途醉毒不能自动补发互认；醉毒死亡不能误补发；Spy/Widow 魔典封锁、Summoner 选人及 Lil' Monsta 顺序认领均有专门相克。
+- **技能**：爪牙与恶魔不知道彼此；自己能力正常地死亡后，当夜他们得知彼此。恶魔仍获得伪装角色。[固定修订 3550](https://wiki.bloodontheclocktower.com/index.php?title=Poppy_Grower&oldid=3550)
+- **状态 / 亲和度**：**后端已实现**，B。2026-12-07 更新；互认阻断、默认死亡补发及间谍／寡妇魔典封锁已接通，无主动夜间操作，前端暂缓。[实施报告](12-widow-poppy-magician-backend-20261207.md)
+- **适配**：通用系统互认规则隔离伪装角色与邪恶名单，死亡触发当夜补发；魔典访问由通用相克策略统一拦截。
+- **验收重点**：中途醉毒不自动补发，醉毒死亡不补发；不启用醉毒或离场即互认的官网可选规则。Summoner、Lil' Monsta 两条相克暂为 `unsupported`；官网未列 Poppy Grower／Cannibal 独立相克，不创建推测条款。
 
 ### T26 Preacher（传教士）
 
@@ -436,10 +436,10 @@ B 组更新：哥布林、国王、唱诗男孩及 Alsaahir、公主、鹰身女
 
 ### M12 Widow（寡妇）
 
-- **技能**：自己的首夜查看魔典并选一人中毒，同时一名善良玩家知道寡妇在场。[官网](https://wiki.bloodontheclocktower.com/Widow)
-- **状态 / 亲和度**：未实现，B。
-- **适配**：复用 Spy 魔典与来源化中毒；补第三方告知和按观察者裁剪的魔典。
-- **验收重点**：来源失效和死亡后的效果生命周期、局中首次能力、错误认知；Poppy Grower 禁看魔典、Magician 遮挡，以及曾在场导致 Damsel 中毒。
+- **技能**：自己的首夜查看魔典并选一人中毒，同时一名善良玩家只得知寡妇在场；可以自毒以阻止这次告知。[固定修订 3616](https://wiki.bloodontheclocktower.com/index.php?title=Widow&oldid=3616)
+- **状态 / 亲和度**：**后端已实现**，B。2026-12-07 更新；魔典、首次选毒、持续毒与第三方告知已接通。内部行动值 62 对应官网首夜序 31，局中获得能力后在自己的首夜行动，前端暂缓。[实施报告](12-widow-poppy-magician-backend-20261207.md)
+- **适配**：复用通用魔典访问、能力实例资源和来源化中毒；罂粟种植者封锁魔典但不封锁选人，魔术师通过相克遮挡角色标记。
+- **验收重点**：持续毒随来源死亡或失去能力结束，醉毒时暂停并在恢复后继续；自毒无善良告知，局中获得能力仍有首次行动。Alchemist、Heretic、Damsel 三条相克已登记为 `unsupported`，不以条款登记冒充技能实现。
 
 ### M13 Wizard
 
