@@ -28,6 +28,7 @@ export interface PendingExecution {
   readonly seat: number;
   readonly before: DayDelivery;
   readonly after: DayDelivery;
+  beforeDeath?: DayDelivery;
   resolution?: { outcome: DeathOutcome; identity?: ExecutionEvent['deceasedIdentity'] };
   failedInsideDeath?: boolean;
   finished?: boolean;
@@ -113,7 +114,10 @@ export async function executeSeat(
     }, undefined, progress?.before);
     const team = deps.registry?.get(target.role)?.team;
     let identity = team ? { role: target.role, team, alignment: target.alignment } : undefined;
-    const outcome = await deps.deathResolver.submit({
+    const beforeDeath = await deps.bus.emit({type: 'beforeExecutionDeath', player: {seat: target.seat, alive: target.alive},
+      ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}})},
+      undefined, progress ? (progress.beforeDeath ??= {delivered: []}) : undefined);
+    const outcome: DeathOutcome = beforeDeath.preventDeath ? {actuallyDied: [], preventedBy: [], chainTriggered: []} : await deps.deathResolver.submit({
       ...(deps.registry ? {onDeathCommitted: (committed: NonNullable<typeof identity>) => { identity = committed; }} : {}),
       ...(nominatorSeat === undefined ? {} : {executionNominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
       target: { seat: target.seat, alive: target.alive },

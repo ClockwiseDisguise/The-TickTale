@@ -63,7 +63,7 @@ export interface GrimoireProjectionQuery {
 /** Synchronous read-only view. Mutation validators see the complete proposed table and its providers. */
 export type RoleChangePolicyContext = Pick<PluginContext,
   'ability' | 'self' | 'players' | 'grantedAbilities' | 'scriptRoles' | 'clock' | 'inPreSetup' |
-  'abilityInstanceIdFor' | 'abilityProviders' | 'abilityIsEffective'
+  'abilityInstanceIdFor' | 'abilityProviders' | 'abilityIsEffective' | 'demonHolder'
 > & { readonly gameFlags: Pick<PluginContext['gameFlags'],'get'> };
 
 export type InteractionEvent =

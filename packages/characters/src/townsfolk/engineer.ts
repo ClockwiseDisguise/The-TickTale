@@ -2,13 +2,14 @@ import {RoleChangeError, type NightContext} from '@ticktale/core';
 import {defineCharacter, characterName} from '../define-character.js';
 import {confirmAction, impaired, playerRef} from '../ability/ability.js';
 import {informChangedRoles} from '../ability/role-mutation.js';
+import {finishDemonTokenReplacement} from '../ability/demon-token.js';
 
 async function act(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active || ctx.state.engineerUsed === true) return;
   await ctx.action.run('reconfigure', async () => {
     for (;;) {
       const minions = ctx.players.filter(player => player.team === 'minion');
-      const demons = ctx.players.filter(player => player.team === 'demon' && (player.actualAlive ?? player.alive));
+      const demons = ctx.demons().filter(player => (player.actualAlive ?? player.alive));
       const available = ctx.scriptRoles.filter(role => role.team === 'minion' && minions.length > 0 || role.team === 'demon' && demons.length > 0);
       const first = await ctx.choose.role({prompt: '工程师：选择要在场的爪牙或恶魔角色；可放弃以保留机会', candidates: available.map(role => ({...role, name: characterName(role.id) ?? role.id})), optional: true});
       if (!first) {ctx.action.resolve({outcome: 'passed'}); return;}
@@ -31,7 +32,9 @@ async function act(ctx: NightContext): Promise<void> {
       }
       await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat)});
       try {
+        const previousHolder=ctx.demonHolder()?.seat;
         const known = await ctx.changeRoles(mutations, {enforceRoleLimits: true});
+        if(first.team==='demon')await finishDemonTokenReplacement(ctx,previousHolder,mutations);
         await ctx.update(draft => {draft.state.engineerUsed = true;});
         await informChangedRoles(ctx, known); ctx.action.resolve({outcome: 'effective'}); return;
       } catch (error) {if (!(error instanceof RoleChangeError)) throw error;}

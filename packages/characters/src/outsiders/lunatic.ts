@@ -56,7 +56,7 @@ async function informDemons(ctx: PluginContext): Promise<void> {
   if (!current) return;
   const targets = current?.nightNumber === ctx.clock.nightNumber && ctx.clock.phase === 'night'
     ? (current.targets ?? []).map(seat => ({ seat })) : [];
-  for (const demon of ctx.players.filter(player => player.team === 'demon' && (player.actualAlive ?? player.alive))) {
+  for (const demon of ctx.demons().filter(player => (player.actualAlive ?? player.alive))) {
     if (record(ctx)?.informedDemons?.includes(demon.seat)) continue;
     await ctx.informPlayer(playerRef(demon), { type: 'lunaticChoice', player: { seat: ctx.self.seat }, targets,
       ...(current.nightNumber === ctx.clock.nightNumber && current.roles?.length ? {roles:[...current.roles]} : {}) });

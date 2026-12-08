@@ -183,6 +183,14 @@ export interface PluginContext<S extends PluginState = PluginState> {
         readonly choices: Readonly<Record<string, RoleId>>;
     };
     readonly choose: ChooseContext;
+    collectChoices(request: import('../action/group-choice.js').GroupChoiceRequest): Promise<ReadonlyMap<number, import('../domain/json.js').JsonValue | undefined>>;
+    /** Explicit checkpoint between sequential effects; true means the action must stop. */
+    checkWin(): Promise<boolean>;
+    demons(): readonly PluginPlayer[];
+    demonHolder(): PlayerRef | undefined;
+    /** Latest identity actually delivered to this seat. Never falls back to mechanical truth. */
+    knownIdentityFor(target: PlayerRef): PlayerKnownIdentity | undefined;
+    setDemonHolder(seat: number | null): void;
     /** Real night scheduling operations; characters explicitly enforce impairment. */
     readonly night: NightControl;
     readonly action: ActionContext;

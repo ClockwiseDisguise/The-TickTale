@@ -1,6 +1,8 @@
 import { defineCharacter } from '../define-character.js';
 import type { PluginContext } from '@ticktale/core';
 import { impaired } from '../ability/ability.js';
+const executionProtected = (ctx: PluginContext, intent: {readonly tags: readonly string[]}) =>
+  !intent.tags.includes('execution') || ctx.interactions.informationPrerequisite('executionProtection') !== false;
 
 async function announce(ctx: PluginContext): Promise<void> {
   if (ctx.self.seat < 1 || !ctx.ability.active || !ctx.self.alive || impaired(ctx) || ctx.state.vizierAnnounced === true) return;
@@ -37,9 +39,9 @@ export const vizier = defineCharacter('vizier', '维齐尔', {
       });
     },
     passive: {
-      deathImmunity: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && ctx.ability.active && !impaired(ctx),
-      persistentDeathImmunity: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && ctx.interactions.persistentProtection(),
-      deathPreview: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && (ctx.ability.active && !impaired(ctx) || ctx.interactions.persistentProtection()),
+      deathImmunity: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && executionProtected(ctx, intent) && ctx.ability.active && !impaired(ctx),
+      persistentDeathImmunity: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && executionProtected(ctx, intent) && ctx.interactions.persistentProtection(),
+      deathPreview: (ctx, intent, phase) => phase === 'day' && intent.target.seat === ctx.self.seat && ctx.self.alive && executionProtected(ctx, intent) && (ctx.ability.active && !impaired(ctx) || ctx.interactions.persistentProtection()),
     },
   },
 });

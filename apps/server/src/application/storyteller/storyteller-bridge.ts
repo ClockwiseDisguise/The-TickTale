@@ -4,6 +4,19 @@ import type { PendingDecision, Storyteller, StorytellerQuestion } from '@ticktal
 export function createStorytellerBridge(provider: Storyteller): (decision: PendingDecision) => Promise<unknown> {
   const wrapped = new WeakMap<StorytellerQuestion, Extract<StorytellerQuestion, { type: 'freeform' }>>();
   return async decision => {
+    if (decision.group && decision.ownerSeat === 0) {
+      const question = decision.question as { type?: string; prompt?: string; options?: readonly { id: string; label: string }[]; candidates?: readonly { seat: number; alive: boolean }[] };
+      if (question.type === 'chooseOption' && question.options?.length) {
+        const options = question.options;
+        return provider.decide({ type: 'freeform', prompt: question.prompt ?? '', reference: { options, answerType: 'option-id' },
+          schema: { parse: raw => { if (typeof raw === 'string' && options.some(option => option.id === raw)) return raw; throw new Error('Invalid group option'); } } });
+      }
+      if (question.type === 'choosePlayer' && question.candidates) {
+        const picked = await provider.decide({ type: 'choosePlayer', prompt: question.prompt ?? '选择一位玩家', candidates: question.candidates, count: { min: 1, max: 1 } });
+        return picked[0]?.seat;
+      }
+      throw new Error('Unsupported host group choice');
+    }
     if (decision.kind !== 'storyteller' || decision.ownerSeat !== undefined) throw new Error('Not a storyteller decision');
     const question = decision.question;
     if (!question || typeof question !== 'object' || !('type' in question)

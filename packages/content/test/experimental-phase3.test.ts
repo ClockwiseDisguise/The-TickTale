@@ -7,8 +7,8 @@ import { loadRoleStrategies } from '../src/role-strategies.js';
 import {getInteractionDescription} from '../src/interaction-rules.js';
 
 const ids = ['engineer', 'hatter', 'kazali', 'golem', 'banshee', 'vizier', 'organgrinder', 'leviathan'];
-it('publishes the eight Phase 3 roles, reviewed notes and legal action guidance in the 125-role catalogue', async () => {
-  expect(canonicalRoleIds).toHaveLength(125);
+it('publishes the eight Phase 3 roles, reviewed notes and legal action guidance in the 132-role catalogue', async () => {
+  expect(canonicalRoleIds).toHaveLength(132);
   const strategies = (await loadRoleStrategies(canonicalRoleIds)).cards;
   const actions = (await loadRoleActions(canonicalRoleIds)).cards;
   for (const id of ids) {

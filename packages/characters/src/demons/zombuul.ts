@@ -48,6 +48,12 @@ export const zombuul = defineCharacter('zombuul', '僵怖', {
   team: 'demon',
   order: 156,
   hooks: {
+    onAbilityTriggered: async (ctx, event) => {
+      if (event.kind !== 'summonerDeadZombuul') return;
+      await ctx.revive(ctx.self);
+      await ctx.update(draft => { draft.state.usesRemaining = {...draft.state.usesRemaining, zombuul: 0}; });
+      await ctx.appearDead();
+    },
     onNight: killWhenNoDayDeath,
     onDeath: surviveFirstDeath,
   },

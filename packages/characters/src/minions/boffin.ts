@@ -19,10 +19,10 @@ async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active) return;
   const previous = record(ctx);
   const current = ctx.players.find(p => p.seat === previous?.seat);
-  if (current?.alive && current.team === 'demon' && ctx.grantedAbilities?.some(g => g.id === previous?.id)) return;
+  if (current?.alive && ctx.demons().some(demon => demon.seat === current.seat) && ctx.grantedAbilities?.some(g => g.id === previous?.id)) return;
   // A dead Demon keeps only abilities whose text explicitly continues after death.
   if (previous && (current?.alive || !continuesAfterDeath(previous.role))) await ctx.revokeAbility!(previous.id, 'roleChange');
-  const demons = ctx.players.filter(p => p.alive && p.team === 'demon');
+  const demons = ctx.demons().filter(p => p.alive);
   if (!demons.length) { await ctx.update(d => { delete d.state.boffin; }); return; }
   const [target] = demons.length === 1 ? demons : await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '科学怪人：选择获得善良能力的恶魔', candidates: demons, count: { min: 1, max: 1 } });
   const candidates = boffinGoodCandidates(ctx);

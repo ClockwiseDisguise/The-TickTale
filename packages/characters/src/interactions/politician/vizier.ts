@@ -3,7 +3,7 @@ import { impaired } from '../../ability/ability.js';
 import { registerAsRole, registerAsRoleCandidates } from '../../ability/register-as-role.js';
 
 function qualifies(ctx: PluginContext, event: IdentityRegistrationEvent): boolean {
-  return ctx.ability.active && !impaired(ctx) && event.query?.abilityRole === 'vizier' && event.reading === 'alignment';
+  return ctx.ability.active && !impaired(ctx) && (event.query?.abilityRole === 'vizier'||event.query?.abilityRole==='legion'&&ctx.interactions.informationPrerequisite('politician.legion')===true) && event.reading === 'alignment';
 }
 export function politicianVizierOptions(ctx: PluginContext, event: IdentityRegistrationEvent): readonly RegisteredIdentity[] {
   return qualifies(ctx, event) ? registerAsRoleCandidates(ctx, event, { teams: [], alignment: 'evil' }) : [event.truth];

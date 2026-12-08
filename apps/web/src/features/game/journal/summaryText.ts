@@ -96,7 +96,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noOutsiders': return '场上没有外来者';
     case 'noMinions': return '没有可告知的爪牙';
     case 'noExecutionToday': return '今天无人死于处决';
-    case 'roleInPlay': case 'abilityGrant': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'roleInPlay': case 'abilityGrant': case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'teamRecognition': {
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
       return renderInformation(message, name).replace(/[。]+$/u, '');
@@ -312,6 +312,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       }
     }
     case 'declaration.resolved': return `${name(event.actor)}对${name(event.target)}的猎手声明已结算，${event.died ? `${name(event.target)}死亡` : '什么也没发生'}。`;
+    case 'group-choice.resolved': return `${event.seat === 0 ? '说书人' : name(event.seat)}已完成群体选择${event.value === undefined ? '（未选择）' : `：${String(event.value)}`}。`;
     case 'nomination.made': return `${subject(event.nominator, undefined, reader)}提名了${name(event.nominee)}。`;
     case 'vote.completed': return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}的投票已完成，结算保密。`;
     case 'vote.handsShown': return `处决${name(event.nominee)}的公开举手中，${voteCastClause(event, reader)}。`;

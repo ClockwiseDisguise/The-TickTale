@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-08.2",
+  "version": "wiki-2026-12-09.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "edition": "licensed-originals",
   "roles": {
@@ -650,9 +650,9 @@
     "full/articles/rules.json": "bf6c6a82be7c142a408d78d1f4ca5d814716f72f13f865877ba1f70366ca9620",
     "full/articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
     "public-role-descriptions": "f801053be014619e782b9ae9cc437946090e4d08d0e4fa3afac42a6e715962ea",
-    "role-catalogue": "cb03a433d298657fe4d624611e062f2196670901e416f4a1fc3f21b7088c96e7",
+    "role-catalogue": "a23ea48a4d44afee071a9b7eb0921e3b74d04afef71dbcfa2fc22eaed12f66a3",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126",
     "provenance.json": "6d7246d7822283c03adc93e24072776f3ddf34c1fe43b3126e847eeb75b8da19"
   },
-  "sha256": "8021449d1d15cdde38a11acfc3ba8d9a4ad7f829241c03c15d86ebb3e08c361d"
+  "sha256": "44d327843879b156059807576fc07b339a7ae04a77f794d6b7645f0a018c80f5"
 }

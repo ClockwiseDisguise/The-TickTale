@@ -89,7 +89,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     host.canSubmit = decision.kind === 'storyteller';
     if (host.canSubmit) host.decisionId = decision.id;
     let own: Card | undefined;
-    if (decision.kind === 'choose' && decision.ownerSeat !== undefined) {
+    if (decision.kind === 'choose' && decision.ownerSeat !== undefined && decision.ownerSeat !== 0) {
       const seat = decision.ownerSeat;
       own = playerCards(seat).get(key) ?? build(key, ref, clock, selection,
         { roleId: perceived(seat) ?? source.roleId, ...choicePresentationFor(source), ...(source.grantedByOther ? { grantedByOther: true } : {}) }, seat);
@@ -109,6 +109,14 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       ...(question.prompt ? { prompt: question.prompt } : {}) };
     if (question.type === 'chooseRole') content = { type: 'selection', seats: [], roles: typeof answer === 'string' ? [answer] : [],
       ...(question.prompt ? { prompt: question.prompt } : {}) };
+    if (question.type === 'chooseOption') {
+      const option = (question as Source & { options?: readonly { id: string; label: string }[] }).options?.find(option => option.id === answer);
+      content = { type: 'statement', text: option?.label ?? String(answer) };
+    }
+    if (decision.group && question.type === 'choosePlayer') {
+      const value = Array.isArray(answer) ? answer[0] : answer;
+      content = { type: 'selection', seats: typeof value === 'number' ? [value] : [], roles: [], ...(question.prompt ? { prompt: question.prompt } : {}) };
+    }
     if (decision.kind === 'storyteller') {
       const raw = answer !== null && typeof answer === 'object' && !Array.isArray(answer) ? answer as Record<string, unknown> : undefined;
       const form = question.form;
@@ -124,6 +132,13 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     update(cards.truth, content, 'accepted');
     // Player acceptance is driven by the actual choice receipt, never the HTTP response.
     if (cards.own) { cards.own.canSubmit = false; delete cards.own.decisionId; }
+    if (decision.group && cards.own) update(cards.own, content, 'accepted');
+  }
+  function groupSettled(decision: PendingDecision) {
+    if (decision.draft !== undefined) { answered(decision, decision.draft); return; }
+    const cards = decisions.get(decision.id); if (!cards) return;
+    const content: CardContent = { type: 'status', key: 'history.skipped' };
+    update(cards.truth, content, 'skipped'); if (cards.own) update(cards.own, content, 'skipped');
   }
   function observe(entry: JournalEntry) {
     if (seen.has(entry.id)) return;
@@ -255,7 +270,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       if (card.phaseKey === phaseKey && card.stage === 'accepted') update(card, card.content, 'completed');
   }
   return {
-    opened, answered, observe, delivered: deliveredToPlayer, complete,
+    opened, answered, groupSettled, observe, delivered: deliveredToPlayer, complete,
     project(viewer: { kind: 'storyteller' } | { kind: 'player'; seat: number }): readonly ActionCard[] {
       const records = viewer.kind === 'storyteller' ? truth : playerCards(viewer.seat);
       // Snapshot carries the current window; earlier authorized facts remain in journal pagination.

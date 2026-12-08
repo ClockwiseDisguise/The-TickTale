@@ -10,6 +10,7 @@ import { playerSnapshot } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 const cases: Array<[JournalEvent, string]> = [
+  [{ type: 'group-choice.resolved', groupId: 'group', seat: 2, visibility: 'public', value: 'join' }, '2号'],
   [{ type: 'phrase.triggered', player: 2, phraseKey: 'secret', channel: 'public', count: 1, intentId: 'intent' }, '2号'],
   [{ type: 'ability.announced', text: '守夜人的能力已公开。' }, '守夜人的能力已公开'],
   [{ type: 'attack.declared', role: 'po', abilityKey: 'kill', abilityInstanceId: 'po-instance', sourceRole: 'po', mode: 'actual', batchId: 'po-batch', night: 2, kind: 'attack', targets: [2] }, '珀攻击'],
@@ -132,6 +133,7 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{type: 'alignmentPlayers', alignment: 'good', players: [{seat: 2}]}, '善良玩家：2号'],
   [{ type: 'abilityState', active: false }, '失效'],
   [{ type: 'abilityChoice', role: 'fearmonger', players: [{ seat: 2 }] }, '2号'],
   [{ type: 'abilityGrant', role: 'golem', direction: 'received' }, '获得了魔像'],

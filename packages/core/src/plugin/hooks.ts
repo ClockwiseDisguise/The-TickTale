@@ -11,6 +11,14 @@ import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { PluginAbility, PluginContext, PluginPlayer, SelfPlayerRef } from './plugin-context.js';
 import type { DeepReadonly, PluginState } from './plugin-state.js';
 import type { EffectId, EffectIntent } from '../status/status-effects.js';
+import type {RoleMutation} from '../rules/role-change.js';
+
+/** Virtual setup abilities map a requested role before any old ability is closed. */
+export interface VirtualRoleMutationPlan {
+  readonly replacementRole:RoleId;
+  /** Runs only after the complete mapped batch has validated and committed. */
+  readonly afterCommit?:()=>void|Promise<void>;
+}
 
 export interface AbilityTriggeredEvent {
   readonly kind: string;
@@ -461,6 +469,10 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  /** Only virtual declarations may plan; planning must not mutate game state. */
+  readonly planRoleMutation?:(source:PluginContext,mutation:RoleMutation,targetBefore:PluginPlayer)=>VirtualRoleMutationPlan|Promise<VirtualRoleMutationPlan>;
+  /** Execution is committed; the response only prevents its death, not the execution. */
+  readonly onBeforeExecutionDeath?: (ctx: PluginContext, event: ExecutionCommittedEvent) => void | {readonly preventDeath: true} | Promise<void | {readonly preventDeath: true}>;
   readonly onAbilityTriggered?: (ctx: PluginContext, event: AbilityTriggeredEvent) => void | Promise<void>;
   readonly onPostVote?: (ctx: PluginContext, event: PostVoteEvent) => Promise<void | NominationResponse>;
   readonly winTransform?: (ctx: PluginContext, verdict: GameVerdict) => GameVerdict | Promise<GameVerdict>;

@@ -22,8 +22,8 @@ async function clear(ctx: PluginContext): Promise<void> {
 
 async function noticeDemonExecution(ctx: PluginContext, event: DeathEvent): Promise<void> {
   if (!enabled(ctx) || !event.tags.includes('execution')) return;
-  const dead = ctx.players.find(player => player.seat === event.player.seat);
-  if (dead?.team !== 'demon' || ctx.players.some(player => (player.actualAlive ?? player.alive) && player.team === 'demon')) return;
+  const dead = ctx.demons().find(player => player.seat === event.player.seat);
+  if (!dead || ctx.demons().some(player => (player.actualAlive ?? player.alive))) return;
   await ctx.update(draft => {
     draft.state.mastermind = { executionDay: ctx.clock.dayNumber } satisfies MastermindRecord;
   });
@@ -48,7 +48,7 @@ async function mastermindVerdict(ctx: PluginContext, event: WinCheckEvent): Prom
   const current = record(ctx);
   if (!current) return null;
   // 红唇女郎等死亡反应可在本钩子记录候选之后接任恶魔；此时本来就不会结束。
-  if (ctx.players.some(player => (player.actualAlive ?? player.alive) && player.team === 'demon')) {
+  if (ctx.demons().some(player => (player.actualAlive ?? player.alive))) {
     await clear(ctx);
     return null;
   }

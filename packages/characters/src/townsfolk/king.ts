@@ -6,7 +6,7 @@ import { deliverInformationPlan, type InformationOutcome } from '../ability/info
 /** The penalty is real third-party information, never a simulated King's output. */
 async function notifyDemons(ctx: PluginContext): Promise<void> {
   if (ctx.clock.phase !== 'night' || !ctx.self.alive || !ctx.ability.active || impaired(ctx)) return;
-  for (const demon of ctx.players.filter(player => (player.actualAlive ?? player.alive) && player.team === 'demon')) {
+  for (const demon of ctx.demons().filter(player => (player.actualAlive ?? player.alive))) {
     const key = `${demon.seat}:${ctx.abilityInstanceIdFor(demon)}`;
     const known = (ctx.state.kingKnownDemons as readonly string[] | undefined) ?? [];
     if (known.includes(key)) continue;

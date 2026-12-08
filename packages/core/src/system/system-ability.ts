@@ -11,6 +11,7 @@ export interface InformationDelivery {
 
 /** System actions have no player ability, wake, impairment or borrowing semantics. */
 export interface SystemContext {
+  readonly allowsBluffs?: (seat: number) => boolean;
   readonly nightNumber: number;
   readonly players: readonly PluginPlayer[];
   readonly scriptRoles: readonly Role[];
@@ -20,7 +21,7 @@ export interface SystemContext {
   inform(recipientSeats: readonly number[], message: GameInformation): Promise<void>;
 }
 
-export interface SystemPlanView extends Pick<SystemContext, 'nightNumber' | 'players' | 'scriptRoles'> {
+export interface SystemPlanView extends Pick<SystemContext, 'nightNumber' | 'players' | 'scriptRoles' | 'allowsBluffs'> {
   readonly requests: readonly import('./recognition.js').SystemRequest[];
   readonly contexts: readonly Pick<PluginContext, 'self' | 'players' | 'state' | 'ability'>[];
 }

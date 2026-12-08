@@ -108,6 +108,8 @@ export interface DayState {
 
 /** Durable delivery receipt for a nomination or a committed ballot. */
 export interface DayDelivery {
+  /** Accepted before-execution protection, retained across delivery retries. */
+  preventDeath?: true;
   journaled?: boolean;
   finished?: boolean;
   delivered: string[];
@@ -123,6 +125,8 @@ export interface DayDelivery {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  /** Demon token carrier; its role, alignment and intrinsic ability stay unchanged. */
+  demonHolderSeat?: number;
   /** An interrupted death pipeline may have applied only part of its effects and cannot be replayed. */
   deathResolutionFailed?: true;
   /** Private journal positions at pointer debit, before settlement may change public life. Indexed by vote.cast seq and voter seat. */

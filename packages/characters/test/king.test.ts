@@ -36,6 +36,13 @@ function harness(answers: readonly unknown[] = [], overrides: Partial<Player>[] 
 }
 
 describe('King', () => {
+  it('reveals the King to a Demon token holder while retaining the holder character', async () => {
+    const h = harness([], [{}, {role: 'chef', alignment: 'good'}]);
+    h.state.demonHolderSeat = 2;
+    await king.hooks.onFirstNight!(h.night());
+    expect(h.received(2)).toEqual([{type: 'kingKnown', player: {seat: 1}}]);
+    expect(h.state.players[1]).toMatchObject({role: 'chef', alignment: 'good'});
+  });
   it('reveals a King created during the day before an early Demon attack on the next night', async () => {
     const h = harness([[1]], [{role:'chef'}]);
     h.registry.register({...imp,hooks:{onNight:imp.hooks.onNight}});

@@ -34,6 +34,7 @@ export type DayEvent =
   | ({ readonly type: 'nomination'; readonly publicAttemptOnly?: true } & NominationEvent)
   | ({ readonly type: 'execution' } & ExecutionEvent)
   | ({ readonly type: 'executionCommitted' } & ExecutionEvent)
+  | ({ readonly type: 'beforeExecutionDeath' } & ExecutionEvent)
   | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
   | ({ readonly type: 'voteResult' } & VoteResultEvent)
   | ({ readonly type: 'postVote' } & PostVoteEvent)
@@ -58,12 +59,14 @@ export interface DayBusDeps {
  */
 export interface DayEmitResult {
   readonly immediateExecution: PlayerRef | null;
+  readonly preventDeath?: true;
 }
 
 const CONTINUE: DayEmitResult = { immediateExecution: null };
 const listeners = {
   nomination: 'onNomination', voteResult: 'onVoteResult', postVote: 'onPostVote',
   execution: 'onExecution', executionCommitted: 'onExecutionCommitted', publicClaim: 'onPublicClaim',
+  beforeExecutionDeath: 'onBeforeExecutionDeath',
   dawn: 'onDawn', dusk: 'onDusk',
 } as const;
 
@@ -112,7 +115,8 @@ export interface DayBus {
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
   const emit: DayBus['emit'] = async (event, facts, progress) => {
-    if (progress?.finished) return CONTINUE;
+    if (progress?.finished) return progress.preventDeath ? {immediateExecution: null, preventDeath: true} : CONTINUE;
+    let preventDeath = progress?.preventDeath === true;
     const entry = journalInputFor(event, facts);
     if (entry && !progress?.journaled) {
       recordGameEvent(state, entry);
@@ -152,9 +156,10 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       const id = entry.grant ? entry.grant.id : (progress ? abilityIdentityFor(entry.player!).instanceId : '');
       const result = await deliver(id, hooks, entry.buildContext);
       if (result.immediateExecution) return result;
+      if (result.preventDeath) { preventDeath = true; if (progress) progress.preventDeath = true; }
     }
     if (progress) progress.finished = true;
-    return CONTINUE;
+    return preventDeath ? {immediateExecution: null, preventDeath: true} : CONTINUE;
   };
 
   const settleVotes: DayBus['settleVotes'] = async (draft, stagedAudit) => {
@@ -212,6 +217,11 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
  */
 async function dispatchDayHook(event: DayEvent, hooks: CharacterHooks, context: () => PluginContext | Promise<PluginContext>): Promise<DayEmitResult> {
   switch (event.type) {
+    case 'beforeExecutionDeath': {
+      const response = await hooks.onBeforeExecutionDeath?.(await context(), event);
+      if (response?.preventDeath) return {immediateExecution: null, preventDeath: true};
+      break;
+    }
     case 'nomination':
     case 'postVote': {
       const response = event.type === 'nomination'
@@ -276,6 +286,7 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
     case 'dusk':
     case 'executionCommitted':
     case 'postVote':
+    case 'beforeExecutionDeath':
       return undefined;
   }
 }

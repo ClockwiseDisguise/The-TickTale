@@ -51,7 +51,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     id: snapshot.gameId, lifecycle: snapshot.lifecycle, busy: snapshot.busy, operation: snapshot.operation,
     storytellerControl: snapshot.storytellerControl, phase: 'night', dayNumber: 0,
     actionCards: snapshot.actionCards, phaseCompletions: snapshot.phaseCompletions, confirmRoutineActions: snapshot.confirmRoutineActions,
-    actions: snapshot.actions, players: [], journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
+    groupChoices: snapshot.groupChoices, actions: snapshot.actions, players: [], journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch, decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
     voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
   });
   return gameSchema.parse({
@@ -93,7 +93,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     ...(view.kind === 'player' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),
-    actions: snapshot.actions,
+    groupChoices: snapshot.groupChoices, actions: snapshot.actions,
     actionCards: snapshot.actionCards, phaseCompletions: snapshot.phaseCompletions, confirmRoutineActions: snapshot.confirmRoutineActions,
     journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
@@ -115,7 +115,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
   const type = form.type === 'roleListInformation' ? 'roleListInformation' : form.type === 'informationPlanFilter' ? 'informationPlanFilter' : form.type === 'informationPlan' ? 'informationPlan' : form.type === 'subjectiveInformation' ? 'subjectiveInformation' : form.type === 'fishermanAdvice' ? 'fishermanAdvice' : form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
-    : question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
+    : question.type === 'chooseOption' || question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : type === 'chooseRole' && question.optional === true ? 0 : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
   const pairs = type === 'pairInformation' ? array(form.pairs).map(value => {
@@ -125,6 +125,8 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     id: decision.id, kind: decision.kind, type, prompt: decision.kind === 'choose' || typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
     ...(deadline !== undefined ? { deadline, delegated } : {}),
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
+    ...(question.group ? { group: question.group } : {}),
+    ...(type === 'chooseOption' ? { options: question.options } : {}),
     ...(typeof question.actorSeat === 'number' && question.actorSeat !== 0 ? { actorSeat: question.actorSeat } : {}),
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
     ...(question.presentation ? { presentation: question.presentation } : {}),

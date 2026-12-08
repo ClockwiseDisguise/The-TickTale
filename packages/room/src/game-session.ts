@@ -70,6 +70,7 @@ export interface GameSessionSnapshot {
   readonly operation?: string;
   readonly view: GameView | null;
   readonly decisions: readonly { readonly decision: PendingDecision; readonly canAnswer: boolean; readonly deadline?: number; readonly delegated?: boolean }[];
+  readonly groupChoices?: readonly import('@ticktale/core').GroupChoiceView[];
   readonly voting: SessionVotingView | null;
   /** Owner-only known voting policy, independent of whether the night ability took effect. */
   readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
@@ -290,6 +291,27 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let ballotPolicies = new Map<number, ResolvedDayPolicy>();
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
+  const choiceGroups = new Map<string, { metadata: import('@ticktale/core').GroupChoiceMetadata; startedAt: number; deadlineAt?: number; frozen?: true;
+    drafts: Map<number, import('@ticktale/core').JsonValue>; decisions: Set<DecisionId> }>();
+  function groupView(group: NonNullable<ReturnType<typeof choiceGroups.get>>, seat: number | null, host: boolean): import('@ticktale/core').GroupChoiceView {
+    const { metadata } = group;
+    const blindHost = host && metadata.visibility === 'sealed' && gateway.pending().some(decision => decision.group?.id === metadata.id && decision.ownerSeat === 0);
+    const revealDrafts = host && !blindHost || metadata.visibility === 'public' && metadata.mutableUntilDeadline
+      || metadata.shareDrafts && seat !== null && metadata.seats.includes(seat);
+    return { id: metadata.id, mode: metadata.mode, visibility: metadata.visibility, startedAt: group.startedAt,
+      ...(group.deadlineAt !== undefined ? { deadlineAt: group.deadlineAt } : {}),
+      ...(metadata.mutableUntilDeadline ? { mutableUntilDeadline: true } : {}),
+      ...(metadata.shareDrafts && (host || seat !== null && metadata.seats.includes(seat)) ? { shareDrafts: true } : {}),
+      ...(seat !== null && group.drafts.has(seat) ? { ownDraft: group.drafts.get(seat)! } : {}),
+      ...(revealDrafts ? { drafts: [...group.drafts].map(([seat, value]) => ({ seat, value })) } : {}) };
+  }
+  function freezeGroup(groupId: string) {
+    const group = choiceGroups.get(groupId);
+    if (!group) throw new RoomError('invalid-game', '群体选择已结束');
+    group.frozen = true;
+    for (const decision of gateway.pending()) if (decision.group?.id === groupId) gateway.abandon(decision.id);
+    changed();
+  }
   function isChoiceDelegated(id: DecisionId): boolean {
     if (deps.automatedHost) return false;
     const deadline = choiceDeadlines.get(id);
@@ -297,6 +319,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
   function assertChoiceController(decision: PendingDecision | undefined, storyteller: boolean): void {
     if (decision?.ownerSeat === undefined || decision.kind === 'vote') return;
+    if (decision.group) {
+      if (decision.ownerSeat === 0 ? !storyteller : storyteller) throw new RoomError('forbidden', '群体选择只能由本席提交，主持可统一结束倒数');
+      return;
+    }
     const delegated = isChoiceDelegated(decision.id);
     if (storyteller && !delegated) throw new RoomError('forbidden', '玩家尚未超时，请等待玩家完成选择');
     if (!storyteller && delegated) throw new RoomError('forbidden', '操作已超时，请等待说书人代为处理');
@@ -455,7 +481,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     for (let index = Math.max(committedCount, scannedCount); index < entries.length; index += 1) {
       const entry = entries[index]!;
       const announced = announcedSeqs.delete(entry.seq);
-      const received = entry.audience.kind === 'seat' && ['information.received', 'choice.made', 'choice.passed', 'grimoire.display'].includes(entry.event.type);
+      const received = entry.audience.kind === 'seat' && ['information.received', 'choice.made', 'choice.passed', 'group-choice.resolved', 'grimoire.display'].includes(entry.event.type);
       if (!announced && !received) continue;
       if (provisionalDeliveries.has(entry.seq)) continue;
       provisionalDeliveries.set(entry.seq, copyJournalEntry(entry));
@@ -578,7 +604,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   grimoire.syncMembers(deps.members ?? []);
   const observeOpened = () => {
     for (const decision of source.pending()) {
-      if (!deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
+      if (decision.group) {
+        const metadata = decision.group;
+        let group = choiceGroups.get(metadata.id);
+        if (!group) { const startedAt = now(); group = { metadata, startedAt,
+          ...(metadata.timeoutMs !== undefined ? { deadlineAt: startedAt + metadata.timeoutMs } : {}), drafts: new Map(), decisions: new Set() }; choiceGroups.set(metadata.id, group); }
+        group.decisions.add(decision.id);
+      }
+      if (!decision.group && !deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
         choiceDeadlines.set(decision.id, now() + times.night * 1000);
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
@@ -599,6 +632,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   // and directly opened pending decisions retain their original semantics.
   const gateway: DecisionGateway = {
     get closed() { return source.closed; },
+    isGroupAbandoned: id => choiceGroups.get(id)?.frozen === true || source.isGroupAbandoned?.(id) === true,
     open(request) {
       captureDeliveries();
       const question = request.question as { actorSeat?: number; form?: GrimoireForm };
@@ -624,13 +658,28 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (grimoire.approve(id, answer)) return;
       const decision = source.pending().find(decision => decision.id === id);
+      if (decision?.group) {
+        const group = choiceGroups.get(decision.group.id)!;
+        if (group.deadlineAt !== undefined && now() >= group.deadlineAt) { freezeGroup(group.metadata.id); throw new RoomError('invalid-game', '群体选择时间已到'); }
+      }
       source.answer(id, answer);
+      if (decision?.group && decision.ownerSeat !== undefined) {
+        const draft = source.pending().find(candidate => candidate.id === id)?.draft;
+        const value = draft ?? (Array.isArray(answer) ? answer[0] : answer);
+        choiceGroups.get(decision.group.id)!.drafts.set(decision.ownerSeat, value as import('@ticktale/core').JsonValue);
+        if (decision.group.mutableUntilDeadline) { changed(); return; }
+      }
       if (decision) answeredDecisions.set(id, { decision, answer: canonicalAnswer(answer) });
       if (decision && engine.state.phase === 'night') actionState.answered(decision, answer);
       if (decision) cardState.answered(decision, answer);
       changed();
     },
-    abandon(id) { if (grimoire.approved(id)) grimoire.end(); else source.abandon(id); changed(); },
+    abandon(id) {
+      const decision = source.pending().find(candidate => candidate.id === id);
+      if (grimoire.approved(id)) grimoire.end(); else source.abandon(id);
+      if (decision?.group) cardState.groupSettled(decision);
+      changed();
+    },
     close() { pendingInformation.clear(); grimoire.discard(); source.close(); changed(); },
   };
   const pendingInformation = new Map<string, PendingStorytellerInformation>();
@@ -816,6 +865,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
 
   function validate(command: RoomGameCommand, actor: CommandActor): void {
     if (disposed || lifecycle === 'failed') throw new RoomError('invalid-game', 'session cannot continue');
+    if (command.type === 'groupChoiceClock') {
+      if (actor.kind !== 'storyteller') throw new RoomError('forbidden', '只有说书人可以调整倒数');
+      if (!choiceGroups.has(command.groupId) || !gateway.pending().some(decision => decision.group?.id === command.groupId)) throw new RoomError('invalid-game', '群体选择已结束');
+      if (command.deadlineAt !== undefined && (!Number.isSafeInteger(command.deadlineAt) || command.deadlineAt < now())) throw new RoomError('invalid-game', '无效群体选择截止时间');
+      return;
+    }
     if (command.type === 'reviewDeclaration') {
       if (actor.kind !== 'storyteller') throw new RoomError('forbidden', '只有说书人可以审核声明');
       if (typeof command.allow !== 'boolean' || !pendingDeclarationReview || pendingDeclarationReview.id !== command.id
@@ -1078,6 +1133,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       captureDeliveries();
       const state = engine.state;
       const actualLife = new Map(state.players.map(player => [player.seat, player.alive]));
+      // A participating host is also bound by the current sealed choice window.
+      const blindGroups = new Set(gateway.pending().filter(decision => decision.group?.visibility === 'sealed' && decision.ownerSeat === 0).map(decision => decision.group!.id));
       return {
         gameId: state.gameId, phase: state.phase, day: state.dayNumber, scriptRoles,
         script: { ...deps.script },
@@ -1085,7 +1142,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         publicStatements: publicStatements.map(statement => ({ ...statement })),
         players: grimoire.truthfulPlayers().map(row => ({ ...row, alive: actualLife.get(row.seat)!, publicAlive: publicAlive.get(row.seat) ?? true })),
         deadVotesRemaining: state.players.reduce((sum, player) => player.votes === UNLIMITED_VOTES ? sum : sum + player.votes, 0),
-        journal: [...state.journal.entries], releasedJournalSeqs: [...fullStream],
+        journal: state.journal.entries.filter(entry => entry.event.type !== 'group-choice.resolved' || !blindGroups.has(entry.event.groupId)), releasedJournalSeqs: [...fullStream],
         pendingInformation: Object.freeze([...pendingInformation.values()]),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
         pendingExecution: state.dayState.pendingExecution,
@@ -1138,6 +1195,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     async dispatch(command, actor, actorId) {
       const replay = declarationReplay(command, actor); if (replay) return replay;
       validate(command, actor);
+      if (command.type === 'groupChoiceClock') {
+        const group = choiceGroups.get(command.groupId)!;
+        if (command.freeze) freezeGroup(command.groupId);
+        else if (command.deadlineAt === undefined) delete group.deadlineAt;
+        else group.deadlineAt = command.deadlineAt;
+        changed(); return { type: 'groupChoiceClock', accepted: true };
+      }
       if (command.type === 'reviewDeclaration') {
         if (command.allow && declarationReviewStage === 'preparing') throw new RoomError('invalid-game', '声明登记候选仍在准备');
         if (!command.allow && command.registration !== undefined) throw new RoomError('invalid-game', '驳回声明不能提交登记答案');
@@ -1196,7 +1260,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (decision?.kind === 'vote' && voting) throw new RoomError('forbidden', '投票请通过举手操作，指针经过时统一定票');
       assertChoiceController(decision, storyteller);
-      if (decision?.ownerSeat === undefined && control.view.mode !== 'human') throw new RoomError('forbidden', '说书人决策正在自动执行');
+      if ((decision?.ownerSeat === undefined || decision.group && decision.ownerSeat === 0) && control.view.mode !== 'human') throw new RoomError('forbidden', '说书人决策正在自动执行');
       gateway.answer(id, answer);
     },
     decisionForAnswer(id) { return gateway.pending().find(candidate => candidate.id === id) ?? answeredDecisions.get(id)?.decision; },
@@ -1260,6 +1324,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       declarationPresentation.tick();
       captureDeliveries();
       grimoire.validate();
+      for (const [id, group] of choiceGroups) if (group.deadlineAt !== undefined && now() >= group.deadlineAt
+        && gateway.pending().some(decision => decision.group?.id === id)) freezeGroup(id);
       for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
       if (deps.manualProgression) return;
@@ -1308,14 +1374,19 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const decisions = gateway.pending().filter(decision => !grimoire.approved(decision.id) && decision.kind !== 'vote' && (
         isStoryteller || (seat !== null && decision.ownerSeat === seat)
       )).map(decision => ({
-        decision: !isStoryteller && seat !== null && decision.question && typeof decision.question === 'object'
+        decision: decision.group && decision.question && typeof decision.question === 'object'
+          ? { id: decision.id, kind: decision.kind, ownerSeat: decision.ownerSeat,
+            question: { ...decision.question, presentation: cardState.presentationFor(decision.id, !isStoryteller), group: groupView(choiceGroups.get(decision.group.id)!, seat, isStoryteller) } }
+          : !isStoryteller && seat !== null && decision.question && typeof decision.question === 'object'
           ? { ...decision, question: { ...decision.question, roleId: knowledge.get(seat)?.role,
             presentation: cardState.presentationFor(decision.id, true) } }
           : decision,
-        canAnswer: isStoryteller
+        canAnswer: decision.group ? (isStoryteller ? decision.ownerSeat === 0 && control.view.mode === 'human' : seat === decision.ownerSeat)
+          : isStoryteller
           ? decision.ownerSeat === undefined ? control.view.mode === 'human' && (!routine.owns(decision.id) || routine.failed) : isChoiceDelegated(decision.id)
           : seat === decision.ownerSeat && !isChoiceDelegated(decision.id),
         ...(choiceDeadlines.has(decision.id) ? { deadline: choiceDeadlines.get(decision.id)!, delegated: isChoiceDelegated(decision.id) } : {}),
+        ...(decision.group && choiceGroups.get(decision.group.id)?.deadlineAt !== undefined ? { deadline: choiceGroups.get(decision.group.id)!.deadlineAt } : {}),
       }));
       const own = seat === null || !baseline ? undefined : engine.state.players.find(player => player.seat === seat);
       const dayPolicy = own && visibleState?.phase === 'day' ? deliveredDayPolicy(own.seat) : undefined;
@@ -1328,6 +1399,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const policy = voting ? dayKnowledge?.vote : undefined;
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
       const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
+      const blindHostGroups = new Set(isStoryteller ? gateway.pending().filter(decision => decision.group?.visibility === 'sealed' && decision.ownerSeat === 0).map(decision => decision.group!.id) : []);
       const actionCards = isStoryteller || seat !== null
         ? cardState.project(isStoryteller ? { kind: 'storyteller' } : { kind: 'player', seat: seat! }).map(card => {
           const pending = decisions.find(({ decision }) => {
@@ -1335,11 +1407,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
             return ref?.actionId === card.actionId && ref.stepIndex === card.stepIndex;
           });
           const { decisionId: _decisionId, ...readOnly } = card;
+          if (blindHostGroups.has(card.groupId) && card.actorSeat !== undefined) return { ...readOnly, content: { type: 'status' as const, key: 'host.wait.player' as const }, stage: 'waitingPlayer' as const, canSubmit: false };
           if (pending?.canAnswer && ['editing', 'waitingPlayer'].includes(card.stage))
             return { ...card, decisionId: pending.decision.id, canSubmit: true, stage: 'editing' as const };
           return { ...readOnly, canSubmit: false };
         }) : undefined;
       return {
+        groupChoices: [...choiceGroups.values()].filter(group => gateway.pending().some(decision => decision.group?.id === group.metadata.id)
+          && (isStoryteller || seat !== null && (group.metadata.mode === 'parallel' ? group.metadata.seats.includes(seat)
+            : group.drafts.has(seat) || gateway.pending().some(decision => decision.group?.id === group.metadata.id && decision.ownerSeat === seat))
+            || group.metadata.visibility === 'public' && group.metadata.mutableUntilDeadline)).map(group => groupView(group, seat, isStoryteller)),
         ...(isStoryteller ? { confirmRoutineActions: routine.confirmRoutineActions } : {}),
         ...(isStoryteller || seat !== null ? {
           actionCards,

@@ -12,7 +12,7 @@ const TEAMS: readonly Team[] = [
   'fabled',
 ];
 
-const FUNCTION_HOOKS: readonly string[] = ['onAbilityTriggered', 'winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
+const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTriggered', 'winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
   'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onPrivateVisit',
   'onSetup', 'onDealIdentity', 'onPreSetup',
   'onFirstNight',
@@ -29,6 +29,7 @@ const FUNCTION_HOOKS: readonly string[] = ['onAbilityTriggered', 'winTransform',
   'onNomination',
   'onExecution',
   'onExecutionCommitted',
+  'onBeforeExecutionDeath',
   'onPublicClaim',
   'onVoteResult',
   'onPostVote',
@@ -46,6 +47,8 @@ const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'informationPolicy', 'expectedNightWake', 'dayPolicy'];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'winConditionWhileInactive',
+  'registrationTeams',
   'informationReception',
   'concealedInformationSource',
   'recognition',
@@ -66,7 +69,7 @@ const NIGHT_HOOK_ORDERS: readonly (readonly [string, string])[] = [
   ['onNight', 'order'],
 ];
 
-const SETUP_FIELDS: readonly string[] = ['deferredMinionSetup', 'dynamic', 'maxInstances', 'seatTopology',
+const SETUP_FIELDS: readonly string[] = ['noStartingDemon', 'deferDemonNeighbor', 'virtual', 'deferredMinionSetup', 'dynamic', 'maxInstances', 'seatTopology',
   'outsiderDelta',
   'minionDelta',
   'extraRoles',
@@ -76,7 +79,7 @@ const SETUP_FIELDS: readonly string[] = ['deferredMinionSetup', 'dynamic', 'maxI
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
 
-const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates'];
+const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates', 'optional'];
 
 /** 挡一下笔误写出来的大偏移 —— 5～15 人的局根本吃不下这么多。 */
 const MAX_ABS_SETUP_DELTA = 5;
@@ -286,6 +289,12 @@ function validateCharacterAt(
     );
   }
 
+  if (value.winConditionWhileInactive !== undefined && value.winConditionWhileInactive !== true)
+    add(issues,path+'.winConditionWhileInactive','invalid-value','expected true');
+  if (value.registrationTeams !== undefined && (!Array.isArray(value.registrationTeams)
+    || value.registrationTeams.some(team=>!TEAMS.includes(team as Team))
+    || new Set(value.registrationTeams).size !== value.registrationTeams.length))
+    add(issues,path+'.registrationTeams','invalid-value','expected distinct registered teams');
   if (value.concealedInformationSource !== undefined && value.concealedInformationSource !== true)
     add(issues, path + '.concealedInformationSource', 'invalid-value', 'expected true');
   if (value.informationReception !== undefined && typeof value.informationReception !== 'function')
@@ -294,7 +303,8 @@ function validateCharacterAt(
     add(issues, path+'.providedAbilities', 'invalid-value', 'expected a function');
   if (value.recognition !== undefined && (!isRecord(value.recognition) || typeof value.recognition.project !== 'function'
     || value.recognition.concealsTeam !== undefined && value.recognition.concealsTeam !== true
-    || Object.keys(value.recognition).some(key=>key!=='project' && key!=='concealsTeam')))
+    || value.recognition.bluffs !== undefined && value.recognition.bluffs !== false
+    || Object.keys(value.recognition).some(key=>key!=='project' && key!=='concealsTeam' && key!=='bluffs')))
     add(issues,path+'.recognition','invalid-value','invalid recognition declaration');
   if (value.grimoire !== undefined) {
     const declaration = value.grimoire;
@@ -325,6 +335,8 @@ function validateCharacterAt(
   if (value.setup !== undefined) {
     validateSetup(value.setup, `${path}.setup`, value.id, issues);
   }
+  if(isRecord(value.hooks)&&value.hooks.planRoleMutation!==undefined&&(!isRecord(value.setup)||value.setup.virtual!==true))
+    add(issues,path+'.hooks.planRoleMutation','invalid-hook','role mutation planning requires a virtual setup declaration');
   if (value.dayAbilities !== undefined) validateDayAbilities(value.dayAbilities, `${path}.dayAbilities`, issues);
 
   validateScheduling(value, path, issues);
@@ -348,14 +360,14 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
       const at = `${path}.${kind}[${index}]`;
       if (!isRecord(definition)) { invalid(at, 'must be an object'); return; }
       const allowed = kind === 'declarations'
-        ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
+        ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'perform', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
         : ['id', 'matches', 'allowDead', 'stages', 'validate'];
       for (const field of Object.keys(definition)) if (!allowed.includes(field)) invalid(`${at}.${field}`, 'unknown day action field');
       if (!isValidIdentifier(definition.id) || ids.has(definition.id)) invalid(`${at}.id`, 'must be a unique non-empty action id');
       else ids.add(definition.id);
       if (typeof definition.matches !== 'function') invalid(`${at}.matches`, 'must be a function');
       if (definition.nomination !== undefined && definition.nomination !== 'nominee') invalid(`${at}.nomination`, 'must target the current nominee');
-      for (const field of ['validate', 'confirm', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
+      for (const field of ['validate', 'confirm', 'perform', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
       for (const field of ['allowDead', 'logResolution']) if (definition[field] !== undefined && typeof definition[field] !== 'boolean') invalid(`${at}.${field}`, 'must be a boolean');
       for (const field of ['stages', 'interrupts']) {
         const list = definition[field];
@@ -532,6 +544,8 @@ function validateSetup(
     }
   }
 
+  for (const field of ['noStartingDemon', 'deferDemonNeighbor', 'virtual']) if (value[field] !== undefined && value[field] !== true)
+    add(issues, path + '.' + field, 'invalid-setup', field + ' must be true');
   if (value.deferredMinionSetup !== undefined && value.deferredMinionSetup !== true)
     add(issues, path + '.deferredMinionSetup', 'invalid-setup', 'deferredMinionSetup must be true');
   if (value.dynamic !== undefined && typeof value.dynamic !== 'function')
@@ -670,6 +684,7 @@ function validateRequirements(
     if (requirement.kind !== 'role') {
       add(issues, `${requirementPath}.kind`, 'invalid-setup-requirement', "requirement kind must be 'role'");
     }
+      if (requirement.optional !== undefined && requirement.optional !== true) add(issues, `${requirementPath}.optional`, 'invalid-setup-requirement', 'optional must be true');
     if (!isValidIdentifier(requirement.prompt)) {
       add(issues, `${requirementPath}.prompt`, 'invalid-setup-requirement', 'requirement prompt must be a non-empty trimmed string');
     }

@@ -2,6 +2,7 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
+    case 'alignmentPlayers': return message.players.map(player => player.seat);
     case 'abilityChoice': return message.players.map(player => player.seat);
     case 'abilityState': return [];
     case 'alignment': return [];
@@ -17,6 +18,7 @@ function informationSeats(message: GameInformation): number[] {
 
 function eventSeats(event: JournalEvent): number[] {
   switch (event.type) {
+    case 'group-choice.resolved': return event.seat > 0 ? [event.seat] : [];
     case 'phrase.triggered': return [event.player];
     case 'attack.declared': return event.targets;
     case 'information.rulingRecorded': case 'interaction.applied': case 'ability.announced': return [];

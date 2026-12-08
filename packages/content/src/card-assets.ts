@@ -13,6 +13,11 @@ export interface CardSnapshot<T> {
   readonly cards: Readonly<Record<string, T>>;
 }
 
+/** Empty AI copy is explicit release state, never a generated fallback. */
+export interface AiCopySnapshot extends CardSnapshot<string> {
+  readonly pendingAiCopy: readonly string[];
+}
+
 export interface PersonaRewrite {
   readonly plain: string;
   readonly say: readonly string[];
@@ -58,8 +63,8 @@ function parseJSON(text: string, path: string): unknown {
   }
 }
 
-function readIds(value: unknown, path: string) {
-  if (!Array.isArray(value) || !value.length ||
+function readIds(value: unknown, path: string, allowEmpty = false) {
+  if (!Array.isArray(value) || (!allowEmpty && !value.length) ||
       !value.every((id): id is string => typeof id === 'string' && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))) {
     throw Error('Invalid card ID list: ' + path);
   }
@@ -131,7 +136,7 @@ export async function loadContentCards(
 ) {
   const resolvedRoot = await realpath(fileURLToPath(root));
   const contents = new Map<string, string>();
-  async function readAsset(path: string) {
+  async function readAsset(path: string, allowEmpty = false) {
     try {
       const file = await realpath(new URL(path, root));
       const location = relative(resolvedRoot, file);
@@ -139,7 +144,7 @@ export async function loadContentCards(
         throw Error('Asset escapes the content package');
       }
       const text = (await readFile(file, 'utf8')).replace(/\r\n?/g, '\n');
-      if (!text.trim()) throw Error('Empty asset');
+      if (!allowEmpty && !text.trim()) throw Error('Empty asset');
       contents.set(path, text);
       return text;
     } catch (cause) {
@@ -152,6 +157,7 @@ export async function loadContentCards(
   requireFields(manifest, [
     'formatVersion', 'version', 'knowledge', 'roleCatalogueVersion',
     'roleStrategies', 'roleActions', 'storytellerRoles', 'personas', 'interactionRules',
+    ...(Object.hasOwn(manifest, 'pendingAiCopy') ? ['pendingAiCopy'] : []),
   ], path);
   const { formatVersion, version, knowledge, roleCatalogueVersion } = manifest;
   if (formatVersion !== 1 || typeof version !== 'string' || !/^content-\d{4}-\d{2}-\d{2}\.\d+$/.test(version)) {
@@ -184,6 +190,14 @@ export async function loadContentCards(
   const personaIds = readIds(manifest.personas, path + '/personas');
   const actionIds = readIds(manifest.roleActions, path + '/roleActions');
   const storytellerIds = readIds(manifest.storytellerRoles, path + '/storytellerRoles');
+  const pendingAiCopy = Object.freeze(Object.hasOwn(manifest, 'pendingAiCopy')
+    ? readIds(manifest.pendingAiCopy, path + '/pendingAiCopy', true) : []);
+  for (const id of pendingAiCopy) {
+    if (!canonicalRoleIds.includes(id) || !strategyIds.includes(id) || !actionIds.includes(id)) {
+      throw Error('Invalid canonical strategy/action pair: ' + path + '/pendingAiCopy/' + id);
+    }
+  }
+  const pending = new Set(pendingAiCopy);
 
   // Legacy persona and strategy callers use the catalogue's canonical engine IDs.
   const registry = new Set(registeredRoleIds ?? canonicalRoleIds);
@@ -196,7 +210,12 @@ export async function loadContentCards(
 
   async function readRoleCards(directory: string, ids: readonly string[]) {
     const cards: Record<string, string> = Object.create(null);
-    const texts = await Promise.all(ids.map(id => readAsset(directory + '/' + id + '.md')));
+    const texts = await Promise.all(ids.map(async id => {
+      const isPending = (directory === 'role-strategies' || directory === 'role-actions') && pending.has(id);
+      const text = await readAsset(directory + '/' + id + '.md', isPending);
+      if (isPending && text.trim()) throw Error('Pending AI copy must be empty: ' + directory + '/' + id + '.md');
+      return text;
+    }));
     for (const [index, id] of ids.entries()) cards[id] = texts[index]!.trim();
     return cards;
   }
@@ -217,5 +236,5 @@ export async function loadContentCards(
   contents.set('repository/role-descriptions', JSON.stringify(experimentalRoleDescriptions));
   contents.set('repository/role-articles', JSON.stringify(repositoryRoleArticles));
   const digest = hash(JSON.stringify([...contents].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
-  return { version, digest, rulesSource, strategies, roleActions, storytellerRoles, personas };
+  return { version, digest, rulesSource, strategies, roleActions, storytellerRoles, personas, pendingAiCopy };
 }

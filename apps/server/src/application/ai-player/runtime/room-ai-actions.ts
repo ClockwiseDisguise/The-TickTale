@@ -154,9 +154,10 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   for (const decision of game.decisions) {
     if (decision.kind !== 'choose' || decision.ownerSeat !== self.seat || !decision.canAnswer || decision.delegated) continue;
     const { prompt, candidates, min, max } = decision;
-    const origin = decision.grantedByOther ? { grantedByOther: true as const } : {};
+    const origin = { ...(decision.grantedByOther ? { grantedByOther: true as const } : {}), ...(decision.group ? { group: decision.group } : {}) };
     let task: PlayerActionTask;
     switch (decision.type) {
+      case 'chooseOption': task = { kind: 'ability', ...origin, prompt, options: (decision.options ?? []).map(option => ({ id: option.id, description: option.label })), allowSkip: false }; break;
       case 'chooseRole': task = { kind: 'chooseRole', ...origin, prompt, candidates: decision.roles, allowSkip: decision.allowNone }; break;
       case 'choosePlayer': task = { kind: 'choosePlayers', ...origin, prompt, candidates, min, max,
         ...(decision.allowedCounts ? { allowedCounts: [...decision.allowedCounts] } : {}) }; break;
@@ -272,6 +273,12 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
     case 'nominate': return { type: 'nominate', nominee: answer.targetSeat };
     case 'vote': return { type: 'vote.set', voteId: plan.voteId!, raised: answer.raised, useDeadVote: answer.useDeadVote, ...(answer.votes === undefined ? {} : {votes: answer.votes}) };
     case 'ability': {
+      if (plan.decisionId) {
+        if (plan.task.kind !== 'ability') throw new Error('Invalid option task');
+        const checked = parseDecisionAnswer(answer, plan.task);
+        if (checked.kind !== 'ability') throw new Error('Invalid option answer');
+        return { type: 'decision.answer', decisionId: plan.decisionId, answer: checked.optionId };
+      }
       const option = plan.task.kind === 'ability' ? plan.task.options.find(option => option.id === answer.optionId) : undefined;
       if (!option || !plan.ability) throw new Error('Invalid ability option');
       if (plan.optionCommands) {

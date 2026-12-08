@@ -21,7 +21,8 @@ export function createStorytellerControl(gateway: DecisionGateway,
   let failed = false;
   const attempted = new Set<string>();
   const active = new Set<string>();
-  const eligible = (decision: PendingDecision) => decision.kind === 'storyteller' && decision.ownerSeat === undefined;
+  const eligible = (decision: PendingDecision) => decision.kind === 'storyteller' && decision.ownerSeat === undefined
+    || !!decision.group && decision.ownerSeat === 0;
   return {
     get view(): StorytellerControlView {
       return { mode, version, available: !!decide, status: failed ? 'failed' : active.size ? 'waiting' : 'idle' };

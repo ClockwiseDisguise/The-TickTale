@@ -8,7 +8,7 @@ const extraDay = (ctx: PluginContext) => ctx.gameFlags.get('interaction.lleech-m
 export const lleechMastermind: InteractionRule = { ...getInteractionDescription('lleech-mastermind'), hooks: {
     interceptDeathLink: async (ctx, event) => {
       if (ctx.ability.role !== 'lleech' || ctx.ability.mode !== 'actual' || impaired(ctx) || !event.tags.includes('execution')
-        || ctx.players.some(p => p.seat !== ctx.self.seat && p.team === 'demon' && (p.actualAlive ?? p.alive))) return false;
+        || ctx.demons().some(p => p.seat !== ctx.self.seat && (p.actualAlive ?? p.alive))) return false;
       const master = ctx.abilityProviders('mastermind').find(p => p.alive && !p.status.drunk && !p.status.poisoned);
       if (!master) return false;
       await ctx.update(d => { const r = d.state.lleech as { effectId: Parameters<typeof d.effects.end>[0]; disabled?: boolean }; d.effects.end(r.effectId); r.disabled = true; });
@@ -33,7 +33,7 @@ export const lleechMastermind: InteractionRule = { ...getInteractionDescription(
       }
       if (ctx.ability.role !== 'mastermind' || r.mastermind !== ctx.self.seat) return null;
       if (!ctx.ability.active || impaired(ctx)) return { winner: 'good', reason: 'lleech-mastermind-inactive' };
-      if (ctx.players.some(p => p.seat !== r.demon && p.team === 'demon' && (p.actualAlive ?? p.alive))) return null;
+      if (ctx.demons().some(p => p.seat !== r.demon && (p.actualAlive ?? p.alive))) return null;
       if (r.losingAlignment) return { winner: r.losingAlignment === 'good' ? 'evil' : 'good', reason: 'mastermind-execution' };
       if (ctx.clock.dayNumber > r.day + 1 || ctx.clock.phase === 'day' && ctx.clock.dayNumber === r.day + 1 && event.trigger === 'dusk') return { winner: 'good', reason: 'mastermind-no-execution' };
       return 'defer';

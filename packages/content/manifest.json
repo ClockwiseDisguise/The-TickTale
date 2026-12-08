@@ -1,23 +1,26 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-08.2",
+  "version": "content-2026-12-09.1",
   "knowledge": {
-    "version": "wiki-2026-12-08.2",
-    "digest": "8021449d1d15cdde38a11acfc3ba8d9a4ad7f829241c03c15d86ebb3e08c361d"
+    "version": "wiki-2026-12-09.1",
+    "digest": "44d327843879b156059807576fc07b339a7ae04a77f794d6b7645f0a018c80f5"
   },
-  "roleCatalogueVersion": "roles-2026-12-08.2",
+  "roleCatalogueVersion": "roles-2026-12-09.1",
   "roleActions": [
     "acrobat",
     "alchemist",
+    "alhadikhia",
     "alsaahir",
     "artist",
     "assassin",
     "banshee",
     "barber",
+    "boomdandy",
     "butler",
     "cerenovus",
     "chambermaid",
     "courtier",
+    "cultleader",
     "damsel",
     "devilsadvocate",
     "dreamer",
@@ -40,7 +43,9 @@
     "juggler",
     "kazali",
     "klutz",
+    "legion",
     "leviathan",
+    "lilmonsta",
     "lleech",
     "lordoftyphon",
     "lycanthrope",
@@ -57,6 +62,7 @@
     "poisoner",
     "preacher",
     "professor",
+    "psychopath",
     "pukka",
     "puzzlemaster",
     "ravenkeeper",
@@ -67,6 +73,7 @@
     "shabaloth",
     "slayer",
     "snakecharmer",
+    "summoner",
     "vigormortis",
     "villageidiot",
     "vizier",
@@ -98,6 +105,7 @@
   "roleStrategies": [
     "acrobat",
     "alchemist",
+    "alhadikhia",
     "alsaahir",
     "artist",
     "assassin",
@@ -106,6 +114,7 @@
     "barber",
     "baron",
     "boffin",
+    "boomdandy",
     "bountyhunter",
     "butler",
     "cannibal",
@@ -115,6 +124,7 @@
     "choirboy",
     "clockmaker",
     "courtier",
+    "cultleader",
     "damsel",
     "devilsadvocate",
     "dreamer",
@@ -152,8 +162,10 @@
     "king",
     "klutz",
     "knight",
+    "legion",
     "leviathan",
     "librarian",
+    "lilmonsta",
     "lleech",
     "lordoftyphon",
     "lunatic",
@@ -187,6 +199,7 @@
     "preacher",
     "princess",
     "professor",
+    "psychopath",
     "pukka",
     "puzzlemaster",
     "ravenkeeper",
@@ -205,6 +218,7 @@
     "soldier",
     "spy",
     "steward",
+    "summoner",
     "sweetheart",
     "tealady",
     "tinker",
@@ -233,7 +247,16 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-08.2",
-    "digest": "bcd251da47b0f6981aa0d0d663d07c26729c8e296b70edf4b87d9a6398519ce9"
-  }
+    "version": "jinx-2026-12-09.1",
+    "digest": "59e94ead23a3d0598ac4004df4933c60e0f172a3b81a19f4d34d15545cd18df5"
+  },
+  "pendingAiCopy": [
+    "alhadikhia",
+    "boomdandy",
+    "cultleader",
+    "legion",
+    "lilmonsta",
+    "psychopath",
+    "summoner"
+  ]
 }

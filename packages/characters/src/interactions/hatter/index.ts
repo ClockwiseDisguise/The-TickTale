@@ -1,3 +1,5 @@
 import type {InteractionRule} from '@ticktale/core';
 import {getInteractionDescription} from '@ticktale/content/interaction-rules';
-export const hatterInteractions: readonly InteractionRule[] = ["hatter-legion","hatter-summoner","hatter-lil-monsta"].map(id => ({...getInteractionDescription(id), hooks: {}}));
+import {legionCreationRule} from '../legion/shared-policy.js';
+import {arbitrarySummonerDeaths} from '../summoner/ability-policy.js';
+export const hatterInteractions: readonly InteractionRule[] = [legionCreationRule('hatter-legion','hatter'),arbitrarySummonerDeaths('hatter-summoner','hatter'),{...getInteractionDescription('hatter-lil-monsta'),support:'automatic',hooks:{informationPrerequisite:(ctx,kind)=>ctx.ability.role==='hatter'&&kind==='lil-monsta.chooseMinion'?true:undefined}}];

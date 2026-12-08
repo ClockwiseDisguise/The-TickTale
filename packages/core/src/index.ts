@@ -393,6 +393,7 @@ export { createInteractionRegistry, emptyInteractionRegistry } from './interacti
 export * from './day/ability-types.js';
 export { resolveDayDeclaration, resolveDayPrivateVisit, projectKnownDayAbilities, getActualDayAbility, declarationQuota, declarationCanInterrupt, declarationStages, isPubliclyAlive } from './day/abilities.js';
 export * from './action/presentation.js';
+export * from './action/group-choice.js';
 export * from './death/death-preview.js';
 export type { SubjectiveInformationForm, FishermanForm, RoleListInformationForm, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm, InformationPlanFilterForm } from './storyteller/decision-point.js';
 export type { RegistrationRead, RegistrationScope, RegistrationPlan, RegistrationPlanQuery, RegistrationPlanChoice } from './registration/registration-context.js';

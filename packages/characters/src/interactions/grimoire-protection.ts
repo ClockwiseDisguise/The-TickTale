@@ -12,7 +12,8 @@ export function magicianGrimoireProjection(abilityRole: 'spy' | 'widow'): Projec
     if (!magicians.some(player => player.alive && !player.status.drunk && !player.status.poisoned)) return undefined;
     const hidden = new Set([
       ...magicians.map(player => player.seat),
-      ...ctx.players.filter(player => player.team === 'demon' || player.role === 'magician').map(player => player.seat),
+      ...ctx.demons().map(player => player.seat),
+      ...ctx.players.filter(player => player.role === 'magician').map(player => player.seat),
     ]);
     return { players: query.players.map(player => hidden.has(player.seat)
       ? { ...player, role: null, perceivedRole: null, alignment: null }

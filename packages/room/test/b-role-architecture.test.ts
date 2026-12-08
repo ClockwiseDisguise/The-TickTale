@@ -22,10 +22,12 @@ it('keeps supported experimental characters out of engine and room behavior and 
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&ts.isIdentifier(node.expression.expression)
         &&node.expression.expression.text==='z'&&['literal','enum'].includes(node.expression.name.text))return;
       if(ts.isStringLiteral(node)&&['goblin','king','choirboy','alsaahir','princess','harpy',
-        'engineer','hatter','kazali','golem','banshee','vizier','organgrinder','leviathan'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+        'engineer','hatter','kazali','golem','banshee','vizier','organgrinder','leviathan',
+        'cultleader','psychopath','boomdandy','alhadikhia','legion','lil-monsta','lilmonsta','summoner'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Gg]oblin|[Cc]hoirboy|[Kk]ing)(?:Ability|Policy|Role|State|Check|Allowed|Eligible)$/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Aa]lsaahir|[Pp]rincess|[Hh]arpy)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Ee]ngineer|[Hh]atter|[Kk]azali|[Gg]olem|[Bb]anshee|[Vv]izier|[Oo]rganGrinder|[Ll]eviathan)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+      if(ts.isIdentifier(node)&&/(?:[Cc]ultLeader|[Pp]sychopath|[Bb]oomdandy|[Aa]lHadikhia|[Ll]ilMonsta|[Ss]ummoner|[Ll]egion)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       ts.forEachChild(node,visit);
     }
     visit(ast);

@@ -36,6 +36,19 @@ interface SetupCompositionContext extends Omit<SetupRuleContext, 'participants' 
   readonly count: number;
 }
 
+/** A virtual setup is selected only by a complete, uniquely matching no-Demon bag. */
+export function matchingVirtualSetups(ctx: SetupCompositionContext, scriptRoles: readonly RoleId[]): SetupParticipant[] {
+  if (!ctx.actual || ctx.actual.demon > 0 || ctx.active.some(owner => owner.character.setup?.noStartingDemon)) return [];
+  return [...new Set(scriptRoles)].flatMap(role => {
+    const character = ctx.registry.get(role);
+    if (!character?.setup?.virtual || !character.setup.noStartingDemon || !validateCharacterContract(character).ok) return [];
+    const owner: SetupParticipant = {player:{seat:0,role,alignment:'evil'},character};
+    let valid = true;
+    const targets = setupDistributions({...ctx,active:[...ctx.active,owner],report:()=>{valid=false;}});
+    return valid && targets.some(target => Object.entries(ctx.actual!).every(([team,count]) => target[team as keyof SetupDistribution] === count)) ? [owner] : [];
+  });
+}
+
 /** All non-demon seats remain eligible for replacement until the pre-setup allocation. */
 export function deferredSetupDistributions(count: number): SetupDistribution[] {
   return Array.from({length:count}, (_,outsider) => ({townsfolk:count-1-outsider, outsider, minion:0, demon:1}));
@@ -142,12 +155,14 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
   if (profile?.rule === 'majority-self') {
     if (!ctx.actual || !ctx.participants) return [];
     const copies = ctx.participants.filter((participant) => isBasePlayer(participant) && participant.player.role === profile.owner.player.role).length;
-    if (copies < Math.ceil(count / 2)) ctx.report('majority-role-required', 'players', 'declaring role must occupy at least half the non-traveler seats');
+    if (copies <= count / 2) ctx.report('majority-role-required', 'players', 'declaring role must occupy more than half the non-traveler seats');
+    if (ctx.participants.some(owner => isBasePlayer(owner) && owner.player.role !== profile.owner.player.role && (owner.character.team === 'demon' || owner.character.team === 'minion')))
+      ctx.report('replacement-role-required', 'players', 'remaining seats must use good character categories');
     if (hasCountAdjustment) {
       ctx.report('conflicting-setup-rules', 'setup.rules', 'majority composition has no documented base for numeric adjustments');
       return [];
     }
-    // 正文仅规定“半数以上”；不猜测其余角色类型的配比。
+    // Good categories share the remaining slots without a fixed outsider split.
     return [{ ...ctx.actual }];
   }
 
@@ -158,6 +173,7 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
   }
   let minion = ctx.base.minion + minionDelta;
   let demon = ctx.base.demon;
+  if (ctx.active.some(owner => owner.character.setup?.noStartingDemon)) demon = 0;
   if (minion < 0) return [];
   if (noEvil) { minion = 0; demon = 0; }
   else if (profile?.rule === 'replace-minions-with-self') {
@@ -180,6 +196,7 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
 }
 
 function checkNeighbors(ctx: SetupRuleContext): void {
+  if (ctx.actual.demon === 0 && ctx.active.some(owner => owner.character.setup?.noStartingDemon && owner.character.setup.deferDemonNeighbor)) return;
   for (const owner of ctx.participants) {
     if (!ctx.active.some(({ player }) => player.role === owner.player.role) || !hasRule(owner, 'demon-neighbor')) continue;
     const index = ctx.participants.indexOf(owner);

@@ -37,6 +37,7 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
 }
 
 async function bluffs(ctx: SystemContext, demonSeat: number) {
+  if (ctx.allowsBluffs?.(demonSeat) === false) return;
   const inPlay = new Set(ctx.players.map(player => player.role));
   const roles = ctx.scriptRoles
     .filter(role => (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id))
@@ -80,7 +81,7 @@ export const evilInformation: SystemAbility = {
         setup: { kind: 'demonRecognition', recipientSeats: [demon.seat] },
         run: ctx => recognition(ctx, 'demon', [demon.seat]),
       });
-      if (view.nightNumber === 1) plans.push({
+      if (view.nightNumber === 1 && view.allowsBluffs?.(demon.seat) !== false) plans.push({
         key: 'bluffs', actorSeat: demon.seat, order: 14,
         setup: { kind: 'demonBluffs', recipientSeats: [demon.seat] },
         run: ctx => bluffs(ctx, demon.seat),

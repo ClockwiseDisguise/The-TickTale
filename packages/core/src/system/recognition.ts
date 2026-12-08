@@ -8,6 +8,7 @@ export interface RecognitionPlan {
   readonly nightNumber: number;
 }
 export interface CharacterRecognition {
+  readonly bluffs?: false;
   /** A public script with this role must not expose a fixed, truthful evil-chat roster. */
   readonly concealsTeam?: true;
   /** Undefined suppresses the delivery. The host retains the original recipients. */

@@ -6,7 +6,7 @@ import { createGameSession } from '../src/game-session.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
 const host = { kind: 'storyteller' } as const;
-const demons = officialCharacters.filter(role => role.team === 'demon');
+const demons = officialCharacters.filter(role => role.team === 'demon' && !role.setup?.virtual && !role.setup?.rules?.includes('majority-self'));
 async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; noMinions?: boolean } = {}) {
   const registry = Object.assign(createTestRegistry(),{systemAbilities:createOfficialRegistry().systemAbilities});
   for(const id of ['test-town-a','test-town-b']) registry.register({id,team:'townsfolk',hooks:{}});
@@ -53,6 +53,32 @@ it.each(demons)('queues separate recognition and bluff steps for $id before answ
     expect(game.snapshot({kind: 'player', seat: 2}).actions).toEqual([]);
     expect(game.snapshot({ kind: 'spectator' }).actions).toEqual([]);
   } finally { game.close(); await night.catch(() => {}); }
+});
+
+it.each([
+  ['legion', ['legion', 'legion', 'legion', 'legion', 'washerwoman', 'librarian', 'chef']],
+  ['lil-monsta', ['washerwoman', 'librarian', 'investigator', 'chef', 'monk', 'poisoner', 'test-minion']],
+] as const)('uses the real special composition and recognition declaration for %s', async (id, roles) => {
+  const registry = Object.assign(createTestRegistry(), {systemAbilities: createOfficialRegistry().systemAbilities});
+  registry.register(officialCharacters.find(role => role.id === id)!);
+  registry.register({id: 'chef', team: 'townsfolk', hooks: {}});
+  registry.register({id: 'test-minion', team: 'minion', hooks: {}});
+  const game = createGameSession({roomId: '100001' as RoomId, gameId: 'special-recognition' as GameId, registry, random: createTestRandom()});
+  await game.start({gameId: game.gameId, script: {roles: registry.all().map(role => role.id), minPlayers: 7, maxPlayers: 7},
+    seats: roles.map((role, index) => ({seat: index + 1, role})), options: {spectatorVisibility: 'public'}});
+  const night = game.dispatch({type: 'enterNight'}, host); void night.catch(() => {});
+  try {
+    await expect.poll(() => game.pending.length).toBe(id === 'lil-monsta' ? 2 : 1);
+    const setups = game.snapshot(host).actions.flatMap(action => action.setup ? [action.setup.kind] : []);
+    expect(setups).not.toContain('demonBluffs');
+    expect(setups).not.toContain('minionRecognition');
+    if (id === 'legion') expect(setups).toEqual(Array(4).fill('demonRecognition'));
+    else {
+      expect(setups).not.toContain('demonRecognition');
+      expect(game.state.grantedAbilities).toEqual(expect.arrayContaining([expect.objectContaining({seat: 0, role: 'lil-monsta'})]));
+      expect(game.pending.every(point => point.kind === 'choose')).toBe(true);
+    }
+  } finally {game.close(); await night.catch(() => {});}
 });
 
 it('keeps independent progress and bluff choices for every Demon', async () => {

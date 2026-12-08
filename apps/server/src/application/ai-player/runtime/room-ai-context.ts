@@ -76,6 +76,7 @@ function projectEvent(event: AuthorizedSeatEvent, seat: number): ProjectedEvent 
         ? { targetSeats: [...entry.event.selection.seats], abilityRole: entry.event.displayRole } : {}),
     } };
     case 'choice.passed': return { action: record };
+    case 'group-choice.resolved': return { action: record };
     case 'information.received': return { information: { ...record,
       ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'teamRecognition' ? { recognition: {
         audience: entry.event.actualMessage.audience,

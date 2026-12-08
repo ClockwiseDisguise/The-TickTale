@@ -252,10 +252,10 @@ describe('validateGameSetup', () => {
     expect(codes(kit)).toContain('replacement-role-required');
   });
 
-  it('allows at least half the non-travelers to be the majority role, without inventing rules for remaining seats', () => {
+  it('requires more than half the non-travelers to be the majority role with good remaining categories', () => {
     const kit = fixture({ townsfolk: 3, outsider: 0, minion: 0, demon: 3 });
     kit.modify('demon-1', { rules: ['majority-self'] });
-    for (const player of kit.input.players.slice(3)) player.role = 'demon-1';
+    for (const player of kit.input.players.slice(2)) { player.role = 'demon-1'; player.alignment = 'evil'; }
     expect(validateGameSetup(kit.input, kit.registry).ok).toBe(true);
     kit.input.players[3]!.role = 'townsfolk-3';
     kit.input.players[2]!.role = 'demon-2';

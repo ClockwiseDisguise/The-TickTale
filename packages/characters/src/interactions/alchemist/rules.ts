@@ -10,6 +10,7 @@ function forcedTarget(ctx: PluginContext): number | undefined {
 const policies: Record<string, InteractionHooks> = { 'alchemist-boffin': { onAbilityAcquired: async ctx => {
   if (ctx.ability.role === 'boffin' && comesFromGrantedRole(ctx, 'alchemist')) await ctx.gameFlags.set(`interaction.alchemist-boffin.hidden.${ctx.ability.instanceId}`, true);
 } } };
+policies['alchemist-summoner']={informationPrerequisite:(ctx,kind)=>ctx.ability.role==='summoner'&&comesFromGrantedRole(ctx,'alchemist')&&kind==='summoner.playerChoice'?false:undefined};
 policies['alchemist-organ-grinder'] = alchemistOrganGrinder;
 for (const role of ['spy','widow']) policies[`alchemist-${role}`] = {
   playerChoiceCandidates: (ctx, query) => { const target = forcedTarget(ctx); return target === undefined || (query.count ?? 1) > 1 ? undefined : query.candidates.filter(p => p.seat === target); },

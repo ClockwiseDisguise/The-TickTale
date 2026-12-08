@@ -2,6 +2,7 @@ import type { CharacterHooks, NightContext, PluginContext, RoleId, SetupCandidat
 import { characterName, defineCharacter } from '../define-character.js';
 import { marionetteHuntsmanSetup } from '../interactions/huntsman/marionette.js';
 import { marionetteBalloonistSetup } from '../interactions/balloonist/marionette.js';
+import { deferMarionette, deferredMarionetteIdentity, postponesMarionette } from '../interactions/marionette/deferred.js';
 
 interface MarionetteRecord { disguise: RoleId; firstNightOrder?: number; order?: number; actsWhileDead?: boolean; }
 const record = (ctx: Pick<PluginContext, 'state'>) => ctx.state.marionette as MarionetteRecord | undefined;
@@ -12,12 +13,20 @@ export function marionetteDisguiseCandidates(view: SetupCandidateView): readonly
 async function setup(ctx: PluginContext) {
   const existing = record(ctx);
   if (existing) return { role: existing.disguise, alignment: 'good' as const };
+  const inherited = await deferredMarionetteIdentity(ctx);
+  if (inherited) {
+    const plugin = ctx.character(inherited);
+    if (!plugin || !['townsfolk', 'outsider'].includes(plugin.team)) throw new Error('延迟提线木偶：认知必须沿用原善良角色');
+    await ctx.update(d => { d.state.marionette = { disguise: inherited, firstNightOrder: plugin.firstNightOrder, order: plugin.order, actsWhileDead: plugin.actsWhileDead } satisfies MarionetteRecord; });
+    return { role: inherited, alignment: 'good' as const };
+  }
   const inPlay = new Set(ctx.players.map(p => p.role));
   const roles = ctx.scriptRoles.filter(r => ['townsfolk', 'outsider'].includes(r.team) && !inPlay.has(r.id));
   let disguise = ctx.setup.choices.disguise;
   if (disguise === undefined) disguise = (await ctx.storyteller.decide({ type: 'chooseRole', prompt: '提线木偶：选择他以为自己是的不在场善良角色', candidates: roles.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) })).id;
   const plugin = ctx.character(disguise);
   if (!roles.some(r => r.id === disguise) || !plugin) throw new Error('提线木偶：必须选择不在场的善良角色');
+  if (postponesMarionette(ctx)) return deferMarionette(ctx, disguise);
   await ctx.update(d => { d.state.marionette = { disguise, firstNightOrder: plugin.firstNightOrder, order: plugin.order, actsWhileDead: plugin.actsWhileDead } satisfies MarionetteRecord; });
   return { role: disguise, alignment: 'good' as const };
 }

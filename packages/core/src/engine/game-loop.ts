@@ -132,6 +132,7 @@ export interface GameLoopDeps {
  * 调这里；`GameState` 始终是唯一写入对象，循环自己不存跨命令状态。
  */
 export interface GameLoop {
+  checkWin(): Promise<boolean>;
   assertCanAttemptNomination(request: NominationRequest): void;
   prepareVoteVisibility(token: string): import('../day/policy.js').VoteVisibility;
   getPublicDayPolicy(seat: number): ResolvedDayPolicy;
@@ -245,6 +246,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
    * 黎明检查点直接终局时，夜里的死讯正是靠这里补上的。
    */
   const finish = (verdict: GameVerdict): void => {
+    if (state.status === 'ended') return;
     state.status = 'ended';
     state.verdict = verdict;
     announcePublicLifecycle();
@@ -532,6 +534,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       context: contexts.buildContext(findPlayer(state, request.player)!, {declarationRegistration:approval.registration})};
     try { await submitPublicClaim(state, request, { bus, registry }); }
     finally { declarationContext = undefined; }
+    await definition.perform?.(ctx, claim);
     if (definition.logResolution && presentation) {
       recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'declaration.resolved', actor: request.player,
         ...presentation, died: wasAlive && !isAliveForRules(findPlayer(state, presentation.target)!) } });
@@ -711,6 +714,10 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   }
 
   return {
+    checkWin: async () => {
+      if (state.status === 'ended') return true;
+      return (await checkpoint('death')).verdict !== null;
+    },
     prepareVoteVisibility: token => prepareVoteVisibility(state, token, policies),
     assertCanAttemptNomination, getPublicDayPolicy: policies.public,
     recordPhraseTrigger, useStorytellerAbility,

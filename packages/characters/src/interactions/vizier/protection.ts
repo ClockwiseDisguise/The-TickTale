@@ -14,5 +14,5 @@ export const vizierInvestigator: InteractionRule = {
   },
 };
 export const vizierUnavailable: readonly InteractionRule[] = ['vizier-lil-monsta', 'vizier-zealot'].map(id => ({
-  ...getInteractionDescription(id), hooks: {},
+  ...getInteractionDescription(id), ...(id==='vizier-lil-monsta'?{support:'automatic' as const}:{}), hooks: id==='vizier-lil-monsta'?{informationPrerequisite:(ctx,kind)=>ctx.ability.role==='vizier'&&kind==='executionProtection'&&ctx.demonHolder()?.seat===ctx.self.seat?false:undefined}:{},
 }));

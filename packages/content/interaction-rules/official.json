@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-08.2",
+  "version": "jinx-2026-12-09.1",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -248,10 +248,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-06"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "如果公主在自己的首个白天提名并处决了一名玩家，当晚没有玩家会因哈迪寂亚的能力死亡。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "alchemist-widow",
@@ -290,10 +290,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "魔术师在场时，军团在恶魔互认步骤分组醒来；各组得知哪些玩家善良，但不会得知魔术师。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "magician-marionette",
@@ -374,10 +374,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "魔术师存活时，由说书人选择哪名爪牙照看小怪宝。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "lil-monsta-poppy-grower",
@@ -388,10 +388,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "小怪宝与罂粟种植者均存活时，爪牙依次单独醒来，直到一人选择接过小怪宝标记。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "spy-poppy-grower",
@@ -416,10 +416,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "第三夜罂粟种植者存活时，召唤师只选择恶魔角色，不选择玩家。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "widow-damsel",
@@ -637,12 +637,12 @@
         "lilmonsta",
         "marionette"
       ],
-      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
-      "support": "unsupported",
+      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座。",
+      "support": "automatic",
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/Marionette",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       }
     },
     {
@@ -651,12 +651,12 @@
         "summoner",
         "marionette"
       ],
-      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
-      "support": "unsupported",
+      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座。",
+      "support": "automatic",
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/Marionette",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       }
     },
     {
@@ -680,11 +680,11 @@
         "boomdandy"
       ],
       "publicText": "说书人本应获得炸弹人能力时，一名玩家变成炸弹人。",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       }
     },
     {
@@ -763,12 +763,12 @@
         "boffin",
         "cultleader"
       ],
-      "publicText": "恶魔拥有异教领袖能力时，不能因此能力变为善良。",
-      "support": "unsupported",
+      "publicText": "恶魔拥有邪教徒能力时，不能因该能力变为善良。",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       }
     },
     {
@@ -974,11 +974,11 @@
         "summoner"
       ],
       "publicText": "炼金术士拥有召唤师能力时不获知伪装，并选择恶魔角色而非玩家；行动前死亡则邪恶获胜。[无恶魔]",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       }
     },
     {
@@ -1018,10 +1018,10 @@
       "revision": "wiki-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/Lord_of_Typhon",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
-      "publicText": "召唤堤丰之首时，其一侧须邻接爪牙，另一侧邻座变为邪恶爪牙；召唤师尚未实现。",
-      "support": "unsupported"
+      "publicText": "召唤堤丰之首时，其一侧须邻接爪牙，另一侧邻座变为邪恶爪牙。",
+      "support": "automatic"
     },
     {
       "id": "heretic-baron",
@@ -1102,10 +1102,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "政客可能对军团登记为邪恶。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "politician-vizier",
@@ -1130,10 +1130,10 @@
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "传教士选择军团时，军团保留能力，但传教士可能得知他们是军团。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "preacher-summoner",
@@ -1144,10 +1144,10 @@
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "存活的召唤师失去能力时，说书人获得召唤师能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "preacher-vizier",
@@ -1228,10 +1228,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
-      "publicText": "照看小怪宝的维齐尔可以因处决而死亡。",
-      "support": "unsupported"
+      "publicText": "维齐尔照看小怪宝时，被处决会死亡。",
+      "support": "automatic"
     },
     {
       "id": "vizier-zealot",
@@ -1298,10 +1298,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "创造军团时全部邪恶玩家变军团；军团原本在场时工程师起始知道但没有能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "engineer-summoner",
@@ -1312,10 +1312,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "存活召唤师离场时，说书人获得召唤师能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "hatter-legion",
@@ -1326,10 +1326,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "创造军团时全部邪恶玩家变军团；军团在场时帽匠没有能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "hatter-summoner",
@@ -1340,10 +1340,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "召唤师创造第二名存活恶魔时，当晚死亡由说书人决定。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "hatter-lil-monsta",
@@ -1354,10 +1354,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "帽匠死亡后，恶魔选择小怪宝时还要选择一个爪牙角色成为。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "kazali-summoner",
@@ -1368,10 +1368,10 @@
       "revision": "2026-12-08",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-08"
+        "checkedAt": "2026-12-09"
       },
       "publicText": "召唤师创造第二名存活恶魔时，当晚死亡由说书人决定。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "leviathan-hatter",
@@ -1526,6 +1526,188 @@
       },
       "publicText": "闭眼投票时管家可以举手，但只有主人也投票才实际计票。",
       "support": "automatic"
+    },
+    {
+      "id": "pit-hag-cult-leader",
+      "participants": [
+        "pithag",
+        "cultleader"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "麻脸巫婆将邪恶玩家变为邪教徒时，该玩家不能因自身能力变为善良。",
+      "support": "automatic"
+    },
+    {
+      "id": "al-hadikhia-mastermind",
+      "participants": [
+        "alhadikhia",
+        "mastermind"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "哈迪寂亚死于处决且主谋存活时，哈迪寂亚当夜选择三名善良玩家；三人全选生则邪恶胜，否则善良胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "scarlet-woman-al-hadikhia",
+      "participants": [
+        "scarlet-woman",
+        "alhadikhia"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "若将有两名恶魔且其中一名原为红唇女郎，该玩家变回红唇女郎。",
+      "support": "automatic"
+    },
+    {
+      "id": "legion-minstrel",
+      "participants": [
+        "legion",
+        "minstrel"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "军团今天死于处决时仍保留能力，但吟游诗人可能得知他们是军团。",
+      "support": "automatic"
+    },
+    {
+      "id": "legion-summoner",
+      "participants": [
+        "legion",
+        "summoner"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "召唤师召唤军团时，所有邪恶玩家都变为军团。",
+      "support": "automatic"
+    },
+    {
+      "id": "lil-monsta-psychopath",
+      "participants": [
+        "lilmonsta",
+        "psychopath"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "精神病患者照看小怪宝时，被处决会死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "lil-monsta-scarlet-woman",
+      "participants": [
+        "lilmonsta",
+        "scarlet-woman"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "至少五名玩家存活时小怪宝死亡，红唇女郎接手小怪宝并在余下游戏中永久照看。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-clockmaker",
+      "participants": [
+        "summoner",
+        "clockmaker"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "召唤师向钟表匠登记为恶魔。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-courtier",
+      "participants": [
+        "summoner",
+        "courtier"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "存活的召唤师失去能力时，说书人拥有召唤师能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-pit-hag",
+      "participants": [
+        "summoner",
+        "pithag"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "召唤师创造第二名存活恶魔时，当夜死亡由说书人任意决定。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-pukka",
+      "participants": [
+        "summoner",
+        "pukka"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "召唤师可以在第二夜召唤普卡，代替第三夜。",
+      "support": "automatic"
+    },
+    {
+      "id": "summoner-zombuul",
+      "participants": [
+        "summoner",
+        "zombuul"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "召唤师将死者变成僵怖时，该僵怖已经死过一次。",
+      "support": "automatic"
+    },
+    {
+      "id": "legion-zealot",
+      "participants": [
+        "legion",
+        "zealot"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-09"
+      },
+      "publicText": "狂热者可能向军团登记为邪恶；狂热者尚未实现。",
+      "support": "unsupported"
     }
   ]
 }

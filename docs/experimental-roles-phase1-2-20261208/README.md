@@ -35,6 +35,8 @@
 | [07-phase3-verification.md](07-phase3-verification.md) | Phase 3 后端实现、规则修正、接口与验收记录 |
 | [08-phase3-known-failures.md](08-phase3-known-failures.md) | 全量测试既有40项失败的完整名称与基线对照 |
 | [09-phase3-decisions.md](09-phase3-decisions.md) | 实施期间的规则、接口与兼容取舍，按作出顺序保留 |
+| [10-phase4-implementation-plan.md](10-phase4-implementation-plan.md) | 第四阶段后端实施范围与公共契约 |
+| [11-phase4-verification.md](11-phase4-verification.md) | 七角色、34组相克、完整调用链与验收边界 |
 | [06-phase4-roles-plan.md](06-phase4-roles-plan.md) | Phase 4（7 个角色）通用群体交互原语、夜间串行交互与特殊恶魔形态方案 |
 
 ---
@@ -72,13 +74,13 @@
 | Phase 3 | 3B | 维齐尔 Vizier | 爪牙 | C | `onPostVote` 计票后同步立即处决窗口 + 公开身份 | 后端实现与独立审查完成 |
 | Phase 3 | 3C | 街头风琴手 Organ Grinder | 爪牙 | C | `voteVisibility: 'blind'` 端到端四层盲投脱敏 | 后端实现与独立审查完成 |
 | Phase 3 | 3C | 利维坦 Leviathan | 恶魔 | C | 跨日善良处决计数 + 第 5 天黄昏终局 + 无夜杀相克 | 后端实现与独立审查完成 |
-| Phase 4 | 4A | 邪教徒 Cult Leader | 镇民 | B | 通用群体决策原语（独立全员加入表决） | 待开发 |
-| Phase 4 | 4A | 精神病患者 Psychopath | 爪牙 | C | 处决前挂点 + 双人盲选猜拳对决 | 待开发 |
-| Phase 4 | 4A | 炸弹人 Boomdandy | 爪牙 | C | 处决后缩减 3 人 + 10 秒倒数全体指人 | 待开发 |
-| Phase 4 | 4B | 哈迪寂亚 Al-Hadikhia | 恶魔 | C | 夜间串行公告 + 私密生死选择（可复活） | 待开发 |
-| Phase 4 | 4C | 军团 Legion | 恶魔 | C | 复合团队登记 + 群体共享夜杀 + 全邪恶票归零 | 待开发 |
-| Phase 4 | 4C | 小怪宝 Lil' Monsta | 恶魔 | C | `demonHolderSeat` 代币解耦 + 爪牙意向同步 | 待开发 |
-| Phase 4 | 4C | 召唤师 Summoner | 爪牙 | C | 无恶魔开局 + 第 3 夜造恶魔承诺期 | 待开发 |
+| Phase 4 | 4A | 邪教徒 Cult Leader | 镇民 | B | 通用群体决策原语（独立全员加入表决） | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4A | 精神病患者 Psychopath | 爪牙 | C | 处决前挂点 + 双人盲选猜拳对决 | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4A | 炸弹人 Boomdandy | 爪牙 | C | 处决后缩减 3 人 + 主持可控倒数全体指人 | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4B | 哈迪寂亚 Al-Hadikhia | 恶魔 | C | 夜间串行公告 + 私密生死选择（可复活） | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4C | 军团 Legion | 恶魔 | C | 复合团队登记 + 群体共享夜杀 + 全邪恶票归零 | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4C | 小怪宝 Lil' Monsta | 恶魔 | C | `demonHolderSeat` 代币解耦 + 爪牙意向同步 | 后端已实现，见第四阶段实施记录 |
+| Phase 4 | 4C | 召唤师 Summoner | 爪牙 | C | 无恶魔开局 + 第 3 夜造恶魔承诺期 | 后端已实现，见第四阶段实施记录 |
 
 ---
 

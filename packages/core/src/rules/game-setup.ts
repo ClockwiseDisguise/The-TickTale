@@ -3,7 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import type { SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
-import { deferredMinionCapacity, evaluateSetupRules, resolveSetupParticipant } from './setup-character-rules.js';
+import { deferredMinionCapacity, evaluateSetupRules, matchingVirtualSetups, resolveSetupParticipant } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition } from './setup-composition.js';
 import type { SetupComposition } from './setup-composition.js';
@@ -47,6 +47,7 @@ export interface GameSetupIssue {
 }
 
 export interface GameSetupValidation {
+  readonly virtualRoles?: readonly RoleId[];
   readonly ok: boolean;
   readonly issues: readonly GameSetupIssue[];
   readonly actual: SetupDistribution;
@@ -109,7 +110,7 @@ export function validateSetupKernel(
       report('invalid-character-contract', `${path}.role`, 'assigned character has an invalid declaration');
       continue;
     }
-    if (character.team === 'fabled' || (character.team === 'traveler' && policy.allowTravelers === false)) {
+    if (character.setup?.virtual || character.team === 'fabled' || (character.team === 'traveler' && policy.allowTravelers === false)) {
       report('unseatable-role', `${path}.role`, 'role type cannot occupy a setup seat under this policy');
     }
     if (character.team !== 'traveler' && character.team !== 'fabled') actual[character.team]++;
@@ -162,13 +163,16 @@ export function validateSetupKernel(
     report('impossible-composition', 'scriptRoles', 'the script needs enough distinct minions for the deferred allocation');
   }
   if (!base) report('invalid-player-count', 'players', 'setup requires 5–15 non-traveler players');
+  const virtual = matchingVirtualSetups({count,actual,participants,active,required,base,choices:input.outsiderChoices,registry,report},input.scriptRoles);
+  if (virtual.length > 1) report('conflicting-setup-rules', 'scriptRoles', 'multiple virtual abilities match the selected setup');
+  if (virtual.length === 1) active.push(virtual[0]!);
   const expected = evaluateSetupRules({ participants, active, required, actual, base, choices: input.outsiderChoices, registry, report, checkAlignments: policy.checkAlignments });
   if (base && expected.length === 0) report('impossible-composition', 'players', 'setup modifiers leave no nonnegative seat-conserving composition');
   if (expected.length > 0 && !expected.some((target) =>
     target.townsfolk === actual.townsfolk && target.outsider === actual.outsider &&
     target.minion === actual.minion && target.demon === actual.demon
   )) report('composition-mismatch', 'players', 'assigned categories do not match the permitted setup composition');
-  return { ok: issues.length === 0, issues, actual, expected };
+  return { ok: issues.length === 0, issues, actual, expected, ...(virtual.length === 1 ? {virtualRoles:[virtual[0]!.player.role]} : {}) };
 }
 
 /**
@@ -200,6 +204,7 @@ function validateSetupChoices(
     const chosen = choicesBySeat.get(player.seat);
 
     for (const requirement of requirements) {
+      if (requirement.optional && chosen?.[requirement.id] === undefined) continue;
       const path = `setup[${player.seat}].choices.${requirement.id}`;
       let candidates: readonly RoleId[];
       try {

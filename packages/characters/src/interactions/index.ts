@@ -1,4 +1,5 @@
 import {engineerInteractions} from './engineer/index.js';
+import {legionInteractions} from './legion/index.js';
 import {hatterInteractions} from './hatter/index.js';
 import {organGrinderInteractions} from './organ-grinder/index.js';
 import { createInteractionRegistry } from '@ticktale/core';
@@ -71,4 +72,5 @@ export const officialInteractions = createInteractionRegistry([
   ...engineerInteractions,
   ...hatterInteractions,
   ...organGrinderInteractions,
+  ...legionInteractions,
 ].sort((left, right) => (catalogueOrder.get(left.id) ?? Infinity) - (catalogueOrder.get(right.id) ?? Infinity)), INTERACTION_RULES_VERSION);

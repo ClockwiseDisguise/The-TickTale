@@ -91,6 +91,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'interaction.applied': return `相克 ${event.ruleId}@${event.revision} 在 ${event.stage} 阶段生效。`;
     case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'ability.announced': return event.text;
+    case 'group-choice.resolved': return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : String(event.value)}`;
     case 'vote.completed': return `${name(event.nominator)}提名${name(event.nominee)}的投票已完成，结算保密。`;
     case 'vote.handsShown': return `${name(event.nominee)}的公开举手：${event.casts.filter(cast => cast.inFavor).map(cast => `${name(cast.voter)}${cast.votes === undefined ? '' : `（${cast.votes}票）`}`).join('、') || '无人举手'}。`;
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';

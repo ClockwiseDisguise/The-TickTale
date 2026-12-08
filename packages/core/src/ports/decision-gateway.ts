@@ -28,6 +28,7 @@ export interface DecisionRequest<TQuestion = unknown, TAnswer = unknown> {
    * 决策。网关不拿它做任何事 —— 路由与鉴权是通信层的事，core 只负责透传。
    */
   readonly ownerSeat?: number;
+  readonly group?: import('../action/group-choice.js').GroupChoiceMetadata;
   /**
    * 自带决策 id。人类说书人的决策可能跨越进程重启（§15 约束 8）：重启后
    * 重放再次开立同一决策点，持久化的待决策要靠稳定 id 重新对上。缺省由
@@ -53,9 +54,13 @@ export interface PendingDecision {
   readonly kind: string;
   readonly ownerSeat?: number;
   readonly question: unknown;
+  readonly group?: import('../action/group-choice.js').GroupChoiceMetadata;
+  readonly draft?: unknown;
 }
 
 export interface DecisionGatewayDeps {
+  /** Persist a validated, revisable group draft without settling its decision. */
+  readonly onUpdated?: (decision: PendingDecision) => void;
   /**
    * 决策点挂起时同步回调 —— 这就是"挂起时刻"：房间层在这里持久化待决策
    * （§15 约束 8）。此时决策已可经 `pending()` 看到；回调抛错原样从
@@ -103,6 +108,8 @@ export interface DecisionGateway {
   abandon(id: DecisionId): void;
   /** 当前挂起中的决策，按开立顺序的快照。断线重连重绘决策界面也从这儿取。 */
   pending(): readonly PendingDecision[];
+  /** Host-owned group closure, including seats whose sequential question has not opened yet. */
+  isGroupAbandoned?(groupId: string): boolean;
   /**
    * 封网关：全部未决决策以"已放弃"拒绝（各触发一次 `onSettled`），此后
    * `open()` 一律抛错。对局中止时收场用；重复调用是空操作。
@@ -122,6 +129,9 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
     readonly ownerSeat: number | undefined;
     readonly question: unknown;
     readonly parse: (answer: unknown) => unknown;
+    readonly group?: import('../action/group-choice.js').GroupChoiceMetadata;
+    draft?: unknown;
+    hasDraft?: boolean;
     settle(value: unknown): void;
     fail(error: unknown): void;
   }
@@ -135,6 +145,8 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
     kind: entry.kind,
     ownerSeat: entry.ownerSeat,
     question: entry.question,
+    ...(entry.group ? { group: entry.group } : {}),
+    ...(entry.hasDraft ? { draft: entry.draft } : {}),
   });
 
   return {
@@ -162,6 +174,7 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
         ownerSeat: request.ownerSeat,
         question: request.question,
         parse: request.parse,
+        ...(request.group ? { group: request.group } : {}),
         settle,
         fail,
       };
@@ -190,6 +203,7 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
           cause,
         });
       }
+      if (entry.group?.mutableUntilDeadline) { entry.draft = parsed; entry.hasDraft = true; deps.onUpdated?.(snapshot(entry)); return; }
       pending.delete(id);
       entry.settle(parsed);
       deps.onSettled?.(id);
@@ -199,7 +213,8 @@ export function createDecisionGateway(deps: DecisionGatewayDeps = {}): DecisionG
       const entry = pending.get(id);
       if (!entry) return;
       pending.delete(id);
-      entry.fail(new DecisionAbandonedError(`decision ${id} was abandoned`));
+      if (entry.group?.mutableUntilDeadline && entry.hasDraft) entry.settle(entry.draft);
+      else entry.fail(new DecisionAbandonedError(`decision ${id} was abandoned`));
       deps.onSettled?.(id);
     },
 

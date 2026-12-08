@@ -27,6 +27,7 @@ export interface SetupCandidateView {
 
 /** 角色在准备阶段需要说书人（或随机分发）给出的一个值。 */
 export interface SetupRequirement {
+  readonly optional?: true;
   /** 稳定键，按座位存进 `choices`，例如酒鬼的 `'disguise'`。 */
   readonly id: string;
   readonly kind: 'role';
@@ -36,9 +37,15 @@ export interface SetupRequirement {
 }
 
 export interface SetupModifier {
+  /** Start with no seated Demon; the released slot returns to Townsfolk. */
+  readonly noStartingDemon?: true;
+  /** A no-Demon bag explicitly postpones demon-neighbor placement until its Demon exists. */
+  readonly deferDemonNeighbor?: true;
+  /** A setup-only ability carried by the storyteller rather than a player seat. */
+  readonly virtual?: true;
   /** Deal good seats first and allocate base minions before ordinary setup. */
   readonly deferredMinionSetup?: true;
-  readonly dynamic?: (view: SetupCandidateView, choices: Readonly<Record<string, RoleId>>) => Pick<SetupModifier, 'extraRoles' | 'outsiderDelta'>;
+  readonly dynamic?: (view: SetupCandidateView, choices: Readonly<Record<string, RoleId>>) => Pick<SetupModifier, 'extraRoles' | 'outsiderDelta' | 'noStartingDemon' | 'deferDemonNeighbor'>;
   readonly maxInstances?: number;
   readonly seatTopology?: 'evil-contiguous-demon-interior';
   /** 数组表示宿主必须明确选择其一；any 表示外来者数量任意。 */
@@ -54,6 +61,10 @@ export interface SetupModifier {
 export type ProvidedAbilityView = Pick<import('./plugin-context.js').PluginContext, 'character' | 'state' | 'players' | 'self' | 'ability'>;
 
 export interface CharacterPlugin {
+  /** Keep only the winCondition constraint callable after this ability is silenced. */
+  readonly winConditionWhileInactive?: true;
+  /** Additional categories this character can register as without changing its role. */
+  readonly registrationTeams?: readonly Team[];
   /** Pure eligibility check for private information delivered to this carrier. */
   readonly informationReception?: (ctx: import('./plugin-context.js').PluginContext, message: import('../journal/index.js').GameInformation) => boolean;
   readonly recognition?: import('../system/recognition.js').CharacterRecognition;

@@ -52,6 +52,8 @@ function roleCardFixture(run: (root: URL) => Promise<void>) {
   return fixture(async root => {
     const manifestPath = new URL('manifest.json', root);
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    manifest.roleStrategies = manifest.roleStrategies.filter((id: string) => !manifest.pendingAiCopy?.includes(id));
+    manifest.pendingAiCopy = [];
     for (const [field, directory, id] of roleCardFamilies) {
       manifest[field] = [id];
       await mkdir(new URL(directory + '/', root), { recursive: true });
@@ -129,6 +131,7 @@ it('recognizes canonical hyphenated card IDs independently of the strategy index
   const path = new URL('manifest.json', root);
   const manifest = JSON.parse(await readFile(path, 'utf8'));
   manifest.roleStrategies = ['unknown'];
+  manifest.pendingAiCopy = [];
   manifest.roleActions = ['scarlet-woman'];
   manifest.storytellerRoles = ['no-dashii'];
   await Promise.all([

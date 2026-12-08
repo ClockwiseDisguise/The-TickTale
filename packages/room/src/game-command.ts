@@ -12,6 +12,7 @@ import { RoomError } from './errors.js';
 export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] }
   | { readonly type:'teamGuess';readonly guesses:readonly {readonly target:number;readonly team:'minion'|'demon'}[] };
 export type RoomGameCommand =
+  | { readonly type: 'groupChoiceClock'; readonly groupId: string; readonly deadlineAt?: number; readonly freeze?: boolean }
   | Omit<Extract<Command, { type: 'recordPhraseTrigger' }>, 'actor'>
   | Omit<Extract<Command, { type: 'useStorytellerAbility' }>, 'actor'>
   | { readonly type: 'privateVisit'; readonly request: DayPrivateVisitRequest; readonly intentId: string }
@@ -29,6 +30,7 @@ export type RoomGameCommand =
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 
 const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
+  'groupChoiceClock',
   'recordPhraseTrigger', 'useStorytellerAbility',
   'judgeMadness',
   'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd', 'reviewDeclaration',
@@ -105,4 +107,5 @@ export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): C
 
 /** A staged control signal is distinct from completed engine work. */
 export type RoomCommandResult = CommandResult | { readonly type: 'nominations' | 'lastCall' | 'extend' | 'endNominations' | 'nominate' | 'reviewDeclaration'; readonly accepted: true }
+  | { readonly type: 'groupChoiceClock'; readonly accepted: true }
   | { readonly type: 'publicClaim'; readonly accepted: true; readonly allowed: false };

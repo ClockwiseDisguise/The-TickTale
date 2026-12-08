@@ -9,7 +9,7 @@ async function exchange(ctx: NightContext): Promise<void> {
   if (!pending || pending.dueNight !== ctx.nightNumber) return;
   await ctx.action.run('exchange', async () => {
     await ctx.update(draft => { delete draft.state.barber; });
-    const demons = ctx.players.filter(player => player.alive && player.team === 'demon');
+    const demons = ctx.demons().filter(player => player.alive);
     if (!demons.length) { ctx.action.resolve({ outcome: 'noChange' }); return; }
     const demon = demons.length === 1 ? demons[0]! : (await ctx.storyteller.decide({
       type: 'choosePlayer', prompt: '理发师死亡：选择一名存活恶魔，由他决定是否交换角色',
@@ -17,7 +17,7 @@ async function exchange(ctx: NightContext): Promise<void> {
     }))[0]!;
     const targets = await ctx.chooseFor(demon).players({
       prompt: '请选择两名玩家交换角色，或本次不使用：', choiceOperation: 'exchange',
-      candidates: ctx.players.filter(player => player.team !== 'demon' || player.seat === demon.seat).map(playerRef),
+      candidates: ctx.players.filter(player => !ctx.demons().some(d => d.seat === player.seat) || player.seat === demon.seat).map(playerRef),
       count: 2, optional: true,
     });
     if (!targets) { ctx.action.resolve({ outcome: 'passed' }); return; }

@@ -11,6 +11,7 @@ export const JOURNAL_CATEGORY_NAMES: Record<JournalCategory, string> = {
   process: '对局进程', publicAction: '公开行动', ability: '角色行动', state: '状态变化', ruling: '说书裁定',
 };
 export const JOURNAL_EVENT_NAMES: Record<JournalEvent['type'], string> = {
+  'group-choice.resolved': '群体选择',
   'vote.completed': '投票完成', 'vote.handsShown': '公开举手',
   'phrase.triggered': '发言确认',
   'information.rulingRecorded': '信息裁量依据', 'interaction.applied': '角色互动', 'attack.declared': '攻击声明',
@@ -74,6 +75,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'noExecutionToday': return { ...base, empty: true };
     case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role) };
     case 'abilityGrant': return { ...base, roleId: journalRoleId(message.role), grantDirection: message.direction };
+    case 'alignmentPlayers': return {...base, alignment: message.alignment, playerIds: message.players.map(player => String(player.seat))};
     case 'teamRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds: message.demons.map(player => String(player.seat)), audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
     case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: message.minions.map(p => String(p.seat)) } };
     case 'demonBluffs': return { ...base, sourceLabel: '恶魔伪装', roleIds: message.bluffs.map(journalRoleId) };

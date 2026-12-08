@@ -145,6 +145,7 @@ export type StateScope = {
 
 interface TaskInstruction {
   readonly prompt?: string;
+  readonly group?: import('@ticktale/core').GroupChoiceView;
 }
 
 export type PlayerSpeechTrigger = 'opening' | 'proactive' | 'prosecute' | 'defense' | 'reply';

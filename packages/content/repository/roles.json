@@ -317,6 +317,48 @@
       "name": "利维坦",
       "category": "demon",
       "text": "若超过一名善良玩家被处决，邪恶获胜。所有玩家知道你在场；第五天结束后邪恶获胜。"
+    },
+    {
+      "id": "Cultleader",
+      "name": "邪教徒",
+      "category": "townsfolk",
+      "text": "每个夜晚，你变成一名存活邻座的阵营。如果所有善良玩家都选择加入你的邪教，你的阵营获胜。"
+    },
+    {
+      "id": "Psychopath",
+      "name": "精神病患者",
+      "category": "minion",
+      "text": "每个白天，在提名开始前，你可以公开选择一名玩家：他死亡。如果你被处决，只有猜拳落败时你才会死亡。"
+    },
+    {
+      "id": "Boomdandy",
+      "name": "炸弹人",
+      "category": "minion",
+      "text": "如果你被处决，除三名玩家外其他玩家死亡。10到1倒数结束后，被最多玩家指向的玩家死亡。"
+    },
+    {
+      "id": "Alhadikhia",
+      "name": "哈迪寂亚",
+      "category": "demon",
+      "text": "每个夜晚*，你可以选择三名玩家（所有玩家会得知）：他们依次秘密选择生或死；若最终三人都存活，则三人都死亡。"
+    },
+    {
+      "id": "Legion",
+      "name": "军团",
+      "category": "demon",
+      "text": "每个夜晚*，可能有一名玩家死亡。如果只有邪恶玩家投票，处决失败。你也被视为爪牙。[大多数玩家是军团]"
+    },
+    {
+      "id": "Lilmonsta",
+      "name": "小怪宝",
+      "category": "demon",
+      "text": "每个夜晚，爪牙选择谁照看小怪宝并“成为恶魔”。每个夜晚*，可能有一名玩家死亡。[+1爪牙]"
+    },
+    {
+      "id": "Summoner",
+      "name": "召唤师",
+      "category": "minion",
+      "text": "你会得知三个伪装。在第三个夜晚，选择一名玩家：他变成你选择的邪恶恶魔。[无恶魔]"
     }
   ],
   "articles": {
@@ -3046,6 +3088,216 @@
           {
             "kind": "p",
             "text": "记录处决而非只记录死亡；围绕第五天截止日期、登记与保护相克组织决策。"
+          }
+        ]
+      }
+    },
+    "Cultleader": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Cult_Leader&oldid=3575",
+        "revisionId": 3575,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "a518d6ef209a30c7ba03a17d80f6ea6acaecce366ef9741bf4cf0ac37903f7c4"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每个夜晚，你变成一名存活邻座的阵营。如果所有善良玩家都选择加入你的邪教，你的阵营获胜。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "每日至多组织一次邪教，死者也能加入且不消耗死票。全体善良玩家加入时，你当前所属阵营获胜；邪恶邪教徒也能令邪恶获胜。醉毒或无能力的发起者不能触发胜利。"
+          },
+          {
+            "kind": "p",
+            "text": "每夜末依存活邻座决定阵营；两邻同阵营则跟随，异阵营由说书人裁决。只有阵营改变才收到通知，醉毒不能改变。任何人都能公开模仿组织邪教，单次失败不证明发起者真假。"
+          },
+          {
+            "kind": "p",
+            "text": "Boffin授予恶魔此能力、Pit-Hag将邪恶玩家变成此角色时，均禁止靠此能力自行转善。"
+          }
+        ]
+      }
+    },
+    "Psychopath": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Psychopath&oldid=3622",
+        "revisionId": 3622,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "fbd51e0ba3812594ef0bcc67ddf303e6a30290ceebed36010e84d01225b6905f"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每个白天，在提名开始前，你可以公开选择一名玩家：他死亡。如果你被处决，只有猜拳落败时你才会死亡。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "每日提名开放前至多公开选人击杀一次，选中者未死也消耗使用。被处决时与提名者猜拳，只有自己输才死；平或赢仍结束当天处决。照看小怪宝时不能靠猜拳避免处决死亡。"
+          },
+          {
+            "kind": "p",
+            "text": "自提名被处决时改与说书人猜拳。其他方式造成死亡不触发猜拳；被处决但猜拳存活仍算当天已经处决，不能继续提名或再处决。"
+          },
+          {
+            "kind": "p",
+            "text": "与Lil' Monsta相克：精神病患者照看小怪宝时被处决会死亡。"
+          }
+        ]
+      }
+    },
+    "Boomdandy": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Boomdandy&oldid=3634",
+        "revisionId": 3634,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "8dfa998c88b5fed9c2f62cb240e420fa4afab1a807d035f637e4286bf96ee981"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "如果你被处决，除三名玩家外其他玩家死亡。10到1倒数结束后，被最多玩家指向的玩家死亡。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "只因被处决而爆炸，即使处决未杀死你。爆炸顺次处理死亡，防死可能使超过三人存活。所有玩家包括无死票的死者都能指人，截止前可以改指；最多指向并列则无人因此死亡。"
+          },
+          {
+            "kind": "p",
+            "text": "官方是10到1的可主持倒数，建议长于十秒而非固定十秒。后端默认十秒，主持可以延展；冻结截止前保留最后指向。爆炸后不再提名或处决，不花死票。"
+          },
+          {
+            "kind": "p",
+            "text": "与Plague Doctor相克：若说书人将获得炸弹人能力，改让一名玩家变成炸弹人。"
+          }
+        ]
+      }
+    },
+    "Alhadikhia": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Al-Hadikhia&oldid=3652",
+        "revisionId": 3652,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "5eff5e1d448a9afa20f0fd57882efe219c643b64969591b8421e4b72e0ad099d"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每个夜晚*，你可以选择三名玩家（所有玩家会得知）：他们依次秘密选择生或死；若最终三人都存活，则三人都死亡。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "首夜不行动，每次可不选或恰好选三名不同玩家，不能只选一或二人。目标依次公开，前一人选择及生死处理完才揭示下一人；全程禁止交流。最后按实际存活而非选生数量检查全活全死。"
+          },
+          {
+            "kind": "p",
+            "text": "可选择死者；选生可复活，选死走正常致死。选死却被保护未死也算存活。无人被选时不公告；黎明逐名公告被选三人的生死，即使状态未改变。"
+          },
+          {
+            "kind": "p",
+            "text": "Princess可阻止当夜全部此能力致死；Mastermind在处决后改为三名善良的生死选择裁胜；Scarlet Woman规则防止复活形成双恶魔。"
+          }
+        ]
+      }
+    },
+    "Legion": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Legion&oldid=3648",
+        "revisionId": 3648,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "059f338ceca75bf7e04398d023520121363960d79d6c9d060cbaefc3b4704854"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每个夜晚*，可能有一名玩家死亡。如果只有邪恶玩家投票，处决失败。你也被视为爪牙。[大多数玩家是军团]"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "多数玩家是军团，其余可为镇民或外来者。你同时登记恶魔与爪牙；一次提名若只有登记邪恶者投赞成票，票数为零。夜间由说书人为全体军团决定至多一人死亡，不是每名军团各杀一人。"
+          },
+          {
+            "kind": "p",
+            "text": "首夜军团互认，说书人可以不发伪装。善良赞成票可令处决正常成立；仅一名善良存活时说书人可裁邪恶胜。登记相克可能使政客或狂热者对军团登记邪恶。"
+          },
+          {
+            "kind": "p",
+            "text": "八组相克为Engineer、Hatter、Magician、Minstrel、Politician、Preacher、Summoner、Zealot；最后一组对手尚未实现。"
+          }
+        ]
+      }
+    },
+    "Lilmonsta": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Lil%27_Monsta&oldid=3704",
+        "revisionId": 3704,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "a2d0e7af69ec8ba1e1eea422fb590931119c4e91261c613438ef61432e0e8a1c"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每个夜晚，爪牙选择谁照看小怪宝并“成为恶魔”。每个夜晚*，可能有一名玩家死亡。[+1爪牙]"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "小怪宝不占玩家角色，照看者保留角色能力与阵营并登记恶魔；死者照看会令恶魔死亡。所有爪牙包括死爪牙参与照看选择。小怪宝本体不能醉毒，不能把照看者中毒等同于代币失效。"
+          },
+          {
+            "kind": "p",
+            "text": "首夜跳过普通爪牙、恶魔互认。通常爪牙共同协商，一致选人，否则由说书人决定；目标可为任意玩家。罂粟存活时须逐名私下问是否接手，不能并行盲选。其余夜可能由说书人杀一人。"
+          },
+          {
+            "kind": "p",
+            "text": "七组相克为Hatter、Magician、Marionette、Poppy Grower、Psychopath、Scarlet Woman、Vizier。"
+          }
+        ]
+      }
+    },
+    "Summoner": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Summoner&oldid=3482",
+        "revisionId": 3482,
+        "checkedAt": "2026-12-09",
+        "snapshotSha256": "a7c0a9388c84d64c3dcbb53adc96648d87c8c5e066e7bf85cc2ef45878f8b9b1"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "你会得知三个伪装。在第三个夜晚，选择一名玩家：他变成你选择的邪恶恶魔。[无恶魔]"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "首夜获三个未在场善良角色伪装，第三夜可选自己或其他活人、死者变邪恶恶魔，新恶魔当夜行动。前两天无恶魔不终局；失去创造机会会善良胜，但须先处理说书人接管等相克。"
+          },
+          {
+            "kind": "p",
+            "text": "开局恶魔换成镇民，新恶魔与爪牙不会自动互认。Alchemist-Summoner不发伪装、只选角色不选人，造魔前死亡邪恶胜；罂粟第三夜存活也只选角色。Pukka可第二夜召唤。"
+          },
+          {
+            "kind": "p",
+            "text": "另含Clockmaker恶魔登记、Hatter/Kazali/Pit-Hag双恶魔任意死亡、Lord of Typhon邻座变角、Marionette延迟入场、Legion全邪恶变角及Zombuul已死一次。"
           }
         ]
       }

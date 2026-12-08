@@ -58,6 +58,7 @@ it('loads all declared action and storyteller cards through package exports with
     'acrobat','nightwatchman','fisherman','fearmonger','ojo','goblin','alsaahir','harpy','widow',
     'puzzlemaster','lleech','ogre','huntsman','damsel','lycanthrope','preacher','alchemist','villageidiot',
     'lordoftyphon', 'engineer', 'hatter', 'kazali', 'golem', 'banshee', 'vizier', 'organgrinder', 'leviathan',
+    'cultleader', 'psychopath', 'boomdandy', 'alhadikhia', 'legion', 'lilmonsta', 'summoner',
   ].sort());
   expect.soft(Object.keys(directors.cards).sort()).toEqual([
     'imp', 'fortuneteller', 'drunk', 'recluse', 'spy', 'mayor',
@@ -75,6 +76,10 @@ it('loads all declared action and storyteller cards through package exports with
     [directors, 120, 200, ['【裁决目标】', '【局势天平策略】', '【典型反例禁忌】']],
   ] as const) {
     for (const [id, body] of Object.entries(snapshot.cards)) {
+      if (snapshot === actions && actions.pendingAiCopy.includes(id)) {
+        expect(body, id).toBe('');
+        continue;
+      }
       const length = [...body.replace(/\s/gu, '')].length;
       expect(length, id).toBeGreaterThanOrEqual(min);
       expect(length, id).toBeLessThanOrEqual(max);

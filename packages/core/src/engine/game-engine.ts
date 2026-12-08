@@ -11,6 +11,7 @@ import type { GameVerdict } from '../plugin/hooks.js';
 import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
+import type { AbilityInstanceId } from '../status/status-effects.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
 import { assertValidSetup } from '../rules/setup.js';
@@ -208,6 +209,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       onPublicAnnouncement: deps.onPublicAnnouncement,
       scriptRoles: request.script.roles,
       inPreSetup: () => inPreSetup,
+      onWinCheck: () => gameLoop.checkWin(),
       activeNightControl: (seat,role,grant) => activeNightScheduler?.controlFor(seat,role,grant),
       onRoleChanged: (seat, known) => {
         deps.onIdentityChanged?.(seat,known);
@@ -265,6 +267,11 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     current = { state: created, loop: gameLoop, contexts };
     lifecycle = 'starting';
     try {
+      for (const grant of created.grantedAbilities ?? []) {
+        const ctx = contexts.buildGrantedContext!(grant);
+        await registry.get(grant.role)?.hooks.onSetup?.(ctx);
+        await ctx.interactions.onAbilityAcquired();
+      }
       dealt = await dealIdentities(created,registry,contexts.buildContext,deferred ? 'onDealIdentity' : 'onSetup');
       deps.onDealt?.(dealt);
       for (const [seat,known] of dealt) recordIdentity(created,seat,known);
@@ -486,7 +493,7 @@ function createInitialState(
   request: StartGameRequest,
   registry: CharacterRegistry,
 ): GameState {
-  assertValidSetup(
+  const validated = assertValidSetup(
     {
       script: request.script,
       seats: request.seats,
@@ -521,6 +528,10 @@ function createInitialState(
 
   return {
     gameId: request.gameId,
+    ...(validated.virtualRoles?.length ? {grantedAbilities:validated.virtualRoles.map(role=>({
+      id:`${request.gameId}:setup:${role}` as AbilityInstanceId,seat:0,role,mode:'actual' as const,
+      statePath:['setupVirtual',role],impairmentMode:'none' as const,persistAfterOwnerDeath:true,
+    }))} : {}),
     players,
     setup: {
       spectatorVisibility: request.options.spectatorVisibility,

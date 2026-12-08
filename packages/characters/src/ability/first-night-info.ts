@@ -62,7 +62,7 @@ export async function learnTwoPlayersOneRole(ctx: NightContext, options: LearnTw
   await ctx.action.run('information', async () => {
     const players = ctx.players;
     const messages: GameInformation[] = [{ type: options.absentType }];
-    const roles = ctx.scriptRoles.filter(role => role.team === options.team).map(role => role.id);
+    const roles = ctx.scriptRoles.filter(role => role.team === options.team || ctx.character?.(role.id)?.registrationTeams?.includes(options.team)).map(role => role.id);
     for (let first = 0; first < players.length; first++) for (let second = first + 1; second < players.length; second++) {
       for (const role of roles) messages.push({ type: 'twoPlayersOneRole', players: [{ seat: players[first]!.seat }, { seat: players[second]!.seat }], role });
     }

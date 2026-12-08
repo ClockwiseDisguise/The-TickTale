@@ -2,6 +2,7 @@ import {recordGameEvent} from '../journal/index.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { activeAbilityBindings } from '../plugin/ability-presence.js';
+import { demonPlayers } from './demon-presence.js';
 import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -45,9 +46,7 @@ export function baseWinVerdict(
   registry: CharacterRegistry,
 ): GameVerdict | null {
   const alive = state.players.filter((player) => player.alive);
-  const demons = state.players.filter(
-    (player) => registry.get(player.role)?.team === 'demon',
-  );
+  const demons = demonPlayers(state, registry);
 
   if (demons.length > 0 && demons.every((demon) => !demon.alive)) {
     return { winner: 'good', reason: 'all-demons-dead' };
@@ -77,6 +76,18 @@ export async function evaluateWinCondition(
 ): Promise<WinConditionOutcome> {
   const claims: GameVerdict[] = [];
   const abilities = activeAbilityBindings(state, deps.registry, deps, { allowDead: true });
+  const constraints = [...abilities];
+  for (const player of state.players) {
+    const plugin = deps.registry.get(player.role);
+    if (!plugin?.winConditionWhileInactive || constraints.some(entry=>entry.player===player)) continue;
+    constraints.push({seat:player.seat,role:player.role,alive:player.alive,plugin,player,buildContext:()=>deps.buildContext(player)});
+  }
+  if (deps.buildGrantedContext) for (const grant of state.grantedAbilities ?? []) {
+    const plugin = deps.registry.get(grant.role);
+    if (grant.mode !== 'actual' || !plugin?.winConditionWhileInactive || constraints.some(entry=>entry.grant?.id===grant.id)) continue;
+    if (grant.seat !== 0 && !state.players.some(player=>player.seat===grant.seat)) continue;
+    constraints.push({seat:grant.seat,role:grant.role,alive:grant.seat===0 || !!state.players.find(player=>player.seat===grant.seat)?.alive,plugin,grant,buildContext:()=>deps.buildGrantedContext!(grant)});
+  }
   for (const entry of abilities) {
     const claim = entry.plugin.hooks.winClaim;
     if (!claim) continue;
@@ -91,7 +102,7 @@ export async function evaluateWinCondition(
   claims.sort((a,b) => (a.winner === b.winner ? a.reason.localeCompare(b.reason) : a.winner === 'good' ? -1 : 1));
   let current = claims[0] ?? request.base ?? null;
 
-  for (const entry of abilities) {
+  for (const entry of constraints) {
     const evaluate = entry.plugin.hooks.winCondition;
     if (!evaluate) continue;
     const verdict = await evaluate(await entry.buildContext(), {

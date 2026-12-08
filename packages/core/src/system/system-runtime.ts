@@ -29,6 +29,10 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
   function view(): SystemPlanView {
     const context = buildContext(state.players[0]!);
     return {
+        allowsBluffs: seat => {
+          const player = findPlayer(state, seat);
+          return !!player && registry.get(player.role)?.recognition?.bluffs !== false;
+        },
       requests: structuredClone(state.systemRequests ?? []),
       nightNumber: state.dayNumber + 1,
       players: context.players,
@@ -64,6 +68,10 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
     });
     const snapshot = view();
     await plan.run({
+      allowsBluffs: seat => {
+        const player = findPlayer(state, seat);
+        return !!player && registry.get(player.role)?.recognition?.bluffs !== false;
+      },
       nightNumber: snapshot.nightNumber,
       players: snapshot.players,
       scriptRoles: snapshot.scriptRoles,

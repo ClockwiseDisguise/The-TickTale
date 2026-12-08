@@ -1,8 +1,8 @@
-import { loadContentCards, type CardSnapshot } from './card-assets.js';
+import { loadContentCards, type AiCopySnapshot } from './card-assets.js';
 
-export type { CardSnapshot } from './card-assets.js';
+export type { CardSnapshot, AiCopySnapshot } from './card-assets.js';
 
-export async function loadRoleActions(registeredRoleIds: readonly string[]): Promise<CardSnapshot<string>> {
-  const { version, digest, rulesSource, roleActions } = await loadContentCards(undefined, registeredRoleIds);
-  return Object.freeze({ version, digest, rulesSource, cards: Object.freeze(roleActions) });
+export async function loadRoleActions(registeredRoleIds: readonly string[]): Promise<AiCopySnapshot> {
+  const { version, digest, rulesSource, roleActions, pendingAiCopy } = await loadContentCards(undefined, registeredRoleIds);
+  return Object.freeze({ version, digest, rulesSource, pendingAiCopy, cards: Object.freeze(roleActions) });
 }

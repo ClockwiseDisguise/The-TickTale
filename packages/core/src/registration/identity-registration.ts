@@ -48,7 +48,7 @@ export function createIdentityRegistrationResolver(
 ): IdentityRegistrationResolver {
   const answers = new Map<string, Promise<RegisteredIdentity>>();
   const authorityKey = () => JSON.stringify([
-    deps.cacheRevision?.() ?? 0, state.phase, state.dayNumber,
+    deps.cacheRevision?.() ?? 0, state.phase, state.dayNumber, state.demonHolderSeat,
     state.players.map(present => [
       present.seat, present.role, present.alignment, present.alive,
       present.status.ability?.incarnation ?? 1, statusOf(present),
@@ -59,7 +59,7 @@ export function createIdentityRegistrationResolver(
     // Capture the originating action before awaiting a responder or follow-up.
     const actionId = query?.actionId ?? deps.getActionId?.();
     const player = findOccupied(state, target);
-    const truth = truthOf(player, deps.registry);
+    const truth = registeredTruthOf(player, deps.registry, state);
 
     const responders = activeAbilityBindings(state, deps.registry, deps, { seat: player.seat, allowDead: true })
       .filter(entry => !!entry.plugin.hooks.onIdentityRegistration);
@@ -148,7 +148,7 @@ function findOccupied(state: GameState, target: PlayerRef): Player {
   return player;
 }
 
-function truthOf(player: Player, registry: CharacterRegistry): RegisteredIdentity {
+export function registeredTruthOf(player: Player, registry: CharacterRegistry, state: GameState): RegisteredIdentity {
   const role = registry.get(player.role);
   if (!role) {
     throw new IdentityRegistrationError(
@@ -158,7 +158,14 @@ function truthOf(player: Player, registry: CharacterRegistry): RegisteredIdentit
   return {
     seat: player.seat,
     role: player.role,
-    team: role.team,
+    team: state.demonHolderSeat === player.seat ? 'demon' : role.team,
     alignment: player.alignment,
   };
+}
+
+/** Role readings may vary category only through an explicit declaration or token. */
+export function validRegisteredRoleTeam(answer: RegisteredIdentity, player: Player, registry: CharacterRegistry, state: GameState): boolean {
+  const role = registry.get(answer.role);
+  return role?.team === answer.team || role?.registrationTeams?.includes(answer.team) === true
+    || (state.demonHolderSeat === player.seat && answer.role === player.role && answer.team === 'demon');
 }

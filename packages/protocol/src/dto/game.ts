@@ -86,11 +86,18 @@ export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready
     ctx.addIssue({ code: 'custom', message: 'invalid grimoire capability state' });
 });
 const registrationOptionSchema = z.strictObject({ role: identifierSchema.optional(), team: z.enum(['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled']).optional(), alignment: z.enum(['good', 'evil']).optional() });
+export const groupChoiceViewSchema = z.strictObject({
+  id: z.string().min(1).max(200), mode: z.enum(['parallel', 'sequential']), visibility: z.enum(['sealed', 'public']),
+  startedAt: timestampSchema, deadlineAt: timestampSchema.optional(), mutableUntilDeadline: z.boolean().optional(), shareDrafts: z.boolean().optional(),
+  ownDraft: z.json().optional(), drafts: z.array(z.strictObject({ seat: z.number().int().min(0).max(20), value: z.json() })).max(21).optional(),
+});
 export const decisionSchema = z.strictObject({
   ...choicePresentationSchema.shape,
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
-  prompt: z.string().max(8000), ownerSeat: seatSchema.optional(), canAnswer: z.boolean(),
+  type: z.enum(['chooseOption', 'choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
+  prompt: z.string().max(8000), ownerSeat: z.number().int().min(0).max(20).optional(), canAnswer: z.boolean(),
+  group: groupChoiceViewSchema.optional(),
+  options: z.array(z.strictObject({ id: z.string().min(1).max(200), label: z.string().min(1).max(2000) })).max(200).optional(),
   actorSeat: seatSchema.optional(), roleId: identifierSchema.optional(),
   presentation: actionPresentationRefSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
@@ -113,7 +120,8 @@ export const decisionSchema = z.strictObject({
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
-  if ((decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
+  if ((decision.type === 'chooseOption') !== (decision.options !== undefined) || (decision.group !== undefined && decision.kind !== 'choose')
+    || (decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
     || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined)
       && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
     || (decision.choiceIndex !== undefined && decision.choiceTotal !== undefined && decision.choiceIndex > decision.choiceTotal)
@@ -229,6 +237,7 @@ export const gameSchema = z.strictObject({
   self: z.strictObject({ dayPolicy: publicDayPolicySchema.optional(), nominationCandidates: z.array(seatSchema).max(20).optional(), dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
+  groupChoices: z.array(groupChoiceViewSchema).max(100).optional(),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
   nominations: z.array(nominationRecordSchema).max(20), tallyConcealed: z.literal(true).optional(),
   pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),
@@ -281,6 +290,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('endNominations') }),
   z.strictObject({ type: z.literal('lastCall') }),
   z.strictObject({ type: z.literal('extend') }),
+  z.strictObject({ type: z.literal('groupChoiceClock'), groupId: z.string().min(1).max(200), deadlineAt: timestampSchema.optional(), freeze: z.boolean().optional() }),
   z.strictObject({ type: z.literal('nominate'), nominee: seatSchema }),
   z.strictObject({ type: z.literal('forceEnd'), winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128) }),
 ]);

@@ -1,3 +1,3 @@
-import {getInteractionDescription} from '@ticktale/content/interaction-rules';
 import { kazaliMarionette } from './marionette.js';
-export const kazaliInteractions = [kazaliMarionette, {...getInteractionDescription('kazali-summoner'), hooks: {}}] as const;
+import {arbitrarySummonerDeaths} from '../summoner/ability-policy.js';
+export const kazaliInteractions = [kazaliMarionette, arbitrarySummonerDeaths('kazali-summoner','kazali')] as const;

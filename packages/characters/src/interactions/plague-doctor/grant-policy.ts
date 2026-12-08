@@ -30,8 +30,8 @@ export async function applyPlagueDoctorGrantJinx(ctx: PluginContext, role: strin
     let candidates = ctx.players.filter(p => p.seat !== ctx.self.seat);
     if (role === 'marionette') {
       const seats = ctx.players.map(p => p.seat);
-      candidates = candidates.filter(p => p.alignment === 'good' && ctx.players.some(d => d.team === 'demon'
-        && [seats[(seats.indexOf(d.seat) + 1) % seats.length], seats[(seats.indexOf(d.seat) + seats.length - 1) % seats.length]].includes(p.seat)));
+      candidates = candidates.filter(p => p.alignment === 'good' && ctx.demons().some(d =>
+        [seats[(seats.indexOf(d.seat) + 1) % seats.length], seats[(seats.indexOf(d.seat) + seats.length - 1) % seats.length]].includes(p.seat)));
     }
     if (!candidates.length) return true;
     const [chosen] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: `瘟疫医生相克：选择变成 ${role} 的玩家`, candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });

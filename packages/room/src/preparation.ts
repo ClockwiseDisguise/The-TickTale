@@ -122,7 +122,7 @@ export function evaluateRequirementCandidates(
 function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingChoice[] {
   return sortedPresets(room).flatMap((preset) => {
     const pending = requirementsOf(preset.role, registry)
-      .filter((requirement) => preset.choices?.[requirement.id] === undefined)
+      .filter((requirement) => !requirement.optional && preset.choices?.[requirement.id] === undefined)
       .map((requirement) => ({
         seat: preset.seat,
         requirementId: requirement.id,
@@ -228,7 +228,7 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
     const team = registry.get(preset.role)?.team;
     if (team && team in current) current[team as keyof typeof current]++;
   }
-  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry);
+  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry, room.script?.roles);
   const setupIssues = room.script && rolePresets.length === room.seatCount
     ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, setupChoices: setupChoices(room),
       outsiderChoices: outsiderChoicesFromPresets(rolePresets),
@@ -239,10 +239,10 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
   // other seats need to be changed afterwards.
   const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: (room.script?.roles ?? []).filter(role => {
     const character = registry.get(role);
-    if (!character || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
+    if (!character || character.setup?.virtual || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
     const other = rolePresets.filter(preset => preset.seat !== seat);
     if (other.some(preset => preset.role === role)) return false;
-    const expected = expectedSetupCompositionForSeats(room.seatCount, [...other, { seat, role }], registry);
+    const expected = expectedSetupCompositionForSeats(room.seatCount, [...other, { seat, role }], registry, room.script?.roles);
     return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
   }) }));
   return {

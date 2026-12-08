@@ -109,6 +109,8 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     }),
     z.strictObject({
         type: z.literal('teamRecognition'), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref)
+    }), z.strictObject({
+        type: z.literal('alignmentPlayers'), alignment, players: boundedArray(ref)
     }), z.strictObject({type:z.literal('roleInPlay'),role}), z.strictObject({
         type: z.literal('abilityGrant'), role, direction: z.enum(['given', 'received'])
     }), z.strictObject({
@@ -150,6 +152,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
       mode:z.enum(['actual','simulated']),batchId:z.string().min(1).max(4096),night:z.number().int().positive(),
       kind:z.enum(['attack','charge','pass']),targets:boundedArray(seat),selectedRole:role.optional()}),
     z.strictObject({ type: z.literal('ability.announced'), text: z.string().trim().min(1).max(4096), fact: announcementFactSchema.optional() }),
+    z.strictObject({ type: z.literal('group-choice.resolved'), groupId: role, seat: z.number().int().nonnegative(), visibility: z.enum(['sealed', 'public']), value: z.json().optional() }),
     z.strictObject({
         type: z.literal('game.started')
     }),
@@ -313,7 +316,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
 });
 export type JournalEvent = z.infer<typeof journalEventSchema>;
 const categories: Record<JournalEvent['type'], JournalCategory> = {
-    'phrase.triggered': 'ruling',
+    'phrase.triggered': 'ruling', 'group-choice.resolved': 'publicAction',
     'game.started': 'process', 'game.ended': 'process', 'phase.changed': 'process',
     'ability.announced': 'publicAction', 'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.completed': 'publicAction', 'vote.handsShown': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
     'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'information.rulingRecorded':'ruling', 'interaction.applied':'ruling', 'attack.declared':'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',
@@ -341,6 +344,12 @@ export const journalEntrySchema = z.strictObject({
             code: 'custom', message: `journal entry exceeds ${MAX_JOURNAL_ENTRY_BYTES} bytes`
         });
     const event = entry.event;
+    if (event.type === 'group-choice.resolved') {
+        const valid = event.visibility === 'public' ? entry.audience.kind === 'public'
+          : event.seat === 0 ? entry.audience.kind === 'truth' : entry.audience.kind === 'seat' && entry.audience.seat === event.seat;
+        if (!valid) ctx.addIssue({code:'custom',message:'group result audience mismatch'});
+        return;
+    }
     if ((event.type === 'vote.cast' || event.type === 'vote.settled') && (event.tallyConcealed || event.visibility === 'blind' || event.type === 'vote.cast' && event.privateDebits)) {
         if (entry.audience.kind !== 'truth') ctx.addIssue({code: 'custom', message: 'concealed ballot requires truth audience'});
     } else if (publicTypes.has(event.type)) {

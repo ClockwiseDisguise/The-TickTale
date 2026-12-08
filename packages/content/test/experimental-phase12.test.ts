@@ -8,8 +8,8 @@ import { loadRoleActions } from '../src/role-actions.js';
 const roles = ['puzzlemaster', 'lleech', 'ogre', 'bountyhunter', 'huntsman', 'damsel', 'marionette', 'plaguedoctor', 'boffin', 'pixie', 'hermit',
   'lycanthrope', 'preacher', 'cannibal', 'alchemist', 'mezepheles', 'yaggababble', 'villageidiot', 'lordoftyphon', 'heretic', 'politician'];
 
-it('retains complete reviewed Phase 1–2 summaries and strategy cards in the 125-role catalogue', async () => {
-  expect(canonicalRoleIds).toHaveLength(125);
+it('retains complete reviewed Phase 1–2 summaries and strategy cards in the 132-role catalogue', async () => {
+  expect(canonicalRoleIds).toHaveLength(132);
   const strategies = (await loadRoleStrategies(canonicalRoleIds)).cards;
   for (const id of roles) {
     const description = publicRoleDescription(id);

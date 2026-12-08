@@ -9,7 +9,7 @@ import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { prepareGameEvents } from '../journal/index.js';
 import type { JournalInput } from '../journal/index.js';
-import { IdentityRegistrationError } from './identity-registration.js';
+import { IdentityRegistrationError, registeredTruthOf, validRegisteredRoleTeam } from './identity-registration.js';
 import type { RegistrationContext, RegistrationPlan, RegistrationPlanQuery, RegistrationQuery, RegisteredIdentity } from './registration-context.js';
 
 interface RegistrationPlannerDeps {
@@ -68,7 +68,7 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
         if (grant.mode === 'actual' && deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildGrantedContext(grant);
       }
       const source = deps.source();
-      const authority = deps.authority();
+      const authority = JSON.stringify([deps.authority(), state.demonHolderSeat]);
       const id = options.queryId ?? deps.nextPlanId?.() ?? `${source.actionId}:query:${++sequence}`;
       const signature = JSON.stringify([unique.map(read => [read.player.seat, read.reading, read.purpose]), options.eventRecordId]);
       const sourceKey = JSON.stringify(source);
@@ -82,7 +82,7 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
         const player = findPlayer(state, read.player.seat);
         const plugin = player && deps.registry.get(player.role);
         if (!player || !plugin) throw new IdentityRegistrationError('registration target is unavailable');
-        const actual: RegisteredIdentity = { seat: player.seat, role: player.role, team: plugin.team, alignment: player.alignment };
+        const actual = registeredTruthOf(player, deps.registry, state);
         const scope = { ...source, queryId: id, authorityRevision: token, targetSeat: player.seat, reading: read.reading,
           ...(read.purpose ? { purpose: read.purpose } : {}), ...(options.eventRecordId ? { eventRecordId: options.eventRecordId } : {}) };
         let candidates: readonly RegisteredIdentity[] = [actual];
@@ -105,7 +105,7 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
             || !['good', 'evil'].includes(projected.alignment)
             || (read.reading === 'alignment' && (projected.role !== actual.role || projected.team !== actual.team))
             || (read.reading === 'team' && (projected.role !== actual.role || projected.alignment !== actual.alignment))
-            || (read.reading === 'role' && (projected.alignment !== actual.alignment || deps.registry.get(projected.role)?.team !== projected.team))) {
+            || (read.reading === 'role' && (projected.alignment !== actual.alignment || !validRegisteredRoleTeam(projected,player,deps.registry,state)))) {
             throw new IdentityRegistrationError('invalid pure registration candidate');
           }
           if (!canonical.some(value => equal(value, projected))) canonical.push({ ...projected });
@@ -114,14 +114,14 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
         queries.push({ id: `${id}:${queries.length}`, targetSeat: player.seat, reading: read.reading,
           ...(read.purpose ? { purpose: read.purpose } : {}), actual, candidates: canonical, scope });
       }
-      if (deps.authority() !== authority) throw new IdentityRegistrationError('registration authority changed during candidate preparation');
+      if (JSON.stringify([deps.authority(),state.demonHolderSeat]) !== authority) throw new IdentityRegistrationError('registration authority changed during candidate preparation');
       const plan = freeze({ id, revision, authorityRevision: token, queries });
       plans.set(id, { plan, signature, authority, source: sourceKey });
       return plan;
     },
     async commit(plan, choices) {
       const saved = plans.get(plan.id);
-      if (!saved || saved.plan !== plan || deps.authority() !== saved.authority || JSON.stringify(deps.source()) !== saved.source) {
+      if (!saved || saved.plan !== plan || JSON.stringify([deps.authority(),state.demonHolderSeat]) !== saved.authority || JSON.stringify(deps.source()) !== saved.source) {
         throw new IdentityRegistrationError('stale registration plan');
       }
       if (choices.length !== plan.queries.length || new Set(choices.map(choice => choice.queryId)).size !== choices.length) throw new IdentityRegistrationError('incomplete registration choices');

@@ -8,7 +8,7 @@ export function roleChangePolicyContext(ctx: PluginContext, ability = ctx.abilit
   return Object.freeze({
     ability, self:ctx.self, players:ctx.players, grantedAbilities:grants && Object.freeze(grants), scriptRoles:ctx.scriptRoles,
     clock:Object.freeze({...ctx.clock}), inPreSetup:ctx.inPreSetup, abilityInstanceIdFor:ctx.abilityInstanceIdFor,
-    abilityProviders:ctx.abilityProviders, abilityIsEffective:ctx.abilityIsEffective,
+    abilityProviders:ctx.abilityProviders, abilityIsEffective:ctx.abilityIsEffective, demonHolder:ctx.demonHolder,
     gameFlags:Object.freeze({get:ctx.gameFlags.get}),
   });
 }

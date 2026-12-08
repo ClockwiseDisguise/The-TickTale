@@ -9,9 +9,13 @@ interface Formula { role: string; informed?: boolean; execution?: number; guesse
 const record = (ctx: PluginContext) => ctx.state.alchemist as Formula | undefined;
 async function prepare(ctx: PluginContext): Promise<void> {
   if (record(ctx)) return;
-  const candidates = alchemistCandidates(ctx);
+  const prepared = ctx.setup.choices.ability;
+  // Composition-changing abilities must be selected before the initial bag is validated.
+  const candidates = alchemistCandidates(ctx).filter(role => prepared === role.id || ctx.clock.dayNumber > 0 || !ctx.character(role.id)?.setup?.noStartingDemon);
   if (!candidates.length) return;
-  const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '炼金术士：选择一个爪牙能力（允许已在场）', candidates: candidates.map(r => ({ ...r, name: r.id })) });
+  const chosen = prepared ? candidates.find(role => role.id === prepared)
+    : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '炼金术士：选择一个爪牙能力（允许已在场）', candidates: candidates.map(r => ({ ...r, name: r.id })) });
+  if (!chosen) throw new Error('炼金术士：准备期能力不在合法候选中');
   await ctx.update(d => { d.state.alchemist = { role: chosen.id } satisfies Formula; });
   if (!alchemistHasNoBorrowedAbility(chosen.id)) await ctx.grantAbility!({ role: chosen.id, impairmentMode: 'owner', allowStorytellerOverrideChoice: true,
     persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(chosen.id) });
@@ -19,6 +23,14 @@ async function prepare(ctx: PluginContext): Promise<void> {
 
 export const alchemist = defineCharacter('alchemist', '炼金术士', {
   team: 'townsfolk', firstNightOrder: 12,
+  setup: {
+    requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '炼金术士能力（可选；无恶魔开局须先确定）',
+      candidates: view => view.scriptRoles.filter(id => view.registry.get(id)?.team === 'minion')}],
+    dynamic: (view, choices) => {
+      const setup = choices.ability ? view.registry.get(choices.ability)?.setup : undefined;
+      return setup?.noStartingDemon ? {noStartingDemon: true, ...(setup.deferDemonNeighbor ? {deferDemonNeighbor: true} : {})} : {};
+    },
+  },
   dayAbilities: {
     declarations: ALCHEMIST_GUESS_ROLES.map(role => ({ id: `alchemist-${role}`, matches: claim => claim.type === 'custom' && claim.tag === `alchemist-${role}`,
       stages: publicDeclarationStages, quota: { key: 'custom' as const, limit: Number.MAX_SAFE_INTEGER } })),

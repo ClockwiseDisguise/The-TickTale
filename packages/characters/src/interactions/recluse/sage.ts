@@ -10,7 +10,7 @@ export const recluseSage: InteractionRule = {
       const extra: number[] = [];
       for (const player of ctx.players) {
         // An unrelated actual Demon did not kill the Sage. Only registration can add an alternative.
-        if (player.team === 'demon') continue;
+        if (ctx.demons().some(demon => demon.seat === player.seat)) continue;
         const registered = await ctx.registration.identity(player, 'role', 'demonKillerInformation');
         if (registered.team === 'demon') extra.push(player.seat);
       }
