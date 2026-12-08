@@ -77,7 +77,8 @@ describe('Widow', () => {
 
   it('a borrowed Widow uses its own first night and private state', async () => {
     const h = await fixture(); h.state.players[0]!.role = 'monk'; h.state.dayNumber = 3;
-    const ctx = Object.assign(h.context().borrow('widow', ['gained']), { nightNumber: 4 }) as NightContext;
+    const grant = await h.context().grantAbility!({ role: 'widow', statePath: ['gained'] });
+    const ctx = Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 4 }) as NightContext;
     await h.plugin.hooks.onFirstNight!(ctx); await h.plugin.hooks.onFirstNight!(ctx);
     expect(ctx.players.find(p => p.seat === 2)?.status.poisoned).toBe(true); expect(calls(h)).toHaveLength(1);
   });

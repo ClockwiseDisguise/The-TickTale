@@ -7,7 +7,7 @@ export const pitHagVillageIdiot: InteractionRule = { ...getInteractionDescriptio
     && query.role === 'villageidiot' && ctx.players.filter(p => p.role === query.role).length < 3,
   onRoleChanged: async (ctx, event) => {
     if (ctx.ability.role !== 'pithag' || ctx.ability.mode !== 'actual' || event.after !== 'villageidiot') return;
-    if (ctx.abilityProviders('villageidiot').length > 2) await initializeVillageIdiots(ctx.borrow('villageidiot', ['interactionVillageIdiot']), true);
+    if (ctx.abilityProviders('villageidiot').length > 2) await initializeVillageIdiots(ctx, true);
     return true;
   },
 } };

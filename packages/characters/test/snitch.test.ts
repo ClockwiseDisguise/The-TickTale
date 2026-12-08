@@ -80,19 +80,20 @@ describe('Snitch', () => {
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: first }, { type: 'demonBluffs', bluffs: second }]);
   });
 
-  function borrowedSnitch(answers: readonly unknown[]) {
+  async function borrowedSnitch(answers: readonly unknown[]) {
     const h = visitRolesFixture(snitch, answers);
     h.registry.register({ id: 'philosopher', team: 'townsfolk', hooks: {} });
     h.registry.register(vortox);
     h.state.players[0]!.role = 'philosopher';
     h.state.players[2]!.role = 'vortox';
-    const context = Object.assign(h.context().borrow('snitch', ['gained']), { nightNumber: 1 });
+    const grant = await h.context().grantAbility!({ role: 'snitch', statePath: ['gained'] });
+    const context = Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 1 });
     return { ...h, borrowed: context };
   }
 
   it('Philosopher Snitch under Vortox gives each Minion a bluff list containing an in-play role', async () => {
     const mixed = ['monk', 'chef', 'empath'];
-    const h = borrowedSnitch([mixed, mixed]);
+    const h = await borrowedSnitch([mixed, mixed]);
     await snitch.hooks.onFirstNight!(h.borrowed);
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: mixed }, { type: 'demonBluffs', bluffs: mixed }]);
     expect(h.receipts().every(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability')).toBe(true);
@@ -101,7 +102,7 @@ describe('Snitch', () => {
   });
 
   it('Philosopher Snitch under Vortox rejects a completely truthful list of absent roles', async () => {
-    const h = borrowedSnitch([first, second]);
+    const h = await borrowedSnitch([first, second]);
     await expect(snitch.hooks.onFirstNight!(h.borrowed)).rejects.toThrow();
     expect(h.received()).toEqual([]);
   });
@@ -115,7 +116,7 @@ describe('Snitch', () => {
 
   it('simulated or impaired borrowed Snitch never informs third parties', async () => {
     for (const mode of ['simulated', 'poisoned']) {
-      const h = borrowedSnitch([]);
+      const h = await borrowedSnitch([]);
       if (mode === 'poisoned') await h.afflict(1, 'poisoned');
       const ctx = mode === 'simulated' ? Object.assign(h.context().simulate('snitch', ['falseSnitch']), { nightNumber: 1 }) : h.borrowed;
       await snitch.hooks.onFirstNight!(ctx);

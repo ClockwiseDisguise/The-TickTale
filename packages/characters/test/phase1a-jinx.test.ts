@@ -48,7 +48,7 @@ describe('Batch1A official jinx policies', () => {
   });
   it('Philosopher gaining Bounty Hunter can create and notify an evil Townsfolk', async () => {
     const h = fixture(bountyHunter, [[2]], [{ id: 'philosopher', team: 'townsfolk', hooks: {} }], phase12AInteractions); h.player(1).role = 'philosopher';
-    await bountyHunter.hooks.onSetup!(h.ctx().borrow('bountyhunter', ['philosopherAbility']));
+    await h.ctx().grantAbility!({ role: 'bountyhunter', statePath: ['philosopherAbility'] });
     expect(h.player(2).alignment).toBe('evil'); expect(h.received(2)).toEqual([{ type: 'identity', role: 'target', alignment: 'evil' }]);
   });
 });

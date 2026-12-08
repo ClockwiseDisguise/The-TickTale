@@ -28,12 +28,12 @@ function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'alsaahir',
   const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }));
   const player = (seat: number): Player => state.players.find(value => value.seat === seat)!;
   const ctx = (seat = 1) => host.factory.buildContext(player(seat));
-  const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value) });
+  const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value), buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) });
   const claim = (guesses: readonly Guess[] = correct, speaker = 1) => submitPublicClaim(state, {
     player: speaker, claim: { type: 'teamGuess', guesses: guesses.map(guess => ({ target: { seat: guess.seat, alive: player(guess.seat).alive }, team: guess.team })) },
   }, { bus, registry });
   const verdict = async (trigger: WinCheckTrigger = 'publicClaim') =>
-    (await evaluateWinCondition(state, { registry, buildContext: value => host.factory.buildContext(value) }, { trigger, base: null })).verdict;
+    (await evaluateWinCondition(state, { registry, buildContext: value => host.factory.buildContext(value), buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) }, { trigger, base: null })).verdict;
   const afflict = async (kind: 'drunk' | 'poisoned', seat = 1) => {
     let id!: EffectId;
     await ctx(2).update(draft => { id = draft.effects.create({ target: seat, kind }); });
@@ -183,11 +183,14 @@ describe('Alsaahir 每日使用和有效能力', () => {
   });
 
   it('真实借用能力能获胜，模拟能力只消耗模拟状态而不能产生胜利', async () => {
-    for (const mode of ['borrow', 'simulate'] as const) {
-      const h = harness([], 'villager'); const ctx = h.ctx()[mode]('alsaahir', ['borrowedAbility']);
+    for (const mode of ['grant', 'simulate'] as const) {
+      const h = harness([], 'villager');
+      const ctx = mode === 'grant'
+        ? h.factory.buildGrantedContext!(await h.ctx().grantAbility!({ role: 'alsaahir', statePath: ['borrowedAbility'] }))
+        : h.ctx().simulate('alsaahir', ['borrowedAbility']);
       await alsaahir.hooks.onPublicClaim!(ctx, { player: h.player(1), claim: { type: 'teamGuess', guesses: correct.map(g => ({ target: h.player(g.seat), team: g.team })) } });
       expect(alsaahir.dayAbilities!.actual!(ctx, 'alsaahir')).toEqual({ eligible: false, remaining: 0 });
-      expect(await alsaahir.hooks.winClaim!(ctx, { trigger: 'publicClaim', current: null })).toEqual(mode === 'borrow' ? { winner: 'good', reason: 'alsaahir-correct-guess' } : null);
+      expect(await alsaahir.hooks.winClaim!(ctx, { trigger: 'publicClaim', current: null })).toEqual(mode === 'grant' ? { winner: 'good', reason: 'alsaahir-correct-guess' } : null);
       expect(h.pluginStates.get(1)?.alsaahir).toBeUndefined();
     }
   });
@@ -199,7 +202,8 @@ describe('Alsaahir 每日使用和有效能力', () => {
     h.state.phase = 'day'; await h.claim();
     expect(h.player(1).role).toBe('philosopher');
     expect(await h.verdict()).toEqual({ winner: 'good', reason: 'alsaahir-correct-guess' });
-    expect(philosopher.dayAbilities!.actual!(h.ctx(), 'alsaahir')).toEqual({ eligible: false, remaining: 0 });
+    const grant = h.state.grantedAbilities!.find(item => item.role === 'alsaahir')!;
+    expect(alsaahir.dayAbilities!.actual!(h.factory.buildGrantedContext!(grant), 'alsaahir')).toEqual({ eligible: false, remaining: 0 });
   });
 
   it('酒鬼伪装 Alsaahir 接收真实公开声明并消耗模拟机会，不能获胜', async () => {

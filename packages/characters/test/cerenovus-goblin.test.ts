@@ -14,8 +14,12 @@ function harness(enabled = true, borrowed = false) {
   const state = testState('night',1,[testPlayer(1,{role:borrowed?'philosopher':'cerenovus'}),testPlayer(2,{role:'soldier'}),testPlayer(3,{role:'imp'})]);
   const host = createTestHost(state,registry,createStubDecisionGateway([[2],'goblin'],{autoConfirm:true}));
   const ctx = host.factory.buildNightContext({owner:state.players[0]!,role:state.players[0]!.role,nightNumber:2,night:noNight});
-  const bound = borrowed ? Object.assign(ctx.borrow('cerenovus',['testBorrow']),{nightNumber:2,night:noNight}) as NightContext : ctx;
-  return {state,act:()=>cerenovus.hooks.onNight!(bound)};
+  return {state,act:async ()=>{
+    const bound = borrowed
+      ? Object.assign(host.factory.buildGrantedContext!(await ctx.grantAbility!({role:'cerenovus',statePath:['testBorrow']})),{nightNumber:2,night:noNight}) as NightContext
+      : ctx;
+    return cerenovus.hooks.onNight!(bound);
+  }};
 }
 
 it.each([false,true])('adds Goblin to Cerenovus choices through the registered jinx, borrowed=%s', async borrowed => {

@@ -26,8 +26,9 @@ function harness() {
 
 it('真实继承能力有独立记忆、效果与来源，换角后旧上下文失效', async () => {
   const h = harness(); const original = h.ctx();
-  expect(typeof original.borrow).toBe('function');
-  const gained = original.borrow('borrowed', ['gain']);
+  expect(typeof original.grantAbility).toBe('function');
+  const grant = await original.grantAbility!({ role: 'borrowed', statePath: ['gain'] });
+  const gained = h.factory.buildGrantedContext!(grant);
   expect(gained.ability.mode).toBe('actual');
   expect(gained.self.role).toBe('owner');
   await gained.update(draft => { draft.state.count = 1; });

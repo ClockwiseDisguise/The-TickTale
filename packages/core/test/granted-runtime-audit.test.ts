@@ -96,11 +96,12 @@ it('rejects recursive ability acquisition before an onSetup grant chain can over
   await expect(context.grantAbility!({ role: 'parent' })).rejects.toThrow('recursive');
 });
 
-it('keeps borrowed contexts inside a granted instance active and inherits simulation impairment', async () => {
+it('keeps nested granted contexts active and inherits simulation impairment', async () => {
   const h = fixture();
   const grant = await h.source.grantAbility!({ seat: 2, role: 'parent', impairmentMode: 'none' });
   const extra = h.host.factory.buildGrantedContext!(grant);
-  expect(extra.borrow('child', ['borrowed']).ability.active).toBe(true);
+  const child = await extra.grantAbility!({ role: 'child', statePath: ['borrowed'] });
+  expect(h.host.factory.buildGrantedContext!(child).ability.active).toBe(true);
   expect(extra.simulate('child', ['simulated']).ability.impaired).toBe(true);
 });
 

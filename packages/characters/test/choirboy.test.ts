@@ -132,7 +132,8 @@ describe('Choirboy', () => {
 
   it('does not treat a Philosopher with the borrowed King ability as the King character', async () => {
     const h = harness([], [{}, { role: 'philosopher' }]);
-    await king.hooks.onFirstNight!(Object.assign(h.ctx(2).borrow('king', ['royalAbility']), { nightNumber: 2 }));
+    const grant = await h.ctx(2).grantAbility!({ role: 'king', statePath: ['royalAbility'] });
+    await king.hooks.onFirstNight!(Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 2 }));
     await h.kill();
     await h.run();
     expect(h.received()).toEqual([]);
@@ -149,11 +150,7 @@ describe('Choirboy', () => {
 
   it('a borrowed Choirboy ability observes and delivers the King death', async () => {
     const h = harness([], [{ role: 'philosopher' }]);
-    const borrowed = h.ctx().borrow('choirboy', ['royalAbility']);
-    h.registry.register({ id: 'philosopher', team: 'townsfolk', order: 238, hooks: {
-      onOtherDeath: async (_ctx, event) => { await choirboy.hooks.onOtherDeath!(borrowed, event); },
-      onNight: async ctx => { await choirboy.hooks.onNight!(Object.assign(ctx.borrow('choirboy', ['royalAbility']), { nightNumber: 2 })); },
-    } });
+    await h.ctx().grantAbility!({ role: 'choirboy', statePath: ['royalAbility'] });
     await h.kill();
     await h.run();
     expect(h.state.players[0]!.role).toBe('philosopher');

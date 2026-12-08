@@ -11,7 +11,8 @@ async function setup(options: { impaired?: boolean; automated?: boolean; seatFie
  const perceptionRole = options.perceptionRole ?? 'drunk';
  const role = options.custom ? 'test-reader' : 'spy';
  if(options.custom) registry.register({...spy,id:role, ...(options.undeclared?{grimoire:undefined}:{}),
-  ...((options.simulated||options.borrowed)?{hooks:{onFirstNight:ctx=>spy.hooks.onFirstNight!(Object.assign(options.simulated?ctx.simulate('spy',['test']):ctx.borrow('spy',['test']),{nightNumber:ctx.nightNumber}))}}:{})});
+  ...(options.simulated?{hooks:{onFirstNight:ctx=>spy.hooks.onFirstNight!(Object.assign(ctx.simulate('spy',['test']),{nightNumber:ctx.nightNumber}))}}
+    :options.borrowed?{hooks:{onFirstNight:async ctx=>{await ctx.grantAbility!({role:'spy',statePath:['test']});}}}:{})});
  if(options.restricted) registry.register({id:'test-filter',team:'townsfolk',hooks:{},grimoire:{project: (_ctx, view) => options.denied || (options.preparedDenied && view.players.some(p=>p.seat===2&&p.poisoned)) ? undefined : view.players.filter(p=>p.seat!==5)}});
  if (options.retained) registry.register({ id: 'vigormortis', team: 'demon', hooks: {} });
  registry.register({id:perceptionRole,team:'outsider',hooks:{},grimoire:{perception: view=>view.scriptRoles.filter(id=>view.registry.get(id)?.team==='townsfolk')}});

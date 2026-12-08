@@ -38,7 +38,8 @@ it('Pit Hag creation policy follows the source ability at the real role-change b
 
 it('borrowed Pit Hag creation retains an evil Goon restriction after the source changes role', async () => {
   const h = harness(['philosopher', 'assassin', 'monk', 'imp'], [[2]]);
-  await h.ctx().borrow('pithag', ['borrowed']).changeRole(h.player(2), 'goon');
+  const grant = await h.ctx().grantAbility!({ role: 'pithag', statePath: ['borrowed'] });
+  await h.host.factory.buildGrantedContext!(grant).changeRole(h.player(2), 'goon');
   await h.ctx(4).changeRole(h.player(1), 'soldier');
   await h.ctx(3).choose.player({ prompt: '选择目标', candidates: [h.player(2)] });
   expect(h.player(2).alignment).toBe('evil');

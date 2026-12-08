@@ -233,8 +233,9 @@ describe('数学家的集中相克证据', () => {
   it('借用疯子的哲学家保留真实宿主，同时按疯子来源比较模拟攻击', async () => {
     const h = harness([[4], [5], { reference: { type: 'abilityMalfunctionCount', count: 1 }, message: { type: 'abilityMalfunctionCount', count: 1 } }], imp, 'imp', philosopher);
     h.registry.register(lunatic);
-    const borrowed = Object.assign(h.context(1).borrow('lunatic', ['borrowed']), { nightNumber: 2 }) as NightContext;
-    await lunatic.hooks.onSetup!(borrowed); await lunatic.hooks.onNight!(borrowed);
+    const grant = await h.context(1).grantAbility!({ role: 'lunatic', statePath: ['borrowed'] });
+    const borrowed = Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 2 }) as NightContext;
+    await lunatic.hooks.onNight!(borrowed);
     await imp.hooks.onNight!(h.night(3)); await mathematician.hooks.onNight!(h.night());
     expect(h.context().history.attacks[0]).toMatchObject({ sourceRole: 'philosopher', mode: 'simulated' });
     expect(h.reference().truth.count).toBe(1);
@@ -244,8 +245,8 @@ describe('数学家的集中相克证据', () => {
   it('借用酒鬼的哲学家发生非信息失效时保留辅助证据', async () => {
     const h = harness([[4], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], imp, 'monk', philosopher);
     h.registry.register(drunk); h.registry.register(monk);
-    const borrowed = Object.assign(h.context(1).borrow('drunk', ['borrowed']), { nightNumber: 2 }) as NightContext;
-    await drunk.hooks.onSetup!(borrowed);
+    const grant = await h.context(1).grantAbility!({ role: 'drunk', statePath: ['borrowed'] });
+    const borrowed = Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 2 }) as NightContext;
     const [plan] = drunk.hooks.onNightSchedule!({ character: borrowed.character, self: borrowed.self, players: borrowed.players, state: borrowed.state, ability: borrowed.ability, nightNumber: 2 }) || [];
     await plan!.action(borrowed); await mathematician.hooks.onNight!(h.night());
     expect(h.context().history.resolutions).toContainEqual(expect.objectContaining({ sourceRole: 'philosopher', role: 'monk', mode: 'simulated', outcome: 'ineffective' }));

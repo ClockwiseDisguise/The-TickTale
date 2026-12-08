@@ -101,8 +101,9 @@ it('actual day resources delegate through real and simulated borrowed abilities'
   const host = createTestHost(state, registry, createStubDecisionGateway(['artist',
     { reference: { type: 'artistAnswer', question: '?', answer: 'yes' }, message: { type: 'artistAnswer', question: '?', answer: 'no' } }], { autoConfirm: true }));
   const philo = host.factory.buildContext(state.players[0]!);
-  await philo.update(d => { d.state.philosopher = { role: 'slayer', effective: true }; d.state.philosopherAbility = { usesRemaining: { slayer: 0 } }; });
-  expect(registry.get('philosopher')!.dayAbilities!.actual!(philo, 'slayer')).toEqual({ eligible: false, remaining: 0 });
+  const slayerGrant = await philo.grantAbility!({ role: 'slayer', statePath: ['philosopherAbility'] });
+  await philo.update(d => { d.state.philosopher = { role: 'slayer', effective: true, grant: slayerGrant.id }; d.state.philosopherAbility = { usesRemaining: { slayer: 0 } }; });
+  expect(registry.get('slayer')!.dayAbilities!.actual!(host.factory.buildGrantedContext!(slayerGrant), 'slayer')).toEqual({ eligible: false, remaining: 0 });
   const drunk = host.factory.buildContext(state.players[1]!);
   await registry.get('drunk')!.hooks.onSetup!(drunk);
   expect(registry.get('drunk')!.dayAbilities!.actual!(drunk, 'artist')).toEqual({ eligible: true, remaining: 1 });
@@ -114,7 +115,7 @@ it('actual day resources delegate through real and simulated borrowed abilities'
   expect(registry.get('drunk')!.dayAbilities!.actual!(drunk, 'artist')).toEqual({ eligible: true, remaining: 1 });
   await demon.kill({ seat: 1, alive: true });
   await demon.revive({ seat: 1, alive: false });
-  expect(registry.get('philosopher')!.dayAbilities!.actual!(philo, 'slayer')).toBeUndefined();
+  expect(state.grantedAbilities?.find(item => item.id === slayerGrant.id)).toBeUndefined();
 });
 
 it('Saint preview follows the delegated ability mode instead of promising a simulated loss', () => {

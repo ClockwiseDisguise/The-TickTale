@@ -48,7 +48,8 @@ it.each(['attack', 'charge', 'pass'] as const)('preserves nested borrowed/simula
   const registry = makeRegistry([{id: 'owner', team: 'townsfolk', hooks: {}}, {id: 'borrowed', team: 'outsider', hooks: {}}, {id: 'fake', team: 'demon', hooks: {}}]);
   const state = testState('night', 1, [testPlayer(1, {role: 'owner'}), testPlayer(2, {role: 'fake'}), testPlayer(3, {role: 'fake', registeredDead: true})]);
   const host = createTestHost(state, registry);
-  const simulated = host.factory.buildContext(state.players[0]!).borrow('borrowed', ['borrowed']).simulate('fake', ['simulated']);
+  const grant = await host.factory.buildContext(state.players[0]!).grantAbility!({ role: 'borrowed', statePath: ['borrowed'] });
+  const simulated = host.factory.buildGrantedContext!(grant).simulate('fake', ['simulated']);
   await simulated.action.run('declare', async () => {
     simulated.attack.record({kind, targets: kind === 'attack' ? [2] : []});
     simulated.action.resolve({outcome: 'ineffective'});

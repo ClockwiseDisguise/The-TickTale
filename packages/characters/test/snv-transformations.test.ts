@@ -111,7 +111,8 @@ describe('舞蛇人交换角色与阵营', () => {
     const h = harness(['villager', 'fanggu', 'villager'], [[2]]);
     h.registry.register({ id: 'philosopher-fixture', team: 'townsfolk', hooks: {} });
     await h.ctx().changeRole(h.player(1), 'philosopher-fixture');
-    const borrowed = Object.assign(h.ctx().borrow('snakecharmer', ['borrowed']), { nightNumber: 2 });
+    const grant = await h.ctx().grantAbility!({ role: 'snakecharmer', statePath: ['borrowed'] });
+    const borrowed = Object.assign(h.contexts.buildGrantedContext!(grant), { nightNumber: 2 });
     await snakeCharmer.hooks.onNight!(borrowed);
     expect(h.player(1)).toMatchObject({ role: 'fanggu', alignment: 'evil' });
     expect(h.player(2)).toMatchObject({ role: 'philosopher-fixture', alignment: 'good' });

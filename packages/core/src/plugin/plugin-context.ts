@@ -113,7 +113,6 @@ export interface PluginContext<S extends PluginState = PluginState> {
     readonly interactions: import('../interactions/types.js').InteractionContext;
     abilityInstanceIdFor(target: PlayerRef): string;
     readonly attack: { record(declaration: import('../interactions/types.js').AttackDeclaration): void };
-    borrow(role: RoleId, statePath: readonly string[]): PluginContext;
     chooseFor(target: PlayerRef): ChooseContext;
     retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {persistAfterSourceDeath?:boolean}): Promise<void>;
     releaseRetainedAbility(target: PlayerRef): Promise<void>;

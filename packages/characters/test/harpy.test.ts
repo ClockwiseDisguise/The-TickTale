@@ -251,7 +251,8 @@ describe('Harpy ability contexts', () => {
 
   it('borrowed Harpy uses its own memory, reveals Harpy as the source, and keeps the actual character', async () => {
     const h = harness([[2], [3], [3]], [], 'villager');
-    const borrowed = Object.assign(h.ctx().borrow('harpy', ['borrowed']), { nightNumber: 1, night: noNight }) as NightContext;
+    const grant = await h.ctx().grantAbility!({ role: 'harpy', statePath: ['borrowed'] });
+    const borrowed = Object.assign(h.factory.buildGrantedContext!(grant), { nightNumber: 1, night: noNight }) as NightContext;
     await h.act(1, borrowed); h.day();
     await h.madness(); expect(h.deaths()).toEqual([]);
     await h.madness(2, borrowed);

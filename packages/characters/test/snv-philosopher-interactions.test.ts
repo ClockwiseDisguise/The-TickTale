@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createContextFactory, createDeathResolver, createNightScheduler, createDayBus, recordGameEvent, runNight, type ContextFactory, type NightScheduler, type PluginState, type PublicClaim } from '@ticktale/core';
+import { createContextFactory, createDeathResolver, createNightScheduler, createDayBus, evaluateWinCondition, recordGameEvent, runNight, type ContextFactory, type NightScheduler, type PluginState, type PublicClaim } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createOfficialRegistry } from '../src/registry.js';
@@ -11,13 +11,16 @@ function harness(answers: unknown[], roles = ['philosopher', 'fixture', 'imp', '
   const state = testState('night', day, roles.map((role, index) => testPlayer(index + 1, { role, alignment: ['minion', 'demon'].includes(registry.get(role)!.team) ? 'evil' : 'good' })));
   const memories = new Map<number, PluginState>(state.players.map(player => [player.seat, {}]));
   let factory!: ContextFactory; let scheduler: NightScheduler | undefined;
-  const death = createDeathResolver(state, { registry, buildContext: player => factory.buildContext(player) });
+  const death = createDeathResolver(state, { registry, buildContext: player => factory.buildContext(player), buildGrantedContext: grant => factory.buildGrantedContext!(grant) });
   factory = createContextFactory({ state, registry, scriptRoles: script, pluginStates: memories, deathResolver: death,
     gateway: createStubDecisionGateway(answers, { autoConfirm: true }), random: { next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values },
     onRoleChanged: seat => scheduler?.rescheduleAfterRoleChange(seat),
+    onAbilityGranted: grant => scheduler?.enqueueGranted?.(grant),
+    onAbilityRevoked: id => scheduler?.removeGranted?.(id),
+    activeNightControl: (seat, role, grant) => scheduler?.controlFor(seat, role, grant),
   });
   const ctx = (seat = 1) => factory.buildContext(state.players[seat - 1]!);
-  const bus = createDayBus(state, { registry, buildContext: player => factory.buildContext(player) });
+  const bus = createDayBus(state, { registry, buildContext: player => factory.buildContext(player), buildGrantedContext: grant => factory.buildGrantedContext!(grant) });
   const claim = (claim: PublicClaim) => bus.emit({ type: 'publicClaim', player: { seat: 1, alive: state.players[0]!.alive }, claim });
   const received = (seat = 1) => state.journal.entries.flatMap(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === seat ? [entry.event.actualMessage] : []);
   const run = async (keepSeats: readonly number[] = []) => {
@@ -89,7 +92,8 @@ it('acquired Sage triggers from a real Demon kill while keeping Philosopher iden
 it('acquired Saint retains its execution-loss verdict through the death cleanup', async () => {
   const h = harness(['saint'], undefined, ['philosopher', 'saint', 'imp', 'fixture']); await h.run(); h.state.phase = 'day';
   await h.death.submit({ target: { seat: 1, alive: true }, source: 'test:execution' as never, sourceSeat: null, tags: ['execution'] });
-  expect(await h.registry.get('philosopher')!.hooks.winClaim!(h.ctx(), { trigger: 'execution', current: null })).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
+  const outcome = await evaluateWinCondition(h.state, { registry: h.registry, buildContext: player => h.factory.buildContext(player), buildGrantedContext: grant => h.factory.buildGrantedContext!(grant) }, { trigger: 'execution' });
+  expect(outcome.verdict).toMatchObject({ winner: 'evil', reason: 'saint-executed' });
 });
 
 it('acquired Recluse forwards identity registration rather than always reading as a good Philosopher', async () => {
@@ -141,7 +145,8 @@ it('acquiring Lunatic simulates Demon choices and privately forwards them withou
 it('changing away from Philosopher ends acquired Monk protection and invalidates its bound context', async () => {
   const h = harness(['monk', [2]], undefined, ['philosopher', 'monk', 'imp', 'fixture']);
   await h.run();
-  const borrowed = h.ctx().borrow('monk', ['philosopherAbility']);
+  const grant = h.state.grantedAbilities!.find(item => item.role === 'monk')!;
+  const borrowed = h.factory.buildGrantedContext!(grant);
   expect(borrowed.ability.active).toBe(true);
   await h.ctx(4).changeRole({ seat: 1, alive: true }, 'fixture');
   expect(borrowed.ability.active).toBe(false);

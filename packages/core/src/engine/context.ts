@@ -1035,11 +1035,6 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           abilityLineage:[...abilityLineage],livingDemonSeats:state.players.filter(player=>player.alive && registry.get(player.role)?.team==='demon').map(player=>player.seat),
           batchId:activeAction.id,night:state.dayNumber+1,kind:declaration.kind,targets:[...declaration.targets],...(declaration.selectedRole?{selectedRole:declaration.selectedRole}:{})});
       } },
-      borrow: (borrowedRole, relativePath) => {
-        const fullPath = [...statePath, ...relativePath];
-        if (fullPath.some(segment => !segment || ['__proto__', 'constructor', 'prototype'].includes(segment))) throw new EngineContextError('invalid borrowed state path');
-        return buildContextFor(seat, borrowedRole, night, options, { statePath: fullPath, parent: identity, mode: ability.mode, rootInstance, lineage: abilityLineage }, granted);
-      },
       chooseFor: target => {
         const player = findPlayer(state, target.seat);
         if (!player) throw new EngineContextError('unknown choice actor');

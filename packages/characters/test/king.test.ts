@@ -159,7 +159,8 @@ describe('King', () => {
 
   it('a borrowed King ability notifies the Demon without changing the Philosopher character', async () => {
     const h = harness([], [{ role: 'philosopher' }]);
-    const borrowed = Object.assign(h.ctx().borrow('king', ['royalAbility']), { nightNumber: 2 }) as NightContext;
+    const grant = await h.ctx().grantAbility!({ role: 'king', statePath: ['royalAbility'] });
+    const borrowed = Object.assign(h.host.factory.buildGrantedContext!(grant), { nightNumber: 2 }) as NightContext;
     await king.hooks.onFirstNight!(borrowed);
     expect(h.state.players[0]!.role).toBe('philosopher');
     expect(h.received(2)).toEqual([{ type: 'kingKnown', player: { seat: 1 } }]);

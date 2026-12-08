@@ -39,7 +39,7 @@ function harness(roles: string[], interactions = officialInteractions, options: 
     owner: state.players[1]!, role: 'philosopher', nightNumber: 1,
     night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} },
   }));
-  return { state, ctx, rows, project, acquire };
+  return { state, host, ctx, rows, project, acquire };
 }
 
 describe('Widow / Poppy Grower / Magician official jinxes', () => {
@@ -75,12 +75,14 @@ describe('Widow / Poppy Grower / Magician official jinxes', () => {
     expect(h.project('soldier')).toEqual(h.rows());
   });
 
-  it.each(['spy', 'widow'])('uses the borrowed %s ability instead of the observer true role', abilityRole => {
+  it.each(['spy', 'widow'])('uses the borrowed %s ability instead of the observer true role', async abilityRole => {
     const hidden = harness(['philosopher', 'magician', 'imp']);
-    const borrowed = hidden.ctx().borrow(abilityRole, ['borrowed']);
+    const hiddenGrant = await hidden.ctx().grantAbility!({ role: abilityRole, statePath: ['borrowed'] });
+    const borrowed = hidden.host.factory.buildGrantedContext!(hiddenGrant);
     expect(hidden.project(abilityRole, borrowed)?.map(row => row.role)).toEqual(['philosopher', null, null]);
     const denied = harness(['philosopher', 'poppygrower', 'imp']);
-    expect(denied.project(abilityRole, denied.ctx().borrow(abilityRole, ['borrowed']))).toBeUndefined();
+    const deniedGrant = await denied.ctx().grantAbility!({ role: abilityRole, statePath: ['borrowed'] });
+    expect(denied.project(abilityRole, denied.host.factory.buildGrantedContext!(deniedGrant))).toBeUndefined();
   });
 
   it.each(['magician', 'poppygrower'])('restores the full grimoire when the %s is dead, drunk, or poisoned', async source => {
