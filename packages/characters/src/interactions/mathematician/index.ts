@@ -6,4 +6,6 @@ export const mathematicianInteractions = Object.freeze([
   mathematicianChambermaid,
   mathematicianDrunk,
   mathematicianLunatic,
+  mathematicianMarionette,
 ]);
+import { mathematicianMarionette } from './marionette.js';

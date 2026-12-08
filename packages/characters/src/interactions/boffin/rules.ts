@@ -1,0 +1,11 @@
+import type { InteractionHooks } from '@ticktale/core';
+import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
+const policies: Record<string, InteractionHooks> = {};
+for (const role of ['drunk','heretic','ogre','politician']) policies[`boffin-${role}`] = { onAbilityAcquired: async ctx => {
+  if (ctx.ability.role === role && comesFromGrantedRole(ctx, 'boffin')) { await ctx.revokeAbility!(ctx.ability.instanceId); throw new Error(`Boffin cannot grant ${role}`); }
+} };
+policies['boffin-goon'] = { allowsAlignmentChange: (ctx, target, alignment) => ctx.ability.role === 'goon'
+  && ctx.self.team === 'demon' && target.seat === ctx.self.seat && alignment === 'good' && comesFromGrantedRole(ctx, 'boffin') ? false : undefined };
+policies['boffin-village-idiot'] = { characterCandidates: (ctx, query) => ctx.ability.role === 'boffin'
+  && query.purpose === 'boffinGift' && ctx.abilityProviders('villageidiot').length < 3 ? ['villageidiot'] : [] };
+export const boffinInteractions = grantedRoleRules('boffin-', policies);

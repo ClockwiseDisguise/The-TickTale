@@ -63,6 +63,7 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
+    case 'secretWord': case 'secretPhrase': case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而未正常生效` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
@@ -77,6 +78,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
+    case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
     case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.roles?.length ? `，本次选择了${message.roles.map(journalRoleName).join('、')}` : message.targets.length ? `，本次选择了${names(message.targets.map(player => player.seat))}` : ''}`;
@@ -278,6 +280,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
   const who = subject(entry.actorSeat, 'role' in event ? event.role : undefined, reader);
   const target = 'targetSeat' in event && event.targetSeat !== undefined ? name(event.targetSeat) : '';
   switch (event.type) {
+    case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语 ${event.count} 次。`;
     case 'information.rulingRecorded': return '已确认本次信息。';
     case 'interaction.applied': return '角色效果已生效。';
     case 'ability.announced': return sentence(event.text);
@@ -355,8 +358,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
     }
     case 'death.resolved': {
       const person = name(event.seat);
-      const protections = event.preventedBy?.map(p => subject(p.seat, p.role, reader)).join('、');
-      const bypassed = event.bypassedPreventions?.map(p => subject(p.seat, p.role, reader)).join('、');
+      const protections = event.preventedBy?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
+      const bypassed = event.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
       if (event.outcome === 'prevented') {
         if (event.preventedBy?.length === 1 && event.preventedBy[0]!.seat === event.seat) {
           return `${subject(event.seat, event.preventedBy[0]!.role, reader)}凭自身能力免于死亡。`;
@@ -374,7 +377,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
     }
     case 'life.changed': case 'life.announced': return `${subject(event.seat, undefined, reader)}${event.alive ? '复活' : '死亡'}。`;
     case 'status.changed': return sentence(changedStatus(event, reader));
-    case 'effect.changed': return `${subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '生效了', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
+    case 'effect.changed': return `${event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '生效了', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
     case 'privateState.changed': {
       const label = event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人';
       return event.key === 'protection'

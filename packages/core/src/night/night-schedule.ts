@@ -21,6 +21,8 @@ export interface ScheduledAction extends NightInsertOptions {
   readonly owner: PlayerRef;
   /** 这个动作属于哪个角色。宿主按 (拥有者, 角色) 来区分插件状态。 */
   readonly role: RoleId;
+  /** When present, this scheduled entry belongs to a decoupled GrantedAbility (may be seat 0). */
+  readonly granted?: import('../plugin/granted-ability.js').GrantedAbility;
   /** Wake hook; absent for a role that only settles delayed effects. */
   readonly run?: NightAction;
   readonly runSystem?: () => Promise<void>;

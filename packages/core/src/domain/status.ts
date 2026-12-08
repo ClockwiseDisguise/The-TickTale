@@ -10,7 +10,7 @@ export interface StatusState {
 }
 export interface PlayerStatus { readonly alive: boolean; readonly drunk: boolean; readonly poisoned: boolean; }
 export function hasMalady(player: Player, malady: Malady): boolean {
-  return player.status.effects.some(effect => effect.kind === malady && effect.state === 'active');
+  return player.status.effects.some(effect => !effect.abilityScope && effect.kind === malady && effect.state === 'active');
 }
 export function hasAnyMalady(player: Player): boolean { return hasMalady(player, 'drunk') || hasMalady(player, 'poisoned'); }
 export function statusOf(player: Player): PlayerStatus {

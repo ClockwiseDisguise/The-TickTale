@@ -36,6 +36,9 @@ export interface SetupRequirement {
 }
 
 export interface SetupModifier {
+  readonly dynamic?: (view: SetupCandidateView, choices: Readonly<Record<string, RoleId>>) => Pick<SetupModifier, 'extraRoles' | 'outsiderDelta'>;
+  readonly maxInstances?: number;
+  readonly seatTopology?: 'evil-contiguous-demon-interior';
   /** 数组表示宿主必须明确选择其一；any 表示外来者数量任意。 */
   readonly outsiderDelta?: number | readonly number[] | 'any';
   readonly minionDelta?: number;
@@ -47,6 +50,8 @@ export interface SetupModifier {
 }
 
 export interface CharacterPlugin {
+  /** Pure eligibility check for private information delivered to this carrier. */
+  readonly informationReception?: (ctx: import('./plugin-context.js').PluginContext, message: import('../journal/index.js').GameInformation) => boolean;
   readonly recognition?: import('../system/recognition.js').CharacterRecognition;
   readonly providedAbilities?: (ctx: import('./plugin-context.js').PluginContext) => readonly RoleId[];
   /** Use the recipient's communicated identity for private information presentation. */

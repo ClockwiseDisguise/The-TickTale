@@ -1,5 +1,12 @@
 import type { GameState } from '../domain/game-state.js';
-import { abilityPresent, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
+import {
+  abilityPresent,
+  activeGrantedAbilities,
+  grantedAbilityPresent,
+  hasRetainedAbilityLink,
+} from '../plugin/ability-presence.js';
+import { STORYTELLER_SEAT, type GrantedAbility } from '../plugin/granted-ability.js';
+import type { AbilityInstanceId } from '../status/status-effects.js';
 import { findPlayer, isFirstNight } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
@@ -77,7 +84,11 @@ export interface NightScheduler {
    * `suppress` 则是把目标玩家还没执行的"本角色动作"从表里删掉。只删这一次，
    * 不留后遗症 —— 之后他换了角色，照样能正常排进去。
    */
-  controlFor(seat: number, role: RoleId): NightControl;
+  controlFor(seat: number, role: RoleId, granted?: GrantedAbility): NightControl;
+  /** Enqueue upcoming night slot(s) for a newly granted ability while the night is running. */
+  enqueueGranted?(grant: GrantedAbility): void;
+  /** Remove pending night slot(s) for a revoked granted ability. */
+  removeGranted?(id: AbilityInstanceId): void;
 
   /**
    * 玩家的死亡真值翻回存活后（复活），由宿主调用：按他现在的角色把
@@ -162,7 +173,7 @@ export function createNightScheduler(
   const removeSeatEntries = (seat: number): void => {
     for (let i = queue.length - 1; i >= 0; i -= 1) {
       const entry = queue[i];
-      if (entry && entry.action.kind !== 'system' && entry.action.owner.seat === seat) {
+      if (entry && entry.action.kind !== 'system' && !entry.action.granted && entry.action.owner.seat === seat) {
         report(entry, 'skipped');
         queue.splice(i, 1);
       }
@@ -172,6 +183,43 @@ export function createNightScheduler(
   /** 玩家此刻该不该在夜晚管线里：活着，或者角色声明了"即使已死亡"仍行动。 */
   const mayAct = (player: Player, _plugin: CharacterPlugin | undefined): boolean =>
     abilityPresent(state, registry, player);
+
+  const enqueueGrantedEntry = (grant: GrantedAbility, allowImmediateFirstNight = false): void => {
+    if (closed) return;
+    if (!grantedAbilityPresent(state, registry, grant)) return;
+    const plugin = registry.get(grant.role);
+    if (!plugin) return;
+    if (queue.some(entry => entry.action.kind === 'role' && entry.action.granted?.id === grant.id)) return;
+    const ownerAlive = grant.seat === STORYTELLER_SEAT ? true : (findPlayer(state, grant.seat)?.alive ?? false);
+    const useFirst = !grant.firstNightCompleted && !!plugin.hooks.onFirstNight;
+    const rawOrder = useFirst ? (plugin.firstNightOrder ?? plugin.order) : plugin.order;
+    const run = useFirst ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
+    const resolve = plugin.hooks.onNightResolve;
+    if (!run && !resolve) return;
+    const order = rawOrder === undefined
+      ? (allowImmediateFirstNight && cursor > Number.NEGATIVE_INFINITY ? cursor + 0.5 : undefined)
+      : (allowImmediateFirstNight && !firstNight && useFirst && rawOrder <= cursor ? cursor + 0.5 : rawOrder);
+    if (order === undefined || order <= cursor) return;
+    enqueue({
+      kind: 'role',
+      order,
+      owner: { seat: grant.seat, alive: ownerAlive },
+      role: grant.role,
+      granted: grant,
+      ...(run ? { run } : {}),
+      ...(resolve ? { resolve } : {}),
+    });
+  };
+
+  const removeGranted = (id: AbilityInstanceId): void => {
+    for (let i = queue.length - 1; i >= 0; i -= 1) {
+      const entry = queue[i];
+      if (entry && entry.action.granted?.id === id) {
+        report(entry, 'skipped');
+        queue.splice(i, 1);
+      }
+    }
+  };
 
   for (const player of state.players) {
     const plugin = registry.get(player.role);
@@ -188,6 +236,10 @@ export function createNightScheduler(
       ...(run ? { run } : {}),
       ...(resolve ? { resolve } : {}),
     });
+  }
+
+  for (const grant of activeGrantedAbilities(state, registry)) {
+    enqueueGrantedEntry(grant, false);
   }
 
   /**
@@ -230,14 +282,15 @@ export function createNightScheduler(
     }
     if (pending) return;
     const plugin = registry.get(player.role);
-    if (options?.revived && !firstNight && !plugin?.hooks.onNight && plugin?.hooks.onFirstNight) {
+    if (options?.revived && !plugin?.hooks.onNight && plugin?.hooks.onFirstNight
+      && (!firstNight || (plugin.firstNightOrder ?? Number.POSITIVE_INFINITY) <= cursor)) {
       enqueue({ kind: 'role', order: cursor + 0.5, owner: { seat: player.seat, alive: true }, role: player.role, run: plugin.hooks.onFirstNight });
       return;
     }
     enqueueRoleFor(player);
   };
 
-  const controlFor = (seat: number, role: RoleId): NightControl => ({
+  const controlFor = (seat: number, role: RoleId, granted?: GrantedAbility): NightControl => ({
     insert(action: NightAction, options: NightInsertOptions): void {
       if (closed) {
         throw new NightScheduleError(
@@ -255,16 +308,18 @@ export function createNightScheduler(
           `night slot ${options.order} has already passed (cursor at ${cursor})`,
         );
       }
-      const player = findPlayer(state, seat);
-      if (!player) {
+      const isStoryteller = seat === STORYTELLER_SEAT && !!granted;
+      const player = isStoryteller ? undefined : findPlayer(state, seat);
+      if (!isStoryteller && !player) {
         throw new NightScheduleError(`unknown seat ${seat} cannot insert an action`);
       }
       enqueue({
         kind: 'inserted',
         order: options.order,
         ...(options.setup ? { setup: options.setup } : {}),
-        owner: { seat: player.seat, alive: player.alive },
+        owner: { seat, alive: player?.alive ?? true },
         role,
+        ...(granted ? { granted } : {}),
         run: action,
       });
     },
@@ -284,6 +339,7 @@ export function createNightScheduler(
 
     suppressWake(target: PlayerRef): void {
       if (closed) return;
+      (state.nightWakeSuppressions ??= {})[target.seat] = state.dayNumber + 1;
       const index = queue.findIndex(
         (candidate) => candidate.action.kind === 'role' && candidate.action.owner.seat === target.seat,
       );
@@ -313,8 +369,21 @@ export function createNightScheduler(
       if (active) { report(active, 'completed'); active = undefined; }
       for (let next = queue.shift(); next; next = queue.shift()) {
         cursor = next.action.order;
+        if (next.action.kind === 'system') {
+          active = next; report(next, 'running');
+          return { ...next.action, id: `night:${state.dayNumber + 1}:${next.seq}` };
+        }
+        if (next.action.granted) {
+          const liveGrant = state.grantedAbilities?.find(g => g.id === next.action.granted!.id);
+          if (liveGrant && grantedAbilityPresent(state, registry, liveGrant)) {
+            active = next; report(next, 'running');
+            return { ...next.action, granted: liveGrant, id: `night:${state.dayNumber + 1}:${next.seq}` };
+          }
+          report(next, 'skipped');
+          continue;
+        }
         const player = findPlayer(state, next.action.owner.seat);
-        if (next.action.kind === 'system' || (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role)))) {
+        if (player && player.role === next.action.role && mayAct(player, registry.get(next.action.role))) {
           active = next; report(next, 'running');
           return { ...next.action, id: `night:${state.dayNumber + 1}:${next.seq}` };
         }
@@ -341,6 +410,10 @@ export function createNightScheduler(
       });
     },
     controlFor,
+
+    enqueueGranted: (grant) => enqueueGrantedEntry(grant, true),
+
+    removeGranted,
 
     awaken,
 

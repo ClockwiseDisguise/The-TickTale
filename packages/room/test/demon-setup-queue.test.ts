@@ -11,10 +11,11 @@ async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; n
   const registry = Object.assign(createTestRegistry(),{systemAbilities:createOfficialRegistry().systemAbilities});
   for(const id of ['test-town-a','test-town-b']) registry.register({id,team:'townsfolk',hooks:{}});
   registry.register(demon);
+  registry.register({ id: 'test-minion', team: 'minion', hooks: {} });
   registry.register({ id: 'chef', team: 'townsfolk', hooks: {} });
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'demon-queue' as GameId, registry, random: createTestRandom() });
   await game.start({ gameId: game.gameId, script: { roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 },
-    seats: ['washerwoman', 'librarian', demon.id === 'fanggu' ? 'butler' : 'investigator', 'poisoner', demon.id,'test-town-a','test-town-b'].map((role, index) => ({ seat: index + 1, role })),
+    seats: ['washerwoman', 'librarian', demon.id === 'fanggu' ? 'butler' : 'investigator', 'poisoner', demon.id, demon.id === 'lordoftyphon' ? 'test-minion' : 'test-town-a', 'test-town-b'].map((role, index) => ({ seat: index + 1, role })),
     options: { spectatorVisibility: 'public' } });
   // Exercise multi-Demon and no-Minion states independently of setup-distribution rules.
   if (options.secondDemon) game.state.players[2]!.role = demon.id;
@@ -29,7 +30,7 @@ it.each(demons)('queues separate recognition and bluff steps for $id before answ
   const { game, night } = await setup(demon);
   try {
     expect(game.snapshot(host).actions.filter(action => action.setup)).toMatchObject([
-      { actorSeat: 4, state: 'running', setup: { kind: 'minionRecognition', recipientSeats: [4] } },
+      { actorSeat: 4, state: 'running', setup: { kind: 'minionRecognition', recipientSeats: demon.id === 'lordoftyphon' ? [4, 6] : [4] } },
       { actorSeat: 5, state: 'queued', setup: { kind: 'demonRecognition', recipientSeats: [5] } },
       { actorSeat: 5, state: 'queued', setup: { kind: 'demonBluffs', recipientSeats: [5] } },
     ]);

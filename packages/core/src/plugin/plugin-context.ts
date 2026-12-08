@@ -24,10 +24,13 @@ export type SelfPlayerRef = PlayerRef & {
 /** Immutable truthful snapshot for trusted character code, never a player DTO. */
 export type PluginPlayer = SelfPlayerRef;
 export interface PluginAbility {
+    readonly nightWakeSuppressed?: boolean;
     readonly active: boolean;
     readonly instanceId: AbilityInstanceId;
     readonly role: RoleId;
     readonly mode: 'actual' | 'simulated';
+    /** Whether this ability instance is impaired under its impairment policy (simulated, or drunk/poisoned). */
+    readonly impaired?: boolean;
 }
 export interface ChoosePlayerOptions extends ChoicePresentation {
     readonly prompt: string;
@@ -97,6 +100,9 @@ export interface ActionContext {
     }): void;
 }
 export interface PluginContext<S extends PluginState = PluginState> {
+    character(role: RoleId): import('./character-plugin.js').CharacterPlugin | undefined;
+    silenceAbility(target: PlayerRef, options?: { readonly teams?: readonly Team[] }): Promise<void>;
+    releaseSilencedAbilities(): Promise<void>;
     readonly interactions: import('../interactions/types.js').InteractionContext;
     abilityInstanceIdFor(target: PlayerRef): string;
     readonly attack: { record(declaration: import('../interactions/types.js').AttackDeclaration): void };
@@ -104,6 +110,12 @@ export interface PluginContext<S extends PluginState = PluginState> {
     chooseFor(target: PlayerRef): ChooseContext;
     retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {persistAfterSourceDeath?:boolean}): Promise<void>;
     releaseRetainedAbility(target: PlayerRef): Promise<void>;
+    /** Read-only snapshot of active and persisted granted abilities in this game. */
+    readonly grantedAbilities?: readonly import('./granted-ability.js').GrantedAbility[];
+    /** Grant an independent runtime ability instance to a seat (or STORYTELLER_SEAT = 0). */
+    grantAbility?(input: import('./granted-ability.js').GrantAbilityInput): Promise<import('./granted-ability.js').GrantedAbility>;
+    /** Revoke a previously granted ability instance, triggering its `onAbilityLost`. */
+    revokeAbility?(id: AbilityInstanceId, reason?: import('./hooks.js').AbilityLostReason): Promise<void>;
     readonly gameFlags: { get(key: string): import('../domain/json.js').JsonValue | undefined; set(key: string, value: import('../domain/json.js').JsonValue): Promise<void> };
     readonly nightDeathPolicy: { activate(): Promise<void>; resolve(): Promise<void> };
     readonly informationPolicy: { readonly falseTownsfolk: boolean };

@@ -1,4 +1,6 @@
-import { abilityPresent } from '../../plugin/ability-presence.js';
+import { abilityPresent, activeGrantedAbilities } from '../../plugin/ability-presence.js';
+import { STORYTELLER_SEAT } from '../../plugin/granted-ability.js';
+import { findPlayer } from '../../domain/game-state.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { PreventedDeath } from '../death-outcome.js';
@@ -46,6 +48,18 @@ export async function collectPreventions(
     const context = await deps.buildContext(player);
     if (await immunity(context, intent, state.phase)) {
       preventions.push({ player: { seat: player.seat, alive: player.alive }, plugin: player.role });
+    }
+  }
+
+  if (deps.buildGrantedContext) {
+    for (const grant of activeGrantedAbilities(state, deps.registry)) {
+      const immunity = deps.registry.get(grant.role)?.hooks.passive?.deathImmunity;
+      if (!immunity) continue;
+      const context = await deps.buildGrantedContext(grant);
+      if (await immunity(context, intent, state.phase)) {
+        const alive = grant.seat === STORYTELLER_SEAT ? true : (findPlayer(state, grant.seat)?.alive ?? false);
+        preventions.push({ player: { seat: grant.seat, alive }, plugin: grant.role });
+      }
     }
   }
 

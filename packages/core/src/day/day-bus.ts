@@ -1,4 +1,5 @@
-import { hasRetainedAbility, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
+import { activeGrantedAbilities, hasRetainedAbility, hasRetainedAbilityLink, isAbilitySilenced } from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -44,6 +45,7 @@ export interface DayBusDeps {
    * §11-2）。总线交付真实上下文；醉毒、模拟能力与清理由可信插件处理。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+  readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
 /**
@@ -119,7 +121,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       : state.players.filter(player => player.alive || hasRetainedAbilityLink(state, deps.registry, player));
     for (const player of audience) {
       const hooks = deps.registry.get(player.role)?.hooks;
-      if (!hooks) {
+      if (!hooks || isAbilitySilenced(state, deps.registry, player.seat, player.role)) {
         continue;
       }
       // 每种事件各一个分支：先确认钩子存在再建上下文（构建是引擎接缝，
@@ -186,6 +188,46 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       }
     }
 
+    if (deps.buildGrantedContext) {
+      const grantedAudience = activeGrantedAbilities(state, deps.registry);
+      for (const grant of grantedAudience) {
+        const hooks = deps.registry.get(grant.role)?.hooks;
+        if (!hooks) continue;
+        switch (event.type) {
+          case 'nomination': {
+            if (!hooks.onNomination) break;
+            const response = await hooks.onNomination(await deps.buildGrantedContext(grant), event);
+            if (response?.immediateExecution) return { immediateExecution: response.immediateExecution };
+            break;
+          }
+          case 'execution': {
+            if (hooks.onExecution) await hooks.onExecution(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+          case 'executionCommitted': {
+            if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+          case 'voteResult': {
+            if (hooks.onVoteResult) await hooks.onVoteResult(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+          case 'publicClaim': {
+            if (hooks.onPublicClaim) await hooks.onPublicClaim(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+          case 'dawn': {
+            if (hooks.onDawn) await hooks.onDawn(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+          case 'dusk': {
+            if (hooks.onDusk) await hooks.onDusk(await deps.buildGrantedContext(grant), event);
+            break;
+          }
+        }
+      }
+    }
+
     return CONTINUE;
   };
 
@@ -193,7 +235,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     let invalidated = false;
     for (const player of state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player))) {
       const rule = deps.registry.get(player.role)?.hooks.passive?.voteSettlement;
-      if (!rule) {
+      if (!rule || isAbilitySilenced(state, deps.registry, player.seat, player.role)) {
         continue;
       }
       const ctx = await deps.buildContext(player);
@@ -219,6 +261,35 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
           },
         });
       });
+    }
+    if (deps.buildGrantedContext) {
+      for (const grant of activeGrantedAbilities(state, deps.registry)) {
+        const rule = deps.registry.get(grant.role)?.hooks.passive?.voteSettlement;
+        if (!rule) continue;
+        const ctx = await deps.buildGrantedContext(grant);
+        const before = draft.ballots.map(ballot => ballot.votes);
+        if (await rule(ctx, draft)) {
+          invalidated = true;
+          recordGameEvent(state, {
+            audience: {kind: 'truth'}, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}),
+            event: {
+              type: 'rule.applied', abilityKey: 'voteSettlement', role: grant.role,
+              rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
+            },
+          });
+        }
+        draft.ballots.forEach((ballot, index) => {
+          if (ballot.votes === before[index] || !Number.isSafeInteger(ballot.votes)) return;
+          recordGameEvent(state, {
+            audience: {kind: 'truth'}, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}),
+            event: {
+              type: 'rule.applied', abilityKey: 'voteSettlement', role: grant.role,
+              rule: 'ballotAdjusted', targetSeat: ballot.voter.seat,
+              votesBefore: before[index]!, votesAfter: ballot.votes,
+            },
+          });
+        });
+      }
     }
     return invalidated;
   };

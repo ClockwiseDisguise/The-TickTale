@@ -15,6 +15,7 @@ export class ExecutionError extends Error {
 }
 
 export interface ExecutionDeps {
+  readonly registry?: import('../plugin/plugin-registry.js').CharacterRegistry;
   readonly bus: DayBus;
   /** 处决走死亡结算管道，阻止与仲裁照走五阶段（Architecture.md §5）。 */
   readonly deathResolver: DeathResolver;
@@ -86,7 +87,10 @@ export async function executeSeat(
 
   await deps.bus.emit({type:'executionCommitted',player:{seat:target.seat,alive:target.alive},
     ...(nominatorSeat === undefined ? {} : {nominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}})});
+  const team = deps.registry?.get(target.role)?.team;
+  let identity = team ? { role: target.role, team, alignment: target.alignment } : undefined;
   const outcome = await deps.deathResolver.submit({
+    ...(deps.registry ? { onDeathCommitted: (committed: NonNullable<typeof identity>) => { identity = committed; } } : {}),
     ...(nominatorSeat !== undefined ? {executionNominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
     target: { seat: target.seat, alive: target.alive },
     source: EXECUTION_SOURCE,
@@ -102,6 +106,8 @@ export async function executeSeat(
   }
   await deps.bus.emit({
     type: 'execution',
+    died: outcome.actuallyDied.some(death => death.seat === seat),
+    ...(identity && outcome.actuallyDied.some(death => death.seat === seat) ? { deceasedIdentity: identity } : {}),
     player: { seat: after.seat, alive: after.alive },
     ...(nominatorSeat !== undefined ? {nominator: {seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
   }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat), executionPrivate: state.phase === 'night'});

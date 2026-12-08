@@ -609,7 +609,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           displayName: member.displayName,
           role: player.role,
           alignment: player.alignment,
-          won: player.alignment === verdict.winner,
+          won: verdict.playerVerdicts?.[player.seat] === undefined ? player.alignment === verdict.winner : verdict.playerVerdicts[player.seat] === 'win',
           alive: player.alive,
         }] : [];
       });

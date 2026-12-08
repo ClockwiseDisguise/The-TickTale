@@ -1,8 +1,2 @@
-import type { InteractionRule } from '@ticktale/core';
-import { getInteractionDescription } from '@ticktale/content/interaction-rules';
-
-/** Official rule registered as unsupported until its counterpart and resolution path exist. */
-export const alchemistWidow: InteractionRule = {
-  ...getInteractionDescription('alchemist-widow'),
-  hooks: {},
-};
+import { alchemistGrantInteractions } from './rules.js';
+export const alchemistWidow = alchemistGrantInteractions.find(rule => rule.id === 'alchemist-widow')!;

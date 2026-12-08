@@ -256,8 +256,8 @@ function deathOutcomeClause(
   inlineAfterChoice: boolean,
 ): string {
   const person = seatName(death.seat, reader);
-  const protections = death.preventedBy?.map(p => subject(p.seat, p.role, reader)).join('、');
-  const bypassed = death.bypassedPreventions?.map(p => subject(p.seat, p.role, reader)).join('、');
+  const protections = death.preventedBy?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
+  const bypassed = death.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
   if (death.outcome === 'prevented') {
     if (death.preventedBy?.length === 1 && death.preventedBy[0]!.seat === death.seat) {
       return `${subject(death.seat, death.preventedBy[0]!.role, reader)}凭自身能力免于死亡`;
@@ -299,7 +299,7 @@ function summarizeEffectsAndStatuses(
 
   for (const group of groups.values()) {
     const first = group[0]!;
-    const sourceWho = subject(first.sourceSeat, first.role, reader);
+    const sourceWho = first.sourceSeat === null ? '说书人' : subject(first.sourceSeat, first.role, reader);
     const kindLabel = first.kind === 'drunk' ? '醉酒效果' : '毒';
     if (group.length === 1) {
       const target = first.targetSeat;

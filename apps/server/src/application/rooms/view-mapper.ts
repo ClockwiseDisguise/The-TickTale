@@ -124,7 +124,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     id: decision.id, kind: decision.kind, type, prompt: decision.kind === 'choose' || typeof question.prompt === 'string' ? question.prompt : '请作出选择', canAnswer,
     ...(deadline !== undefined ? { deadline, delegated } : {}),
     ...(decision.ownerSeat !== undefined ? { ownerSeat: decision.ownerSeat } : {}),
-    ...(typeof question.actorSeat === 'number' ? { actorSeat: question.actorSeat } : {}),
+    ...(typeof question.actorSeat === 'number' && question.actorSeat !== 0 ? { actorSeat: question.actorSeat } : {}),
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
     ...(question.presentation ? { presentation: question.presentation } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,

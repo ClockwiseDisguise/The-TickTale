@@ -85,7 +85,7 @@ export interface ActionPlan {
 
 type PlannedAbilityCommand =
   | { type: 'privateVisit'; request: Extract<SeatActionCommand, {type: 'privateVisit'}>['request'] }
-  | { type: 'publicClaim'; claim: { type: 'roleGuess'; guesses: readonly { target: number; role: string }[] } }
+  | { type: 'publicClaim'; claim: { type: 'roleGuess'; ability?: string; guesses: readonly { target: number; role: string }[] } }
   | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin'; text: string } };
 
 /** Every choice comes from public seats/script roles and the owner's delivered ability metadata. */
@@ -106,6 +106,13 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
         const question = `${player.seat}号玩家是${alignment === 'good' ? '善良' : '邪恶'}阵营吗？`;
         options.push({ id, description: question, targetSeats: [player.seat] });
         commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
+      }
+    } else if (ability.role === 'puzzlemaster' && alive && ordinaryStage) {
+      prompt = '解谜大师：每局一次私下猜测被你醉酒的玩家，得知一名恶魔；猜错则得知一名非恶魔。可以猜已死亡玩家，也可以保留机会。';
+      for (const player of game.players) {
+        const id = String(player.seat);
+        options.push({ id, description: `私下猜测${player.seat}号是被你醉酒的玩家`, targetSeats: [player.seat] });
+        commands[id] = { type: 'privateVisit', request: { type: 'puzzlemaster', question: id } };
       }
     } else if (ability.role === 'fisherman' && alive && ordinaryStage) {
       prompt = '渔夫：本席拥有此能力，每局一次在白天私下拜访说书人取得建议，可保留机会。';
@@ -189,6 +196,17 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
         prompt: '哥布林：你当前被提名，可在投票开始前公开声明“我是哥布林”。任何角色均可假称，这不代表本席拥有真实能力；也可以跳过。' } });
   }
   if (!optionalWindow(game)) return plans;
+  if (snapshot.setup.script?.roles.includes('damsel') && ['chat', 'nominations'].includes(game.dayStage ?? '')
+    && !self.usedDeclarationsToday?.includes('damselGuess')) {
+    const options = game.players.map(player => ({ id: String(player.seat), description: `以爪牙身份公开猜测${player.seat}号是落难少女`, targetSeats: [player.seat] }));
+    const commands: Record<string, PlannedAbilityCommand> = Object.create(null);
+    for (const player of game.players) commands[String(player.seat)] = { type: 'publicClaim', claim: {
+      type: 'roleGuess', ability: 'damsel', guesses: [{ target: player.seat, role: 'damsel' }],
+    } };
+    plans.push({ key: JSON.stringify(['damsel-guess', game.dayNumber, self.seat]), ability: 'damsel', optionCommands: commands,
+      deadlineAt: game.phaseDeadline, task: { kind: 'ability', options, allowSkip: true,
+        prompt: '落难少女：剧本包含此角色，任何玩家可以公开表演爪牙猜测。只有真实爪牙的有效猜测触发能力，所有爪牙共享一次机会；入口不代表你是爪牙或落难少女实际在场。' } });
+  }
   plans.push(...planDayAbilities(snapshot, own.alive));
   const role = self.role;
   const slayer = role === 'slayer' && own.alive && self.remaining === 1 && ['chat', 'nominations'].includes(game.dayStage ?? '');

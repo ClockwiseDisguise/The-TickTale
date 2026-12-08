@@ -12,7 +12,7 @@ const TEAMS: readonly Team[] = [
   'fabled',
 ];
 
-const FUNCTION_HOOKS: readonly string[] = [
+const FUNCTION_HOOKS: readonly string[] = ['winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
   'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onPrivateVisit',
   'onSetup',
   'onFirstNight',
@@ -42,9 +42,10 @@ const FUNCTION_HOOKS: readonly string[] = [
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['deathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
+const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'informationReception',
   'concealedInformationSource',
   'recognition',
   'providedAbilities',
@@ -64,7 +65,7 @@ const NIGHT_HOOK_ORDERS: readonly (readonly [string, string])[] = [
   ['onNight', 'order'],
 ];
 
-const SETUP_FIELDS: readonly string[] = [
+const SETUP_FIELDS: readonly string[] = ['dynamic', 'maxInstances', 'seatTopology',
   'outsiderDelta',
   'minionDelta',
   'extraRoles',
@@ -286,6 +287,8 @@ function validateCharacterAt(
 
   if (value.concealedInformationSource !== undefined && value.concealedInformationSource !== true)
     add(issues, path + '.concealedInformationSource', 'invalid-value', 'expected true');
+  if (value.informationReception !== undefined && typeof value.informationReception !== 'function')
+    add(issues, path + '.informationReception', 'invalid-value', 'expected a function');
   if (value.providedAbilities !== undefined && typeof value.providedAbilities !== 'function')
     add(issues, path+'.providedAbilities', 'invalid-value', 'expected a function');
   if (value.recognition !== undefined && (!isRecord(value.recognition) || typeof value.recognition.project !== 'function'
@@ -522,6 +525,12 @@ function validateSetup(
     }
   }
 
+  if (value.dynamic !== undefined && typeof value.dynamic !== 'function')
+    add(issues, path + '.dynamic', 'invalid-setup', 'dynamic must be a pure function');
+  if (value.maxInstances !== undefined && (typeof value.maxInstances !== 'number' || !Number.isSafeInteger(value.maxInstances) || value.maxInstances < 1 || value.maxInstances > 20))
+    add(issues, path + '.maxInstances', 'invalid-setup', 'maxInstances must be an integer from 1 to 20');
+  if (value.seatTopology !== undefined && value.seatTopology !== 'evil-contiguous-demon-interior')
+    add(issues, path + '.seatTopology', 'invalid-setup', 'invalid seat topology');
   for (const field of SETUP_DELTA_FIELDS) {
     const delta = value[field];
     if (delta === undefined) {

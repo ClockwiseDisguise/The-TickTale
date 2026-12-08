@@ -18,6 +18,7 @@ function publicClaimShape(target: z.ZodType) {
     z.strictObject({ type: z.literal('teamGuess'), guesses: z.array(z.strictObject({ target, team: z.enum(['minion', 'demon']) })).min(1).max(20) }),
     z.strictObject({
       type: z.literal('roleGuess'),
+      ability: z.string().min(1).max(100).optional(),
       guesses: z.array(z.strictObject({ target, role: roleIdSchema })).min(1).max(20),
     }),
     z.strictObject({

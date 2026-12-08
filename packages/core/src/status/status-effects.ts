@@ -30,6 +30,8 @@ export interface EffectIntent {
 }
 
 export interface StatusEffect {
+  /** When set, this malady belongs only to the named runtime ability instance. */
+  readonly abilityScope?: AbilityInstanceId;
   readonly id: EffectId;
   readonly kind: Malady;
   readonly target: number;

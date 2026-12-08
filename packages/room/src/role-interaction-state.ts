@@ -46,6 +46,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     return { id: `${action.playerId}:${state}`, night: action.night, actorSeat: action.actorSeat, roleId: action.perceivedRole, state };
   }
   function progress(event: NightProgress) {
+    if (event.actorSeat <= 0) return;
     const previous = actions.get(event.id);
     if (previous) { previous.state = event.state; return; }
     actions.set(event.id, { ...event, identityRevision: identityRevisions.get(event.actorSeat) ?? 0, perceivedRole: perceived(event.actorSeat) ?? event.roleId,
@@ -55,7 +56,7 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     if (decision.kind === 'vote') return;
     const question = decision.question as { actorSeat?: number; roleId?: string };
     const seat = decision.ownerSeat ?? question.actorSeat;
-    if (seat === undefined || !question.roleId) return;
+    if (seat === undefined || seat <= 0 || !question.roleId) return;
     let action = [...actions.values()].findLast(action => action.night === night && action.actorSeat === seat
       && action.identityRevision === (identityRevisions.get(seat) ?? 0)
       && !['queued', 'completed', 'skipped', 'received'].includes(action.state));

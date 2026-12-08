@@ -1,7 +1,8 @@
-import { abilityPresent, hasRetainedAbility } from '../../plugin/ability-presence.js';
+import { abilityPresent, activeGrantedAbilities, hasRetainedAbility, isAbilitySilenced } from '../../plugin/ability-presence.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { AbilityLostEvent, DeathEvent } from '../../plugin/hooks.js';
+import { abilityIdentityFor } from '../../status/effect-runtime.js';
 import type { DeathIntent } from '../death-intent.js';
 import type { DeathResolverDeps } from '../death-resolver.js';
 
@@ -31,6 +32,7 @@ export async function runDeathTriggers(
   intent: DeathIntent,
   target: Player,
 ): Promise<void> {
+  const deceasedInstance = abilityIdentityFor(target).instanceId;
   const event: DeathEvent = {
     deceasedIdentity: Object.freeze({role:target.role,...(deps.registry.get(target.role) ? {team:deps.registry.get(target.role)!.team} : {})}),
     ...(intent.executionNominator ? {executionNominator:intent.executionNominator} : {}),
@@ -41,16 +43,41 @@ export async function runDeathTriggers(
   };
 
   const own = deps.registry.get(target.role)?.hooks;
-  if (own?.onDeath) {
+  if (own?.onDeath && !isAbilitySilenced(state, deps.registry, target.seat, target.role)) {
     await own.onDeath(await deps.buildContext(target), event);
   }
+  const ownGrants = deps.buildGrantedContext
+    ? activeGrantedAbilities(state, deps.registry, { seat: target.seat, allowDead: true })
+    : [];
+  if (deps.buildGrantedContext) {
+    for (const grant of ownGrants) {
+      const hook = deps.registry.get(grant.role)?.hooks.onDeath;
+      if (hook) await hook(await deps.buildGrantedContext(grant), event);
+    }
+  }
 
-  if (own?.onAbilityLost && !hasRetainedAbility(state, deps.registry, target)) {
+  const retained = hasRetainedAbility(state, deps.registry, target);
+  if (own?.onAbilityLost && !retained) {
     const lost: AbilityLostEvent = { reason: 'death' };
     await own.onAbilityLost(
       await deps.buildContext(target),
       lost,
     );
+  }
+  if (deps.buildGrantedContext) {
+    for (const grant of ownGrants) {
+      if (grant.persistAfterOwnerDeath || retained) continue;
+      const hook = deps.registry.get(grant.role)?.hooks.onAbilityLost;
+      if (hook) await hook(await deps.buildGrantedContext(grant), { reason: 'death' });
+    }
+    // Revoke abilities granted by the deceased unless they persist after granter death (e.g. Plague Doctor).
+    const granterGrants = (state.grantedAbilities ?? []).filter(
+      grant => grant.granter?.seat === target.seat && grant.granter.instanceId === deceasedInstance && !grant.persistAfterGranterDeath && !retained,
+    );
+    for (const grant of granterGrants) {
+      const context = await deps.buildGrantedContext(grant);
+      await context.revokeAbility!(grant.id, 'death');
+    }
   }
 
   const audience = state.players.filter(player => player.seat !== target.seat && abilityPresent(state, deps.registry, player));
@@ -60,5 +87,11 @@ export async function runDeathTriggers(
       continue;
     }
     await listener(await deps.buildContext(other), event);
+  }
+  if (deps.buildGrantedContext) {
+    for (const grant of activeGrantedAbilities(state, deps.registry).filter(item => item.seat !== target.seat)) {
+      const listener = deps.registry.get(grant.role)?.hooks.onOtherDeath;
+      if (listener) await listener(await deps.buildGrantedContext(grant), event);
+    }
   }
 }

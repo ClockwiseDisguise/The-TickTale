@@ -361,7 +361,7 @@ describe('trusted characters own impairment', () => {
     await drunk.hooks.onSetup!(h.owner());
     await drunk.hooks.onFirstNight!(h.night(1));
     const plans = drunk.hooks.onNightSchedule!({
-      self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2
+      character: h.owner().character, self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2
     })!;
     await plans[0]!.action(h.night());
     expect(h.owner().state.monk).toBeUndefined();
@@ -380,7 +380,7 @@ describe('trusted characters own impairment', () => {
       effectId: EffectId;
     }).effectId;
     const plans = drunk.hooks.onNightSchedule!({
-      self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2,
+      character: h.owner().character, self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2,
     })!;
     await h.owner().changeRole({
       seat: 1, alive: true
@@ -457,7 +457,7 @@ describe('trusted characters own impairment', () => {
       }
     });
     const plans = drunk.hooks.onNightSchedule!({
-      self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2,
+      character: h.owner().character, self: h.owner().self, players: h.owner().players, state: h.owner().state, ability: h.owner().ability, nightNumber: 2,
     })!;
     await plans[0]!.action(h.night());
     expect(h.state.journal.entries.flatMap(e => e.event.type === 'information.received' ? [e.event.actualMessage] : []).at(-1)).toEqual(lie);

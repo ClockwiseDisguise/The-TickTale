@@ -137,6 +137,8 @@ export interface ForceEndCommand {
 
 /** 首批命令面的完整联合；`type` 是判别符。 */
 export type Command =
+  | { readonly type: 'recordPhraseTrigger'; readonly actor: StorytellerActor; readonly seat: number; readonly phraseKey: string; readonly channel: 'public' | 'private'; readonly count?: number; readonly intentId: string }
+  | { readonly type: 'useStorytellerAbility'; readonly actor: StorytellerActor; readonly seat: number; readonly abilityId: string; readonly targets: readonly number[]; readonly instanceId?: string; readonly intentId: string }
   | { readonly type: 'privateVisit'; readonly actor: PlayerActor; readonly request: PrivateVisitRequest; readonly intentId: string }
   | { readonly type: 'judgeMadness'; readonly actor: StorytellerActor; readonly target: number; readonly evidence: string; readonly intentId: string }
   | { readonly type: 'startVote'; readonly actor: StorytellerActor; readonly token: string }
@@ -173,6 +175,8 @@ interface CommandRule {
  * 未知 `type` —— 命令按不可信输入对待，不只依赖类型。
  */
 const COMMAND_RULES: Readonly<Record<CommandType, CommandRule>> = {
+  recordPhraseTrigger: { actor: 'storyteller', dayOnly: false },
+  useStorytellerAbility: { actor: 'storyteller', dayOnly: false },
   enterDay: { actor: 'storyteller', dayOnly: false },
   endDay: { actor: 'storyteller', dayOnly: true },
   enterNight: { actor: 'storyteller', dayOnly: false },
@@ -241,6 +245,18 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
         definition?.validate?.(command.request);
       }
       if (typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('a stable intentId is required');
+      return;
+    case 'recordPhraseTrigger':
+      assertSeat(state, command.seat, 'speaker');
+      if (!command.phraseKey || command.phraseKey.length > 1000 || !['public', 'private'].includes(command.channel)
+        || !Number.isSafeInteger(command.count ?? 1) || (command.count ?? 1) < 1 || (command.count ?? 1) > 1000
+        || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('invalid phrase evidence');
+      return;
+    case 'useStorytellerAbility':
+      assertSeat(state, command.seat, 'owner');
+      if (!command.abilityId || command.abilityId.length > 1000 || !Array.isArray(command.targets) || command.targets.length > 20
+        || new Set(command.targets).size !== command.targets.length || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('invalid storyteller ability request');
+      for (const seat of command.targets) assertSeat(state, seat, 'target');
       return;
     case 'judgeMadness':
       assertSeat(state, command.target, 'target');

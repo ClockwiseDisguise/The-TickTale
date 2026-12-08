@@ -10,7 +10,7 @@ async function initialize(ctx: PluginContext, firstDay: number): Promise<void> {
   await ctx.update(draft => { draft.state.juggler = { firstDay, guesses: 0, correct: 0, learned: false } satisfies JugglerRecord; });
 }
 async function guess(ctx: PluginContext, event: PublicClaimEvent): Promise<void> {
-  if (event.player.seat !== ctx.self.seat || event.claim.type !== 'roleGuess' || ctx.clock.phase !== 'day' || !ctx.self.alive || ctx.ability.active === false) return;
+  if (event.player.seat !== ctx.self.seat || event.claim.type !== 'roleGuess' || (event.claim.ability !== undefined && event.claim.ability !== 'juggler') || ctx.clock.phase !== 'day' || !ctx.self.alive || ctx.ability.active === false) return;
   await initialize(ctx, ctx.clock.dayNumber);
   const current = record(ctx)!;
   if (current.firstDay !== ctx.clock.dayNumber || current.learned || current.guesses >= 5) return;
@@ -34,7 +34,7 @@ async function learn(ctx: NightContext): Promise<void> {
   });
 }
 export const juggler = defineCharacter('juggler', '杂耍艺人', { team: 'townsfolk', order: 268, dayAbilities: {
-  declarations: [{ id: 'juggler', matches: claim => claim.type === 'roleGuess', stages: publicDeclarationStages,
+  declarations: [{ id: 'juggler', matches: claim => claim.type === 'roleGuess' && (claim.ability === undefined || claim.ability === 'juggler'), stages: publicDeclarationStages,
     quota: { key: 'roleGuess', limit: 5, units: claim => claim.type === 'roleGuess' ? claim.guesses.length : 0 },
     validate: (claim, exists) => { if (claim.type !== 'roleGuess' || !claim.guesses.length || claim.guesses.length > 5 || claim.guesses.some(guess => !exists(guess.target.seat))) throw new Error('invalid Juggler guesses'); } }],
   actual: (ctx, id) => { if (id !== 'juggler') return; const current = record(ctx); return actualDayUse(ctx,

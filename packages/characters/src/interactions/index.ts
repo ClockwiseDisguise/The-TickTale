@@ -1,5 +1,5 @@
 import { createInteractionRegistry } from '@ticktale/core';
-import { INTERACTION_RULES_VERSION } from '@ticktale/content/interaction-rules';
+import { INTERACTION_RULES_VERSION, interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { mathematicianInteractions } from './mathematician/index.js';
 import { recluseInteractions } from './recluse/index.js';
 import { mastermindInteractions } from './mastermind/index.js';
@@ -19,7 +19,19 @@ import { lilMonstaInteractions } from './lil-monsta/index.js';
 import { spyInteractions } from './spy/index.js';
 import { summonerInteractions } from './summoner/index.js';
 import { widowInteractions } from './widow/index.js';
+import { lleechInteractions } from './lleech/index.js';
+import { ogreInteractions } from './ogre/index.js';
+import { bountyHunterInteractions } from './bounty-hunter/index.js';
+import { lordOfTyphonInteractions } from './lord-of-typhon/index.js';
+import { preacherInteractions } from './preacher/index.js';
+import { boffinInteractions } from './boffin/index.js';
+import { politicianInteractions } from './politician/index.js';
+import { huntsmanInteractions } from './huntsman/index.js';
+import { balloonistInteractions } from './balloonist/index.js';
+import { kazaliInteractions } from './kazali/index.js';
+import { exorcistInteractions } from './exorcist/index.js';
 
+const catalogueOrder = new Map(interactionDescriptions.map((rule, index) => [rule.id, index]));
 export const officialInteractions = createInteractionRegistry([
   ...mathematicianInteractions,
   ...recluseInteractions,
@@ -40,4 +52,15 @@ export const officialInteractions = createInteractionRegistry([
   ...spyInteractions,
   ...summonerInteractions,
   ...widowInteractions,
-], INTERACTION_RULES_VERSION);
+  ...lleechInteractions,
+  ...ogreInteractions,
+  ...bountyHunterInteractions,
+  ...lordOfTyphonInteractions,
+  ...preacherInteractions,
+  ...boffinInteractions,
+  ...politicianInteractions,
+  ...huntsmanInteractions,
+  ...balloonistInteractions,
+  ...kazaliInteractions,
+  ...exorcistInteractions,
+].sort((left, right) => (catalogueOrder.get(left.id) ?? Infinity) - (catalogueOrder.get(right.id) ?? Infinity)), INTERACTION_RULES_VERSION);

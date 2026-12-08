@@ -2,6 +2,8 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
+    case 'alignment': return [];
+    case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return [message.player.seat];
     case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
     case 'madnessAlignment': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
@@ -13,6 +15,7 @@ function informationSeats(message: GameInformation): number[] {
 
 function eventSeats(event: JournalEvent): number[] {
   switch (event.type) {
+    case 'phrase.triggered': return [event.player];
     case 'attack.declared': return event.targets;
     case 'information.rulingRecorded': case 'interaction.applied': case 'ability.announced': return [];
     case 'public.claim': {
@@ -38,11 +41,11 @@ function eventSeats(event: JournalEvent): number[] {
     case 'death.resolved': return [
       event.seat,
       ...(event.sourceSeat === null ? [] : [event.sourceSeat]),
-      ...(event.preventedBy ?? []).map(player => player.seat),
-      ...(event.bypassedPreventions ?? []).map(player => player.seat),
+      ...(event.preventedBy ?? []).flatMap(player => player.seat === null ? [] : [player.seat]),
+      ...(event.bypassedPreventions ?? []).flatMap(player => player.seat === null ? [] : [player.seat]),
     ];
     case 'execution.resolved': case 'life.changed': case 'life.announced': case 'status.changed': case 'identity.changed': case 'alignment.changed': return [event.seat];
-    case 'effect.changed': return [event.sourceSeat, event.targetSeat];
+    case 'effect.changed': return [...(event.sourceSeat === null ? [] : [event.sourceSeat]), event.targetSeat];
     case 'privateState.changed': return [event.ownerSeat, event.targetSeat];
     case 'registration.resolved': return [event.seat, ...(event.askerSeat === null ? [] : [event.askerSeat])];
     case 'ruling.made': {

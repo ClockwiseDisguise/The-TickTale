@@ -40,7 +40,7 @@ async function shootOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promis
       return;
     }
     const target = await ctx.registration.identity(guess.target, 'team', 'slayerShot');
-    if (target.team === 'demon') {
+    if (target.team === 'demon' || ctx.interactions?.qualifiesDeath({ purpose: 'slayer', target: guess.target })) {
       const result = await ctx.kill(guess.target);
       ctx.action.resolve({
         outcome: result.actuallyDied.some(p => p.seat === guess.target.seat) ? 'effective' : 'noChange', targetSeat: guess.target.seat

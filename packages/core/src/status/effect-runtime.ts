@@ -49,6 +49,8 @@ export function createEffectRuntime(
   protection: {
     readonly immune: (intent: EffectIntent) => boolean;
     readonly tagsFor: (source: AbilityIdentity) => readonly EffectTag[];
+    readonly scopeFor?: (source: AbilityIdentity, target: number) => AbilityInstanceId | undefined;
+    readonly silenced?: (source: AbilityIdentity) => boolean;
   } = { immune: () => false, tagsFor: () => [] },
 ): EffectRuntime {
   let sequence = Math.max(0, ...game.players.flatMap(player => (player.status.effects).map(effect => Number(effect.id.split(':').at(-1)) || 0)));
@@ -147,7 +149,8 @@ export function createEffectRuntime(
           if (input.kind !== 'drunk' && input.kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
           if (input.key !== undefined && !input.key.trim()) throw new EffectUpdateError('effect key must not be empty');
           const id = `effect:${++draftSequence}` as EffectId;
-          let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source) });
+          const abilityScope = protection.scopeFor?.(source, target);
+          let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source), ...(abilityScope ? { abilityScope } : {}) });
           if (immune(effect)) effect = frozenEffect({ ...effect, state: 'ended' });
           draftRecords.set(id, effect);
           return id;
@@ -205,6 +208,17 @@ export function createEffectRuntime(
       stageEffects();
       editing = true;
       try {
+        for (const effect of draftRecords.values()) {
+          if (effect.state === 'ended') continue;
+          const reason = 'ability-silenced';
+          const suspended = effect.suspensions.some(item => item.by === effect.source.instanceId && item.reason === reason);
+          const disabled = protection.silenced?.(effect.source) === true;
+          if (disabled === suspended) continue;
+          const suspensions = disabled ? [...effect.suspensions, { by: effect.source.instanceId, reason }]
+            : effect.suspensions.filter(item => item.by !== effect.source.instanceId || item.reason !== reason);
+          draftRecords.set(effect.id, frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : 'active', suspensions }));
+        }
+        stageEffects();
         // Ending is terminal. Each pass removes effects, so restored protectors
         // can protect other wards without suspension/immunity oscillation.
         for (;;) {
@@ -243,7 +257,7 @@ export function createEffectRuntime(
           facts.push({...metadata, event: {
             type: 'effect.changed', effectId: id, targetSeat: seat,
             kind: effect.kind, state: effect.state,
-            sourceSeat: effect.source.seat, role: effect.source.role,
+            sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
             ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
             ...(effect.source.key ? {key: effect.source.key} : {}),
           }});

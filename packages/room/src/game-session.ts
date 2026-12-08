@@ -488,6 +488,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const { role, alignment } = entry.event.actualMessage;
       rememberIdentity(entry.event.recipientSeat, { role, alignment }, entry);
     }
+    if (entry.event.type === 'information.received' && entry.event.actualMessage.type === 'alignment') {
+      const previous = knowledge.get(entry.event.recipientSeat);
+      if (previous) rememberIdentity(entry.event.recipientSeat, { ...previous, alignment: entry.event.actualMessage.alignment }, entry);
+    }
   }
 
   function publishRoleAction({ actorSeat, ...status }: AcceptedRoleActionStatus): void {

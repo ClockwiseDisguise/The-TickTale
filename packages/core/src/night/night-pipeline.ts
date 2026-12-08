@@ -1,5 +1,11 @@
 import type { GameState } from '../domain/game-state.js';
-import { abilityPresent, hasRetainedAbilityLink } from '../plugin/ability-presence.js';
+import {
+  abilityPresent,
+  activeGrantedAbilities,
+  grantedAbilityPresent,
+  hasRetainedAbilityLink,
+} from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
@@ -19,8 +25,10 @@ import { createNightScheduler } from './night-scheduler.js';
  */
 export interface NightContextRequest {
   readonly groupId?: string;
-  /** 要行动的那个座位，从状态里现读出来的记录。 */
+  /** 要行动的那个座位，从状态里现读出来的记录；说书人虚拟能力（seat = 0）时为虚拟占位记录。 */
   readonly owner: Player;
+  /** When present, builds a NightContext for a decoupled GrantedAbility (may be seat 0). */
+  readonly granted?: GrantedAbility;
   /**
    * 这个上下文是给哪个角色建的：也就是条目自己的角色。
    * 插件状态和 `ctx.self` 都按它来分。
@@ -87,6 +95,18 @@ export async function runNight(
     deps.scheduler ?? createNightScheduler(state, deps.registry);
   const nightNumber = state.dayNumber + 1;
 
+  const virtualOwnerFor = (grant: GrantedAbility): Player => {
+    const team = deps.registry.get(grant.role)?.team;
+    return {
+      seat: grant.seat,
+      role: grant.role,
+      alignment: team === 'minion' || team === 'demon' ? 'evil' : 'good',
+      alive: true,
+      votes: 0,
+      status: { effects: [] },
+    };
+  };
+
   /**
    * 排期钩子在动作开跑前把本夜的补插动作放进表里。视图只给身份、玩家表、
    * 插件状态与夜序，不提供能力动词；执行行动另建真实上下文。
@@ -107,7 +127,31 @@ export async function runNight(
         night: control,
       });
       const plans = planner({
-        self: context.self,
+        self: context.self, character: context.character,
+        players: context.players,
+        state: context.state,
+        ability: context.ability,
+        nightNumber,
+      });
+      for (const plan of plans ?? []) {
+        control.insert(plan.action, plan);
+      }
+    }
+    for (const grant of activeGrantedAbilities(state, deps.registry)) {
+      const plugin = deps.registry.get(grant.role);
+      const planner = plugin?.hooks.onNightSchedule;
+      if (!planner) continue;
+      const control = scheduler.controlFor(grant.seat, grant.role, grant);
+      const owner = findPlayer(state, grant.seat) ?? virtualOwnerFor(grant);
+      const context = await deps.buildContext({
+        owner,
+        granted: grant,
+        role: grant.role,
+        nightNumber,
+        night: control,
+      });
+      const plans = planner({
+        self: context.self, character: context.character,
         players: context.players,
         state: context.state,
         ability: context.ability,
@@ -126,6 +170,52 @@ export async function runNight(
     while (entry) {
       if (entry.kind === 'system') {
         await entry.runSystem?.();
+        deps.refreshSystems?.();
+        entry = scheduler.takeNext();
+        continue;
+      }
+      if (entry.granted) {
+        const liveGrant = state.grantedAbilities?.find(g => g.id === entry!.granted!.id);
+        if (liveGrant && grantedAbilityPresent(state, deps.registry, liveGrant)) {
+          const control = scheduler.controlFor(liveGrant.seat, liveGrant.role, liveGrant);
+          const owner = findPlayer(state, liveGrant.seat) ?? virtualOwnerFor(liveGrant);
+          if (entry.run && !entry.wakeSuppressed) {
+            const context = await deps.buildContext({
+              ...(entry.id ? { groupId: entry.id } : {}),
+              owner,
+              granted: liveGrant,
+              role: liveGrant.role,
+              nightNumber,
+              night: control,
+            });
+            if (deps.registry.get(liveGrant.role)?.team === 'demon') await context.nightDeathPolicy.resolve();
+            const stillLive = state.grantedAbilities?.find(g => g.id === liveGrant.id);
+            if (stillLive && grantedAbilityPresent(state, deps.registry, stillLive)) {
+              await entry.run(context);
+              if (entry.run === deps.registry.get(stillLive.role)?.hooks.onFirstNight) {
+                state.grantedAbilities = state.grantedAbilities?.map(grant => grant.id === stillLive.id ? { ...grant, firstNightCompleted: true } : grant);
+              }
+            }
+          }
+          if (entry.kind === 'role' && entry.resolve) {
+            const stillLive = state.grantedAbilities?.find(g => g.id === liveGrant.id);
+            if (stillLive && grantedAbilityPresent(state, deps.registry, stillLive)) {
+              const currentOwner = findPlayer(state, stillLive.seat) ?? virtualOwnerFor(stillLive);
+              const context = await deps.buildContext({
+                ...(entry.id ? { groupId: entry.id } : {}),
+                owner: currentOwner,
+                granted: stillLive,
+                role: stillLive.role,
+                nightNumber,
+                night: control,
+              });
+              await entry.resolve(context, {
+                nightNumber,
+                wake: !entry.run ? 'none' : entry.wakeSuppressed ? 'suppressed' : 'completed',
+              });
+            }
+          }
+        }
         deps.refreshSystems?.();
         entry = scheduler.takeNext();
         continue;

@@ -1,6 +1,9 @@
 import type { GameState } from '../domain/game-state.js';
+import { applyExternalRegistration } from './external-registration.js';
 import { findPlayer } from '../domain/game-state.js';
 import { statusOf } from '../domain/status.js';
+import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
+import type { CharacterPlugin } from '../plugin/character-plugin.js';
 import type { Player } from '../domain/player.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -10,6 +13,7 @@ import { IdentityRegistrationError } from './identity-registration.js';
 import type { RegistrationContext, RegistrationPlan, RegistrationPlanQuery, RegistrationQuery, RegisteredIdentity } from './registration-context.js';
 
 interface RegistrationPlannerDeps {
+  readonly buildGrantedContext?: (grant: import('../plugin/granted-ability.js').GrantedAbility) => PluginContext | Promise<PluginContext>;
   readonly nextPlanId?: () => string;
   readonly registry: CharacterRegistry;
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
@@ -42,15 +46,26 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
       const unique = [...new Map(reads.map(read => [JSON.stringify([read.player.seat, read.reading, read.purpose]), read])).values()];
       // Materialize host contexts before taking the authority snapshot. Legacy state
       // restoration may initialize an ability identity while building its first context.
-      const contexts = new Map<number, PluginContext>();
+      const contexts = new Map<number, { context: PluginContext; plugin: CharacterPlugin }[]>();
       for (const read of unique) {
         const player = findPlayer(state, read.player.seat);
         const plugin = player && deps.registry.get(player.role);
         if (!player || !plugin) throw new IdentityRegistrationError('registration target is unavailable');
+        if (contexts.has(player.seat)) continue;
+        const chain: { context: PluginContext; plugin: CharacterPlugin }[] = [];
         const status = statusOf(player);
-        if (!status.drunk && !status.poisoned && plugin.hooks.onIdentityRegistration && !contexts.has(player.seat)) {
-          contexts.set(player.seat, await deps.buildContext(player));
+        if (!status.drunk && !status.poisoned && !isAbilitySilenced(state, deps.registry, player.seat, player.role) && plugin.hooks.onIdentityRegistration) chain.push({ context: await deps.buildContext(player), plugin });
+        if (deps.buildGrantedContext) for (const grant of activeGrantedAbilities(state, deps.registry, { seat: player.seat, allowDead: true })) {
+          const grantedPlugin = deps.registry.get(grant.role)!;
+          if (grant.mode === 'actual' && grantedPlugin.hooks.onIdentityRegistration) chain.push({ context: await deps.buildGrantedContext(grant), plugin: grantedPlugin });
         }
+        contexts.set(player.seat, chain);
+      }
+      // External projections use their own bindings too. Materialize them before
+      // authority is captured so legacy ability identities cannot change mid-plan.
+      for (const owner of state.players) if (deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildContext(owner);
+      if (deps.buildGrantedContext) for (const grant of activeGrantedAbilities(state, deps.registry)) {
+        if (grant.mode === 'actual' && deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildGrantedContext(grant);
       }
       const source = deps.source();
       const authority = deps.authority();
@@ -70,24 +85,30 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
         const actual: RegisteredIdentity = { seat: player.seat, role: player.role, team: plugin.team, alignment: player.alignment };
         const scope = { ...source, queryId: id, authorityRevision: token, targetSeat: player.seat, reading: read.reading,
           ...(read.purpose ? { purpose: read.purpose } : {}), ...(options.eventRecordId ? { eventRecordId: options.eventRecordId } : {}) };
-        const status = statusOf(player);
         let candidates: readonly RegisteredIdentity[] = [actual];
-        if (!status.drunk && !status.poisoned && plugin.hooks.onIdentityRegistration) {
-          const enumerate = plugin.hooks.onIdentityRegistrationOptions;
-          if (!enumerate) throw new IdentityRegistrationError('pure registration options are unavailable for ' + plugin.id);
-          candidates = enumerate(contexts.get(player.seat)!, { askerSeat: source.askerSeat, reading: read.reading, truth: actual, query: scope });
-          if (!Array.isArray(candidates) || !candidates.length) throw new IdentityRegistrationError('registration options must be a nonempty synchronous array');
+        for (const binding of contexts.get(player.seat) ?? []) {
+          const enumerate = binding.plugin.hooks.onIdentityRegistrationOptions;
+          if (!enumerate) throw new IdentityRegistrationError('pure registration options are unavailable for ' + binding.plugin.id);
+          const next: RegisteredIdentity[] = [];
+          for (const truth of candidates) {
+            const options = enumerate(binding.context, { askerSeat: source.askerSeat, reading: read.reading, truth, query: scope });
+            if (!Array.isArray(options) || !options.length) throw new IdentityRegistrationError('registration options must be a nonempty synchronous array');
+            for (const option of options) if (!next.some(value => equal(value, option))) next.push(option);
+          }
+          candidates = next;
         }
         const canonical: RegisteredIdentity[] = [];
         for (const candidate of candidates) {
-          if (candidate.seat !== player.seat || !deps.registry.has(candidate.role)
-            || !['good', 'evil'].includes(candidate.alignment)
-            || (read.reading === 'alignment' && (candidate.role !== actual.role || candidate.team !== actual.team))
-            || (read.reading === 'team' && (candidate.role !== actual.role || candidate.alignment !== actual.alignment))
-            || (read.reading === 'role' && (candidate.alignment !== actual.alignment || deps.registry.get(candidate.role)?.team !== candidate.team))) {
+          const projected = await applyExternalRegistration(state, deps, read.player,
+            { askerSeat: source.askerSeat, reading: read.reading, truth: actual, query: scope }, candidate);
+          if (projected.seat !== player.seat || !deps.registry.has(projected.role)
+            || !['good', 'evil'].includes(projected.alignment)
+            || (read.reading === 'alignment' && (projected.role !== actual.role || projected.team !== actual.team))
+            || (read.reading === 'team' && (projected.role !== actual.role || projected.alignment !== actual.alignment))
+            || (read.reading === 'role' && (projected.alignment !== actual.alignment || deps.registry.get(projected.role)?.team !== projected.team))) {
             throw new IdentityRegistrationError('invalid pure registration candidate');
           }
-          if (!canonical.some(value => equal(value, candidate))) canonical.push({ ...candidate });
+          if (!canonical.some(value => equal(value, projected))) canonical.push({ ...projected });
         }
         canonical.sort((a, b) => Number(!equal(a, actual)) - Number(!equal(b, actual)) || a.role.localeCompare(b.role) || a.alignment.localeCompare(b.alignment));
         queries.push({ id: `${id}:${queries.length}`, targetSeat: player.seat, reading: read.reading,

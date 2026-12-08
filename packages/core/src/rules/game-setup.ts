@@ -3,7 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import type { SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
-import { evaluateSetupRules } from './setup-character-rules.js';
+import { evaluateSetupRules, resolveSetupParticipant } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition } from './setup-composition.js';
 import type { SetupComposition } from './setup-composition.js';
@@ -36,7 +36,7 @@ export type GameSetupIssueCode =
   | 'unsatisfiable-setup-requirement'
   | 'composition-mismatch' | 'impossible-composition' | 'conflicting-setup-rules'
   | 'evil-townsfolk-count' | 'demon-neighbor-required' | 'replacement-role-required'
-  | 'majority-role-required';
+  | 'majority-role-required' | 'seat-topology' | 'setup-interaction-conflict';
 
 export interface GameSetupIssue {
   readonly code: GameSetupIssueCode;
@@ -117,6 +117,15 @@ export function validateSetupKernel(
   }
   participants.sort((a, b) => a.player.seat - b.player.seat);
   validateSetupChoices(input, participants, registry, report);
+  const view: SetupCandidateView = { scriptRoles: input.scriptRoles, seats: participants.map(p => p.player), registry };
+  for (const interaction of registry.interactions?.all() ?? []) {
+    if (interaction.hooks.setupAllowed?.(view) === false) report('setup-interaction-conflict', 'players', `setup conflicts with interaction ${interaction.id}`);
+  }
+  for (let index = 0; index < participants.length; index++) {
+    const owner = participants[index]!;
+    try { participants[index] = resolveSetupParticipant(owner, view, input.setupChoices?.get(owner.player.seat)); }
+    catch { report('invalid-character-contract', `setup[${owner.player.seat}].dynamic`, 'dynamic setup modifier threw'); }
+  }
 
   // 必带角色只能从已选中的剧本角色向外引入；非法的场外角色不能互相担保。
   const required = new Set<RoleId>();

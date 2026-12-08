@@ -7,18 +7,15 @@ import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { officialInteractions } from '../src/interactions/index.js';
 import { createCharacterRegistry, createOfficialRegistry } from '../src/registry.js';
 
-const automatic = ['magician-spy', 'magician-widow', 'spy-poppy-grower', 'widow-poppy-grower'];
+const automatic = ['magician-spy', 'magician-widow', 'spy-poppy-grower', 'widow-poppy-grower',
+  'alchemist-widow', 'heretic-widow', 'magician-marionette', 'widow-damsel'];
 const pending = [
-  { id: 'alchemist-widow', roles: ['alchemist', 'widow'], teams: ['townsfolk', 'minion'] },
-  { id: 'heretic-widow', roles: ['heretic', 'widow'], teams: ['outsider', 'minion'] },
   { id: 'magician-legion', roles: ['magician', 'legion'], teams: ['townsfolk', 'demon'] },
-  { id: 'magician-marionette', roles: ['magician', 'marionette'], teams: ['townsfolk', 'minion'] },
   { id: 'magician-vizier', roles: ['magician', 'vizier'], teams: ['townsfolk', 'minion'] },
   { id: 'magician-wraith', roles: ['magician', 'wraith'], teams: ['townsfolk', 'minion'] },
   { id: 'lil-monsta-magician', roles: ['lilmonsta', 'magician'], teams: ['demon', 'townsfolk'] },
   { id: 'lil-monsta-poppy-grower', roles: ['lilmonsta', 'poppygrower'], teams: ['demon', 'townsfolk'] },
   { id: 'summoner-poppy-grower', roles: ['summoner', 'poppygrower'], teams: ['minion', 'townsfolk'] },
-  { id: 'widow-damsel', roles: ['widow', 'damsel'], teams: ['minion', 'outsider'] },
 ] as const;
 const teams: Record<string, Team> = { spy: 'minion', widow: 'minion', imp: 'demon', vortox: 'demon' };
 
@@ -47,7 +44,7 @@ function harness(roles: string[], interactions = officialInteractions, options: 
 }
 
 describe('Widow / Poppy Grower / Magician official jinxes', () => {
-  it('registers all fourteen official pairs with executable support only for four grimoire rules', () => {
+  it('registers all fourteen official pairs including the upgraded Phase 1–2 rules', () => {
     const related = officialInteractions.all().filter(rule => rule.participants.some(role => ['widow', 'poppygrower', 'magician'].includes(role)));
     expect(related.map(rule => rule.id).sort()).toEqual([...automatic, ...pending.map(pair => pair.id)].sort());
     expect(related.filter(rule => rule.support === 'automatic').map(rule => rule.id).sort()).toEqual([...automatic].sort());

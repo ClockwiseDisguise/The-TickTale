@@ -51,10 +51,10 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
       else if (event.reason === 'vortox') result.push('涡流生效中，本次必须告知错误信息');
     } else if (event.type === 'death.resolved') {
       if (event.outcome === 'prevented') {
-        for (const source of event.preventedBy ?? []) result.push(`${name(source.seat)}（${roleName(source.role)}）的保护阻止了${name(event.seat)}死亡`);
+        for (const source of event.preventedBy ?? []) result.push(`${source.seat === null ? '说书人' : name(source.seat)}（${roleName(source.role)}）的保护阻止了${name(event.seat)}死亡`);
         if (!event.preventedBy?.length) result.push(`${name(event.seat)}受到保护，本次不会死亡`);
       } else if (event.outcome === 'killed') {
-        for (const source of event.bypassedPreventions ?? []) result.push(`本次死亡穿透了${name(source.seat)}（${roleName(source.role)}）的保护`);
+        for (const source of event.bypassedPreventions ?? []) result.push(`本次死亡穿透了${source.seat === null ? '说书人' : name(source.seat)}（${roleName(source.role)}）的保护`);
       }
     }
   }

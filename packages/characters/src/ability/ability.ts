@@ -3,11 +3,13 @@ import { informationEqual, informationSchema, validateFakeInfo } from '../valida
 import { pairInformationSchema } from '../validation/pair-information.js';
 /** Trusted characters read real status; simulated abilities never produce effects. */
 export function impaired(ctx: PluginContext): boolean {
+  if (ctx.ability.impaired !== undefined) return ctx.ability.impaired;
   return ctx.ability.mode === 'simulated' || ctx.self.status.drunk || ctx.self.status.poisoned;
 }
 /** Vortox overrides malady freedom: the delivered Townsfolk information must be false. */
 export function forcedFalseInformation(ctx: PluginContext): boolean {
-  return !!ctx.informationPolicy?.falseTownsfolk && ctx.self.team === 'townsfolk';
+  return !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
+    || ctx.ability.mode === 'actual' && ctx.character?.(ctx.ability.role)?.team === 'townsfolk');
 }
 /** Trusted player snapshots must stay inside plugins. */
 export function playerRef(player: PlayerRef): PlayerRef {

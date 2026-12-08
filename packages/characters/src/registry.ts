@@ -1,3 +1,24 @@
+import { puzzlemaster } from './outsiders/puzzlemaster.js';
+import { lleech } from './demons/lleech.js';
+import { ogre } from './outsiders/ogre.js';
+import { bountyHunter } from './townsfolk/bounty-hunter.js';
+import { huntsman } from './townsfolk/huntsman.js';
+import { damsel } from './outsiders/damsel.js';
+import { marionette } from './minions/marionette.js';
+import { plagueDoctor } from './outsiders/plague-doctor.js';
+import { boffin } from './minions/boffin.js';
+import { pixie } from './townsfolk/pixie.js';
+import { hermit } from './outsiders/hermit.js';
+import { lycanthrope } from './townsfolk/lycanthrope.js';
+import { preacher } from './townsfolk/preacher.js';
+import { cannibal } from './townsfolk/cannibal.js';
+import { alchemist } from './townsfolk/alchemist.js';
+import { mezepheles } from './minions/mezepheles.js';
+import { yaggababble } from './demons/yaggababble.js';
+import { villageIdiot } from './townsfolk/village-idiot.js';
+import { lordOfTyphon } from './demons/lord-of-typhon.js';
+import { heretic } from './outsiders/heretic.js';
+import { politician } from './outsiders/politician.js';
 import { magician } from './townsfolk/magician.js';
 import { poppyGrower } from './townsfolk/poppy-grower.js';
 import { widow } from './minions/widow.js';
@@ -124,6 +145,27 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  puzzlemaster,
+  lleech,
+  ogre,
+  bountyHunter,
+  huntsman,
+  damsel,
+  marionette,
+  plagueDoctor,
+  boffin,
+  pixie,
+  hermit,
+  lycanthrope,
+  preacher,
+  cannibal,
+  alchemist,
+  mezepheles,
+  yaggababble,
+  villageIdiot,
+  lordOfTyphon,
+  heretic,
+  politician,
   alsaahir,
   princess,
   harpy,

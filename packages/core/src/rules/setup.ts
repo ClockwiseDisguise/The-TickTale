@@ -4,7 +4,7 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { validateSetupKernel } from './game-setup.js';
 import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
-import { setupDistributions } from './setup-character-rules.js';
+import { resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 import type { SetupComposition, SetupTeam } from './setup-composition.js';
@@ -31,6 +31,7 @@ export interface SetupSeat {
 /** An explicit numeric choice belonging to the setup modifier on this seat. */
 export interface SetupSeatWithOutsiderAdjustment extends SetupSeat {
   readonly outsiderAdjustment?: number;
+  readonly choices?: Readonly<Record<string, RoleId>>;
 }
 
 export function outsiderAdjustmentAlternatives(role: RoleId, registry: CharacterRegistry): readonly number[] | undefined {
@@ -109,13 +110,16 @@ export function expectedSetupCompositionForSeats(
   const active: SetupParticipant[] = [];
   const required = new Set<RoleId>();
   const seen = new Set<RoleId>();
-  for (const { seat, role } of presets) {
+  for (const { seat, role, choices } of presets) {
     if (seen.has(role)) continue;
     seen.add(role);
     const character = registry.get(role);
     if (!character || !validateCharacterContract(character).ok) return null;
-    active.push({ player: { seat, role, alignment: 'good' }, character });
-    for (const extra of character.setup?.extraRoles ?? []) {
+    let owner: SetupParticipant;
+    try { owner = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, { seats: presets, scriptRoles: registry.all().map(p => p.id), registry }, choices); }
+    catch { return null; }
+    active.push(owner);
+    for (const extra of owner.character.setup?.extraRoles ?? []) {
       const target = registry.get(extra);
       if (!target || !validateCharacterContract(target).ok) return null;
       required.add(extra);
@@ -219,22 +223,47 @@ interface PoolPlanSearch {
 
 /** The distribution depends on the sum of numeric choices, so keep one assignment
  * per reachable total instead of expanding the full Cartesian product. */
-function modifierPresets(roles: readonly RoleId[], registry: CharacterRegistry): SetupSeatWithOutsiderAdjustment[][] {
-  let variants = new Map<number, SetupSeatWithOutsiderAdjustment[]>([[0, []]]);
+function modifierPresets(roles: readonly RoleId[], scriptRoles: readonly RoleId[], registry: CharacterRegistry): SetupSeatWithOutsiderAdjustment[][] {
+  let variants: SetupSeatWithOutsiderAdjustment[][] = [[]];
+  const view = { scriptRoles, seats: roles.map((role, index) => ({ role, seat: index + 1 })), registry };
   for (const [index, role] of roles.entries()) {
-    const alternatives = outsiderAdjustmentAlternatives(role, registry) ?? [undefined];
-    const next = new Map<number, SetupSeatWithOutsiderAdjustment[]>();
-    for (const [total, presets] of variants) {
-      for (const value of alternatives) {
-        const sum = total + (value ?? 0);
-        if (!next.has(sum)) next.set(sum, [...presets, {
-          seat: index + 1, role, ...(value === undefined ? {} : { outsiderAdjustment: value }),
-        }]);
+    const character = registry.get(role)!;
+    let choices: Readonly<Record<string, RoleId>>[] = [{}];
+    if (character.setup?.dynamic) for (const requirement of character.setup.requirements ?? []) {
+      const candidates = requirement.candidates(view);
+      choices = choices.flatMap(prior => candidates.map(value => ({ ...prior, [requirement.id]: value })));
+      if (choices.length > 4096) return [];
+    }
+    const next = new Map<string, SetupSeatWithOutsiderAdjustment[]>();
+    for (const presets of variants) for (const selected of choices) {
+      const owner = resolveSetupParticipant({ player: { seat: index + 1, role, alignment: 'good' }, character }, view, selected);
+      const delta = owner.character.setup?.outsiderDelta;
+      for (const value of Array.isArray(delta) ? delta : [undefined]) {
+        const result = [...presets, { seat: index + 1, role, ...(value === undefined ? {} : { outsiderAdjustment: value }),
+          ...(Object.keys(selected).length ? { choices: selected } : {}) }];
+        const key = `${result.reduce((total, p) => total + (p.outsiderAdjustment ?? 0), 0)}:${JSON.stringify(result.map(p => p.choices ?? {}))}`;
+        if (!next.has(key)) next.set(key, result);
       }
     }
-    variants = next;
+    variants = [...next.values()];
+    if (variants.length > 4096) return [];
   }
-  return [...variants.values()];
+  return variants;
+}
+
+function includeRequiredSetupRoles(presets: readonly SetupSeatWithOutsiderAdjustment[], scriptRoles: readonly RoleId[], registry: CharacterRegistry): SetupSeatWithOutsiderAdjustment[] {
+  const fixed = [...presets];
+  const included = new Set(fixed.map(p => p.role));
+  for (let index = 0; index < fixed.length; index++) {
+    const preset = fixed[index]!;
+    const character = registry.get(preset.role);
+    if (!character) continue;
+    const owner = resolveSetupParticipant({ player: { ...preset, alignment: 'good' }, character }, { scriptRoles, seats: fixed, registry }, preset.choices);
+    for (const role of owner.character.setup?.extraRoles ?? []) if (!included.has(role)) {
+      included.add(role); fixed.push({ role, seat: fixed.length + 1 });
+    }
+  }
+  return fixed;
 }
 
 /** Resolve setup modifiers before drawing the ordinary roles. Search alternatives,
@@ -248,26 +277,27 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
   const roles = [...new Set(script.roles)].filter((id) => registry.has(id));
   const modifiers = roles.filter((id) => {
     const setup = registry.get(id)?.setup;
-    return setup && (setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length);
+    return setup && (setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length || setup.dynamic);
   });
   // Bound work for custom scripts. Unsupported/ambiguous declarations do not
   // produce an automatic plan; the canonical validator remains authoritative.
   if (modifiers.length > 10) return { ...none, tooManyModifiers: true };
-  const ordinary = roles.filter((id) => !modifiers.includes(id));
+  const ordinary = roles.filter((id) => !modifiers.includes(id)).flatMap(id => Array.from({ length: registry.get(id)?.setup?.maxInstances ?? 1 }, () => id));
   const plans: SetupPoolPlan[] = [];
   const required = new Map<SetupTeam, number>();
   let unresolvable = false;
   let negativeSlots = false;
   for (let mask = 0; mask < 2 ** modifiers.length; mask++) {
     const selected = modifiers.filter((_, index) => (mask & (1 << index)) !== 0);
-    for (const fixed of modifierPresets(selected, registry)) {
+    for (const variant of modifierPresets(selected, script.roles, registry)) {
+      const fixed = includeRequiredSetupRoles(variant, script.roles, registry);
       const target = expectedSetupCompositionForSeats(count, fixed, registry);
       if (!target) {
         unresolvable = true;
         continue;
       }
       const pools = SETUP_TEAMS.map((team) => ({
-        roles: ordinary.filter((id) => registry.get(id)?.team === team),
+        roles: ordinary.filter((id) => registry.get(id)?.team === team && !fixed.some(p => p.role === id)),
         count: target[team] - fixed.filter((preset) => registry.get(preset.role)?.team === team).length,
       }));
       if (pools.some((pool) => pool.count < 0)) {

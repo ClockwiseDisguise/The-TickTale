@@ -48,6 +48,9 @@ export interface NominationResponse {
 }
 
 export interface ExecutionEvent {
+  /** Present on settled executions. Legacy/manual event fixtures may omit it. */
+  readonly died?: boolean;
+  readonly deceasedIdentity?: { readonly role: RoleId; readonly team: Team; readonly alignment: Alignment };
   readonly player: PlayerRef;
   /** The nomination whose tally led to this execution; absent for ability-directed executions. */
   readonly nominator?: PlayerRef;
@@ -116,6 +119,7 @@ export type PublicClaim =
   | { readonly type: 'statement'; readonly text: string } // 仅文字陈述，然后将该陈述公开给所有人
   | { // 猜测场上玩家对应的角色，比如猎手开枪、爪牙猜落难少女、杂耍艺人
       readonly type: 'roleGuess';
+      readonly ability?: string;
       readonly guesses: readonly { readonly target: PlayerRef; readonly role: RoleId }[];
     }
   | { readonly type: 'custom'; readonly tag: string; readonly text?: string }; // 自定义 tag，比如哥布林在自己的 onPublicClaim 中设定当天被处决时直接胜利
@@ -123,6 +127,20 @@ export type PublicClaim =
 export interface PublicClaimEvent {
   readonly player: PlayerRef;
   readonly claim: PublicClaim;
+}
+
+export interface PhraseTriggeredEvent {
+  readonly player: PlayerRef;
+  readonly phraseKey: string;
+  readonly channel: 'public' | 'private';
+  readonly count: number;
+  readonly intentId: string;
+}
+
+export interface StorytellerActionEvent {
+  readonly abilityId: string;
+  readonly targets: readonly PlayerRef[];
+  readonly intentId: string;
 }
 
 /**
@@ -220,6 +238,7 @@ export type NightAction = (ctx: NightContext) => Promise<void>;
  * 补插行动仍归排期者；酒鬼以显式 simulated 模式转发伪装角色。
  */
 export interface NightScheduleView {
+  readonly character?: (role: RoleId) => import('./character-plugin.js').CharacterPlugin | undefined;
   readonly revived?: boolean;
   readonly self: SelfPlayerRef;
   readonly players: readonly PluginPlayer[];
@@ -330,6 +349,7 @@ export type WinCheckTrigger =
  * 插件可以自定。
  */
 export interface GameVerdict {
+  readonly playerVerdicts?: Readonly<Record<number, 'win' | 'lose'>>;
   readonly winner: Alignment;
   readonly reason: string;
 }
@@ -361,6 +381,8 @@ export type WinConditionEvaluator = (
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
 export interface PassiveModifier {
+  /** Pure external projection, also used for legal information candidates. */
+  externalIdentityRegistration?(ctx: PluginContext, target: PlayerRef, event: IdentityRegistrationEvent, current: RegisteredIdentity): RegisteredIdentity | Promise<RegisteredIdentity>;
   /** Synchronous read-only preview. Must not query registration, write state or open decisions. */
   deathPreview?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | 'needsRuling';
   /** Pure restriction on the lethal effect itself; piercing immunity does not bypass it. */
@@ -405,6 +427,10 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  readonly winTransform?: (ctx: PluginContext, verdict: GameVerdict) => GameVerdict | Promise<GameVerdict>;
+  readonly onFinalVerdict?: (ctx: PluginContext, verdict: GameVerdict) => GameVerdict | Promise<GameVerdict>;
+  readonly onPhraseTriggered?: (ctx: PluginContext, event: PhraseTriggeredEvent) => Promise<void>;
+  readonly onStorytellerAction?: (ctx: PluginContext, event: StorytellerActionEvent) => Promise<void>;
   readonly onRevived?: (ctx: PluginContext) => Promise<void>;
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
   readonly onRoleChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: RoleId; readonly after: RoleId }) => Promise<void>;

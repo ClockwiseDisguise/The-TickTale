@@ -52,7 +52,7 @@ function makeHarness(options: {
     seat: options.selfSeat, role: selfRole, alignment: 'good'
   }, state);
   const journal = fixtureJournal({ seat: options.selfSeat, role: selfRole, mode: 'actual' });
-  const ctx = {
+  const ctx = { character: (id: string) => officialCharacters.find(plugin => plugin.id === id),
     ...journal,
     effects: effects.effects,
     ability: effects.ability,
@@ -119,7 +119,7 @@ function makeHarness(options: {
 /** 排期钩子只需要视图，不需要完整上下文。 */
 function scheduleView(harness: Harness, nightNumber: number): NightScheduleView {
   return {
-    self: harness.ctx.self,
+    character: harness.ctx.character, self: harness.ctx.self,
     players: harness.ctx.players,
     state: harness.ctx.state,
     ability: harness.ctx.ability,
@@ -219,16 +219,16 @@ describe('酒鬼', () => {
   });
   it('候选只取剧本内的已实现镇民', () => {
     const scriptRoles = ['drunk', 'washerwoman', 'empath', 'imp'] as RoleId[];
-    expect(drunkDisguiseCandidates({
+    expect(drunkDisguiseCandidates({ registry: createCharacterRegistry(officialCharacters),
       seats: [{ seat: 1, role: 'drunk' }],
       scriptRoles,
     })).toEqual(['washerwoman', 'empath']);
-    expect(drunkDisguiseCandidates({
+    expect(drunkDisguiseCandidates({ registry: createCharacterRegistry(officialCharacters),
       seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }],
       scriptRoles,
     })).toEqual(['empath']);
     // 剧本内镇民都在场时也只退回剧本内的镇民，不会跑出剧本。
-    expect(drunkDisguiseCandidates({
+    expect(drunkDisguiseCandidates({ registry: createCharacterRegistry(officialCharacters),
       seats: [
         { seat: 1, role: 'drunk' },
         { seat: 2, role: 'washerwoman' },
@@ -269,10 +269,10 @@ describe('酒鬼', () => {
   });
   it('候选规则与声明一致：优先不在场镇民，全在场时退回全部', () => {
     const scriptRoles = officialCharacters.map(plugin => plugin.id);
-    expect(drunkDisguiseCandidates({ seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }], scriptRoles }).toSorted())
+    expect(drunkDisguiseCandidates({ registry: createCharacterRegistry(officialCharacters), seats: [{ seat: 1, role: 'drunk' }, { seat: 2, role: 'washerwoman' }], scriptRoles }).toSorted())
       .toEqual(allTownIds().filter(id => id !== 'washerwoman'));
     const seats = allTownIds().map((role, index) => ({ seat: index + 2, role }));
-    expect(drunkDisguiseCandidates({ seats, scriptRoles }).toSorted()).toEqual(allTownIds());
+    expect(drunkDisguiseCandidates({ registry: createCharacterRegistry(officialCharacters), seats, scriptRoles }).toSorted()).toEqual(allTownIds());
   });
   it('首夜给自己施加醉酒，并按伪装角色的首夜行动值补插行动', async () => {
     const harness = makeHarness({
@@ -512,9 +512,6 @@ const fakeInfo: GameInformation = {
 */
 const firstNightAnswers: readonly unknown[] = [
   'investigator',
-  true, // 确认向爪牙展示互认信息
-  true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortuneteller'],
   [3],
   {
     type: 'twoPlayersOneRole', players: [{
@@ -524,11 +521,7 @@ const firstNightAnswers: readonly unknown[] = [
       }], role: 'librarian'
   },
   {
-    type: 'twoPlayersOneRole', players: [{
-        seat: 4
-      }, {
-        seat: 1
-      }], role: 'drunk'
+    type: 'twoPlayersOneRole', players: [{ seat: 1 }, { seat: 4 }], role: 'drunk'
   },
   fakeInfo,
 ];
@@ -580,14 +573,7 @@ describe('酒鬼接入夜晚管线', () => {
     });
     expect(learns.get(2)).toEqual({
       type: 'twoPlayersOneRole',
-      players: [
-        {
-          seat: 4
-        },
-        {
-          seat: 1
-        },
-      ],
+      players: [{ seat: 1 }, { seat: 4 }],
       role: 'drunk',
     });
     // 酒鬼的假调查员拿到了说书人编的假信息，而不是「座位 5 是投毒者」。
@@ -691,11 +677,7 @@ describe('酒鬼接入夜晚管线', () => {
             }], role: 'librarian'
         }, // 洗衣妇
         {
-          type: 'twoPlayersOneRole', players: [{
-              seat: 4
-            }, {
-              seat: 1
-            }], role: 'drunk'
+          type: 'twoPlayersOneRole', players: [{ seat: 1 }, { seat: 4 }], role: 'drunk'
         }, // 图书管理员
         fakeNightOne, // 酒鬼的假共情者（首夜）
         [3], // 第二夜投毒者毒座位 3
@@ -751,11 +733,7 @@ describe('酒鬼接入夜晚管线', () => {
             }], role: 'librarian'
         }, // 洗衣妇
         {
-          type: 'twoPlayersOneRole', players: [{
-              seat: 4
-            }, {
-              seat: 1
-            }], role: 'drunk'
+          type: 'twoPlayersOneRole', players: [{ seat: 1 }, { seat: 4 }], role: 'drunk'
         }, // 图书管理员
         fakeNightOne, // 酒鬼的假共情者（首夜）
         [2], // 第二夜投毒者毒座位 2，避开复活者

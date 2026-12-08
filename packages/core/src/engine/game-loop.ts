@@ -26,8 +26,8 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import { baseWinVerdict, evaluateWinCondition } from '../rules/win-condition.js';
 import type { ContextFactory } from './context.js';
-import type { PrivateVisitRequest } from './command.js';
-import { abilityPresent } from '../plugin/ability-presence.js';
+import type { Command, PrivateVisitRequest } from './command.js';
+import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
 import type { DeclarationRegistrationAnswer } from '../day/ability-types.js';
 import type { DeclarationRegistration } from '../day/declaration-review.js';
 import type { RegistrationPlan } from '../registration/registration-context.js';
@@ -127,6 +127,8 @@ export interface GameLoopDeps {
  * 调这里；`GameState` 始终是唯一写入对象，循环自己不存跨命令状态。
  */
 export interface GameLoop {
+  recordPhraseTrigger(request: Extract<Command, { type: 'recordPhraseTrigger' }>): Promise<GameLoopResult>;
+  useStorytellerAbility(request: Extract<Command, { type: 'useStorytellerAbility' }>): Promise<GameLoopResult>;
   /** Trusted host approval consumes only this declaration's original confirmation. */
   prepareDeclarationReview(request: PublicClaimRequest): Promise<RegistrationPlan> | undefined;
   cancelDeclarationReview(request: PublicClaimRequest): void;
@@ -157,14 +159,18 @@ export interface GameLoop {
 export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const { state, registry, gateway, deathResolver, contexts, onNightScheduler } = deps;
   let declarationContext: {seat: number; context: PluginContext} | undefined;
-  const bus = createDayBus(state, { registry, buildContext: player => {
-    if (declarationContext?.seat === player.seat) {
-      const context = declarationContext.context;
-      declarationContext = undefined;
-      return context;
-    }
-    return contexts.buildContext(player);
-  } });
+  const bus = createDayBus(state, {
+    registry,
+    buildContext: player => {
+      if (declarationContext?.seat === player.seat) {
+        const context = declarationContext.context;
+        declarationContext = undefined;
+        return context;
+      }
+      return contexts.buildContext(player);
+    },
+    ...(contexts.buildGrantedContext ? { buildGrantedContext: (grant: import('../plugin/granted-ability.js').GrantedAbility) => contexts.buildGrantedContext!(grant) } : {}),
+  });
 
   const isDemon = (request: NightContextRequest): boolean =>
     registry.get(request.role)?.team === 'demon';
@@ -205,7 +211,11 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const checkpoint = async (trigger: WinCheckTrigger): Promise<WinCheckpoint> => {
     const outcome = await evaluateWinCondition(
       state,
-      { registry, buildContext: contexts.buildContext },
+      {
+        registry,
+        buildContext: contexts.buildContext,
+        ...(contexts.buildGrantedContext ? { buildGrantedContext: contexts.buildGrantedContext } : {}),
+      },
       { trigger, base: baseWinVerdict(state, registry) },
     );
     if (outcome.verdict) {
@@ -287,7 +297,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       throw new GameLoopError('cannot execute after the day has ended');
     }
     if (state.dayState.pendingExecution === null) return result();
-    await settleExecution(state, { bus, deathResolver });
+    await settleExecution(state, { bus, registry, deathResolver });
     return result([await checkpoint('execution')]);
   };
 
@@ -303,7 +313,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
     const checkpoints: WinCheckpoint[] = [];
     if (state.dayState.pendingExecution !== null) {
-      await settleExecution(state, { bus, deathResolver });
+      await settleExecution(state, { bus, registry, deathResolver });
       checkpoints.push(await checkpoint('execution'));
       if (state.status === 'ended') {
         return result(checkpoints);
@@ -352,7 +362,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     await confirmDayAction(ctx, '确认受理本次提名', reference);
     const outcome = await acceptDay(state, request, { bus, gateway });
     if (!outcome) return result();
-    await executeSeat(state, outcome.executionSeat, { bus, deathResolver });
+    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver });
     state.dayState.pendingExecution = null;
     return result([await checkpoint('execution')]);
   };
@@ -378,7 +388,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       return { outcome, result: result() };
     }
 
-    await executeSeat(state, outcome.executionSeat, { bus, deathResolver });
+    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver });
     // 贞洁者的立即处决就是今天的处决：此前通过的提名不再执行。
     state.dayState.pendingExecution = null;
     return { outcome, result: result([await checkpoint('execution')]) };
@@ -492,9 +502,81 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const signature = JSON.stringify({ day: state.dayNumber, request });
     if (completedIntent(key, signature)) return result();
     await registry.get(actor.role)?.hooks.onPrivateVisit?.(contexts.buildContext(actor), { player: { seat, alive: actor.alive }, request });
+    if (contexts.buildGrantedContext) {
+      for (const grant of activeGrantedAbilities(state, registry, { seat })) {
+        await registry.get(grant.role)?.hooks.onPrivateVisit?.(contexts.buildGrantedContext(grant), { player: { seat, alive: actor.alive }, request });
+      }
+    }
     completeIntent(key, signature);
     return result([await checkpoint('ability')]);
   };
+  const recordPhraseTrigger = async (request: Extract<Command, { type: 'recordPhraseTrigger' }>): Promise<GameLoopResult> => {
+    const key = `recordPhraseTrigger:${request.intentId}`;
+    const signature = JSON.stringify([state.dayNumber, state.phase, request.seat, request.phraseKey, request.channel, request.count ?? 1]);
+    if (completedIntent(key, signature)) return result();
+    assertRunning(request.type);
+    const player = findPlayer(state, request.seat)!;
+    const event = { player: { seat: player.seat, alive: player.alive }, phraseKey: request.phraseKey,
+      channel: request.channel, count: request.count ?? 1, intentId: request.intentId };
+    const journalKey = `${key}:journal`;
+    if (!completedIntent(journalKey, signature)) {
+      recordGameEvent(state, { audience: { kind: 'truth' }, event: { type: 'phrase.triggered', ...event, player: player.seat } });
+      completeIntent(journalKey, signature);
+    }
+    for (const source of state.players) if (abilityPresent(state, registry, source)) {
+      const hook = registry.get(source.role)?.hooks.onPhraseTriggered;
+      if (!hook) continue;
+      const ctx = contexts.buildContext(source);
+      const deliveryKey = `${key}:ability:${ctx.ability.instanceId}`;
+      if (completedIntent(deliveryKey, signature)) continue;
+      await hook(ctx, event);
+      completeIntent(deliveryKey, signature);
+    }
+    if (contexts.buildGrantedContext) for (const grant of activeGrantedAbilities(state, registry)) {
+      const hook = registry.get(grant.role)?.hooks.onPhraseTriggered;
+      const deliveryKey = `${key}:ability:${grant.id}`;
+      if (!hook || completedIntent(deliveryKey, signature)) continue;
+      await hook(contexts.buildGrantedContext(grant), event);
+      completeIntent(deliveryKey, signature);
+    }
+    completeIntent(key, signature);
+    return result([await checkpoint('ability')]);
+  };
+
+  const useStorytellerAbility = async (request: Extract<Command, { type: 'useStorytellerAbility' }>): Promise<GameLoopResult> => {
+    const key = `useStorytellerAbility:${request.intentId}`;
+    const signature = JSON.stringify([state.dayNumber, state.phase, request.seat, request.abilityId, request.targets, request.instanceId]);
+    if (completedIntent(key, signature)) return result();
+    assertRunning(request.type);
+    const player = findPlayer(state, request.seat)!;
+    const event = { abilityId: request.abilityId, targets: request.targets.map(seat => {
+      const target = findPlayer(state, seat)!; return { seat, alive: target.alive };
+    }), intentId: request.intentId };
+    const ctx = contexts.buildContext(player);
+    if (ctx.ability.active && (!request.instanceId || request.instanceId === ctx.ability.instanceId)) {
+      const hook = registry.get(player.role)?.hooks.onStorytellerAction;
+      const deliveryKey = `${key}:ability:${ctx.ability.instanceId}`;
+      if (hook && !completedIntent(deliveryKey, signature)) {
+        await hook(ctx, event);
+        completeIntent(deliveryKey, signature);
+      }
+    }
+    if (contexts.buildGrantedContext) for (const grant of activeGrantedAbilities(state, registry, { seat: request.seat })) {
+      if (!request.instanceId || request.instanceId === grant.id) {
+        const hook = registry.get(grant.role)?.hooks.onStorytellerAction;
+        const deliveryKey = `${key}:ability:${grant.id}`;
+        if (hook && !completedIntent(deliveryKey, signature)) {
+          await hook(contexts.buildGrantedContext(grant), event);
+          completeIntent(deliveryKey, signature);
+        }
+      }
+    }
+    completeIntent(key, signature);
+    const checkpoints = [await checkpoint('ability')];
+    if (state.phase === 'day') announcePublicLifecycle();
+    return result(checkpoints);
+  };
+
   const judgeMadness = async (target: number, evidence: string, intentId: string): Promise<GameLoopResult> => {
     const player = findPlayer(state, target);
     if (!player) throw new GameLoopError('unknown madness target');
@@ -507,7 +589,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       if (!abilityPresent(state, registry, source)) continue;
       const response = await registry.get(source.role)?.hooks.onMadness?.(contexts.buildContext(source), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
       if (!response?.immediateExecution || !executionAllowed) continue;
-      await executeSeat(state, response.immediateExecution.seat, { bus, deathResolver });
+      await executeSeat(state, response.immediateExecution.seat, { bus, registry, deathResolver });
       if (state.phase === 'day') {
         state.dayState.pendingExecution = null;
         delete state.dayState.acceptedNomination;
@@ -516,6 +598,21 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       const checkpoints = [await checkpoint('execution')];
       if (state.phase === 'day') announcePublicLifecycle();
       return result(checkpoints);
+    }
+    if (contexts.buildGrantedContext) {
+      for (const grant of activeGrantedAbilities(state, registry)) {
+        const response = await registry.get(grant.role)?.hooks.onMadness?.(contexts.buildGrantedContext(grant), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
+        if (!response?.immediateExecution || !executionAllowed) continue;
+        await executeSeat(state, response.immediateExecution.seat, { bus, registry, deathResolver });
+        if (state.phase === 'day') {
+          state.dayState.pendingExecution = null;
+          delete state.dayState.acceptedNomination;
+        }
+        completeIntent(key, signature);
+        const checkpoints = [await checkpoint('execution')];
+        if (state.phase === 'day') announcePublicLifecycle();
+        return result(checkpoints);
+      }
     }
     completeIntent(key, signature);
     // Hooks can resolve an entire batch of direct ability deaths without asking
@@ -587,6 +684,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   }
 
   return {
+    recordPhraseTrigger, useStorytellerAbility,
     approveDeclaration, prepareDeclarationReview, cancelDeclarationReview,
     get canInterruptDay() { return interruption.available; },
     interruptPublicClaim: async request => {

@@ -13,18 +13,20 @@ export interface SetupPreset extends SetupSeatWithOutsiderAdjustment { choices?:
 export function randomSetupPresets(script: SetupScript, count: number, registry: CharacterRegistry, random: RandomSource): SetupPreset[] | null {
   for (const plan of random.shuffle(poolPlans(script, count, registry))) {
     const adjustments = new Map(plan.fixed.map(preset => [preset.role, preset.outsiderAdjustment]));
+    const fixedChoices = new Map(plan.fixed.map(preset => [preset.role, preset.choices]));
     for (let attempt = 0; attempt < 64; attempt++) {
       const picked = [...plan.fixed.map(preset => preset.role), ...plan.pools.flatMap(pool => random.shuffle(pool.roles).slice(0, pool.count))];
       const presets: SetupPreset[] = random.shuffle(picked).map((role, index) => {
         const outsiderAdjustment = adjustments.get(role);
-        return { seat: index + 1, role, ...(outsiderAdjustment === undefined ? {} : { outsiderAdjustment }) };
+        const choices = fixedChoices.get(role);
+        return { seat: index + 1, role, ...(outsiderAdjustment === undefined ? {} : { outsiderAdjustment }), ...(choices ? { choices } : {}) };
       });
       const view = { seats: presets, scriptRoles: script.roles, registry };
       for (const preset of presets) {
         const choices: Record<string, RoleId> = {};
         for (const requirement of registry.get(preset.role)?.setup?.requirements ?? []) {
           const candidates = requirement.candidates(view);
-          if (candidates.length) choices[requirement.id] = random.pick(candidates);
+          if (candidates.length) choices[requirement.id] = preset.choices?.[requirement.id] ?? random.pick(candidates);
         }
         if (Object.keys(choices).length) preset.choices = choices;
       }

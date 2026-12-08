@@ -1,0 +1,16 @@
+import type { InteractionHooks } from '@ticktale/core';
+import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
+const policies: Record<string, InteractionHooks> = {
+  'cannibal-butler': { onAbilityAcquired: async ctx => {
+    if (ctx.ability.role === 'butler' && comesFromGrantedRole(ctx, 'cannibal')) await ctx.inform({ type: 'roleInPlay', role: 'butler' });
+  } },
+  'cannibal-princess': { onAbilityAcquired: async ctx => {
+    if (ctx.ability.role !== 'princess' || !comesFromGrantedRole(ctx, 'cannibal')) return;
+    const seed = ctx.gameFlags.get(`interaction.cannibal.princess.${ctx.self.seat}`) as { firstDay: number; nominees: number[]; executed: boolean } | undefined;
+    if (seed?.firstDay === ctx.clock.dayNumber) await ctx.update(d => { d.state.princess = seed; });
+  } },
+  'cannibal-juggler': { onAbilityAcquired: async ctx => {
+    if (ctx.ability.role === 'juggler' && comesFromGrantedRole(ctx, 'cannibal')) await ctx.gameFlags.set(`interaction.cannibal.juggler.${ctx.ability.instanceId}`, true);
+  } },
+};
+export const cannibalGrantInteractions = grantedRoleRules('cannibal-', policies);

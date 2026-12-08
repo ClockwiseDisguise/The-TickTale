@@ -1,10 +1,13 @@
 import {recordGameEvent} from '../journal/index.js';
+import { applyExternalRegistration } from './external-registration.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { statusOf } from '../domain/status.js';
 import type { IdentityReading, RegisteredIdentity, RegistrationQuery } from './registration-context.js';
+import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { IdentityRegistrationResponder } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -28,6 +31,7 @@ export interface IdentityRegistrationResolverDeps {
    * 只在插件声明了应答者时调用；角色自己判断登记能力是否生效。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+  readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
 
@@ -57,14 +61,22 @@ export function createIdentityRegistrationResolver(
     const player = findOccupied(state, target);
     const truth = truthOf(player, deps.registry);
 
-    const respond = deps.registry.get(player.role)?.hooks.onIdentityRegistration;
-    if (!respond) {
-      return truth;
-    }
+    const primaryRespond = isAbilitySilenced(state, deps.registry, player.seat, player.role) ? undefined : deps.registry.get(player.role)?.hooks.onIdentityRegistration;
+    const grantedResponders = deps.buildGrantedContext
+      ? activeGrantedAbilities(state, deps.registry, { seat: player.seat, allowDead: true })
+        .map(grant => ({ grant, respond: deps.registry.get(grant.role)?.hooks.onIdentityRegistration }))
+        .filter((item): item is { grant: GrantedAbility; respond: IdentityRegistrationResponder } => !!item.respond)
+      : [];
+    const hasExternal = state.players.some(owner => deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration)
+      || state.grantedAbilities?.some(grant => deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration);
+    if (!primaryRespond && !grantedResponders.length && !hasExternal) return truth;
 
     // Materialize the target's host context before taking the authority snapshot,
     // since legacy state restoration may initialize its ability identity on first build.
-    const context = await deps.buildContext(player);
+    const primaryContext = primaryRespond ? await deps.buildContext(player) : undefined;
+    const grantedContexts = await Promise.all(
+      grantedResponders.map(async item => ({ respond: item.respond, context: await deps.buildGrantedContext!(item.grant) })),
+    );
 
     // Transactions revise private memory/effects; public truth may also change
     // through death or role settlement between queries on the same context.
@@ -75,7 +87,19 @@ export function createIdentityRegistrationResolver(
       return cached;
     }
 
-    const pending = askResponder(player, truth, respond, reading, askerSeat, deps, query, context).then(answer => {
+    const runChain = async (): Promise<RegisteredIdentity> => {
+      let current = truth;
+      if (primaryRespond && primaryContext) {
+        current = await askResponder(player, current, primaryRespond, reading, askerSeat, deps, query, primaryContext);
+      }
+      for (const item of grantedContexts) {
+        current = await askResponder(player, current, item.respond, reading, askerSeat, deps, query, item.context);
+      }
+      return validateAnswer(player, await applyExternalRegistration(state, deps, target,
+        { askerSeat, reading, truth, ...(query ? { query } : {}) }, current), deps.registry);
+    };
+
+    const pending = runChain().then(answer => {
       // Interactive registration can wait just like an information plan. Never let
       // an answer authorized before a status/identity change drive later effects.
       if (authorityKey() !== authority) throw new IdentityRegistrationError('stale identity registration');

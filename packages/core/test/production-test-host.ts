@@ -13,7 +13,7 @@ export function createTestHost(state:GameState,registry:CharacterRegistry,gatewa
   }
   const pluginStates=new Map<number,PluginState>(state.players.map(player=>[player.seat,{}]));
   let factory!:ContextFactory;
-  const deathResolver=createDeathResolver(state,{registry,buildContext:player=>factory.buildContext(player)});
+  const deathResolver=createDeathResolver(state,{registry,buildContext:player=>factory.buildContext(player),buildGrantedContext:grant=>factory.buildGrantedContext!(grant)});
   factory=createContextFactory({state,registry,gateway,pluginStates,deathResolver,
     random:{next:()=>0,int:()=>0,pick:items=>items[0]!,shuffle:items=>items},
   });

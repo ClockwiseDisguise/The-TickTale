@@ -1,4 +1,4 @@
-import type { CharacterPlugin, SetupRule } from '../plugin/character-plugin.js';
+import type { CharacterPlugin, SetupCandidateView, SetupRule } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { RoleId } from '../domain/role.js';
 import type { SetupDistribution, SetupIssueReporter, SetupPlayer } from './game-setup.js';
@@ -6,6 +6,15 @@ import type { SetupDistribution, SetupIssueReporter, SetupPlayer } from './game-
 export interface SetupParticipant {
   readonly player: SetupPlayer;
   readonly character: CharacterPlugin;
+}
+
+/** Resolve only plugin-declared setup data; role identities stay outside the kernel. */
+export function resolveSetupParticipant(owner: SetupParticipant, view: SetupCandidateView, choices: Readonly<Record<string, RoleId>> = {}): SetupParticipant {
+  const setup = owner.character.setup;
+  if (!setup?.dynamic) return owner;
+  const resolved = setup.dynamic(view, choices);
+  return { ...owner, character: { ...owner.character, setup: { ...setup, ...resolved,
+    extraRoles: [...new Set([...(setup.extraRoles ?? []), ...(resolved.extraRoles ?? [])])] } } };
 }
 
 interface SetupRuleContext {
@@ -43,11 +52,12 @@ export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
   const repeatedRoles = new Set(ctx.active.filter((owner) =>
     hasRule(owner, 'replace-minions-with-self') || hasRule(owner, 'majority-self'),
   ).map(({ player }) => player.role));
-  const seen = new Set<RoleId>();
+  const seen = new Map<RoleId, number>();
   for (const { player, character } of ctx.participants) {
     const path = `players[seat=${player.seat}]`;
-    if (seen.has(player.role) && !repeatedRoles.has(player.role)) ctx.report('duplicate-role', `${path}.role`, 'role cannot appear more than once');
-    seen.add(player.role);
+    const count = (seen.get(player.role) ?? 0) + 1;
+    if (count > (character.setup?.maxInstances ?? 1) && !repeatedRoles.has(player.role)) ctx.report('duplicate-role', `${path}.role`, 'role exceeds its declared capacity');
+    seen.set(player.role, count);
     const expectedAlignment = noEvil ? 'good' : character.team === 'demon' || character.team === 'minion' ? 'evil' : 'good';
     const exempt = !noEvil && (character.team === 'traveler' || (character.team === 'townsfolk' && evilTownsfolk));
     if (ctx.checkAlignments !== false && ((!exempt && player.alignment !== expectedAlignment) || !['good', 'evil'].includes(player.alignment))) {
@@ -58,8 +68,28 @@ export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
     ctx.report('evil-townsfolk-count', 'players', 'setup requires exactly one evil townsfolk');
   }
   checkNeighbors(ctx);
+  checkTopology(ctx);
 
   return setupDistributions({ ...ctx, count: Object.values(ctx.actual).reduce((sum, value) => sum + value, 0) });
+}
+
+function checkTopology(ctx: SetupRuleContext): void {
+  const seats = ctx.participants;
+  const eligible = seats.map(({ character, player }) => character.team === 'minion' || character.team === 'demon' || player.alignment === 'evil');
+  for (const owner of ctx.active) {
+    if (owner.character.setup?.seatTopology !== 'evil-contiguous-demon-interior') continue;
+    const index = seats.findIndex(p => p.player.seat === owner.player.seat);
+    const size = seats.length;
+    const inLine = new Set<number>([index]);
+    for (const step of [-1, 1]) for (let distance = 1; distance < size; distance++) {
+      const next = (index + step * distance + size) % size;
+      if (!eligible[next]) break;
+      inLine.add(next);
+    }
+    const interior = eligible[(index + size - 1) % size] && eligible[(index + 1) % size];
+    const allIncluded = seats.every(({ character }, i) => character.team !== 'minion' && character.team !== 'demon' || inLine.has(i));
+    if (!interior || !allIncluded) ctx.report('seat-topology', `players[seat=${owner.player.seat}]`, 'mandatory evil characters must form one cyclic line with the declaring demon inside it');
+  }
 }
 
 /** 配比查询与两种校验入口共享的唯一数学内核；缺少完整指派时不猜军团配比。 */

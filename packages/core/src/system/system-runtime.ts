@@ -2,7 +2,8 @@ import type { GameState } from '../domain/game-state.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { gameInformationSchema, recordGameEvent, type GameInformation } from '../journal/index.js';
-import { abilityPresent } from '../plugin/ability-presence.js';
+import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { Storyteller } from '../ports/storyteller.js';
@@ -10,10 +11,12 @@ import type { StorytellerQuestion } from '../storyteller/decision-point.js';
 import type { InformationDelivery, SystemNightPlan, SystemPlanView } from './system-ability.js';
 
 interface SystemRuntimeDeps {
+  readonly allowsInformation?: (seat: number, message: GameInformation) => boolean;
   readonly random: import('../ports/random-source.js').RandomSource;
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   readonly buildContext: (player: Player) => PluginContext;
+  readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext;
   readonly nextActionId: () => string;
   readonly decide: (question: StorytellerQuestion) => Promise<unknown>;
   readonly beforeInformation?: (seat: number, message: GameInformation, actionId: string, delivery: InformationDelivery) => Promise<void>;
@@ -30,10 +33,16 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
       nightNumber: state.dayNumber + 1,
       players: context.players,
       scriptRoles: context.scriptRoles.map(role => ({ ...role, name: role.id })),
-      contexts: state.players.filter(player => abilityPresent(state, registry, player)).map(player => {
-        const own = buildContext(player);
-        return { self: own.self, players: own.players, state: own.state, ability: own.ability };
-      }),
+      contexts: [
+        ...state.players.filter(player => abilityPresent(state, registry, player)).map(player => {
+          const own = buildContext(player);
+          return { self: own.self, players: own.players, state: own.state, ability: own.ability };
+        }),
+        ...(deps.buildGrantedContext ? activeGrantedAbilities(state, registry).map(grant => {
+          const own = deps.buildGrantedContext!(grant);
+          return { self: own.self, players: own.players, state: own.state, ability: own.ability };
+        }) : []),
+      ],
     };
   }
 
@@ -68,16 +77,27 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
           if (!result) return undefined;
           projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
         }
+        if (deps.buildGrantedContext) {
+          for (const grant of activeGrantedAbilities(state, registry)) {
+            const project = registry.get(grant.role)?.recognition?.project;
+            if (!project) continue;
+            const result = project(deps.buildGrantedContext(grant), projected);
+            if (!result) return undefined;
+            projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
+          }
+        }
         return projected;
       },
       random: deps.random,
       storyteller: { decide: decide as Storyteller['decide'] },
       inform: async (recipientSeats, message) => {
-        const recipients = [...new Set(recipientSeats)];
-        if (!recipients.length || recipients.some(seat => !findPlayer(state, seat))) {
+        const requested = [...new Set(recipientSeats)];
+        if (!requested.length || requested.some(seat => !findPlayer(state, seat))) {
           throw new Error('invalid system information recipients');
         }
         const actualMessage = gameInformationSchema.parse(message);
+        const recipients = requested.filter(seat => deps.allowsInformation?.(seat, actualMessage) !== false);
+        if (!recipients.length) return;
         const delivery = { batchId: `${actionId}:delivery:${++batch}`, recipientSeats: recipients };
         await deps.beforeInformation?.(recipients[0]!, actualMessage, actionId, delivery);
         delivered = true;

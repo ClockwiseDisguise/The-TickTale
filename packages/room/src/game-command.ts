@@ -12,6 +12,8 @@ import { RoomError } from './errors.js';
 export type RoomPublicClaim = PublicClaim | { readonly type:'roleGuess';readonly guesses:readonly {readonly target:number;readonly role:string}[] }
   | { readonly type:'teamGuess';readonly guesses:readonly {readonly target:number;readonly team:'minion'|'demon'}[] };
 export type RoomGameCommand =
+  | Omit<Extract<Command, { type: 'recordPhraseTrigger' }>, 'actor'>
+  | Omit<Extract<Command, { type: 'useStorytellerAbility' }>, 'actor'>
   | { readonly type: 'privateVisit'; readonly request: DayPrivateVisitRequest; readonly intentId: string }
   | { readonly type: 'judgeMadness'; readonly target: number; readonly evidence: string; readonly intentId: string }
   | { readonly type: 'execute' }
@@ -27,6 +29,7 @@ export type RoomGameCommand =
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 
 const STORYTELLER_COMMANDS: ReadonlySet<string> = new Set([
+  'recordPhraseTrigger', 'useStorytellerAbility',
   'judgeMadness',
   'execute', 'nominations', 'startVote', 'lastCall', 'extend', 'enterDay', 'endDay', 'enterNight', 'endNominations', 'storytellerKill', 'forceEnd', 'reviewDeclaration',
 ]);
@@ -52,6 +55,10 @@ function playerActor(actor: CommandActor): PlayerActor {
 /** 把已认证操作者绑定进 core 命令；未知类型按不可信输入直接拒绝。 */
 export function toEngineCommand(action: RoomGameCommand, actor: CommandActor): Command {
   switch (action.type) {
+    case 'recordPhraseTrigger':
+      return { ...action, actor: storytellerActor(actor) };
+    case 'useStorytellerAbility':
+      return { ...action, actor: storytellerActor(actor) };
     case 'privateVisit':
       return { ...action, actor: playerActor(actor) };
     case 'judgeMadness':

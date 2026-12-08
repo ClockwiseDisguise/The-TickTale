@@ -16,6 +16,7 @@ import { runDeathTriggers } from './stages/death-triggers.js';
 import { runWillDeath } from './stages/will-die.js';
 import { conditionalPrevention } from './stages/conditional-prevention.js';
 import { DeathPipelineError } from './death-errors.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 
 // 错误类住在独立叶子模块；这里继续转出，
 // 保持既有导入路径可用。
@@ -34,6 +35,7 @@ export interface DeathResolverDeps {
    * 交付真实上下文；被动与死亡钩子自行判断醉毒、模拟模式和效果清理。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+  readonly buildGrantedContext?: (grant: import('../plugin/granted-ability.js').GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
 /**
@@ -113,6 +115,8 @@ export function createDeathResolver(
           } else if (intent.replaceLethal) {
             await intent.replaceLethal();
           } else if (applyDeath(target)) {
+            const team = deps.registry.get(target.role)?.team;
+            if (team) intent.onDeathCommitted?.(Object.freeze({ role: target.role, team, alignment: target.alignment }));
             // Stage 3. The snapshot reads alive: false — hooks observe the
             // death, not the dying.
             frame.deaths.push({ seat: target.seat, alive: false });
@@ -140,13 +144,13 @@ export function createDeathResolver(
           type: 'death.resolved',
           ...(bypassedPreventions.length ? {
             bypassedPreventions: bypassedPreventions.map(prevention => ({
-              seat: prevention.player.seat,
+              seat: prevention.player.seat === STORYTELLER_SEAT ? null : prevention.player.seat,
               role: prevention.plugin,
             })),
           } : {}),
           ...(preventedBy.length ? {
             preventedBy: preventedBy.map(prevention => ({
-              seat: prevention.player.seat,
+              seat: prevention.player.seat === STORYTELLER_SEAT ? null : prevention.player.seat,
               role: prevention.plugin,
             })),
           } : {}),

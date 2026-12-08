@@ -33,6 +33,13 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('alignment'), alignment }),
+    z.strictObject({ type: z.literal('preacherChosen') }),
+    z.strictObject({ type: z.literal('secretWord'), word: z.string().min(1).max(200) }),
+    z.strictObject({ type: z.literal('secretPhrase'), phrase: z.string().min(1).max(2000) }),
+    z.strictObject({ type: z.literal('puzzlemasterDemon'), player: ref }),
+    z.strictObject({ type: z.literal('bountyHunterPlayer'), player: ref }),
+    z.strictObject({ type: z.literal('villageIdiotAlignment'), player: ref, alignment }),
     z.strictObject({ type: z.literal('madnessAlignment'), player: ref, alignment }),
     z.strictObject({ type: z.literal('kingRole'), role }),
     z.strictObject({ type: z.literal('kingKnown'), player: ref }),
@@ -127,6 +134,7 @@ const ability = {
 };
 const abilityLineage = boundedArray(z.strictObject({role, mode: z.enum(['actual', 'simulated'])}));
 export const journalEventSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('phrase.triggered'), player: seat, phraseKey: role, channel: z.enum(['public', 'private']), count: z.number().int().positive().max(1000), intentId: role }),
     z.strictObject({type:z.literal('information.rulingRecorded'),...ability,reference:z.json(),policy:z.enum(['truthful','unrestricted','false','oneTrue','bothFalse','helpful','unhelpful']),abilityInstanceId:role.optional()}),
     z.strictObject({type:z.literal('interaction.applied'),ruleId:z.string().min(1).max(256),revision:z.string().min(1).max(256),stage:z.string().min(1).max(128)}),
     z.strictObject({type:z.literal('attack.declared'),...ability,abilityInstanceId:z.string().min(1).max(4096),sourceRole:role,
@@ -156,7 +164,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             }), z.strictObject({
                 type: z.literal('teamGuess'), guesses: boundedArray(z.strictObject({ target: ref, team: z.enum(['minion', 'demon']) })),
             }), z.strictObject({
-                type: z.literal('roleGuess'), guesses: boundedArray(z.strictObject({
+                type: z.literal('roleGuess'), ability: role.optional(), guesses: boundedArray(z.strictObject({
                     target: ref, role
                 }))
             }), z.strictObject({
@@ -215,11 +223,11 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     }),
     z.strictObject({
         type: z.literal('death.resolved'),
-        bypassedPreventions: boundedArray(z.strictObject({ seat, role })).optional(),
+        bypassedPreventions: boundedArray(z.strictObject({ seat: seat.nullable(), role })).optional(),
         seat, outcome: z.enum([
             'killed', 'prevented', 'noChange'
         ]), preventedBy: boundedArray(z.strictObject({
-            seat, role
+            seat: seat.nullable(), role
         })).optional(), sourceSeat: seat.nullable(), tags: boundedArray(z.string().max(4096)), originActionId: z.string().max(4096).optional()
     }),
     z.strictObject({
@@ -233,7 +241,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             'drunk', 'poisoned'
         ]), state: z.enum([
             'active', 'suspended', 'ended'
-        ]), sourceSeat: seat, role, key: z.string().max(4096).optional(), originActionId: z.string().max(4096).optional()
+        ]), sourceSeat: seat.nullable(), role, key: z.string().max(4096).optional(), originActionId: z.string().max(4096).optional()
     }),
     z.strictObject({
         type: z.literal('status.changed'), seat, before: status, after: status
@@ -293,6 +301,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
 });
 export type JournalEvent = z.infer<typeof journalEventSchema>;
 const categories: Record<JournalEvent['type'], JournalCategory> = {
+    'phrase.triggered': 'ruling',
     'game.started': 'process', 'game.ended': 'process', 'phase.changed': 'process',
     'ability.announced': 'publicAction', 'declaration.resolved': 'publicAction', 'grimoire.display': 'ability', 'public.claim': 'publicAction', 'nomination.made': 'publicAction', 'vote.cast': 'publicAction', 'vote.settled': 'publicAction', 'execution.resolved': 'publicAction',
     'choice.made': 'ability', 'choice.passed': 'ability', 'information.received': 'ability', 'information.rulingRecorded':'ruling', 'interaction.applied':'ruling', 'attack.declared':'ability', 'action.started': 'ability', 'action.resolved': 'ability', 'death.resolved': 'ability',

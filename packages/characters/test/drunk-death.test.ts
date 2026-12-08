@@ -95,9 +95,6 @@ function request(): StartGameRequest {
 * 二人一角色表单（2 + 3 为图书管理员，4 + 1 为酒鬼）。
 */
 const firstNightAnswers: readonly unknown[] = [
-  true, // 确认向爪牙展示互认信息
-  true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortuneteller'],
   [3],
   {
     type: 'twoPlayersOneRole', players: [{
@@ -107,11 +104,7 @@ const firstNightAnswers: readonly unknown[] = [
       }], role: 'librarian'
   },
   {
-    type: 'twoPlayersOneRole', players: [{
-        seat: 4
-      }, {
-        seat: 1
-      }], role: 'drunk'
+    type: 'twoPlayersOneRole', players: [{ seat: 1 }, { seat: 4 }], role: 'drunk'
   },
 ];
 function learnsAt(engine: ReturnType<typeof createGameEngine>, seat: number): unknown[] {

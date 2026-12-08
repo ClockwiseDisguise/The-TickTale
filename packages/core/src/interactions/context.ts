@@ -8,6 +8,54 @@ export function createInteractionContext(
   applied: (rule: InteractionRule, stage: string) => void = () => {},
 ): InteractionContext {
   return {
+    allowsRoleChange(target, nextRole) {
+      for (const rule of registry.all()) if (rule.hooks.allowsRoleChange?.(ctx, target, nextRole) === false) { applied(rule, 'roleChangeConstraint'); return false; }
+      return true;
+    },
+    allowsDuplicateRole(query) {
+      for (const rule of registry.all()) if (rule.hooks.allowsDuplicateRole?.(ctx, query)) { applied(rule, 'duplicateRole'); return true; }
+      return false;
+    },
+    async onExecution(event) { for (const rule of registry.all()) await rule.hooks.onExecution?.(ctx, event); },
+    playerChoiceCandidates(query) {
+      let candidates = query.candidates;
+      for (const rule of registry.all()) { const result = rule.hooks.playerChoiceCandidates?.(ctx, { ...query, candidates }); if (result) { candidates = result; applied(rule, 'playerChoiceCandidates'); } }
+      return candidates;
+    },
+    validatePlayerChoice(targets) {
+      return registry.all().every(rule => rule.hooks.validatePlayerChoice?.(ctx, targets) !== false);
+    },
+    async alignmentDecision(query) {
+      let alignment = query.alignment;
+      for (const rule of registry.all()) {
+        const result = await rule.hooks.alignmentDecision?.(ctx, { ...query, alignment });
+        if (result) { alignment = result; applied(rule, 'alignmentDecision'); }
+      }
+      return alignment;
+    },
+    async onAbilityAcquired() {
+      for (const rule of registry.all()) await rule.hooks.onAbilityAcquired?.(ctx);
+    },
+    qualifiesDeath(query) {
+      for (const rule of registry.all()) if (rule.hooks.qualifiesDeath?.(ctx, query)) { applied(rule, 'qualifiesDeath'); return true; }
+      return false;
+    },
+    async interceptDeathLink(event) {
+      for (const rule of registry.all()) if (await rule.hooks.interceptDeathLink?.(ctx, event)) { applied(rule, 'interceptDeathLink'); return true; }
+      return false;
+    },
+    async winCondition(event) {
+      for (const rule of registry.all()) { const result = await rule.hooks.winCondition?.(ctx, event); if (result) { applied(rule, 'winCondition'); return result; } }
+      return null;
+    },
+    async roleChangeTarget(query) {
+      let target = query.target;
+      for (const rule of registry.all()) {
+        const next = await rule.hooks.roleChangeTarget?.(ctx, { ...query, target });
+        if (next) { target = next; applied(rule, 'roleChangeTarget'); }
+      }
+      return target;
+    },
     projectGrimoire(query) {
       let players = query.players;
       for (const rule of registry.all()) {

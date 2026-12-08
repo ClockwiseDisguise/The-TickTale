@@ -5,6 +5,8 @@ import type { Player } from '../domain/player.js';
 import { statusOf } from '../domain/status.js';
 import type { PlayerStatus } from '../domain/status.js';
 import type { PlayerRef } from '../domain/player-ref.js';
+import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 
@@ -25,6 +27,7 @@ export interface StatusRegistrationResolverDeps {
    * 只在插件声明了应答者时调用；角色自己判断登记能力是否生效。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+  readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
 
@@ -41,13 +44,25 @@ export function createStatusRegistrationResolver(
   return async (target, askerSeat = null) => {
     const player = findOccupied(state, target);
     const truth = statusOf(player);
-    const respond = deps.registry.get(player.role)?.hooks.onStatusRegistration;
-    if (!respond) {
+    const respond = isAbilitySilenced(state, deps.registry, player.seat, player.role) ? undefined : deps.registry.get(player.role)?.hooks.onStatusRegistration;
+    const grantedResponders = deps.buildGrantedContext
+      ? activeGrantedAbilities(state, deps.registry, { seat: player.seat, allowDead: true })
+        .map(grant => ({ grant, respond: deps.registry.get(grant.role)?.hooks.onStatusRegistration }))
+        .filter((item): item is { grant: GrantedAbility; respond: NonNullable<typeof respond> } => !!item.respond)
+      : [];
+    if (!respond && grantedResponders.length === 0) {
       return truth;
     }
 
-    const context = await deps.buildContext(player);
-    const answer=await respond(context, { askerSeat, truth });
+    let answer = truth;
+    if (respond) {
+      const context = await deps.buildContext(player);
+      answer = await respond(context, { askerSeat, truth: answer });
+    }
+    for (const item of grantedResponders) {
+      const context = await deps.buildGrantedContext!(item.grant);
+      answer = await item.respond(context, { askerSeat, truth: answer });
+    }
     const key=`${askerSeat}:${target.seat}`;
     const signature=JSON.stringify([truth,answer]);
     if (JSON.stringify(truth)!==JSON.stringify(answer) && recorded.get(key)!==signature) {

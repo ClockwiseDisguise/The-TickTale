@@ -1,6 +1,8 @@
 import {recordGameEvent} from '../journal/index.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
+import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { GameVerdict, WinCheckTrigger } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -12,6 +14,7 @@ export interface WinConditionDeps {
    * 交付真实上下文，由可信插件处理醉毒、模拟模式及角色规则例外。
    */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
+  readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
 export interface WinConditionRequest {
@@ -74,6 +77,7 @@ export async function evaluateWinCondition(
 ): Promise<WinConditionOutcome> {
   const claims: GameVerdict[] = [];
   for (const player of state.players) {
+    if (isAbilitySilenced(state, deps.registry, player.seat, player.role)) continue;
     const claim = deps.registry.get(player.role)?.hooks.winClaim;
     if (!claim) continue;
     const verdict = await claim(await deps.buildContext(player), {trigger:request.trigger,current:request.base ?? null});
@@ -82,12 +86,27 @@ export async function evaluateWinCondition(
       recordGameEvent(state,{audience:{kind:'truth'},actorSeat:player.seat,event:{type:'rule.applied',abilityKey:'winClaim',role:player.role,rule:verdict.reason,winner:verdict.winner}});
     }
   }
+  const grantedForWin = deps.buildGrantedContext
+    ? activeGrantedAbilities(state, deps.registry, { allowDead: true })
+    : [];
+  if (deps.buildGrantedContext) {
+    for (const grant of grantedForWin) {
+      const claim = deps.registry.get(grant.role)?.hooks.winClaim;
+      if (!claim) continue;
+      const verdict = await claim(await deps.buildGrantedContext(grant), { trigger: request.trigger, current: request.base ?? null });
+      if (verdict) {
+        claims.push(verdict);
+        recordGameEvent(state, { audience: { kind: 'truth' }, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}), event: { type: 'rule.applied', abilityKey: 'winClaim', role: grant.role, rule: verdict.reason, winner: verdict.winner } });
+      }
+    }
+  }
   // Character abilities override base conditions; simultaneous ability wins favor good.
   // Stable reasons avoid making the reported result depend on seat traversal order.
   claims.sort((a,b) => (a.winner === b.winner ? a.reason.localeCompare(b.reason) : a.winner === 'good' ? -1 : 1));
   let current = claims[0] ?? request.base ?? null;
 
   for (const player of state.players) {
+    if (isAbilitySilenced(state, deps.registry, player.seat, player.role)) continue;
     const evaluate = deps.registry.get(player.role)?.hooks.winCondition;
     if (!evaluate) {
       continue;
@@ -106,5 +125,51 @@ export async function evaluateWinCondition(
     }
   }
 
+  if (deps.buildGrantedContext) {
+    for (const grant of grantedForWin) {
+      const evaluate = deps.registry.get(grant.role)?.hooks.winCondition;
+      if (!evaluate) continue;
+      const verdict = await evaluate(await deps.buildGrantedContext(grant), {
+        trigger: request.trigger,
+        current,
+        ...(claims.length ? { abilityClaim: true } : {}),
+      });
+      if (verdict === 'defer') {
+        return { deferred: true, verdict: null };
+      }
+      if (verdict !== null) {
+        recordGameEvent(state, { audience: { kind: 'truth' }, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}), event: { type: 'rule.applied', abilityKey: 'winCondition', role: grant.role, rule: verdict.reason, winner: verdict.winner } });
+        current = verdict;
+      }
+    }
+  }
+
+  if (current) {
+    for (const stage of ['winTransform', 'onFinalVerdict'] as const) {
+      for (const player of state.players) {
+        if (isAbilitySilenced(state, deps.registry, player.seat, player.role)) continue;
+        const hook = deps.registry.get(player.role)?.hooks[stage];
+        if (hook) {
+          const before = JSON.stringify(current);
+          current = await hook(await deps.buildContext(player), current);
+          if (JSON.stringify(current) !== before) recordGameEvent(state, { audience: { kind: 'truth' }, actorSeat: player.seat,
+            event: { type: 'rule.applied', abilityKey: stage, role: player.role, rule: current.reason, winner: current.winner } });
+        }
+      }
+      if (deps.buildGrantedContext) for (const grant of grantedForWin) {
+        const hook = deps.registry.get(grant.role)?.hooks[stage];
+        if (hook) {
+          const before = JSON.stringify(current);
+          current = await hook(await deps.buildGrantedContext(grant), current);
+          if (JSON.stringify(current) !== before) recordGameEvent(state, { audience: { kind: 'truth' }, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}),
+            event: { type: 'rule.applied', abilityKey: stage, role: grant.role, rule: current.reason, winner: current.winner } });
+        }
+      }
+    }
+    if (current.playerVerdicts && Object.entries(current.playerVerdicts).some(([seat, verdict]) =>
+      !state.players.some(player => player.seat === Number(seat)) || !['win', 'lose'].includes(verdict))) {
+      throw new Error('invalid individual verdict');
+    }
+  }
   return { deferred: false, verdict: current };
 }

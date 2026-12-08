@@ -24,7 +24,19 @@ export type { Phase } from './domain/phase.js';
 export type { Role, RoleId } from './domain/role.js';
 export type { Player } from './domain/player.js';
 export { isAliveForRules, UNLIMITED_VOTES } from './domain/player.js';
-export { abilityPresent } from './plugin/ability-presence.js';
+export {
+  abilityPresent,
+  activeGrantedAbilities,
+  grantedAbilityPresent,
+  isGrantedAbilityImpaired,
+} from './plugin/ability-presence.js';
+export { STORYTELLER_SEAT } from './plugin/granted-ability.js';
+export type {
+  AbilityGranter,
+  GrantAbilityInput,
+  GrantedAbility,
+  ImpairmentPolicy,
+} from './plugin/granted-ability.js';
 export type {
   DayState,
   GameSetup,
@@ -257,6 +269,8 @@ export type {
   VoteTally,
   SetupTrigger,
   GameVerdict,
+  PhraseTriggeredEvent,
+  StorytellerActionEvent,
   WinCheckEvent,
   WinCheckTrigger,
   WinConditionEvaluator,

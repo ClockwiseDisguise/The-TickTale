@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-07.1",
+  "version": "jinx-2026-12-08.1",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -105,13 +105,13 @@
         "plaguedoctor",
         "fearmonger"
       ],
-      "revision": "djinn-3669",
+      "publicText": "说书人本应获得恐惧之灵能力时，一名爪牙获得该能力并得知此事。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-06"
-      },
-      "publicText": "说书人本应获得恐惧之灵能力时，改由一名爪牙获得该能力，并告知该爪牙。",
-      "support": "unsupported"
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "plague-doctor-goblin",
@@ -119,13 +119,13 @@
         "plaguedoctor",
         "goblin"
       ],
-      "revision": "djinn-3669",
+      "publicText": "说书人本应获得哥布林能力时，一名爪牙获得该能力并得知此事。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-06"
-      },
-      "publicText": "说书人本应获得哥布林能力时，改由一名爪牙获得该能力，并告知该爪牙。",
-      "support": "unsupported"
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "vizier-fearmonger",
@@ -231,13 +231,13 @@
         "cannibal",
         "princess"
       ],
-      "revision": "djinn-3669",
+      "publicText": "若食人族今天提名、处决并杀死公主，恶魔当夜不能杀人。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-06"
-      },
-      "publicText": "如果食人族今天提名公主，且公主被处决并因此死亡，恶魔在当晚不能杀人。",
-      "support": "unsupported"
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "al-hadikhia-princess",
@@ -259,13 +259,13 @@
         "alchemist",
         "widow"
       ],
-      "revision": "djinn-3669",
+      "publicText": "炼金术士拥有寡妇能力时，没有寡妇能力且真实寡妇在场。每次处决后可公开猜一名活人为寡妇；猜中时恶魔当夜必须选择寡妇。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
-      },
-      "publicText": "炼金术士寡妇没有寡妇能力，且真正寡妇在场；每次处决后，存活的炼金术士寡妇可公开猜一名存活玩家是寡妇，猜对则恶魔当夜必须选择寡妇。",
-      "support": "unsupported"
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "heretic-widow",
@@ -276,10 +276,10 @@
       "revision": "djinn-3669",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
+        "checkedAt": "2026-12-08"
       },
       "publicText": "异端分子与寡妇至多一者在场。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "magician-legion",
@@ -301,13 +301,13 @@
         "magician",
         "marionette"
       ],
-      "revision": "djinn-3669",
+      "publicText": "魔术师存活时，恶魔不知道两侧邻座中谁是提线木偶。",
+      "support": "automatic",
+      "revision": "2026-12-08",
       "source": {
-        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
-      },
-      "publicText": "魔术师存活时，恶魔不知道哪名邻座是提线木偶。",
-      "support": "unsupported"
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "magician-spy",
@@ -427,13 +427,13 @@
         "widow",
         "damsel"
       ],
-      "revision": "djinn-3669",
+      "publicText": "如果寡妇在场或曾经在场，落难少女中毒。",
+      "support": "automatic",
+      "revision": "2026-12-08",
       "source": {
-        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
-        "checkedAt": "2026-12-07"
-      },
-      "publicText": "寡妇现在或曾经在场时，落难少女中毒。",
-      "support": "unsupported"
+        "url": "https://wiki.bloodontheclocktower.com/Damsel",
+        "checkedAt": "2026-12-08"
+      }
     },
     {
       "id": "widow-poppy-grower",
@@ -447,6 +447,748 @@
         "checkedAt": "2026-12-07"
       },
       "publicText": "罂粟种植者拥有能力时，寡妇不能查看魔典。",
+      "support": "automatic"
+    },
+    {
+      "id": "lleech-slayer",
+      "participants": [
+        "lleech",
+        "slayer"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Lleech",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "猎手射中痢蛭宿主时，宿主死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "lleech-mastermind",
+      "participants": [
+        "lleech",
+        "mastermind"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Lleech",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "主谋存活且痢蛭宿主因处决死亡时，痢蛭存活但失去能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "ogre-spy",
+      "participants": [
+        "ogre",
+        "spy"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Ogre",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "间谍对食人魔登记为邪恶。",
+      "support": "automatic"
+    },
+    {
+      "id": "ogre-recluse",
+      "participants": [
+        "ogre",
+        "recluse"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Ogre",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "陌客对食人魔登记为邪恶时，食人魔得知自己是邪恶的。",
+      "support": "automatic"
+    },
+    {
+      "id": "pit-hag-ogre",
+      "participants": [
+        "pithag",
+        "ogre"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Ogre",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "麻脸巫婆把邪恶玩家变成食人魔时，其自身能力不能令其变善良。",
+      "support": "automatic"
+    },
+    {
+      "id": "bounty-hunter-philosopher",
+      "participants": [
+        "bountyhunter",
+        "philosopher"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Bounty_Hunter",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "哲学家获得赏金猎人能力时，一名镇民可能变为邪恶。",
+      "support": "automatic"
+    },
+    {
+      "id": "bounty-hunter-kazali",
+      "participants": [
+        "bountyhunter",
+        "kazali"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Bounty_Hunter",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "卡扎力把赏金猎人变成爪牙时，不会创造邪恶镇民；卡扎力尚未实现。",
+      "support": "unsupported"
+    },
+    {
+      "id": "spy-damsel",
+      "participants": [
+        "spy",
+        "damsel"
+      ],
+      "publicText": "如果间谍在场或曾经在场，落难少女中毒。",
+      "support": "automatic",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Damsel",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "pit-hag-damsel",
+      "participants": [
+        "pithag",
+        "damsel"
+      ],
+      "publicText": "麻脸巫婆创造落难少女时，由说书人选择哪名玩家成为落难少女。",
+      "support": "automatic",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Damsel",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "marionette-huntsman",
+      "participants": [
+        "marionette",
+        "huntsman"
+      ],
+      "publicText": "如果提线木偶以为自己是巡山人，设置阶段加入落难少女。",
+      "support": "automatic",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "marionette-balloonist",
+      "participants": [
+        "marionette",
+        "balloonist"
+      ],
+      "publicText": "如果提线木偶以为自己是气球驾驶员，设置阶段可以增加一名外来者。",
+      "support": "automatic",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "mathematician-marionette",
+      "participants": [
+        "mathematician",
+        "marionette"
+      ],
+      "publicText": "提线木偶的模拟能力产生错误信息或未正常生效时，数学家能得知。",
+      "support": "automatic",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "kazali-marionette",
+      "participants": [
+        "kazali",
+        "marionette"
+      ],
+      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
+      "support": "unsupported",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "lil-monsta-marionette",
+      "participants": [
+        "lilmonsta",
+        "marionette"
+      ],
+      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
+      "support": "unsupported",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "summoner-marionette",
+      "participants": [
+        "summoner",
+        "marionette"
+      ],
+      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
+      "support": "unsupported",
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-baron",
+      "participants": [
+        "plaguedoctor",
+        "baron"
+      ],
+      "publicText": "说书人本应获得男爵能力时，至多两名玩家变为外来者。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-boomdandy",
+      "participants": [
+        "plaguedoctor",
+        "boomdandy"
+      ],
+      "publicText": "说书人本应获得炸弹人能力时，一名玩家变成炸弹人。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-evil-twin",
+      "participants": [
+        "plaguedoctor",
+        "eviltwin"
+      ],
+      "publicText": "说书人本应获得镜像双子能力时，一名玩家变成镜像双子。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-marionette",
+      "participants": [
+        "plaguedoctor",
+        "marionette"
+      ],
+      "publicText": "说书人本应获得提线木偶能力时，恶魔的一名善良邻座变成提线木偶。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-scarlet-woman",
+      "participants": [
+        "plaguedoctor",
+        "scarlet-woman"
+      ],
+      "publicText": "说书人本应获得红唇女郎能力时，一名爪牙获得该能力并得知此事。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-spy",
+      "participants": [
+        "plaguedoctor",
+        "spy"
+      ],
+      "publicText": "说书人本应获得间谍能力时，一名爪牙获得该能力并得知此事。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "plague-doctor-wraith",
+      "participants": [
+        "plaguedoctor",
+        "wraith"
+      ],
+      "publicText": "说书人本应获得幽魂能力时，一名爪牙获得该能力并得知此事。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-cult-leader",
+      "participants": [
+        "boffin",
+        "cultleader"
+      ],
+      "publicText": "恶魔拥有异教领袖能力时，不能因此能力变为善良。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-drunk",
+      "participants": [
+        "boffin",
+        "drunk"
+      ],
+      "publicText": "恶魔不能获得酒鬼能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-goon",
+      "participants": [
+        "boffin",
+        "goon"
+      ],
+      "publicText": "恶魔拥有莽夫能力时，不能因此能力变为善良。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-heretic",
+      "participants": [
+        "boffin",
+        "heretic"
+      ],
+      "publicText": "恶魔不能获得异端分子能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-ogre",
+      "participants": [
+        "boffin",
+        "ogre"
+      ],
+      "publicText": "恶魔不能获得食人魔能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-politician",
+      "participants": [
+        "boffin",
+        "politician"
+      ],
+      "publicText": "恶魔不能获得政客能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "boffin-village-idiot",
+      "participants": [
+        "boffin",
+        "villageidiot"
+      ],
+      "publicText": "仍有备用村夫角色标记时，科学怪人可以让恶魔获得村夫能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "cannibal-butler",
+      "participants": [
+        "cannibal",
+        "butler"
+      ],
+      "publicText": "食人族获得管家能力时，会得知此事。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "cannibal-juggler",
+      "participants": [
+        "cannibal",
+        "juggler"
+      ],
+      "publicText": "杂耍艺人在自己的首个白天猜测后死于处决，当晚存活的食人族得知原猜测中正确的数量。",
+      "support": "assisted",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "cannibal-zealot",
+      "participants": [
+        "cannibal",
+        "zealot"
+      ],
+      "publicText": "食人族获得狂热者能力时，会得知此事。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-boffin",
+      "participants": [
+        "alchemist",
+        "boffin"
+      ],
+      "publicText": "炼金术士拥有科学怪人能力时，不会得知恶魔获得了什么能力。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-marionette",
+      "participants": [
+        "alchemist",
+        "marionette"
+      ],
+      "publicText": "炼金术士拥有提线木偶能力时，没有提线木偶能力，且真实提线木偶在场。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-mastermind",
+      "participants": [
+        "alchemist",
+        "mastermind"
+      ],
+      "publicText": "炼金术士拥有主谋能力时，没有主谋能力，且真实主谋不在场。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-organ-grinder",
+      "participants": [
+        "alchemist",
+        "organgrinder"
+      ],
+      "publicText": "炼金术士拥有风琴师能力时，真实风琴师在场；双方清醒时双方醉酒。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-spy",
+      "participants": [
+        "alchemist",
+        "spy"
+      ],
+      "publicText": "炼金术士拥有间谍能力时，没有间谍能力且真实间谍在场。每次处决后可公开猜一名活人为间谍；猜中时恶魔当夜必须选择间谍。",
+      "support": "automatic",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-summoner",
+      "participants": [
+        "alchemist",
+        "summoner"
+      ],
+      "publicText": "炼金术士拥有召唤师能力时不获知伪装，并选择恶魔角色而非玩家；行动前死亡则邪恶获胜。[无恶魔]",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "alchemist-wraith",
+      "participants": [
+        "alchemist",
+        "wraith"
+      ],
+      "publicText": "炼金术士拥有幽魂能力时，没有幽魂能力且真实幽魂在场。每次处决后可公开猜一名活人为幽魂；猜中时恶魔当夜必须选择幽魂。",
+      "support": "unsupported",
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      }
+    },
+    {
+      "id": "pit-hag-village-idiot",
+      "participants": [
+        "pithag",
+        "villageidiot"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Village_Idiot",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "仍有备用村夫角色标记时，麻脸巫婆可创造额外村夫；醉酒村夫可能改变。",
+      "support": "automatic"
+    },
+    {
+      "id": "lord-of-typhon-summoner",
+      "participants": [
+        "lordoftyphon",
+        "summoner"
+      ],
+      "revision": "wiki-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Lord_of_Typhon",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "召唤堤丰之首时，其一侧须邻接爪牙，另一侧邻座变为邪恶爪牙；召唤师尚未实现。",
+      "support": "unsupported"
+    },
+    {
+      "id": "heretic-baron",
+      "participants": [
+        "heretic",
+        "baron"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "异端分子与男爵至多一者在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "heretic-godfather",
+      "participants": [
+        "heretic",
+        "godfather"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "异端分子与教父至多一者在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "heretic-lleech",
+      "participants": [
+        "heretic",
+        "lleech"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "异端分子与痢蛭至多一者在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "heretic-pit-hag",
+      "participants": [
+        "heretic",
+        "pithag"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "异端分子与麻脸巫婆至多一者在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "heretic-spy",
+      "participants": [
+        "heretic",
+        "spy"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "异端分子与间谍至多一者在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "politician-legion",
+      "participants": [
+        "politician",
+        "legion"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "政客可能对军团登记为邪恶。",
+      "support": "unsupported"
+    },
+    {
+      "id": "politician-vizier",
+      "participants": [
+        "politician",
+        "vizier"
+      ],
+      "revision": "djinn-3669",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "政客可能对维齐尔登记为邪恶。",
+      "support": "unsupported"
+    },
+    {
+      "id": "preacher-legion",
+      "participants": [
+        "preacher",
+        "legion"
+      ],
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "传教士选择军团时，军团保留能力，但传教士可能得知他们是军团。",
+      "support": "unsupported"
+    },
+    {
+      "id": "preacher-summoner",
+      "participants": [
+        "preacher",
+        "summoner"
+      ],
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "存活的召唤师失去能力时，说书人获得召唤师能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "preacher-vizier",
+      "participants": [
+        "preacher",
+        "vizier"
+      ],
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "维齐尔失去能力时会得知此事，且白天不会死亡。",
+      "support": "unsupported"
+    },
+    {
+      "id": "exorcist-yaggababble",
+      "participants": [
+        "exorcist",
+        "yaggababble"
+      ],
+      "revision": "yaggababble-3637",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Yaggababble&oldid=3637",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "驱魔人选中牙噶巴卜时，牙噶巴卜当夜无法杀人。",
+      "support": "automatic"
+    },
+    {
+      "id": "pit-hag-politician",
+      "participants": [
+        "pithag",
+        "politician"
+      ],
+      "revision": "djinn-3669-reviewed-20261208",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "麻脸巫婆把邪恶玩家变成政客后，该政客不能因自身能力变为善良。",
       "support": "automatic"
     }
   ]

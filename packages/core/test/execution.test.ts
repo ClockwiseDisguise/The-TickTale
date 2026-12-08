@@ -65,7 +65,7 @@ describe('execution settlement', () => {
     expect(state.players[1]!.votes).toBe(1);
     expect(state.dayState.pendingExecution).toBeNull();
     expect(received).toEqual([
-      { type: 'execution', player: { seat: 2, alive: false } },
+      { type: 'execution', died: true, player: { seat: 2, alive: false } },
     ]);
 
     // 死亡管道先记说书人条目，随后是公开的处决与死亡宣布。
@@ -105,7 +105,7 @@ describe('execution settlement', () => {
     expect(state.players[1]!.alive).toBe(true);
     expect(state.dayState.pendingExecution).toBeNull();
     expect(received).toEqual([
-      { type: 'execution', player: { seat: 2, alive: true } },
+      { type: 'execution', died: false, player: { seat: 2, alive: true } },
     ]);
     expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['death.resolved','execution.resolved']);
   });

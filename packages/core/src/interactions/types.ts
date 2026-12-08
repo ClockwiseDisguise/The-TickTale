@@ -3,6 +3,8 @@ import type { PlayerRef } from '../domain/player-ref.js';
 import type { RoleId } from '../domain/role.js';
 import type { Phase } from '../domain/phase.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
+import type { DeathEvent, ExecutionEvent, GameVerdict, WinCheckEvent } from '../plugin/hooks.js';
+import type { SetupCandidateView } from '../plugin/character-plugin.js';
 
 export interface InteractionDescription {
   readonly id: string;
@@ -59,6 +61,18 @@ export interface GrimoireProjectionQuery {
   readonly players: readonly import('../storyteller/decision-point.js').GrimoireSeat[];
 }
 export interface InteractionHooks {
+  setupAllowed?(view: SetupCandidateView): boolean;
+  allowsRoleChange?(ctx: PluginContext, target: PlayerRef, nextRole: RoleId): boolean | undefined;
+  allowsDuplicateRole?(ctx: PluginContext, query: {readonly target: PlayerRef; readonly role: RoleId}): boolean | undefined;
+  onExecution?(ctx: PluginContext, event: ExecutionEvent): Promise<void>;
+  playerChoiceCandidates?(ctx: PluginContext, query: {readonly candidates: readonly PlayerRef[]; readonly count?: number}): readonly PlayerRef[] | undefined;
+  validatePlayerChoice?(ctx: PluginContext, targets: readonly PlayerRef[]): boolean | undefined;
+  alignmentDecision?(ctx: PluginContext, query: {readonly target: PlayerRef; readonly alignment: Alignment}): Promise<Alignment | undefined>;
+  onAbilityAcquired?(ctx: PluginContext): Promise<void>;
+  qualifiesDeath?(ctx: PluginContext, query: {readonly purpose: string; readonly target: PlayerRef}): boolean;
+  interceptDeathLink?(ctx: PluginContext, event: DeathEvent): Promise<boolean>;
+  winCondition?(ctx: PluginContext, event: WinCheckEvent): Promise<GameVerdict | 'defer' | null>;
+  roleChangeTarget?(ctx: PluginContext, query: { readonly target: PlayerRef; readonly role: RoleId }): Promise<PlayerRef | undefined>;
   grimoireProjection?(ctx: PluginContext, query: GrimoireProjectionQuery): {denied?:true;players?:readonly import('../storyteller/decision-point.js').GrimoireSeat[]} | undefined;
   characterCandidates?(ctx: PluginContext, query: {readonly purpose:string;readonly candidates:readonly RoleId[]}): readonly RoleId[];
   forecastWakes?(ctx: PluginContext): readonly number[];
@@ -78,6 +92,17 @@ export interface InteractionRegistry {
   forScript(roles: readonly RoleId[]): readonly InteractionDescription[];
 }
 export interface InteractionContext {
+  allowsRoleChange(target: PlayerRef, nextRole: RoleId): boolean;
+  allowsDuplicateRole(query: {readonly target: PlayerRef; readonly role: RoleId}): boolean;
+  onExecution(event: ExecutionEvent): Promise<void>;
+  playerChoiceCandidates(query: {readonly candidates: readonly PlayerRef[]; readonly count?: number}): readonly PlayerRef[];
+  validatePlayerChoice(targets: readonly PlayerRef[]): boolean;
+  alignmentDecision(query: {readonly target: PlayerRef; readonly alignment: Alignment}): Promise<Alignment>;
+  onAbilityAcquired(): Promise<void>;
+  qualifiesDeath(query: {readonly purpose: string; readonly target: PlayerRef}): boolean;
+  interceptDeathLink(event: DeathEvent): Promise<boolean>;
+  winCondition(event: WinCheckEvent): Promise<GameVerdict | 'defer' | null>;
+  roleChangeTarget(query: { readonly target: PlayerRef; readonly role: RoleId }): Promise<PlayerRef>;
   projectGrimoire(query: GrimoireProjectionQuery): readonly import('../storyteller/decision-point.js').GrimoireSeat[] | undefined;
   characterCandidates(query: {readonly purpose:string;readonly candidates:readonly RoleId[]}): readonly RoleId[];
   forecastWakes(): readonly number[];

@@ -30,6 +30,7 @@ async function noticeDemonExecution(ctx: PluginContext, event: DeathEvent): Prom
 }
 
 async function noticeExtraExecution(ctx: PluginContext, event: ExecutionEvent): Promise<void> {
+  await ctx.interactions.onExecution(event);
   const current = record(ctx);
   if (!enabled(ctx) || !current || ctx.clock.phase !== 'day' || ctx.clock.dayNumber !== current.executionDay + 1) return;
   const executed = ctx.players.find(player => player.seat === event.player.seat);
@@ -41,6 +42,8 @@ async function noticeExtraExecution(ctx: PluginContext, event: ExecutionEvent): 
 }
 
 async function mastermindVerdict(ctx: PluginContext, event: WinCheckEvent): Promise<GameVerdict | 'defer' | null> {
+  const interaction = await ctx.interactions.winCondition(event);
+  if (interaction) return interaction;
   if (!enabled(ctx)) return null;
   const current = record(ctx);
   if (!current) return null;

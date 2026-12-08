@@ -1,3 +1,4 @@
+import { activeGrantedAbilities, isAbilitySilenced } from '../../plugin/ability-presence.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { DeathIntent } from '../death-intent.js';
@@ -22,13 +23,22 @@ export async function runWillDeath(
   target: Player,
 ): Promise<PreventedDeath | null> {
   const hook = deps.registry.get(target.role)?.hooks.onWillDeath;
-  if (!hook) {
-    return null;
+  if (hook && !isAbilitySilenced(state, deps.registry, target.seat, target.role)) {
+    const handled = await hook(await deps.buildContext(target), intent, state.phase);
+    if (handled) {
+      return { player: { seat: target.seat, alive: target.alive }, plugin: target.role };
+    }
   }
 
-  const plugin = target.role;
-  const handled = await hook(await deps.buildContext(target), intent, state.phase);
-  return handled
-    ? { player: { seat: target.seat, alive: target.alive }, plugin }
-    : null;
+  if (deps.buildGrantedContext) {
+    for (const grant of activeGrantedAbilities(state, deps.registry, { seat: target.seat })) {
+      const grantedHook = deps.registry.get(grant.role)?.hooks.onWillDeath;
+      if (!grantedHook) continue;
+      if (await grantedHook(await deps.buildGrantedContext(grant), intent, state.phase)) {
+        return { player: { seat: target.seat, alive: target.alive }, plugin: grant.role };
+      }
+    }
+  }
+
+  return null;
 }

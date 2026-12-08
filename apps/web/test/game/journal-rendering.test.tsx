@@ -10,6 +10,7 @@ import { playerSnapshot } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 const cases: Array<[JournalEvent, string]> = [
+  [{ type: 'phrase.triggered', player: 2, phraseKey: 'secret', channel: 'public', count: 1, intentId: 'intent' }, '2号'],
   [{ type: 'ability.announced', text: '守夜人的能力已公开。' }, '守夜人的能力已公开'],
   [{ type: 'attack.declared', role: 'po', abilityKey: 'kill', abilityInstanceId: 'po-instance', sourceRole: 'po', mode: 'actual', batchId: 'po-batch', night: 2, kind: 'attack', targets: [2] }, '珀攻击'],
   [{ type: 'information.rulingRecorded', role: 'savant', abilityKey: 'information', reference: { truths: [true, false] }, policy: 'oneTrue' }, '恰好一真一假'],
@@ -129,6 +130,13 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'alignment', alignment: 'evil' }, '邪恶'],
+  [{ type: 'puzzlemasterDemon', player: { seat: 2 } }, '2号'],
+  [{ type: 'bountyHunterPlayer', player: { seat: 2 } }, '2号'],
+  [{ type: 'villageIdiotAlignment', player: { seat: 2 }, alignment: 'evil' }, '邪恶'],
+  [{ type: 'secretWord', word: '钟楼' }, '钟楼'],
+  [{ type: 'secretPhrase', phrase: '月光照钟楼' }, '月光照钟楼'],
+  [{ type: 'preacherChosen' }, '传教士'],
   [{ type: 'teamRecognition', audience: 'minions', demons: [{ seat: 3 }, { seat: 4 }], minions: [{ seat: 2 }] }, '恶魔候选：3号、4号；爪牙候选：2号'],
   [{ type: 'roleInPlay', role: 'widow' }, '寡妇在场'],
   [{type:'madnessAlignment',player:{seat:2},alignment:'evil'},'疯狂地证明2号'],

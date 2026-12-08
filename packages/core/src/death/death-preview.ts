@@ -1,6 +1,6 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import { abilityPresent } from '../plugin/ability-presence.js';
+import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
 import type { DeathIntent } from './death-intent.js';
 import type { DeathResolverDeps } from './death-resolver.js';
 import { isPiercing } from './stages/arbitrate.js';
@@ -39,6 +39,22 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
       }
     }
     if (hooks.onPreventDeath || (player.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
+  }
+  if (deps.buildGrantedContext) {
+    for (const grant of activeGrantedAbilities(state, deps.registry)) {
+      const hooks = deps.registry.get(grant.role)?.hooks;
+      if (!hooks) continue;
+      if (hooks.passive?.deathImmunity) {
+        if (!hooks.passive.deathPreview) needsRuling = true;
+        else {
+          const result = hooks.passive.deathPreview(await deps.buildGrantedContext(grant), intent, state.phase);
+          if (result === 'needsRuling') needsRuling = true;
+          else if (result === true) reasons.push({ sourceSeat: grant.seat, roleId: grant.role });
+          else if (result !== false) throw new Error('death preview must return a synchronous verdict');
+        }
+      }
+      if (hooks.onPreventDeath || (grant.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
+    }
   }
   // A deterministic save already stops later discretionary prevention stages.
   const result = reasons.length ? 'knownProtected' : needsRuling ? 'needsRuling' : 'knownUnprotected';

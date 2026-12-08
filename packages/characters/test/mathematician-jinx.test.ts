@@ -246,7 +246,7 @@ describe('数学家的集中相克证据', () => {
     h.registry.register(drunk); h.registry.register(monk);
     const borrowed = Object.assign(h.context(1).borrow('drunk', ['borrowed']), { nightNumber: 2 }) as NightContext;
     await drunk.hooks.onSetup!(borrowed);
-    const [plan] = drunk.hooks.onNightSchedule!({ self: borrowed.self, players: borrowed.players, state: borrowed.state, ability: borrowed.ability, nightNumber: 2 }) || [];
+    const [plan] = drunk.hooks.onNightSchedule!({ character: borrowed.character, self: borrowed.self, players: borrowed.players, state: borrowed.state, ability: borrowed.ability, nightNumber: 2 }) || [];
     await plan!.action(borrowed); await mathematician.hooks.onNight!(h.night());
     expect(h.context().history.resolutions).toContainEqual(expect.objectContaining({ sourceRole: 'philosopher', role: 'monk', mode: 'simulated', outcome: 'ineffective' }));
     expect(h.reference().uncertainty).toContainEqual(expect.objectContaining({ ruleId: 'mathematician-drunk', seat: 1, certainty: 'assisted' }));
@@ -301,7 +301,7 @@ describe('数学家的集中相克证据', () => {
     const h = harness([{ type: 'evilNeighborCount', count: 1 }, { type: 'evilNeighborCount', count: 2 }, { reference: { type: 'abilityMalfunctionCount', count: 1 }, message: { type: 'abilityMalfunctionCount', count: 1 } }], imp, 'empath', drunk);
     h.registry.register(empath); await drunk.hooks.onSetup!(h.context(1));
     for (let index = 0; index < 2; index++) {
-      const [plan] = drunk.hooks.onNightSchedule!({ self: h.context(1).self, players: h.context(1).players, state: h.context(1).state, ability: h.context(1).ability, nightNumber: 2 }) || [];
+      const [plan] = drunk.hooks.onNightSchedule!({ character: h.context(1).character, self: h.context(1).self, players: h.context(1).players, state: h.context(1).state, ability: h.context(1).ability, nightNumber: 2 }) || [];
       await plan!.action(h.night(1));
     }
     await h.context(2).changeRole({ seat: 1, alive: true }, 'saint');

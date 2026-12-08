@@ -8,6 +8,13 @@ const defaultName = (seat: number) => `${seat}号`;
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'alignment': return `你的阵营变为${faction(message.alignment)}。`;
+    case 'preacherChosen': return '你被传教士选中，失去了能力。';
+    case 'secretWord': return `你的秘密词是「${message.word}」。`;
+    case 'secretPhrase': return `你的秘密短语是「${message.phrase}」。`;
+    case 'puzzlemasterDemon': return `${name(message.player.seat)}是恶魔。`;
+    case 'bountyHunterPlayer': return `${name(message.player.seat)}是邪恶玩家。`;
+    case 'villageIdiotAlignment': return `${name(message.player.seat)}属于${faction(message.alignment)}阵营。`;
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${faction(message.alignment)}阵营，直到该能力来源再次行动。`;
     case 'kingRole': return `你得知仍存活的角色：${roleName(message.role)}。`;
     case 'kingKnown': return `${name(message.player.seat)}是国王。`;

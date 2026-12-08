@@ -40,7 +40,7 @@ const teaTable = () => [
 ];
 
 it('新镇民可作为酒鬼的剧本内伪装候选', () => {
-  expect(drunkDisguiseCandidates({ seats: [], scriptRoles: ['drunk', 'fool', 'tealady'] }).toSorted()).toEqual(['fool', 'tealady']);
+  expect(drunkDisguiseCandidates({ registry: createOfficialRegistry(), seats: [], scriptRoles: ['drunk', 'fool', 'tealady'] }).toSorted()).toEqual(['fool', 'tealady']);
 });
 
 it.each(['fool', 'tealady'])('酒鬼可按新镇民 %s 发牌而不获得真实保护', async disguise => {

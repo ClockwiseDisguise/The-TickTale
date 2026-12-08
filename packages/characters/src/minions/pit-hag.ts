@@ -14,17 +14,18 @@ export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
           ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
           return;
         }
-        if (ctx.players.some(player => player.role === role.id)) {
+        if (ctx.players.some(player => player.role === role.id) && !ctx.interactions.allowsDuplicateRole({ target, role: role.id })) {
           ctx.action.resolve({ outcome: 'noChange', targetSeat: target.seat });
           return;
         }
-        const known = await ctx.changeRole(target, role.id);
-        const current = ctx.players.find(player => player.seat === target.seat)!;
+        const transformed = await ctx.interactions.roleChangeTarget({ target, role: role.id });
+        const known = await ctx.changeRole(transformed, role.id);
+        const current = ctx.players.find(player => player.seat === transformed.seat)!;
         await ctx.informPlayer(current, { type: 'identity', ...(known ?? { role: current.role, alignment: current.alignment }) });
         // The night's policy is owned by the host once activated, including if
         // this change removed the Pit Hag itself or it dies before Demon wakes.
         if (role.team === 'demon') await ctx.nightDeathPolicy.activate();
-        ctx.action.resolve({ outcome: 'effective', targetSeat: target.seat });
+        ctx.action.resolve({ outcome: 'effective', targetSeat: transformed.seat });
       });
     },
   },

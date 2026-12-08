@@ -1,10 +1,13 @@
 import {expect,it} from 'vitest';
 import * as rules from '../src/interaction-rules.js';
-it('ships thirty-two versioned public rules, with twenty pending pairs and no executable policy',()=>{
-  expect(rules.interactionDescriptions).toHaveLength(32);
-  expect(new Set(rules.interactionDescriptions.map(rule=>rule.id)).size).toBe(32);
-  expect(rules.interactionDescriptions.filter(rule=>rule.support==='unsupported')).toHaveLength(20);
-  expect(rules.interactionDescriptions.filter(rule=>rule.support==='automatic')).toHaveLength(10);
+it('ships versioned public rules with explicit support boundaries and no executable policy',()=>{
+  expect(rules.interactionDescriptions).toHaveLength(85);
+  expect(new Set(rules.interactionDescriptions.map(rule=>rule.id)).size).toBe(85);
+  expect(rules.interactionDescriptions.filter(rule=>rule.support==='unsupported')).toHaveLength(30);
+  expect(rules.interactionDescriptions.filter(rule=>rule.support==='automatic')).toHaveLength(52);
+  expect(rules.getInteractionDescription('plague-doctor-fearmonger').support).toBe('automatic');
+  expect(rules.getInteractionDescription('boffin-village-idiot').support).toBe('automatic');
+  expect(rules.getInteractionDescription('alchemist-summoner').support).toBe('unsupported');
   const rule=rules.getInteractionDescription('recluse-sage');
   expect(rule.participants).toEqual(['recluse','sage']);
   expect(rule.source.url).toContain('oldid=');

@@ -93,6 +93,9 @@ export interface DayState {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  nightWakeSuppressions?: Record<number, number>;
+  silencedAbilities?: { readonly sourceSeat: number; readonly sourceInstance: string; readonly sourceRootInstance?: string; readonly targetSeat: number; readonly teams?: readonly import('./alignment.js').Team[] }[];
+  grantedAbilities?: import('../plugin/granted-ability.js').GrantedAbility[];
   systemRequests?: import('../system/recognition.js').SystemRequest[];
   systemDeliveries?: string[];
   ruleState?: Record<string, import('./json.js').JsonValue>;

@@ -7,7 +7,6 @@ import { createOfficialRegistry } from '../src/registry.js';
 
 const pending = [
   { id: 'vizier-alsaahir', owner: 'vizier', role: 'alsaahir', team: 'minion' },
-  { id: 'cannibal-princess', owner: 'cannibal', role: 'princess', team: 'townsfolk' },
   { id: 'al-hadikhia-princess', owner: 'alhadikhia', role: 'princess', team: 'demon' },
 ] as const;
 const baseRoles = ['monk', 'chef', 'soldier', 'poisoner', 'imp'];
@@ -26,9 +25,10 @@ const request = (roles: string[]) => ({
   options: { spectatorVisibility: 'public' as const },
 });
 
-it('publishes exactly the three official pending pairs and no invented Harpy rule', () => {
+it('publishes the remaining pending pairs and the implemented Cannibal rule without an invented Harpy rule', () => {
   const related = interactionDescriptions.filter(rule => rule.participants.some(role => ['alsaahir', 'princess', 'harpy'].includes(role)));
-  expect(related.map(rule => rule.id)).toEqual(pending.map(rule => rule.id));
+  expect(related.filter(rule => rule.support === 'unsupported').map(rule => rule.id)).toEqual(pending.map(rule => rule.id));
+  expect(officialInteractions.get('cannibal-princess')?.support).toBe('automatic');
   for (const pair of pending) {
     expect(officialInteractions.get(pair.id)).toMatchObject({
       participants: [pair.owner, pair.role], support: 'unsupported', revision: 'djinn-3669',

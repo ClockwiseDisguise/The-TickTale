@@ -1,3 +1,1 @@
-import { alchemistWidow } from './widow.js';
-
-export const alchemistInteractions = [alchemistWidow] as const;
+export { alchemistGrantInteractions as alchemistInteractions } from './rules.js';

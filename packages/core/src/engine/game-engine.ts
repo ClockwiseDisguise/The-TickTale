@@ -185,6 +185,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     const deathResolver: DeathResolver = createDeathResolver(created, {
       registry,
       buildContext: (player) => contexts.buildContext(player),
+      buildGrantedContext: (grant) => contexts.buildGrantedContext!(grant),
     });
     contexts = createContextFactory({
       state: created,
@@ -199,6 +200,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         const player = created.players.find(player => player.seat === seat)!;
         deps.onIdentityChanged?.(seat, { role: player.role, alignment: player.alignment });
         activeNightScheduler?.rescheduleAfterRoleChange(seat);
+      },
+      onAbilityGranted: (grant) => {
+        activeNightScheduler?.enqueueGranted?.(grant);
+      },
+      onAbilityRevoked: (id) => {
+        activeNightScheduler?.removeGranted?.(id);
       },
     });
 
@@ -261,6 +268,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     switch (command.type) {
       case 'privateVisit':
         result = await started.loop.privateVisit(command.actor.seat, command.request, command.intentId);
+        break;
+      case 'recordPhraseTrigger':
+        result = await started.loop.recordPhraseTrigger(command);
+        break;
+      case 'useStorytellerAbility':
+        result = await started.loop.useStorytellerAbility(command);
         break;
       case 'judgeMadness':
         result = await started.loop.judgeMadness(command.target, command.evidence, command.intentId);

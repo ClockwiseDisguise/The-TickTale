@@ -1,3 +1,3 @@
-import { hereticWidow } from './widow.js';
+import { hereticExclusionInteractions } from './rules.js';
 
-export const hereticInteractions = [hereticWidow] as const;
+export const hereticInteractions = hereticExclusionInteractions;

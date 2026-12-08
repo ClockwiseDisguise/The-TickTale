@@ -87,6 +87,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
   const target = (event: { targetSeat?: number }) => event.targetSeat === undefined ? '' : `；目标：${name(event.targetSeat)}`;
   const rule = (key: string) => ruleNames[key] ?? key;
   switch (event.type) {
+    case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语，共 ${event.count} 次。`;
     case 'interaction.applied': return `相克 ${event.ruleId}@${event.revision} 在 ${event.stage} 阶段生效。`;
     case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'ability.announced': return event.text;
@@ -131,10 +132,10 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
         : event.reason === undefined ? undefined : (reasonNames[event.reason] ?? event.reason);
       return `${ability(event)}：${outcomes[event.outcome]}${target(event)}${reasonText === undefined ? '' : `；原因：${reasonText}`}${event.consideredSeats ? `；判定座位：${event.consideredSeats.map(name).join('、') || '无'}` : ''}${event.referenceMessage ? `；机制参考：${renderInformation(event.referenceMessage, name)}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     }
-    case 'death.resolved': return `${name(event.seat)}死亡结算：${event.outcome === 'killed' ? '死亡' : event.outcome === 'prevented' ? '被阻止' : '无变化'}；来源：${event.sourceSeat === null ? '无来源玩家' : name(event.sourceSeat)}${event.tags.length ? `；标签：${event.tags.join('、')}` : ''}${event.preventedBy?.length ? `；保护：${event.preventedBy.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.bypassedPreventions?.length ? `；穿透保护：${event.bypassedPreventions.map(p => `${name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
+    case 'death.resolved': return `${name(event.seat)}死亡结算：${event.outcome === 'killed' ? '死亡' : event.outcome === 'prevented' ? '被阻止' : '无变化'}；来源：${event.sourceSeat === null ? '无来源玩家' : name(event.sourceSeat)}${event.tags.length ? `；标签：${event.tags.join('、')}` : ''}${event.preventedBy?.length ? `；保护：${event.preventedBy.map(p => `${p.seat === null ? '说书人' : name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.bypassedPreventions?.length ? `；穿透保护：${event.bypassedPreventions.map(p => `${p.seat === null ? '说书人' : name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'life.changed': return `${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
     case 'life.announced': return `公告：${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
-    case 'effect.changed': return `${name(event.sourceSeat)}的${journalRoleName(event.role)}使${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒' : '中毒'}效果${{ active: '生效', suspended: '暂停', ended: '结束' }[event.state]}（效果 ${event.effectId}${event.key ? `；${event.key}` : ''}）${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
+    case 'effect.changed': return `${event.sourceSeat === null ? '说书人' : name(event.sourceSeat)}的${journalRoleName(event.role)}使${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒' : '中毒'}效果${{ active: '生效', suspended: '暂停', ended: '结束' }[event.state]}（效果 ${event.effectId}${event.key ? `；${event.key}` : ''}）${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'status.changed': return `${name(event.seat)}：${statusText(event.before)} → ${statusText(event.after)}。`;
     case 'privateState.changed': return `${name(event.ownerSeat)}的${journalRoleName(event.role)}${event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人'}状态${event.state === 'active' ? '生效' : '结束'}；目标：${name(event.targetSeat)}。`;
     case 'identity.changed': return `${name(event.seat)}的角色从${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;

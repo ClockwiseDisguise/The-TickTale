@@ -11,6 +11,7 @@ export const JOURNAL_CATEGORY_NAMES: Record<JournalCategory, string> = {
   process: '对局进程', publicAction: '公开行动', ability: '角色行动', state: '状态变化', ruling: '说书裁定',
 };
 export const JOURNAL_EVENT_NAMES: Record<JournalEvent['type'], string> = {
+  'phrase.triggered': '发言确认',
   'information.rulingRecorded': '信息裁量依据', 'interaction.applied': '角色互动', 'attack.declared': '攻击声明',
   'ability.announced': '能力公告',
   'declaration.resolved': '声明结果', 'grimoire.display': '魔典展示',
@@ -39,6 +40,10 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
 }
 export function informationContent(message: GameInformation, base: NightInformation): NightInformation {
   switch (message.type) {
+    case 'alignment': return { ...base, alignment: message.alignment };
+    case 'secretWord': case 'secretPhrase': case 'preacherChosen': return base;
+    case 'puzzlemasterDemon': case 'bountyHunterPlayer': return { ...base, playerIds: [String(message.player.seat)] };
+    case 'villageIdiotAlignment': return { ...base, playerIds: [String(message.player.seat)], alignment: message.alignment };
     case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };
     case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'noblePlayers': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };

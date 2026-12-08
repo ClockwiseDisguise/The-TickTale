@@ -163,11 +163,11 @@ export function createActionCardState(perceived: (seat: number) => string | unde
         : event.outcome === 'noChange' ? 'history.noChange' : 'history.settled', targets: [event.seat] };
       const protection = event.outcome === 'prevented' && event.preventedBy?.length === 1 ? event.preventedBy[0] : undefined;
       const headerSource = event.outcome === 'prevented'
-        ? protection ? { actorSeat: protection.seat, roleId: protection.role } : {} : source;
+        ? protection ? { ...(protection.seat === null ? {} : { actorSeat: protection.seat }), roleId: protection.role } : {} : source;
       const card = build(`death:${entry.id}`, ref, clock, content, headerSource);
       if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails,
         actualResult: structuredClone(event), specialHints: (event.preventedBy ?? []).map(protection =>
-          `${protection.seat}号的${protection.role}能力阻止了${event.seat}号本次死亡。`) };
+          `${protection.seat === null ? '说书人' : protection.seat + '号'}的${protection.role}能力阻止了${event.seat}号本次死亡。`) };
     } else if (event.type === 'ruling.made') {
       const card = truth.get(key) ?? build(key, ref, clock, { type: 'status', key: 'history.settled' }, { ...source, roleId: event.role });
       const raw = event.answer;

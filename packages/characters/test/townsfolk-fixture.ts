@@ -75,6 +75,7 @@ export function townsfolkHarness(options: TownsfolkHarnessOptions): TownsfolkHar
 
   const ctx = {
     ...journal,
+    ability: { ...journal.ability, impaired: options.poisoned ?? false },
     self: fixturePlayer({
       status: {
         alive: true, drunk: false, poisoned: options.poisoned ?? false

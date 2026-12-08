@@ -21,7 +21,8 @@
     "test": "vitest run",
     "wiki:import": "tsx scripts/wiki-import.ts",
     "wiki:local": "tsx scripts/wiki-local.ts",
-    "wiki:verify": "tsx scripts/wiki-verify.ts"
+    "wiki:verify": "tsx scripts/wiki-verify.ts",
+    "release:refresh": "tsx scripts/release-refresh.ts"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",
