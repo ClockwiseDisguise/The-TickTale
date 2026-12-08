@@ -1,3 +1,4 @@
+import { validateCharacterContract } from '../plugin/contract.js';
 import type { CharacterPlugin, SetupCandidateView, SetupRule } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { RoleId } from '../domain/role.js';
@@ -35,6 +36,15 @@ interface SetupCompositionContext extends Omit<SetupRuleContext, 'participants' 
   readonly count: number;
 }
 
+/** All non-demon seats remain eligible for replacement until the pre-setup allocation. */
+export function deferredSetupDistributions(count: number): SetupDistribution[] {
+  return Array.from({length:count}, (_,outsider) => ({townsfolk:count-1-outsider, outsider, minion:0, demon:1}));
+}
+
+export function deferredMinionCapacity(roles: Iterable<RoleId>, registry: CharacterRegistry): number {
+  return [...new Set(roles)].filter(id => registry.get(id)?.team === 'minion' && validateCharacterContract(registry.get(id)).ok).length;
+}
+
 const compositionProfiles = (active: readonly SetupParticipant[]) => active.flatMap((owner) =>
   (['no-evil-characters', 'replace-minions-with-self', 'majority-self'] as const)
     .filter((rule) => hasRule(owner, rule)).map((rule) => ({ owner, rule })),
@@ -45,6 +55,8 @@ const isBasePlayer = ({ character }: SetupParticipant): boolean => character.tea
 
 /** 只解释插件声明，不依赖官方角色 id，也不执行任何运行时技能。 */
 export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
+  const deferred = ctx.active.some(owner => owner.character.setup?.deferredMinionSetup);
+  if (deferred) ctx = { ...ctx, active:ctx.active.filter(owner => owner.character.setup?.deferredMinionSetup) };
   const profiles = compositionProfiles(ctx.active);
   const profile = profiles[0];
   const noEvil = profile?.rule === 'no-evil-characters';
@@ -67,6 +79,7 @@ export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
   if (ctx.checkAlignments !== false && evilTownsfolk && ctx.participants.filter(({ player, character }) => character.team === 'townsfolk' && player.alignment === 'evil').length !== 1) {
     ctx.report('evil-townsfolk-count', 'players', 'setup requires exactly one evil townsfolk');
   }
+  if (deferred) return ctx.base ? deferredSetupDistributions(Object.values(ctx.actual).reduce((sum,n) => sum+n,0)) : [];
   checkNeighbors(ctx);
   checkTopology(ctx);
 

@@ -91,6 +91,8 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'interaction.applied': return `相克 ${event.ruleId}@${event.revision} 在 ${event.stage} 阶段生效。`;
     case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'ability.announced': return event.text;
+    case 'vote.completed': return `${name(event.nominator)}提名${name(event.nominee)}的投票已完成，结算保密。`;
+    case 'vote.handsShown': return `${name(event.nominee)}的公开举手：${event.casts.filter(cast => cast.inFavor).map(cast => `${name(cast.voter)}${cast.votes === undefined ? '' : `（${cast.votes}票）`}`).join('、') || '无人举手'}。`;
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';
     case 'grimoire.display': return { authorized: '魔典展示已获批准，等待主动查看。', opened: '已打开魔典。', collapsed: '已收起魔典，可在授权期间再次查看。', ended: '本次魔典展示已结束。' }[event.state];
     case 'game.started': return '对局开始。';

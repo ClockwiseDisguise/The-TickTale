@@ -70,6 +70,8 @@ async function redirectDeath(ctx: PluginContext, intent: DeathIntent, phase: Pha
 * 条件满足后先请求说书人确认，再返回胜利判词。
 */
 async function mayorWin(ctx: PluginContext, event: WinCheckEvent): Promise<GameVerdict | null> {
+  const special = await ctx.interactions.winCondition(event);
+  if (special && special !== 'defer') return special;
   if (event.trigger !== 'dusk' || !ctx.self.alive || impaired(ctx))
     return null;
   if (mayorRecord(ctx)?.executedToday)

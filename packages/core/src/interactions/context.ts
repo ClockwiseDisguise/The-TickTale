@@ -1,5 +1,17 @@
 import type { PluginContext } from '../plugin/plugin-context.js';
-import type { InteractionContext, InteractionRegistry, InteractionRule, MalfunctionEvidence } from './types.js';
+import type { InteractionContext, InteractionRegistry, InteractionRule, MalfunctionEvidence, RoleChangePolicyContext } from './types.js';
+
+export function roleChangePolicyContext(ctx: PluginContext, ability = ctx.ability): RoleChangePolicyContext {
+  const grants = ctx.grantedAbilities?.map(grant => Object.freeze({
+    ...grant, statePath:Object.freeze([...grant.statePath]), ...(grant.granter ? {granter:Object.freeze({...grant.granter})} : {}),
+  }));
+  return Object.freeze({
+    ability, self:ctx.self, players:ctx.players, grantedAbilities:grants && Object.freeze(grants), scriptRoles:ctx.scriptRoles,
+    clock:Object.freeze({...ctx.clock}), inPreSetup:ctx.inPreSetup, abilityInstanceIdFor:ctx.abilityInstanceIdFor,
+    abilityProviders:ctx.abilityProviders, abilityIsEffective:ctx.abilityIsEffective,
+    gameFlags:Object.freeze({get:ctx.gameFlags.get}),
+  });
+}
 
 /** Each policy owns its lifecycle; retained and simulated abilities need different gates. */
 export function createInteractionContext(
@@ -8,12 +20,26 @@ export function createInteractionContext(
   applied: (rule: InteractionRule, stage: string) => void = () => {},
 ): InteractionContext {
   return {
+    async emit(event) {
+      for (const rule of registry.all()) await rule.hooks.onEvent?.(ctx, event);
+    },
+    informationPrerequisite(kind) {
+      for (const rule of registry.all()) {
+        const result = rule.hooks.informationPrerequisite?.(ctx, kind);
+        if (result !== undefined) return result;
+      }
+      return undefined;
+    },
+    allowsAnnouncement: kind => registry.all().every(rule => rule.hooks.allowsAnnouncement?.(ctx, kind) !== false),
+    persistentProtection: () => registry.all().some(rule => rule.hooks.persistentProtection?.(ctx) === true),
+    allowsImmediateExecution: event => registry.all().every(rule => rule.hooks.allowsImmediateExecution?.(ctx, event) !== false),
+    async onTargetsChosen(targets) { for (const rule of registry.all()) await rule.hooks.onTargetsChosen?.(ctx, targets); },
     allowsRoleChange(target, nextRole) {
-      for (const rule of registry.all()) if (rule.hooks.allowsRoleChange?.(ctx, target, nextRole) === false) { applied(rule, 'roleChangeConstraint'); return false; }
+      for (const rule of registry.all()) if (rule.hooks.allowsRoleChange?.(roleChangePolicyContext(ctx), target, nextRole) === false) { applied(rule, 'roleChangeConstraint'); return false; }
       return true;
     },
     allowsDuplicateRole(query) {
-      for (const rule of registry.all()) if (rule.hooks.allowsDuplicateRole?.(ctx, query)) { applied(rule, 'duplicateRole'); return true; }
+      for (const rule of registry.all()) if (rule.hooks.allowsDuplicateRole?.(roleChangePolicyContext(ctx), query)) { applied(rule, 'duplicateRole'); return true; }
       return false;
     },
     async onExecution(event) { for (const rule of registry.all()) await rule.hooks.onExecution?.(ctx, event); },
@@ -123,7 +149,7 @@ export function createInteractionContext(
     allowsAlignmentChange(target, next) {
       let allowed = true;
       for (const rule of registry.all()) {
-        if (rule.hooks.allowsAlignmentChange?.(ctx, target, next) === false) {
+        if (rule.hooks.allowsAlignmentChange?.(roleChangePolicyContext(ctx), target, next) === false) {
           allowed = false;
           applied(rule, 'alignmentChange');
         }
@@ -131,7 +157,9 @@ export function createInteractionContext(
       return allowed;
     },
     async afterRoleChange(event) {
+      const instance = ctx.abilityInstanceIdFor(event.target);
       for (const rule of registry.all()) {
+        if (ctx.abilityInstanceIdFor(event.target) !== instance) break;
         if (await rule.hooks.onRoleChanged?.(ctx, event)) applied(rule, 'roleChange');
       }
     },

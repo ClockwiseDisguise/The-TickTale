@@ -32,16 +32,16 @@ export type AuthorizedSeatEvent = { readonly publishOrder: number } & (
       readonly from: SeatChatSpeaker; readonly to?: SeatChatSpeaker; readonly entry: ChatEntryDto }
   | { readonly kind: 'journal'; readonly entry: JournalPageDto['entries'][number]; readonly grimoire?: readonly GrimoirePlayers[number][] }
   | { readonly kind: 'vote'; readonly id: string; readonly day: number; readonly nominator: number; readonly nominee: number;
-      readonly raised: boolean; readonly useDeadVote: boolean }
+      readonly raised: boolean; readonly useDeadVote: boolean; readonly votes?: number }
   | { readonly kind: 'role-action'; readonly id: string; readonly night: number; readonly roleId: string;
       readonly state: 'received' | 'completed' }
 );
 
-type SeatSnapshot = Pick<GameDto, 'dayNumber' | 'phase' | 'dayStage' | 'pendingNomination' | 'butlerVote'> & {
-  readonly self: Pick<NonNullable<GameDto['self']>, 'seat' | 'role' | 'alignment' | 'remaining'>;
+type SeatSnapshot = Pick<GameDto, 'dayNumber' | 'phase' | 'dayStage' | 'pendingNomination' | 'butlerVote' | 'tallyConcealed'> & {
+  readonly self: Pick<NonNullable<GameDto['self']>, 'seat' | 'role' | 'alignment' | 'remaining' | 'dayPolicy'>;
   readonly players: readonly Pick<GameDto['players'][number], 'seat' | 'alive' | 'deadVoteAvailable'>[];
-  readonly voting: (Pick<VotingDto, 'nominator' | 'nominee' | 'threshold'> & {
-    readonly ballots: readonly Pick<VotingDto['ballots'][number], 'seat' | 'raised' | 'counted'>[];
+  readonly voting: (Pick<VotingDto, 'nominator' | 'nominee' | 'threshold' | 'visibility'> & {
+    readonly ballots: readonly Pick<VotingDto['ballots'][number], 'seat' | 'raised' | 'counted' | 'votes'>[];
   }) | null;
 };
 
@@ -90,7 +90,7 @@ export interface ChatEvent {
 
 export type SeatActionCommand =
   | { type: 'decision.answer'; decisionId: string; answer: readonly number[] | string | null }
-  | { type: 'vote.set'; voteId: string; raised: boolean; useDeadVote: boolean }
+  | { type: 'vote.set'; voteId: string; raised: boolean; useDeadVote: boolean; votes?: number }
   | { type: 'nominate'; nominee: number }
   | Extract<GameActionDto, {type: 'privateVisit'}>
   | { type: 'publicClaim'; claim: { type: 'slayer' | 'moonchild'; target: number; intentId: string } }

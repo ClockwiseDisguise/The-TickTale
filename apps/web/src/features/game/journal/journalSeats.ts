@@ -2,6 +2,8 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 
 function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
+    case 'abilityChoice': return message.players.map(player => player.seat);
+    case 'abilityState': return [];
     case 'alignment': return [];
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return [message.player.seat];
     case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
@@ -27,8 +29,8 @@ function eventSeats(event: JournalEvent): number[] {
       return [event.seat, ...targets];
     }
     case 'declaration.resolved': return [event.actor, event.target];
-    case 'nomination.made': case 'vote.settled': return [event.nominator, event.nominee];
-    case 'vote.cast': return [event.nominee, ...event.casts.map(cast => cast.voter)];
+    case 'nomination.made': case 'vote.settled': case 'vote.completed': return [event.nominator, event.nominee];
+    case 'vote.cast': case 'vote.handsShown': return [event.nominee, ...event.casts.map(cast => cast.voter)];
     case 'information.received': return [event.recipientSeat, ...informationSeats(event.actualMessage)];
     case 'grimoire.display': return [event.recipientSeat];
     case 'choice.made': return [event.chooserSeat, ...('seats' in event.selection ? event.selection.seats : [])];

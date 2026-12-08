@@ -30,6 +30,23 @@ export const alchemist = defineCharacter('alchemist', '炼金术士', {
   },
   hooks: {
     onSetup: prepare,
+    onRevived: async ctx => {
+      const root = ctx.ability.rootInstanceId ?? ctx.ability.instanceId;
+      for (const gift of ctx.grantedAbilities?.filter(grant => grant.granter?.instanceId === root && (grant.sourceRole === ctx.ability.role || grant.sourceRole === undefined && grant.granter.role === ctx.ability.role)) ?? []) {
+        await ctx.triggerAbility({seat: gift.seat, alive: true}, gift.role, {kind: 'reconcile', source: {seat: ctx.self.seat, alive: true}}, gift.id);
+      }
+    },
+    onAbilityTriggered: async (ctx, event) => {
+      const previous = record(ctx);
+      if (event.kind !== 'refreshGift' || !previous || alchemistCandidates(ctx).some(role => role.id === previous.role)) return;
+      const root = ctx.ability.rootInstanceId ?? ctx.ability.instanceId;
+      const gifts = ctx.grantedAbilities?.filter(grant => grant.sourceRole === ctx.ability.role && grant.granter?.instanceId === root && grant.role === previous.role) ?? [];
+      for (const gift of gifts) await ctx.revokeAbility!(gift.id);
+      await ctx.update(draft => {delete draft.state.alchemist;});
+      await prepare(ctx);
+      const next = record(ctx);
+      if (next) {await ctx.inform({type: 'roleInPlay', role: next.role}); await ctx.update(draft => {(draft.state.alchemist as Formula).informed = true;});}
+    },
     onFirstNight: async ctx => {
       await prepare(ctx);
       const r = record(ctx);

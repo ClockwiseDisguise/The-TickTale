@@ -8,6 +8,7 @@ import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { NightProgress, NightScheduler } from '../night/night-scheduler.js';
 import type { GameVerdict } from '../plugin/hooks.js';
+import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
@@ -68,6 +69,8 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  readonly publicDayPolicy?: import('./game-loop.js').GameLoopDeps['publicDayPolicy'];
+  readonly onPublicAnnouncement?: ContextFactoryDeps['onPublicAnnouncement'];
   readonly beforeInformation?: ContextFactoryDeps['beforeInformation'];
   readonly onIdentityChanged?: (seat: number, identity: PlayerKnownIdentity) => void;
   readonly onNightProgress?: (progress: NightProgress) => void;
@@ -105,6 +108,9 @@ export interface GameEngineDeps {
  * （ProjectStructure.md §15-3）；`start()` 也应作为房间队列的首个操作。
  */
 export interface GameEngine {
+  assertCanAttemptNomination(request: import('../day/nomination.js').NominationRequest): void;
+  prepareVoteVisibility(token: string): import('../day/policy.js').VoteVisibility;
+  getPublicDayPolicy(seat: number): import('../day/policy.js').ResolvedDayPolicy;
   prepareDeclarationReview(request: PublicClaimRequest): Promise<import('../registration/registration-context.js').RegistrationPlan> | undefined;
   cancelDeclarationReview(request: PublicClaimRequest): void;
   approveDeclaration(request: PublicClaimRequest, answer?: import('../day/ability-types.js').DeclarationRegistrationAnswer): void;
@@ -171,6 +177,10 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
 
     const created = createInitialState(request, registry);
     recordGameEvent(created,{audience:{kind:'public'},event:{type:'game.started'}});
+    const deferred = created.players.some(player => registry.get(player.role)?.setup?.deferredMinionSetup);
+    const dealtRoles = new Map(created.players.map(player => [player.seat,player.role]));
+    let dealt: ReadonlyMap<number,PlayerKnownIdentity>;
+    let inPreSetup = false;
     const pluginStates = new Map<number, PluginState>(
       created.players.map((player) => [player.seat, {}]),
     );
@@ -195,10 +205,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       deathResolver,
       pluginStates,
       beforeInformation: deps.beforeInformation,
+      onPublicAnnouncement: deps.onPublicAnnouncement,
       scriptRoles: request.script.roles,
-      onRoleChanged: (seat) => {
-        const player = created.players.find(player => player.seat === seat)!;
-        deps.onIdentityChanged?.(seat, { role: player.role, alignment: player.alignment });
+      inPreSetup: () => inPreSetup,
+      activeNightControl: (seat,role,grant) => activeNightScheduler?.controlFor(seat,role,grant),
+      onRoleChanged: (seat, known) => {
+        deps.onIdentityChanged?.(seat,known);
         activeNightScheduler?.rescheduleAfterRoleChange(seat);
       },
       onAbilityGranted: (grant) => {
@@ -210,11 +222,37 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     });
 
     const gameLoop = createGameLoop({
+      publicDayPolicy: deps.publicDayPolicy,
+      scriptRoles: request.script.roles,
       state: created,
       registry,
       gateway,
       deathResolver,
       contexts,
+      beforeFirstNight: deferred ? async () => {
+        inPreSetup = true;
+        try {
+          for (const player of created.players) {
+            const plugin = registry.get(player.role)!;
+            if (plugin.setup?.deferredMinionSetup) await plugin.hooks.onPreSetup?.(contexts.buildContext(player));
+          }
+        } finally {
+          inPreSetup = false;
+        }
+        const choices = created.setup.setupChoices;
+        if (choices instanceof Map) {
+          for (const player of created.players) if (dealtRoles.get(player.seat) !== player.role) choices.delete(player.seat);
+        }
+        created.setup.initialOutsiderCount = created.players.filter(player => registry.get(player.role)?.team === 'outsider').length;
+        const final = await dealIdentities(created,registry,contexts.buildContext,'onSetup',true);
+        for (const [seat,known] of final) {
+          const initial = dealt.get(seat)!;
+          if (initial.role === known.role && initial.alignment === known.alignment) continue;
+          await deps.beforeInformation?.(seat,{type:'identity',...known});
+          recordIdentity(created,seat,known);
+          deps.onIdentityChanged?.(seat,known);
+        }
+      } : undefined,
       onNightProgress: deps.onNightProgress,
       onNightScheduler: (scheduler) => {
         activeNightScheduler = scheduler;
@@ -227,14 +265,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     current = { state: created, loop: gameLoop, contexts };
     lifecycle = 'starting';
     try {
-      const identities = await dealIdentities(created, registry, contexts.buildContext);
-      deps.onDealt?.(identities);
-      for (const [recipientSeat, identity] of identities) {
-        recordGameEvent(created, {
-          audience: {kind:'seat',seat:recipientSeat},
-          event: {type:'information.received',recipientSeat,displayRole:identity.role,channel:'setup',actualMessage:{type:'identity',role:identity.role,alignment:identity.alignment}},
-        });
-      }
+      dealt = await dealIdentities(created,registry,contexts.buildContext,deferred ? 'onDealIdentity' : 'onSetup');
+      deps.onDealt?.(dealt);
+      for (const [seat,known] of dealt) recordIdentity(created,seat,known);
       if (deps.deferFirstNight) {
         lifecycle = 'ready';
         return snapshot(created, []);
@@ -353,20 +386,29 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   };
 
   return {
+    assertCanAttemptNomination: request => requireStarted().loop.assertCanAttemptNomination(request),
+    prepareVoteVisibility: token => requireRunning().loop.prepareVoteVisibility(token),
+    getPublicDayPolicy: seat => requireStarted().loop.getPublicDayPolicy(seat),
     prepareDeclarationReview: request => requireRunning().loop.prepareDeclarationReview(request),
     cancelDeclarationReview: request => requireRunning().loop.cancelDeclarationReview(request),
     approveDeclaration: (request, answer) => requireRunning().loop.approveDeclaration(request, answer),
     getDayDeclarationStatus: (seat, claim) => {
       const started = requireStarted();
-      const player = started.state.players.find(player => player.seat === seat);
-      return player ? getActualDayAbility(started.contexts.buildContext(player), registry, resolveDayDeclaration(registry, claim).id) : undefined;
+      const actionId = resolveDayDeclaration(registry, claim).id;
+      for (const entry of activeAbilityBindings(started.state, registry, started.contexts, { seat, includePlayer: () => true })) {
+        const result = getActualDayAbility(entry.buildContext(), registry, actionId);
+        if (result !== undefined) return result;
+      }
+      return undefined;
     },
     getDayDeclaration: claim => resolveDayDeclaration(registry, claim),
     canInterruptDeclaration: (claim, stage) => declarationCanInterrupt(resolveDayDeclaration(registry, claim), stage),
     getDayPreview: () => {
       if (current?.state.phase !== 'day') return [];
-      const target = current.state.players.find(player => player.seat === current!.state.dayState.pendingExecution);
-      return target ? registry.get(target.role)?.dayAbilities?.preview?.(current.contexts.buildContext(target)) ?? [] : [];
+      const pending = current.state.dayState.pendingExecution;
+      if (pending === null) return [];
+      return activeAbilityBindings(current.state, registry, current.contexts, { seat: pending, includePlayer: () => true })
+        .flatMap(entry => entry.plugin.dayAbilities?.preview?.(entry.buildContext()) ?? []);
     },
     get initialized() { return current !== null; },
     get state() {
@@ -397,10 +439,19 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
  * 发牌：按座位序跑各角色的 `onSetup`，把返回的认知身份与默认真相收成
  * 一张表。说书人决策在这里同步等待 —— 发牌没完成不会进入首夜行动。
  */
+function recordIdentity(state: GameState, recipientSeat: number, known: PlayerKnownIdentity): void {
+  recordGameEvent(state, {
+    audience:{kind:'seat',seat:recipientSeat},
+    event:{type:'information.received',recipientSeat,displayRole:known.role,channel:'setup',actualMessage:{type:'identity',...known}},
+  });
+}
+
 async function dealIdentities(
   state: GameState,
   registry: CharacterRegistry,
   buildContext: ContextFactory['buildContext'],
+  hook: 'onDealIdentity' | 'onSetup',
+  resolveDefaultsAfterSetup = false,
 ): Promise<ReadonlyMap<number, PlayerKnownIdentity>> {
   const identities = new Map<number, PlayerKnownIdentity>();
   for (const player of state.players) {
@@ -410,14 +461,16 @@ async function dealIdentities(
         `role ${player.role} of seat ${player.seat} is not registered`,
       );
     }
-    const known = plugin.hooks.onSetup
-      ? await plugin.hooks.onSetup(buildContext(player))
-      : undefined;
+    const known = await plugin.hooks[hook]?.(buildContext(player));
+    if (!known && resolveDefaultsAfterSetup) continue;
     identities.set(
       player.seat,
       known ?? { role: player.role, alignment: player.alignment },
     );
   }
+  if (resolveDefaultsAfterSetup) return new Map(state.players.map(player => [
+    player.seat, identities.get(player.seat) ?? {role:player.role,alignment:player.alignment},
+  ]));
   return identities;
 }
 
@@ -451,6 +504,7 @@ function createInitialState(
     throw new GameEngineError('Unsupported interaction rules: ' + unsupported.map(rule => rule.id).join(', '));
   }
 
+  const deferred = request.seats.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup);
   const players: Player[] = [...request.seats]
     .sort((left, right) => left.seat - right.seat)
     .map((seat) => {
@@ -458,7 +512,7 @@ function createInitialState(
       return {
         seat: seat.seat,
         role: seat.role,
-        alignment: initialAlignment(plugin!.team, seat.alignment),
+        alignment: initialAlignment(plugin!.team, deferred ? undefined : seat.alignment),
         alive: true,
         votes: UNLIMITED_VOTES,
         status: { effects: [] },
@@ -472,7 +526,7 @@ function createInitialState(
       spectatorVisibility: request.options.spectatorVisibility,
       ...(interactionRules ? {interactionRules} : {}),
       initialOutsiderCount: players.filter(player => registry.get(player.role)?.team === 'outsider').length,
-      ...(request.setupChoices ? { setupChoices: request.setupChoices } : {}),
+      ...(request.setupChoices ? { setupChoices: new Map(request.setupChoices) } : {}),
     },
     phase: 'night',
     dayNumber: 0,

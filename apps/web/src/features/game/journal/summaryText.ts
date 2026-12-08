@@ -78,6 +78,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
+    case 'abilityState': case 'abilityChoice': return renderInformation(message, name).replace(/。$/, '');
     case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
@@ -95,7 +96,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noOutsiders': return '场上没有外来者';
     case 'noMinions': return '没有可告知的爪牙';
     case 'noExecutionToday': return '今天无人死于处决';
-    case 'roleInPlay': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'roleInPlay': case 'abilityGrant': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'teamRecognition': {
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
       return renderInformation(message, name).replace(/[。]+$/u, '');
@@ -243,9 +244,9 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
   return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;
 }
 
-export function voteCastClause(event: Extract<JournalEvent, { type: 'vote.cast' }>, reader: JournalReader): string {
+export function voteCastClause(event: Extract<JournalEvent, { type: 'vote.cast' | 'vote.handsShown' }>, reader: JournalReader): string {
   const yes = event.casts.filter(cast => cast.inFavor);
-  const ghosts = event.casts.filter(cast => cast.deadVoteConsumed);
+  const ghosts = event.casts.filter(cast => 'deadVoteConsumed' in cast && cast.deadVoteConsumed);
   if (!event.casts.length) return '无人参与投票';
   const ghostNote = ghosts.length ? `（${joinSubjects(ghosts.map(cast => cast.voter), reader)}消耗亡者票）` : '';
   return yes.length ? `${joinSubjects(yes.map(cast => cast.voter), reader)}举手赞成${ghostNote}` : `无人举手赞成${ghostNote}`;
@@ -312,6 +313,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
     }
     case 'declaration.resolved': return `${name(event.actor)}对${name(event.target)}的猎手声明已结算，${event.died ? `${name(event.target)}死亡` : '什么也没发生'}。`;
     case 'nomination.made': return `${subject(event.nominator, undefined, reader)}提名了${name(event.nominee)}。`;
+    case 'vote.completed': return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}的投票已完成，结算保密。`;
+    case 'vote.handsShown': return `处决${name(event.nominee)}的公开举手中，${voteCastClause(event, reader)}。`;
     case 'vote.cast': return `处决${name(event.nominee)}的投票中，${voteCastClause(event, reader)}。`;
     case 'vote.settled': return voteSettledText(event, reader);
     case 'execution.resolved': return `${subject(event.seat, undefined, reader)}被处决${event.died ? '并死亡' : '，但未死亡'}。`;

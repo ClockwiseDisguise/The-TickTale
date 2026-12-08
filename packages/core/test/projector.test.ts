@@ -31,7 +31,7 @@ describe('projectGameView', () => {
     const view = projectGameView(projectionState(), { kind: 'spectator' });
     expect(view.kind).toBe('public');
     expect(view.players).toEqual([
-      { seat: 1, alive: true }, { seat: 2, alive: false }, { seat: 3, alive: true },
+      { seat: 1, alive: true }, { seat: 2, alive: false, deadVoteAvailable: true }, { seat: 3, alive: true },
     ]);
     expect(view.journal.map((entry) => entry.seq)).toEqual([1, 2]);
     expect(view).not.toHaveProperty('self');
@@ -111,7 +111,7 @@ describe('projectGameView', () => {
   it('applies afterSeq to logs without losing earlier public life announcements', () => {
     const view = projectGameView(projectionState(), { kind: 'player', seat: 1 }, { afterSeq: 2 });
     expect(view.journal.map((entry) => entry.seq)).toEqual([3]);
-    expect(view.players[1]).toEqual({ seat: 2, alive: false });
+    expect(view.players[1]).toEqual({ seat: 2, alive: false, deadVoteAvailable: true });
   });
 
   it('projects completed day progress and the final verdict', () => {
@@ -143,7 +143,7 @@ describe('projectGameView', () => {
     });
     await settleExecution(state, { bus: kit.bus, deathResolver: kit.deathResolver });
     const after = projectGameView(state, { kind: 'spectator' });
-    expect(after.players[1]).toEqual({ seat: 2, alive: false });
+    expect(after.players[1]).toEqual({ seat: 2, alive: false, deadVoteAvailable: true });
     expect(after.dayState.pendingExecution).toBeNull();
     expect(after.journal.map((entry) => entry.event.type)).toEqual([
       'nomination.made', 'vote.cast', 'vote.settled', 'execution.resolved', 'life.announced',
@@ -173,7 +173,7 @@ describe('projectGameView', () => {
     const view = projectGameView(projectionState(), { kind: 'spectator' }, { withJournal: false });
     expect(view.journal).toEqual([]);
     expect(view.players).toEqual([
-      { seat: 1, alive: true }, { seat: 2, alive: false }, { seat: 3, alive: true },
+      { seat: 1, alive: true }, { seat: 2, alive: false, deadVoteAvailable: true }, { seat: 3, alive: true },
     ]);
     expect(view.gameId).toBe('game-1');
   });
@@ -182,7 +182,7 @@ describe('projectGameView', () => {
     const publicAlive = new Map([[1, false], [2, true], [3, true]]);
     const view = projectGameView(projectionState(), { kind: 'spectator' }, { publicAlive, withJournal: false });
     expect(view.players).toEqual([
-      { seat: 1, alive: false }, { seat: 2, alive: true }, { seat: 3, alive: true },
+      { seat: 1, alive: false, deadVoteAvailable: true }, { seat: 2, alive: true }, { seat: 3, alive: true },
     ]);
   });
 

@@ -9,9 +9,9 @@ const record = (ctx: PluginContext) => ctx.state.boffin as Gift | undefined;
 async function informGift(ctx: PluginContext): Promise<void> {
   const gift = record(ctx);
   if (!gift || gift.informed) return;
-  if (boffinMayKnowGift(ctx)) await ctx.inform({ type: 'roleInPlay', role: gift.role });
+  if (boffinMayKnowGift(ctx)) await ctx.inform({ type: 'abilityGrant', role: gift.role, direction: 'given' });
   const demon = ctx.players.find(p => p.seat === gift.seat);
-  if (demon) await ctx.informPlayer(demon, { type: 'roleInPlay', role: gift.role });
+  if (demon) await ctx.informPlayer(demon, { type: 'abilityGrant', role: gift.role, direction: 'received' });
   await ctx.update(d => { (d.state.boffin as Gift).informed = true; });
 }
 

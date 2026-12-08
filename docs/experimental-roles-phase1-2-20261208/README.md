@@ -2,7 +2,7 @@
 
 评估与规划日期：2026-12-08。前置基线：[2026-12-04 实验性角色评估](../experimental-roles-jinx-20261204/01-experimental-roles.md)、角色注册数 **96**（基础三剧本 72 + Balloonist 1 + A 组 14 + B 组已完成 9）。
 
-2026-12-08 实施更新：本目录 21 个角色的后端已接入正式注册表，当前共 **117** 个角色。完整调用链、规则修正及尚未关闭的验收项见 [实施报告](04-implementation-report.md)；前端专用交互继续暂缓。
+2026-12-08 实施更新：前两阶段21个角色使注册数达到117。第三阶段八角色与相克已接入，当前代码注册 **125** 个角色，房间、协议和AI统一接线及独立代码审查完成，见[第三阶段实施记录](07-phase3-verification.md)。全量测试的既有失败与官方来源缺口单独记录。前两阶段完整记录见[实施报告](04-implementation-report.md)；前端专用交互继续暂缓。
 
 ---
 
@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | **Phase 1（本目录覆盖）** | **11** | 直接收割期 | 几乎零底座改动，直接复用现有执行器与 `GrantedAbility` / `seat = 0` |
 | **Phase 2（本目录覆盖）** | **10** | 轻量局部补丁期 | 每 2 个角色只需补 1 个边界清晰的小原语，互不耦合、可并行推进 |
-| Phase 3（后续立项） | 8 | 事务与白天策略化 | 原子批量换角、后置首夜设置、提名/投票额度与盲投（Engineer、Hatter、Kazali、Golem、Banshee、Vizier、Organ Grinder、Leviathan） |
+| **Phase 3（本目录覆盖）** | **8** | 事务与白天策略化 | 原子批量换角、后置首夜设置、提名/投票额度与盲投（Engineer、Hatter、Kazali、Golem、Banshee、Vizier、Organ Grinder、Leviathan） |
 | Phase 4（后续立项） | 7 | 群体交互子流程 & 特殊恶魔 | 通用群体表决/对决子阶段、夜间串行交互、恶魔代币与群体恶魔（Cult Leader、Psychopath、Boomdandy、Al-Hadikhia、Legion、Lil' Monsta、Summoner） |
 | Phase 5（后续立项） | 6 | 独立模式与开放边界 | 强制连锁提名、实时观察通道、防泄密义务、非玩家目标与模板化能力（Riot、Wraith、Zealot、Atheist、Amnesiac、Wizard） |
 
@@ -30,10 +30,15 @@
 | [02-phase1-roles-plan.md](02-phase1-roles-plan.md) | Phase 1（11 个角色）分批实现方案、相克边界与验收清单 |
 | [03-phase2-roles-plan.md](03-phase2-roles-plan.md) | Phase 2（10 个角色）5 项小原语接口草案、角色实现方案与验收清单 |
 | [04-implementation-report.md](04-implementation-report.md) | 21 角色后端实现、完整调用链、规则修正、验证结果和剩余验收边界 |
+| [05-phase3-roles-plan.md](05-phase3-roles-plan.md) | Phase 3（8 个角色）批量换角事务、白天流程策略化、盲投可见性与跨日终局方案 |
+| [06-phase3-implementation-plan.md](06-phase3-implementation-plan.md) | Phase 3 后端实施任务与统一调用链约束 |
+| [07-phase3-verification.md](07-phase3-verification.md) | Phase 3 后端实现、规则修正、接口与验收记录 |
+| [08-phase3-known-failures.md](08-phase3-known-failures.md) | 全量测试既有40项失败的完整名称与基线对照 |
+| [09-phase3-decisions.md](09-phase3-decisions.md) | 实施期间的规则、接口与兼容取舍，按作出顺序保留 |
 
 ---
 
-## 3. Phase 1–2 角色总览与进度台账（共 21 个）
+## 3. Phase 1–3 角色总览与进度台账（共 29 个）
 
 | 阶段 | 批次 | 角色 | 类型 | 原分组 | 所需引擎前置 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +63,14 @@
 | Phase 2 | 2D | 堤丰之首 Lord of Typhon | 恶魔 | C | 开局环形连续邪恶链校验 | 后端已实现，见验收报告 |
 | Phase 2 | 2E | 异端分子 Heretic | 外来者 | C | 终局独立全局反转阶段 | 后端已实现，见验收报告 |
 | Phase 2 | 2E | 政客 Politician | 外来者 | C | 终局个人胜负表与责任裁决 | 后端已实现，见验收报告 |
+| Phase 3 | 3A | 工程师 Engineer | 镇民 | C | 原子批量换角事务（`ctx.changeRoles`） | 后端实现与独立审查完成 |
+| Phase 3 | 3A | 帽匠 Hatter | 外来者 | C | 原子批量换角事务 + 邪恶多方选角汇聚 | 后端实现与独立审查完成 |
+| Phase 3 | 3A | 卡扎力 Kazali | 恶魔 | C | 两段式开局（独立前置爪牙指派） | 后端实现与独立审查完成 |
+| Phase 3 | 3B | 魔像 Golem | 外来者 | B | `dayPolicy`（整局 1 次提名限制） | 后端实现与独立审查完成 |
+| Phase 3 | 3B | 报丧女妖 Banshee | 镇民 | C | `dayPolicy`（0/1/2 票免扣死票） | 后端实现与独立审查完成 |
+| Phase 3 | 3B | 维齐尔 Vizier | 爪牙 | C | `onPostVote` 计票后同步立即处决窗口 + 公开身份 | 后端实现与独立审查完成 |
+| Phase 3 | 3C | 街头风琴手 Organ Grinder | 爪牙 | C | `voteVisibility: 'blind'` 端到端四层盲投脱敏 | 后端实现与独立审查完成 |
+| Phase 3 | 3C | 利维坦 Leviathan | 恶魔 | C | 跨日善良处决计数 + 第 5 天黄昏终局 + 无夜杀相克 | 后端实现与独立审查完成 |
 
 ---
 

@@ -12,6 +12,21 @@ import type { PluginAbility, PluginContext, PluginPlayer, SelfPlayerRef } from '
 import type { DeepReadonly, PluginState } from './plugin-state.js';
 import type { EffectId, EffectIntent } from '../status/status-effects.js';
 
+export interface AbilityTriggeredEvent {
+  readonly kind: string;
+  readonly source: PlayerRef;
+  /** The dispatcher sets this to the requested ability for provider forwarding. */
+  readonly role?: RoleId;
+  readonly target?: PlayerRef;
+  readonly data?: import('../domain/json.js').JsonValue;
+}
+
+export interface RoleChangeEvent {
+  readonly player: PlayerRef;
+  readonly before: RoleId;
+  readonly after: RoleId;
+}
+
 export interface StatusChangedEvent {
   readonly player: PlayerRef;
   readonly before: PlayerStatus;
@@ -47,13 +62,15 @@ export interface NominationResponse {
   readonly immediateExecution?: PlayerRef;
 }
 
-export interface ExecutionEvent {
+export interface ExecutionCommittedEvent {
+  readonly player: PlayerRef;
+  readonly nominator?: PlayerRef;
+}
+
+export interface ExecutionEvent extends ExecutionCommittedEvent {
   /** Present on settled executions. Legacy/manual event fixtures may omit it. */
   readonly died?: boolean;
   readonly deceasedIdentity?: { readonly role: RoleId; readonly team: Team; readonly alignment: Alignment };
-  readonly player: PlayerRef;
-  /** The nomination whose tally led to this execution; absent for ability-directed executions. */
-  readonly nominator?: PlayerRef;
 }
 
 /**
@@ -70,6 +87,9 @@ export interface VoteBallot {
  * 按改后的值重新求和。`ballots` 只收指针定格在账的票，按指针顺序。
  */
 export interface VoteDraft {
+  /** Populated by the engine before settlement rules can adjust signed weights. */
+  readonly visibility?: import('../day/policy.js').VoteVisibility;
+  readonly rawBallots?: readonly VoteBallotView[];
   readonly nominator: PlayerRef;
   readonly nominee: PlayerRef;
   readonly ballots: readonly VoteBallot[];
@@ -92,6 +112,9 @@ export interface VoteBallotView {
  * 投票"）直接读 `ballots`，不必自己逐票记录。
  */
 export interface VoteTally {
+  /** Omitted on ordinary public ballots and legacy receipts. */
+  readonly visibility?: import('../day/policy.js').VoteVisibility;
+  readonly tallyConcealed?: true;
   readonly nominator: PlayerRef;
   readonly nominee: PlayerRef;
   readonly ballots: readonly VoteBallotView[];
@@ -110,6 +133,11 @@ export interface VoteTally {
  */
 export interface VoteResultEvent extends VoteTally {
   readonly invalidated: boolean;
+}
+
+export interface PostVoteEvent extends VoteResultEvent {
+  /** Every opened ballot in clockwise order, including a zero for a lowered hand. */
+  readonly rawBallots: readonly VoteBallotView[];
 }
 
 export type PublicClaim =
@@ -381,6 +409,7 @@ export type WinConditionEvaluator = (
 ) => GameVerdict | 'defer' | null | Promise<GameVerdict | 'defer' | null>;
 
 export interface PassiveModifier {
+  readonly voteVisibility?: (ctx: PluginContext) => import('../day/policy.js').VoteVisibility;
   /** Pure external projection, also used for legal information candidates. */
   externalIdentityRegistration?(ctx: PluginContext, target: PlayerRef, event: IdentityRegistrationEvent, current: RegisteredIdentity): RegisteredIdentity | Promise<RegisteredIdentity>;
   /** Synchronous read-only preview. Must not query registration, write state or open decisions. */
@@ -389,6 +418,7 @@ export interface PassiveModifier {
   suppressDeath?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | Promise<boolean>;
   expectedNightWake?(ctx: PluginContext): boolean;
   informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
+  dayPolicy?(ctx: PluginContext, target: PlayerRef): import('../day/policy.js').DayPolicy | undefined;
   /** Synchronous, side-effect-free protection against non-death harmful effects. */
   effectImmunity?(ctx: PluginContext, intent: EffectIntent): boolean;
 
@@ -409,6 +439,10 @@ export interface PassiveModifier {
     intent: DeathIntent,
     phase: Phase,
   ): boolean | Promise<boolean>;
+  /** Explicit rules that remain even while the ordinary ability is disabled. */
+  persistentDeathImmunity?(
+    ctx: PluginContext, intent: DeathIntent, phase: Phase,
+  ): boolean | Promise<boolean>;
 
   /**
    * 计票结算：直接读改 `draft.ballots` 里每张票的 `votes`（默认 1）。
@@ -427,13 +461,15 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  readonly onAbilityTriggered?: (ctx: PluginContext, event: AbilityTriggeredEvent) => void | Promise<void>;
+  readonly onPostVote?: (ctx: PluginContext, event: PostVoteEvent) => Promise<void | NominationResponse>;
   readonly winTransform?: (ctx: PluginContext, verdict: GameVerdict) => GameVerdict | Promise<GameVerdict>;
   readonly onFinalVerdict?: (ctx: PluginContext, verdict: GameVerdict) => GameVerdict | Promise<GameVerdict>;
   readonly onPhraseTriggered?: (ctx: PluginContext, event: PhraseTriggeredEvent) => Promise<void>;
   readonly onStorytellerAction?: (ctx: PluginContext, event: StorytellerActionEvent) => Promise<void>;
   readonly onRevived?: (ctx: PluginContext) => Promise<void>;
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
-  readonly onRoleChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: RoleId; readonly after: RoleId }) => Promise<void>;
+  readonly onRoleChanged?: (ctx: PluginContext, event: RoleChangeEvent) => Promise<void>;
   readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string; /** False once today's execution or day has finished; direct ability consequences remain available. */ readonly executionAllowed?: boolean }) => Promise<NominationResponse | void>;
   readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: import('../day/ability-types.js').DayPrivateVisitRequest }) => Promise<void>;
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
@@ -443,6 +479,9 @@ export interface CharacterHooks {
   readonly onNightResolve?: NightResolveTrigger;
   /** 发牌时跑一次，在首夜调度之前；返回值就是该座位送达的认知身份。 */
   readonly onSetup?: SetupTrigger;
+  /** Deliver an initial perceived identity in a deferred deal without activating this role. */
+  readonly onDealIdentity?: SetupTrigger;
+  readonly onPreSetup?: (ctx: PluginContext) => void | Promise<void>;
   readonly onFirstNight?: NightAction;
   readonly onNight?: NightAction;
   /**
@@ -487,7 +526,7 @@ export interface CharacterHooks {
   ) => Promise<NominationResponse | void>;
   readonly onExecution?: DayListener<ExecutionEvent>;
   /** The execution is committed, before death prevention and death reactions run. */
-  readonly onExecutionCommitted?: DayListener<ExecutionEvent>;
+  readonly onExecutionCommitted?: DayListener<ExecutionCommittedEvent>;
   readonly onPublicClaim?: DayListener<PublicClaimEvent>;
 
   /**

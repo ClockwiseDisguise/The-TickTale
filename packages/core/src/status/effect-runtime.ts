@@ -27,7 +27,7 @@ export function abilityIdentityFor(player: Player, role: RoleId = player.role): 
   });
 }
 
-function frozenEffect(effect: StatusEffect): StatusEffect {
+export function frozenEffect(effect: StatusEffect): StatusEffect {
   return Object.freeze({ ...effect, tags: Object.freeze([...effect.tags]), source: Object.freeze({ ...effect.source }), suspensions: Object.freeze(effect.suspensions.map(reason => Object.freeze({ ...reason }))) });
 }
 
@@ -36,9 +36,13 @@ function sameStatus(first: PlayerStatus, second: PlayerStatus): boolean {
 }
 
 export interface EffectRuntime {
+  /** Finish effects and release external suspensions attributed to this source tree. */
+  release(source: AbilityIdentity, notifyWithinScope?: (event: StatusChangedEvent) => Promise<void>): Promise<void>;
+  /** Applies the same synchronous release transaction to an isolated preview, without dispatch. */
+  projectRelease(source: AbilityIdentity): void;
   readonly revision: number;
   get(id: EffectId): StatusEffect | undefined;
-  update<S extends PluginState>(source: AbilityIdentity, state: S, edit: (draft: PluginUpdateDraft<S>) => void): Promise<void>;
+  update<S extends PluginState>(source: AbilityIdentity, state: S, edit: (draft: PluginUpdateDraft<S>) => void, notifyWithinScope?: (event: StatusChangedEvent) => Promise<void>): Promise<void>;
 }
 
 /** Transactions commit synchronously; reactions are queued and drain after that commit. */
@@ -92,7 +96,7 @@ export function createEffectRuntime(
     }
   }
 
-  async function drain(): Promise<void> {
+  async function drain(deliver: typeof notify): Promise<void> {
     // A reaction may await its own update: that update commits now and the outer
     // drain delivers its notifications after the current observer finishes.
     if (draining) return;
@@ -105,7 +109,7 @@ export function createEffectRuntime(
         const entry = pending.get(seat)!;
         pending.delete(seat);
         const player = findPlayer(game, seat)!;
-        await notify({
+        await deliver({
           player: Object.freeze({ seat, alive: player.alive }),
           before: Object.freeze({ ...entry.before }),
           after: Object.freeze(statusOf(player)),
@@ -118,176 +122,198 @@ export function createEffectRuntime(
     } finally { draining = false; }
   }
 
-  return {
-    get revision() { return revision; },
-    get(id) { const effect = records().get(id); return effect ? frozenEffect(effect) : undefined; },
-    async update(source, state, edit) {
-      if (editing) throw new EffectUpdateError('nested edit callbacks are not supported');
-      const before = snapshot();
-      const original = records();
-      const draftRecords = new Map(original);
-      const draftState = structuredClone(state);
-      let draftSequence = sequence;
-      let open = true;
-      const requireOpen = () => { if (!open) throw new EffectUpdateError('effect draft is closed'); };
-      function reasonFor(input: SuspensionReason) {
-        if (!input.reason?.trim()) throw new EffectUpdateError('suspension reason must not be empty');
-        return { by: input.by ?? source.instanceId, reason: input.reason };
-      }
-      function change(id: EffectId, apply: (effect: StatusEffect) => StatusEffect): void {
+  function commit<S extends PluginState>(source: AbilityIdentity, state: S, edit: (draft: PluginUpdateDraft<S>) => void): void {
+    if (editing) throw new EffectUpdateError('nested edit callbacks are not supported');
+    const before = snapshot();
+    const original = records();
+    const draftRecords = new Map(original);
+    const draftState = structuredClone(state);
+    let draftSequence = sequence;
+    let open = true;
+    const requireOpen = () => { if (!open) throw new EffectUpdateError('effect draft is closed'); };
+    function reasonFor(input: SuspensionReason) {
+      if (!input.reason?.trim()) throw new EffectUpdateError('suspension reason must not be empty');
+      return { by: input.by ?? source.instanceId, reason: input.reason };
+    }
+    function change(id: EffectId, apply: (effect: StatusEffect) => StatusEffect): void {
+      requireOpen();
+      const effect = draftRecords.get(id);
+      if (!effect) throw new EffectUpdateError(`unknown effect ${id}`);
+      if (effect.state !== 'ended') draftRecords.set(id, apply(effect));
+    }
+    const effects: EffectDraft = {
+      get(id) { requireOpen(); const effect = draftRecords.get(id); return effect ? frozenEffect(effect) : undefined; },
+      create(input) {
         requireOpen();
-        const effect = draftRecords.get(id);
-        if (!effect) throw new EffectUpdateError(`unknown effect ${id}`);
-        if (effect.state !== 'ended') draftRecords.set(id, apply(effect));
-      }
-      const effects: EffectDraft = {
-        get(id) { requireOpen(); const effect = draftRecords.get(id); return effect ? frozenEffect(effect) : undefined; },
-        create(input) {
-          requireOpen();
-          const target = typeof input.target === 'number' ? input.target : input.target.seat;
-          if (!findPlayer(game, target)) throw new EffectUpdateError(`no player occupies seat ${target}`);
-          if (input.kind !== 'drunk' && input.kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
-          if (input.key !== undefined && !input.key.trim()) throw new EffectUpdateError('effect key must not be empty');
-          const id = `effect:${++draftSequence}` as EffectId;
-          const abilityScope = protection.scopeFor?.(source, target);
-          let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source), ...(abilityScope ? { abilityScope } : {}) });
-          if (immune(effect)) effect = frozenEffect({ ...effect, state: 'ended' });
-          draftRecords.set(id, effect);
-          return id;
-        },
-        suspend(id, input) {
-          const reason = reasonFor(input);
-          change(id, effect => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason) ? effect : frozenEffect({ ...effect, state: 'suspended', suspensions: [...effect.suspensions, reason] }));
-        },
-        resume(id, input) {
-          const reason = reasonFor(input);
-          change(id, effect => {
-            const suspensions = effect.suspensions.filter(item => item.by !== reason.by || item.reason !== reason.reason);
-            if (suspensions.length === effect.suspensions.length) return effect;
-            return frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : immune(effect) ? 'ended' : 'active', suspensions });
-          });
-        },
-        end(id) { change(id, effect => frozenEffect({ ...effect, state: 'ended' })); },
-        purify(target, kind) {
-          requireOpen();
-          const seat = typeof target === 'number' ? target : target.seat;
-          if (!findPlayer(game, seat)) throw new EffectUpdateError(`no player occupies seat ${seat}`);
-          if (kind !== undefined && kind !== 'drunk' && kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
-          for (const effect of draftRecords.values()) {
-            if (effect.target === seat && (kind === undefined || effect.kind === kind)) effects.end(effect.id);
-          }
-        },
-      };
-      editing = true;
-      try {
-        const result: unknown = edit({ state: draftState, effects });
-        if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-          // Discard async work without leaving an unhandled rejection behind.
-          void Promise.resolve(result).catch(() => {});
-          throw new EffectUpdateError('update callback must be synchronous');
-        }
-        assertPluginState(draftState);
-      } finally { editing = false; open = false; }
-
-      // Preserve the established memory container, without reusing a draft that
-      // plugin code can retain. Stage the transaction for pure predicates: wards read the new
-      // private memory and status, with no observer seeing an intermediate state.
-      const priorState = structuredClone(state);
-      const priorEffects = game.players.map(player => player.status.effects);
-      const committedState = structuredClone(draftState);
-      const replaceState = (next: PluginState) => {
-        for (const key of Object.keys(state)) delete state[key];
-        Object.assign(state, next);
-      };
-      const stageEffects = () => {
-        for (const player of game.players) {
-          player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
-        }
-      };
-      replaceState(committedState);
-      stageEffects();
-      editing = true;
-      try {
+        const target = typeof input.target === 'number' ? input.target : input.target.seat;
+        if (!findPlayer(game, target)) throw new EffectUpdateError(`no player occupies seat ${target}`);
+        if (input.kind !== 'drunk' && input.kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
+        if (input.key !== undefined && !input.key.trim()) throw new EffectUpdateError('effect key must not be empty');
+        const id = `effect:${++draftSequence}` as EffectId;
+        const abilityScope = protection.scopeFor?.(source, target);
+        let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source), ...(abilityScope ? { abilityScope } : {}) });
+        if (immune(effect)) effect = frozenEffect({ ...effect, state: 'ended' });
+        draftRecords.set(id, effect);
+        return id;
+      },
+      suspend(id, input) {
+        const reason = reasonFor(input);
+        change(id, effect => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason) ? effect : frozenEffect({ ...effect, state: 'suspended', suspensions: [...effect.suspensions, reason] }));
+      },
+      resume(id, input) {
+        const reason = reasonFor(input);
+        change(id, effect => {
+          const suspensions = effect.suspensions.filter(item => item.by !== reason.by || item.reason !== reason.reason);
+          if (suspensions.length === effect.suspensions.length) return effect;
+          return frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : immune(effect) ? 'ended' : 'active', suspensions });
+        });
+      },
+      end(id) { change(id, effect => frozenEffect({ ...effect, state: 'ended' })); },
+      purify(target, kind) {
+        requireOpen();
+        const seat = typeof target === 'number' ? target : target.seat;
+        if (!findPlayer(game, seat)) throw new EffectUpdateError(`no player occupies seat ${seat}`);
+        if (kind !== undefined && kind !== 'drunk' && kind !== 'poisoned') throw new EffectUpdateError('invalid status effect kind');
         for (const effect of draftRecords.values()) {
-          if (effect.state === 'ended') continue;
-          const reason = 'ability-silenced';
-          const suspended = effect.suspensions.some(item => item.by === effect.source.instanceId && item.reason === reason);
-          const disabled = protection.silenced?.(effect.source) === true;
-          if (disabled === suspended) continue;
-          const suspensions = disabled ? [...effect.suspensions, { by: effect.source.instanceId, reason }]
-            : effect.suspensions.filter(item => item.by !== effect.source.instanceId || item.reason !== reason);
-          draftRecords.set(effect.id, frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : 'active', suspensions }));
+          if (effect.target === seat && (kind === undefined || effect.kind === kind)) effects.end(effect.id);
         }
-        stageEffects();
-        // Ending is terminal. Each pass removes effects, so restored protectors
-        // can protect other wards without suspension/immunity oscillation.
-        for (;;) {
-          const blocked = [...draftRecords.values()].filter(effect => effect.state !== 'ended' && immune(effect));
-          if (!blocked.length) break;
-          for (const effect of blocked) draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
-          stageEffects();
-        }
-      } catch (error) {
-        replaceState(priorState);
-        game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
-        throw error;
-      } finally { editing = false; }
+      },
+    };
+    editing = true;
+    try {
+      const result: unknown = edit({ state: draftState, effects });
+      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+        // Discard async work without leaving an unhandled rejection behind.
+        void Promise.resolve(result).catch(() => {});
+        throw new EffectUpdateError('update callback must be synchronous');
+      }
+      assertPluginState(draftState);
+    } finally { editing = false; open = false; }
 
-      // Restore authority before validating: failed journal batches must leave no staged state.
-      replaceState(priorState);
-      game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
-      const changed = new Map<number, Set<EffectId>>();
-      for (const [id, effect] of draftRecords) {
-        const prior = original.get(id);
-        if (prior && prior.state === effect.state && prior.suspensions.length === effect.suspensions.length &&
-          prior.suspensions.every(reason => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason))) {
-          draftRecords.set(id, prior);
-          continue;
-        }
-        const ids = changed.get(effect.target) ?? new Set<EffectId>();
-        ids.add(id); changed.set(effect.target, ids);
-      }
-      // Build every fact against draft authority and validate the whole batch first.
-      const actionId = getActionId?.();
-      const metadata = {audience: {kind: 'truth'} as const, ...(actionId ? {actionId} : {})};
-      const facts: JournalInput[] = [];
-      for (const [seat, ids] of changed) {
-        for (const id of ids) {
-          const effect = draftRecords.get(id)!;
-          facts.push({...metadata, event: {
-            type: 'effect.changed', effectId: id, targetSeat: seat,
-            kind: effect.kind, state: effect.state,
-            sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
-            ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
-            ...(effect.source.key ? {key: effect.source.key} : {}),
-          }});
-        }
-        const player = findPlayer(game, seat)!;
-        const prior = before.get(seat)!;
-        const after = statusOf({...player, status: {
-          ...player.status,
-          effects: [...draftRecords.values()].filter(effect => effect.target === seat),
-        }});
-        if (prior.drunk !== after.drunk || prior.poisoned !== after.poisoned) {
-          facts.push({...metadata, event: {
-            type: 'status.changed', seat,
-            before: {drunk: prior.drunk, poisoned: prior.poisoned},
-            after: {drunk: after.drunk, poisoned: after.poisoned},
-          }});
-        }
-      }
-      const prepared = prepareGameEvents(game, facts);
-      // Commit state and all prepared facts synchronously, before notifying observers.
+    // Preserve the established memory container, without reusing a draft that
+    // plugin code can retain. Stage the transaction for pure predicates: wards read the new
+    // private memory and status, with no observer seeing an intermediate state.
+    const priorState = structuredClone(state);
+    const priorEffects = game.players.map(player => player.status.effects);
+    const committedState = structuredClone(draftState);
+    const replaceState = (next: PluginState) => {
       for (const key of Object.keys(state)) delete state[key];
-      Object.assign(state, committedState);
+      Object.assign(state, next);
+    };
+    const stageEffects = () => {
       for (const player of game.players) {
         player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
       }
-      sequence = draftSequence;
-      revision++;
-      game.journal.entries.push(...prepared);
-      enqueue(before, changed);
-      await drain();
+    };
+    replaceState(committedState);
+    stageEffects();
+    editing = true;
+    try {
+      for (const effect of draftRecords.values()) {
+        if (effect.state === 'ended') continue;
+        const reason = 'ability-silenced';
+        const suspended = effect.suspensions.some(item => item.by === effect.source.instanceId && item.reason === reason);
+        const disabled = protection.silenced?.(effect.source) === true;
+        if (disabled === suspended) continue;
+        const suspensions = disabled ? [...effect.suspensions, { by: effect.source.instanceId, reason }]
+          : effect.suspensions.filter(item => item.by !== effect.source.instanceId || item.reason !== reason);
+        draftRecords.set(effect.id, frozenEffect({ ...effect, state: suspensions.length ? 'suspended' : 'active', suspensions }));
+      }
+      stageEffects();
+      // Ending is terminal. Each pass removes effects, so restored protectors
+      // can protect other wards without suspension/immunity oscillation.
+      for (;;) {
+        const blocked = [...draftRecords.values()].filter(effect => effect.state !== 'ended' && immune(effect));
+        if (!blocked.length) break;
+        for (const effect of blocked) draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
+        stageEffects();
+      }
+    } catch (error) {
+      replaceState(priorState);
+      game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
+      throw error;
+    } finally { editing = false; }
+
+    // Restore authority before validating: failed journal batches must leave no staged state.
+    replaceState(priorState);
+    game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
+    const changed = new Map<number, Set<EffectId>>();
+    for (const [id, effect] of draftRecords) {
+      const prior = original.get(id);
+      if (prior && prior.state === effect.state && prior.suspensions.length === effect.suspensions.length &&
+        prior.suspensions.every(reason => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason))) {
+        draftRecords.set(id, prior);
+        continue;
+      }
+      const ids = changed.get(effect.target) ?? new Set<EffectId>();
+      ids.add(id); changed.set(effect.target, ids);
+    }
+    // Build every fact against draft authority and validate the whole batch first.
+    const actionId = getActionId?.();
+    const metadata = {audience: {kind: 'truth'} as const, ...(actionId ? {actionId} : {})};
+    const facts: JournalInput[] = [];
+    for (const [seat, ids] of changed) {
+      for (const id of ids) {
+        const effect = draftRecords.get(id)!;
+        facts.push({...metadata, event: {
+          type: 'effect.changed', effectId: id, targetSeat: seat,
+          kind: effect.kind, state: effect.state,
+          sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
+          ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
+          ...(effect.source.key ? {key: effect.source.key} : {}),
+        }});
+      }
+      const player = findPlayer(game, seat)!;
+      const prior = before.get(seat)!;
+      const after = statusOf({...player, status: {
+        ...player.status,
+        effects: [...draftRecords.values()].filter(effect => effect.target === seat),
+      }});
+      if (prior.drunk !== after.drunk || prior.poisoned !== after.poisoned) {
+        facts.push({...metadata, event: {
+          type: 'status.changed', seat,
+          before: {drunk: prior.drunk, poisoned: prior.poisoned},
+          after: {drunk: after.drunk, poisoned: after.poisoned},
+        }});
+      }
+    }
+    const prepared = prepareGameEvents(game, facts);
+    // Commit state and all prepared facts synchronously, before notifying observers.
+    for (const key of Object.keys(state)) delete state[key];
+    Object.assign(state, committedState);
+    for (const player of game.players) {
+      player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
+    }
+    sequence = draftSequence;
+    revision++;
+    game.journal.entries.push(...prepared);
+    enqueue(before, changed);
+  }
+
+  function release(source: AbilityIdentity): boolean {
+    const belongs = (id: string) => id === source.instanceId || id.startsWith(source.instanceId + ':');
+    const affected = game.players.flatMap(p => p.status.effects).filter(effect => effect.state !== 'ended' &&
+      (belongs(effect.source.instanceId) || effect.suspensions.some(s => belongs(s.by))));
+    if (!affected.length) return false;
+    commit(source,{},draft => {
+      for (const effect of affected) {
+        if (belongs(effect.source.instanceId)) draft.effects.end(effect.id);
+        else for (const reason of effect.suspensions) if (belongs(reason.by)) draft.effects.resume(effect.id,reason);
+      }
+    });
+    return true;
+  }
+
+  return {
+    get revision() { return revision; },
+    get(id) { const effect = records().get(id); return effect ? frozenEffect(effect) : undefined; },
+    async update(source,state,edit,notifyWithinScope = notify) {
+      commit(source,state,edit);
+      await drain(notifyWithinScope);
     },
+    async release(source,notifyWithinScope = notify) {
+      if (release(source)) await drain(notifyWithinScope);
+    },
+    projectRelease(source) { release(source); },
   };
 }

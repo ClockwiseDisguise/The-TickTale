@@ -26,9 +26,15 @@ export type { Player } from './domain/player.js';
 export { isAliveForRules, UNLIMITED_VOTES } from './domain/player.js';
 export {
   abilityPresent,
+  activeAbilityBindings,
   activeGrantedAbilities,
   grantedAbilityPresent,
   isGrantedAbilityImpaired,
+} from './plugin/ability-presence.js';
+export type {
+  AbilityBinding,
+  AbilityContextBuilders,
+  ActiveAbilityFilter,
 } from './plugin/ability-presence.js';
 export { STORYTELLER_SEAT } from './plugin/granted-ability.js';
 export type {
@@ -49,6 +55,7 @@ export type { JsonObject, JsonValue } from './domain/json.js';
 export type {
   GameViewFields,
   PublicDayView,
+  PublicNomination,
   PublicGameView,
   PublicPlayerView,
 } from './view/public-view.js';
@@ -125,6 +132,9 @@ export type {
 } from './night/night-pipeline.js';
 
 export type { DayEvent } from './day/day-bus.js';
+export { projectPublicDayPolicy } from './day/policy.js';
+export type { VoteVisibility, DayPolicy, ResolvedDayPolicy } from './day/policy.js';
+export { createDayPolicies } from './day/policy.js';
 export { createDayBus } from './day/day-bus.js';
 export type { DayBus, DayBusDeps, DayEmitResult } from './day/day-bus.js';
 
@@ -136,7 +146,7 @@ export type {
   NominationRequest,
   NominationResolution,
 } from './day/nomination.js';
-export { runVoting, VotingError } from './day/voting.js';
+export { publicVoteBalance, runVoting, VotingError } from './day/voting.js';
 export type {
   VoteAnswer,
   VoteDecisionQuestion,
@@ -151,6 +161,8 @@ export type { PublicClaimDeps, PublicClaimRequest } from './day/public-claim.js'
 
 export { changePlayerRole, RoleChangeError } from './rules/role-change.js';
 export type {
+  RoleMutation,
+  RoleBatchOptions,
   RoleChangeDeps,
   RoleChangeOptions,
 } from './rules/role-change.js';
@@ -236,6 +248,8 @@ export type {
   AbilityLostEvent,
   AbilityLostReason,
   AbilityLostTrigger,
+  AbilityTriggeredEvent,
+  RoleChangeEvent,
   CharacterHooks,
   DawnEvent,
   DayListener,
@@ -243,6 +257,7 @@ export type {
   DeathListener,
   DeathTrigger,
   DuskEvent,
+  ExecutionCommittedEvent,
   ExecutionEvent,
   NightAction,
   NightResolveEvent,
@@ -265,7 +280,9 @@ export type {
   VoteBallotView,
   WillDeathTrigger,
   VoteDraft,
+  VoteDraft as VoteSettlementDraft,
   VoteResultEvent,
+  PostVoteEvent,
   VoteTally,
   SetupTrigger,
   GameVerdict,
@@ -277,6 +294,7 @@ export type {
 } from './plugin/hooks.js';
 export type {
   CharacterPlugin,
+  ProvidedAbilityView,
   SetupCandidateView,
   SetupModifier,
   SetupRequirement,

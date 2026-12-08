@@ -1,6 +1,6 @@
 import { playerRef, informationRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
-import type { DeathEvent, GameInformation, PluginContext, } from '@ticktale/core';
+import type { GameInformation, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 /** 守鸦人看到的信息：所选玩家的角色。 */
 export type ChosenPlayerRoleInfo = Extract<GameInformation, {
@@ -13,9 +13,7 @@ export type ChosenPlayerRoleInfo = Extract<GameInformation, {
 * 死亡触发钩子拿到真实状态：醉/毒时仍会被要求选择，
 * 本插件经信息助手显式请求说书人的假话。
 */
-async function learnRoleOnNightDeath(ctx: PluginContext, event: DeathEvent): Promise<void> {
-  if (event.phase !== 'night')
-    return;
+async function learnRole(ctx: PluginContext): Promise<void> {
   return ctx.action.run('deathInformation', async () => {
     const target = await ctx.choose.player({
       prompt: '守鸦人：选择一名玩家，你会得知他的角色',
@@ -38,6 +36,7 @@ export const ravenkeeper = defineCharacter('ravenkeeper', '守鸦人', {
   team: 'townsfolk',
   order: 230,
   hooks: {
-    onDeath: learnRoleOnNightDeath,
+    onDeath: async (ctx, event) => {if (event.phase === 'night') await learnRole(ctx);},
+    onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnRole(ctx);},
   },
 });

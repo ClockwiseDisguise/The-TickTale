@@ -24,10 +24,10 @@ async function exchange(ctx: NightContext): Promise<void> {
     await confirmAction(ctx, { action: 'exchange', targets: targets.map(player => player.seat) });
     const [first, second] = targets.map(target => ctx.players.find(player => player.seat === target.seat)!);
     const role = first!.role;
-    const known = [await ctx.changeRole(first!, second!.role), await ctx.changeRole(second!, role)];
-    for (const [index, target] of targets.entries()) {
+    const known = await ctx.changeRoles([{seat: first!.seat, nextRole: second!.role}, {seat: second!.seat, nextRole: role}]);
+    for (const target of targets) {
       const current = ctx.players.find(player => player.seat === target.seat)!;
-      await ctx.informPlayer(current, { type: 'identity', ...(known[index] ?? { role: current.role, alignment: current.alignment }) });
+      await ctx.informPlayer(current, { type: 'identity', ...(known.get(target.seat) ?? { role: current.role, alignment: current.alignment }) });
     }
     ctx.action.resolve({ outcome: 'effective', targetSeat: first!.seat });
   });

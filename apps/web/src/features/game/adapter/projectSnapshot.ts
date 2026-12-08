@@ -5,7 +5,7 @@ import { aiAvatarUrl } from '@ticktale/content/ai-avatars';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
-import type { GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat } from '../model';
+import type { GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat, StorytellerPhraseTool } from '../model';
 import { informationChoice, type DecisionDrafts } from './decisionDrafts';
 import type { JournalView } from './journalSync';
 import { projectActionCards } from './projectActionCards';
@@ -13,6 +13,71 @@ import { projectStorytellerQueue, setupQueueGroup } from './projectStorytellerQu
 
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const refSeats = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [String(asRecord(item).seat)] : []) : [];
+
+function deriveStorytellerPhraseTools(
+  actions: readonly NightAction[] | undefined,
+  entries: readonly GameSnapshot['journal'][number][],
+  secretSeats: readonly SecretSeat[],
+  round: number,
+): StorytellerPhraseTool[] {
+  if (!actions?.length) return [];
+  const tools: StorytellerPhraseTool[] = [];
+  const seen = new Set<string>();
+  const phraseDeathActions = new Set(entries.flatMap(entry =>
+    entry.day === round && entry.actionId && entry.event.type === 'action.started' && entry.event.abilityKey === 'phraseDeaths'
+      ? [entry.actionId] : [],
+  ));
+  const killsUsedToday = entries.filter(entry =>
+    entry.actionId && phraseDeathActions.has(entry.actionId)
+    && entry.event.type === 'death.resolved' && entry.event.outcome === 'killed',
+  ).length;
+  for (let i = actions.length - 1; i >= 0; i--) {
+    const action = actions[i]!;
+    const ref = asRecord(action.cardReference);
+    const phraseKey = typeof ref.phraseKey === 'string' ? ref.phraseKey : undefined;
+    if (!phraseKey) continue;
+    const seatId = action.actorId;
+    const seat = secretSeats.find(item => item.id === seatId);
+    if (phraseKey.startsWith('mezepheles.word:') && !seen.has(`mezepheles:${seatId}`)) {
+      if (seat && seat.trueRole && seat.trueRole.toLowerCase() !== 'mezepheles') continue;
+      seen.add(`mezepheles:${seatId}`);
+      const wordEntry = entries.findLast(entry =>
+        entry.event.type === 'information.received' && entry.event.recipientSeat === Number(seatId)
+        && entry.event.actualMessage.type === 'secretWord',
+      );
+      const wordFromCard = actions.findLast(item =>
+        item.actorId === seatId && item.content?.type === 'information' && item.content.message.type === 'secretWord',
+      );
+      const text = wordEntry?.event.type === 'information.received' && wordEntry.event.actualMessage.type === 'secretWord'
+        ? wordEntry.event.actualMessage.word
+        : wordFromCard?.content?.type === 'information' && wordFromCard.content.message.type === 'secretWord'
+          ? wordFromCard.content.message.word : '';
+      const triggered = entries.some(entry => entry.event.type === 'phrase.triggered' && entry.event.phraseKey === phraseKey);
+      tools.push({ kind: 'mezepheles', seatId, phraseKey, text, triggered });
+    } else if (phraseKey.startsWith('yaggababble.phrase:') && !seen.has(`yaggababble:${seatId}`)) {
+      if (seat && seat.trueRole && seat.trueRole.toLowerCase() !== 'yaggababble') continue;
+      seen.add(`yaggababble:${seatId}`);
+      const instanceId = phraseKey.slice('yaggababble.phrase:'.length) || undefined;
+      const phraseEntry = entries.findLast(entry =>
+        entry.event.type === 'information.received' && entry.event.recipientSeat === Number(seatId)
+        && entry.event.actualMessage.type === 'secretPhrase',
+      );
+      const phraseFromCard = actions.findLast(item =>
+        item.actorId === seatId && item.content?.type === 'information' && item.content.message.type === 'secretPhrase',
+      );
+      const text = phraseEntry?.event.type === 'information.received' && phraseEntry.event.actualMessage.type === 'secretPhrase'
+        ? phraseEntry.event.actualMessage.phrase
+        : phraseFromCard?.content?.type === 'information' && phraseFromCard.content.message.type === 'secretPhrase'
+          ? phraseFromCard.content.message.phrase : '';
+      const triggeredToday = entries.reduce((sum, entry) =>
+        entry.phase === 'day' && entry.day === round && entry.event.type === 'phrase.triggered'
+        && entry.event.phraseKey === phraseKey && entry.event.channel === 'public'
+          ? sum + entry.event.count : sum, 0);
+      tools.push({ kind: 'yaggababble', seatId, phraseKey, text, instanceId, triggeredToday, killsUsedToday });
+    }
+  }
+  return tools.reverse();
+}
 
 interface ProjectionInput {
   latest: SnapshotDto | undefined;
@@ -186,10 +251,13 @@ export function projectSnapshot({
     actionHistory: viewer === 'player' ? history : undefined,
     nightInformation: information, journal: journal.entries, journalStatus: { loading: journal.loading ?? false, error: journal.error, hasEarlier: journal.hasEarlier, loadingEarlier: journal.loadingEarlier }, nomination,
     ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
-    voteResults: game?.nominations.map(item => ({ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes })) ?? [],
+    voteResults: game?.nominations.flatMap(item => typeof item.votes === 'number' ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes }] : []) ?? [],
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
     candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
-    winner: game?.verdict?.winner, winnerReason: game?.verdict ? ({
+    winner: game?.verdict?.winner,
+    winnerReasonKey: game?.verdict?.reason,
+    playerVerdicts: game?.verdict?.playerVerdicts,
+    winnerReason: game?.verdict ? ({
       'saint-executed': '圣徒因处决死亡，其阵营落败',
       'mayor-three-alive': '仅剩三名玩家存活且今日无人被处决，镇长阵营获胜',
       'all-demons-dead': '所有恶魔均已死亡',
@@ -199,6 +267,7 @@ export function projectSnapshot({
       'klutz-evil-choice': '呆瓜死亡后公开选择了邪恶玩家，其阵营落败',
       'mastermind-execution': '主谋的额外白天发生了处决，被处决者的阵营落败',
       'mastermind-no-execution': '主谋的额外白天无人被处决，善良阵营获胜',
+      'heretic-inverted': '异端分子在场，本局胜负结果反转',
     } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
     roomMembers, memberLimit: latest?.room.memberLimit,
     personas: latest?.personas ?? [],
@@ -210,6 +279,8 @@ export function projectSnapshot({
     storytellerControl: game?.storytellerControl,
     network: { connection: connectionState, busy, commandFailure, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
   };
+  const storytellerPhraseTools = isStoryteller && game ? deriveStorytellerPhraseTools(nativeActions, journal.entries, secretSeats, round) : undefined;
   return isStoryteller ? { ...snapshot, viewer: 'storyteller', secretSeats, queue,
+    ...(storytellerPhraseTools?.length ? { storytellerPhraseTools } : {}),
     preparationAction: phase === 'setup' ? pendingActions.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined } : snapshot;
 }

@@ -47,7 +47,7 @@ export interface DeathResolverDeps {
  * reports them like any other command error.
  */
 export interface DeathResolver {
-  submit(intent: DeathIntent): Promise<DeathOutcome>;
+  submit(intent: DeathIntent, contexts?: Pick<DeathResolverDeps,'buildContext' | 'buildGrantedContext'>): Promise<DeathOutcome>;
 }
 
 /**
@@ -58,7 +58,7 @@ export interface DeathResolver {
  */
 export function createDeathResolver(
   state: GameState,
-  deps: DeathResolverDeps,
+  defaultDeps: DeathResolverDeps,
 ): DeathResolver {
   // The innermost in-flight resolution. A submit that arrives while it is set
   // is a chain of that intent; only the room's serial queue may start a
@@ -66,7 +66,11 @@ export function createDeathResolver(
   let active: ChainFrame | undefined;
   let deathSequence = state.journal.entries.length;
 
-  const submit = async (intent: DeathIntent): Promise<DeathOutcome> => {
+  const submit: DeathResolver['submit'] = async (intent,contexts) => {
+    if (state.deathResolutionFailed) throw new DeathPipelineError('death resolution cannot continue after an interrupted death');
+    const target = findPlayer(state, intent.target.seat);
+    if (!target) throw new DeathPipelineError(`no player occupies seat ${intent.target.seat}`);
+    const deps = contexts ? {...defaultDeps,...contexts} : defaultDeps;
     const related = intent.actionId ? [...state.journal.entries].reverse().find(entry => entry.actionId === intent.actionId && entry.presentation)?.presentation : undefined;
     const sequence = ++deathSequence;
     const fallbackId = intent.actionId ?? `${state.gameId}:death:${sequence}`;
@@ -80,11 +84,6 @@ export function createDeathResolver(
     const frame = openChainFrame();
     active = frame;
     try {
-      const target = findPlayer(state, intent.target.seat);
-      if (!target) {
-        throw new DeathPipelineError(`no player occupies seat ${intent.target.seat}`);
-      }
-
       let preventedBy: readonly PreventedDeath[] = [];
       let bypassedPreventions: readonly PreventedDeath[] = [];
       if (target.alive) {
@@ -167,6 +166,9 @@ export function createDeathResolver(
         absorbChain(parent, { intent, outcome });
       }
       return outcome;
+    } catch (cause) {
+      state.deathResolutionFailed = true;
+      throw cause;
     } finally {
       active = parent;
     }

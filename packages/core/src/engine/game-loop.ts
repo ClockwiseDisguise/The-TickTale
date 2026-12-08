@@ -1,5 +1,6 @@
 import { confirmDayAction } from '../day/confirmation.js';
 import { assertCanNominate } from '../day/nomination.js';
+import { createDayPolicies, type ResolvedDayPolicy } from '../day/policy.js';
 import { createVotingInterruption } from '../day/voting-interruption.js';
 import type { AbilityRef } from '../death/death-intent.js';
 import type { DeathResolver } from '../death/death-resolver.js';
@@ -9,7 +10,7 @@ import type {
   NominationRequest,
   NominationResolution,
 } from '../day/nomination.js';
-import { acceptNomination as acceptDay, voteAcceptedNomination, nominate as nominateDay } from '../day/nomination.js';
+import { prepareVoteVisibility, acceptNomination as acceptDay, voteAcceptedNomination } from '../day/nomination.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim, validatePublicClaim } from '../day/public-claim.js';
 import { declarationCanInterrupt, getActualDayAbility, isPubliclyAlive, resolveDayDeclaration, resolveDayPrivateVisit } from '../day/abilities.js';
@@ -27,7 +28,7 @@ import type { DecisionGateway } from '../ports/decision-gateway.js';
 import { baseWinVerdict, evaluateWinCondition } from '../rules/win-condition.js';
 import type { ContextFactory } from './context.js';
 import type { Command, PrivateVisitRequest } from './command.js';
-import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
+import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { DeclarationRegistrationAnswer } from '../day/ability-types.js';
 import type { DeclarationRegistration } from '../day/declaration-review.js';
 import type { RegistrationPlan } from '../registration/registration-context.js';
@@ -93,6 +94,10 @@ export interface NominationCommandResult {
 }
 
 export interface GameLoopDeps {
+  /** Stateful hosts can supply each seat's actual delivery order for public permissions. */
+  readonly publicDayPolicy?: (seat: number) => ResolvedDayPolicy;
+  readonly beforeFirstNight?: () => Promise<void>;
+  readonly scriptRoles?: readonly string[];
   readonly onNightProgress?: (progress: NightProgress) => void;
   readonly state: GameState;
   readonly registry: CharacterRegistry;
@@ -127,6 +132,9 @@ export interface GameLoopDeps {
  * 调这里；`GameState` 始终是唯一写入对象，循环自己不存跨命令状态。
  */
 export interface GameLoop {
+  assertCanAttemptNomination(request: NominationRequest): void;
+  prepareVoteVisibility(token: string): import('../day/policy.js').VoteVisibility;
+  getPublicDayPolicy(seat: number): ResolvedDayPolicy;
   recordPhraseTrigger(request: Extract<Command, { type: 'recordPhraseTrigger' }>): Promise<GameLoopResult>;
   useStorytellerAbility(request: Extract<Command, { type: 'useStorytellerAbility' }>): Promise<GameLoopResult>;
   /** Trusted host approval consumes only this declaration's original confirmation. */
@@ -158,6 +166,11 @@ export interface GameLoop {
 
 export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const { state, registry, gateway, deathResolver, contexts, onNightScheduler } = deps;
+  const defaults = createDayPolicies(state, registry, contexts, deps.scriptRoles);
+  const policies = {...defaults, public: deps.publicDayPolicy ?? defaults.public};
+  const assertCanAttemptNomination = (request: NominationRequest) => {
+    assertCanNominate(state, request, policies.public(request.nominator), 'public');
+  };
   let declarationContext: {seat: number; context: PluginContext} | undefined;
   const bus = createDayBus(state, {
     registry,
@@ -270,6 +283,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
         'start() runs the first night only; later nights run inside enterNight()',
       );
     }
+    await deps.beforeFirstNight?.();
     await runNightInternal();
     return result();
   };
@@ -296,8 +310,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     if (state.dayState.dayEnded) {
       throw new GameLoopError('cannot execute after the day has ended');
     }
-    if (state.dayState.pendingExecution === null) return result();
-    await settleExecution(state, { bus, registry, deathResolver });
+    const settled = await settleExecution(state, { bus, registry, deathResolver });
+    if (!settled) return result();
     return result([await checkpoint('execution')]);
   };
 
@@ -312,8 +326,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
 
     const checkpoints: WinCheckpoint[] = [];
-    if (state.dayState.pendingExecution !== null) {
-      await settleExecution(state, { bus, registry, deathResolver });
+    const settled = await settleExecution(state, { bus, registry, deathResolver });
+    if (settled) {
       checkpoints.push(await checkpoint('execution'));
       if (state.status === 'ended') {
         return result(checkpoints);
@@ -352,20 +366,53 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
    */
   const acceptNomination = async (request: NominationRequest): Promise<GameLoopResult> => {
     assertRunningDay('nominate');
-    assertCanNominate(state, request);
-    const nominee = findPlayer(state, request.nominee)!;
-    const ctx = contexts.buildContext(nominee);
-    const event = { nominator: { seat: request.nominator, alive: findPlayer(state, request.nominator)!.alive }, nominee: { seat: request.nominee, alive: nominee.alive } };
-    const reference = registry.get(nominee.role)?.dayAbilities?.nominationReference?.(ctx, event)
-      ?? { action: 'accept-nomination', targets: [request.nominator, request.nominee], nomineeRole: nominee.role, alive: nominee.alive,
+    assertCanAttemptNomination(request);
+    if (!state.dayState.acceptedNomination?.acceptance) {
+      const nominee = findPlayer(state, request.nominee)!;
+      const ctx = contexts.buildContext(nominee);
+      const event = { nominator: { seat: request.nominator, alive: findPlayer(state, request.nominator)!.alive }, nominee: { seat: request.nominee, alive: nominee.alive } };
+      let reference = registry.get(nominee.role)?.dayAbilities?.nominationReference?.(ctx, event);
+      if (!reference) {
+        for (const entry of activeAbilityBindings(state, registry, contexts, { seat: nominee.seat, includePlayer: () => false })) {
+          reference = entry.plugin.dayAbilities?.nominationReference?.(entry.buildContext(), event);
+          if (reference) break;
+        }
+      }
+      reference ??= { action: 'accept-nomination', targets: [request.nominator, request.nominee], nomineeRole: nominee.role, alive: nominee.alive,
         drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned };
-    await confirmDayAction(ctx, '确认受理本次提名', reference);
-    const outcome = await acceptDay(state, request, { bus, gateway });
-    if (!outcome) return result();
-    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver });
-    state.dayState.pendingExecution = null;
-    return result([await checkpoint('execution')]);
+      await confirmDayAction(ctx, '确认受理本次提名', reference);
+    }
+    return (await resolveAcceptance(request)).result;
   };
+
+  const resolveAcceptance = async (request: NominationRequest): Promise<{
+    result: GameLoopResult; outcome?: NominationResolution;
+  }> => {
+    assertNominationDeathSettled();
+    const stopped = await acceptDay(state, request, { bus, gateway, policies });
+    // A listener may have caught an error after the death pipeline partially committed.
+    assertNominationDeathSettled();
+    const checkpoints: WinCheckpoint[] = [];
+    // The nomination fact bounds the complete delivery, including listeners from a previous attempt.
+    for (let i = state.journal.entries.length - 1; i >= 0; i--) {
+      const { event } = state.journal.entries[i]!;
+      if (event.type === 'nomination.made') break;
+      if (event.type === 'death.resolved' && event.outcome === 'killed') {
+        checkpoints.push(await checkpoint('death'));
+        break;
+      }
+    }
+    if (state.status === 'ended') {
+      delete state.dayState.acceptedNomination;
+      return { result: result(checkpoints), outcome: { ...request, cancelled: true, interrupted: false,
+        votes: 0, threshold: 0, result: 'rejected', tied: false, invalidated: false } };
+    }
+    if (stopped) return finishNomination(stopped, checkpoints);
+    return { result: result(checkpoints) };
+  };
+  function assertNominationDeathSettled(): void {
+    if (state.deathResolutionFailed) throw new GameLoopError('cannot continue a nomination after an interrupted death resolution');
+  }
   const interruption = createVotingInterruption<() => Promise<GameLoopResult>, GameLoopResult>(async execute => {
     const outcome = await execute();
     if (state.dayState.executedToday || state.dayState.dayEnded) {
@@ -373,25 +420,39 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
     return outcome;
   });
-  const startVote = async (token: string): Promise<NominationCommandResult> => {
+  const startVote = async (token: string, checkpoints: readonly WinCheckpoint[] = []): Promise<NominationCommandResult> => {
     assertRunningDay('startVote');
-    const outcome = await voteAcceptedNomination(state, token, { bus, gateway, interruption });
-    return { outcome, result: result() };
+    assertNominationDeathSettled();
+    const outcome = await voteAcceptedNomination(state, token, { bus, gateway, interruption, policies });
+    return finishNomination(outcome, checkpoints);
   };
 
   const nominate = async (
     request: NominationRequest,
   ): Promise<NominationCommandResult> => {
     assertRunningDay('nominate');
-    const outcome = await nominateDay(state, request, { bus, gateway, interruption });
-    if (!outcome.interrupted) {
-      return { outcome, result: result() };
+    const prior = state.dayState.acceptedNomination;
+    if (prior?.completion && prior.nominator === request.nominator && prior.nominee === request.nominee) {
+      return startVote(prior.token);
+    }
+    const accepted = await resolveAcceptance(request);
+    if (accepted.outcome) return { outcome: accepted.outcome, result: accepted.result };
+    return startVote(state.dayState.acceptedNomination!.token, accepted.result.checkpoints);
+  };
+
+  const finishNomination = async (outcome: NominationResolution, checkpoints: readonly WinCheckpoint[]): Promise<NominationCommandResult> => {
+    if (outcome.executionSeat === undefined) {
+      return { outcome, result: result(checkpoints) };
     }
 
-    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver });
+    const progress = state.dayState.acceptedNomination?.completion?.execution;
+    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver, progress },
+      !outcome.interrupted && outcome.executionSeat === outcome.nominee ? outcome.nominator : undefined);
     // 贞洁者的立即处决就是今天的处决：此前通过的提名不再执行。
     state.dayState.pendingExecution = null;
-    return { outcome, result: result([await checkpoint('execution')]) };
+    const settled = result([...checkpoints, await checkpoint('execution')]);
+    if (progress) delete state.dayState.acceptedNomination;
+    return { outcome, result: settled };
   };
 
   /**
@@ -501,11 +562,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const key = `privateVisit:${seat}:${intentId}`;
     const signature = JSON.stringify({ day: state.dayNumber, request });
     if (completedIntent(key, signature)) return result();
-    await registry.get(actor.role)?.hooks.onPrivateVisit?.(contexts.buildContext(actor), { player: { seat, alive: actor.alive }, request });
-    if (contexts.buildGrantedContext) {
-      for (const grant of activeGrantedAbilities(state, registry, { seat })) {
-        await registry.get(grant.role)?.hooks.onPrivateVisit?.(contexts.buildGrantedContext(grant), { player: { seat, alive: actor.alive }, request });
-      }
+    for (const entry of activeAbilityBindings(state, registry, contexts, { seat, includePlayer: () => true })) {
+      await entry.plugin.hooks.onPrivateVisit?.(entry.buildContext(), { player: { seat, alive: actor.alive }, request });
     }
     completeIntent(key, signature);
     return result([await checkpoint('ability')]);
@@ -523,20 +581,13 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       recordGameEvent(state, { audience: { kind: 'truth' }, event: { type: 'phrase.triggered', ...event, player: player.seat } });
       completeIntent(journalKey, signature);
     }
-    for (const source of state.players) if (abilityPresent(state, registry, source)) {
-      const hook = registry.get(source.role)?.hooks.onPhraseTriggered;
+    for (const entry of activeAbilityBindings(state, registry, contexts)) {
+      const hook = entry.plugin.hooks.onPhraseTriggered;
       if (!hook) continue;
-      const ctx = contexts.buildContext(source);
-      const deliveryKey = `${key}:ability:${ctx.ability.instanceId}`;
+      const ctx = entry.buildContext();
+      const deliveryKey = `${key}:ability:${entry.grant?.id ?? ctx.ability.instanceId}`;
       if (completedIntent(deliveryKey, signature)) continue;
       await hook(ctx, event);
-      completeIntent(deliveryKey, signature);
-    }
-    if (contexts.buildGrantedContext) for (const grant of activeGrantedAbilities(state, registry)) {
-      const hook = registry.get(grant.role)?.hooks.onPhraseTriggered;
-      const deliveryKey = `${key}:ability:${grant.id}`;
-      if (!hook || completedIntent(deliveryKey, signature)) continue;
-      await hook(contexts.buildGrantedContext(grant), event);
       completeIntent(deliveryKey, signature);
     }
     completeIntent(key, signature);
@@ -548,28 +599,20 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const signature = JSON.stringify([state.dayNumber, state.phase, request.seat, request.abilityId, request.targets, request.instanceId]);
     if (completedIntent(key, signature)) return result();
     assertRunning(request.type);
-    const player = findPlayer(state, request.seat)!;
     const event = { abilityId: request.abilityId, targets: request.targets.map(seat => {
       const target = findPlayer(state, seat)!; return { seat, alive: target.alive };
     }), intentId: request.intentId };
-    const ctx = contexts.buildContext(player);
-    if (ctx.ability.active && (!request.instanceId || request.instanceId === ctx.ability.instanceId)) {
-      const hook = registry.get(player.role)?.hooks.onStorytellerAction;
-      const deliveryKey = `${key}:ability:${ctx.ability.instanceId}`;
-      if (hook && !completedIntent(deliveryKey, signature)) {
-        await hook(ctx, event);
-        completeIntent(deliveryKey, signature);
-      }
-    }
-    if (contexts.buildGrantedContext) for (const grant of activeGrantedAbilities(state, registry, { seat: request.seat })) {
-      if (!request.instanceId || request.instanceId === grant.id) {
-        const hook = registry.get(grant.role)?.hooks.onStorytellerAction;
-        const deliveryKey = `${key}:ability:${grant.id}`;
-        if (hook && !completedIntent(deliveryKey, signature)) {
-          await hook(contexts.buildGrantedContext(grant), event);
-          completeIntent(deliveryKey, signature);
-        }
-      }
+    for (const entry of activeAbilityBindings(state, registry, contexts, { seat: request.seat, includePlayer: () => true })) {
+      const hook = entry.plugin.hooks.onStorytellerAction;
+      if (!hook) continue;
+      const ctx = entry.buildContext();
+      if (entry.player && !ctx.ability.active) continue;
+      const instanceId = entry.grant?.id ?? ctx.ability.instanceId;
+      if (request.instanceId && request.instanceId !== instanceId) continue;
+      const deliveryKey = `${key}:ability:${instanceId}`;
+      if (completedIntent(deliveryKey, signature)) continue;
+      await hook(ctx, event);
+      completeIntent(deliveryKey, signature);
     }
     completeIntent(key, signature);
     const checkpoints = [await checkpoint('ability')];
@@ -585,9 +628,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     if (completedIntent(key, signature)) return result();
     assertRunning('judgeMadness');
     const executionAllowed = state.phase !== 'day' || (!state.dayState.executedToday && !state.dayState.dayEnded);
-    for (const source of state.players) {
-      if (!abilityPresent(state, registry, source)) continue;
-      const response = await registry.get(source.role)?.hooks.onMadness?.(contexts.buildContext(source), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
+    for (const entry of activeAbilityBindings(state, registry, contexts)) {
+      const response = await entry.plugin.hooks.onMadness?.(entry.buildContext(), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
       if (!response?.immediateExecution || !executionAllowed) continue;
       await executeSeat(state, response.immediateExecution.seat, { bus, registry, deathResolver });
       if (state.phase === 'day') {
@@ -598,21 +640,6 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       const checkpoints = [await checkpoint('execution')];
       if (state.phase === 'day') announcePublicLifecycle();
       return result(checkpoints);
-    }
-    if (contexts.buildGrantedContext) {
-      for (const grant of activeGrantedAbilities(state, registry)) {
-        const response = await registry.get(grant.role)?.hooks.onMadness?.(contexts.buildGrantedContext(grant), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
-        if (!response?.immediateExecution || !executionAllowed) continue;
-        await executeSeat(state, response.immediateExecution.seat, { bus, registry, deathResolver });
-        if (state.phase === 'day') {
-          state.dayState.pendingExecution = null;
-          delete state.dayState.acceptedNomination;
-        }
-        completeIntent(key, signature);
-        const checkpoints = [await checkpoint('execution')];
-        if (state.phase === 'day') announcePublicLifecycle();
-        return result(checkpoints);
-      }
     }
     completeIntent(key, signature);
     // Hooks can resolve an entire batch of direct ability deaths without asking
@@ -684,6 +711,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   }
 
   return {
+    prepareVoteVisibility: token => prepareVoteVisibility(state, token, policies),
+    assertCanAttemptNomination, getPublicDayPolicy: policies.public,
     recordPhraseTrigger, useStorytellerAbility,
     approveDeclaration, prepareDeclarationReview, cancelDeclarationReview,
     get canInterruptDay() { return interruption.available; },

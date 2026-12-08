@@ -21,14 +21,22 @@ function snapshotSelf(self: PlayerSelf): PlayerSelf {
     day: integer(self.day, 0), phase: member(self.phase, phases),
     ...(self.dayStage === undefined ? {} : { dayStage: member(self.dayStage, dayStages) }),
     table,
+    ...(self.tallyConcealed ? {tallyConcealed: true} : {}),
+    ...(self.dayPolicy ? {dayPolicy: {
+      allowWhileDead: boolean(self.dayPolicy.allowWhileDead), consumeDeadVote: boolean(self.dayPolicy.consumeDeadVote),
+      maxVotesPerNomination: integer(self.dayPolicy.maxVotesPerNomination, 0), maxNominationsPerDay: integer(self.dayPolicy.maxNominationsPerDay, 0),
+      ...(self.dayPolicy.maxNominationsPerGame === undefined ? {} : {maxNominationsPerGame: integer(self.dayPolicy.maxNominationsPerGame, 0)}),
+    }} : {}),
     ...(pendingNomination === undefined ? {} : { pendingNomination: {
       nominator: integer(pendingNomination.nominator), nominee: integer(pendingNomination.nominee),
     } }),
     ...(voting === undefined ? {} : { voting: {
       nominator: integer(voting.nominator), nominee: integer(voting.nominee),
+      ...(voting.visibility === undefined ? {} : {visibility: member(voting.visibility, ['public', 'blind'] as const)}),
       ...(voting.threshold === undefined ? {} : { threshold: integer(voting.threshold, 0) }),
       ...(voting.ballots === undefined ? {} : { ballots: voting.ballots.map(ballot => ({
         seat: integer(ballot.seat), raised: boolean(ballot.raised),
+        ...(ballot.votes === undefined ? {} : {votes: integer(ballot.votes, 0)}),
         ...(ballot.counted === undefined ? {} : { counted: boolean(ballot.counted) }),
       })) }),
     } }),
@@ -151,6 +159,8 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
       return { ...instruction, kind: task.kind, candidates: snapshotSeats(task.candidates), allowSkip: member(task.allowSkip, [true] as const) };
     case 'vote':
       return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
+        ...(task.maxVotes === undefined ? {} : {maxVotes: integer(task.maxVotes, 0)}),
+        ...(task.consumeDeadVote === undefined ? {} : {consumeDeadVote: boolean(task.consumeDeadVote)}),
         canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };
     case 'ability':
       return { ...instruction, kind: task.kind, options: task.options.map(option => ({ id: text(option.id), description: text(option.description),

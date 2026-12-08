@@ -1,4 +1,12 @@
 import { puzzlemaster } from './outsiders/puzzlemaster.js';
+import {engineer} from './townsfolk/engineer.js';
+import {hatter} from './outsiders/hatter.js';
+import {kazali} from './demons/kazali.js';
+import {golem} from './outsiders/golem.js';
+import {banshee} from './townsfolk/banshee.js';
+import {vizier} from './minions/vizier.js';
+import {organGrinder} from './minions/organ-grinder.js';
+import {leviathan} from './demons/leviathan.js';
 import { lleech } from './demons/lleech.js';
 import { ogre } from './outsiders/ogre.js';
 import { bountyHunter } from './townsfolk/bounty-hunter.js';
@@ -145,6 +153,7 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  engineer, hatter, kazali, golem, banshee, vizier, organGrinder, leviathan,
   puzzlemaster,
   lleech,
   ogre,

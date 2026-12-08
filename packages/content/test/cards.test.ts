@@ -57,7 +57,7 @@ it('loads all declared action and storyteller cards through package exports with
     'dreamer', 'snakecharmer', 'philosopher', 'savant', 'artist', 'juggler', 'sage', 'seamstress', 'barber', 'klutz',
     'acrobat','nightwatchman','fisherman','fearmonger','ojo','goblin','alsaahir','harpy','widow',
     'puzzlemaster','lleech','ogre','huntsman','damsel','lycanthrope','preacher','alchemist','villageidiot',
-    'lordoftyphon',
+    'lordoftyphon', 'engineer', 'hatter', 'kazali', 'golem', 'banshee', 'vizier', 'organgrinder', 'leviathan',
   ].sort());
   expect.soft(Object.keys(directors.cards).sort()).toEqual([
     'imp', 'fortuneteller', 'drunk', 'recluse', 'spy', 'mayor',

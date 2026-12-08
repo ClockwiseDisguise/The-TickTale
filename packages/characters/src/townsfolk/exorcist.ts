@@ -24,6 +24,7 @@ async function exorcise(ctx: NightContext): Promise<void> {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;
     }
+    await ctx.interactions.onTargetsChosen([target]);
     const identity = await ctx.registration.identity(target, 'team', 'selectedRole');
     if (identity.team !== 'demon') {
       ctx.action.resolve({ outcome: 'noChange', targetSeat: target.seat });

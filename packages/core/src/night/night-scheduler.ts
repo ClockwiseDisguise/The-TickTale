@@ -198,7 +198,7 @@ export function createNightScheduler(
     if (!run && !resolve) return;
     const order = rawOrder === undefined
       ? (allowImmediateFirstNight && cursor > Number.NEGATIVE_INFINITY ? cursor + 0.5 : undefined)
-      : (allowImmediateFirstNight && !firstNight && useFirst && rawOrder <= cursor ? cursor + 0.5 : rawOrder);
+      : (allowImmediateFirstNight && useFirst && rawOrder <= cursor ? cursor + 0.5 : rawOrder);
     if (order === undefined || order <= cursor) return;
     enqueue({
       kind: 'role',

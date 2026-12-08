@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-08.1",
+  "version": "jinx-2026-12-08.2",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -139,7 +139,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "维齐尔与恐惧之灵一同醒来，得知其选择的玩家，且不能选择立即处决该玩家。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "vizier-alsaahir",
@@ -153,7 +153,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "说书人不公开宣布维齐尔在场。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "leviathan-farmer",
@@ -167,7 +167,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "除首夜外，利维坦每夜选择一名此前夜晚未选过的存活善良玩家；选中农夫时，农夫发动能力但不会因此死亡。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "leviathan-king",
@@ -181,7 +181,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "利维坦在场时，只要至少一名玩家已死亡，国王每夜就能得知一个存活角色。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "riot-farmer",
@@ -335,7 +335,7 @@
         "checkedAt": "2026-12-07"
       },
       "publicText": "维齐尔在场时，魔术师没有能力，但免疫维齐尔的能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "magician-widow",
@@ -539,13 +539,13 @@
         "bountyhunter",
         "kazali"
       ],
-      "revision": "wiki-20261208",
+      "revision": "djinn-3669",
       "source": {
-        "url": "https://wiki.bloodontheclocktower.com/Bounty_Hunter",
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-08"
       },
-      "publicText": "卡扎力把赏金猎人变成爪牙时，不会创造邪恶镇民；卡扎力尚未实现。",
-      "support": "unsupported"
+      "publicText": "卡扎力将赏金猎人变为爪牙时，不创建邪恶镇民；保留的赏金猎人在最终初始化时处理邪恶镇民。",
+      "support": "automatic"
     },
     {
       "id": "spy-damsel",
@@ -623,11 +623,11 @@
         "kazali",
         "marionette"
       ],
-      "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座；对手角色的设置流程尚未支持。",
-      "support": "unsupported",
-      "revision": "2026-12-08",
+      "publicText": "卡扎力先进入游戏，提线木偶必须从其邻座进入，并在最终初始化时获得善良角色认知。",
+      "support": "automatic",
+      "revision": "djinn-3669",
       "source": {
-        "url": "https://wiki.bloodontheclocktower.com/Marionette",
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-08"
       }
     },
@@ -946,7 +946,7 @@
         "organgrinder"
       ],
       "publicText": "炼金术士拥有风琴师能力时，真实风琴师在场；双方清醒时双方醉酒。",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -1119,7 +1119,7 @@
         "checkedAt": "2026-12-08"
       },
       "publicText": "政客可能对维齐尔登记为邪恶。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "preacher-legion",
@@ -1161,7 +1161,7 @@
         "checkedAt": "2026-12-08"
       },
       "publicText": "维齐尔失去能力时会得知此事，且白天不会死亡。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "exorcist-yaggababble",
@@ -1189,6 +1189,342 @@
         "checkedAt": "2026-12-08"
       },
       "publicText": "麻脸巫婆把邪恶玩家变成政客后，该政客不能因自身能力变为善良。",
+      "support": "automatic"
+    },
+    {
+      "id": "vizier-courtier",
+      "participants": [
+        "vizier",
+        "courtier"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "维齐尔因侍臣失去能力时会获知；仍不能在白天死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "vizier-investigator",
+      "participants": [
+        "vizier",
+        "investigator"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "调查员在剧本中时，不公开宣布维齐尔。",
+      "support": "automatic"
+    },
+    {
+      "id": "vizier-lil-monsta",
+      "participants": [
+        "vizier",
+        "lilmonsta"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "照看小怪宝的维齐尔可以因处决而死亡。",
+      "support": "unsupported"
+    },
+    {
+      "id": "vizier-zealot",
+      "participants": [
+        "vizier",
+        "zealot"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "狂热者可能被维齐尔当作邪恶。",
+      "support": "unsupported"
+    },
+    {
+      "id": "banshee-vortox",
+      "participants": [
+        "banshee",
+        "vortox"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Banshee&oldid=3582",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "涡流杀死报丧女妖时，所有玩家仍获知报丧女妖已死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "banshee-riot",
+      "participants": [
+        "banshee",
+        "riot"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Banshee&oldid=3582",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "每夜（除首夜）暴乱选择与此前不同的存活善良玩家：被选中的报丧女妖死亡并获得能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "leviathan-banshee",
+      "participants": [
+        "banshee",
+        "leviathan"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Banshee&oldid=3582",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "每夜（除首夜）利维坦选择与此前不同的存活善良玩家：被选中的报丧女妖死亡并获得能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "engineer-legion",
+      "participants": [
+        "engineer",
+        "legion"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "创造军团时全部邪恶玩家变军团；军团原本在场时工程师起始知道但没有能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "engineer-summoner",
+      "participants": [
+        "engineer",
+        "summoner"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "存活召唤师离场时，说书人获得召唤师能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "hatter-legion",
+      "participants": [
+        "hatter",
+        "legion"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "创造军团时全部邪恶玩家变军团；军团在场时帽匠没有能力。",
+      "support": "unsupported"
+    },
+    {
+      "id": "hatter-summoner",
+      "participants": [
+        "hatter",
+        "summoner"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "召唤师创造第二名存活恶魔时，当晚死亡由说书人决定。",
+      "support": "unsupported"
+    },
+    {
+      "id": "hatter-lil-monsta",
+      "participants": [
+        "hatter",
+        "lilmonsta"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "帽匠死亡后，恶魔选择小怪宝时还要选择一个爪牙角色成为。",
+      "support": "unsupported"
+    },
+    {
+      "id": "kazali-summoner",
+      "participants": [
+        "kazali",
+        "summoner"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "召唤师创造第二名存活恶魔时，当晚死亡由说书人决定。",
+      "support": "unsupported"
+    },
+    {
+      "id": "leviathan-hatter",
+      "participants": [
+        "leviathan",
+        "hatter"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "第五天后不能通过帽匠创造利维坦。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-pit-hag",
+      "participants": [
+        "leviathan",
+        "pithag"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "第五天后不能通过麻脸巫婆创造利维坦。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-exorcist",
+      "participants": [
+        "leviathan",
+        "exorcist"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "利维坦提名并处决驱魔人所选玩家时，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-grandmother",
+      "participants": [
+        "leviathan",
+        "grandmother"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "利维坦在场时，孙子因处决死亡会使邪恶阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-innkeeper",
+      "participants": [
+        "leviathan",
+        "innkeeper"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "利维坦提名并处决旅店老板保护的玩家时，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-mayor",
+      "participants": [
+        "leviathan",
+        "mayor"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "第五日利维坦与镇长均存活且没有处决时，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-monk",
+      "participants": [
+        "leviathan",
+        "monk"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "利维坦提名并处决僧侣保护的玩家时，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-ravenkeeper",
+      "participants": [
+        "leviathan",
+        "ravenkeeper"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "每个非首夜利维坦选择与先前不同的存活玩家；若拥有守鸦人能力则使用能力而不死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-sage",
+      "participants": [
+        "leviathan",
+        "sage"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "每个非首夜利维坦选择与先前不同的存活善良玩家；若拥有贤者能力则使用能力而不死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-soldier",
+      "participants": [
+        "leviathan",
+        "soldier"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "利维坦提名并处决士兵时，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "organgrinder-butler",
+      "participants": [
+        "organgrinder",
+        "butler"
+      ],
+      "revision": "2026-12-08",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Organ_Grinder&oldid=3624",
+        "checkedAt": "2026-12-08"
+      },
+      "publicText": "闭眼投票时管家可以举手，但只有主人也投票才实际计票。",
       "support": "automatic"
     }
   ]

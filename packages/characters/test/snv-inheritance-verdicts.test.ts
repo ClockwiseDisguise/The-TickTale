@@ -9,9 +9,10 @@ function harness(roles: string[], answers: unknown[] = []) {
   for (const role of roles) expect(registry.has(role), `missing implemented ${role}`).toBe(true);
   const state = testState('night', 1, roles.map((role, i) => testPlayer(i + 1, {role,alignment:['minion','demon'].includes(registry.get(role)!.team)?'evil':'good'})));
   let contexts!: ContextFactory; let scheduler: NightScheduler | undefined;
-  const death = createDeathResolver(state,{registry,buildContext:p=>contexts.buildContext(p)});
+  const death = createDeathResolver(state,{registry,buildContext:p=>contexts.buildContext(p),buildGrantedContext:g=>contexts.buildGrantedContext!(g)});
   contexts=createContextFactory({state,registry,deathResolver:death,pluginStates:new Map<number,PluginState>(state.players.map(p=>[p.seat,{}])),gateway:createStubDecisionGateway(answers,{autoConfirm:true}),
-    random:{next:()=>0,int:min=>min,pick:values=>values[0]!,shuffle:values=>values},onRoleChanged:seat=>scheduler?.rescheduleAfterRoleChange(seat)});
+    random:{next:()=>0,int:min=>min,pick:values=>values[0]!,shuffle:values=>values},onRoleChanged:seat=>scheduler?.rescheduleAfterRoleChange(seat),
+    onAbilityGranted:grant=>scheduler?.enqueueGranted?.(grant),activeNightControl:(seat,role,grant)=>scheduler?.controlFor(seat,role,grant)});
   const ctx=(seat=1)=>contexts.buildContext(state.players[seat-1]!);
   const night=():NightContext=>contexts.buildNightContext({owner:state.players[0]!,role:roles[0]!,nightNumber:state.dayNumber+1,night:scheduler?.controlFor(1,roles[0]!)??{insert(){},suppress(){},suppressWake(){},awaken(){}}});
   return {state,registry,ctx,night,death,run:async()=>{scheduler=createNightScheduler(state,registry);await runNight(state,{registry,scheduler,buildContext:r=>contexts.buildNightContext(r)});}};
@@ -103,11 +104,18 @@ it('镜像双子初次唤醒中毒而未获互认，恢复后获知伙伴，伙�
 
 it('获得酒鬼能力的哲学家复活后清理旧能力醉酒，恢复新的哲学家周期',async()=>{
   const h=harness(['philosopher','soldier','imp','mayor'],['drunk','tealady',[2]]);
-  await h.run();expect(h.ctx().self.status.drunk).toBe(true);
+  await h.run();
+  const acquired = h.state.grantedAbilities!.find(grant => grant.role === 'drunk')!;
+  expect(acquired).toBeDefined();
+  expect(h.ctx().self.status.drunk).toBe(true);
+  expect(h.ctx().abilityIsEffective({seat: 1, alive: true}, 'drunk')).toBe(false);
+  expect(h.state.players[0]!.status.effects).toContainEqual(expect.objectContaining({kind: 'drunk', state: 'active', source: expect.objectContaining({instanceId: acquired.id})}));
   await h.ctx(3).kill({seat:1,alive:true});
   await h.ctx(4).revive({seat:1,alive:false});
   expect(h.ctx().self.status.drunk).toBe(false);
   expect(h.ctx().state.philosopher).toBeUndefined();
+  expect(h.state.grantedAbilities).not.toContainEqual(expect.objectContaining({id: acquired.id}));
+  expect(h.state.players[0]!.status.effects).not.toContainEqual(expect.objectContaining({kind: 'drunk', state: 'active', source: expect.objectContaining({instanceId: acquired.id})}));
 });
 
 it('新镜像双子从创建到首次行动一直中毒，恢复后仍建立配对并补互认',async()=>{

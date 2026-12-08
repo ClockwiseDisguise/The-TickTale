@@ -8,7 +8,7 @@ const ids=['noble','steward','knight','shugenja','general','highpriestess','nigh
 it('registers the fourteen A-group roles and exposes new valid disguises',()=>{
   const registry=createOfficialRegistry();
   for(const id of ids)expect(registry.get(id),id).toBeDefined();
-  expect(registry.all()).toHaveLength(117);
+  expect(registry.all()).toHaveLength(125);
   const view={registry,scriptRoles:ids,seats:[],self:{seat:1,role:'drunk'}} as unknown as SetupCandidateView;
   for(const id of ids.filter(id=>registry.get(id)?.team==='townsfolk'))expect(drunkDisguiseCandidates(view),id).toContain(id);
   expect(lunaticDisguiseCandidates(view)).toContain('ojo');

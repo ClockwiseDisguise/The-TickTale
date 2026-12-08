@@ -68,6 +68,7 @@ function setup(
   plugins: readonly CharacterPlugin[],
   gateway: DecisionGateway = createDecisionGateway(),
   scriptRoles?: readonly string[],
+  onPublicAnnouncement?: (entry: import('../src/journal/index.js').JournalEntry) => void,
 ): Harness {
   const state = testState('night', 0, [...players]);
   const death = recordingDeath();
@@ -76,7 +77,7 @@ function setup(
   );
   const roleChanges: number[] = [];
   const factory = createContextFactory({
-    state,
+    onPublicAnnouncement, state,
     registry: makeRegistry(plugins),
     gateway,
     random,
@@ -910,4 +911,15 @@ describe('context factory gateway errors', () => {
       context.storyteller.decide({ type: 'chooseAlignment', prompt: 'a' }),
     ).rejects.toBeInstanceOf(DecisionGatewayError);
   });
+});
+
+it('notifies the host once for each deliberate public announcement', async () => {
+  const announcements: string[] = [];
+  const h = setup([testPlayer(1, {role: 'speaker', alive: false})], [plugin('speaker','townsfolk')], undefined, undefined,
+    entry => announcements.push(entry.event.type));
+  const ctx = h.factory.buildContext(h.state.players[0]!);
+  await ctx.announceLife(ref(1, false));
+  await ctx.announceLife(ref(1, false));
+  await ctx.announce('Visible', {key: 'test', seat: 1, value: true});
+  expect(announcements).toEqual(['life.announced', 'ability.announced']);
 });

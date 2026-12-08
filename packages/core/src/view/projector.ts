@@ -1,4 +1,7 @@
 import {copyJournalEntry, resolveJournalViewer} from '../journal/index.js';
+import { GameProjectionError, visibleVoteBalances } from './public-vote-balance.js';
+export { GameProjectionError } from './public-vote-balance.js';
+import type { Player } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import { statusOf } from '../domain/status.js';
@@ -15,13 +18,6 @@ export type GameViewer =
   | { readonly kind: 'spectator' };
 
 export type GameView = PublicGameView | PlayerGameView | StorytellerGameView;
-
-export class GameProjectionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'GameProjectionError';
-  }
-}
 
 export interface GameProjectionOptions extends JournalQueryOptions {
   /** 宿主持有的已送达身份快照；只读取当前查看者的座位。 */
@@ -83,7 +79,7 @@ export function projectGameView(
     };
   }
 
-  const publicPlayers = projectPublicPlayers(state, options.publicAlive);
+  const publicPlayers = projectPublicPlayers(state, players, options.publicAlive, viewer.kind === 'player' ? viewer.seat : undefined);
   if (viewer.kind === 'player') {
     const identity = options.playerKnowledge?.get(viewer.seat);
     return {
@@ -104,6 +100,8 @@ function projectFields(
   viewer: JournalViewer,
   options: GameProjectionOptions,
 ): GameViewFields {
+  const truth = viewer.kind === 'storyteller' || viewer.kind === 'spectator' && viewer.fullTruth;
+  const conceal = !truth && state.dayState.tallyConcealed;
   return {
     gameId: state.gameId,
     phase: state.phase,
@@ -111,13 +109,16 @@ function projectFields(
     status: state.status,
     verdict: state.verdict ? { winner: state.verdict.winner, reason: state.verdict.reason } : null,
     dayState: {
-      nominations: state.dayState.nominations.map((nomination) => ({
-        nominator: nomination.nominator,
-        nominee: nomination.nominee,
-        votes: nomination.votes,
-        result: nomination.result,
-      })),
-      pendingExecution: state.dayState.pendingExecution,
+      ...(state.dayState.tallyConcealed ? {tallyConcealed: true} : {}),
+      nominations: state.dayState.nominations.map(nomination => {
+        const refs = {nominator: nomination.nominator, nominee: nomination.nominee};
+        if (!truth && nomination.tallyConcealed) {
+          return {...refs, visibility: nomination.visibility ?? 'blind', tallyConcealed: true};
+        }
+        return {...refs, votes: nomination.votes, result: nomination.result,
+          ...(nomination.tallyConcealed ? {visibility: nomination.visibility, tallyConcealed: true} : {})};
+      }),
+      pendingExecution: conceal ? null : state.dayState.pendingExecution,
       dayEnded: state.dayState.dayEnded,
     },
     journal: options.withJournal === false ? [] : journalEntriesFor(state.journal, viewer, options).map(copyJournalEntry),
@@ -126,22 +127,15 @@ function projectFields(
 
 function projectPublicPlayers(
   state: GameState,
+  players: readonly Player[],
   publicAlive?: ReadonlyMap<number, boolean>,
+  ownerSeat?: number,
 ): PublicPlayerView[] {
-  if (publicAlive) {
-    return [...state.players]
-      .sort((a, b) => a.seat - b.seat)
-      .map((player) => ({ seat: player.seat, alive: publicAlive.get(player.seat) ?? true }));
-  }
-  const life = new Map(state.players.map((player) => [player.seat, true]));
-  for (const entry of state.journal.entries) {
-    if (entry.audience.kind !== 'public') continue;
-    if (entry.event.type !== 'life.announced') continue;
-    const seat = entry.event.seat;
-    if (typeof seat !== 'number' || !Number.isSafeInteger(seat) || !life.has(seat)) {
-      throw new GameProjectionError('invalid public life announcement');
-    }
-    life.set(seat, entry.event.alive);
-  }
-  return [...life].sort(([a], [b]) => a - b).map(([seat, alive]) => ({ seat, alive }));
+  const balances = visibleVoteBalances(state, publicAlive, ownerSeat);
+  return players.map(player => {
+    const balance = balances.get(player.seat)!;
+    return balance === UNLIMITED_VOTES
+      ? {seat: player.seat, alive: true}
+      : {seat: player.seat, alive: false, deadVoteAvailable: balance > 0};
+  });
 }

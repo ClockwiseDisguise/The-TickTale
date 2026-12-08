@@ -9,7 +9,10 @@ async function killed(ctx: PluginContext, event: DeathEvent): Promise<void> {
     await ctx.update(draft => { draft.state.sagePending = event.sourceSeat; });
     return;
   }
-  const killer = ctx.players.find(player => player.seat === event.sourceSeat);
+  return learnKiller(ctx, event.sourceSeat);
+}
+async function learnKiller(ctx: PluginContext, sourceSeat: number): Promise<void> {
+  const killer = ctx.players.find(player => player.seat === sourceSeat);
   if (!killer) return;
   return ctx.action.run('deathInformation', async () => {
     ctx.awakenSelf();
@@ -36,12 +39,13 @@ async function killed(ctx: PluginContext, event: DeathEvent): Promise<void> {
 }
 export const sage = defineCharacter('sage', '贤者', { team: 'townsfolk', order: 232, actsWhileDead: true, hooks: {
   onDeath: killed,
+  onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnKiller(ctx, event.source.seat);},
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.sagePending; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.sagePending; }); },
   onNightSchedule: view => typeof view.state.sagePending !== 'number' ? [] : [{ order: 232, action: async ctx => {
     const sourceSeat = ctx.state.sagePending;
     if (typeof sourceSeat !== 'number') return;
     await ctx.update(draft => { delete draft.state.sagePending; });
-    await killed(ctx, { player: { seat: ctx.self.seat, alive: false }, sourceSeat, phase: 'night', tags: ['demon-ability'] });
+    await learnKiller(ctx, sourceSeat);
   } }],
 } });

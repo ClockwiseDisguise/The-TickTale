@@ -1,8 +1,8 @@
 import type { AutomatedDecision } from './storyteller-control.js';
 import {
-  statusOf, isAliveForRules, UNLIMITED_VOTES, recordGameEvent, assertCanNominate, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
+  statusOf, isAliveForRules, projectPublicDayPolicy, publicVoteBalance, UNLIMITED_VOTES, recordGameEvent, NominationError, assertCommand, copyJournalEntry, createDecisionGateway, createGameEngine, projectGameView, projectJournalEntry, MAX_JOURNAL_ENTRY_BYTES,
   resolveJournalViewer, declarationQuota, declarationStages, resolveDayPrivateVisit,
-  type AccountId, type CharacterRegistry, type CommandActor,
+  type VoteVisibility, type ResolvedDayPolicy, type AccountId, type CharacterRegistry, type CommandActor,
   type DecisionGateway, type DecisionId, type GameEngine, type GameId, type JournalEntry,
   type GameLoopResult, type GameProjectionOptions, type GameState, type GameView, type GameViewer,
   type Team, type PendingDecision, type PlayerKnownIdentity, type PublicClaim, type RandomSource, type RoomId, type StartGameRequest, type DayAbilityKnowledgeInput, type RegistrationPlan,
@@ -27,7 +27,8 @@ import { knownDayAbilityProjection, type KnownDayAbility } from './day-abilities
 export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type SessionLifecycle = 'starting' | 'ready' | 'running' | 'ended' | 'failed';
 export interface SessionVotingView {
-  readonly threshold: number;
+  readonly visibility: VoteVisibility;
+  readonly threshold?: number;
   readonly id: string;
   readonly nominator: number;
   readonly nominee: number;
@@ -36,7 +37,7 @@ export interface SessionVotingView {
   readonly deadline: number;
   /** The viewer's open ballot cannot be written while the engine is paused. */
   readonly writePaused?: true;
-  readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
+  readonly ballots: readonly { readonly seat: number; readonly raised: boolean; readonly votes?: number; readonly useDeadVote?: boolean; readonly counted?: boolean }[];
 }
 export interface PublicDeclaration { readonly actor: number; readonly ability: string; readonly target: number; readonly intentId: string }
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
@@ -72,6 +73,8 @@ export interface GameSessionSnapshot {
   readonly voting: SessionVotingView | null;
   /** Owner-only known voting policy, independent of whether the night ability took effect. */
   readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
+  readonly dayPolicy?: ResolvedDayPolicy;
+  readonly nominationCandidates?: readonly number[];
   readonly knownAbilityRemaining?: number;
   readonly dayAbilities?: readonly KnownDayAbility[];
   readonly executedToday?: boolean;
@@ -126,6 +129,7 @@ type PublishedVote = {
   readonly nominator: number;
   readonly nominee: number;
   readonly raised: boolean;
+  readonly votes?: number;
   readonly useDeadVote: boolean;
 };
 type PublishedRoleAction = Omit<AcceptedRoleActionStatus, 'actorSeat'> & {
@@ -205,7 +209,7 @@ export interface GameSession {
   decisionForAnswer(id: DecisionId): PendingDecision | undefined;
   abandon(id: DecisionId, storyteller?: boolean): void;
   recordError(actorId: AccountId): void;
-  setVote(seat: number, voteId: string, raised: boolean, useDeadVote: boolean): void;
+  setVote(seat: number, voteId: string, raised: boolean, useDeadVote: boolean, votes?: number): void;
   advanceVote(voteId: string): void;
   setStorytellerMode(mode: StorytellerMode): void;
   setRoutineConfirmation(confirmRoutineActions: boolean): void;
@@ -279,10 +283,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let nomination: { nominator: number; nominee: number } | null = null;
   let dawn: GameSessionSnapshot['dawn'];
   let voteCounter = 0;
-  let voting: { threshold: number; id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
-  const hands = new Map<number, { raised: boolean; useDeadVote: boolean; counted?: boolean }>();
+  let voting: { visibility: VoteVisibility; threshold: number; publicThreshold: number; id: string; nominator: number; nominee: number; order: number[]; cursor: number; deadline: number } | null = null;
+  const hands = new Map<number, { raised: boolean; votes?: number; useDeadVote: boolean; counted?: boolean }>();
   const firstRaises = new Map<string, Set<number>>();
   const voteDecisions = new Map<number, DecisionId>();
+  let ballotPolicies = new Map<number, ResolvedDayPolicy>();
   const choiceDeadlines = new Map<DecisionId, number>();
   const delegatedChoices = new Set<DecisionId>();
   function isChoiceDelegated(id: DecisionId): boolean {
@@ -333,6 +338,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const seatStreams = new Map<number, number[]>();
   /** 已提前送达、尚未进入提交基线的条目；提交时跳过，避免重复进流。 */
   const provisionalSeqs = new Set<number>();
+  const announcedSeqs = new Set<number>();
   /** 桌面可见生死：初始一律存活，只在提交边界由公开公告改写，不读取工作状态。 */
   const publicAlive = new Map<number, boolean>();
   let committedCount = 0;
@@ -420,7 +426,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
     }
     if (baseline.journal.revealed) revealedStream = entries.map(entry => entry.seq);
-    provisionalSeqs.clear();
+    provisionalSeqs.clear(); announcedSeqs.clear();
     committedCount = entries.length;
     scannedCount = committedCount;
     publishObservations();
@@ -448,14 +454,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     observeWorking(engine.state);
     for (let index = Math.max(committedCount, scannedCount); index < entries.length; index += 1) {
       const entry = entries[index]!;
-      if (entry.audience.kind !== 'seat' || !['information.received', 'choice.made', 'choice.passed', 'grimoire.display'].includes(entry.event.type)) continue;
+      const announced = announcedSeqs.delete(entry.seq);
+      const received = entry.audience.kind === 'seat' && ['information.received', 'choice.made', 'choice.passed', 'grimoire.display'].includes(entry.event.type);
+      if (!announced && !received) continue;
       if (provisionalDeliveries.has(entry.seq)) continue;
       provisionalDeliveries.set(entry.seq, copyJournalEntry(entry));
       provisionalSeqs.add(entry.seq);
-      journalPublications.set(entry.seq, ++publishOrder);
-      fullStream.push(entry.seq);
-      seatStream(entry.audience.seat).push(entry.seq);
-      observeDelivery(entry);
+      if (entry.event.type === 'life.announced') publicAlive.set(entry.event.seat, entry.event.alive);
+      appendCommitted(entry);
       rememberReceipt(entry);
     }
     publishObservations();
@@ -577,8 +583,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
         if (!voting) {
-          const eligible = engine.state.players.filter(player => isAliveForRules(player) || player.votes > 0).sort((a, b) => a.seat - b.seat);
-          voting = { threshold: Math.ceil(engine.state.players.filter(isAliveForRules).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
+          const eligible = engine.state.players.filter(player => ballotPolicies.get(player.seat)!.maxVotesPerNomination > 0).sort((a, b) => a.seat - b.seat);
+          voting = { visibility: engine.state.dayState.acceptedNomination!.voteVisibility!,
+            publicThreshold: Math.ceil([...publicAlive.values()].filter(Boolean).length / 2), threshold: Math.ceil(engine.state.players.filter(isAliveForRules).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
             order: [...eligible.filter(p => p.seat > nomination!.nominee), ...eligible.filter(p => p.seat <= nomination!.nominee)].map(p => p.seat),
             cursor: 0, deadline: now() + duration() };
           firstRaises.set(voting.id, new Set());
@@ -628,8 +635,18 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   };
   const pendingInformation = new Map<string, PendingStorytellerInformation>();
   const routine = createRoutineConfirmationControl(gateway, changed, deps.confirmRoutineActions ?? true);
+  function deliveredDayPolicy(seat: number): ResolvedDayPolicy {
+    return ballotPolicies.get(seat) ?? projectPublicDayPolicy(deps.registry, {
+      seat, day: baseline?.dayNumber ?? 0, entries: ordinaryEntries(seatStream(seat)), scriptRoles: scriptRoles.map(role => role.id),
+    });
+  }
   engine = createGameEngine({
+    publicDayPolicy: deliveredDayPolicy,
     deferFirstNight: true,
+    onPublicAnnouncement(entry) {
+      announcedSeqs.add(entry.seq);
+      changed();
+    },
     beforeInformation: async (seat, message, actionId, informationDelivery) => {
       const batchId = informationDelivery?.batchId ?? publicationId('information', actionId ?? operation,
         engine.state.journal.entries.at(-1)?.seq ?? 0, seat, message);
@@ -677,6 +694,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     try { before = JSON.stringify(engine.state); journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0; } catch { /* Not initialized yet. */ }
     try {
       const result = await action();
+      if (engine.state.deathResolutionFailed) throw new RoomError('invalid-game', '死亡结算中断，对局无法继续');
       // A winning shot closes the engine ballot before its public result is due.
       // The original ballot writer and the declaration share one publication.
       if (name === 'startVote' && ballotDeclaration) await ballotDeclaration;
@@ -710,7 +728,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         if (engine.state.dayState.executedToday) nomination = null;
         else { dayStage = 'debate'; phaseDeadline = now() + times.debate * 1000; }
       }
-      if (name === 'startVote' && !interrupted && !ballotCancelled) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
+      if (name === 'startVote' && !interrupted && !ballotCancelled && !engine.state.dayState.executedToday) { dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000; }
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
       return result;
     } catch (cause) {
@@ -718,7 +736,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (actorId) errors.set(actorId, name === 'start' ? '开局失败，请检查配置。' : '操作未完成，请检查当前阶段、目标和提名次数后重试。');
       let mutated = false;
       try { mutated = before !== JSON.stringify(engine.state); } catch { /* No mutation before initialization. */ }
-      if (name === 'start' || mutated || (name === 'enterNight' && lifecycle === 'ready')) {
+      const receipt = engine.initialized ? engine.state.dayState.acceptedNomination : undefined;
+      const recoverable = (name === 'nominate' && receipt?.acceptance)
+        || (name === 'startVote' && receipt?.completion && !receipt.completion.execution?.failedInsideDeath);
+      const fatalDeath = engine.initialized && engine.state.deathResolutionFailed;
+      if (!fatalDeath && recoverable) {
+        captureDeliveries();
+      } else if (fatalDeath || name === 'start' || mutated || (name === 'enterNight' && lifecycle === 'ready')) {
         captureDeliveries();
         deps.archive?.interrupted(deps.gameId);
         lifecycle = 'failed'; control.dispose(); delivery.close();
@@ -727,8 +751,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       throw cause;
     } finally {
       busy = false; operation = undefined;
+      if (failed && name === 'nominate' && lifecycle === 'running' && !engine.state.dayState.acceptedNomination) {
+        nomination = null; dayStage = 'nominations'; phaseDeadline = now() + times.nomination * 1000;
+      }
       if (name === 'startVote') {
-        voting = null; hands.clear(); voteDecisions.clear(); firstRaises.clear();
+        voting = null; hands.clear(); voteDecisions.clear(); ballotPolicies.clear(); firstRaises.clear();
         // A recoverable opening failure must leave the accepted nomination available
         // for retry. Ended or failed sessions must not restart their debate timer.
         if (failed && lifecycle === 'running' && engine.state.status !== 'ended') {
@@ -744,11 +771,26 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (disposed || !voting || voting.id !== voteId || lifecycle !== 'running') throw new RoomError('stale-vote', '投票已结束或已切换，请刷新当前状态');
     return voting;
   }
+  function projectBallot(current: NonNullable<typeof voting>, truth: boolean, seat: number | null, writePaused: boolean): SessionVotingView {
+    const {threshold, publicThreshold, ...ballot} = current;
+    const concealed = engine.state.dayState.tallyConcealed === true;
+    const order = [...current.order];
+    return { ...ballot, order, ...(writePaused ? {writePaused: true} : {}),
+      ...(truth ? {threshold} : concealed ? {} : {threshold: publicThreshold}),
+      ballots: order.filter(voter => truth || current.visibility === 'public' || voter === seat).map(voter => {
+        const hand = hands.get(voter);
+        return {seat: voter, raised: hand?.raised ?? false, ...(hand?.votes === undefined ? {} : {votes: hand.votes}),
+          ...(voter === seat || (truth && hand !== undefined) ? {useDeadVote: hand?.useDeadVote ?? false} : {}),
+          ...(hand?.counted === undefined || (concealed && !truth && voter !== seat) ? {} : {counted: hand.counted})};
+      }),
+    };
+  }
   function knownAbilities(seat: number) {
     return knownDayAbilityProjection({registry: deps.registry, seat, role: knowledge.get(seat)?.role,
       day: engine.state.dayNumber, publiclyAlive: publicAlive.get(seat) ?? true,
       identityOrigin: knownIdentityOrigins.get(seat),
-      raisedSeats: voting ? [...(firstRaises.get(voting.id) ?? [])] : [],
+      voteVisibility: voting?.visibility,
+      raisedSeats: voting && voting.visibility !== 'blind' ? [...(firstRaises.get(voting.id) ?? [])] : [],
       entries: ordinaryEntries(seatStream(seat))});
   }
   function knownVotePolicy(seat: number): GameSessionSnapshot['butlerVote'] {
@@ -761,14 +803,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const decisionId = voteDecisions.get(seat);
     if (!decisionId) throw new RoomError('stale-vote', '投票尚未准备完成');
     const hand = hands.get(seat);
-    const player = engine.state.players.find(candidate => candidate.seat === seat)!;
-    const policy = knownVotePolicy(seat);
-    const counted = !!hand?.raised && (!policy || policy.unlocked) && (isAliveForRules(player) || (player.votes > 0 && hand.useDeadVote));
-    hands.set(seat, { raised: !!hand?.raised, useDeadVote: !!hand?.useDeadVote, counted });
+    // This is the sealed raw hand. Only core calculates its actual weight and debit.
+    const counted = hand?.raised === true;
+    if (counted) gateway.answer(decisionId, {votes: hand?.votes ?? 1, useDeadVote: !!hand?.useDeadVote});
+    else gateway.abandon(decisionId);
+    hands.set(seat, { ...hand, raised: counted, useDeadVote: !!hand?.useDeadVote, counted });
     current.cursor += 1;
     current.deadline = now() + duration();
-    if (counted) gateway.answer(decisionId, 'inFavor');
-    else gateway.abandon(decisionId);
     changed();
   }
 
@@ -783,6 +824,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     }
     if (declarationInProgress) throw new RoomError('game-busy', '请先完成当前声明');
     if (busy) throw new RoomError('game-busy', '请先完成当前行动或投票');
+    const receipt = engine.initialized ? engine.state.dayState.acceptedNomination : undefined;
+    if ((receipt?.acceptance && command.type !== 'nominate' || receipt?.completion && command.type !== 'startVote') && command.type !== 'forceEnd') {
+      throw new RoomError('game-busy', '请先完成当前提名');
+    }
     if (['nominations', 'startVote', 'lastCall', 'extend', 'endNominations'].includes(command.type)) {
       if (actor.kind !== 'storyteller') throw new RoomError('forbidden', 'only the storyteller may control the day');
       if (engine.state.phase !== 'day') throw new RoomError('wrong-phase', '此操作只在白天可用');
@@ -801,8 +846,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       throw new RoomError('wrong-phase', '角色已分发，请先由说书人进入首夜');
     }
     if (authenticated.type === 'nominate') {
-      assertCanNominate(engine.state, { nominator: authenticated.actor.seat, nominee: authenticated.nominee });
-      if (dayStage !== 'nominations' || executionResolved) throw new RoomError('invalid-game', '当前不在提名等待阶段');
+      engine.assertCanAttemptNomination({ nominator: authenticated.actor.seat, nominee: authenticated.nominee });
+      if ((dayStage !== 'nominations' && !(dayStage === 'accepting' && receipt?.acceptance)) || executionResolved) throw new RoomError('invalid-game', '当前不在提名等待阶段');
     }
     if (command.type === 'privateVisit') {
       const definition = resolveDayPrivateVisit(deps.registry, command.request);
@@ -1019,9 +1064,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   }
   function dayPreview(): string[] {
     return [...engine.getDayPreview()];
-  }  function projectedState(): GameState | null {
+  }
+  function projectedState(): GameState | null {
     captureDeliveries();
-    return baseline ? { ...baseline, journal: { ...baseline.journal, entries: [...new Map([...baseline.journal.entries, ...provisionalDeliveries.values()].map(entry => [entry.seq, entry])).values()].sort((a, b) => a.seq - b.seq) } } : null;
+    if (!baseline) return null;
+    const concealed = baseline.dayNumber === engine.state.dayNumber && engine.state.dayState.tallyConcealed;
+    if (!provisionalDeliveries.size && (!concealed || baseline.dayState.tallyConcealed)) return baseline;
+    return { ...baseline, dayState: concealed ? {...baseline.dayState, tallyConcealed: true} : baseline.dayState,
+      journal: {...baseline.journal, entries: [...baseline.journal.entries, ...provisionalDeliveries.values()]} };
   }
   return {
     getStorytellerContext() {
@@ -1122,6 +1172,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (command.type === 'startVote') {
         const token = engine.state.dayState.acceptedNomination!.token;
+        engine.prepareVoteVisibility(token);
+        // Freeze one complete set before any vote decision opens; both gateway and room read this map.
+        ballotPolicies = new Map(engine.state.players.map(player => [player.seat, deliveredDayPolicy(player.seat)]));
         dayStage = 'vote'; phaseDeadline = undefined;
         return run(actorId, 'startVote', () => engine.dispatch({ type: 'startVote', actor: { kind: 'storyteller' }, token }));
       }
@@ -1162,22 +1215,29 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       gateway.abandon(id);
     },
     recordError(actorId) { errors.set(actorId, '操作未完成，请检查当前对局状态后重试。'); changed(); },
-    setVote(seat, voteId, raised, useDeadVote) {
+    setVote(seat, voteId, raised, useDeadVote, votes) {
       const current = requireVote(voteId);
       const index = current.order.indexOf(seat);
       if (index < current.cursor || index < 0) throw new RoomError('stale-vote', '指针已经过你的座位或你没有可用票');
       if (!deps.manualProgression && index === current.cursor && now() >= current.deadline) {
         settleCurrent(voteId); throw new RoomError('stale-vote', '本座位计票时间已到');
       }
-      const player = engine.state.players.find(candidate => candidate.seat === seat)!;
-      if (raised && !isAliveForRules(player) && (!useDeadVote || player.votes < 1)) throw new RoomError('invalid-game', '请确认使用尚未消耗的死亡票');
+      const policy = ballotPolicies.get(seat)!;
+      const count = votes ?? Number(raised);
+      if (!Number.isSafeInteger(count) || count < 0 || count > policy.maxVotesPerNomination || raised !== (count > 0)) {
+        throw new RoomError('invalid-game', '举手票数不符合本席投票权限');
+      }
+      if (raised && publicAlive.get(seat) === false && policy.consumeDeadVote && !useDeadVote) throw new RoomError('invalid-game', '请确认使用死亡票');
       if (raised && knownVotePolicy(seat)?.unlocked === false) throw new RoomError('invalid-game', '请等待宿主在本轮首次有效举手');
-      if (raised) firstRaises.get(current.id)!.add(seat);
-      hands.set(seat, { raised, useDeadVote });
+      const voter = engine.state.players.find(player => player.seat === seat)!;
+      if (raised && (!policy.consumeDeadVote || publicAlive.get(seat) !== false || publicVoteBalance(engine.state, voter) > 0)) {
+        firstRaises.get(current.id)!.add(seat);
+      }
+      hands.set(seat, { raised, useDeadVote, ...(votes === undefined ? {} : {votes}) });
       let records = votePublications.get(seat);
       if (!records) { records = []; votePublications.set(seat, records); }
       records.push({ kind: 'vote', id: `vote:${records.length + 1}`, publishOrder: ++publishOrder, day: engine.state.dayNumber,
-        nominator: current.nominator, nominee: current.nominee, raised, useDeadVote });
+        nominator: current.nominator, nominee: current.nominee, raised, useDeadVote, ...(votes === undefined ? {} : {votes}) });
       changed();
     },
     advanceVote: settleCurrent,
@@ -1229,8 +1289,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       captureDeliveries();
       const isStoryteller = viewer.kind === 'storyteller';
       const seat = viewer.kind === 'player' ? viewer.seat : null;
-      let view = baseline
-        ? projectGameView(baseline, viewer, { playerKnowledge: knowledge, withJournal: false, publicAlive })
+      const visibleState = projectedState();
+      let view = visibleState
+        ? projectGameView(visibleState, viewer, { playerKnowledge: knowledge, withJournal: false, publicAlive })
         : null;
       // Maladies take effect during a night action, before the whole night is
       // committed. Refresh only authorized status fields; life, roles and the
@@ -1256,7 +1317,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           : seat === decision.ownerSeat && !isChoiceDelegated(decision.id),
         ...(choiceDeadlines.has(decision.id) ? { deadline: choiceDeadlines.get(decision.id)!, delegated: isChoiceDelegated(decision.id) } : {}),
       }));
-      const own = seat === null ? undefined : baseline?.players.find(player => player.seat === seat);
+      const own = seat === null || !baseline ? undefined : engine.state.players.find(player => player.seat === seat);
+      const dayPolicy = own && visibleState?.phase === 'day' ? deliveredDayPolicy(own.seat) : undefined;
+      const nominationCandidates = own && dayPolicy && dayStage === 'nominations' && !busy && !declarationInProgress && !executionResolved
+        ? engine.state.players.filter(candidate => {
+          try { engine.assertCanAttemptNomination({nominator: own.seat, nominee: candidate.seat}); return true; }
+          catch (cause) { if (cause instanceof NominationError) return false; throw cause; }
+        }).map(candidate => candidate.seat) : undefined;
       const dayKnowledge = seat === null ? undefined : knownAbilities(seat);
       const policy = voting ? dayKnowledge?.vote : undefined;
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
@@ -1310,12 +1377,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,
         ...(engine.state.setup.interactionRules ? {interactionRules:structuredClone(engine.state.setup.interactionRules)} : {}),
         journalHead: streamOf(viewer).length, journalEpoch: epochOf(viewer), decisions, actions: actionState.project(isStoryteller, seat),
+        ...(dayPolicy ? {dayPolicy, nominationCandidates} : {}),
         ...(dayKnowledge ? {dayAbilities: dayKnowledge.abilities,
           ...(dayKnowledge.remaining === undefined ? {} : {knownAbilityRemaining: dayKnowledge.remaining})} : {}),
         executedToday: isStoryteller ? engine.state.dayState.executedToday : baseline?.dayState.executedToday ?? false,
         ...(isStoryteller ? { dayPreview: dayPreview() } : {}),
         ...(engine.state.phase === 'day' && dawn ? { dawn } : {}),
-        voting: voting ? { ...voting, ...(writePaused ? { writePaused: true as const } : {}), order: [...voting.order], ballots: voting.order.map(ballotSeat => ({ seat: ballotSeat, raised: hands.get(ballotSeat)?.raised ?? false, ...(seat === ballotSeat ? { useDeadVote: hands.get(ballotSeat)?.useDeadVote ?? false } : {}), ...(hands.get(ballotSeat)?.counted === undefined ? {} : { counted: hands.get(ballotSeat)!.counted }) })) } : null,
+        voting: voting ? projectBallot(voting, view?.kind === 'storyteller', seat, !!writePaused) : null,
         executionResolved, dayStage,
         ...(policy ? { butlerVote: policy } : {}),
         ...(nomination ? { pendingNomination: { ...nomination } } : {}),
@@ -1380,7 +1448,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       for (const publication of [...publicChats, ...(directChats.get(actorId) ?? [])]) events.push(structuredClone(publication));
       for (const record of votePublications.get(seat) ?? []) events.push({ ...record });
       for (const record of roleActionPublications.get(seat) ?? []) events.push({ ...record });
-      return events.sort((a, b) => a.publishOrder - b.publishOrder);
+      // The room clock sorts publications internally. Only the seat's contiguous delivery order leaves this boundary.
+      return events.sort((a, b) => a.publishOrder - b.publishOrder).map((event, index) => ({...event, publishOrder: index + 1}));
     },
     project(viewer, options = {}) {
       const state = projectedState();
@@ -1419,6 +1488,6 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       return structuredClone(publication);
     },
-    close() { captureDeliveries(); disposed = true; declarationPresentation.close(); routine.dispose(); answeredDecisions.clear(); pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); publicChats.length = 0; directChats.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); firstRaises.clear(); },
+    close() { captureDeliveries(); disposed = true; declarationPresentation.close(); routine.dispose(); answeredDecisions.clear(); pendingInformation.clear(); publicStatements.length = 0; settleDeclarationReview?.(false); publicChats.length = 0; directChats.clear(); grimoireDisplays.clear(); votePublications.clear(); roleActionPublications.clear(); control.dispose(); delivery.close(); gateway.close(); hands.clear(); voteDecisions.clear(); ballotPolicies.clear(); firstRaises.clear(); },
   };
 }

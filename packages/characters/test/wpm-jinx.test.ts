@@ -8,10 +8,9 @@ import { officialInteractions } from '../src/interactions/index.js';
 import { createCharacterRegistry, createOfficialRegistry } from '../src/registry.js';
 
 const automatic = ['magician-spy', 'magician-widow', 'spy-poppy-grower', 'widow-poppy-grower',
-  'alchemist-widow', 'heretic-widow', 'magician-marionette', 'widow-damsel'];
+  'alchemist-widow', 'heretic-widow', 'magician-marionette', 'widow-damsel', 'magician-vizier'];
 const pending = [
   { id: 'magician-legion', roles: ['magician', 'legion'], teams: ['townsfolk', 'demon'] },
-  { id: 'magician-vizier', roles: ['magician', 'vizier'], teams: ['townsfolk', 'minion'] },
   { id: 'magician-wraith', roles: ['magician', 'wraith'], teams: ['townsfolk', 'minion'] },
   { id: 'lil-monsta-magician', roles: ['lilmonsta', 'magician'], teams: ['demon', 'townsfolk'] },
   { id: 'lil-monsta-poppy-grower', roles: ['lilmonsta', 'poppygrower'], teams: ['demon', 'townsfolk'] },

@@ -8,6 +8,8 @@ const defaultName = (seat: number) => `${seat}号`;
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'abilityState': return message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
+    case 'abilityChoice': return `你得知${roleName(message.role)}选择了${message.players.map(player => name(player.seat)).join('、')}。`;
     case 'alignment': return `你的阵营变为${faction(message.alignment)}。`;
     case 'preacherChosen': return '你被传教士选中，失去了能力。';
     case 'secretWord': return `你的秘密词是「${message.word}」。`;
@@ -55,6 +57,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'noMinions': return '没有可告知的爪牙。';
     case 'noExecutionToday': return '今天没有玩家死于处决。';
     case 'roleInPlay': return `${roleName(message.role)}在场。`;
+    case 'abilityGrant': return `你${message.direction === 'given' ? '授予' : '获得'}了${roleName(message.role)}的能力。`;
     case 'teamRecognition': return `恶魔候选：${message.demons.map(player=>name(player.seat)).join('、') || '无'}；爪牙候选：${message.minions.map(player=>name(player.seat)).join('、') || '无'}。`;
     case 'evilRecognition': return `恶魔：${name(message.demon.seat)}；爪牙：${message.minions.map(p => name(p.seat)).join('、') || '无'}。`;
     case 'demonBluffs': return `恶魔伪装：${message.bluffs.map(roleName).join('、') || '无'}。`;

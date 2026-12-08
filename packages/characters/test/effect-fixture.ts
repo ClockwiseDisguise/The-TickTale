@@ -145,6 +145,6 @@ export function fixtureJournal(options: FixtureJournalOptions) {
     storyteller: { async decide(question: StorytellerQuestion) {
       const answer = fixtureInformationPlanAnswer(question);
       return answer === undefined ? ctx.storyteller.decide(question) : question.type === 'freeform' ? question.schema.parse(answer) : answer;
-    } }, preview: ctx.preview, ability: ctx.ability, action: ctx.action, attack: ctx.attack, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
+    } }, interactions: ctx.interactions, preview: ctx.preview, ability: ctx.ability, action: ctx.action, attack: ctx.attack, inform: ctx.inform, informPlayer: ctx.informPlayer, journal: state.journal
   };
 }

@@ -17,6 +17,7 @@ async function choose(ctx: NightContext): Promise<void> {
     await ctx.update(draft => {
       draft.state.fearmonger = { target: target.seat, ...(announce ? { announcedTarget: target.seat } : previous?.announcedTarget === undefined ? {} : { announcedTarget: previous.announcedTarget }) } satisfies FearRecord;
     });
+    await ctx.interactions.onTargetsChosen([target]);
     if (announce) await ctx.announce('恐惧之灵选择了一名新玩家。');
     ctx.action.resolve({ outcome: effective ? 'effective' : 'ineffective', targetSeat: target.seat });
   });

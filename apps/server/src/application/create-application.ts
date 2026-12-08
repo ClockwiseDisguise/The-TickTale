@@ -53,12 +53,12 @@ function mapPublishedChat(publication: PublishedChat): AuthorizedSeatEvent {
 
 function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
   if (!game?.self) return null;
-  const { seat, role, alignment, remaining } = game.self;
+  const { seat, role, alignment, remaining, dayPolicy } = game.self;
   const { dayNumber, phase, dayStage, pendingNomination, butlerVote, voting } = game;
-  return { dayNumber, phase, dayStage, pendingNomination, butlerVote,
-    self: { seat, role, alignment, remaining }, players: game.players.map(({ seat, alive, deadVoteAvailable }) => ({ seat, alive, deadVoteAvailable })),
-    voting: voting ? { nominator: voting.nominator, nominee: voting.nominee, threshold: voting.threshold,
-      ballots: voting.ballots.map(({ seat, raised, counted }) => ({ seat, raised, counted })) } : null };
+  return { dayNumber, phase, dayStage, pendingNomination, butlerVote, tallyConcealed: game.tallyConcealed,
+    self: { seat, role, alignment, remaining, dayPolicy }, players: game.players.map(({ seat, alive, deadVoteAvailable }) => ({ seat, alive, deadVoteAvailable })),
+    voting: voting ? { nominator: voting.nominator, nominee: voting.nominee, threshold: voting.threshold, visibility: voting.visibility,
+      ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, counted, votes })) } : null };
 }
 
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
@@ -242,9 +242,10 @@ export function createApplication(services: AccountServices, cookieName: string,
         subscribe(listener) {
           const onChange = (id: string) => { if (id === roomId) listener(); };
           const onChat = (event: RoomChatEvent) => {
-            if (event.roomId === roomId && event.gameId === gameId && event.publication
-              && event.seatRecipients.some(recipient => recipient.accountId === actorId && recipient.seat === seat)) {
-              return listener(mapPublishedChat(event.publication));
+            if (event.roomId !== roomId || event.gameId !== gameId || !event.publication) return;
+            const delivery = event.seatRecipients.find(recipient => recipient.accountId === actorId && recipient.seat === seat);
+            if (delivery?.publishOrder !== undefined) {
+              return listener(mapPublishedChat({...event.publication, publishOrder: delivery.publishOrder}));
             }
           };
           listeners.add(onChange);
@@ -338,7 +339,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'storyteller.control': await manager.setStorytellerMode(id, aid, request.payload.mode); return { accepted: true };
         case 'grimoire.open': case 'grimoire.close': case 'grimoire.finish': case 'grimoire.wait':
           await manager.grimoireOperation(id, aid, request.type.slice(9) as 'open' | 'close' | 'finish' | 'wait', request.payload.grantId); return { accepted: true };
-        case 'vote.set': await manager.setVote(id, aid, request.payload.voteId, request.payload.raised, request.payload.useDeadVote); return { accepted: true };
+        case 'vote.set': await manager.setVote(id, aid, request.payload.voteId, request.payload.raised ?? ((request.payload.votes ?? 0) > 0), request.payload.useDeadVote ?? false, request.payload.votes); return { accepted: true };
         case 'vote.advance': await manager.advanceVote(id, aid, request.payload.voteId); return { accepted: true };
         case 'chat.send': {
           const payload = request.payload;

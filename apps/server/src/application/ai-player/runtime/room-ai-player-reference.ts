@@ -34,8 +34,8 @@ export function ownPublicAction(entry: JournalEntry, seat: number): string | und
   }
 }
 
-export function acceptedVoteText({ nominator, nominee, raised, useDeadVote }: Extract<AuthorizedSeatEvent, { kind: 'vote' }>): string {
-  return `${nominator}号提名${nominee}号：${raised ? '举手' : '未举手'}${useDeadVote ? '，确认使用死亡票' : ''}。`;
+export function acceptedVoteText({ nominator, nominee, raised, useDeadVote, votes }: Extract<AuthorizedSeatEvent, { kind: 'vote' }>): string {
+  return `${nominator}号提名${nominee}号：${raised ? '举手' : '未举手'}${votes !== undefined && votes > 1 ? '（' + votes + '票）' : ''}${useDeadVote ? '，确认使用死亡票' : ''}。`;
 }
 
 export function acceptedRoleActionText({ roleId, state }: Extract<AuthorizedSeatEvent, { kind: 'role-action' }>): string {

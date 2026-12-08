@@ -110,8 +110,13 @@ it('publishes dawn death and a declined declaration only through their result ba
 it('holds a storyteller kill and terminal reveal until the public result is released', async () => {
   let now = 0;
   let draws = 0;
+  const registry = createTestRegistry();
+  registry.register({id: 'observer-fixture', team: 'townsfolk', hooks: {}, dayAbilities: {
+    publicPolicy: ({entries}) => entries.some(e => e.event.type === 'life.announced' && e.event.seat === 5)
+      ? {maxVotesPerNomination: 2} : undefined,
+  }});
   const game = createGameSession({ roomId: '123456' as RoomId, gameId: 'terminal-kill' as GameId,
-    registry: createTestRegistry(), random: createTestRandom(), now: () => now,
+    registry, random: createTestRandom(), now: () => now,
     deliveryDelay: { minSeconds: 10, maxSeconds: 30 }, deliveryRandom: () => { draws++; return 0.5; } });
   let kill: Promise<unknown> | undefined;
   try {
@@ -129,6 +134,7 @@ it('holds a storyteller kill and terminal reveal until the public result is rele
     expect(waiting.lifecycle).toBe('running');
     expect(waiting.view?.players[4]?.alive).toBe(true);
     expect(waiting.revealedIdentities).toBeUndefined();
+    expect(waiting.dayPolicy?.maxVotesPerNomination).toBe(1);
     expect(waiting.journalHead).toBe(previous.journalHead);
     expect(draws).toBe(previousDraws + 1);
     expect(publicationIds.at(-1)).toContain('storytellerKill');

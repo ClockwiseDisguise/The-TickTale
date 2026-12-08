@@ -45,6 +45,7 @@ export const marionette = defineCharacter('marionette', '提线木偶', { team: 
     preview: ctx => { const current = record(ctx); return current ? ctx.character(current.disguise)?.dayAbilities?.preview?.(ctx.simulate(current.disguise, ['marionette', 'simulatedState'])) ?? [] : []; },
   },
   hooks: {
+    onDealIdentity: setup,
     onSetup: setup,
     onFirstNight: async ctx => { if (!record(ctx)) await setup(ctx); },
     onNightSchedule: view => {

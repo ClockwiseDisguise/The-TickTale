@@ -31,7 +31,8 @@ async function harness(options: {
   const host = createTestHost(state, registry, createStubDecisionGateway(options.answers ?? [], { autoConfirm: true }));
   const player = (seat: number): Player => state.players.find(value => value.seat === seat)!;
   const ctx = (seat = 1) => host.factory.buildContext(player(seat));
-  const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value) });
+  const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value),
+    buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) });
   const voteGateway = createStubDecisionGateway(Array.from({ length: 100 }, () => 'inFavor'), { autoConfirm: true });
   const nomination = (nominee = 3, nominator = 1) => nominate(state, { nominator, nominee }, { bus, gateway: voteGateway });
   const execute = () => settleExecution(state, { bus, deathResolver: host.deathResolver });

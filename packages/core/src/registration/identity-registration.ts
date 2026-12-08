@@ -6,7 +6,7 @@ import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { statusOf } from '../domain/status.js';
 import type { IdentityReading, RegisteredIdentity, RegistrationQuery } from './registration-context.js';
-import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
+import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { IdentityRegistrationResponder } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -61,21 +61,16 @@ export function createIdentityRegistrationResolver(
     const player = findOccupied(state, target);
     const truth = truthOf(player, deps.registry);
 
-    const primaryRespond = isAbilitySilenced(state, deps.registry, player.seat, player.role) ? undefined : deps.registry.get(player.role)?.hooks.onIdentityRegistration;
-    const grantedResponders = deps.buildGrantedContext
-      ? activeGrantedAbilities(state, deps.registry, { seat: player.seat, allowDead: true })
-        .map(grant => ({ grant, respond: deps.registry.get(grant.role)?.hooks.onIdentityRegistration }))
-        .filter((item): item is { grant: GrantedAbility; respond: IdentityRegistrationResponder } => !!item.respond)
-      : [];
+    const responders = activeAbilityBindings(state, deps.registry, deps, { seat: player.seat, allowDead: true })
+      .filter(entry => !!entry.plugin.hooks.onIdentityRegistration);
     const hasExternal = state.players.some(owner => deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration)
       || state.grantedAbilities?.some(grant => deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration);
-    if (!primaryRespond && !grantedResponders.length && !hasExternal) return truth;
+    if (!responders.length && !hasExternal) return truth;
 
     // Materialize the target's host context before taking the authority snapshot,
     // since legacy state restoration may initialize its ability identity on first build.
-    const primaryContext = primaryRespond ? await deps.buildContext(player) : undefined;
-    const grantedContexts = await Promise.all(
-      grantedResponders.map(async item => ({ respond: item.respond, context: await deps.buildGrantedContext!(item.grant) })),
+    const responderContexts = await Promise.all(
+      responders.map(async entry => ({ respond: entry.plugin.hooks.onIdentityRegistration!, context: await entry.buildContext() })),
     );
 
     // Transactions revise private memory/effects; public truth may also change
@@ -89,10 +84,7 @@ export function createIdentityRegistrationResolver(
 
     const runChain = async (): Promise<RegisteredIdentity> => {
       let current = truth;
-      if (primaryRespond && primaryContext) {
-        current = await askResponder(player, current, primaryRespond, reading, askerSeat, deps, query, primaryContext);
-      }
-      for (const item of grantedContexts) {
+      for (const item of responderContexts) {
         current = await askResponder(player, current, item.respond, reading, askerSeat, deps, query, item.context);
       }
       return validateAnswer(player, await applyExternalRegistration(state, deps, target,

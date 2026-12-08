@@ -91,7 +91,8 @@ export const grandmother = defineCharacter('grandmother', '祖母', {
   order: 222,
   hooks: {
     onFirstNight: chooseGrandchild,
-    onOtherDeath: followGrandchild,
-    onAbilityLost: clearRecord,
+    onOtherDeath: async (ctx, event) => {await ctx.interactions.emit({type: 'otherDeath', event}); await followGrandchild(ctx, event);},
+    winClaim: async (ctx, event) => {const verdict = await ctx.interactions.winCondition(event); return verdict === 'defer' ? null : verdict;},
+    onAbilityLost: async (ctx, event) => {await clearRecord(ctx); if (event.reason === 'roleChange') await ctx.update(draft => {delete draft.state.leviathanGrandmotherExecution;});},
   },
 });

@@ -58,9 +58,10 @@ export const butler = defineCharacter('butler', '管家', {
       const choice = since.findLast(entry => entry.event.type === 'choice.made' && entry.event.chooserSeat === view.seat
         && entry.event.displayRole === 'butler' && entry.event.choiceKind === 'player')?.event;
       const master = choice?.type === 'choice.made' && 'seats' in choice.selection ? choice.selection.seats[0] ?? null : null;
-      return { abilities: [], ...(view.publiclyAlive !== false ? { vote: { master, unlocked: master !== null && !!view.raisedSeats?.includes(master) } } : {}) }; },
+      return { abilities: [], ...(view.publiclyAlive !== false ? { vote: { master, unlocked: view.voteVisibility === 'blind' || master !== null && !!view.raisedSeats?.includes(master) } } : {}) }; },
   },
   hooks: {
+    passive: {voteSettlement: async (ctx, event) => {await ctx.interactions.emit({type: 'voteSettlement', event}); return false;}},
     onFirstNight: chooseMaster,
     onNight: chooseMaster,
     onAbilityLost: async (ctx, event) => {

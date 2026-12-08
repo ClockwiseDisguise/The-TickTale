@@ -111,6 +111,17 @@ function start(player=false) {
   return adapter;
 }
 
+it('retains a protected nomination without manufacturing a zero vote result', () => {
+  const adapter = start(true); const data = live([], true);
+  data.game!.phase = 'day'; data.game!.tallyConcealed = true; data.game!.pendingExecution = null;
+  data.game!.nominations = [{nominator: 1, nominee: 2, visibility: 'blind', tallyConcealed: true}];
+  transport.receive(data);
+  expect(adapter.getSnapshot().nominated).toEqual(['2']);
+  expect(adapter.getSnapshot().voteResults).toEqual([]);
+  expect(adapter.getSnapshot().candidateId).toBeNull();
+  adapter.dispose?.();
+});
+
 it('keeps the preplanned first-night queue without setup receipts and with two recognition cards', async () => {
   const adapter = start();
   const reference = { audience: 'minions', demon: { seat: 5 }, minions: [{ seat: 4 }] };

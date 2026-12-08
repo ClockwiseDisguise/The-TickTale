@@ -1,7 +1,7 @@
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
-import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
+import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { IdentityRegistrationEvent } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -20,15 +20,9 @@ export async function applyExternalRegistration(
   event: IdentityRegistrationEvent, identity: RegisteredIdentity,
 ): Promise<RegisteredIdentity> {
   let current = identity;
-  for (const player of state.players) {
-    const project = deps.registry.get(player.role)?.hooks.passive?.externalIdentityRegistration;
-    if (project && abilityPresent(state, deps.registry, player)) {
-      current = await project(await deps.buildContext(player), target, event, current);
-    }
-  }
-  if (deps.buildGrantedContext) for (const grant of activeGrantedAbilities(state, deps.registry)) {
-    const project = deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration;
-    if (project) current = await project(await deps.buildGrantedContext(grant), target, event, current);
+  for (const entry of activeAbilityBindings(state, deps.registry, deps)) {
+    const project = entry.plugin.hooks.passive?.externalIdentityRegistration;
+    if (project) current = await project(await entry.buildContext(), target, event, current);
   }
   return current;
 }

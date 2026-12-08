@@ -21,7 +21,7 @@ async function notifyDemons(ctx: PluginContext): Promise<void> {
 async function learnAliveRole(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active) return;
   const alive = ctx.players.filter(player => player.alive);
-  if (ctx.players.length - alive.length < alive.length) return;
+  if (ctx.players.length - alive.length < alive.length && ctx.interactions.informationPrerequisite('aliveCharacter') !== true) return;
   await ctx.action.run('information', async () => {
     const all: GameInformation[] = [...new Set([...ctx.scriptRoles.map(role => role.id), ...alive.map(player => player.role)])]
       .map(role => ({ type: 'kingRole', role }));

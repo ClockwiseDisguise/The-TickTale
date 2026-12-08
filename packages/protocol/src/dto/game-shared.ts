@@ -2,13 +2,18 @@ import { z } from 'zod';
 import { visibleTextSchema } from '../schemas/common.js';
 import { seatSchema } from './room.js';
 export const roleIdSchema = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_-]*$/);
-export const nominationRecordSchema = z.strictObject({
-  nominator: seatSchema,
-  nominee: seatSchema,
+export const voteVisibilitySchema = z.enum(['public', 'blind']);
+const nominationSeats = { nominator: seatSchema, nominee: seatSchema };
+export const nominationRecordSchema = z.union([z.strictObject({
+  ...nominationSeats,
+  visibility: voteVisibilitySchema.optional(), tallyConcealed: z.literal(true).optional(),
   // Settlement hooks may contribute negative votes; the core contract is a signed safe integer.
   votes: z.number().int(),
   result: z.enum(['passed', 'rejected']),
-});
+}), z.strictObject({
+  ...nominationSeats, visibility: voteVisibilitySchema, tallyConcealed: z.literal(true),
+  votes: z.never().optional(), result: z.never().optional(),
+})]);
 
 function publicClaimShape(target: z.ZodType) {
   return z.discriminatedUnion('type', [

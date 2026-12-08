@@ -1,4 +1,12 @@
 export { puzzlemaster } from './outsiders/puzzlemaster.js';
+export {engineer} from './townsfolk/engineer.js';
+export {hatter} from './outsiders/hatter.js';
+export {kazali} from './demons/kazali.js';
+export {golem} from './outsiders/golem.js';
+export {banshee} from './townsfolk/banshee.js';
+export {vizier} from './minions/vizier.js';
+export {organGrinder} from './minions/organ-grinder.js';
+export {leviathan} from './demons/leviathan.js';
 export { lleech } from './demons/lleech.js';
 export { ogre } from './outsiders/ogre.js';
 export { bountyHunter } from './townsfolk/bounty-hunter.js';

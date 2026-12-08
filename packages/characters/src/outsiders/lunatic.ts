@@ -146,6 +146,7 @@ export const lunatic = defineCharacter('lunatic', '疯子', {
   concealedInformationSource: true, firstNightOrder: 28, order: 142,
   setup: { requirements: [{ id: 'disguise', kind: 'role', prompt: DISGUISE_PROMPT, candidates: lunaticDisguiseCandidates }] },
   hooks: {
+    onDealIdentity: setup,
     onSetup: setup,
     onFirstNight: async ctx => {
       if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;

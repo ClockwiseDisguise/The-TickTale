@@ -9,7 +9,7 @@ function sources(directory: string): string[] {
     :entry.name.endsWith('.ts')?[path.join(directory,entry.name)]:[]);
 }
 
-it('keeps the three new characters out of all engine and room behavior and imports', () => {
+it('keeps supported experimental characters out of engine and room behavior and imports', () => {
   const root=fileURLToPath(new URL('../../../',import.meta.url));
   const files=['packages/core/src','packages/room/src','packages/communication/src'].flatMap(dir=>sources(path.join(root,dir)));
   files.push(path.join(root,'packages/protocol/src/dto/game.ts'),path.join(root,'apps/server/src/application/rooms/view-mapper.ts'));
@@ -21,9 +21,11 @@ it('keeps the three new characters out of all engine and room behavior and impor
       if(ts.isImportDeclaration(node)&&ts.isStringLiteral(node.moduleSpecifier)&&/characters/.test(node.moduleSpecifier.text)) findings.push(path.relative(root,file)+': imports role implementation');
       if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&ts.isIdentifier(node.expression.expression)
         &&node.expression.expression.text==='z'&&['literal','enum'].includes(node.expression.name.text))return;
-      if(ts.isStringLiteral(node)&&['goblin','king','choirboy','alsaahir','princess','harpy'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+      if(ts.isStringLiteral(node)&&['goblin','king','choirboy','alsaahir','princess','harpy',
+        'engineer','hatter','kazali','golem','banshee','vizier','organgrinder','leviathan'].includes(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Gg]oblin|[Cc]hoirboy|[Kk]ing)(?:Ability|Policy|Role|State|Check|Allowed|Eligible)$/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       if(ts.isIdentifier(node)&&/(?:[Aa]lsaahir|[Pp]rincess|[Hh]arpy)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
+      if(ts.isIdentifier(node)&&/(?:[Ee]ngineer|[Hh]atter|[Kk]azali|[Gg]olem|[Bb]anshee|[Vv]izier|[Oo]rganGrinder|[Ll]eviathan)/.test(node.text)) findings.push(path.relative(root,file)+': '+node.text);
       ts.forEachChild(node,visit);
     }
     visit(ast);

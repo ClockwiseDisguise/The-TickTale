@@ -1,4 +1,4 @@
-import { abilityPresent, activeGrantedAbilities, hasRetainedAbility, isAbilitySilenced } from '../../plugin/ability-presence.js';
+import { activeAbilityBindings, hasRetainedAbility } from '../../plugin/ability-presence.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { AbilityLostEvent, DeathEvent } from '../../plugin/hooks.js';
@@ -42,56 +42,37 @@ export async function runDeathTriggers(
     phase: state.phase,
   };
 
-  const own = deps.registry.get(target.role)?.hooks;
-  if (own?.onDeath && !isAbilitySilenced(state, deps.registry, target.seat, target.role)) {
-    await own.onDeath(await deps.buildContext(target), event);
-  }
-  const ownGrants = deps.buildGrantedContext
-    ? activeGrantedAbilities(state, deps.registry, { seat: target.seat, allowDead: true })
-    : [];
-  if (deps.buildGrantedContext) {
-    for (const grant of ownGrants) {
-      const hook = deps.registry.get(grant.role)?.hooks.onDeath;
-      if (hook) await hook(await deps.buildGrantedContext(grant), event);
-    }
+  const ownAbilities = activeAbilityBindings(state, deps.registry, deps, { seat: target.seat, allowDead: true });
+  for (const entry of ownAbilities) {
+    const hook = entry.plugin.hooks.onDeath;
+    if (hook) await hook(await entry.buildContext(), event);
   }
 
   const retained = hasRetainedAbility(state, deps.registry, target);
-  if (own?.onAbilityLost && !retained) {
+  if (!retained) {
     const lost: AbilityLostEvent = { reason: 'death' };
-    await own.onAbilityLost(
-      await deps.buildContext(target),
-      lost,
-    );
-  }
-  if (deps.buildGrantedContext) {
-    for (const grant of ownGrants) {
-      if (grant.persistAfterOwnerDeath || retained) continue;
-      const hook = deps.registry.get(grant.role)?.hooks.onAbilityLost;
-      if (hook) await hook(await deps.buildGrantedContext(grant), { reason: 'death' });
+    // Primary onAbilityLost always runs even when silenced so the role can release its own lingering effects.
+    const ownLost = deps.registry.get(target.role)?.hooks.onAbilityLost;
+    if (ownLost) await ownLost(await deps.buildContext(target), lost);
+    for (const entry of ownAbilities) {
+      if (!entry.grant || entry.grant.persistAfterOwnerDeath) continue;
+      const hook = entry.plugin.hooks.onAbilityLost;
+      if (hook) await hook(await entry.buildContext(), lost);
     }
-    // Revoke abilities granted by the deceased unless they persist after granter death (e.g. Plague Doctor).
-    const granterGrants = (state.grantedAbilities ?? []).filter(
-      grant => grant.granter?.seat === target.seat && grant.granter.instanceId === deceasedInstance && !grant.persistAfterGranterDeath && !retained,
-    );
-    for (const grant of granterGrants) {
-      const context = await deps.buildGrantedContext(grant);
-      await context.revokeAbility!(grant.id, 'death');
+    if (deps.buildGrantedContext) {
+      // Revoke abilities granted by the deceased unless they persist after granter death (e.g. Plague Doctor).
+      const granterGrants = (state.grantedAbilities ?? []).filter(
+        grant => grant.granter?.seat === target.seat && grant.granter.instanceId === deceasedInstance && !grant.persistAfterGranterDeath,
+      );
+      for (const grant of granterGrants) {
+        const context = await deps.buildGrantedContext(grant);
+        await context.revokeAbility!(grant.id, 'death');
+      }
     }
   }
 
-  const audience = state.players.filter(player => player.seat !== target.seat && abilityPresent(state, deps.registry, player));
-  for (const other of audience) {
-    const listener = deps.registry.get(other.role)?.hooks.onOtherDeath;
-    if (!listener) {
-      continue;
-    }
-    await listener(await deps.buildContext(other), event);
-  }
-  if (deps.buildGrantedContext) {
-    for (const grant of activeGrantedAbilities(state, deps.registry).filter(item => item.seat !== target.seat)) {
-      const listener = deps.registry.get(grant.role)?.hooks.onOtherDeath;
-      if (listener) await listener(await deps.buildGrantedContext(grant), event);
-    }
+  for (const entry of activeAbilityBindings(state, deps.registry, deps, { excludeSeat: target.seat })) {
+    const listener = entry.plugin.hooks.onOtherDeath;
+    if (listener) await listener(await entry.buildContext(), event);
   }
 }

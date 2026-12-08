@@ -2,7 +2,7 @@ import type { FreeformQuestion, InformationForm, JsonValue, GameInformation, Pai
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
 /** Trusted characters read real status; simulated abilities never produce effects. */
-export function impaired(ctx: PluginContext): boolean {
+export function impaired(ctx: Pick<PluginContext, 'ability' | 'self'>): boolean {
   if (ctx.ability.impaired !== undefined) return ctx.ability.impaired;
   return ctx.ability.mode === 'simulated' || ctx.self.status.drunk || ctx.self.status.poisoned;
 }

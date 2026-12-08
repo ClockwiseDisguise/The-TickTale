@@ -5,7 +5,9 @@ import { isAliveForRules } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { DayBus } from './day-bus.js';
-import { type VotingDeps, runVoting } from './voting.js';
+import { type VotingDeps, notifyVoteListeners, runVoting } from './voting.js';
+import { DEFAULT_DAY_POLICY, type ResolvedDayPolicy } from './policy.js';
+import { isPubliclyAlive } from './abilities.js';
 
 /** 提名不合法：死者发起、今日已发起 / 已被提名 / 已处决、座位不存在。 */
 export class NominationError extends Error {
@@ -16,13 +18,14 @@ export class NominationError extends Error {
 }
 
 export interface NominationRequest {
-  /** 发起提名的座位。必须是活人。 */
+  /** 发起提名的座位，默认须存活。 */
   readonly nominator: number;
   /** 被提名的座位。存活与死亡玩家都可以被提名，发起者也可提名自己。 */
   readonly nominee: number;
 }
 
 export interface NominationDeps {
+  readonly policies?: VotingDeps['policies'];
   readonly interruption?: VotingDeps['interruption'];
   readonly bus: DayBus;
   /**
@@ -36,6 +39,8 @@ export interface NominationDeps {
 
 /** 一次提名走完的完整结果：提名事实、票数、结论。 */
 export interface NominationOutcome extends NominationRecord {
+  /** An ability requested execution after this completed tally. */
+  readonly executionSeat?: number;
   /** No tally was committed because another operation closed the ballot. */
   readonly cancelled?: true;
   /** 达到门槛但与今日最高票相同（平票，待处决项清空）。 */
@@ -94,105 +99,154 @@ export async function nominate(
   request: NominationRequest,
   deps: NominationDeps,
 ): Promise<NominationResolution> {
+  const prior = state.dayState.acceptedNomination;
+  if (prior?.completion && matchesRequest(prior, request)) return voteAcceptedNomination(state, prior.token, deps);
   const stopped = await acceptNomination(state, request, deps);
   if (stopped) return stopped;
   return voteAcceptedNomination(state, state.dayState.acceptedNomination!.token, deps);
 }
 
-/** Acceptance owns hooks; ballot start consumes its token without emitting again. */
+const dispatching = new WeakSet<GameState>();
+
+function matchesRequest(a: NominationRequest, b: NominationRequest): boolean {
+  return a.nominator === b.nominator && a.nominee === b.nominee;
+}
+
+/** Acceptance is committed once, before any ability observes the public fact. */
 export async function acceptNomination(state: GameState, request: NominationRequest, deps: NominationDeps): Promise<InterruptedNomination | null> {
-  assertCanNominate(state, request);
-
-  const nominator = findPlayer(state, request.nominator);
-  const nominee = findPlayer(state, request.nominee);
-  if (!nominator || !nominee) {
-    // assertCanNominate 已经查过，这里只是收窄类型。
-    throw new NominationError('nomination seats were lost between validation and dispatch');
+  if (dispatching.has(state)) throw new NominationError('a nomination operation is already running');
+  const scope = deps.policies ? 'public' : 'actual';
+  assertCanNominate(state, request, deps.policies?.public(request.nominator), scope);
+  let accepted = state.dayState.acceptedNomination;
+  if (!accepted) {
+    const nominator = findPlayer(state, request.nominator)!;
+    const nominee = findPlayer(state, request.nominee)!;
+    const usage = nominationUsage(state, nominator.seat);
+    const actual = deps.policies?.actual(nominator.seat) ?? DEFAULT_DAY_POLICY;
+    const ineligible = nominationLimit(usage, actual, isAliveForRules(nominator), nominator.seat) !== undefined;
+    const token = state.gameId + ':day' + state.dayNumber + ':nomination' + (state.dayState.nominations.length + 1);
+    accepted = {
+      ...request, token, ...(ineligible ? {ineligible: true} : {}),
+      acceptance: {event: {nominator: playerRef(nominator), nominee: playerRef(nominee)}, delivery: {delivered: []}},
+    };
+    (state.nominationUsage ??= {})[nominator.seat] = {day: state.dayNumber, today: usage.today + 1, total: usage.total + 1};
+    state.dayState.acceptedNomination = accepted;
   }
+  const progress = accepted.acceptance!;
+  dispatching.add(state);
+  try {
+    const response = await deps.bus.emit({
+      type: 'nomination', ...progress.event, ...(accepted.ineligible ? {publicAttemptOnly: true} : {}),
+    }, undefined, progress.delivery);
+    delete accepted.acceptance;
+    if (!response.immediateExecution) return null;
+    delete state.dayState.acceptedNomination;
+    return { ...request, votes: 0, result: 'rejected', tied: false, threshold: 0, invalidated: false,
+      interrupted: true, executionSeat: response.immediateExecution.seat };
+  } finally {
+    dispatching.delete(state);
+  }
+}
 
-  const emitted = await deps.bus.emit({
-    type: 'nomination',
-    nominator: playerRef(nominator),
-    nominee: playerRef(nominee),
-  });
-
-  if (emitted.immediateExecution) return { ...request, votes: 0, result: 'rejected', tied: false, threshold: 0, invalidated: false, interrupted: true, executionSeat: emitted.immediateExecution.seat };
-  const token = state.gameId + ':day' + state.dayNumber + ':nomination' + (state.dayState.nominations.length + 1);
-  state.dayState.acceptedNomination = { ...request, token };
-  return null;
+export function prepareVoteVisibility(state: GameState, token: string, policies?: VotingDeps['policies']) {
+  const accepted = state.dayState.acceptedNomination;
+  if (!accepted || accepted.token !== token || accepted.acceptance) throw new NominationError('no ready nomination for this ballot');
+  const visibility = accepted.voteVisibility ??= policies?.voteVisibility?.() ?? 'public';
+  if (visibility === 'blind') state.dayState.tallyConcealed = true;
+  return visibility;
 }
 
 export async function voteAcceptedNomination(state: GameState, token: string, deps: NominationDeps): Promise<NominationOutcome> {
-  const request = state.dayState.acceptedNomination;
-  if (!request || request.token !== token) throw new NominationError('no matching accepted nomination');
-  if (request.votingStarted) throw new NominationError('voting has already started for this nomination');
-  state.dayState.acceptedNomination = { ...request, votingStarted: true };
-  const nominator = findPlayer(state, request.nominator)!;
-  const nominee = findPlayer(state, request.nominee)!;
-  const outcome = await runVoting(
-    state,
-    { nominator: nominator.seat, nominee: nominee.seat },
-    { gateway: deps.gateway, bus: deps.bus, interruption: deps.interruption },
-  ).catch(error => {
-    // A failed ballot opening returns to the same public nomination window for retry.
-    if (state.dayState.acceptedNomination?.token === token) state.dayState.acceptedNomination = request;
-    throw error;
-  });
-
-  const record: NominationRecord = {
-    nominator: nominator.seat,
-    nominee: nominee.seat,
-    votes: outcome.votes,
-    result: outcome.result,
-  };
-  if (outcome.cancelled) {
-    delete state.dayState.acceptedNomination;
-    return { ...record, ...outcome, interrupted: false };
+  const accepted = state.dayState.acceptedNomination;
+  if (!accepted || accepted.token !== token) throw new NominationError('no matching accepted nomination');
+  if (accepted.acceptance) throw new NominationError('nomination acceptance has not finished');
+  if (dispatching.has(state)) throw new NominationError('voting has already started for this nomination');
+  dispatching.add(state);
+  try {
+    if (accepted.completion) {
+      const event = accepted.completion.event;
+      let executionSeat = accepted.completion.execution?.seat;
+      if (executionSeat === undefined) {
+        const response = await notifyVoteListeners(deps.bus, event, accepted.completion, accepted.ineligible);
+        executionSeat = response.immediateExecution?.seat;
+        if (executionSeat !== undefined) accepted.completion.execution = pendingExecution(executionSeat);
+        else delete state.dayState.acceptedNomination;
+      }
+      return {nominator: accepted.nominator, nominee: accepted.nominee, votes: event.votes, result: event.result,
+        ...(event.tallyConcealed ? {visibility: event.visibility, tallyConcealed: true} : {}),
+        threshold: event.threshold, tied: event.tied, invalidated: event.invalidated, interrupted: false,
+        ...(executionSeat === undefined ? {} : {executionSeat})};
+    }
+    const visibility = prepareVoteVisibility(state, token, deps.policies);
+    const ballot = { ...accepted, votingStarted: true };
+    state.dayState.acceptedNomination = ballot;
+    const outcome = await runVoting(state, accepted, {
+      bus: deps.bus, gateway: deps.gateway, interruption: deps.interruption, policies: deps.policies,
+      visibility, ineligibleNomination: accepted.ineligible,
+      completeTally: (event) => {
+        state.dayState.nominations.push({nominator: accepted.nominator, nominee: accepted.nominee, votes: event.votes, result: event.result,
+          ...(event.tallyConcealed ? {visibility, tallyConcealed: true} : {})});
+        if (accepted.ineligible) (state.dayState.ineligibleNominees ??= []).push(accepted.nominee);
+        if (event.result === 'passed') state.dayState.pendingExecution = accepted.nominee;
+        else if (event.tied) state.dayState.pendingExecution = null;
+        const completion = {event, resultDelivery: {delivered: []}, postDelivery: {delivered: []}};
+        ballot.completion = completion;
+        return notifyVoteListeners(deps.bus, event, completion, accepted.ineligible);
+      },
+    }).catch(error => {
+      if (!ballot.completion && state.dayState.acceptedNomination === ballot) state.dayState.acceptedNomination = accepted;
+      throw error;
+    });
+    if (outcome.executionSeat !== undefined && ballot.completion) {
+      ballot.completion.execution = pendingExecution(outcome.executionSeat);
+    } else delete state.dayState.acceptedNomination;
+    return { ...outcome, nominator: accepted.nominator, interrupted: false };
+  } finally {
+    dispatching.delete(state);
   }
-  state.dayState.nominations.push(record);
-  delete state.dayState.acceptedNomination;
-
-  if (outcome.result === 'passed') {
-    state.dayState.pendingExecution = nominee.seat;
-  } else if (outcome.tied) {
-    // 平票：此前挂在待处决项上的人也一并作废（DemandDesign/05 §5.5.4）。
-    state.dayState.pendingExecution = null;
-  }
-
-  return {
-    ...record,
-    tied: outcome.tied,
-    threshold: outcome.threshold,
-    invalidated: outcome.invalidated,
-    interrupted: false,
-  };
 }
 
-/** 提名合法性校验。命令层在开票前调用，也可单独用于界面置灰判断。 */
-export function assertCanNominate(state: GameState, request: NominationRequest): void {
-  if (state.dayState.acceptedNomination) throw new NominationError('a nomination is already accepted');
+function pendingExecution(seat: number): import('./execution.js').PendingExecution {
+  return {seat, before: {delivered: []}, after: {delivered: []}};
+}
+
+/** 校验资格。玩家入口使用 GameEngine.assertCanAttemptNomination，以可见事实取得策略。 */
+export function assertCanNominate(state: GameState, request: NominationRequest, policy: ResolvedDayPolicy = DEFAULT_DAY_POLICY, scope: 'actual' | 'public' = 'actual'): void {
+  if (state.status !== 'running' || state.phase !== 'day' || state.dayState.dayEnded) throw new NominationError('nominations are closed');
+  if (state.dayState.executedToday) throw new NominationError('an execution has already happened today; nominations are closed');
+  const accepted = state.dayState.acceptedNomination;
+  if (accepted) {
+    if (accepted.acceptance && matchesRequest(accepted, request)) return;
+    throw new NominationError('a nomination is already accepted');
+  }
   const nominator = findPlayer(state, request.nominator);
-  if (!nominator) {
-    throw new NominationError(`no player occupies seat ${request.nominator}`);
-  }
+  if (!nominator) throw new NominationError(`no player occupies seat ${request.nominator}`);
   const nominee = findPlayer(state, request.nominee);
-  if (!nominee) {
-    throw new NominationError(`no player occupies seat ${request.nominee}`);
-  }
-  if (!isAliveForRules(nominator)) {
-    throw new NominationError(`seat ${nominator.seat} is dead and cannot nominate`);
-  }
-  // 处决一旦发生，白天即结束（被处决者是否死亡不影响）；只是收尾仍由
-  // 说书人的 endDay 决定，所以这里用 executedToday 而不是 dayEnded。
-  if (state.dayState.executedToday) {
-    throw new NominationError('an execution has already happened today; nominations are closed');
-  }
-  if (state.dayState.nominations.some((record) => record.nominator === nominator.seat)) {
-    throw new NominationError(`seat ${nominator.seat} has already nominated today`);
-  }
-  if (state.dayState.nominations.some((record) => record.nominee === nominee.seat)) {
+  if (!nominee) throw new NominationError(`no player occupies seat ${request.nominee}`);
+  const alive = scope === 'public' ? isPubliclyAlive(state, nominator.seat) : isAliveForRules(nominator);
+  const error = nominationLimit(nominationUsage(state, nominator.seat), policy, alive, nominator.seat);
+  if (error) throw new NominationError(error);
+  if (state.dayState.nominations.some(record => record.nominee === nominee.seat)) {
     throw new NominationError(`seat ${nominee.seat} has already been nominated today`);
   }
+}
+
+function nominationLimit(usage: {today: number; total: number}, policy: ResolvedDayPolicy, alive: boolean, seat: number): string | undefined {
+  if (!alive && !policy.allowWhileDead) return `seat ${seat} is dead and cannot nominate`;
+  if (usage.today >= policy.maxNominationsPerDay) return `seat ${seat} has already nominated today`;
+  if (policy.maxNominationsPerGame !== undefined && usage.total >= policy.maxNominationsPerGame) {
+    return `seat ${seat} has reached its nomination limit for this game`;
+  }
+}
+
+function nominationUsage(state: GameState, seat: number) {
+  const saved = state.nominationUsage?.[seat];
+  if (saved) return { day: state.dayNumber, today: saved.day === state.dayNumber ? saved.today : 0, total: saved.total };
+  const prior = state.journal.entries.filter(e => e.event.type === 'nomination.made' && e.event.nominator === seat);
+  const historyToday = prior.filter(e => e.day === state.dayNumber).length;
+  const recordsToday = state.dayState.nominations.filter(n => n.nominator === seat).length + Number(state.dayState.acceptedNomination?.nominator === seat);
+  const today = Math.max(historyToday, recordsToday);
+  return { day: state.dayNumber, today, total: prior.length - historyToday + today };
 }
 
 function playerRef(player: Player): PlayerRef {

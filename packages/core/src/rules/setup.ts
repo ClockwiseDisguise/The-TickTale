@@ -4,7 +4,7 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { validateSetupKernel } from './game-setup.js';
 import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
-import { resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
+import { deferredMinionCapacity, deferredSetupDistributions, resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 import type { SetupComposition, SetupTeam } from './setup-composition.js';
@@ -107,6 +107,7 @@ export function expectedSetupCompositionForSeats(
 ): SetupComposition | null {
   const base = baseSetupComposition(playerCount);
   if (!base) return null;
+  if (presets.some(p => registry.get(p.role)?.setup?.deferredMinionSetup)) return null;
   const active: SetupParticipant[] = [];
   const required = new Set<RoleId>();
   const seen = new Set<RoleId>();
@@ -277,18 +278,33 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
   const roles = [...new Set(script.roles)].filter((id) => registry.has(id));
   const modifiers = roles.filter((id) => {
     const setup = registry.get(id)?.setup;
-    return setup && (setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length || setup.dynamic);
+    return setup && (setup.deferredMinionSetup || setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length || setup.dynamic);
   });
   // Bound work for custom scripts. Unsupported/ambiguous declarations do not
   // produce an automatic plan; the canonical validator remains authoritative.
-  if (modifiers.length > 10) return { ...none, tooManyModifiers: true };
+  const base = baseSetupComposition(count);
+  const deferredPlans: SetupPoolPlan[] = [];
+  if (base && deferredMinionCapacity(roles, registry) >= base.minion) {
+    for (const role of roles.filter(id => registry.get(id)?.setup?.deferredMinionSetup)) {
+      for (const target of deferredSetupDistributions(count)) {
+        const pools = (['townsfolk','outsider'] as const).map(team => ({
+          roles: roles.filter(id => registry.get(id)?.team === team).flatMap(id =>
+            Array.from({length:registry.get(id)?.setup?.maxInstances ?? 1}, () => id)),
+          count:target[team],
+        }));
+        if (pools.every(pool => pool.roles.length >= pool.count)) deferredPlans.push({fixed:[{seat:1,role}],pools});
+      }
+    }
+  }
+  if (modifiers.length > 10) return { ...none, plans:deferredPlans, tooManyModifiers: true };
   const ordinary = roles.filter((id) => !modifiers.includes(id)).flatMap(id => Array.from({ length: registry.get(id)?.setup?.maxInstances ?? 1 }, () => id));
-  const plans: SetupPoolPlan[] = [];
+  const plans: SetupPoolPlan[] = [...deferredPlans];
   const required = new Map<SetupTeam, number>();
   let unresolvable = false;
   let negativeSlots = false;
   for (let mask = 0; mask < 2 ** modifiers.length; mask++) {
     const selected = modifiers.filter((_, index) => (mask & (1 << index)) !== 0);
+    if (selected.some(id => registry.get(id)?.setup?.deferredMinionSetup)) continue;
     for (const variant of modifierPresets(selected, script.roles, registry)) {
       const fixed = includeRequiredSetupRoles(variant, script.roles, registry);
       const target = expectedSetupCompositionForSeats(count, fixed, registry);

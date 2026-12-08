@@ -109,6 +109,8 @@ it.each([undefined, { role: 'recluse', effective: true }, { role: 'recluse', eff
   const h = harness('chef');
   h.state.players[2]!.role = 'philosopher';
   h.host.pluginStates.set(3, acquisition ? { philosopher: acquisition } : {});
+  if (acquisition) await h.host.factory.buildContext(h.state.players[2]!).grantAbility!({role: acquisition.role,
+    mode: acquisition.effective ? 'actual' : 'simulated', statePath: ['philosopherAbility'], impairmentMode: 'owner'});
   const ctx = h.host.factory.buildContext(h.state.players[0]!);
   await ctx.action.run('information', async () => {
     const before = JSON.stringify([...h.host.pluginStates]);

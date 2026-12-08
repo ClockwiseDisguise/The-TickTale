@@ -48,6 +48,7 @@ async function chooseWard(ctx: NightContext): Promise<void> {
     ctx.action.state({
       key: 'protection', targetSeat: target.seat, state: 'active'
     });
+    await ctx.interactions.onTargetsChosen([target]);
     ctx.action.resolve({
       outcome: 'effective', targetSeat: target.seat
     });

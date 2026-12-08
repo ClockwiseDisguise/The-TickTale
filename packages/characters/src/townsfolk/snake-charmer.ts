@@ -1,6 +1,7 @@
 import type { NightContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
+import { informChangedRoles } from '../ability/role-mutation.js';
 
 async function charm(ctx: NightContext): Promise<void> {
   await ctx.action.run('charm', async () => {
@@ -22,16 +23,14 @@ async function charm(ctx: NightContext): Promise<void> {
     const original = ctx.self;
     // Exchange actual character tokens. A Philosopher with this ability gives
     // the old Demon the Philosopher token, rather than a Snake Charmer token.
-    await ctx.changeAlignment(original, chosen.alignment);
-    await ctx.changeAlignment(chosen, original.alignment);
-    const known = [await ctx.changeRole(original, chosen.role), await ctx.changeRole(chosen, original.role)];
+    const known = await ctx.changeRoles([
+      {seat: original.seat, nextRole: chosen.role, alignment: chosen.alignment},
+      ...(chosen.seat === original.seat ? [] : [{seat: chosen.seat, nextRole: original.role, alignment: original.alignment}]),
+    ]);
     await ctx.update(draft => {
       draft.effects.create({ target: chosen.seat, kind: 'poisoned', key: 'snakecharmer-permanent-poison' });
     });
-    for (const [index, seat] of [original.seat, chosen.seat].entries()) {
-      const current = ctx.players.find(player => player.seat === seat)!;
-      await ctx.informPlayer(current, { type: 'identity', ...(known[index] ?? { role: current.role, alignment: current.alignment }) });
-    }
+    await informChangedRoles(ctx, known);
     // No loss/death cleanup: this poison survives the source losing its ability.
     ctx.action.resolve({ outcome: 'effective', targetSeat: chosen.seat });
   });

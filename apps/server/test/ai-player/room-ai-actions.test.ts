@@ -6,7 +6,6 @@ import { createInMemoryRoomRepository, createInMemoryJoinThrottle, createRoomMan
 import { createTestRandom, createTestRegistry, createTestRoomKeyHasher, createHumanRoom, setTestPreset, startTestGame, createTestGameIds } from '../../../../packages/room/test/test-kit.js';
 import { planPlayerActions, actionCommand, createSeatActionBindings, defaultAnswer, shortcutVoteAnswer } from '../../src/application/ai-player/runtime/room-ai-actions.js';
 import { buildTurnContract, createInitialPlayerState, parseTurnOutput } from '@ticktale/llm/player';
-import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
 import type { SnapshotDto } from '@ticktale/protocol';
 import { reviewDeclarationInRoomForTest } from '../../../../packages/room/test/day-test-helpers.js';
@@ -23,7 +22,7 @@ function voteFixture(overrides: { alive?: boolean; canRaise?: boolean; nominator
     voting: { id: 'v', nominator, nominee, order: [2, 3, 4, 5, 6, 1], cursor: 5, threshold: 3, deadline: 10000, ballots: [] }, nominations: [], decisions: [],
   } } as unknown as SnapshotDto;
   const plan = { key: 'vote-v', voteId: 'v', task: { kind: 'vote' as const, nominator, nominee, isDead: !alive, deadVoteAvailable: !alive, canRaise } };
-  return { snapshot, plan, state: createInitialPlayerState([2, 3, 4, 5, 6], { cardId: 'test' }) };
+  return { snapshot, plan };
 }
 
 it('keeps nomination opportunity keys stable for the day while refreshing candidates', () => {
@@ -60,47 +59,45 @@ it.each([
   [{ alive: true, nominator: 1 }, true, false],
   [{ nominator: 1 }, true, true],
   [{ nominee: 1 }, false, false],
-  [{}, false, false],
 ] as const)('shortcuts vote policy from only legal own-seat and public facts %#', (options, raised, useDeadVote) => {
-  const { snapshot, plan, state } = voteFixture(options);
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toEqual({ kind: 'vote', raised, useDeadVote });
+  const { snapshot, plan } = voteFixture(options);
+  expect(shortcutVoteAnswer(snapshot, plan)).toEqual({ kind: 'vote', raised, useDeadVote });
 });
 
-it('keeps endgame, intended targets, disabled early filtering and pivotal dead votes for the model', () => {
-  const { snapshot, plan, state } = voteFixture();
-  expect(shortcutVoteAnswer(snapshot, plan, state, { ...playerTiming, voteShortCircuitEarlyDeadVote: false })).toBeUndefined();
-  expect(shortcutVoteAnswer(voteFixture({ aliveCount: 4 }).snapshot, plan, state)).toBeUndefined();
-  expect(shortcutVoteAnswer(snapshot, plan, { ...state, strategy: { ...state.strategy, push: { target: 3 } } })).toBeUndefined();
+it('leaves the ghost ballot with the model before and after other hands are sealed', () => {
+  const { snapshot, plan } = voteFixture();
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
+  expect(shortcutVoteAnswer(voteFixture({ aliveCount: 4 }).snapshot, plan)).toBeUndefined();
   snapshot.game!.voting!.ballots = [{ seat: 2, raised: true, counted: true }, { seat: 4, raised: true }];
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
   snapshot.game!.nominations.push({ nominator: 4, nominee: 5, votes: 3, result: 'passed' });
   snapshot.game!.voting!.ballots.push({ seat: 5, raised: true });
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
 });
 
 it('preserves an explicit perceived-role exception for tactical self voting', () => {
-  const { snapshot, plan, state } = voteFixture({ nominee: 1 });
+  const { snapshot, plan } = voteFixture({ nominee: 1 });
   snapshot.game!.self!.role = 'goblin';
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
 });
 
 it('keeps a potentially pivotal dead vote when other seats have not yet been counted', () => {
-  const { snapshot, plan, state } = voteFixture();
+  const { snapshot, plan } = voteFixture();
   snapshot.game!.voting!.cursor = 0;
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
 });
 
-it('keeps a dead vote when crossing the threshold still cannot tie or replace the leading execution', () => {
-  const { snapshot, plan, state } = voteFixture();
+it('keeps the model decision when raw hands appear unable to replace the leading execution', () => {
+  const { snapshot, plan } = voteFixture();
   snapshot.game!.nominations.push({ nominator: 4, nominee: 5, votes: 5, result: 'passed' });
   snapshot.game!.voting!.ballots = [{ seat: 2, raised: true, counted: true }, { seat: 4, raised: true, counted: true }];
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toEqual({ kind: 'vote', raised: false, useDeadVote: false });
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
 });
 
 it('still raises a Goblin nominator vote against another seat', () => {
-  const { snapshot, plan, state } = voteFixture({ nominator: 1, alive: true });
+  const { snapshot, plan } = voteFixture({ nominator: 1, alive: true });
   snapshot.game!.self!.role = 'goblin';
-  expect(shortcutVoteAnswer(snapshot, plan, state)).toEqual({ kind: 'vote', raised: true, useDeadVote: false });
+  expect(shortcutVoteAnswer(snapshot, plan)).toEqual({ kind: 'vote', raised: true, useDeadVote: false });
 });
 const declarationClocks = new WeakMap<RoomManager, ReturnType<typeof declarationClock>>();
 function managerFor(registry = createTestRegistry(), repository = createInMemoryRoomRepository(), gateway?: DecisionGateway) {
@@ -380,4 +377,13 @@ it('admits an AI Gossip option as a real public declaration and stops planning a
       && event.entry.event.claim.type === 'custom' && event.entry.event.claim.tag === 'gossip')).toBe(true);
     expect(bound.execute('ai-gossip', command, () => true)).toBe(declaration);
   } finally { manager.dispose(); }
+});
+
+it('leaves a decisive ghost vote to the model when an unsealed player can raise multiple votes', () => {
+  const {snapshot, plan} = voteFixture({nominator: 3, nominee: 2});
+  const vote = snapshot.game!.voting!;
+  vote.order = [3, 4, 5, 6, 1, 2];
+  vote.cursor = 4;
+  vote.ballots = [{seat: 2, raised: true, votes: 2}];
+  expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();
 });

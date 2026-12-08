@@ -107,7 +107,7 @@ it('requires a dead master to consent to an available ghost vote before unlockin
   finish(first.id); await first.operation;
   expect(game.state.players[1]!.votes).toBe(0);
   const second = await vote(4, 5);
-  expect(() => game.setVote(2, second.id, true, true)).toThrow();
+  game.setVote(2, second.id, true, true); // An exhausted seat keeps a raw attempt without publicly unlocking its dependent voter.
   expect(game.snapshot(owner).butlerVote!.unlocked).toBe(false);
   finish(second.id); await second.operation; game.close();
 });

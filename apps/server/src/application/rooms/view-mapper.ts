@@ -83,12 +83,13 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
           drunk: player.status.drunk, poisoned: player.status.poisoned, deadVoteAvailable: player.votes === 'unlimited' || player.votes > 0 };
       }
       return { seat: player.seat, alive: player.alive,
+        ...('deadVoteAvailable' in player ? {deadVoteAvailable: player.deadVoteAvailable} : {}),
         ...(revealed ? { role: revealed.role, alignment: revealed.alignment } : {}),
         ...(view.kind === 'player' && view.self.seat === player.seat && !player.alive && snapshot.deadVoteAvailable !== undefined
           ? { deadVoteAvailable: snapshot.deadVoteAvailable } : {}),
       };
     }),
-    ...(view.kind === 'player' ? { self: { dayAbilities:snapshot.dayAbilities?.map(ability=>({...ability})), usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
+    ...(view.kind === 'player' ? { self: { dayPolicy: snapshot.dayPolicy, nominationCandidates: snapshot.nominationCandidates, dayAbilities:snapshot.dayAbilities?.map(ability=>({...ability})), usedDeclarationsToday: snapshot.usedDeclarationsToday ? [...snapshot.usedDeclarationsToday] : undefined, completedDeclarationIntents: snapshot.completedDeclarationIntents ? [...snapshot.completedDeclarationIntents] : undefined, remaining: snapshot.knownAbilityRemaining, seat: view.self.seat, role: view.self.identity?.role ?? null, alignment: view.self.identity?.alignment ?? null } } : {}),
     ...(view.kind === 'player' && snapshot.voting
       && view.players.find(player => player.seat === view.self.seat)?.alive && snapshot.butlerVote
       ? { butlerVote: snapshot.butlerVote } : {}),
@@ -96,7 +97,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     actionCards: snapshot.actionCards, phaseCompletions: snapshot.phaseCompletions, confirmRoutineActions: snapshot.confirmRoutineActions,
     journalHead: snapshot.journalHead, journalEpoch: snapshot.journalEpoch,
     decisions: snapshot.decisions.map(({ decision, canAnswer, deadline, delegated }) => mapDecision(decision, canAnswer, deadline, delegated)),
-    voting: snapshot.voting, nominations: view.dayState.nominations, pendingExecution: view.dayState.pendingExecution,
+    voting: snapshot.voting, nominations: view.dayState.nominations, tallyConcealed: view.dayState.tallyConcealed, pendingExecution: view.dayState.pendingExecution,
     executionResolved: snapshot.executionResolved, verdict: view.verdict,
     ...(snapshot.error ? { error: view.kind === 'storyteller' && snapshot.error === '本次行动未完成，请检查当前状态。'
       ? snapshot.error : '操作无法完成，请检查当前阶段或刷新后重试' } : {}),

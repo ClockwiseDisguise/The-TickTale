@@ -91,8 +91,8 @@ it('preserves a withdrawn ghost vote, consumes it once when counted, and never r
     expect(game.state.dayState.pendingExecution).toBeNull();
 
     const third = await startVote(game, 3, 4); // Dead players may still be nominated.
-    expect(third.order).toEqual([5, 6, 7, 1, 2, 3]);
-    expect(() => game.setVote(4, third.id, true, true)).toThrow();
+    expect(third.order).toEqual([5, 6, 7, 1, 2, 3, 4]);
+    game.setVote(4, third.id, true, true);
     await finishVote(game, third, []);
     await game.dispatch({ type: 'endNominations' }, storyteller);
     await game.dispatch({ type: 'execute' }, storyteller);
@@ -100,7 +100,7 @@ it('preserves a withdrawn ghost vote, consumes it once when counted, and never r
 
     const tomorrow = await startVote(game, 1, 7);
     expect(game.state.dayNumber).toBe(2);
-    expect(tomorrow.order).not.toContain(4);
+    expect(tomorrow.order).toContain(4);
     expect(game.snapshot(ghost).deadVoteAvailable).toBe(false);
     await finishVote(game, tomorrow, [1, 2, 3]);
     expect(game.state.dayState.nominations).toEqual([{ nominator: 1, nominee: 7, votes: 3, result: 'passed' }]);

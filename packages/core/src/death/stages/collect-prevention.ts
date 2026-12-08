@@ -1,4 +1,4 @@
-import { abilityPresent, activeGrantedAbilities } from '../../plugin/ability-presence.js';
+import { abilityPresent, grantedAbilityPresent } from '../../plugin/ability-presence.js';
 import { STORYTELLER_SEAT } from '../../plugin/granted-ability.js';
 import { findPlayer } from '../../domain/game-state.js';
 import type { GameState } from '../../domain/game-state.js';
@@ -38,25 +38,31 @@ export async function collectPreventions(
   intent: DeathIntent,
 ): Promise<readonly PreventedDeath[]> {
   const preventions: PreventedDeath[] = [];
-  const audience = state.players.filter(player => abilityPresent(state, deps.registry, player));
+  const audience = state.players.filter(player => abilityPresent(state, deps.registry, player)
+    || player.alive && deps.registry.get(player.role)?.hooks.passive?.persistentDeathImmunity);
 
   for (const player of audience) {
-    const immunity = deps.registry.get(player.role)?.hooks.passive?.deathImmunity;
-    if (!immunity) {
+    const passive = deps.registry.get(player.role)?.hooks.passive;
+    if (!passive?.deathImmunity && !passive?.persistentDeathImmunity) {
       continue;
     }
     const context = await deps.buildContext(player);
-    if (await immunity(context, intent, state.phase)) {
+    if (abilityPresent(state, deps.registry, player) && await passive.deathImmunity?.(context, intent, state.phase)
+      || await passive.persistentDeathImmunity?.(context, intent, state.phase)) {
       preventions.push({ player: { seat: player.seat, alive: player.alive }, plugin: player.role });
     }
   }
 
   if (deps.buildGrantedContext) {
-    for (const grant of activeGrantedAbilities(state, deps.registry)) {
-      const immunity = deps.registry.get(grant.role)?.hooks.passive?.deathImmunity;
-      if (!immunity) continue;
+    for (const grant of state.grantedAbilities ?? []) {
+      const passive = deps.registry.get(grant.role)?.hooks.passive;
+      const ordinary = grantedAbilityPresent(state, deps.registry, grant);
+      const persistent = grant.mode === 'actual' && !!passive?.persistentDeathImmunity
+        && grantedAbilityPresent(state, deps.registry, grant, new Set(), true);
+      if (!passive || !ordinary && !persistent) continue;
       const context = await deps.buildGrantedContext(grant);
-      if (await immunity(context, intent, state.phase)) {
+      if (ordinary && await passive.deathImmunity?.(context, intent, state.phase)
+        || persistent && await passive.persistentDeathImmunity?.(context, intent, state.phase)) {
         const alive = grant.seat === STORYTELLER_SEAT ? true : (findPlayer(state, grant.seat)?.alive ?? false);
         preventions.push({ player: { seat: grant.seat, alive }, plugin: grant.role });
       }

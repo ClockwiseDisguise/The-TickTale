@@ -40,6 +40,7 @@ async function protect(ctx: NightContext): Promise<void> {
       draft.state.innkeeper = { target: target.seat, effectId, protectedSeats: chosen.map(player => player.seat) } satisfies InnkeeperRecord;
     });
     for (const player of chosen) ctx.action.state({ key: 'protection', targetSeat: player.seat, state: 'active' });
+    await ctx.interactions.onTargetsChosen(chosen);
     ctx.action.resolve({ outcome: 'effective' });
   });
 }

@@ -2,7 +2,8 @@ import type { AbilityRef } from '../death/death-intent.js';
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import { findPlayer } from '../domain/game-state.js';
-import type { GameState } from '../domain/game-state.js';
+import type { DayDelivery, GameState } from '../domain/game-state.js';
+import type { ExecutionEvent } from '../plugin/hooks.js';
 import { recordGameEvent } from '../journal/index.js';
 import type { DayBus } from './day-bus.js';
 
@@ -15,10 +16,21 @@ export class ExecutionError extends Error {
 }
 
 export interface ExecutionDeps {
+  readonly progress?: PendingExecution;
   readonly registry?: import('../plugin/plugin-registry.js').CharacterRegistry;
   readonly bus: DayBus;
   /** 处决走死亡结算管道，阻止与仲裁照走五阶段（Architecture.md §5）。 */
   readonly deathResolver: DeathResolver;
+}
+
+/** An approved execution whose ballot has already been committed. */
+export interface PendingExecution {
+  readonly seat: number;
+  readonly before: DayDelivery;
+  readonly after: DayDelivery;
+  resolution?: { outcome: DeathOutcome; identity?: ExecutionEvent['deceasedIdentity'] };
+  failedInsideDeath?: boolean;
+  finished?: boolean;
 }
 
 /** 一次处决结算的结果。 */
@@ -55,6 +67,9 @@ export async function settleExecution(
   state: GameState,
   deps: ExecutionDeps,
 ): Promise<ExecutionSettlement | null> {
+  if (state.dayState.acceptedNomination?.completion?.execution) {
+    throw new ExecutionError('Resume the approved execution with its original vote token before closing the day');
+  }
   const seat = state.dayState.pendingExecution;
   if (seat === null) {
     return null;
@@ -85,18 +100,40 @@ export async function executeSeat(
     throw new ExecutionError(`no player occupies seat ${seat}`);
   }
 
-  await deps.bus.emit({type:'executionCommitted',player:{seat:target.seat,alive:target.alive},
-    ...(nominatorSeat === undefined ? {} : {nominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}})});
-  const team = deps.registry?.get(target.role)?.team;
-  let identity = team ? { role: target.role, team, alignment: target.alignment } : undefined;
-  const outcome = await deps.deathResolver.submit({
-    ...(deps.registry ? { onDeathCommitted: (committed: NonNullable<typeof identity>) => { identity = committed; } } : {}),
-    ...(nominatorSeat !== undefined ? {executionNominator:{seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
-    target: { seat: target.seat, alive: target.alive },
-    source: EXECUTION_SOURCE,
-    sourceSeat: null,
-    tags: ['execution'],
-  });
+  const progress = deps.progress;
+  if (progress?.failedInsideDeath) {
+    throw new ExecutionError('The death resolver stopped mid-execution; the retained target requires host recovery');
+  }
+  let resolution = progress?.resolution;
+  if (!resolution) {
+    await deps.bus.emit({
+      type: 'executionCommitted',
+      player: {seat: target.seat, alive: target.alive},
+      ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
+    }, undefined, progress?.before);
+    const team = deps.registry?.get(target.role)?.team;
+    let identity = team ? { role: target.role, team, alignment: target.alignment } : undefined;
+    const outcome = await deps.deathResolver.submit({
+      ...(deps.registry ? {onDeathCommitted: (committed: NonNullable<typeof identity>) => { identity = committed; }} : {}),
+      ...(nominatorSeat === undefined ? {} : {executionNominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
+      target: { seat: target.seat, alive: target.alive },
+      source: EXECUTION_SOURCE,
+      sourceSeat: null,
+      tags: ['execution'],
+    }).catch(error => {
+      // Nested death reactions have their own side effects and no transaction receipt.
+      // Keep the confirmed target, and prevent replaying an ambiguous death chain.
+      if (progress) progress.failedInsideDeath = true;
+      throw error;
+    });
+    resolution = {outcome, ...(identity ? {identity} : {})};
+    if (progress) {
+      const chainTriggered = outcome.chainTriggered.map(({onDeathCommitted, replaceLethal, ...intent}) => intent);
+      progress.resolution = {...resolution, outcome: {...outcome, chainTriggered}};
+    }
+  }
+  const {outcome, identity} = resolution;
+  const died = outcome.actuallyDied.some(death => death.seat === seat);
   // 处决已经发生：即使被处决者活下来，今天也不再接受提名。
   if (state.phase === 'day') state.dayState.executedToday = true;
 
@@ -104,21 +141,20 @@ export async function executeSeat(
   if (!after) {
     throw new ExecutionError(`no player occupies seat ${seat}`);
   }
-  await deps.bus.emit({
-    type: 'execution',
-    died: outcome.actuallyDied.some(death => death.seat === seat),
-    ...(identity && outcome.actuallyDied.some(death => death.seat === seat) ? { deceasedIdentity: identity } : {}),
-    player: { seat: after.seat, alive: after.alive },
-    ...(nominatorSeat !== undefined ? {nominator: {seat:nominatorSeat,alive:findPlayer(state,nominatorSeat)?.alive ?? false}} : {}),
-  }, {executionDied: outcome.actuallyDied.some(death => death.seat === seat), executionPrivate: state.phase === 'night'});
+  if (!progress?.finished) {
+    await deps.bus.emit({
+      type: 'execution',
+      died,
+      ...(identity && died ? {deceasedIdentity: identity} : {}),
+      player: { seat: after.seat, alive: after.alive },
+      ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
+    }, {executionDied: died, executionPrivate: state.phase === 'night'}, progress?.after);
 
-  for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {
-    recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false} });
+    for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {
+      recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false} });
+    }
+    if (progress) progress.finished = true;
   }
 
-  return {
-    seat,
-    died: outcome.actuallyDied.some((death) => death.seat === seat),
-    outcome,
-  };
+  return {seat, died, outcome};
 }

@@ -5,7 +5,7 @@ const partners = ['baron', 'godfather', 'lleech', 'pithag', 'spy', 'widow'] as c
 function includesHeretic(script: readonly string[], roles: readonly string[]): boolean {
   return roles.includes('heretic') || script.includes('heretic') && roles.includes('hermit');
 }
-function remainingGrantedRoles(ctx: PluginContext, changingSeat?: number): readonly string[] {
+function remainingGrantedRoles(ctx: Pick<PluginContext, 'grantedAbilities' | 'abilityInstanceIdFor'>, changingSeat?: number): readonly string[] {
   const oldInstance = changingSeat === undefined ? undefined : ctx.abilityInstanceIdFor({seat:changingSeat,alive:true});
   const grants = ctx.grantedAbilities ?? [];
   return grants.filter(grant => {

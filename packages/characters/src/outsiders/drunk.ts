@@ -124,6 +124,65 @@ async function disguisedOtherDeath(ctx: PluginContext, event: DeathEvent): Promi
   if (record)
     await disguisePlugin(ctx, record)?.hooks.onOtherDeath?.(ctx.simulate(record.disguise, ['drunk', 'simulatedState']), event);
 }
+async function prepareIdentity(ctx: PluginContext) {
+// 一局只选一次；重放/重复发牌沿用同一个伪装。
+const existing = drunkRecord(ctx);
+if (existing) {
+  return {
+    role: existing.disguise, alignment: ctx.self.alignment
+  };
+}
+return ctx.action.run('setup', async () => {
+  const seats: {
+    seat: number;
+    role: RoleId;
+  }[] = [];
+  for (const player of ctx.players) {
+    seats.push({
+      seat: player.seat, role: player.role
+    });
+  }
+  const candidates = drunkDisguiseCandidates({
+    seats, scriptRoles: ctx.scriptRoles.map((role) => role.id), registry: { all: () => ctx.scriptRoles.flatMap(role => { const plugin = ctx.character(role.id); return plugin ? [plugin] : []; }) }
+  });
+  const preset = ctx.setup.choices.disguise;
+  if (preset !== undefined && !candidates.includes(preset)) {
+    throw new Error(`酒鬼的预选伪装 ${preset} 不在当前候选镇民之中`);
+  }
+  let disguise = preset;
+  if (disguise === undefined) {
+    const pool = candidates.map((id) => ctx.character(id)!);
+    const chosen = await ctx.storyteller.decide({
+      type: 'chooseRole',
+      prompt: DRUNK_DISGUISE_PROMPT,
+      candidates: pool.map((plugin) => ({
+        id: plugin.id,
+        name: characterName(plugin.id) ?? plugin.id,
+        team: plugin.team,
+      })),
+    });
+    if (!candidates.includes(chosen.id)) {
+      throw new Error(`酒鬼的伪装 ${chosen.id} 不在候选镇民之中`);
+    }
+    disguise = chosen.id;
+  }
+  await ctx.update(draft => {
+    draft.state.drunk = {
+      disguise
+    } satisfies DrunkRecord;
+  });
+  ctx.action.rule({
+    type: 'setup.applied', rule: 'disguise', selectedRole: disguise
+  });
+  ctx.action.resolve({
+    outcome: 'effective'
+  });
+  return {
+    role: disguise, alignment: ctx.self.alignment
+  };
+});
+}
+
 export const drunk = defineCharacter('drunk', '酒鬼', {
   grimoire: { perception: drunkDisguiseCandidates },
   team: 'outsider',
@@ -149,64 +208,8 @@ export const drunk = defineCharacter('drunk', '酒鬼', {
     ],
   },
   hooks: {
-    onSetup: async (ctx) => {
-      // 一局只选一次；重放/重复发牌沿用同一个伪装。
-      const existing = drunkRecord(ctx);
-      if (existing) {
-        return {
-          role: existing.disguise, alignment: ctx.self.alignment
-        };
-      }
-      return ctx.action.run('setup', async () => {
-        const seats: {
-          seat: number;
-          role: RoleId;
-        }[] = [];
-        for (const player of ctx.players) {
-          seats.push({
-            seat: player.seat, role: player.role
-          });
-        }
-        const candidates = drunkDisguiseCandidates({
-          seats, scriptRoles: ctx.scriptRoles.map((role) => role.id), registry: { all: () => ctx.scriptRoles.flatMap(role => { const plugin = ctx.character(role.id); return plugin ? [plugin] : []; }) }
-        });
-        const preset = ctx.setup.choices.disguise;
-        if (preset !== undefined && !candidates.includes(preset)) {
-          throw new Error(`酒鬼的预选伪装 ${preset} 不在当前候选镇民之中`);
-        }
-        let disguise = preset;
-        if (disguise === undefined) {
-          const pool = candidates.map((id) => ctx.character(id)!);
-          const chosen = await ctx.storyteller.decide({
-            type: 'chooseRole',
-            prompt: DRUNK_DISGUISE_PROMPT,
-            candidates: pool.map((plugin) => ({
-              id: plugin.id,
-              name: characterName(plugin.id) ?? plugin.id,
-              team: plugin.team,
-            })),
-          });
-          if (!candidates.includes(chosen.id)) {
-            throw new Error(`酒鬼的伪装 ${chosen.id} 不在候选镇民之中`);
-          }
-          disguise = chosen.id;
-        }
-        await ctx.update(draft => {
-          draft.state.drunk = {
-            disguise
-          } satisfies DrunkRecord;
-        });
-        ctx.action.rule({
-          type: 'setup.applied', rule: 'disguise', selectedRole: disguise
-        });
-        ctx.action.resolve({
-          outcome: 'effective'
-        });
-        return {
-          role: disguise, alignment: ctx.self.alignment
-        };
-      });
-    },
+    onDealIdentity: prepareIdentity,
+    onSetup: prepareIdentity,
     onNightSchedule: scheduleDisguise,
     onDeath: disguisedDeath,
     onOtherDeath: disguisedOtherDeath,

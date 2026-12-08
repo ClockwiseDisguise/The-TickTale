@@ -269,6 +269,54 @@
       "name": "政客",
       "category": "outsider",
       "text": "若你是自身阵营落败的最大责任者，你改变阵营并获胜，即使已经死亡。"
+    },
+    {
+      "id": "Engineer",
+      "name": "工程师",
+      "category": "townsfolk",
+      "text": "每局一次，在夜间选择一组爪牙角色或一个恶魔角色，在场相应角色变成所选角色。"
+    },
+    {
+      "id": "Hatter",
+      "name": "帽匠",
+      "category": "outsider",
+      "text": "如果你死亡，当夜爪牙和恶魔可以选择变成新的角色。"
+    },
+    {
+      "id": "Kazali",
+      "name": "卡扎力",
+      "category": "demon",
+      "text": "每夜*选择一名玩家：他死亡。开局由你决定哪些玩家成为哪些爪牙；外来者数量可变。"
+    },
+    {
+      "id": "Golem",
+      "name": "魔像",
+      "category": "outsider",
+      "text": "整局只能提名一次。该次提名若目标不是恶魔，目标死亡。"
+    },
+    {
+      "id": "Banshee",
+      "name": "报丧女妖",
+      "category": "townsfolk",
+      "text": "若恶魔杀死你，所有玩家得知你已死亡。此后你每天可提名两次，每次提名可投两票。"
+    },
+    {
+      "id": "Vizier",
+      "name": "维齐尔",
+      "category": "minion",
+      "text": "所有玩家知道你是维齐尔。你白天不能死亡；若有善良玩家投票，你可令被提名者立即处决。"
+    },
+    {
+      "id": "Organgrinder",
+      "name": "街头风琴手",
+      "category": "minion",
+      "text": "投票时所有玩家闭眼，票数保密。每夜你选择是否醉酒直到黄昏。"
+    },
+    {
+      "id": "Leviathan",
+      "name": "利维坦",
+      "category": "demon",
+      "text": "若超过一名善良玩家被处决，邪恶获胜。所有玩家知道你在场；第五天结束后邪恶获胜。"
     }
   ],
   "articles": {
@@ -2680,6 +2728,324 @@
           {
             "kind": "p",
             "text": "把故意误导与正常推理错误区分，审查实际影响而非只听政客自称承担责任。"
+          }
+        ]
+      }
+    },
+    "Engineer": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Engineer",
+        "reviewStatus": "local-plan-pending-official-page",
+        "snapshotSha256": "4c583a2257a9768d5006def8e3783e25985ed36e135a0872dee7d46b20b53be7"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每局一次，在夜间选择一组爪牙角色或一个恶魔角色，在场相应角色变成所选角色。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "只能整体选择爪牙方案或恶魔方案，保留角色拥有者的阵营；选择与映射须满足最终角色表及相克限制。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "根据公开信息决定何时更换邪恶能力，完整提交一类角色方案，避免只凭某个玩家的单条发言冒险。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "保存发动时间与所选角色，说明选择理由，不能声称已知每名邪恶玩家的位置。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "结合发动后的行动、公告与死亡变化分析新角色，不把没有死亡直接当作工程师失败。"
+          }
+        ]
+      }
+    },
+    "Hatter": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/Hatter",
+        "reviewStatus": "local-plan-pending-official-page",
+        "snapshotSha256": "078090d6c0617e4598591d8d2a64e0cc72927c6d816a985dc03ea33671580a23"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "如果你死亡，当夜爪牙和恶魔可以选择变成新的角色。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "只在死亡时拥有有效能力才触发；收齐所有选择后统一换角，默认保持角色类型，允许保持原角色或彼此互换。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "权衡死亡时机与公开信息变化，避免无意义死亡为邪恶创造更强组合。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "把夜晚变化归因于可验证的死亡事实，不能假称知道邪恶阵营的秘密选择。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "核对变角时间与可能的能力变化，利维坦不能在第五天后被创造。"
+          }
+        ]
+      }
+    },
+    "Kazali": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Kazali&oldid=3650",
+        "revisionId": 3650,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "397cd2e5882cd69d6e276dd9aba73d66e8b4e61092b1f3dd9ceb6c9809fa287d"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "每夜*选择一名玩家：他死亡。开局由你决定哪些玩家成为哪些爪牙；外来者数量可变。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "仅开局指派按人数规定数量的不同爪牙，目标与角色不得重复，只能选择剧本内爪牙。局中变为卡扎力不会重新选择爪牙。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "选择有协同作用的爪牙并分配给合适玩家；记住他们原来的善良角色可能成为可信伪装。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "解释可变外来者与前后角色变化时保持信息来源一致，不能从自身不存在的初始化中捏造爪牙名单。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "外来者计数不固定，重点核对角色互动、公开结果与玩家行为，不能按固定配比直接排除世界。"
+          }
+        ]
+      }
+    },
+    "Golem": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Golem&oldid=3605",
+        "revisionId": 3605,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "54bfe19a71e906aee8da1bfeeb299e86cc3dcf30f84865f753e3b49374e70add"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "整局只能提名一次。该次提名若目标不是恶魔，目标死亡。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "能力造成的死亡不是处决，本次提名仍正常投票；登记、防死和醉毒按能力实际状态处理。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "保留提名给重要时机，与团队评估一次死亡对人数与胜负的影响。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "在所称的唯一提名时机保持记录一致，不能把其他来源死亡直接归为自身证明。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "目标不死可能是恶魔登记、保护或能力失效，不能仅凭一次结果断言其真实角色。"
+          }
+        ]
+      }
+    },
+    "Banshee": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Banshee&oldid=3582",
+        "revisionId": 3582,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "d5c97efa065a701bb222358be25168ea2a0e6bd75d7f09c8843f03dfe0853a77"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "若恶魔杀死你，所有玩家得知你已死亡。此后你每天可提名两次，每次提名可投两票。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "只有死亡时能力有效且死因为恶魔能力才激活；激活后每次提名可自由选择0/1/2票，不消耗普通亡者票，复活重置。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "与团队协调死后双提名和双票，避免把两票浪费在不可靠目标上。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "若没有正式公开触发公告，就不能把普通夜间死亡伪称为已获两票。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "核对公开公告及不同死因，记录本日提名与实际投票，不因所有善良者死亡就忽视其死后提名能力。"
+          }
+        ]
+      }
+    },
+    "Vizier": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Vizier&oldid=3618",
+        "revisionId": 3618,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "bd2023b6ef766f5e4316217509c9b2704eac9977b987dc813086819ac758a36c"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "所有玩家知道你是维齐尔。你白天不能死亡；若有善良玩家投票，你可令被提名者立即处决。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "通常首日黎明公开身份，相克可取消或改变公告。计票后、普通待处决结论落定前可选择强制处决，至少一名登记善良玩家实际举手即可，不能把最终零票权等同未举手；强制处决也须满足剧本相克限制。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "利用有利提名保护恶魔，结合恐惧之灵等相克限制选择何时强制处决。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "相克可能隐藏身份公告；缺少公告不能证明白天保护已失效。可以公开声称角色，但声明不赋予真实能力，也不能伪造强制处决的同步窗口。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "观察强制处决对应的举手者，但考虑登记相克，不能把单人举手自动当作真实善良证明。"
+          }
+        ]
+      }
+    },
+    "Organgrinder": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Organ_Grinder&oldid=3624",
+        "revisionId": 3624,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "6ee99cfa2787bbf6518a6e6a64393401270bab296621176b46f7d5d36ce98762"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "投票时所有玩家闭眼，票数保密。每夜你选择是否醉酒直到黄昏。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "有效时票数、他人举手及待处决对象保密；你也不知道这些真实票数。自醉使投票恢复公开手势；若当日已有盲投，依赖之前秘密票数的累计结算和待处决仍保密到当日结束。亡者票的公开移除延至当日结束。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "协调团队的公开投票意图并利用秘密计票的不确定性，不把未知真实票数写成自己的知识。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "遵守投票公开或保密的实际模式，不能假称看见闭眼期间其他人的举手。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "记录玩家自述与真正处决，但在秘密投票下不要从无公告推断谁获得最多票。"
+          }
+        ]
+      }
+    },
+    "Leviathan": {
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Leviathan&oldid=3646",
+        "revisionId": 3646,
+        "checkedAt": "2026-12-08",
+        "snapshotSha256": "7b93be3bee891e3c269edb796ca8186af4fc40cfb7dd9a9eafbfc35acfed9211"
+      },
+      "sections": {
+        "overview": [
+          {
+            "kind": "p",
+            "text": "若超过一名善良玩家被处决，邪恶获胜。所有玩家知道你在场；第五天结束后邪恶获胜。"
+          }
+        ],
+        "rules": [
+          {
+            "kind": "p",
+            "text": "没有普通夜杀。能力有效时统计处决时登记善良的玩家，即使未死也计入；醉毒期间的处决不会在恢复后补建胜利标记。第五日黄昏检查仍存活且有效的能力，相关胜负相克和反转仍适用。"
+          }
+        ],
+        "play": [
+          {
+            "kind": "p",
+            "text": "争取诱导善良执行第二次错误处决，保护自己活过第五天，并留意特殊相克目标。"
+          }
+        ],
+        "bluff": [
+          {
+            "kind": "p",
+            "text": "公开倒数与无夜杀是整个剧本条件，不能把缺少夜杀据为自己的独占信息。"
+          }
+        ],
+        "counter": [
+          {
+            "kind": "p",
+            "text": "记录处决而非只记录死亡；围绕第五天截止日期、登记与保护相克组织决策。"
           }
         ]
       }

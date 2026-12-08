@@ -60,10 +60,31 @@ export interface GrimoireProjectionQuery {
   readonly abilityRole: string;
   readonly players: readonly import('../storyteller/decision-point.js').GrimoireSeat[];
 }
+/** Synchronous read-only view. Mutation validators see the complete proposed table and its providers. */
+export type RoleChangePolicyContext = Pick<PluginContext,
+  'ability' | 'self' | 'players' | 'grantedAbilities' | 'scriptRoles' | 'clock' | 'inPreSetup' |
+  'abilityInstanceIdFor' | 'abilityProviders' | 'abilityIsEffective'
+> & { readonly gameFlags: Pick<PluginContext['gameFlags'],'get'> };
+
+export type InteractionEvent =
+  | {readonly type: 'night' | 'reconcile'}
+  | {readonly type: 'abilityLost'; readonly event: import('../plugin/hooks.js').AbilityLostEvent}
+  | {readonly type: 'statusChanged'; readonly event: import('../plugin/hooks.js').StatusChangedEvent}
+  | {readonly type: 'executionCommitted'; readonly event: import('../plugin/hooks.js').ExecutionCommittedEvent}
+  | {readonly type: 'voteSettlement'; readonly event: import('../plugin/hooks.js').VoteDraft}
+  | {readonly type: 'otherDeath'; readonly event: DeathEvent}
+  | {readonly type: 'roleChanged'; readonly event: import('../plugin/hooks.js').RoleChangeEvent};
+
 export interface InteractionHooks {
+  onEvent?(ctx: PluginContext, event: InteractionEvent): void | Promise<void>;
+  informationPrerequisite?(ctx: PluginContext, kind: string): boolean | undefined;
+  allowsAnnouncement?(ctx: PluginContext, kind: string): boolean | undefined;
+  persistentProtection?(ctx: PluginContext): boolean | undefined;
+  allowsImmediateExecution?(ctx: PluginContext, event: import('../plugin/hooks.js').PostVoteEvent): boolean | undefined;
+  onTargetsChosen?(ctx: PluginContext, targets: readonly PlayerRef[]): Promise<void>;
   setupAllowed?(view: SetupCandidateView): boolean;
-  allowsRoleChange?(ctx: PluginContext, target: PlayerRef, nextRole: RoleId): boolean | undefined;
-  allowsDuplicateRole?(ctx: PluginContext, query: {readonly target: PlayerRef; readonly role: RoleId}): boolean | undefined;
+  allowsRoleChange?(ctx: RoleChangePolicyContext, target: PlayerRef, nextRole: RoleId): boolean | undefined;
+  allowsDuplicateRole?(ctx: RoleChangePolicyContext, query: {readonly target: PlayerRef; readonly role: RoleId}): boolean | undefined;
   onExecution?(ctx: PluginContext, event: ExecutionEvent): Promise<void>;
   playerChoiceCandidates?(ctx: PluginContext, query: {readonly candidates: readonly PlayerRef[]; readonly count?: number}): readonly PlayerRef[] | undefined;
   validatePlayerChoice?(ctx: PluginContext, targets: readonly PlayerRef[]): boolean | undefined;
@@ -79,7 +100,7 @@ export interface InteractionHooks {
   informationCandidates?(ctx: PluginContext, query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;
   retention?(ctx: PluginContext, target: PlayerRef): {persistAfterSourceDeath:boolean} | undefined;
   allowsSuccession?(ctx: PluginContext, query: {dying:PlayerRef;successor:PlayerRef}): boolean | undefined;
-  allowsAlignmentChange?(ctx: PluginContext, target: PlayerRef, next: Alignment): boolean | undefined;
+  allowsAlignmentChange?(ctx: RoleChangePolicyContext, target: PlayerRef, next: Alignment): boolean | undefined;
   /** Return true only when this policy updates a persistent constraint. */
   onRoleChanged?(ctx: PluginContext, event: InteractionRoleChange): Promise<boolean | void>;
   malfunctions?(ctx: PluginContext): Promise<readonly MalfunctionEvidence[]>;
@@ -92,6 +113,12 @@ export interface InteractionRegistry {
   forScript(roles: readonly RoleId[]): readonly InteractionDescription[];
 }
 export interface InteractionContext {
+  emit(event: InteractionEvent): Promise<void>;
+  informationPrerequisite(kind: string): boolean | undefined;
+  allowsAnnouncement(kind: string): boolean;
+  persistentProtection(): boolean;
+  allowsImmediateExecution(event: import('../plugin/hooks.js').PostVoteEvent): boolean;
+  onTargetsChosen(targets: readonly PlayerRef[]): Promise<void>;
   allowsRoleChange(target: PlayerRef, nextRole: RoleId): boolean;
   allowsDuplicateRole(query: {readonly target: PlayerRef; readonly role: RoleId}): boolean;
   onExecution(event: ExecutionEvent): Promise<void>;

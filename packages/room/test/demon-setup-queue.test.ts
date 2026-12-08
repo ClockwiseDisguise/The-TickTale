@@ -13,15 +13,24 @@ async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; n
   registry.register(demon);
   registry.register({ id: 'test-minion', team: 'minion', hooks: {} });
   registry.register({ id: 'chef', team: 'townsfolk', hooks: {} });
-  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'demon-queue' as GameId, registry, random: createTestRandom() });
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'demon-queue' as GameId, registry, random: createTestRandom(), deliveryDelay: {minSeconds: 0, maxSeconds: 0} });
   await game.start({ gameId: game.gameId, script: { roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 },
-    seats: ['washerwoman', 'librarian', demon.id === 'fanggu' ? 'butler' : 'investigator', 'poisoner', demon.id, demon.id === 'lordoftyphon' ? 'test-minion' : 'test-town-a', 'test-town-b'].map((role, index) => ({ seat: index + 1, role })),
+    seats: ['washerwoman', 'librarian', demon.id === 'fanggu' ? 'butler' : 'investigator', demon.setup?.deferredMinionSetup ? 'monk' : 'poisoner', demon.id, demon.id === 'lordoftyphon' ? 'test-minion' : 'test-town-a', 'test-town-b'].map((role, index) => ({ seat: index + 1, role })),
     options: { spectatorVisibility: 'public' } });
   // Exercise multi-Demon and no-Minion states independently of setup-distribution rules.
   if (options.secondDemon) game.state.players[2]!.role = demon.id;
   if (options.noMinions) game.state.players[3]!.role = 'monk';
   const night = game.dispatch({ type: 'enterNight' }, host);
   void night.catch(() => {});
+  if (demon.setup?.deferredMinionSetup) {
+    // Finish the actual pre-setup assignment before inspecting recognition.
+    await expect.poll(() => game.pending[0]?.kind).toBe('choose');
+    game.answer(game.pending[0]!.id, [4]);
+    await expect.poll(() => (game.pending[0]?.question as {type?: string} | undefined)?.type).toBe('chooseRole');
+    game.answer(game.pending[0]!.id, 'poisoner');
+    await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
+    game.answer(game.pending[0]!.id, {confirmed: true}, true);
+  }
   await expect.poll(() => game.pending.length).toBe(1);
   return { game, night };
 }
@@ -37,7 +46,11 @@ it.each(demons)('queues separate recognition and bluff steps for $id before answ
     for (const action of game.snapshot(host).actions) {
       expect(roleActionSchema.parse(JSON.parse(JSON.stringify(action)))).toEqual(action);
     }
-    expect(game.snapshot({ kind: 'player', seat: 5 }).actions).toEqual([]);
+    const own = game.snapshot({ kind: 'player', seat: 5 }).actions;
+    expect(own.filter(action => action.setup)).toEqual([]);
+    if (demon.setup?.deferredMinionSetup) expect(own).toMatchObject([{roleId: demon.id, targets: [4], roleTargets: ['poisoner']}]);
+    else expect(own).toEqual([]);
+    expect(game.snapshot({kind: 'player', seat: 2}).actions).toEqual([]);
     expect(game.snapshot({ kind: 'spectator' }).actions).toEqual([]);
   } finally { game.close(); await night.catch(() => {}); }
 });

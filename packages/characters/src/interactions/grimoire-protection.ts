@@ -1,4 +1,5 @@
 import type { InteractionHooks } from '@ticktale/core';
+import { vizierInPlay } from './magician/vizier.js';
 
 type Projection = NonNullable<InteractionHooks['grimoireProjection']>;
 
@@ -6,6 +7,7 @@ type Projection = NonNullable<InteractionHooks['grimoireProjection']>;
 export function magicianGrimoireProjection(abilityRole: 'spy' | 'widow'): Projection {
   return (ctx, query) => {
     if (query.abilityRole !== abilityRole) return undefined;
+    if (vizierInPlay(ctx)) return undefined;
     const magicians = ctx.abilityProviders('magician');
     if (!magicians.some(player => player.alive && !player.status.drunk && !player.status.poisoned)) return undefined;
     const hidden = new Set([

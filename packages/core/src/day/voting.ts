@@ -1,4 +1,7 @@
-import type { DayBus } from './day-bus.js';
+import { visibleVoteBalances } from '../view/public-vote-balance.js';
+export { publicVoteBalance } from '../view/public-vote-balance.js';
+import type { DayBus, DayEmitResult } from './day-bus.js';
+import { DEFAULT_DAY_POLICY, type DayPolicies } from './policy.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
@@ -6,7 +9,8 @@ import { UNLIMITED_VOTES, isAliveForRules } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { recordGameEvent } from '../journal/index.js';
-import type { VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
+import type { JournalInput } from '../journal/index.js';
+import type { PostVoteEvent, VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
 import { DecisionAbandonedError } from '../ports/decision-gateway.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 
@@ -21,21 +25,21 @@ export class VotingError extends Error {
 /**
  * 玩家对投票决策点的回答。
  *
- * 只有"投了"这一个正面动作：Architecture.md §5 拍板没有弃票这个动作、
- * 也没有弃票这个状态 —— 座位只有"投了"与"没投"两态。"没投"由房间层
- * 在指针到达时经 `DecisionGateway.abandon` 了结决策点表达，core 逐座
- * 捕获放弃即可，不需要（也不接受）一个"反对"答案。
+ * 旧答案 inFavor 表示举手一票；整数答案给出举手票数。零票与在指针定格时
+ * 放弃决策都表示没举手。每座的原始票数与结算权重独立保存。
  */
-export type VoteAnswer = 'inFavor';
+export type VoteAnswer = 'inFavor' | { readonly votes: number; readonly useDeadVote?: boolean };
 
 /** 结算时汇总进同一条公开 `vote.cast` 的单座举手记录。 */
-type VoteCastRecord = { readonly voter: number; readonly inFavor: boolean; readonly deadVoteConsumed: boolean };
+type VoteCastRecord = { readonly voter: number; readonly inFavor: boolean; readonly deadVoteConsumed: boolean; readonly votes?: number };
 
 /**
  * 投票决策点的问题形状。通信层按 `kind: 'vote'` + `ownerSeat` 路由给
  * 对应座位；`nominee` 是这次投票要处决的人。
  */
 export interface VoteDecisionQuestion {
+  /** 缺省为 1。向玩家展示的上限只使用该座位可见的事实。 */
+  readonly maxVotes?: number;
   readonly type: 'vote';
   readonly nominee: PlayerRef;
   readonly prompt: string;
@@ -43,6 +47,9 @@ export interface VoteDecisionQuestion {
 
 /** 指针计票一次走完的结论。 */
 export interface VoteOutcome {
+  readonly visibility?: import('./policy.js').VoteVisibility;
+  readonly tallyConcealed?: true;
+  readonly executionSeat?: number;
   /** The owning day operation ended this ballot before tallying. */
   readonly cancelled?: true;
   /** 被提名的座位。 */
@@ -66,6 +73,11 @@ export interface VoteRequest {
 }
 
 export interface VotingDeps {
+  readonly visibility?: import('./policy.js').VoteVisibility;
+  readonly policies?: DayPolicies;
+  readonly ineligibleNomination?: boolean;
+  /** The nomination owner checkpoints the tally and dispatches its two listener windows. */
+  readonly completeTally?: (event: PostVoteEvent) => Promise<DayEmitResult>;
   readonly interruption?: { begin(): void; end(): void; wait<T>(ballot: Promise<T>): Promise<T> };
   /** 一局一个的决策等待管道；投票决策点与 `ctx.choose` 走同一条。 */
   readonly gateway: DecisionGateway;
@@ -77,7 +89,7 @@ export interface VotingDeps {
  * 指针计票（Architecture.md §5「投票流程」，DemandDesign/05 §5.5）。
  *
  * 投票开始时一次性为所有有资格的座位开立决策点：存活玩家一律询问，死者
- * 只在一次性死人票还没用掉（`Player.votes > 0`）时询问。指针从被提名者的
+ * 保留相同的公开尝试顺序，私下已耗尽的票在实际结算时权重为零。指针从被提名者的
  * 下一位（座位序顺时针）起、扫完整一圈、不早停，被提名者最后投票，逐座等
  * 房间层把该座位的答案定格（注入 `'inFavor'`，或放弃 / 超时 = 没投）。
  *
@@ -95,7 +107,7 @@ export interface VotingDeps {
  * 扫完一圈后把逐票 `ballots` 交给 `settleVotes`，插件可直接改写每张票的
  * `votes`（默认 1）并决定整项提名是否无效。引擎按改后的票数重新求和
  * （每张票与总和都必须是安全整数），再算门槛、平票与结论，随后落一条汇总
- * 公开 `vote.cast`（按指针顺序列出每座的举手与亡者票消耗），最后 emit
+ * 原始 `vote.cast`（保密轮次仅说书人可见），最后 emit
  * `voteResult`（含 `invalidated` 与逐票票数）。事件载荷里的提名者 /
  * 被提名者生死在分发时现取 —— 前面的钩子可能在投票或结算中带走他们。
  * 漏掉的票数不会因为改票而退回死人票 —— 定格时已经消耗。
@@ -104,6 +116,25 @@ export async function runVoting(
   state: GameState,
   request: VoteRequest,
   deps: VotingDeps,
+): Promise<VoteOutcome> {
+  const spent = new Map<Player, number>();
+  const previousPublicBalances = {...state.dayState.publicVoteBalances};
+  try {
+    return await collectAndSettleVotes(state, request, deps, spent);
+  } catch (error) {
+    for (const [player, before] of spent) {
+      // A later revival or new death may already have replaced this balance.
+      if (player.votes === before - 1) player.votes = before;
+      if (state.dayState.publicVoteBalances && previousPublicBalances[player.seat] === undefined) {
+        delete state.dayState.publicVoteBalances[player.seat];
+      }
+    }
+    throw error;
+  }
+}
+
+async function collectAndSettleVotes(
+  state: GameState, request: VoteRequest, deps: VotingDeps, spent: Map<Player, number>,
 ): Promise<VoteOutcome> {
   const nominee = findPlayer(state, request.nominee);
   if (!nominee) {
@@ -114,41 +145,56 @@ export async function runVoting(
     throw new VotingError(`no player occupies seat ${request.nominator}`);
   }
 
+  const visibility = deps.visibility ?? deps.policies?.voteVisibility?.() ?? 'public';
+  if (visibility === 'blind') state.dayState.tallyConcealed = true;
+  const tallyConcealed = state.dayState.tallyConcealed;
+  const privacy = tallyConcealed ? {visibility, tallyConcealed} : {};
   const livingCount = state.players.filter(isAliveForRules).length;
   const threshold = Math.ceil(livingCount / 2);
 
+  const publicBalances = visibleVoteBalances(state);
   const ordered = clockwiseFromNext(state.players, nominee.seat);
-  const voters = ordered.filter((player) => isAliveForRules(player) || player.votes > 0);
 
   const nominationSeq = state.dayState.nominations.length + 1;
-  const opened: Array<{ readonly seat: number; readonly id: DecisionId; readonly settled: Promise<VoteAnswer>; readonly sealed: { voter?: PlayerRef; debit: boolean } }> =
+  type Sealed = { voter?: PlayerRef; debit: boolean; weight: number; raw: number };
+  const opened: Array<{ readonly seat: number; readonly id: DecisionId; readonly settled: Promise<number>; readonly sealed: Sealed }> =
     [];
 
   try {
-    for (const voter of voters) {
+    for (const voter of ordered) {
+      const shown = deps.policies?.public(voter.seat) ?? DEFAULT_DAY_POLICY;
+      // An exhausted public token may coexist with a privately renewed actual token.
+      // Keep the same attempt slot in both cases and apply the actual weight on sealing.
+      if (!shown.maxVotesPerNomination) continue;
       const id = voteDecisionId(state, nominationSeq, voter.seat);
       const question: VoteDecisionQuestion = {
         type: 'vote',
+        ...(shown.maxVotesPerNomination === 1 ? {} : {maxVotes: shown.maxVotesPerNomination}),
         nominee: { seat: nominee.seat, alive: nominee.alive },
         prompt: `是否投票处决座位 ${nominee.seat}？`,
       };
-      const sealed: { voter?: PlayerRef; debit: boolean } = { debit: false };
+      const sealed: Sealed = { debit: false, weight: 0, raw: 0 };
       opened.push({
         sealed,
         seat: voter.seat,
         id,
-        settled: deps.gateway.open<VoteDecisionQuestion, VoteAnswer>({
+        settled: deps.gateway.open<VoteDecisionQuestion, number>({
           kind: 'vote',
           ownerSeat: voter.seat,
           id,
           question,
           parse: answer => {
-            const parsed = parseVoteAnswer(answer);
+            const {votes: parsed, useDeadVote} = parseVoteAnswer(answer, shown.maxVotesPerNomination);
             // The gateway seals synchronously. Later day interruptions must not
             // turn a living ballot into an unconsented use of a new ghost vote.
             const current = findPlayer(state, voter.seat)!;
+            const actual = deps.policies?.actual(voter.seat) ?? DEFAULT_DAY_POLICY;
             sealed.voter = toRef(current);
-            sealed.debit = current.votes !== UNLIMITED_VOTES;
+            sealed.raw = parsed;
+            const needsDeadVote = current.votes !== UNLIMITED_VOTES && actual.consumeDeadVote;
+            sealed.weight = needsDeadVote && (current.votes <= 0 || !shown.consumeDeadVote || useDeadVote === false)
+              ? 0 : Math.min(parsed, actual.maxVotesPerNomination);
+            sealed.debit = needsDeadVote && sealed.weight > 0;
             return parsed;
           },
         }),
@@ -166,7 +212,9 @@ export async function runVoting(
 
   for (const entry of opened) void entry.settled.catch(() => undefined);
   const ballots: VoteBallot[] = [];
+  const rawBallots: VoteBallot[] = [];
   const casts: VoteCastRecord[] = [];
+  const deadVotes: NonNullable<GameState['interruptedDeadVotes']> = [];
   const cancelled = () => state.status === 'ended' || state.dayState.executedToday || state.dayState.dayEnded;
   deps.interruption?.begin();
   try {
@@ -177,6 +225,7 @@ export async function runVoting(
     } catch (error) {
       if (cancelled()) break;
       if (error instanceof DecisionAbandonedError) {
+        rawBallots.push({ voter: toRef(findPlayer(state, entry.seat)!), votes: 0 });
         casts.push({ voter: entry.seat, inFavor: false, deadVoteConsumed: false });
         continue;
       }
@@ -191,11 +240,18 @@ export async function runVoting(
     }
     if (entry.sealed.debit) {
       // 拍板：票被计数时才消耗，撤销发生在定格之前、不烧票。
+      spent.set(voter, voter.votes);
+      deadVotes.push({seat: voter.seat, day: state.dayNumber, afterSeq: state.journal.entries.at(-1)?.seq ?? 0, concealed: !!tallyConcealed});
+      if (tallyConcealed) (state.dayState.publicVoteBalances ??= {})[voter.seat] ??= voter.votes;
       voter.votes -= 1;
     }
     const voterRef = entry.sealed.voter!;
-    ballots.push({ voter: voterRef, votes: 1 });
-    casts.push({ voter: voterRef.seat, inFavor: true, deadVoteConsumed: entry.sealed.debit });
+    rawBallots.push({ voter: voterRef, votes: entry.sealed.raw });
+    if (entry.sealed.weight > 0) ballots.push({ voter: voterRef, votes: entry.sealed.weight });
+    casts.push({
+      voter: voterRef.seat, inFavor: entry.sealed.raw > 0, deadVoteConsumed: entry.sealed.debit,
+      ...(entry.sealed.raw > 1 ? { votes: entry.sealed.raw } : {}),
+    });
   }
 
   } finally {
@@ -205,13 +261,19 @@ export async function runVoting(
       await Promise.allSettled(opened.map(entry => entry.settled));
     }
   }
-  if (cancelled()) return { nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false, cancelled: true };
+  if (cancelled()) {
+    if (deadVotes.length) (state.interruptedDeadVotes ??= []).push(...deadVotes);
+    return { ...privacy, nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false, cancelled: true };
+  }
+  const rawHands = Object.freeze(rawBallots.map(({voter, votes}) => Object.freeze({voter: Object.freeze({...voter}), votes})));
   const draft: VoteDraft = {
+    visibility, rawBallots: rawHands,
     nominator: toRef(nominator),
     nominee: toRef(nominee),
     ballots,
   };
-  const invalidated = await deps.bus.settleVotes(draft);
+  const audit: JournalInput[] = [];
+  const invalidated = await deps.bus.settleVotes(draft, audit);
 
   for (const ballot of ballots) {
     if (!Number.isSafeInteger(ballot.votes)) {
@@ -226,9 +288,11 @@ export async function runVoting(
   }
   const votes = invalidated ? 0 : settledVotes;
 
-  const priorVotes = state.dayState.nominations.map((record) => record.votes);
+  const priorVotes = state.dayState.nominations
+    .filter(record => !state.dayState.ineligibleNominees?.includes(record.nominee))
+    .map(record => record.votes);
   const bestBefore = priorVotes.length > 0 ? Math.max(...priorVotes) : Number.NEGATIVE_INFINITY;
-  const reached = votes >= threshold;
+  const reached = votes >= threshold && !deps.ineligibleNomination;
   const tied = !invalidated && reached && votes === bestBefore;
   const result =
     !invalidated && reached && votes > bestBefore ? 'passed' : 'rejected';
@@ -243,19 +307,47 @@ export async function runVoting(
     result,
     tied,
   };
-  const event: VoteResultEvent = { ...tally, invalidated };
+  const event: VoteResultEvent = { ...tally, ...privacy, invalidated };
 
-  recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'vote.cast', nominee: nominee.seat, casts } });
-  await deps.bus.emit({ type: 'voteResult', ...event });
+  for (const entry of audit) recordGameEvent(state, entry);
+  const privateDebits = !tallyConcealed && casts.some(cast => cast.inFavor && publicBalances.get(cast.voter) === 0);
+  const castEntry = recordGameEvent(state, { audience: {kind: tallyConcealed || privateDebits ? 'truth' : 'public'}, event: {
+    type: 'vote.cast', nominee: nominee.seat, casts, ...privacy, ...(privateDebits ? {privateDebits: true} : {}),
+  }});
+  if (deadVotes.length) {
+    (state.completedDeadVotePositions ??= {})[castEntry.seq] = Object.fromEntries(deadVotes.map(debit => [debit.seat, debit.afterSeq]));
+  }
+  if (privateDebits || tallyConcealed && visibility === 'public') {
+    recordGameEvent(state, {audience: {kind: 'public'}, event: {
+      type: 'vote.handsShown', nominee: nominee.seat,
+      casts: casts.map(({voter, inFavor, votes}) => ({voter, inFavor, ...(votes === undefined ? {} : {votes})})),
+    }});
+  }
+  spent.clear();
+  const postEvent = { ...event, rawBallots: rawHands };
+  const post = deps.completeTally
+    ? await deps.completeTally(postEvent)
+    : await notifyVoteListeners(deps.bus, postEvent, undefined, deps.ineligibleNomination);
 
   return {
+    ...privacy,
     nominee: nominee.seat,
     votes,
     threshold,
     result,
     tied,
     invalidated,
+    ...(post.immediateExecution ? {executionSeat: post.immediateExecution.seat} : {}),
   };
+}
+
+export async function notifyVoteListeners(bus: DayBus, event: PostVoteEvent, receipts?: {
+  resultDelivery: import('../domain/game-state.js').DayDelivery; postDelivery: import('../domain/game-state.js').DayDelivery;
+}, ineligibleNomination = false): Promise<DayEmitResult> {
+  const {rawBallots, ...tally} = event;
+  await bus.emit({type: 'voteResult', ...tally}, undefined, receipts?.resultDelivery);
+  if (ineligibleNomination) return {immediateExecution: null};
+  return bus.emit({type: 'postVote', ...tally, rawBallots}, undefined, receipts?.postDelivery);
 }
 
 function toRef(player: Player): PlayerRef {
@@ -285,11 +377,13 @@ function voteDecisionId(state: GameState, nominationSeq: number, seat: number): 
   return `${state.gameId}:day${state.dayNumber}:n${nominationSeq}:vote:${seat}` as DecisionId;
 }
 
-function parseVoteAnswer(answer: unknown): VoteAnswer {
-  if (answer === 'inFavor') {
-    return 'inFavor';
+function parseVoteAnswer(answer: unknown, max: number): Exclude<VoteAnswer, string> {
+  if (answer === 'inFavor') return {votes: 1};
+  if (answer && typeof answer === 'object' && 'votes' in answer && Object.keys(answer).every(key => key === 'votes' || key === 'useDeadVote')) {
+    const votes = answer.votes;
+    const useDeadVote = 'useDeadVote' in answer ? answer.useDeadVote : undefined;
+    if (typeof votes === 'number' && Number.isSafeInteger(votes) && votes >= 0 && votes <= max
+      && (useDeadVote === undefined || typeof useDeadVote === 'boolean')) return {votes, useDeadVote};
   }
-  throw new VotingError(
-    'vote answer must be "inFavor"; abstaining is expressed by abandoning the decision',
-  );
+  throw new VotingError(`vote answer must be "inFavor" or a vote count between 0 and ${max}`);
 }

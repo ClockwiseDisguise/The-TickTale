@@ -26,6 +26,8 @@ export interface AbilityGranter {
  * Carriers may be a real player seat (>= 1) or `STORYTELLER_SEAT` (0).
  */
 export interface GrantedAbility {
+  /** Ability that created this grant. Older saved grants may omit this field. */
+  readonly sourceRole?: RoleId;
   readonly firstNightCompleted?: boolean;
   readonly allowStorytellerOverrideChoice?: boolean;
   readonly id: AbilityInstanceId;

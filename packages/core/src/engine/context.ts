@@ -1,3 +1,4 @@
+import { createSetupWaitGraph } from './setup-waits.js';
 import { createSystemRuntime } from '../system/system-runtime.js';
 import { grimoirePerceptions, parseGrimoireAnswer } from '../plugin/grimoire.js';
 import { previewDeath } from '../death/death-preview.js';
@@ -15,18 +16,21 @@ import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { DecisionId } from '../domain/ids.js';
 import type { Player } from '../domain/player.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { Role, RoleId } from '../domain/role.js';
 import { statusOf } from '../domain/status.js';
 import { recordGameEvent } from '../journal/index.js';
-import {gameInformationSchema, journalEventSchema} from '../journal/index.js';
-import { createInteractionContext } from '../interactions/context.js';
+import {announcementFactSchema, gameInformationSchema, journalEventSchema} from '../journal/index.js';
+import { createInteractionContext, roleChangePolicyContext } from '../interactions/context.js';
 import { emptyInteractionRegistry } from '../interactions/registry.js';
 import {
   abilityPresent,
+  activeAbilityBindings,
   activeGrantedAbilities,
   grantedAbilityPresent,
   isGrantedAbilityImpaired,
   isAbilitySilenced,
+  abilitySilencingSources,
 } from '../plugin/ability-presence.js';
 import {
   STORYTELLER_SEAT,
@@ -69,8 +73,9 @@ import type { RandomSource } from '../ports/random-source.js';
 import type { Storyteller } from '../ports/storyteller.js';
 import { allowsPlayerCount } from '../storyteller/decision-point.js';
 import { createRevivalActions } from '../revival/revival-actions.js';
-import { changePlayerRole, RoleChangeError } from '../rules/role-change.js';
-import { abilityIdentityFor, createEffectRuntime } from '../status/effect-runtime.js';
+import type { PlayerKnownIdentity } from '../view/player-view.js';
+import { applyRoleChanges, planRoleChanges, projectRoleState, validateRoleChanges, RoleChangeError, type RoleBatchOptions, type RoleMutation, type PlannedMutation } from '../rules/role-change.js';
+import { abilityIdentityFor, createEffectRuntime, frozenEffect } from '../status/effect-runtime.js';
 import {
   createStatusRegistrationResolver,
 } from '../registration/status-registration.js';
@@ -105,7 +110,14 @@ export interface ContextOptions {
 
 }
 
+interface InternalContextOptions extends ContextOptions {
+  /** Incarnations whose initialization is waiting for this callback to return. */
+  readonly setupDependencies?: ReadonlySet<AbilityInstanceId>;
+}
+
 export interface ContextFactoryDeps {
+  /** Deliberate plugin announcements are immediately deliverable, including while a command is suspended. */
+  readonly onPublicAnnouncement?: (entry: import('../journal/index.js').JournalEntry) => void;
   /** Called with the validated message, before any player-visible receipt exists. */
   readonly beforeInformation?: (seat: number, message: GameInformation, actionId?: string, delivery?: import('../system/system-ability.js').InformationDelivery) => Promise<void>;
   readonly state: GameState;
@@ -127,7 +139,9 @@ export interface ContextFactoryDeps {
    * `NightScheduler.rescheduleAfterRoleChange`，按新角色补排今晚还没到的
    * 行动（Architecture.md §4）。白天 / 没有当晚调度表时不必提供。
    */
-  readonly onRoleChanged?: (seat: number) => void;
+  readonly onRoleChanged?: (seat: number, known: PlayerKnownIdentity) => void;
+  readonly inPreSetup?: () => boolean;
+  readonly activeNightControl?: (seat: number, role: RoleId, grant?: GrantedAbility) => NightControl | undefined;
   /** Called when an ability instance is granted mid-game so the night scheduler can enqueue upcoming slots. */
   readonly onAbilityGranted?: (grant: GrantedAbility) => void;
   /** Called when an ability instance is revoked mid-game so the night scheduler can drop pending slots. */
@@ -177,6 +191,13 @@ const TEAMS: readonly Team[] = [
  * 走到同一决策点，持久化的待决策才能靠稳定 id 重新对上（§15 约束 8）。
  */
 export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
+  return createRuntimeContexts(deps);
+}
+
+function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
+  projectRelease(source: AbilityIdentity): void;
+  finishRoleCleanup(change: PlannedMutation): void;
+} {
   const { state, registry, gateway, random, deathResolver, pluginStates, onRoleChanged } = deps;
   // Materialize existing ability identities at the host boundary. Later preview/candidate
   // context construction must remain a read and cannot lazily change the authority token.
@@ -220,19 +241,16 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     return `${state.gameId}:choice:${seat}:${sequence}` as DecisionId;
   };
 
+  const contextBuilders = (options?: InternalContextOptions) => ({
+    buildContext: (player: Player) => buildContext(player, options),
+    buildGrantedContext: (grant: GrantedAbility) => buildGrantedContext(grant, options),
+  });
+
   function effectImmune(intent: EffectIntent): boolean {
-    for (const protector of [...state.players].sort((a, b) => a.seat - b.seat)) {
-      if (!abilityPresent(state, registry, protector)) continue;
-      const predicate = registry.get(protector.role)?.hooks.passive?.effectImmunity;
+    for (const entry of activeAbilityBindings(state, registry, contextBuilders())) {
+      const predicate = entry.plugin.hooks.passive?.effectImmunity;
       if (!predicate) continue;
-      const result = predicate(buildContext(protector), intent);
-      if (typeof result !== 'boolean') throw new EngineContextError('effect immunity must return a synchronous boolean');
-      if (result) return true;
-    }
-    for (const grant of activeGrantedAbilities(state, registry)) {
-      const predicate = registry.get(grant.role)?.hooks.passive?.effectImmunity;
-      if (!predicate) continue;
-      const result = predicate(buildGrantedContext(grant), intent);
+      const result = predicate(entry.buildContext(), intent);
       if (typeof result !== 'boolean') throw new EngineContextError('effect immunity must return a synchronous boolean');
       if (result) return true;
     }
@@ -240,28 +258,21 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
   }
 
   const getActionId = () => activeAction?.id;
-  const effects = createEffectRuntime(state, async event => {
-    for (const observer of [...state.players].sort((a, b) => a.seat - b.seat)) {
-      const hook = registry.get(observer.role)?.hooks.onStatusChanged;
+  const notifyStatus = async (event: import('../plugin/hooks.js').StatusChangedEvent, options?: InternalContextOptions) => {
+    for (const entry of activeAbilityBindings(state, registry, contextBuilders(options), { includePlayer: () => true })) {
+      const hook = entry.plugin.hooks.onStatusChanged;
       if (!hook) continue;
       const target = findPlayer(state, event.player.seat)!;
-      await hook(buildContext(observer), Object.freeze({
+      await hook(entry.buildContext(), Object.freeze({
         ...event,
         player: Object.freeze({ seat: target.seat, alive: target.alive }),
         after: Object.freeze(statusOf(target)),
       }));
     }
-    for (const grant of activeGrantedAbilities(state, registry)) {
-      const hook = registry.get(grant.role)?.hooks.onStatusChanged;
-      if (!hook) continue;
-      const target = findPlayer(state, event.player.seat)!;
-      await hook(buildGrantedContext(grant), Object.freeze({
-        ...event,
-        player: Object.freeze({ seat: target.seat, alive: target.alive }),
-        after: Object.freeze(statusOf(target)),
-      }));
-    }
-  }, getActionId, {
+  };
+  const scopedStatus = (options?: InternalContextOptions) => options?.setupDependencies?.size
+    ? (event: import('../plugin/hooks.js').StatusChangedEvent) => notifyStatus(event,options) : undefined;
+  const effects = createEffectRuntime(state,notifyStatus,getActionId, {
     tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
     scopeFor: (source, target) => state.grantedAbilities?.find(grant => grant.id === source.instanceId
       && grant.seat === target && grant.impairmentMode === 'granter')?.id,
@@ -296,70 +307,237 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       || registry.get(grant.role)?.informationReception?.(buildGrantedContext(grant), message) !== false);
   }
 
-  function buildContext(player: Player, options: ContextOptions = {}): PluginContext {
+  function buildContext(player: Player, options: InternalContextOptions = {}): PluginContext {
     return buildContextFor(player.seat, player.role, NO_NIGHT, options);
   }
 
-  function buildGrantedContext(grant: GrantedAbility, options: ContextOptions = {}): PluginContext {
+  function buildGrantedContext(grant: GrantedAbility, options: InternalContextOptions = {}): PluginContext {
     return buildContextFor(grant.seat, grant.role, NO_NIGHT, options, undefined, grant);
   }
 
-  /**
-   * `ctx.changeRole` 的生产实现：未注册的角色在进入宿主入口之前就报错，
-   * 免得换出一个后续建不了上下文的角色；其余机械失败（空座位）由
-   * `changePlayerRole` 自己抛。
-   */
-  async function changeRole(target: PlayerRef, nextRole: RoleId, night:NightControl=NO_NIGHT): Promise<{role:RoleId;alignment:SelfPlayerRef['alignment']}> {
-    if (!registry.has(nextRole)) {
-      throw new RoleChangeError(`role ${nextRole} is not registered`);
+  function lastKnownIdentity(seat: number, afterSeq = 0): PlayerKnownIdentity | undefined {
+    for (let i=state.journal.entries.length-1; i>=0; i--) {
+      const entry = state.journal.entries[i]!;
+      if (entry.seq <= afterSeq) break;
+      const event = entry.event;
+      if (event.type === 'information.received' && event.recipientSeat === seat && event.actualMessage.type === 'identity') {
+        return {role:event.actualMessage.role,alignment:event.actualMessage.alignment};
+      }
     }
-    const targetPlayer=findPlayer(state,target.seat);
-    if(!targetPlayer)throw new RoleChangeError(`no player occupies seat ${target.seat}`);
-    const previous = targetPlayer.role;
-    const previousInstanceId = abilityIdentityFor(targetPlayer).instanceId;
-    await changePlayerRole(
-      state,
-      { registry, buildContext: (player) => buildContext(player) },
-      target.seat,
-      nextRole,
-      { getActionId },
-    );
-    const player = findPlayer(state, target.seat)!;
-    if (previous === nextRole) return {role:nextRole,alignment:player.alignment};
-    // Revoke any abilities granted by the previous role instance on this seat.
-    const linkedGrants = (state.grantedAbilities ?? []).filter(
-      grant => grant.granter?.seat === target.seat && grant.granter.instanceId === previousInstanceId,
-    );
-    for (const grant of linkedGrants) {
-      await revokeGrantedAbility(grant.id, 'roleChange');
-    }
-    const memory = pluginStates.get(player.seat);
-    if (memory) delete memory.usesRemaining;
-    state.retainedAbilities = state.retainedAbilities?.filter(record => record.target !== target.seat || record.teams.includes(registry.get(nextRole)!.team));
-    const initialized = await registry.get(nextRole)?.hooks.onSetup?.(buildContext(player));
-    if (initialized) {
-      const message: GameInformation = {type:'identity',...initialized};
-      if (deps.beforeInformation) await deps.beforeInformation(player.seat,message,getActionId());
-      recordGameEvent(state,{audience:{kind:'seat',seat:player.seat},...(getActionId()?{actionId:getActionId()}:{}),event:{type:'information.received',recipientSeat:player.seat,channel:'setup',actualMessage:message}});
-    }
-    onRoleChanged?.(player.seat);
-    if(state.phase==='night'){
-      const fresh=buildContext(player);
-      const plans=registry.get(nextRole)?.hooks.onNightSchedule?.({character:fresh.character,self:fresh.self,players:fresh.players,state:fresh.state,ability:fresh.ability,nightNumber:state.dayNumber+1,revived:true});
-      night.awaken({seat:player.seat,alive:player.alive},{revived:true,...(plans?{plans}:{})});
-    }
-    for (const observer of state.players) {
-      const hook = registry.get(observer.role)?.hooks.onRoleChanged;
-      if (hook) await hook(buildContext(observer), {player:{seat:player.seat,alive:player.alive},before:previous,after:nextRole});
-    }
-    for (const grant of activeGrantedAbilities(state, registry)) {
-      const hook = registry.get(grant.role)?.hooks.onRoleChanged;
-      if (hook) await hook(buildGrantedContext(grant), {player:{seat:player.seat,alive:player.alive},before:previous,after:nextRole});
-    }
-    return initialized ?? {role:nextRole,alignment:player.alignment};
+    return undefined;
   }
 
-  async function revokeGrantedAbility(id: AbilityInstanceId, reason: AbilityLostReason = 'roleChange'): Promise<void> {
+  async function cleanupPreviousRole(change: PlannedMutation, options?: InternalContextOptions): Promise<void> {
+    const previous = change.previousAbility.instanceId;
+    for (const grant of [...state.grantedAbilities ?? []]) {
+      if (grant.granter?.instanceId === previous) await revokeGrantedAbility(grant.id, 'roleChange',options);
+    }
+    await effects.release(change.previousAbility,scopedStatus(options));
+    finishRoleCleanup(change);
+  }
+
+  function finishRoleCleanup({previousAbility,seat,nextRole}: PlannedMutation): void {
+    const previous = previousAbility.instanceId;
+    const belongs = (id: string) => id === previous || id.startsWith(previous + ':');
+    const memory = pluginStates.get(seat);
+    if (memory && deps.inPreSetup?.()) {
+      // Ordinary abilities have yet to start. Only this seat's discarded deal data exists.
+      for (const key of Object.keys(memory)) delete memory[key];
+    } else if (memory) delete memory.usesRemaining;
+    if (state.silencedAbilities) state.silencedAbilities = state.silencedAbilities.filter(record => !belongs(record.sourceRootInstance ?? record.sourceInstance));
+    if (state.retainedAbilities) state.retainedAbilities = state.retainedAbilities.filter(record => !belongs(record.sourceInstance)
+      && (record.target !== seat || record.teams.includes(registry.get(nextRole)!.team)));
+  }
+
+  async function notifyAlignmentChange(target: PlayerRef, before: Alignment, after: Alignment, options: InternalContextOptions = {}): Promise<void> {
+    const event = {player:target,before,after};
+    const player = findPlayer(state,target.seat)!;
+    const instance = abilityIdentityFor(player).instanceId;
+    const current = () => player.alignment === after && abilityIdentityFor(player).instanceId === instance;
+    for (const entry of activeAbilityBindings(state, registry, contextBuilders(options), { includePlayer: () => true })) {
+      if (!current()) return;
+      const hook = entry.plugin.hooks.onAlignmentChanged;
+      if (hook) await hook(entry.buildContext(), event);
+    }
+  }
+
+  // Records follow incarnations so a nested replacement can supply its own perception to the outer caller.
+  interface AssignedIdentity {
+    readonly instance: AbilityInstanceId;
+    readonly afterSeq: number;
+    known?: PlayerKnownIdentity;
+    failure?: {cause: unknown};
+    setup?: { started: boolean; ready: Promise<void>; finish(): void };
+  }
+  const nextSetupWait = createSetupWaitGraph();
+  const assignedIdentities = new Map<number,AssignedIdentity>();
+  function awaitSetup(record: AssignedIdentity): void {
+    let finish!: () => void;
+    const ready = new Promise<void>(resolve => { finish=resolve; });
+    record.setup = { started:false, ready, finish };
+  }
+  function settleSetup(record: AssignedIdentity): void {
+    record.setup?.finish();
+    delete record.setup;
+  }
+  function currentIdentity(player: Player): PlayerKnownIdentity {
+    const record = assignedIdentities.get(player.seat);
+    const assignment = record?.instance === abilityIdentityFor(player).instanceId ? record : undefined;
+    if (assignment?.failure) throw assignment.failure.cause;
+    return lastKnownIdentity(player.seat,assignment?.afterSeq) ?? assignment?.known ?? {role:player.role,alignment:player.alignment};
+  }
+
+  function provides(role: RoleId, requested: RoleId, owner: () => PluginContext): boolean {
+    const declaration = registry.get(role)?.providedAbilities;
+    if (!declaration) return false;
+    const {character,state,players,self,ability} = owner();
+    return declaration(Object.freeze({character,state,players,self,ability})).includes(requested);
+  }
+
+  let committingRoles = false;
+  async function changeRoles(
+    context: PluginContext, mutations: readonly RoleMutation[], options: RoleBatchOptions, night: NightControl,
+    deliverOverride: boolean, sourceGrant?: GrantedAbility, setupDependencies?: ReadonlySet<AbilityInstanceId>,
+  ): Promise<ReadonlyMap<number,PlayerKnownIdentity>> {
+    if (committingRoles) throw new EngineContextError('another role change is being committed');
+    const plan = planRoleChanges(state,mutations);
+    const projected = { ...state, players:structuredClone(state.players), grantedAbilities:structuredClone(state.grantedAbilities),
+      journal:{...state.journal,entries:[...state.journal.entries]} };
+    // Reuse production provider, impairment and incarnation queries against isolated player records.
+    // Only read capabilities escape this factory, including the view offered to providedAbilities.
+    const previewStates = structuredClone(new Map(pluginStates));
+    if (storytellerPluginState) previewStates.set(STORYTELLER_SEAT,structuredClone(storytellerPluginState));
+    const preview = createRuntimeContexts({...deps,state:projected,pluginStates:previewStates});
+    projectRoleState(projected,registry,plan,preview.projectRelease,preview.finishRoleCleanup);
+    const owner = findPlayer(projected,context.self.seat);
+    const projectedContext = sourceGrant ? preview.buildGrantedContext!(sourceGrant) : preview.buildContext(owner!);
+    const source = context.ability;
+    const root = source.rootInstanceId ?? source.instanceId;
+    const ability = Object.freeze({
+      ...projectedContext.ability, instanceId:source.instanceId, rootInstanceId:root, role:source.role, mode:source.mode,
+      active:projectedContext.ability.instanceId === root && projectedContext.ability.active,
+      impaired:source.mode === 'simulated' || projectedContext.ability.impaired === true,
+      disabledBy:Object.freeze(abilitySilencingSources(projected,registry,context.self.seat,source.role)),
+    });
+    validateRoleChanges(roleChangePolicyContext(projectedContext,ability),registry,plan,options);
+    try {
+      return await applyRoleLifecycle(context,plan,night,deliverOverride,setupDependencies);
+    } catch (cause) {
+      // A nested role change can fail after old abilities have closed or the table has committed.
+      // Only the validation of the caller's own complete plan may trigger selection again.
+      if (cause instanceof RoleChangeError) throw new Error('role change lifecycle failed', {cause});
+      throw cause;
+    }
+  }
+
+  async function applyRoleLifecycle(
+    context: PluginContext, plan: readonly PlannedMutation[], night: NightControl, deliverOverride: boolean,
+    setupDependencies?: ReadonlySet<AbilityInstanceId>,
+  ): Promise<ReadonlyMap<number,PlayerKnownIdentity>> {
+    const preSetup = context.inPreSetup;
+    const versions = new Map<number,AbilityInstanceId>();
+    const isCurrent = (change: PlannedMutation) => versions.get(change.seat) === abilityIdentityFor(change.player).instanceId;
+    committingRoles = true;
+    try {
+      await applyRoleChanges(state,{registry,buildContext},plan,{getActionId},change => cleanupPreviousRole(change,{setupDependencies}),
+        change => !preSetup && assignedIdentities.get(change.seat)?.setup?.started !== false);
+      const afterSeq = state.journal.entries.at(-1)?.seq ?? 0;
+      for (const change of plan) {
+        const instance = abilityIdentityFor(change.player).instanceId;
+        versions.set(change.seat,instance);
+        if (change.before !== change.nextRole) {
+          const prior = assignedIdentities.get(change.seat);
+          if (prior) settleSetup(prior);
+          const record: AssignedIdentity = {instance,afterSeq};
+          if (!preSetup) awaitSetup(record);
+          assignedIdentities.set(change.seat,record);
+        }
+      }
+    } finally {
+      committingRoles = false;
+    }
+
+    const result = (omitted?: ReadonlySet<AbilityInstanceId>) => {
+      const knownSeats = new Map<number,PlayerKnownIdentity>();
+      for (const change of plan) {
+        const record = assignedIdentities.get(change.seat);
+        if (record?.setup && omitted?.has(record.instance)) continue;
+        const known = currentIdentity(change.player);
+        const alignmentOnly = change.before === change.nextRole && change.alignment !== undefined && isCurrent(change);
+        knownSeats.set(change.seat,alignmentOnly ? {...known,alignment:change.player.alignment} : known);
+      }
+      return knownSeats;
+    };
+    if (preSetup) return result();
+    const initializing = plan.filter(change => change.before !== change.nextRole).map(change => versions.get(change.seat)!);
+    const setupOptions = {setupDependencies:new Set([...setupDependencies ?? [],...initializing])};
+    const callerOptions = {setupDependencies};
+    try {
+      for (const change of plan) {
+        if (change.before === change.nextRole || !isCurrent(change)) continue;
+        const record = assignedIdentities.get(change.seat)!;
+        record.setup!.started = true;
+        const known = await registry.get(change.nextRole)?.hooks.onSetup?.(buildContext(change.player,setupOptions));
+        if (known && isCurrent(change)) record.known = known;
+        settleSetup(record);
+      }
+    } catch (cause) {
+      for (const change of plan) {
+        const record = assignedIdentities.get(change.seat);
+        if (!record?.setup || change.before === change.nextRole || !isCurrent(change)) continue;
+        record.failure = {cause};
+        settleSetup(record);
+      }
+      throw cause;
+    }
+    for (const change of plan) {
+      if (!isCurrent(change)) continue;
+      const { player, seat, nextRole, before, beforeAlignment, alignment } = change;
+      const target = { seat, alive:player.alive };
+      if (nextRole !== before) {
+        const known = assignedIdentities.get(seat)?.known;
+        if (deliverOverride && known) {
+          const message: GameInformation = {type:'identity',...known};
+          const actionId = getActionId();
+          await deps.beforeInformation?.(seat,message,actionId);
+          if (!isCurrent(change)) continue;
+          recordGameEvent(state,{audience:{kind:'seat',seat},...(actionId ? {actionId} : {}),event:{
+            type:'information.received',recipientSeat:seat,channel:'setup',actualMessage:message,
+          }});
+        }
+        onRoleChanged?.(seat,currentIdentity(player));
+        if (state.phase === 'night') {
+          const fresh = buildContext(player);
+          const plans = registry.get(nextRole)?.hooks.onNightSchedule?.({character:fresh.character,self:fresh.self,
+            players:fresh.players,state:fresh.state,ability:fresh.ability,nightNumber:state.dayNumber+1,revived:true});
+          const control = deps.activeNightControl?.(seat,nextRole) ?? night;
+          control.awaken(target,{revived:true,...(plans ? {plans} : {})});
+        }
+        const event = {player:target,before,after:nextRole};
+        for (const entry of activeAbilityBindings(state, registry, contextBuilders(callerOptions), { includePlayer: () => true })) {
+          if (!isCurrent(change)) break;
+          const hook = entry.plugin.hooks.onRoleChanged;
+          if (hook) await hook(entry.buildContext(), event);
+        }
+        if (isCurrent(change)) await context.interactions.afterRoleChange({target,before,after:nextRole,beforeAlignment,previousInstanceId:change.previousAbility.instanceId});
+      }
+      if (isCurrent(change) && alignment !== undefined && player.alignment === alignment && alignment !== beforeAlignment) await notifyAlignmentChange(target,beforeAlignment,alignment,callerOptions);
+    }
+    // An independently pending nested replacement owns its perception. Wait for its actual
+    // setup result, following a further replacement if the seat changes incarnation again.
+    for (;;) {
+      const pending = new Map<AbilityInstanceId,Promise<void>>();
+      for (const change of plan) {
+        const record = assignedIdentities.get(change.seat);
+        if (record?.setup) pending.set(record.instance,record.setup.ready);
+      }
+      const wait = nextSetupWait(pending,setupDependencies);
+      if (!wait.ready) return result(wait.omitted);
+      await wait.ready;
+    }
+  }
+
+  async function revokeGrantedAbility(id: AbilityInstanceId, reason: AbilityLostReason = 'roleChange', options?: InternalContextOptions): Promise<void> {
     const list = state.grantedAbilities;
     if (!list?.length) return;
     const index = list.findIndex(grant => grant.id === id);
@@ -372,19 +550,15 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         const { granter: _source, ...persisted } = child;
         const childIndex = list.findIndex(item => item.id === child.id);
         if (childIndex >= 0) list[childIndex] = Object.freeze(persisted);
-      } else await revokeGrantedAbility(child.id, reason);
+      } else await revokeGrantedAbility(child.id, reason,options);
     }
     const lost = registry.get(grant.role)?.hooks.onAbilityLost;
     if (lost) {
-      await lost(buildGrantedContext(grant), { reason });
+      await lost(buildGrantedContext(grant,options), { reason });
     }
     const currentIndex = list.findIndex(item => item.id === id);
     if (currentIndex >= 0) list.splice(currentIndex, 1);
-    const ownedEffects = state.players.flatMap(player => player.status.effects).filter(effect => effect.state !== 'ended'
-      && (effect.source.instanceId === id || effect.source.instanceId.startsWith(`${id}:`)));
-    if (ownedEffects.length) await effects.update({ instanceId: id, seat: grant.seat, role: grant.role }, {}, draft => {
-      for (const effect of ownedEffects) draft.effects.end(effect.id);
-    });
+    await effects.release({ instanceId:id, seat:grant.seat, role:grant.role },scopedStatus(options));
     state.silencedAbilities = state.silencedAbilities?.filter(record => record.sourceInstance !== id);
     deps.onAbilityRevoked?.(id);
   }
@@ -413,7 +587,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     seat: number,
     role: RoleId,
     night: NightControl,
-    options: ContextOptions,
+    options: InternalContextOptions,
     binding?: { readonly statePath: readonly string[]; readonly parent: AbilityIdentity; readonly mode?: 'actual' | 'simulated'; readonly rootInstance?: string; readonly lineage: readonly import('../interactions/types.js').AbilityLineageEntry[] },
     granted?: GrantedAbility,
   ): PluginContext {
@@ -429,6 +603,13 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       );
     }
     const pluginState = pluginStateFor(seat);
+    const reactionOptions = {setupDependencies:options.setupDependencies};
+    const reactionContexts = {
+      buildContext:(target: Player) => buildContext(target,reactionOptions),
+      buildGrantedContext:(grant: GrantedAbility) => buildGrantedContext(grant,reactionOptions),
+    };
+    const submitDeath = (intent: Parameters<DeathResolver['submit']>[0]) => options.setupDependencies?.size
+      ? deathResolver.submit(intent,reactionContexts) : deathResolver.submit(intent);
 
     const statePath = binding?.statePath ?? granted?.statePath ?? [];
     const identity: AbilityIdentity = binding ? Object.freeze({
@@ -441,8 +622,36 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     }) : abilityIdentityFor(current!, role);
     const rootInstance = binding?.rootInstance ?? binding?.parent.instanceId ?? identity.instanceId;
     const mode = binding ? binding.mode ?? 'simulated' : granted ? granted.mode : 'actual' as const;
-    const abilityLineage = Object.freeze([...(binding?.lineage ?? []), Object.freeze({role, mode})]);
+    const lineageForGrant = (target: GrantedAbility): readonly import('../interactions/types.js').AbilityLineageEntry[] => {
+      const chain: import('../interactions/types.js').AbilityLineageEntry[] = [];
+      const seen = new Set<string>();
+      let cursor: GrantedAbility | undefined = target;
+      while (cursor && !seen.has(cursor.id)) {
+        seen.add(cursor.id);
+        if (!cursor.granter) break;
+        const parent = state.grantedAbilities?.find(item => item.id === cursor!.granter!.instanceId);
+        if (parent) {
+          chain.unshift(Object.freeze({ role: parent.role, mode: parent.mode }));
+          cursor = parent;
+        } else {
+          chain.unshift(Object.freeze({ role: cursor.granter.role, mode: 'actual' as const }));
+          break;
+        }
+      }
+      return chain;
+    };
+    const abilityLineage = Object.freeze([...(binding?.lineage ?? (granted ? lineageForGrant(granted) : [])), Object.freeze({role, mode})]);
     const ability = Object.freeze({
+      rootInstanceId: rootInstance as AbilityInstanceId,
+      get impairments() {
+        const seats = granted?.impairmentMode === 'none' ? []
+          : granted?.impairmentMode === 'granter' ? [granted.granter?.seat]
+            : granted?.impairmentMode === 'both' ? [seat, granted.granter?.seat] : [seat];
+        return Object.freeze(state.players.filter(player => seats.includes(player.seat)).flatMap(player => player.status.effects)
+          .filter(effect => effect.state === 'active' && (!effect.abilityScope || effect.abilityScope === rootInstance))
+          .map(effect => effects.get(effect.id)!));
+      },
+      get disabledBy() { return Object.freeze(abilitySilencingSources(state, registry, seat, role)); },
       get nightWakeSuppressed() { return state.phase === 'night' && state.nightWakeSuppressions?.[seat] === state.dayNumber + 1; },
       instanceId: identity.instanceId,
       role,
@@ -480,12 +689,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       status: Object.freeze({ drunk: false, poisoned: false, alive: true }),
     });
     const self = current ? snapshot(current) : storytellerSelf();
-    const knownIdentityRole = () => {
-      const receipt = [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
-        && entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'identity');
-      return receipt?.event.type === 'information.received' && receipt.event.actualMessage.type === 'identity'
-        ? receipt.event.actualMessage.role : current?.role ?? role;
-    };
+    const knownIdentityRole = () => lastKnownIdentity(seat)?.role ?? current?.role ?? role;
     const presentationRole = granted?.hiddenFromOwner ? knownIdentityRole() : role;
     let implicitAction: ActiveAction | undefined;
     let reservedActionUsed = false;
@@ -553,8 +757,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     const identityResolver = createIdentityRegistrationResolver(state, {
       registry,
       getActionId,
-      buildContext: (target) => buildContext(target),
-      buildGrantedContext: (grant) => buildGrantedContext(grant),
+      ...reactionContexts,
       cacheRevision: () => effects.revision,
     });
 
@@ -576,8 +779,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       finally { activeAction = parent; }
     };
     const registrationPlans = createRegistrationPlanner(state, {
-      registry, buildContext,
-      buildGrantedContext: grant => buildGrantedContext(grant),
+      registry, ...reactionContexts,
       nextPlanId: () => `${state.gameId}:information-query:${++registrationPlanSeq}`,
       authority: () => JSON.stringify([effects.revision, state.phase, state.dayNumber, state.players,
           [...pluginStates], state.ruleState, state.retainedAbilities, state.arbitraryDeathNight,
@@ -590,10 +792,12 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           abilityRole: ability.role, abilityInstanceId: ability.instanceId, abilityMode: ability.mode };
       },
     });
+    const scopedStatusResolver = options.setupDependencies?.size
+      ? createStatusRegistrationResolver(state,{registry,getActionId,...reactionContexts}) : statusResolver;
     const registration: RegistrationContext = {
       ...registrationPlans,
       identity: readIdentity,
-      status: (target) => statusResolver(target, self.seat),
+      status: (target) => scopedStatusResolver(target,self.seat),
       candidates: (filter: CandidateFilter = {}) =>
         findCandidates(state, filter, readIdentity),
     };
@@ -693,20 +897,17 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         },
       });
     }
-    const notifyChosen = async (targets: readonly PlayerRef[]) => {
+    const notifyChosen = async (targets: readonly PlayerRef[], chooser = {seat: self.seat, alive: current?.alive ?? true}) => {
       if (state.phase !== 'night') return;
-      const chooser = { seat: self.seat, alive: current?.alive ?? true };
       for (const target of targets) {
         const selected = findPlayer(state, target.seat);
         if (!selected) continue;
-        const hook = registry.get(selected.role)?.hooks.onChosen;
-        if (hook && !isAbilitySilenced(state, registry, selected.seat, selected.role)) await hook(buildContext(selected), {
-          chooser, role: ability.role, mode: ability.mode,
-          targets, nightNumber: state.dayNumber + 1, phase: state.phase,
-        });
-        for (const grant of activeGrantedAbilities(state, registry, { seat: selected.seat })) {
-          const grantedHook = registry.get(grant.role)?.hooks.onChosen;
-          if (grantedHook) await grantedHook(buildGrantedContext(grant), {
+        for (const entry of activeAbilityBindings(state, registry, reactionContexts, {
+          seat: selected.seat,
+          includePlayer: player => !isAbilitySilenced(state, registry, player.seat, player.role),
+        })) {
+          const hook = entry.plugin.hooks.onChosen;
+          if (hook) await hook(entry.buildContext(), {
             chooser, role: ability.role, mode: ability.mode,
             targets, nightNumber: state.dayNumber + 1, phase: state.phase,
           });
@@ -723,7 +924,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
               count: chooseOptions.optional ? { min: 0, max: 1 } : { min: 1, max: 1 },
             });
             const [first] = picked;
-            if (first) await notifyChosen([first]);
+            if (first) await observePlayerChoice(chooseOptions, [first], targets => notifyChosen(targets));
             return first;
           }) as ChooseContext['player'],
           players: (async (chooseOptions: ChoosePlayersOptions & { readonly optional?: true }) => {
@@ -736,7 +937,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
                 : { min: chooseOptions.count, max: chooseOptions.count },
             });
             if (chooseOptions.optional && picked.length === 0) return undefined;
-            await notifyChosen(picked);
+            await observePlayerChoice(chooseOptions, picked, targets => notifyChosen(targets));
             return picked;
           }) as ChooseContext['players'],
           role: (async (chooseOptions: ChooseRoleOptions & { readonly optional?: true }) => {
@@ -762,7 +963,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
                 : {type: 'choice.passed', ...choice},
             });
           },
-          notifyChosen,
+          targets => notifyChosen(targets),
           {}, nextPresentation,
           granted?.allowStorytellerOverrideChoice ? async (question, selected) => {
             if (!ability.active) throw new EngineContextError('choice ability is no longer active');
@@ -796,7 +997,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         };
         restoreUses(memory);
         const player = findPlayer(state, seat)!;
-        const revived = buildContext(player);
+        const revived = reactionContexts.buildContext(player);
         await registry.get(player.role)?.hooks.onRevived?.(revived);
         const plans = registry.get(player.role)?.hooks.onNightSchedule?.({
           character: revived.character, self: revived.self, players: revived.players, state: revived.state, ability: revived.ability,
@@ -820,7 +1021,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       if (state.phase !== 'night' || state.arbitraryDeathNight !== state.dayNumber + 1 || !policy) return;
       const chosen = await decide({ type: 'choosePlayer', prompt: '新恶魔诞生：选择此时额外死亡的玩家（可不选）；额外死亡由麻脸巫婆造成，原恶魔击杀另行裁定',
         actorSeat: policy.seat, roleId: policy.role, candidates: state.players.filter(value => value.alive).map(value => ({ seat: value.seat, alive: true })), count: { min: 0, max: state.players.filter(value => value.alive).length } });
-      for (const target of chosen) await deathResolver.submit({ target, source: policy.instanceId as AbilityRef, sourceSeat: policy.seat, tags: [] });
+      for (const target of chosen) await submitDeath({ target, source: policy.instanceId as AbilityRef, sourceSeat: policy.seat, tags: [] });
     }
 
     const context: PluginContext = {
@@ -852,7 +1053,9 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
             ...(presentation ? {actionId:presentation.actionId,presentation} : {}), event: selection
             ? {type:'choice.made',chooserSeat:player.seat,displayRole,choiceKind,selection,...choicePresentation, ...(player.seat !== self.seat ? {grantedByOther:true} : {})}
             : {type:'choice.passed',chooserSeat:player.seat,displayRole,choiceKind,...choicePresentation, ...(player.seat !== self.seat ? {grantedByOther:true} : {})} });
-        }, async () => {}, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
+        }, async (targets, options) => {
+          if (options.onChosenWhen) await notifyChosen(targets, {seat: player.seat, alive: player.alive});
+        }, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
           (candidates, count) => context.interactions.playerChoiceCandidates({ candidates, count }), granted?.hiddenFromOwner === true,
           targets => context.interactions.validatePlayerChoice(targets));
       },
@@ -874,7 +1077,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       releaseRetainedAbility: async target => {
         state.retainedAbilities = state.retainedAbilities?.filter(record => record.target !== target.seat || record.source !== self.seat);
         const player=findPlayer(state,target.seat);
-        if(player&&!player.alive&&!abilityPresent(state,registry,player))await registry.get(player.role)?.hooks.onAbilityLost?.(buildContext(player),{reason:'death'});
+        if(player&&!player.alive&&!abilityPresent(state,registry,player))await registry.get(player.role)?.hooks.onAbilityLost?.(reactionContexts.buildContext(player),{reason:'death'});
       },
       get grantedAbilities() {
         return Object.freeze([...(state.grantedAbilities ?? [])]);
@@ -884,14 +1087,14 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         if (!findPlayer(state, target.seat)) throw new EngineContextError('unknown silence target');
         const records = state.silencedAbilities ??= [];
         if (!records.some(record => record.sourceInstance === identity.instanceId && record.targetSeat === target.seat)) {
-          records.push({ sourceSeat: self.seat, sourceInstance: identity.instanceId, sourceRootInstance: rootInstance, targetSeat: target.seat,
+          records.push({ sourceSeat: self.seat, sourceInstance: identity.instanceId, sourceRootInstance: rootInstance, sourceRole: role, targetSeat: target.seat,
             ...(options?.teams ? { teams: [...options.teams] } : {}) });
         }
-        await effects.update(identity, pluginState, () => {});
+        await effects.update(identity, pluginState, () => {}, scopedStatus(reactionOptions));
       },
       releaseSilencedAbilities: async () => {
         state.silencedAbilities = state.silencedAbilities?.filter(record => record.sourceInstance !== identity.instanceId);
-        await effects.update(identity, pluginState, () => {});
+        await effects.update(identity, pluginState, () => {}, scopedStatus(reactionOptions));
       },
       grantAbility: async (input: GrantAbilityInput): Promise<GrantedAbility> => {
         const targetSeat = input.seat ?? self.seat;
@@ -921,6 +1124,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           id,
           seat: targetSeat,
           role: input.role,
+          sourceRole: ability.role,
           mode: input.mode ?? ability.mode,
           statePath: Object.freeze([...path]),
           impairmentMode: input.impairmentMode ?? (targetSeat === STORYTELLER_SEAT ? 'none' : 'owner'),
@@ -931,26 +1135,39 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           ...(input.allowStorytellerOverrideChoice ? { allowStorytellerOverrideChoice: true } : {}),
         });
         (state.grantedAbilities ??= []).push(grant);
-        await registry.get(grant.role)?.hooks.onSetup?.(buildGrantedContext(grant));
-        await buildGrantedContext(grant).interactions.onAbilityAcquired();
+        const setupIdentity = await registry.get(grant.role)?.hooks.onSetup?.(buildGrantedContext(grant,{setupDependencies:options.setupDependencies}));
+        if (setupIdentity && !grant.hiddenFromOwner && grant.seat !== STORYTELLER_SEAT) {
+          const targetOwner = findPlayer(state, grant.seat);
+          if (targetOwner) await buildContext(targetOwner).informPlayer({ seat: targetOwner.seat, alive: targetOwner.alive }, { type: 'identity', ...setupIdentity });
+        }
+        await buildGrantedContext(grant,{setupDependencies:options.setupDependencies}).interactions.onAbilityAcquired();
+        if (state.phase === 'night') {
+          const planner = registry.get(grant.role)?.hooks.onNightSchedule;
+          const grantControl = deps.activeNightControl?.(grant.seat, grant.role, grant) ?? (night !== NO_NIGHT ? night : undefined);
+          if (planner && grantControl) {
+            const grantCtx = buildGrantedContext(grant);
+            const plans = planner({
+              character: grantCtx.character, self: grantCtx.self, players: grantCtx.players,
+              state: grantCtx.state, ability: grantCtx.ability, nightNumber: state.dayNumber + 1,
+            });
+            const minOrder = (registry.get(ability.role)?.order ?? 0) + 0.1;
+            for (const plan of plans ?? []) {
+              grantControl.insert(plan.action, { ...plan, order: Math.max(minOrder, plan.order) });
+            }
+          }
+        }
         deps.onAbilityGranted?.(grant);
         return grant;
       },
-      revokeAbility: async (id, reason = 'roleChange') => revokeGrantedAbility(id, reason),
+      revokeAbility: async (id, reason = 'roleChange') => revokeGrantedAbility(id, reason,reactionOptions),
       nightDeathPolicy: {
         activate: async () => { state.arbitraryDeathNight = state.dayNumber + 1; state.arbitraryDeathSource = { seat: self.seat, role: ability.role, instanceId: identity.instanceId }; },
         resolve: resolveArbitraryDeaths,
       },
       get informationPolicy() {
         let falseTownsfolk = false;
-        for (const owner of state.players) {
-          if (!abilityPresent(state, registry, owner)) continue;
-          const policy = registry.get(owner.role)?.hooks.passive?.informationPolicy;
-          if (policy?.(buildContext(owner))?.falseTownsfolk) falseTownsfolk = true;
-        }
-        for (const grant of activeGrantedAbilities(state, registry)) {
-          const policy = registry.get(grant.role)?.hooks.passive?.informationPolicy;
-          if (policy?.(buildGrantedContext(grant))?.falseTownsfolk) falseTownsfolk = true;
+        for (const entry of activeAbilityBindings(state, registry, contextBuilders())) {
+          if (entry.plugin.hooks.passive?.informationPolicy?.(entry.buildContext())?.falseTownsfolk) falseTownsfolk = true;
         }
         return Object.freeze({ falseTownsfolk });
       },
@@ -958,12 +1175,12 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
       get clock() { return Object.freeze({ phase: state.phase, dayNumber: state.dayNumber, nightNumber: state.dayNumber + 1 }); },
       get history() { return pluginHistory(state, registry); },
       get nightAwakened() { return Object.freeze([...(state.nightAwakened ?? [])]); },
-      get nightExpectedAwakened() { return Object.freeze([...new Set([
-        ...state.players.filter(owner => abilityPresent(state, registry, owner)
-          && registry.get(owner.role)?.hooks.passive?.expectedNightWake?.(buildContext(owner))).map(owner => owner.seat),
-        ...activeGrantedAbilities(state, registry).filter(grant => grant.seat > 0
-          && registry.get(grant.role)?.hooks.passive?.expectedNightWake?.(buildGrantedContext(grant))).map(grant => grant.seat),
-      ])]); },
+      get nightExpectedAwakened() { return Object.freeze([...new Set(
+        activeAbilityBindings(state, registry, contextBuilders())
+          .filter(entry => entry.seat > 0 && entry.plugin.hooks.passive?.expectedNightWake?.(entry.buildContext()))
+          .map(entry => entry.seat),
+      )]); },
+      get inPreSetup() { return deps.inPreSetup?.() === true; },
       get self() { return current ? snapshot(current) : storytellerSelf(); },
       get players() { return Object.freeze(state.players.map(player => Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive: player.alive && !player.registeredDead }))); },
       get publiclyAlive() {
@@ -980,8 +1197,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         const before = player.alignment;
         player.alignment = alignment;
         emitTruth({ type: 'alignment.changed', seat: player.seat, before, after: alignment });
-        for(const observer of state.players){const hook=registry.get(observer.role)?.hooks.onAlignmentChanged;if(hook)await hook(buildContext(observer),{player:{seat:player.seat,alive:player.alive},before,after:alignment});}
-        for(const grant of activeGrantedAbilities(state, registry)){const hook=registry.get(grant.role)?.hooks.onAlignmentChanged;if(hook)await hook(buildGrantedContext(grant),{player:{seat:player.seat,alive:player.alive},before,after:alignment});}
+        await notifyAlignmentChange({seat:player.seat,alive:player.alive},before,alignment,{setupDependencies:options.setupDependencies});
       },
       appearDead: async () => {
         if (!current) return;
@@ -996,9 +1212,31 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
           throw new EngineContextError('invalid simulated state path');
         }
         return buildContextFor(seat, simulatedRole, night, {
+          setupDependencies:options.setupDependencies,
           ...(options.groupId ? { groupId: options.groupId } : {}),
           ...(options.tags ? { tags: options.tags } : {}),
         }, { statePath: fullPath, parent: identity, rootInstance, lineage: abilityLineage }, granted);
+      },
+      effectsFor: target => Object.freeze((findPlayer(state, target.seat)?.status.effects ?? []).map(frozenEffect)),
+      async triggerAbility(target, requested, event, rootId) {
+        if (mode !== 'actual' || !ability.active) return;
+        const player = findPlayer(state, target.seat);
+        const grants = activeGrantedAbilities(state, registry, {seat: target.seat});
+        const deliver = async (recipient: PluginContext) => {
+          const provider = recipient.ability.role;
+          const hook = registry.get(provider)?.hooks.onAbilityTriggered;
+          if (hook && (provider === requested || provides(provider, requested, () => recipient))) {
+            await hook(recipient, {...event, role: requested});
+          }
+        };
+        const controlFor = (provider: RoleId, grant?: GrantedAbility) => deps.activeNightControl?.(target.seat, provider, grant) ?? night;
+        if (player && (!rootId || abilityIdentityFor(player).instanceId === rootId) && abilityPresent(state, registry, player)) {
+          await deliver(buildContextFor(player.seat, player.role, controlFor(player.role), reactionOptions));
+        }
+        for (const grant of grants) {
+          if (grant.mode !== 'actual' || rootId && grant.id !== rootId || !grantedAbilityPresent(state, registry, grant)) continue;
+          await deliver(buildContextFor(grant.seat, grant.role, controlFor(grant.role, grant), reactionOptions, undefined, grant));
+        }
       },
       effects: Object.freeze({ get: effects.get }),
       preview: Object.freeze({
@@ -1014,13 +1252,25 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         death: async (target: PlayerRef, killOptions?: KillOptions) => {
           const intent = { target: currentTarget(target), source, sourceSeat: killOptions?.sourceSeat ?? (isStoryteller ? null : self.seat),
             tags: [...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])])] };
-          return previewDeath(state, { registry, buildContext, buildGrantedContext }, intent);
+          return previewDeath(state, { registry, ...reactionContexts }, intent);
         },
       }),
+      abilityIsEffective: (target, role, rootId) => {
+        const player = findPlayer(state, target.seat);
+        if (player && (!rootId || abilityIdentityFor(player).instanceId === rootId) && abilityPresent(state, registry, player)) {
+          const owner = buildContext(player);
+          if (!owner.ability.impaired && (player.role === role || provides(player.role,role,() => owner))) return true;
+        }
+        return activeGrantedAbilities(state, registry, { seat: target.seat }).some(grant => {
+          if (grant.mode !== 'actual' || rootId && grant.id !== rootId || isGrantedAbilityImpaired(state, grant)) return false;
+          return grant.role === role || provides(grant.role,role,() => buildGrantedContext(grant));
+        });
+      },
       abilityProviders: role => Object.freeze(state.players.filter(player => {
         if (player.role === role) return true;
-        if (registry.get(player.role)?.providedAbilities?.(buildContext(player)).includes(role) === true) return true;
-        return activeGrantedAbilities(state, registry, { seat: player.seat }).some(grant => grant.mode === 'actual' && grant.role === role);
+        if (provides(player.role,role,() => buildContext(player))) return true;
+        return activeGrantedAbilities(state, registry, { seat: player.seat }).some(grant => grant.mode === 'actual'
+          && (grant.role === role || provides(grant.role,role,() => buildGrantedContext(grant))));
       }).map(player => buildContext(player).self)),
       systems: {
         request(systemId, key, night) {
@@ -1044,24 +1294,39 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         const result = edit({ state: boundState, effects: draft.effects });
         assertPluginState(boundState);
         return result;
-      }),
+      },scopedStatus(reactionOptions)),
       registration,
       storyteller,
       random,
       get state() { return readonlySnapshot(nestedState(pluginState, statePath)); },
-      setup: { choices: state.setup.setupChoices?.get(self.seat) ?? {}, initialOutsiderCount },
+      get setup() { return { choices: state.setup.setupChoices?.get(self.seat) ?? {}, initialOutsiderCount: state.setup.initialOutsiderCount ?? initialOutsiderCount }; },
       choose,
       night,
       action,
       inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
       informAbilityPlayer: async (target: PlayerRef, info: GameInformation, options?: {readonly revealSource?:boolean}) => deliver(target.seat, info, 'ability', options?.revealSource),
-      announce: async (text: string) => { recordGameEvent(state, { audience: {kind:'public'}, event:{type:'ability.announced',text} }); },
+      announce: async (text, fact) => {
+        const entry = recordGameEvent(state, { audience: {kind: 'public'}, event: {
+          type: 'ability.announced', text, ...(fact ? {fact: announcementFactSchema.parse(fact)} : {}),
+        }});
+        deps.onPublicAnnouncement?.(entry);
+      },
+      announceLife: async target => {
+        const player = findPlayer(state, target.seat);
+        if (!player) throw new EngineContextError('unknown life announcement target');
+        const latest = state.journal.entries.findLast(entry => entry.audience.kind === 'public'
+          && entry.event.type === 'life.announced' && entry.event.seat === player.seat)?.event;
+        const alive = isAliveForRules(player);
+        if (latest?.type === 'life.announced' && latest.alive === alive) return;
+        const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: player.seat, alive } });
+        deps.onPublicAnnouncement?.(entry);
+      },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
         const tags = [
           ...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])]),
         ];
-        return deathResolver.submit({
+        return submitDeath({
           presentation: nextPresentation(),
           ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
           target,
@@ -1073,14 +1338,8 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
         });
       },
       revive: (target) => revival.revive(target),
-      changeRole:async (target,nextRole)=>{
-        if (!context.interactions.allowsRoleChange(target, nextRole)) throw new RoleChangeError('role change is forbidden by an interaction');
-        const player=findPlayer(state,target.seat); if(!player)throw new RoleChangeError('Unknown role change target');
-        const before=player.role, beforeAlignment=player.alignment, previousInstanceId=abilityIdentityFor(player).instanceId;
-        const result=await changeRole(target,nextRole,night);
-        if(before!==nextRole)await context.interactions.afterRoleChange({target:{seat:player.seat,alive:player.alive},before,after:nextRole,beforeAlignment,previousInstanceId});
-        return result;
-      },
+      changeRole: async (target,nextRole) => (await changeRoles(context,[{seat:target.seat,nextRole}],{},night,true,granted,options.setupDependencies)).get(target.seat),
+      changeRoles: (mutations,batchOptions = {}) => changeRoles(context,mutations,batchOptions,night,false,granted,options.setupDependencies),
 
     };
     return context;
@@ -1090,7 +1349,7 @@ export function createContextFactory(deps: ContextFactoryDeps): ContextFactory {
     state, registry, buildContext, buildGrantedContext, decide, random, allowsInformation, beforeInformation:deps.beforeInformation,
     nextActionId: () => `${state.gameId}:system:${++actionSeq}`,
   });
-  return { buildContext, buildGrantedContext, buildNightContext, systemView:systems.view, runSystemAction:systems.run,
+  return { projectRelease:effects.projectRelease, finishRoleCleanup, buildContext, buildGrantedContext, buildNightContext, systemView:systems.view, runSystemAction:systems.run,
     prepareDeclarationRegistration: (player, review) => prepareDeclarationRegistration(state, review, {
       registry, buildContext, context: buildContext(player), actionId: `${state.gameId}:a${++actionSeq}`,
       queryId: `${state.gameId}:declaration-query:${++registrationPlanSeq}`,
@@ -1176,12 +1435,21 @@ function choicePresentationFor(source: ChoicePresentation): ChoicePresentation {
     ...(source.choiceTotal !== undefined ? { choiceTotal: source.choiceTotal } : {}) };
 }
 
+async function observePlayerChoice(
+  options: ChoosePlayerOptions,
+  targets: readonly PlayerRef[],
+  notify: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
+): Promise<void> {
+  if (!targets.length || options.onChosenWhen && !await options.onChosenWhen(targets)) return;
+  await notify(targets, options);
+}
+
 function createChooseContext(
   self: SelfPlayerRef,
   gateway: DecisionGateway,
   nextDecisionId: () => DecisionId,
   record: (kind:'player'|'role',selection:{seats:number[]}|{role:string}|undefined,presentation?:ActionPresentationRef,choicePresentation?:ChoicePresentation)=>void,
-  selected: (targets: readonly PlayerRef[]) => Promise<void>,
+  selected: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
   origin: PlayerChoiceOrigin = {},
   nextPresentation?: () => ActionPresentationRef,
   review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<unknown>,
@@ -1219,7 +1487,7 @@ function createChooseContext(
     if (review) picked = parsePlayerChoices(await review(question, picked), candidates, count);
     if (validatePlayers?.(picked) === false) throw new EngineContextError('reviewed choice violates an active constraint');
     record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
-    await selected(picked);
+    await observePlayerChoice(options, picked, selected);
     return picked;
   }
 

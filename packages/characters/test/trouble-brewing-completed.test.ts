@@ -226,7 +226,7 @@ describe('镇长', () => {
     let settled = false;
     const result = mayor.hooks.winClaim!(ctx, winEvent);
     void Promise.resolve(result).then(() => { settled = true; });
-    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ form: { type: 'confirmation' }, reference: expect.objectContaining({ action: 'mayor-victory', winner: 'good' }) }));
+    await vi.waitFor(() => expect(decide).toHaveBeenCalledWith(expect.objectContaining({ form: { type: 'confirmation' }, reference: expect.objectContaining({ action: 'mayor-victory', winner: 'good' }) })));
     await Promise.resolve();
     expect(settled).toBe(false);
     approve();

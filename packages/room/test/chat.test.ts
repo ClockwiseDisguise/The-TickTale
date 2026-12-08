@@ -243,7 +243,7 @@ describe('room manager chat', () => {
         [1, 1000, '同一句：“我是圣徒。”', { kind: 'storyteller', id: HOST, name: '主持' }, undefined],
         [2, 1000, '原来的收件人。', 1, { kind: 'spectator', id: SPECTATOR, name: '观众' }],
       ]);
-      expect(chats.map(event => event.publishOrder)).toEqual([f.events[0]?.publication?.publishOrder, f.events[1]?.publication?.publishOrder, f.events[3]?.publication?.publishOrder]);
+      expect(chats.map(event => event.publishOrder)).toEqual([0, 1, 3].map(index => f.events[index]?.seatRecipients.find(recipient => recipient.seat === 1)?.publishOrder));
       const dawn = history.events.find(event => event.kind === 'journal' && event.entry.event.type === 'phase.changed' && event.entry.event.stage === 'dawn');
       expect(dawn?.publishOrder).toBeGreaterThan(chats[1]!.publishOrder);
       expect(dawn?.publishOrder).toBeLessThan(chats[2]!.publishOrder);

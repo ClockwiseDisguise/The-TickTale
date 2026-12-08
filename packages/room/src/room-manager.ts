@@ -117,7 +117,7 @@ export interface RoomChatEvent {
   /** 未开局时没有对局时钟或局内历史。 */
   readonly position?: GameSession['chatPosition'];
   readonly publication?: PublishedChat;
-  readonly seatRecipients: readonly { readonly accountId: AccountId; readonly seat: number }[];
+  readonly seatRecipients: readonly { readonly accountId: AccountId; readonly seat: number; readonly publishOrder?: number }[];
   readonly roomId: RoomId;
   /** 未开局时为 undefined；聊天记录本身按房间保存，跨开局连续。 */
   readonly gameId?: GameId;
@@ -255,7 +255,7 @@ export interface RoomManager {
   readChatReceipt(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, operation: ChatOperation): Promise<ChatReceipt | undefined>;
   /** 按频道游标拉取聊天页；私聊只允许查看自己参与的线程。 */
   getChatHistory(roomId: RoomId, actorId: AccountId, channel: ChatChannelInput, afterOffset: number, limit: number): Promise<ChatPage>;
-  setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean, guard?: SeatActionGuard): Promise<void>;
+  setVote(roomId: RoomId, actorId: AccountId, voteId: string, raised: boolean, useDeadVote: boolean, votesOrGuard?: number | SeatActionGuard, guard?: SeatActionGuard): Promise<void>;
   advanceVote(roomId: RoomId, actorId: AccountId, voteId: string): Promise<void>;
   setStorytellerMode(roomId: RoomId, actorId: AccountId, mode: StorytellerMode): Promise<void>;
   setRoutineConfirmation(roomId: RoomId, actorId: AccountId, confirmRoutineActions: boolean): Promise<RoomView>;
@@ -1344,7 +1344,8 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         deliveredOperations.set(session, committed);
       }
       const seatRecipients = room.members.flatMap(candidate => candidate.seat !== null && recipients.includes(candidate.accountId)
-        && !isHumanStoryteller(room, candidate.accountId) ? [{ accountId: candidate.accountId, seat: candidate.seat }] : []);
+        && !isHumanStoryteller(room, candidate.accountId) ? [{ accountId: candidate.accountId, seat: candidate.seat,
+          ...(session && publication ? {publishOrder: session.seatHistoryHead(candidate.seat, candidate.accountId)} : {}) }] : []);
       try {
         const pushed = deps.onChat?.({ roomId: id, ...(session && publication ? { gameId: session.gameId, position: session.chatPosition, publication } : {}),
           channel: resolved.kind, recipients, entry, seatRecipients, ...(receipt ? { operationId: receipt.operationId, receipt } : {}) });
@@ -1357,11 +1358,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       const resolved = chatChannel(room, member, channel, false);
       return chat.history(member.accountId, resolved, { afterOffset, limit });
     },
-    async setVote(id, actorId, voteId, raised, useDeadVote, guard) {
+    async setVote(id, actorId, voteId, raised, useDeadVote, votesOrGuard, guard) {
       const { room, member, session } = await loadSession(id, actorId);
       if (member.seat === null || isHumanStoryteller(room, actorId)) throw new RoomError('forbidden', 'only seated players can vote');
-      guardAction(id, room, session, actorId, guard);
-      session.setVote(member.seat, voteId, raised, useDeadVote);
+      guardAction(id, room, session, actorId, typeof votesOrGuard === 'object' ? votesOrGuard : guard);
+      session.setVote(member.seat, voteId, raised, useDeadVote, typeof votesOrGuard === 'number' ? votesOrGuard : undefined);
     },
     async advanceVote(id, actorId, voteId) {
       const { room, session } = await loadSession(id, actorId);

@@ -78,6 +78,9 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
     case 'roleInPlay': return told(`${role(info.roleId)}在场`);
+    case 'abilityGrant': return viewer === 'storyteller'
+      ? `已告知${actor}：${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力。`
+      : `你${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力：`;
     case 'teamRecognition': case 'evilRecognition': return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
     // A bluff receipt does not expose whether its authorized roles were actually in play.
     case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';

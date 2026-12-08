@@ -36,6 +36,8 @@ export interface SetupRequirement {
 }
 
 export interface SetupModifier {
+  /** Deal good seats first and allocate base minions before ordinary setup. */
+  readonly deferredMinionSetup?: true;
   readonly dynamic?: (view: SetupCandidateView, choices: Readonly<Record<string, RoleId>>) => Pick<SetupModifier, 'extraRoles' | 'outsiderDelta'>;
   readonly maxInstances?: number;
   readonly seatTopology?: 'evil-contiguous-demon-interior';
@@ -49,11 +51,13 @@ export interface SetupModifier {
   readonly requirements?: readonly SetupRequirement[];
 }
 
+export type ProvidedAbilityView = Pick<import('./plugin-context.js').PluginContext, 'character' | 'state' | 'players' | 'self' | 'ability'>;
+
 export interface CharacterPlugin {
   /** Pure eligibility check for private information delivered to this carrier. */
   readonly informationReception?: (ctx: import('./plugin-context.js').PluginContext, message: import('../journal/index.js').GameInformation) => boolean;
   readonly recognition?: import('../system/recognition.js').CharacterRecognition;
-  readonly providedAbilities?: (ctx: import('./plugin-context.js').PluginContext) => readonly RoleId[];
+  readonly providedAbilities?: (ctx: ProvidedAbilityView) => readonly RoleId[];
   /** Use the recipient's communicated identity for private information presentation. */
   readonly concealedInformationSource?: true;
   readonly grimoire?: import('./grimoire.js').CharacterGrimoire;

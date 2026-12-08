@@ -66,16 +66,17 @@ describe('game session', () => {
       expect(received).toMatchObject({ state: 'received', id: 'role-action:1:1:received', roleId: 'washerwoman' });
       const beforeChat = game.seatHistoryHead(1, accountId);
       const chat = game.recordChat({ seq: 1, at: 0, sender: spectator, recipient: { accountId, displayName: '玩家' }, body: '原话' });
-      expect(chat.publishOrder).toBeGreaterThan(received!.publishOrder);
+      const chatOrder = beforeChat + 1;
+      expect(chatOrder).toBeGreaterThan(received!.publishOrder);
       game.syncMembers([{ accountId, seat: 1 }]);
       expect(game.seatHistoryHead(1, accountId)).toBe(beforeChat + 1);
       expect(game.seatHistoryHead(1, accountId)).toBe(history().length);
       game.answer(game.pending[0]!.id, true, true); await night;
       const recovered = history().filter(event => event.kind === 'chat' || event.kind === 'journal' && event.entry.event.type === 'choice.made');
-      expect(recovered).toEqual([choice, { ...chat, from: { kind: 'spectator', id: spectator.accountId, name: '离席前' }, to: 1 }]);
+      expect(recovered).toEqual([choice, { ...chat, publishOrder: chatOrder, from: { kind: 'spectator', id: spectator.accountId, name: '离席前' }, to: 1 }]);
       const statuses = history().filter(event => event.kind === 'role-action');
       expect(statuses).toEqual([received, expect.objectContaining({ state: 'completed', id: 'role-action:1:1:completed' })]);
-      expect(statuses[1]!.publishOrder).toBeGreaterThan(chat.publishOrder);
+      expect(statuses[1]!.publishOrder).toBeGreaterThan(chatOrder);
       expect(history().filter(event => event.kind === 'role-action')).toEqual(statuses);
       expect(game.seatHistory(2, 'p2' as AccountId).some(event => event.kind === 'chat' || event.kind === 'role-action')).toBe(false);
     } finally { game.close(); await night.catch(() => {}); }

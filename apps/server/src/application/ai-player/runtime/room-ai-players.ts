@@ -65,7 +65,7 @@ interface NominationFlight {
 const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate' && task.kind !== 'teamGuess';
 const paused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
 const voteQualification = (task: PlayerActionTask) => task.kind === 'vote'
-  ? JSON.stringify([task.canRaise, task.deadVoteAvailable, task.isDead]) : undefined;
+  ? JSON.stringify([task.canRaise, task.deadVoteAvailable, task.isDead, task.maxVotes, task.consumeDeadVote]) : undefined;
 const beforeVoteCursor = (game: GameDto | null | undefined, seat: number) =>
   !!game?.voting && game.voting.order.indexOf(seat) > game.voting.cursor;
 
@@ -254,11 +254,11 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     // Polls may straddle a transition. Only the newest observed window can compete.
     const newest = entries.reduce((a, b) => b.game.dayNumber > a.game.dayNumber ||
       (b.game.dayNumber === a.game.dayNumber && b.game.nominations.length > a.game.nominations.length) ? b : a);
-    const { dayNumber, nominations, players, phaseDeadline } = newest.game;
+    const { dayNumber, nominations, phaseDeadline } = newest.game;
     const round = JSON.stringify([dayNumber, nominations.length]);
     const count = nominationRounds.get(round) ?? { asks: 0, usedFallback: false };
-    const living = new Set(players.filter(player => player.alive).map(player => player.seat));
-    const limit = Math.min(timing.nominationMaxAsksPerRound, hosts.filter(host => living.has(host.seat.seat)).length);
+    const eligibleSeats = new Set(entries.filter(({game}) => game.dayNumber === dayNumber && game.nominations.length === nominations.length).map(({host}) => host.seat.seat));
+    const limit = Math.min(timing.nominationMaxAsksPerRound, eligibleSeats.size);
     const fallback = !count.usedFallback && !nominations.length && phaseDeadline !== undefined &&
       now() < phaseDeadline && phaseDeadline - now() <= timing.nominationFallbackWindowMs;
     if (count.asks >= limit && !fallback) return;
@@ -307,7 +307,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     const state = opportunity(host, plan.key);
     if (state.active) return;
     let localVote: PlayerActionAnswer | undefined;
-    const shortcut = (game?: GameDto) => shortcutVoteAnswer(current(host.seat, game), plan, host.seat.turns.read().state, timing);
+    const shortcut = (game?: GameDto) => shortcutVoteAnswer(current(host.seat, game), plan);
     const qualification = voteQualification(plan.task);
     if (qualification !== state.qualification) state.needsDefault = false;
     if (state.needsDefault) {

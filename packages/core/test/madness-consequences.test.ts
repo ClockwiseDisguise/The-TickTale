@@ -4,6 +4,8 @@ import { mutant } from '../../characters/src/outsiders/mutant.js';
 import { cerenovus } from '../../characters/src/minions/cerenovus.js';
 import { createStubDecisionGateway } from '../src/testing/index.js';
 import { createDecisionGateway } from '../src/ports/decision-gateway.js';
+import { projectGameView } from '../src/view/projector.js';
+import { recordGameEvent } from '../src/journal/index.js';
 import { createGameLoop } from '../src/engine/game-loop.js';
 import { transitionPhase } from '../src/engine/phase-machine.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
@@ -115,16 +117,17 @@ describe('generic madness consequences in the production host', () => {
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'execution.resolved')).toHaveLength(1);
   });
 
-  it('cancels a ballot after a generic immediate execution while preserving spent and unspent ghost votes', async () => {
+  it.each(['public','blind'] as const)('preserves spent and unspent ghost votes after an immediate execution cancels a %s ballot', async visibility => {
     const state = testState('day', 1, [
       testPlayer(1, { role: 'imp', alignment: 'evil' }), testPlayer(2, { role: 'custom-execution' }),
       testPlayer(3), testPlayer(4), testPlayer(5),
       testPlayer(6, { alive: false, votes: 1 }), testPlayer(7, { alive: false, votes: 1 }),
     ]);
+    for (const seat of [6,7]) recordGameEvent(state, {audience: {kind:'public'}, event: {type:'life.announced', seat, alive:false}});
     state.dayState.acceptedNomination = { nominator: 4, nominee: 5, token: 'accepted' };
     const registry = makeRegistry([
       { id: 'imp', team: 'demon', hooks: {} },
-      { id: 'custom-execution', team: 'townsfolk', hooks: { onMadness: async () => ({ immediateExecution: { seat: 3, alive: true } }) } },
+      { id: 'custom-execution', team: 'townsfolk', hooks: { passive: {voteVisibility: () => visibility}, onMadness: async () => ({ immediateExecution: { seat: 3, alive: true } }) } },
     ]);
     const gateway = createDecisionGateway();
     const host = createTestHost(state, registry, gateway);
@@ -141,6 +144,13 @@ describe('generic madness consequences in the production host', () => {
       expect(state.dayState).toMatchObject({ pendingExecution: null, executedToday: true, nominations: [] });
       expect(state.dayState.acceptedNomination).toBeUndefined();
       expect(state.journal.entries.some(entry => entry.event.type === 'vote.cast')).toBe(false);
+      const balances = () => projectGameView(state,{kind:'spectator'}).players.slice(5).map(p=>p.deadVoteAvailable);
+      expect(balances()).toEqual([visibility === 'blind',true]);
+      await loop.endDay();
+      expect(balances()).toEqual([false,true]);
+      await loop.enterNight();
+      await host.factory.buildContext(state.players[1]!).revive({seat:6,alive:false});
+      expect(balances()).toEqual([false,true]);
       expect(state.journal.entries.filter(entry => entry.event.type === 'execution.resolved')).toHaveLength(1);
     } finally { gateway.close(); await ballot.catch(() => {}); }
   });

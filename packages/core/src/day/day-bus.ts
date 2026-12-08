@@ -1,17 +1,20 @@
-import { activeGrantedAbilities, hasRetainedAbility, hasRetainedAbilityLink, isAbilitySilenced } from '../plugin/ability-presence.js';
+import { abilityPresent, activeAbilityBindings, grantedAbilityPresent, hasRetainedAbility, hasRetainedAbilityLink, isAbilitySilenced } from '../plugin/ability-presence.js';
+import { abilityIdentityFor } from '../status/effect-runtime.js';
 import type { GrantedAbility } from '../plugin/granted-ability.js';
-import type { GameState } from '../domain/game-state.js';
+import type { DayDelivery, GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { recordGameEvent } from '../journal/index.js';
 import type { JournalInput } from '../journal/index.js';
 import type {
   DawnEvent,
+  CharacterHooks,
   DuskEvent,
   ExecutionEvent,
   NominationEvent,
   PublicClaimEvent,
   VoteDraft,
   VoteResultEvent,
+  PostVoteEvent,
 } from '../plugin/hooks.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -28,11 +31,12 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
  * `DawnEvent` / `DuskEvent` 现在是空壳，真有角色要用再加字段。
  */
 export type DayEvent =
-  | ({ readonly type: 'nomination' } & NominationEvent)
+  | ({ readonly type: 'nomination'; readonly publicAttemptOnly?: true } & NominationEvent)
   | ({ readonly type: 'execution' } & ExecutionEvent)
   | ({ readonly type: 'executionCommitted' } & ExecutionEvent)
   | ({ readonly type: 'publicClaim' } & PublicClaimEvent)
   | ({ readonly type: 'voteResult' } & VoteResultEvent)
+  | ({ readonly type: 'postVote' } & PostVoteEvent)
   | ({ readonly type: 'dawn' } & DawnEvent)
   | ({ readonly type: 'dusk' } & DuskEvent);
 
@@ -49,16 +53,19 @@ export interface DayBusDeps {
 }
 
 /**
- * 一次分发的结论。目前只有提名能产生中断：`onNomination` 返回
- * `immediateExecution` 时，宿主据此跳过投票、走标准处决结算并关闭当日
- * 提名；白天仍由说书人的 `endDay` 收尾（`onDusk` / `dusk` 检查点不在
- * 提名命令里跑）。
+ * 提名与计票后的能力窗口都可请求立即处决；宿主处理标准处决与胜负检查。
+ * 提名前的打断跳过投票，计票后的请求保留已提交的提名结果。
  */
 export interface DayEmitResult {
   readonly immediateExecution: PlayerRef | null;
 }
 
 const CONTINUE: DayEmitResult = { immediateExecution: null };
+const listeners = {
+  nomination: 'onNomination', voteResult: 'onVoteResult', postVote: 'onPostVote',
+  execution: 'onExecution', executionCommitted: 'onExecutionCommitted', publicClaim: 'onPublicClaim',
+  dawn: 'onDawn', dusk: 'onDusk',
+} as const;
 
 export interface DayBus {
   /**
@@ -77,15 +84,14 @@ export interface DayBus {
    * `dawn` / `dusk` 不落。钩子按座位序串行 `await`，抛错原样上抛、后面的
    * 成员不再被询问 —— 与夜晚管线同一约定，房间层当命令错误报出去。
    *
-   * `onNomination` 返回 `immediateExecution` 是唯一的中断：提名现场被
+   * `onNomination` 返回 `immediateExecution` 时，提名现场被
    * 能力打断，总线立即停止分发（后续成员不再收到这次提名），把目标座位
-   * 交给宿主。可信角色自行判断醉毒时是否提出请求。其他事件永远返回
-   * `CONTINUE`。
+   * 交给宿主。`onPostVote` 也可请求处决，此时计票已提交。可信角色自行判断醉毒时是否提出请求。
    *
    * 总线只分发、不裁断：提名是否合法、处决要不要走死亡结算，都归宿主
    * 命令层 —— 它把事实落定、把事件 emit 过来，总线忠实转发。
    */
-  emit(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): Promise<DayEmitResult>;
+  emit(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}, progress?: DayDelivery): Promise<DayEmitResult>;
 
   /**
    * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
@@ -93,7 +99,7 @@ export interface DayBus {
    * 整项提名无效。醉毒拥有者也被询问，由插件判断是否产生判词。询问过程不落日志、不改
    * `dayState` —— 由调用方按结算后的票数算门槛并把结论写进 `voteResult`。
    */
-  settleVotes(draft: VoteDraft): Promise<boolean>;
+  settleVotes(draft: VoteDraft, stagedAudit?: JournalInput[]): Promise<boolean>;
 }
 
 /**
@@ -105,192 +111,88 @@ export interface DayBus {
  * 任何一晚独有的状态，受众每次分发现读，跨整个白天复用同一个实例。
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
-  const emit = async (event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): Promise<DayEmitResult> => {
+  const emit: DayBus['emit'] = async (event, facts, progress) => {
+    if (progress?.finished) return CONTINUE;
     const entry = journalInputFor(event, facts);
-    if (entry) {
+    if (entry && !progress?.journaled) {
       recordGameEvent(state, entry);
-    }
-
-    // 受众在循环开始时一次取齐：分发中途的
-    // 生死变化不再改变这次的受众。`dawn` / `dusk` / `publicClaim` 另外覆盖
-    // 声明了 `actsWhileDead` 的死者 —— 月之子在死后第一个白天公开选择，
-    // 这条公开声明必须送回它自己才能落定。
-    const audience = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim'
-      ? state.players.filter(player => player.alive
-        || deps.registry.get(player.role)?.actsWhileDead === true || hasRetainedAbilityLink(state, deps.registry, player))
-      : state.players.filter(player => player.alive || hasRetainedAbilityLink(state, deps.registry, player));
-    for (const player of audience) {
-      const hooks = deps.registry.get(player.role)?.hooks;
-      if (!hooks || isAbilitySilenced(state, deps.registry, player.seat, player.role)) {
-        continue;
+      if (event.type === 'voteResult' && event.tallyConcealed) {
+        recordGameEvent(state, {audience: {kind: 'public'}, event: {
+          type: 'vote.completed', nominator: event.nominator.seat, nominee: event.nominee.seat,
+          visibility: event.visibility ?? 'public',
+        }});
       }
-      // 每种事件各一个分支：先确认钩子存在再建上下文（构建是引擎接缝，
-      // 不为用不上的成员白跑），事件在分支里已按判别符收窄。
-      switch (event.type) {
-        case 'nomination': {
-          if (!hooks.onNomination) break;
-          const response = await hooks.onNomination(
-            await deps.buildContext(player),
-            event,
-          );
-          // 可信插件自行决定醉毒时是否请求处决，也负责首次提名的记账。
-          if (response?.immediateExecution) {
-            // 提名被能力当场打断：后面的成员不再收到这次提名，宿主接管
-            // 处决结算与白天收尾。
-            return { immediateExecution: response.immediateExecution };
-          }
-          break;
-        }
-        case 'execution': {
-          if (!hooks.onExecution) break;
-          await hooks.onExecution(
-            await deps.buildContext(player),
-            event,
-          );
-          break;
-        }
-        case 'executionCommitted': {
-          if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await deps.buildContext(player), event);
-          break;
-        }
-        case 'voteResult': {
-          if (!hooks.onVoteResult) break;
-          await hooks.onVoteResult(
-            await deps.buildContext(player),
-            event,
-          );
-          break;
-        }
-        case 'publicClaim': {
-          if (!hooks.onPublicClaim) break;
-          await hooks.onPublicClaim(
-            await deps.buildContext(player),
-            event,
-          );
-          break;
-        }
-        case 'dawn': {
-          if (!hooks.onDawn) break;
-          await hooks.onDawn(
-            await deps.buildContext(player),
-            event,
-          );
-          break;
-        }
-        case 'dusk': {
-          if (!hooks.onDusk) break;
-          await hooks.onDusk(
-            await deps.buildContext(player),
-            event,
-          );
-          break;
-        }
-      }
+      if (progress) progress.journaled = true;
     }
+    if (event.type === 'nomination' && event.publicAttemptOnly) return CONTINUE;
 
-    if (deps.buildGrantedContext) {
-      const grantedAudience = activeGrantedAbilities(state, deps.registry);
-      for (const grant of grantedAudience) {
-        const hooks = deps.registry.get(grant.role)?.hooks;
-        if (!hooks) continue;
-        switch (event.type) {
-          case 'nomination': {
-            if (!hooks.onNomination) break;
-            const response = await hooks.onNomination(await deps.buildGrantedContext(grant), event);
-            if (response?.immediateExecution) return { immediateExecution: response.immediateExecution };
-            break;
-          }
-          case 'execution': {
-            if (hooks.onExecution) await hooks.onExecution(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-          case 'executionCommitted': {
-            if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-          case 'voteResult': {
-            if (hooks.onVoteResult) await hooks.onVoteResult(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-          case 'publicClaim': {
-            if (hooks.onPublicClaim) await hooks.onPublicClaim(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-          case 'dawn': {
-            if (hooks.onDawn) await hooks.onDawn(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-          case 'dusk': {
-            if (hooks.onDusk) await hooks.onDusk(await deps.buildGrantedContext(grant), event);
-            break;
-          }
-        }
+    const deliver = async (id: string, hooks: CharacterHooks, context: () => PluginContext | Promise<PluginContext>) => {
+      if (progress?.delivered.includes(id)) return CONTINUE;
+      // The callback may mutate private state before failing. Retrying the command
+      // resumes with the next listener, never re-entering an attempted callback.
+      progress?.delivered.push(id);
+      return dispatchDayHook(event, hooks, context);
+    };
+    const includeDeadActors = event.type === 'dawn' || event.type === 'dusk' || event.type === 'publicClaim';
+    const bindings = activeAbilityBindings(state, deps.registry, deps, {
+      includePlayer: player => event.type === 'postVote'
+        ? abilityPresent(state, deps.registry, player)
+        : !isAbilitySilenced(state, deps.registry, player.seat, player.role)
+          && (player.alive || (includeDeadActors && deps.registry.get(player.role)?.actsWhileDead === true)
+            || hasRetainedAbilityLink(state, deps.registry, player)),
+      includeGrant: grant => event.type !== 'postVote' || grant.mode === 'actual',
+    });
+    for (const entry of bindings) {
+      const hooks = entry.plugin.hooks;
+      if (!hooks[listeners[event.type]]) continue;
+      if (event.type === 'postVote') {
+        if (entry.player && !abilityPresent(state, deps.registry, entry.player)) continue;
+        if (entry.grant && !grantedAbilityPresent(state, deps.registry, entry.grant)) continue;
       }
+      const id = entry.grant ? entry.grant.id : (progress ? abilityIdentityFor(entry.player!).instanceId : '');
+      const result = await deliver(id, hooks, entry.buildContext);
+      if (result.immediateExecution) return result;
     }
-
+    if (progress) progress.finished = true;
     return CONTINUE;
   };
 
-  const settleVotes = async (draft: VoteDraft): Promise<boolean> => {
+  const settleVotes: DayBus['settleVotes'] = async (draft, stagedAudit) => {
+    const audit: JournalInput[] = [];
     let invalidated = false;
-    for (const player of state.players.filter(player => player.alive || hasRetainedAbility(state, deps.registry, player))) {
-      const rule = deps.registry.get(player.role)?.hooks.passive?.voteSettlement;
-      if (!rule || isAbilitySilenced(state, deps.registry, player.seat, player.role)) {
-        continue;
-      }
-      const ctx = await deps.buildContext(player);
+    const bindings = activeAbilityBindings(state, deps.registry, deps, {
+      includePlayer: player => !isAbilitySilenced(state, deps.registry, player.seat, player.role)
+        && (player.alive || hasRetainedAbility(state, deps.registry, player)),
+    });
+    for (const entry of bindings) {
+      const rule = entry.plugin.hooks.passive?.voteSettlement;
+      if (!rule) continue;
+      const ctx = await entry.buildContext();
       const before = draft.ballots.map(ballot => ballot.votes);
       if (await rule(ctx, draft)) {
         invalidated = true;
-        recordGameEvent(state, {
-          audience: {kind: 'truth'}, actorSeat: player.seat,
+        audit.push({
+          audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}),
           event: {
-            type: 'rule.applied', abilityKey: 'voteSettlement', role: player.role,
+            type: 'rule.applied', abilityKey: 'voteSettlement', role: entry.role,
             rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
           },
         });
       }
       draft.ballots.forEach((ballot, index) => {
         if (ballot.votes === before[index] || !Number.isSafeInteger(ballot.votes)) return;
-        recordGameEvent(state, {
-          audience: {kind: 'truth'}, actorSeat: player.seat,
+        audit.push({
+          audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}),
           event: {
-            type: 'rule.applied', abilityKey: 'voteSettlement', role: player.role,
+            type: 'rule.applied', abilityKey: 'voteSettlement', role: entry.role,
             rule: 'ballotAdjusted', targetSeat: ballot.voter.seat,
             votesBefore: before[index]!, votesAfter: ballot.votes,
           },
         });
       });
     }
-    if (deps.buildGrantedContext) {
-      for (const grant of activeGrantedAbilities(state, deps.registry)) {
-        const rule = deps.registry.get(grant.role)?.hooks.passive?.voteSettlement;
-        if (!rule) continue;
-        const ctx = await deps.buildGrantedContext(grant);
-        const before = draft.ballots.map(ballot => ballot.votes);
-        if (await rule(ctx, draft)) {
-          invalidated = true;
-          recordGameEvent(state, {
-            audience: {kind: 'truth'}, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}),
-            event: {
-              type: 'rule.applied', abilityKey: 'voteSettlement', role: grant.role,
-              rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
-            },
-          });
-        }
-        draft.ballots.forEach((ballot, index) => {
-          if (ballot.votes === before[index] || !Number.isSafeInteger(ballot.votes)) return;
-          recordGameEvent(state, {
-            audience: {kind: 'truth'}, ...(grant.seat > 0 ? { actorSeat: grant.seat } : {}),
-            event: {
-              type: 'rule.applied', abilityKey: 'voteSettlement', role: grant.role,
-              rule: 'ballotAdjusted', targetSeat: ballot.voter.seat,
-              votesBefore: before[index]!, votesAfter: ballot.votes,
-            },
-          });
-        });
-      }
-    }
+    if (stagedAudit) stagedAudit.push(...audit);
+    else for (const entry of audit) recordGameEvent(state, entry);
     return invalidated;
   };
 
@@ -308,6 +210,38 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
  * `dawn` / `dusk` 不落条目：昼夜切换的公开条目是阶段状态机（game-loop）的
  * 记录点 —— 它才知道确切的切换时刻，入夜 / 天亮的 day / phase 戳才盖得对。
  */
+async function dispatchDayHook(event: DayEvent, hooks: CharacterHooks, context: () => PluginContext | Promise<PluginContext>): Promise<DayEmitResult> {
+  switch (event.type) {
+    case 'nomination':
+    case 'postVote': {
+      const response = event.type === 'nomination'
+        ? hooks.onNomination && await hooks.onNomination(await context(), event)
+        : hooks.onPostVote && await hooks.onPostVote(await context(), event);
+      if (response?.immediateExecution) return { immediateExecution: response.immediateExecution };
+      break;
+    }
+    case 'voteResult':
+      if (hooks.onVoteResult) await hooks.onVoteResult(await context(), event);
+      break;
+    case 'execution':
+      if (hooks.onExecution) await hooks.onExecution(await context(), event);
+      break;
+    case 'executionCommitted':
+      if (hooks.onExecutionCommitted) await hooks.onExecutionCommitted(await context(), event);
+      break;
+    case 'publicClaim':
+      if (hooks.onPublicClaim) await hooks.onPublicClaim(await context(), event);
+      break;
+    case 'dawn':
+      if (hooks.onDawn) await hooks.onDawn(await context(), event);
+      break;
+    case 'dusk':
+      if (hooks.onDusk) await hooks.onDusk(await context(), event);
+      break;
+  }
+  return CONTINUE;
+}
+
 function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}): JournalInput | undefined {
   const audience = {kind: 'public'} as const;
   switch (event.type) {
@@ -321,7 +255,8 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
         type: 'execution.resolved', seat: event.player.seat, died: facts.executionDied,
       }};
     case 'voteResult':
-      return {audience, event: {
+      return {audience: event.tallyConcealed ? {kind: 'truth'} : audience, event: {
+        ...(event.tallyConcealed ? {tallyConcealed: true, visibility: event.visibility} : {}),
         type: 'vote.settled', nominator: event.nominator.seat, nominee: event.nominee.seat,
         votes: event.votes, threshold: event.threshold, result: event.result,
         tied: event.tied, invalidated: event.invalidated,
@@ -340,6 +275,7 @@ function journalInputFor(event: DayEvent, facts?: {executionDied: boolean; execu
     case 'dawn':
     case 'dusk':
     case 'executionCommitted':
+    case 'postVote':
       return undefined;
   }
 }

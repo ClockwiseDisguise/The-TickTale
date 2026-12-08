@@ -91,8 +91,8 @@ describe('Boffin independent ability', () => {
     await h.control().kill({ seat: 1, alive: true });
     expect(h.engine.state.grantedAbilities ?? []).toEqual([]);
     expect(h.engine.state.players[2]!.status.effects.some(e => e.source.key === 'gift' && e.state === 'active')).toBe(false);
-    expect(h.messages(1)).toContainEqual({ type: 'roleInPlay', role: 'gift' });
-    expect(h.messages(5)).toContainEqual({ type: 'roleInPlay', role: 'gift' });
+    expect(h.messages(1)).toContainEqual({ type: 'abilityGrant', role: 'gift', direction: 'given' });
+    expect(h.messages(5)).toContainEqual({ type: 'abilityGrant', role: 'gift', direction: 'received' });
   });
 
   it('transfers to a newly created Demon and revokes an old living carrier', async () => {

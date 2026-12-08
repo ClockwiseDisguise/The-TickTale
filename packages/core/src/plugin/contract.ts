@@ -12,9 +12,9 @@ const TEAMS: readonly Team[] = [
   'fabled',
 ];
 
-const FUNCTION_HOOKS: readonly string[] = ['winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
+const FUNCTION_HOOKS: readonly string[] = ['onAbilityTriggered', 'winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
   'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onPrivateVisit',
-  'onSetup',
+  'onSetup', 'onDealIdentity', 'onPreSetup',
   'onFirstNight',
   'onNight',
   'onNightSchedule',
@@ -31,6 +31,7 @@ const FUNCTION_HOOKS: readonly string[] = ['winTransform', 'onFinalVerdict', 'on
   'onExecutionCommitted',
   'onPublicClaim',
   'onVoteResult',
+  'onPostVote',
   'onDawn',
   'onDusk',
   'onStatusRegistration',
@@ -42,7 +43,7 @@ const FUNCTION_HOOKS: readonly string[] = ['winTransform', 'onFinalVerdict', 'on
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteSettlement', 'informationPolicy', 'expectedNightWake'];
+const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'informationPolicy', 'expectedNightWake', 'dayPolicy'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'informationReception',
@@ -65,7 +66,7 @@ const NIGHT_HOOK_ORDERS: readonly (readonly [string, string])[] = [
   ['onNight', 'order'],
 ];
 
-const SETUP_FIELDS: readonly string[] = ['dynamic', 'maxInstances', 'seatTopology',
+const SETUP_FIELDS: readonly string[] = ['deferredMinionSetup', 'dynamic', 'maxInstances', 'seatTopology',
   'outsiderDelta',
   'minionDelta',
   'extraRoles',
@@ -332,9 +333,9 @@ function validateCharacterAt(
 function validateDayAbilities(value: unknown, path: string, issues: CharacterContractIssue[]): void {
   const invalid = (at: string, message: string) => add(issues, at, 'invalid-day-abilities', message);
   if (!isRecord(value)) { invalid(path, 'dayAbilities must be an object'); return; }
-  const fields = ['declarations', 'visits', 'project', 'actual', 'nominationReference', 'preview'];
+  const fields = ['declarations', 'visits', 'project', 'actual', 'nominationReference', 'preview', 'publicPolicy'];
   for (const field of Object.keys(value)) if (!fields.includes(field)) invalid(`${path}.${field}`, 'unknown day ability field');
-  for (const field of ['project', 'actual', 'nominationReference', 'preview']) {
+  for (const field of ['project', 'actual', 'nominationReference', 'preview', 'publicPolicy']) {
     if (value[field] !== undefined && typeof value[field] !== 'function') invalid(`${path}.${field}`, 'must be a function');
   }
   const stages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'];
@@ -493,6 +494,9 @@ function validatePassive(
     add(issues, `${path}.suppressDeath`, 'invalid-passive', 'passive.suppressDeath must be a function');
   }
 
+  if (value.voteVisibility !== undefined && typeof value.voteVisibility !== 'function') {
+    add(issues, `${path}.voteVisibility`, 'invalid-passive', 'passive.voteVisibility must be a function');
+  }
   if (value.voteSettlement !== undefined && typeof value.voteSettlement !== 'function') {
     add(
       issues,
@@ -500,6 +504,9 @@ function validatePassive(
       'invalid-passive',
       'passive.voteSettlement must be a function',
     );
+  }
+  if (value.dayPolicy !== undefined && typeof value.dayPolicy !== 'function') {
+    add(issues, `${path}.dayPolicy`, 'invalid-passive', 'passive.dayPolicy must be a function');
   }
 }
 
@@ -525,6 +532,8 @@ function validateSetup(
     }
   }
 
+  if (value.deferredMinionSetup !== undefined && value.deferredMinionSetup !== true)
+    add(issues, path + '.deferredMinionSetup', 'invalid-setup', 'deferredMinionSetup must be true');
   if (value.dynamic !== undefined && typeof value.dynamic !== 'function')
     add(issues, path + '.dynamic', 'invalid-setup', 'dynamic must be a pure function');
   if (value.maxInstances !== undefined && (typeof value.maxInstances !== 'number' || !Number.isSafeInteger(value.maxInstances) || value.maxInstances < 1 || value.maxInstances > 20))

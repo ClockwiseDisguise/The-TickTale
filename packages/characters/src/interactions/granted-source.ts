@@ -1,11 +1,13 @@
 import type { InteractionHooks, InteractionRule, PluginContext } from '@ticktale/core';
 import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 
-export function comesFromGrantedRole(ctx: PluginContext, role: string): boolean {
+export function comesFromGrantedRole(ctx: Pick<PluginContext, 'grantedAbilities' | 'ability'>, role: string): boolean {
   let grant = ctx.grantedAbilities?.find(g => g.id === ctx.ability.instanceId);
   const visited = new Set<string>();
-  while (grant?.granter && !visited.has(grant.id)) {
+  while (grant && !visited.has(grant.id)) {
     visited.add(grant.id);
+    if (grant.sourceRole === role) return true;
+    if (!grant.granter) break;
     if (grant.granter.role === role) return true;
     grant = ctx.grantedAbilities?.find(g => g.id === grant!.granter!.instanceId);
   }

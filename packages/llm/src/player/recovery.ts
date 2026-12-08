@@ -180,7 +180,7 @@ function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixe
   if (Object.hasOwn(row, 'silent')) throw new Error('行动不可使用 silent');
   const fields = {
     choosePlayers: ['seats'], chooseRole: ['roleId'], chooseAlignment: ['alignment'], nominate: ['targetSeat'],
-    vote: ['raised', 'useDeadVote'], ability: ['optionId'], teamGuess: ['guesses'], confirm: [],
+    vote: ['raised', 'useDeadVote', 'votes'], ability: ['optionId'], teamGuess: ['guesses'], confirm: [],
   } as const;
   const allowed = row.kind === 'skip' ? ['kind'] : ['kind', ...fields[task.kind]];
   return parseDecisionAnswer(pick(row, allowed, 'answer', fixes), task);

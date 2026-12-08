@@ -1,11 +1,10 @@
 import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
 import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
-import { buildActionCandidateHints, parseDecisionAnswer, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext, type PlayerState } from '@ticktale/llm/player';
+import { buildActionCandidateHints, parseDecisionAnswer, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
 import { mapGameSnapshot } from '../../rooms/view-mapper.js';
 import { optionalWindow, running } from './room-ai-player-reference.js';
-import { playerTiming, type PlayerTiming } from './player-timing.js';
 import { randomIndex } from './speech-timing.js';
 
 export function createSeatActionBindings(manager: RoomManager) {
@@ -52,7 +51,7 @@ function bindSeatActions(manager: RoomManager, playerId: AccountId, roomId: Room
           admission = settlement = manager.answerDecision(roomId, playerId, command.decisionId as DecisionId, command.answer, guard);
           break;
         case 'vote.set':
-          admission = settlement = manager.setVote(roomId, playerId, command.voteId, command.raised, command.useDeadVote, guard);
+          admission = settlement = manager.setVote(roomId, playerId, command.voteId, command.raised, command.useDeadVote, command.votes, guard);
           break;
         case 'grimoire.open':
         case 'grimoire.finish':
@@ -183,7 +182,8 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
       const deadVoteAvailable = own.deadVoteAvailable === true;
       plans.push({ key: 'vote-' + vote.id, voteId: vote.id, deadlineAt,
         task: { kind: 'vote', nominator: vote.nominator, nominee: vote.nominee, isDead: !own.alive, deadVoteAvailable,
-          canRaise: (own.alive || deadVoteAvailable) && game.butlerVote?.unlocked !== false } });
+          ...(self.dayPolicy ? {maxVotes: self.dayPolicy.maxVotesPerNomination, consumeDeadVote: self.dayPolicy.consumeDeadVote} : {}),
+          canRaise: (own.alive || deadVoteAvailable || self.dayPolicy?.consumeDeadVote === false) && game.butlerVote?.unlocked !== false } });
     }
   }
   const nomination = game.pendingNomination;
@@ -227,9 +227,11 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
     if (options.length) plans.push({ key: 'gossip-' + game.dayNumber, ability: 'gossip', deadlineAt: game.phaseDeadline,
       task: { kind: 'ability', options, allowSkip: true } });
   }
-  if (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday && own.alive && !game.nominations.some(n => n.nominator === self.seat)) {
-    const candidates = game.players.filter(p => !game.nominations.some(n => n.nominee === p.seat)).map(p => p.seat);
-    if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber, deadlineAt: game.phaseDeadline,
+  if (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday) {
+    const previous = game.nominations.filter(n => n.nominator === self.seat).length;
+    const candidates = self.nominationCandidates ?? (own.alive && previous === 0
+      ? game.players.filter(p => !game.nominations.some(n => n.nominee === p.seat)).map(p => p.seat) : []);
+    if (candidates.length) plans.push({ key: 'nominate-' + game.dayNumber + (previous ? '-' + previous : ''), deadlineAt: game.phaseDeadline,
       task: { kind: 'nominate', candidates } });
   }
   return plans;
@@ -238,10 +240,9 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
 // An explicit exception for a perceived role with an execution-win condition.
 const modelSelfVoteRoles = new Set(['goblin']);
 
-/** Local policy uses only this seat's authorized snapshot and accepted strategy. */
+/** Deterministic defaults use the acting seat's own voting permission and nomination. */
 export function shortcutVoteAnswer(
-  snapshot: SnapshotDto | undefined, plan: ActionPlan, state: Pick<PlayerState, 'strategy'>,
-  timing: Pick<PlayerTiming, 'voteShortCircuitEarlyDeadVote' | 'voteEarlyDeadVoteMinAlive'> = playerTiming,
+  snapshot: SnapshotDto | undefined, plan: ActionPlan,
 ): PlayerActionAnswer | undefined {
   const { task } = plan;
   const game = snapshot?.game;
@@ -250,26 +251,11 @@ export function shortcutVoteAnswer(
   const noVote = { kind: 'vote', raised: false, useDeadVote: false } as const;
   if (!task.canRaise) return noVote;
   if (modelSelfVoteRoles.has(self.role ?? '') && task.nominee === self.seat) return;
-  if (task.nominator === self.seat) return { kind: 'vote', raised: true, useDeadVote: task.isDead };
+  if ((task.maxVotes ?? 1) > 1) return;
+  if (task.nominator === self.seat) return { kind: 'vote', raised: true, useDeadVote: task.isDead && task.consumeDeadVote !== false };
   if (task.nominee === self.seat) return noVote;
-  const living = game.players.filter(player => player.alive).length;
-  if (!task.isDead || !task.deadVoteAvailable || !timing.voteShortCircuitEarlyDeadVote
-    || living < timing.voteEarlyDeadVoteMinAlive || task.nominee === state.strategy.push?.target) return;
-  const vote = game.voting;
-  // Without a matching public ballot, avoid a speculative tactical shortcut.
-  if (!vote || vote.id !== plan.voteId) return;
-  const settledSeats = new Set(vote.order.slice(0, vote.cursor));
-  const votes = vote.ballots.filter(ballot => ballot.seat !== self.seat && ballot.raised
-    && (ballot.counted === true || (ballot.counted === undefined && settledSeats.has(ballot.seat)))).length;
-  const remaining = vote.order.slice(vote.cursor).filter(seat => seat !== self.seat
-    && !vote.ballots.some(ballot => ballot.seat === seat && ballot.counted !== undefined)).length;
-  const threshold = vote.threshold ?? Math.ceil(living / 2);
-  const best = Math.max(0, ...game.nominations.map(nomination => nomination.votes));
-  const outcome = (count: number) => count < threshold || count < best ? 'rejected' : count === best ? 'tied' : 'passed';
-  for (let pending = 0; pending <= remaining; pending++) {
-    if (outcome(votes + pending) !== outcome(votes + pending + 1)) return;
-  }
-  return noVote;
+  // Other seats’ raw hands neither bound their remaining votes nor disclose settlement weights.
+  return undefined;
 }
 
 export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, operationId: string): SeatActionCommand {
@@ -284,7 +270,7 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
     case 'chooseRole': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.roleId };
     case 'chooseAlignment': return { type: 'decision.answer', decisionId: plan.decisionId!, answer: answer.alignment };
     case 'nominate': return { type: 'nominate', nominee: answer.targetSeat };
-    case 'vote': return { type: 'vote.set', voteId: plan.voteId!, raised: answer.raised, useDeadVote: answer.useDeadVote };
+    case 'vote': return { type: 'vote.set', voteId: plan.voteId!, raised: answer.raised, useDeadVote: answer.useDeadVote, ...(answer.votes === undefined ? {} : {votes: answer.votes}) };
     case 'ability': {
       const option = plan.task.kind === 'ability' ? plan.task.options.find(option => option.id === answer.optionId) : undefined;
       if (!option || !plan.ability) throw new Error('Invalid ability option');

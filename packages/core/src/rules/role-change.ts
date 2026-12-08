@@ -1,13 +1,14 @@
-import {recordGameEvent} from '../journal/index.js';
-import { findPlayer } from '../domain/game-state.js';
-import type { GameState } from '../domain/game-state.js';
+import type { Alignment } from '../domain/alignment.js';
+import { findPlayer, type GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import type { RoleId } from '../domain/role.js';
+import { prepareGameEvents, type JournalInput } from '../journal/index.js';
+import type { RoleChangePolicyContext } from '../interactions/types.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { advanceAbilityInstance } from '../status/effect-runtime.js';
+import { abilityIdentityFor, advanceAbilityInstance } from '../status/effect-runtime.js';
+import type { AbilityIdentity } from '../status/status-effects.js';
 
-/** 对没人坐的座位换角色时抛出。 */
 export class RoleChangeError extends Error {
   constructor(message: string) {
     super(message);
@@ -15,75 +16,143 @@ export class RoleChangeError extends Error {
   }
 }
 
+export interface RoleMutation {
+  readonly seat: number;
+  readonly nextRole: RoleId;
+  /** By default the seat keeps its alignment. */
+  readonly alignment?: Alignment;
+}
+
+export interface RoleBatchOptions {
+  /** Limit assignments to the role's declared capacity, subject to interaction exceptions. */
+  readonly enforceRoleLimits?: boolean;
+}
+
 export interface RoleChangeDeps {
   readonly registry: CharacterRegistry;
-  /**
-   * 为一名玩家建出完整的 `PluginContext`，与夜晚 / 白天 / 死亡结算的构建器
-   * 同型。旧角色的 `onAbilityLost` 必须在角色改掉之前跑，所以这里读到的
-   * `player.role` 仍是旧角色 —— 只有构建器按当前记录拼上下文，旧插件才能
-   * 拿到自己的角色与按座位一份的插件状态（Architecture.md §11-2，换角沿用
-   * 同一个容器）。
-   *
-   * 交付真实上下文；保留旧能力 identity，让失效钩子按来源结束旧效果。
-   */
   readonly buildContext: (player: Player) => PluginContext | Promise<PluginContext>;
 }
 
 export interface RoleChangeOptions {
   readonly getActionId?: () => string | undefined;
-  /**
-   * 新角色写进 `Player.role` 之后回调。夜晚里宿主把它接到
-   * `NightScheduler.rescheduleAfterRoleChange`：旧角色那条待跑的动作此时
-   * 已经对不上这个人了，新角色的时段还没过的话要补一条。
-   */
   readonly onRoleChanged?: (seat: number, previousRole: RoleId, nextRole: RoleId) => void;
 }
 
-/**
- * 局中换角色的唯一宿主入口（Architecture.md §4）。
- *
- * 顺序是刻意的：
- * 1. 用**旧角色**的上下文调用旧插件的 `onAbilityLost`（`reason: 'roleChange'`）。
- *    旧角色马上就不再被调度、不再收白天事件 / 死亡触发、也不再回答被动状态
- *    询问，留在场上的病层、保护、登记只能在这里自己收掉。
- * 2. 改写 `Player.role`。之后所有按当前角色查表的分发自动落到新角色，
- *    不需要再动任何订阅表。
- * 3. 回调宿主，夜晚里据此重排这个座位的行动。
- *
- * 直接给 `Player.role` 赋值会跳过第 1 步 —— 宿主必须经这个入口换角色。
- * 同一个角色重复写入不是"换角色"：不触发失效钩子，也不回调。
- *
- * 钩子清理应当幂等：死者已经经死亡管道跑过一次 `onAbilityLost`，之后若
- * 角色再被换掉，这个入口仍会再调一次。
- */
-export async function changePlayerRole(
-  state: GameState,
-  deps: RoleChangeDeps,
-  seat: number,
-  nextRole: RoleId,
-  options: RoleChangeOptions = {},
+export interface PlannedMutation extends RoleMutation {
+  readonly player: Player;
+  readonly before: RoleId;
+  readonly beforeAlignment: Alignment;
+  readonly previousAbility: AbilityIdentity;
+}
+
+export function planRoleChanges(state: GameState, mutations: readonly RoleMutation[]): PlannedMutation[] {
+  const seen = new Set<number>();
+  return mutations.map(mutation => {
+    const player = findPlayer(state, mutation.seat);
+    if (!player) throw new RoleChangeError(`no player occupies seat ${mutation.seat}`);
+    if (seen.has(player.seat)) throw new RoleChangeError(`duplicate role change for seat ${player.seat}`);
+    if (mutation.alignment !== undefined && mutation.alignment !== 'good' && mutation.alignment !== 'evil') {
+      throw new RoleChangeError('invalid alignment');
+    }
+    seen.add(player.seat);
+    return { ...mutation, player, before: player.role, beforeAlignment: player.alignment, previousAbility: abilityIdentityFor({ ...player, status:{ ...player.status } }) };
+  });
+}
+
+/** Run the mechanical cleanup in production order on an isolated state before replacing any roles. */
+export function projectRoleState(
+  state: GameState, registry: CharacterRegistry, plan: readonly PlannedMutation[], release: (source: AbilityIdentity) => void,
+  finishRoleCleanup: (change: PlannedMutation) => void,
+): void {
+  for (const change of plan) {
+    if (!registry.has(change.nextRole)) throw new RoleChangeError(`role ${change.nextRole} is not registered`);
+  }
+  const grants = state.grantedAbilities ?? [];
+  function revoke(grant: (typeof grants)[number]): void {
+    grants.splice(grants.indexOf(grant),1);
+    for (const child of grants.filter(item => item.granter?.instanceId === grant.id)) revoke(child);
+    release({instanceId:grant.id,seat:grant.seat,role:grant.role});
+    state.silencedAbilities = state.silencedAbilities?.filter(item => item.sourceInstance !== grant.id);
+  }
+  for (const change of plan) {
+    if (change.before === change.nextRole) continue;
+    const root = change.previousAbility.instanceId;
+    for (const grant of grants.filter(item => item.granter?.instanceId === root)) revoke(grant);
+    release(change.previousAbility);
+    finishRoleCleanup(change);
+  }
+  for (const change of plan) {
+    const player = findPlayer(state,change.seat)!;
+    if (change.before !== change.nextRole) {
+      player.role = change.nextRole;
+      advanceAbilityInstance(player);
+    }
+    if (change.alignment) player.alignment = change.alignment;
+  }
+}
+
+export function validateRoleChanges(
+  projected: RoleChangePolicyContext, registry: CharacterRegistry, plan: readonly PlannedMutation[], options: RoleBatchOptions,
+): void {
+  const players = projected.players;
+  const rules = registry.interactions?.all() ?? [];
+  for (const change of plan) {
+    const target = players.find(p => p.seat === change.seat)!;
+    if (rules.some(rule => rule.hooks.allowsRoleChange?.(projected,target,change.nextRole) === false)) {
+      throw new RoleChangeError('role change is forbidden by an interaction');
+    }
+    if (change.alignment && change.alignment !== change.beforeAlignment &&
+        rules.some(rule => rule.hooks.allowsAlignmentChange?.(projected,target,change.alignment!) === false)) {
+      throw new RoleChangeError('alignment change is forbidden by an interaction');
+    }
+    if (options.enforceRoleLimits && change.before !== change.nextRole) {
+      const count = players.filter(p => p.role === change.nextRole).length;
+      const limit = registry.get(change.nextRole)!.setup?.maxInstances ?? 1;
+      if (count > limit && !rules.some(rule => rule.hooks.allowsDuplicateRole?.(projected,{target,role:change.nextRole}))) {
+        throw new RoleChangeError(`role ${change.nextRole} exceeds its capacity`);
+      }
+    }
+  }
+}
+
+/** No callbacks or awaits inside the table commit. Hooks always see a complete table. */
+export async function applyRoleChanges(
+  state: GameState, deps: RoleChangeDeps, plan: readonly PlannedMutation[], options: RoleChangeOptions,
+  cleanup?: (change: PlannedMutation) => Promise<void>, initialized: (change: PlannedMutation) => boolean = () => true,
 ): Promise<void> {
-  const player = findPlayer(state, seat);
-  if (!player) {
-    throw new RoleChangeError(`no player occupies seat ${seat}`);
-  }
-
-  const previousRole = player.role;
-  if (previousRole === nextRole) {
-    return;
-  }
-
-  const lost = deps.registry.get(previousRole)?.hooks.onAbilityLost;
-  if (lost) {
-    await lost(
-      await deps.buildContext(player),
-      { reason: 'roleChange' },
-    );
-  }
-
-  player.role = nextRole;
+  const changed = plan.filter(change => change.before !== change.nextRole);
   const actionId = options.getActionId?.();
-      recordGameEvent(state,{...(actionId ? {actionId} : {}),audience:{kind:'truth'},event:{type:'identity.changed',seat,before:previousRole,after:nextRole}});
-  advanceAbilityInstance(player);
-  options.onRoleChanged?.(player.seat, previousRole, nextRole);
+  const truth = { ...(actionId ? {actionId} : {}), audience: {kind:'truth' as const} };
+  const events: JournalInput[] = [];
+  for (const { seat, before, beforeAlignment, nextRole, alignment } of plan) {
+    if (before !== nextRole) events.push({ ...truth, event:{type:'identity.changed',seat,before,after:nextRole} });
+    if (alignment !== undefined && alignment !== beforeAlignment) {
+      events.push({ ...truth, event:{type:'alignment.changed',seat,before:beforeAlignment,after:alignment} });
+    }
+  }
+  const journalLength = state.journal.entries.length;
+  let entries = prepareGameEvents(state,events);
+  for (const change of changed) {
+    const lost = deps.registry.get(change.before)?.hooks.onAbilityLost;
+    if (lost && initialized(change)) await lost(await deps.buildContext(change.player), { reason: 'roleChange' });
+    if (cleanup) await cleanup(change);
+  }
+  // Loss hooks can write their own entries. Preserve their chronological order.
+  if (state.journal.entries.length !== journalLength) entries = prepareGameEvents(state,events);
+  for (const {player,before,nextRole,alignment} of plan) {
+    if (before !== nextRole) {
+      player.role = nextRole;
+      advanceAbilityInstance(player);
+    }
+    if (alignment !== undefined) player.alignment = alignment;
+  }
+  state.journal.entries.push(...entries);
+  for (const change of changed) options.onRoleChanged?.(change.seat, change.before, change.nextRole);
+}
+
+/** Low-level host entry point retained for existing dispatchers. */
+export async function changePlayerRole(
+  state: GameState, deps: RoleChangeDeps, seat: number, nextRole: RoleId, options: RoleChangeOptions = {},
+): Promise<void> {
+  await applyRoleChanges(state, deps, planRoleChanges(state, [{seat,nextRole}]), options);
 }

@@ -1,3 +1,6 @@
+import {engineerInteractions} from './engineer/index.js';
+import {hatterInteractions} from './hatter/index.js';
+import {organGrinderInteractions} from './organ-grinder/index.js';
 import { createInteractionRegistry } from '@ticktale/core';
 import { INTERACTION_RULES_VERSION, interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { mathematicianInteractions } from './mathematician/index.js';
@@ -30,6 +33,7 @@ import { huntsmanInteractions } from './huntsman/index.js';
 import { balloonistInteractions } from './balloonist/index.js';
 import { kazaliInteractions } from './kazali/index.js';
 import { exorcistInteractions } from './exorcist/index.js';
+import { bansheeInteractions } from './banshee/index.js';
 
 const catalogueOrder = new Map(interactionDescriptions.map((rule, index) => [rule.id, index]));
 export const officialInteractions = createInteractionRegistry([
@@ -63,4 +67,8 @@ export const officialInteractions = createInteractionRegistry([
   ...balloonistInteractions,
   ...kazaliInteractions,
   ...exorcistInteractions,
+  ...bansheeInteractions,
+  ...engineerInteractions,
+  ...hatterInteractions,
+  ...organGrinderInteractions,
 ].sort((left, right) => (catalogueOrder.get(left.id) ?? Infinity) - (catalogueOrder.get(right.id) ?? Infinity)), INTERACTION_RULES_VERSION);

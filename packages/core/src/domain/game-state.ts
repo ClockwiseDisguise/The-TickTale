@@ -17,7 +17,7 @@ export type GameStatus = 'running' | 'ended';
 export interface GameSetup {
   readonly interactionRules?: {readonly version:string; readonly rules:readonly import('../interactions/types.js').InteractionDescription[]};
   /** Frozen actual outsider count, unaffected by later character changes. */
-  readonly initialOutsiderCount?: number;
+  initialOutsiderCount?: number;
   /** 旁观者可见性：`public` 仅公开信息，`storyteller` 全部真相。 */
   readonly spectatorVisibility: 'public' | 'storyteller';
   /**
@@ -36,6 +36,9 @@ export interface GameSetup {
  * 判平票，光有结论推不出这个数。
  */
 export interface NominationRecord {
+  /** Recorded for non-public tallies, including public hands after an earlier blind vote. */
+  readonly visibility?: import('../day/policy.js').VoteVisibility;
+  readonly tallyConcealed?: true;
   /** 发起提名的座位。 */
   readonly nominator: number;
   /** 被提名的座位。 */
@@ -59,7 +62,27 @@ export interface NominationRecord {
  * 下一天时清空。投票进行中的实时票态是会话状态，不在这里（Architecture.md §5）。
  */
 export interface DayState {
-  acceptedNomination?: { readonly token: string; readonly nominator: number; readonly nominee: number; readonly votingStarted?: boolean };
+  /** Once a blind ballot starts, subsequent tallies can disclose its secret weights. */
+  tallyConcealed?: true;
+  /** Public balances before the first concealed debit, indexed by seat. */
+  publicVoteBalances?: Record<number, number>;
+  /** Publicly counted attempts which cannot set the threshold for another nomination. */
+  ineligibleNominees?: number[];
+  acceptedNomination?: {
+    readonly token: string;
+    readonly nominator: number;
+    readonly nominee: number;
+    readonly votingStarted?: boolean;
+    voteVisibility?: import('../day/policy.js').VoteVisibility;
+    readonly ineligible?: true;
+    acceptance?: {event: import('../plugin/hooks.js').NominationEvent; delivery: DayDelivery};
+    completion?: {
+      event: import('../plugin/hooks.js').PostVoteEvent;
+      resultDelivery: DayDelivery;
+      postDelivery: DayDelivery;
+      execution?: import('../day/execution.js').PendingExecution;
+    };
+  };
   /** 今天的提名记录，按发起顺序。 */
   nominations: NominationRecord[];
   /** 已通过计票、等待处决的座位；没有等待项时为 null。 */
@@ -83,6 +106,13 @@ export interface DayState {
   dayEnded: boolean;
 }
 
+/** Durable delivery receipt for a nomination or a committed ballot. */
+export interface DayDelivery {
+  journaled?: boolean;
+  finished?: boolean;
+  delivered: string[];
+}
+
 /**
  * 一局游戏的"真账本"，只有服务端拿着。
  *
@@ -93,8 +123,16 @@ export interface DayState {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  /** An interrupted death pipeline may have applied only part of its effects and cannot be replayed. */
+  deathResolutionFailed?: true;
+  /** Private journal positions at pointer debit, before settlement may change public life. Indexed by vote.cast seq and voter seat. */
+  completedDeadVotePositions?: Record<number, Record<number, number>>;
+  /** Counted dead votes on interrupted ballots have no final vote.cast in the journal. */
+  interruptedDeadVotes?: {seat: number; day: number; afterSeq: number; concealed: boolean}[];
+  /** Accepted nominations, including those whose ballot is interrupted or has yet to open. */
+  nominationUsage?: Record<number, { day: number; today: number; total: number }>;
   nightWakeSuppressions?: Record<number, number>;
-  silencedAbilities?: { readonly sourceSeat: number; readonly sourceInstance: string; readonly sourceRootInstance?: string; readonly targetSeat: number; readonly teams?: readonly import('./alignment.js').Team[] }[];
+  silencedAbilities?: { readonly sourceSeat: number; readonly sourceInstance: string; readonly sourceRootInstance?: string; readonly sourceRole?: string; readonly targetSeat: number; readonly teams?: readonly import('./alignment.js').Team[] }[];
   grantedAbilities?: import('../plugin/granted-ability.js').GrantedAbility[];
   systemRequests?: import('../system/recognition.js').SystemRequest[];
   systemDeliveries?: string[];

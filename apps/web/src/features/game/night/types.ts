@@ -31,6 +31,7 @@ export interface NightInformation {
   roleId?: string;
   roleIds?: string[];
   value?: number | boolean | 'clockwise' | 'counterclockwise' | 'good' | 'evil' | 'neither';
+  grantDirection?: 'given' | 'received';
   alignment?: 'good' | 'evil';
   phaseKey?: `N${number}` | `D${number}`;
   empty?: boolean;

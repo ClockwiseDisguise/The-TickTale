@@ -1,5 +1,6 @@
 import { effectStatus } from './effect-fixture.js';
 import { describe, expect, it } from 'vitest';
+import { recordGameEvent } from '../src/journal/index.js';
 import { runVoting } from '../src/day/voting.js';
 import type { VoteOutcome } from '../src/day/voting.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
@@ -81,20 +82,22 @@ describe('pointer voting', () => {
     ]);
   });
 
-  it('counts a one-shot dead vote and burns it on freeze; used-up seats are not asked again', async () => {
+  it('keeps exhausted seats in the pointer and counts each actual dead vote only once', async () => {
     const state = testState('day', 2, [
       testPlayer(1),
       testPlayer(2, { alive: false, votes: 1 }),
       testPlayer(3, { alive: false, votes: 0 }),
       testPlayer(4),
     ]);
+    for (const seat of [2,3]) recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat,alive:false}});
+    recordGameEvent(state,{audience:{kind:'public'},event:{type:'vote.cast',nominee:4,casts:[{voter:3,inFavor:true,deadVoteConsumed:true}]}});
     const kit = makeDayKit(state, []);
 
     const result = runVoting(state, { nominator: 1, nominee: 2 }, { gateway: kit.gateway, bus: kit.bus });
-    const pending = await waitForDecisions(kit.gateway, 3);
+    const pending = await waitForDecisions(kit.gateway, 4);
 
-    // 座位 3 的死人票已用掉，没有投票入口。
-    expect(pending.map((decision) => decision.ownerSeat)).toEqual([4, 1, 2]);
+    // Publicly spent seats keep the same attempt slot even when no actual token remains.
+    expect(pending.map((decision) => decision.ownerSeat)).toEqual([3, 4, 1, 2]);
 
     castVotes(kit.gateway, pending, [1, 2, 4]);
     await expect(result).resolves.toMatchObject({ votes: 3, threshold: 1, result: 'passed' });
@@ -103,10 +106,10 @@ describe('pointer voting', () => {
     expect(state.players[2]!.votes).toBe(0);
 
     const replay = runVoting(state, { nominator: 1, nominee: 2 }, { gateway: kit.gateway, bus: kit.bus });
-    const reopened = await waitForDecisions(kit.gateway, 2);
-    expect(reopened.map((decision) => decision.ownerSeat)).toEqual([4, 1]);
-    castVotes(kit.gateway, reopened, []);
-    await replay;
+    const reopened = await waitForDecisions(kit.gateway, 4);
+    expect(reopened.map((decision) => decision.ownerSeat)).toEqual([3, 4, 1, 2]);
+    castVotes(kit.gateway, reopened, [2, 3]);
+    await expect(replay).resolves.toMatchObject({votes: 0});
   });
 
   it('keeps the threshold at half the living players even when dead votes count', async () => {
@@ -697,4 +700,19 @@ describe('pointer voting', () => {
     expect(state.journal.entries).toEqual([]);
   });
 
+});
+
+it('keeps an unconsented raw hand without charging a privately dead voter', async () => {
+  const state = testState('day', 1, [testPlayer(1, { alive: false, votes: 1 }), testPlayer(2), testPlayer(3)]);
+  const kit = makeDayKit(state, []);
+  const result = runVoting(state, {nominator: 2, nominee: 3}, {gateway: kit.gateway, bus: kit.bus});
+  for (const decision of await waitForDecisions(kit.gateway, 3)) {
+    if (decision.ownerSeat === 1) kit.gateway.answer(decision.id, {votes: 1, useDeadVote: false});
+    else kit.gateway.abandon(decision.id);
+  }
+  expect((await result).votes).toBe(0);
+  expect(state.players[0]!.votes).toBe(1);
+  expect(state.journal.entries.find(e => e.event.type === 'vote.cast')?.event).toMatchObject({
+    casts: expect.arrayContaining([{voter: 1, inFavor: true, deadVoteConsumed: false}]),
+  });
 });

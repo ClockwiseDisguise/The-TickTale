@@ -8,8 +8,6 @@ import { createOfficialRegistry } from '../src/registry.js';
 const aRoles = ['noble', 'steward', 'knight', 'shugenja', 'general', 'highpriestess',
   'nightwatchman', 'fisherman', 'acrobat', 'farmer', 'snitch', 'fearmonger', 'xaan', 'ojo'];
 const pending = [
-  { id: 'vizier-fearmonger', owner: 'vizier', role: 'fearmonger', team: 'minion' },
-  { id: 'leviathan-farmer', owner: 'leviathan', role: 'farmer', team: 'demon' },
   { id: 'riot-farmer', owner: 'riot', role: 'farmer', team: 'demon' },
 ] as const;
 const baseRoles = ['monk', 'chef', 'soldier', 'poisoner', 'imp'];
@@ -35,6 +33,7 @@ it('keeps the public catalogue and official registry synchronized, including all
   const related = interactionDescriptions.filter(rule => rule.participants.some(role => aRoles.includes(role)));
   expect(related.filter(rule => rule.support === 'unsupported').map(rule => rule.id)).toEqual(pending.map(rule => rule.id));
   expect(officialInteractions.get('plague-doctor-fearmonger')?.support).toBe('automatic');
+  for (const id of ['vizier-fearmonger', 'leviathan-farmer']) expect(officialInteractions.get(id)?.support).toBe('automatic');
 });
 
 it.each(pending)('blocks $id from the complete script even when neither participant is in play', async pair => {

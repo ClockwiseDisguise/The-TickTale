@@ -3,7 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import type { SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
-import { evaluateSetupRules, resolveSetupParticipant } from './setup-character-rules.js';
+import { deferredMinionCapacity, evaluateSetupRules, resolveSetupParticipant } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition } from './setup-composition.js';
 import type { SetupComposition } from './setup-composition.js';
@@ -117,6 +117,7 @@ export function validateSetupKernel(
   }
   participants.sort((a, b) => a.player.seat - b.player.seat);
   validateSetupChoices(input, participants, registry, report);
+  const deferred = participants.some(p => p.character.setup?.deferredMinionSetup);
   const view: SetupCandidateView = { scriptRoles: input.scriptRoles, seats: participants.map(p => p.player), registry };
   for (const interaction of registry.interactions?.all() ?? []) {
     if (interaction.hooks.setupAllowed?.(view) === false) report('setup-interaction-conflict', 'players', `setup conflicts with interaction ${interaction.id}`);
@@ -139,7 +140,7 @@ export function validateSetupKernel(
     visited.add(owner.player.role);
     active.push(owner);
     for (const role of owner.character.setup?.extraRoles ?? []) {
-      required.add(role);
+      if (!deferred) required.add(role);
       allowed.add(role);
       const target = registry.get(role);
       if (!target || !validateCharacterContract(target).ok) {
@@ -148,7 +149,7 @@ export function validateSetupKernel(
       }
       const present = participants.find(({ player }) => player.role === role);
       if (present) queue.push(present);
-      else report('missing-extra-role', `setup[${owner.player.seat}].extraRoles`, `required role ${role} is absent`, { role, requiredBy: owner.player.role });
+      else if (!deferred) report('missing-extra-role', `setup[${owner.player.seat}].extraRoles`, `required role ${role} is absent`, { role, requiredBy: owner.player.role });
     }
   }
   for (const { player } of participants) {
@@ -157,6 +158,9 @@ export function validateSetupKernel(
 
   const count = actual.townsfolk + actual.outsider + actual.minion + actual.demon;
   const base = baseSetupComposition(count) ?? undefined;
+  if (deferred && base && deferredMinionCapacity(script, registry) < base.minion) {
+    report('impossible-composition', 'scriptRoles', 'the script needs enough distinct minions for the deferred allocation');
+  }
   if (!base) report('invalid-player-count', 'players', 'setup requires 5–15 non-traveler players');
   const expected = evaluateSetupRules({ participants, active, required, actual, base, choices: input.outsiderChoices, registry, report, checkAlignments: policy.checkAlignments });
   if (base && expected.length === 0) report('impossible-composition', 'players', 'setup modifiers leave no nonnegative seat-conserving composition');

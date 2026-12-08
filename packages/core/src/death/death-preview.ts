@@ -1,6 +1,6 @@
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
+import { abilityPresent, grantedAbilityPresent } from '../plugin/ability-presence.js';
 import type { DeathIntent } from './death-intent.js';
 import type { DeathResolverDeps } from './death-resolver.js';
 import { isPiercing } from './stages/arbitrate.js';
@@ -26,10 +26,11 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
   const reasons: { sourceSeat: number; roleId: string }[] = [];
   let needsRuling = false;
   for (const player of state.players) {
-    if (!abilityPresent(state, deps.registry, player)) continue;
+    if (!abilityPresent(state, deps.registry, player)
+      && !(player.alive && deps.registry.get(player.role)?.hooks.passive?.persistentDeathImmunity)) continue;
     const hooks = deps.registry.get(player.role)?.hooks;
     if (!hooks) continue;
-    if (hooks.passive?.deathImmunity) {
+    if (hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
       if (!hooks.passive.deathPreview) needsRuling = true;
       else {
         const result = hooks.passive.deathPreview(await deps.buildContext(player), intent, state.phase);
@@ -41,10 +42,12 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
     if (hooks.onPreventDeath || (player.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
   }
   if (deps.buildGrantedContext) {
-    for (const grant of activeGrantedAbilities(state, deps.registry)) {
+    for (const grant of state.grantedAbilities ?? []) {
       const hooks = deps.registry.get(grant.role)?.hooks;
       if (!hooks) continue;
-      if (hooks.passive?.deathImmunity) {
+      if (!grantedAbilityPresent(state, deps.registry, grant) && !(grant.mode === 'actual' && hooks.passive?.persistentDeathImmunity
+        && grantedAbilityPresent(state, deps.registry, grant, new Set(), true))) continue;
+      if (hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
         if (!hooks.passive.deathPreview) needsRuling = true;
         else {
           const result = hooks.passive.deathPreview(await deps.buildGrantedContext(grant), intent, state.phase);

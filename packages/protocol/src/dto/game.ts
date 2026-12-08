@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { chatParticipantSchema } from './chat.js';
 import { gameInformationSchema, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, validPlayerCountRange } from '@ticktale/core';
-import { nominationRecordSchema, publicClaimCommandSchema } from './game-shared.js';
+import { nominationRecordSchema, publicClaimCommandSchema, voteVisibilitySchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
 import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
@@ -46,7 +46,7 @@ export const roleListInformationFormSchema = z.strictObject({
   && form.value.roles.every(role => form.allowedRoleIds.includes(role)), 'invalid role list information bounds or default');
 const informationPlanId = z.string().min(1).max(4096);
 const registrationPurposeSchema = z.enum(['demonKillerInformation','demonAmongTwo','slayerShot','firstNightInformation',
-  'evilPairCount','evilNeighborCount','nominationTrigger','executedRole','selectedRole','balloonistPrevious','balloonistCandidate']);
+  'evilPairCount','evilNeighborCount','nominationTrigger','executedRole','selectedRole','balloonistPrevious','balloonistCandidate','teamGuess']);
 export const informationPlanAnswerSchema = z.strictObject({ planId:informationPlanId,revision:z.number().int().nonnegative().safe(),optionId:informationPlanId,registrationVariantId:informationPlanId.optional() });
 export const informationPlanFilterFormSchema = z.strictObject({
   type:z.literal('informationPlanFilter'),planId:informationPlanId,revision:z.number().int().nonnegative().safe(),queryId:informationPlanId,
@@ -148,12 +148,18 @@ export const journalPageSchema = z.strictObject({
   .refine(page => new Set(page.entries.map(entry => entry.id)).size === page.entries.length
     && new Set(page.entries.map(entry => entry.seq)).size === page.entries.length, 'duplicate journal entry or sequence')
   .refine(page => new TextEncoder().encode(JSON.stringify(page)).byteLength <= JOURNAL_PAGE_BYTES, 'journal page exceeds byte budget');
+const nonnegativeCount = z.number().int().nonnegative().safe();
+const publicDayPolicySchema = z.strictObject({
+  allowWhileDead: z.boolean(), consumeDeadVote: z.boolean(), maxNominationsPerGame: nonnegativeCount.optional(),
+  maxNominationsPerDay: nonnegativeCount, maxVotesPerNomination: nonnegativeCount,
+});
 export const votingSchema = z.strictObject({
+  visibility: voteVisibilitySchema.optional(),
   threshold: z.number().int().nonnegative().optional(),
   id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
   order: z.array(seatSchema).max(20), cursor: z.number().int().min(0).max(20), deadline: timestampSchema,
   writePaused: z.literal(true).optional(),
-  ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), useDeadVote: z.boolean().optional(), counted: z.boolean().optional() })).max(20),
+  ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), votes: nonnegativeCount.optional(), useDeadVote: z.boolean().optional(), counted: z.boolean().optional() })).max(20),
 }).refine(vote => vote.cursor <= vote.order.length
   && new Set(vote.order).size === vote.order.length
   && new Set(vote.ballots.map(ballot => ballot.seat)).size === vote.ballots.length
@@ -220,11 +226,11 @@ export const gameSchema = z.strictObject({
   pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ dayPolicy: publicDayPolicySchema.optional(), nominationCandidates: z.array(seatSchema).max(20).optional(), dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
-  nominations: z.array(nominationRecordSchema).max(20),
+  nominations: z.array(nominationRecordSchema).max(20), tallyConcealed: z.literal(true).optional(),
   pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),
   verdict: z.strictObject({ winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128), playerVerdicts: z.record(z.string().regex(/^[1-9][0-9]*$/), z.enum(['win', 'lose'])).optional() }).nullable(),
   error: z.string().max(500).optional(),
@@ -243,6 +249,7 @@ export const gameSchema = z.strictObject({
   if (seats.size !== game.players.length || (game.self && !seats.has(game.self.seat))
     || (game.phase === 'day' && game.dayNumber < 1)
     || (game.lifecycle === 'ended' && game.verdict === null)
+    || game.self?.nominationCandidates?.some(seat => !seats.has(seat))
     || game.nominations.some(nomination => !hasNominationSeats(nomination))
     || (game.pendingNomination && !hasNominationSeats(game.pendingNomination))
     || (game.voting && (!hasNominationSeats(game.voting) || game.voting.order.some(seat => !seats.has(seat))))
@@ -289,7 +296,10 @@ export const requestPayloadSchemas = {
   'game.command': z.strictObject({ roomId: roomCodeSchema, command: gameActionSchema }),
   'decision.answer': z.strictObject({ roomId: roomCodeSchema, decisionId: z.string().min(1).max(200), answer: z.json() }),
   'decision.abandon': z.strictObject({ roomId: roomCodeSchema, decisionId: z.string().min(1).max(200) }),
-  'vote.set': z.strictObject({ roomId: roomCodeSchema, voteId: z.string().min(1).max(200), raised: z.boolean(), useDeadVote: z.boolean() }),
+  'vote.set': z.strictObject({ roomId: roomCodeSchema, voteId: z.string().min(1).max(200), votes: nonnegativeCount.optional(),
+    raised: z.boolean().optional(), useDeadVote: z.boolean().optional() })
+    .refine(ballot => ballot.votes === undefined ? ballot.raised !== undefined && ballot.useDeadVote !== undefined
+      : ballot.raised === undefined || ballot.raised === (ballot.votes > 0), 'inconsistent ballot'),
   'vote.advance': z.strictObject({ roomId: roomCodeSchema, voteId: z.string().min(1).max(200) }),
 } as const;
 export const acceptedSchema = z.strictObject({ accepted: z.literal(true) });

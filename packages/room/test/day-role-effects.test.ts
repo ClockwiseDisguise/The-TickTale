@@ -182,7 +182,7 @@ it.each(['impaired', 'non-town'] as const)('consumes the first legal Virgin nomi
 it('does not consume an invalid nomination, then permits Virgin self nomination', async () => {
   const game = await setup();
   await game.dispatch({ type: 'nominations' }, st);
-  game.state.players[0]!.alive = false;
+  await game.dispatch({type: 'storytellerKill', target: 1}, st);
   await expect(game.dispatch({ type: 'nominate', nominee: 2 }, { kind: 'player', seat: 1 })).rejects.toThrow();
   expect(game.snapshot({ kind: 'player', seat: 2 }).knownAbilityRemaining).toBe(1);
   const work = game.dispatch({ type: 'nominate', nominee: 2 }, { kind: 'player', seat: 2 });

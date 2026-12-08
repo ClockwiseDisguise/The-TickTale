@@ -31,7 +31,7 @@ export function allowsDecisionSkip(task: PlayerActionTask): boolean {
 }
 
 export function canRaiseVote(task: VoteTask): boolean {
-  return task.canRaise && (!task.isDead || task.deadVoteAvailable);
+  return task.canRaise && (task.maxVotes ?? 1) > 0 && (!task.isDead || task.deadVoteAvailable || task.consumeDeadVote === false);
 }
 
 export function roleChoices(task: RoleTask): readonly (string | null)[] {
@@ -94,17 +94,23 @@ export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): Pla
       return { kind: 'nominate', targetSeat };
     }
     case 'vote': {
-      keys(answer, ['kind', 'raised', 'useDeadVote']);
-      const { raised, useDeadVote } = answer;
+      keys(answer, ['kind', 'raised', 'useDeadVote', 'votes']);
+      const votes = answer.votes;
+      if (votes !== undefined && (typeof votes !== 'number' || !Number.isSafeInteger(votes) || votes < 0 || votes > (task.maxVotes ?? 1))) {
+        throw new Error(`votes 必须是 0 到 ${task.maxVotes ?? 1} 之间的整数`);
+      }
+      const raised = votes === undefined || answer.raised !== undefined ? answer.raised : votes > 0;
+      const useDeadVote = votes !== undefined && answer.useDeadVote === undefined ? false : answer.useDeadVote;
       if (typeof raised !== 'boolean') throw new Error('raised 必须是布尔值');
       if (typeof useDeadVote !== 'boolean') throw new Error('useDeadVote 必须是布尔值');
       const canRaise = canRaiseVote(task);
-      if ((raised && !canRaise) || useDeadVote !== (raised && task.isDead)) {
+      const needsConsent = task.isDead && task.consumeDeadVote !== false;
+      if ((raised && !canRaise) || useDeadVote !== (raised && needsConsent) || (votes !== undefined && raised !== (votes > 0))) {
         const lowered = 'raised=false、useDeadVote=false';
-        const allowed = canRaise ? `${lowered} 或 raised=true、useDeadVote=${task.isDead}` : lowered;
+        const allowed = canRaise ? `${lowered} 或 raised=true、useDeadVote=${needsConsent}` : lowered;
         throw new Error(`raised=${raised}、useDeadVote=${useDeadVote} 不符合资格，允许 ${allowed}`);
       }
-      return { kind: 'vote', raised, useDeadVote };
+      return { kind: 'vote', raised, useDeadVote, ...(votes === undefined ? {} : {votes}) };
     }
     case 'ability': {
       keys(answer, ['kind', 'optionId']);

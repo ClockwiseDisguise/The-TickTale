@@ -22,6 +22,8 @@ const cases: Array<[JournalEvent, string]> = [
   [{ type: 'phase.changed', phase: 'day', stage: 'dawn' }, '天亮'],
   [{ type: 'public.claim', seat: 1, claim: { type: 'roleGuess', guesses: [{ target: { seat: 2 }, role: 'imp' }] } }, '2号是小恶魔'],
   [{ type: 'nomination.made', nominator: 1, nominee: 2 }, '1号提名2号'],
+  [{ type: 'vote.completed', nominator: 1, nominee: 2, visibility: 'blind' }, '结算保密'],
+  [{ type: 'vote.handsShown', nominee: 2, casts: [{voter: 3, inFavor: true, votes: 2}] }, '3号'],
   [{ type: 'vote.cast', nominee: 2, casts: [{ voter: 1, inFavor: false, deadVoteConsumed: false }] }, '未举手赞成'],
   [{ type: 'vote.settled', nominator: 1, nominee: 2, votes: 0, threshold: 3, tied: false, invalidated: false, result: 'rejected' }, '0票，门槛 3 票；未通过'],
   [{ type: 'execution.resolved', seat: 2, died: false }, '未死亡'],
@@ -130,6 +132,9 @@ it.each([
   expect(renderJournalEntry(journalEntry(1, event))).toContain(expected);
 });
 const messages: Array<[GameInformation, string]> = [
+  [{ type: 'abilityState', active: false }, '失效'],
+  [{ type: 'abilityChoice', role: 'fearmonger', players: [{ seat: 2 }] }, '2号'],
+  [{ type: 'abilityGrant', role: 'golem', direction: 'received' }, '获得了魔像'],
   [{ type: 'alignment', alignment: 'evil' }, '邪恶'],
   [{ type: 'puzzlemasterDemon', player: { seat: 2 } }, '2号'],
   [{ type: 'bountyHunterPlayer', player: { seat: 2 } }, '2号'],

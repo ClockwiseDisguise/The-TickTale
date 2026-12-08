@@ -1,3 +1,5 @@
+> 2026-12-08：第三阶段八角色后端实施中，当前代码已注册125个角色；最终验收和限制见[实施记录](../../experimental-roles-phase1-2-20261208/07-phase3-verification.md)。Kazali开局指派使用独立前置阶段，不占下表18槽；Leviathan无普通夜序，相克补偿动态排在184。下方角色技能摘录为历史参考，当前能力与相克以角色插件及版本化资料为准。
+
 > 2026-12-07：寡妇、罂粟种植者、魔术师后端已实现，注册数增至 96，原 B 组完成 9／20、剩余 11。寡妇在自己的首夜查魔典并选一人持续中毒，内部行动值 62 对应官网首夜序 31；自毒阻止善良告知，来源醉毒暂停其毒、恢复后继续，死亡或失去能力后结束。罂粟种植者阻断互认但保留恶魔伪装信息，只在能力正常地死亡后于当夜补发，不启用醉毒或离场即补发的可选规则。魔术师混入互认候选，不改真实角色或阵营，也不建立主动夜间操作。正式相克新增 14 条，其中间谍／魔术师、寡妇／魔术师、间谍／罂粟种植者、寡妇／罂粟种植者四条自动生效；其余十条待对手与策略实现并拒绝相关组合开局，台账现共 32 条（10 automatic、2 assisted、20 unsupported）。固定正文为 [Widow 3616](https://wiki.bloodontheclocktower.com/index.php?title=Widow&oldid=3616)、[Poppy Grower 3550](https://wiki.bloodontheclocktower.com/index.php?title=Poppy_Grower&oldid=3550)、[Magician 3556](https://wiki.bloodontheclocktower.com/index.php?title=Magician&oldid=3556)，正式相克依 [Djinn 3669](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669)。具体边界与验收见[本批报告](../../experimental-roles-jinx-20261204/12-widow-poppy-magician-backend-20261207.md)，下方历史顺序表不作为当前运行时依据。
 
 > 2026-12-06：哥布林、国王、唱诗男孩后端已实现；能力与相克的当前解释、支持范围及测试见[实施报告](../../experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。本页其余摘录和顺序表继续作为历史参考。
@@ -493,7 +495,7 @@
 | 6 | 12 | 炼金术士 |  |
 | 7 | 14 | 邪恶互认与恶魔伪装（系统步骤） | 帽匠 |
 | 8 | 16 |  |  |
-| 9 | 18 | 卡扎力 |  |
+| 9 | 18 |  |  |
 | 10 | 20 |  |  |
 | 11 | 22 | 告密者 |  |
 | 12 | 24 | 落难少女 |  |

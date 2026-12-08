@@ -12,6 +12,8 @@ import type { RandomSource } from '../ports/random-source.js';
 import type { Storyteller } from '../ports/storyteller.js';
 import type { DeepReadonly, PluginState } from './plugin-state.js';
 import type { AbilityInstanceId, EffectReader, PluginUpdateDraft } from '../status/status-effects.js';
+import type { RoleMutation, RoleBatchOptions } from '../rules/role-change.js';
+import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { ChoicePresentation } from '../action/presentation.js';
 /** Trusted code reads the owner's true identity and status, never player perception. */
 export type SelfPlayerRef = PlayerRef & {
@@ -24,6 +26,9 @@ export type SelfPlayerRef = PlayerRef & {
 /** Immutable truthful snapshot for trusted character code, never a player DTO. */
 export type PluginPlayer = SelfPlayerRef;
 export interface PluginAbility {
+    readonly rootInstanceId?: AbilityInstanceId;
+    readonly impairments?: readonly import('../status/status-effects.js').StatusEffect[];
+    readonly disabledBy?: readonly import('../status/status-effects.js').AbilityIdentity[];
     readonly nightWakeSuppressed?: boolean;
     readonly active: boolean;
     readonly instanceId: AbilityInstanceId;
@@ -33,6 +38,8 @@ export interface PluginAbility {
     readonly impaired?: boolean;
 }
 export interface ChoosePlayerOptions extends ChoicePresentation {
+    /** Server-only observer gate after the accepted receipt. Returning false keeps the chosen targets. */
+    readonly onChosenWhen?: (targets: readonly PlayerRef[]) => boolean | Promise<boolean>;
     readonly prompt: string;
     readonly candidates: readonly PlayerRef[];
 }
@@ -134,6 +141,8 @@ export interface PluginContext<S extends PluginState = PluginState> {
       readonly claims: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly claim: DeepReadonly<Extract<JournalEvent, { type: 'public.claim' }>['claim']> }[];
     };
     abilityProviders(role: RoleId): readonly PluginPlayer[];
+    /** Pure instance-aware query, including silence, lifetime and the binding's impairment policy. */
+    abilityIsEffective(target: PlayerRef, role: RoleId, rootInstanceId?: string): boolean;
     readonly systems: { request(systemId: string, key: string, night: number): void };
     readonly clock: { readonly phase: Phase; readonly dayNumber: number; readonly nightNumber: number };
     readonly nightAwakened: readonly number[];
@@ -182,7 +191,11 @@ export interface PluginContext<S extends PluginState = PluginState> {
     /** Third-party ability output; the recipient is not waking due to their own ability. */
     informAbilityPlayer(target: PlayerRef, info: GameInformation, options?: { readonly revealSource?: boolean }): Promise<void>;
     /** Public ability notice with no hidden source or target metadata. */
-    announce(text: string): Promise<void>;
+    announce(text: string, fact?: {readonly key: string; readonly seat: number; readonly value: import('../domain/json.js').JsonValue}): Promise<void>;
+    effectsFor(target: PlayerRef): readonly import('../status/status-effects.js').StatusEffect[];
+    triggerAbility(target: PlayerRef, role: RoleId, event: import('./hooks.js').AbilityTriggeredEvent, rootInstanceId?: string): Promise<void>;
+    /** Publish the target's actual life state without revealing identity. */
+    announceLife(target: PlayerRef): Promise<void>;
     /** 开局认知/互认通知，按目标私密送达；不属于会被醉毒篡改的能力输出。 */
     informPlayer(target: PlayerRef, info: GameInformation): Promise<void>;
     kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
@@ -204,5 +217,10 @@ export interface PluginContext<S extends PluginState = PluginState> {
      * 谁有资格换、换成什么由调用方插件自己判断（信任模型与 `kill` 一致）。
      * 空座位与未注册的角色照常抛 `RoleChangeError`；插件自己判断能力是否生效。
      */
-    changeRole(target: PlayerRef, role: RoleId): Promise<{role:RoleId;alignment:Alignment} | void>;
+    changeRole(target: PlayerRef, role: RoleId): Promise<PlayerKnownIdentity | void>;
+    /** True only while the first night's deferred allocation hook is running. */
+    readonly inPreSetup: boolean;
+    /** Returns final perceptions for delivery. A setup callback asking for an identity whose
+     * own setup is waiting on that callback omits that still-undetermined seat. */
+    changeRoles(mutations: readonly RoleMutation[], options?: RoleBatchOptions): Promise<ReadonlyMap<number, PlayerKnownIdentity>>;
 }

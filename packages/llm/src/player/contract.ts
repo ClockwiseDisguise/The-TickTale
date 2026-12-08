@@ -113,10 +113,14 @@ function actionSchema(task: PlayerActionTask): JsonSchema {
         allowsDecisionSkip(task) && actionShape('skip'),
       );
     case 'vote': {
-      const lowered = actionShape(task.kind, { raised: { const: false }, useDeadVote: { const: false } });
+      const needsConsent = task.isDead && task.consumeDeadVote !== false;
+      const numeric = (raised: boolean) => shape({kind: {const: 'vote'}, raised: {const: raised}, useDeadVote: {const: raised && needsConsent},
+        votes: raised ? {type: 'integer', minimum: 1, maximum: task.maxVotes ?? 1} : {const: 0}},
+        raised && needsConsent ? ['kind', 'votes', 'useDeadVote'] : ['kind', 'votes']);
       return alternatives(
-        canRaiseVote(task) && actionShape(task.kind, { raised: { const: true }, useDeadVote: { const: task.isDead } }),
-        lowered,
+        canRaiseVote(task) && actionShape(task.kind, { raised: { const: true }, useDeadVote: { const: needsConsent } }),
+        actionShape(task.kind, { raised: { const: false }, useDeadVote: { const: false } }),
+        task.maxVotes !== undefined && canRaiseVote(task) && numeric(true), task.maxVotes !== undefined && numeric(false),
       );
     }
     case 'ability':
@@ -171,7 +175,8 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
       return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates }] : []),
         ...(allowsDecisionSkip(task) ? [{ kind: 'skip' }] : [])];
     case 'vote':
-      return [...(canRaiseVote(task) ? [{ kind: task.kind, raised: true, useDeadVote: task.isDead }] : []),
+      return [...(canRaiseVote(task) ? [{ kind: task.kind, raised: true, useDeadVote: task.isDead && task.consumeDeadVote !== false,
+        ...(task.maxVotes !== undefined && task.maxVotes > 1 ? {votes: {min: 1, max: task.maxVotes}} : {}) }] : []),
         { kind: task.kind, raised: false, useDeadVote: false }];
     case 'ability':
       return [...(task.options.length ? [{ kind: task.kind, optionId: task.options.map(option => option.id) }] : []),

@@ -6,7 +6,6 @@ import { officialInteractions } from '../src/interactions/index.js';
 import { createOfficialRegistry } from '../src/registry.js';
 
 const pending = [
-  { id: 'vizier-alsaahir', owner: 'vizier', role: 'alsaahir', team: 'minion' },
   { id: 'al-hadikhia-princess', owner: 'alhadikhia', role: 'princess', team: 'demon' },
 ] as const;
 const baseRoles = ['monk', 'chef', 'soldier', 'poisoner', 'imp'];
@@ -29,6 +28,7 @@ it('publishes the remaining pending pairs and the implemented Cannibal rule with
   const related = interactionDescriptions.filter(rule => rule.participants.some(role => ['alsaahir', 'princess', 'harpy'].includes(role)));
   expect(related.filter(rule => rule.support === 'unsupported').map(rule => rule.id)).toEqual(pending.map(rule => rule.id));
   expect(officialInteractions.get('cannibal-princess')?.support).toBe('automatic');
+  expect(officialInteractions.get('vizier-alsaahir')?.support).toBe('automatic');
   for (const pair of pending) {
     expect(officialInteractions.get(pair.id)).toMatchObject({
       participants: [pair.owner, pair.role], support: 'unsupported', revision: 'djinn-3669',

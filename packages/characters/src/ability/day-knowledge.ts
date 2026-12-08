@@ -1,7 +1,7 @@
 import type { DayAbilityKnowledgeContext, JournalEntry, PluginContext, DayAbilityActualStatus } from '@ticktale/core';
 
 /** A projection receives authorized knowledge only; retain the boundary even in direct consumers. */
-export function knowledgeWindow(view: DayAbilityKnowledgeContext) {
+export function knowledgeWindow(view: Pick<DayAbilityKnowledgeContext, 'seat' | 'role' | 'entries' | 'origin' | 'identityOrigin'>) {
   const entries = view.entries.filter(entry => entry.audience.kind === 'public'
     || entry.audience.kind === 'seat' && entry.audience.seat === view.seat);
   const receipt = entries.findLast(entry => entry.event.type === 'information.received'

@@ -40,6 +40,8 @@ export interface KnownDayAbilityProjection {
   readonly vote?: {readonly master: number | null; readonly unlocked: boolean};
 }
 export interface DayAbilityKnowledgeInput {
+  /** Frozen only once a ballot opens. */
+  readonly voteVisibility?: import('./policy.js').VoteVisibility;
   readonly seat: number;
   readonly role?: string;
   readonly day: number;
@@ -88,6 +90,7 @@ export interface DayPrivateVisitDefinition {
   readonly validate?: (request: DayPrivateVisitRequest) => void;
 }
 export interface CharacterDayAbilities {
+  readonly publicPolicy?: (view: Pick<DayAbilityKnowledgeInput, 'seat' | 'day' | 'entries'> & {readonly scriptRoles: readonly string[]}) => import('./policy.js').DayPolicy | undefined;
   readonly declarations?: readonly DayDeclarationDefinition[];
   readonly visits?: readonly DayPrivateVisitDefinition[];
   readonly project?: (view: DayAbilityKnowledgeContext) => KnownDayAbilityProjection;

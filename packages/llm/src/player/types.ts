@@ -26,8 +26,10 @@ export interface PlayerSelf {
   readonly dayStage?: PlayerDayStage;
   readonly table: readonly { readonly seat: number; readonly name: string; readonly alive: boolean }[];
   readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
-  readonly voting?: { readonly nominator: number; readonly nominee: number; readonly threshold?: number;
-    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly counted?: boolean }[] };
+  readonly tallyConcealed?: true;
+  readonly dayPolicy?: import('@ticktale/core').ResolvedDayPolicy;
+  readonly voting?: { readonly visibility?: 'blind' | 'public'; readonly nominator: number; readonly nominee: number; readonly threshold?: number;
+    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly votes?: number; readonly counted?: boolean }[] };
   readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
   readonly deadVoteAvailable?: boolean;
   readonly remaining?: 0 | 1;
@@ -161,7 +163,7 @@ export type PlayerActionTask = TaskInstruction & (
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
   | { readonly kind: 'teamGuess'; readonly candidates: readonly number[]; readonly allowSkip: true }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
-      readonly isDead: boolean; readonly deadVoteAvailable: boolean }
+      readonly isDead: boolean; readonly deadVoteAvailable: boolean; readonly maxVotes?: number; readonly consumeDeadVote?: boolean }
   | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string; readonly targetSeats?: readonly number[] }[];
       readonly allowSkip?: boolean }
   | { readonly kind: 'confirm' }
@@ -176,7 +178,7 @@ export type PlayerActionAnswer =
   | { readonly kind: 'chooseAlignment'; readonly alignment: PlayerAlignment }
   | { readonly kind: 'nominate'; readonly targetSeat: number }
   | { readonly kind: 'teamGuess'; readonly guesses: readonly { readonly target: number; readonly team: 'minion' | 'demon' }[] }
-  | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean }
+  | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean; readonly votes?: number }
   | { readonly kind: 'ability'; readonly optionId: string }
   | { readonly kind: 'confirm' }
   | { readonly kind: 'skip' };

@@ -1,29 +1,32 @@
-import { defineCharacter } from '../define-character.js';
-import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import type {PluginContext} from '@ticktale/core';
+import {defineCharacter} from '../define-character.js';
+import {continuesAfterDeath} from '../ability/granted-lifecycle.js';
 
+async function dealIdentity(ctx: PluginContext) {
+  if (!ctx.scriptRoles.some(role => role.id === 'drunk')) return;
+  const previous = ctx.state.hermitDisguise;
+  if (typeof previous === 'string') return {role: previous, alignment: ctx.self.alignment};
+  const candidates = ctx.scriptRoles.filter(role => role.team === 'townsfolk');
+  const notInPlay = candidates.filter(role => !ctx.players.some(player => player.role === role.id));
+  if (!candidates.length) return;
+  const chosen = await ctx.storyteller.decide({type: 'chooseRole', prompt: '隐士／酒鬼：选择其以为拥有的镇民身份；其他外来者能力照常生效', candidates: (notInPlay.length ? notInPlay : candidates).map(role => ({...role, name: role.id}))});
+  await ctx.update(draft => {draft.state.hermitDisguise = chosen.id;});
+  return {role: chosen.id, alignment: ctx.self.alignment};
+}
 export const hermit = defineCharacter('hermit', '隐士', {
-  team: 'outsider', setup: { outsiderDelta: [0, -1] },
+  team: 'outsider', setup: {outsiderDelta: [0, -1]},
   hooks: {
+    onDealIdentity: dealIdentity,
     onSetup: async ctx => {
-      if (ctx.state.hermitInitialized) {
-        const disguise = ctx.state.hermitDisguise as string | undefined;
-        return disguise ? { role: disguise, alignment: ctx.self.alignment } : undefined;
+      if (ctx.state.hermitInitialized) return dealIdentity(ctx);
+      await ctx.update(draft => {draft.state.hermitInitialized = true;});
+      for (const role of ctx.scriptRoles.filter(role => role.team === 'outsider' && role.id !== 'hermit' && role.id !== 'drunk')) {
+        await ctx.grantAbility!({role: role.id, impairmentMode: 'owner', persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(role.id), hiddenFromOwner: true});
       }
-      await ctx.update(d => { d.state.hermitInitialized = true; });
-      const roles = ctx.scriptRoles.filter(r => r.team === 'outsider' && r.id !== 'hermit');
-      for (const role of roles.filter(r => r.id !== 'drunk')) {
-        await ctx.grantAbility!({ role: role.id, impairmentMode: 'owner', persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(role.id), hiddenFromOwner: true });
-      }
-      if (roles.some(r => r.id === 'drunk')) {
-        const candidates = ctx.scriptRoles.filter(r => r.team === 'townsfolk');
-        const notInPlay = candidates.filter(r => !ctx.players.some(p => p.role === r.id));
-        if (!candidates.length) return;
-        const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '隐士／酒鬼：选择其以为拥有的镇民身份；其他外来者能力照常生效', candidates: (notInPlay.length ? notInPlay : candidates).map(r => ({ ...r, name: r.id })) });
-        await ctx.update(d => { d.state.hermitDisguise = chosen.id; });
-        await ctx.grantAbility!({ role: chosen.id, mode: 'simulated', hiddenFromOwner: true, persistAfterGranterDeath: true });
-        return { role: chosen.id, alignment: ctx.self.alignment };
-      }
+      const identity = await dealIdentity(ctx);
+      if (identity) await ctx.grantAbility!({role: identity.role, mode: 'simulated', hiddenFromOwner: true, persistAfterGranterDeath: true});
+      return identity;
     },
-    onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(d => { delete d.state.hermitInitialized; delete d.state.hermitDisguise; }); },
+    onAbilityLost: async (ctx, event) => {if (event.reason === 'roleChange') await ctx.update(draft => {delete draft.state.hermitInitialized; delete draft.state.hermitDisguise;});},
   },
 });
