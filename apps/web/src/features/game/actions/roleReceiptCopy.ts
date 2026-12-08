@@ -77,7 +77,16 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'choirboyDemon': return told(`${target}是杀死国王的恶魔`);
     case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
-    case 'roleInPlay': return told(`${role(info.roleId)}在场`);
+    case 'alignment': return info.alignment ? viewer === 'storyteller' ? `已告知${actor}阵营变更为${info.alignment === 'evil' ? '邪恶' : '善良'}阵营。` : '你的阵营变更为：' : undefined;
+    case 'roleInPlay': return normalized(info.sourceRoleId) === 'alchemist'
+      ? viewer === 'storyteller' ? `已告知${actor}获得${role(info.roleId)}的能力。` : `你获得了${role(info.roleId)}的能力：`
+      : told(`${role(info.roleId)}在场`);
+    case 'preacherChosen': return viewer === 'storyteller'
+      ? `已告知${actor}被传教士选中并失去了能力。`
+      : '你被传教士选中，失去了能力。';
+    case 'abilityState': return viewer === 'storyteller'
+      ? `已告知${actor}能力状态变更。`
+      : '你的能力状态已变更：';
     case 'abilityGrant': return viewer === 'storyteller'
       ? `已告知${actor}：${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力。`
       : `你${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力：`;

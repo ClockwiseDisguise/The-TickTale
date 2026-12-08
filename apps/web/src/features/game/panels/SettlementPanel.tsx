@@ -9,8 +9,16 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { JournalList } from '../journal/JournalList';
 import { journalPhase } from '../journal/journalRendering';
 import { journalSeats } from '../journal/journalSeats';
-import type { RoomSnapshot } from '../model';
+import type { RoomSnapshot, Seat } from '../model';
 import type { AskConfirm, SendCommand } from './types';
+
+function playerOutcome(snapshot: RoomSnapshot, seat?: Seat): { won: boolean; individual: boolean } | undefined {
+  if (!seat || !snapshot.winner) return undefined;
+  const individual = snapshot.playerVerdicts?.[String(seat.number)];
+  if (individual) return { won: individual === 'win', individual: true };
+  if (!seat.revealedFaction) return undefined;
+  return { won: seat.revealedFaction === snapshot.winner, individual: false };
+}
 
 export function SettlementNotice({ storageKey, snapshot, active, onViewSettlement }: {
   storageKey: string; snapshot: RoomSnapshot; active: boolean; onViewSettlement(): void;
@@ -31,13 +39,17 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   }, [active, seen, acknowledge]);
 
   if (!active || seen) return null;
-  const faction = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.revealedFaction;
+  const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
+  const faction = selfSeat?.revealedFaction;
+  const selfOutcome = playerOutcome(snapshot, selfSeat);
+  const hereticInverted = snapshot.winnerReasonKey === 'heretic-inverted';
   return <Modal title="终局揭晓" dismissible={false} onClose={() => undefined}
     footer={<button className="button button--primary" onClick={acknowledge}>查看结算<Check size={16} /></button>}>
     <div className={`game-result game-result--${snapshot.winner}`}>
       <Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2>
       <p>{snapshot.winnerReason}</p>
-      {snapshot.selfSeatId && <p>你的阵营：{faction === 'good' ? '善良' : '邪恶'} · {faction === snapshot.winner ? '获胜' : '落败'}</p>}
+      {hereticInverted && <p className="settlement-heretic-note">异端分子反转生效：本局原胜负阵营已对调</p>}
+      {snapshot.selfSeatId && selfOutcome && <p>你的阵营：{faction === 'good' ? '善良' : '邪恶'} · {selfOutcome.individual ? `个人裁定：${selfOutcome.won ? '获胜' : '落败'}` : selfOutcome.won ? '获胜' : '落败'}</p>}
     </div>
   </Modal>;
 }
@@ -59,6 +71,13 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selecte
   const includeEntry = (entry: JournalEntry) => (!seat || journalSeats([entry]).includes(seat.number))
     && (phase === 'all' || journalPhase(entry) === phase);
   const self = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
+  const selfOutcome = playerOutcome(snapshot, self);
+  const seatOutcome = playerOutcome(snapshot, seat);
+  const hereticInverted = snapshot.winnerReasonKey === 'heretic-inverted';
+  const individualVerdicts = Object.entries(snapshot.playerVerdicts ?? {}).map(([seatNumber, result]) => {
+    const matched = snapshot.seats.find(item => String(item.number) === seatNumber);
+    return { seatNumber, result, seat: matched, role: roleById(matched?.revealedRole) };
+  });
   const lastLife = seat && snapshot.journal.findLast(entry => {
     const event = entry.event;
     return ('seat' in event && event.seat === seat.number) && (
@@ -70,17 +89,30 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selecte
   return <div className="game-panel-body settlement-review">
     <header className={`settlement-heading settlement-heading--${snapshot.winner}`}>
       <Trophy size={30} strokeWidth={1.25} aria-hidden="true" />
-      <div><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2><p>{snapshot.winnerReason}</p></div>
+      <div>
+        <h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2>
+        <p>{snapshot.winnerReason}</p>
+        {hereticInverted && <span className="settlement-badge settlement-badge--heretic">异端分子反转生效</span>}
+      </div>
     </header>
     <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>
-      {self?.revealedFaction && <span>你{self.revealedFaction === snapshot.winner ? '获胜了' : '落败了'}</span>}
+      {selfOutcome && <span>你{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
     </div>
+    {individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label="个人胜负裁定">
+      {individualVerdicts.map(item => (
+        <div key={item.seatNumber} className={`settlement-verdict-row settlement-verdict-row--${item.result}`}>
+          <RoleIcon role={item.role} size={28} />
+          <span>{item.seat ? playerName(item.seat.number, item.seat.name ?? '玩家') : `${item.seatNumber}号`}{item.role ? `（${item.role.name}）` : ''}</span>
+          <strong className="settlement-verdict-row__result">{item.result === 'win' ? '个人获胜' : '个人落败'}</strong>
+        </div>
+      ))}
+    </section>}
 
     <section className="settlement-history" aria-label="终局回顾">
       {seat ? <div className="settlement-player">
         <RoleIcon role={role} size={64} />
         <div className="settlement-player__identity"><h3>{playerName(seat.number, seat.name ?? '玩家')}</h3>
-          <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? '善良' : '邪恶'}`} · {seat.alive ? '存活' : `${lastLife ? journalPhase(lastLife) : ''}死亡`}</p>
+          <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? '善良' : '邪恶'}`} · {seat.alive ? '存活' : `${lastLife ? journalPhase(lastLife) : ''}死亡`}{seatOutcome?.individual ? ` · ${seatOutcome.won ? '个人获胜' : '个人落败'}` : ''}</p>
           {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">自以为是{perceivedRole.name}</p>}
         </div>
         <button type="button" className="text-button" onClick={onClearSeat}>查看全局回顾</button>

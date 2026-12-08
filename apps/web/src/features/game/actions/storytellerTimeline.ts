@@ -1,8 +1,10 @@
-import type { NightAction, Seat } from '../model';
+import type { NightAction, Seat, SecretSeat } from '../model';
 import type { NightInformation } from '../night/types';
 import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
 import { playerName } from '../text/playerName';
+import { roleById } from '../../../shared/roles/catalog';
+import { resolveOwnerRoleId } from './abilityOwnership';
 
 export type StorytellerTimelineItem = {
   /** The first visible step stays mounted while the current command changes. */
@@ -170,7 +172,7 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
 }
 
 /** Both the tabs and the overview count planned actions, not their raw receipts. */
-export function storytellerTimelineGroups(timeline: readonly StorytellerTimelineItem[], seats: readonly Seat[]): DeckGroup<StorytellerTimelineItem>[] {
+export function storytellerTimelineGroups(timeline: readonly StorytellerTimelineItem[], seats: readonly Seat[], secretSeats?: readonly SecretSeat[]): DeckGroup<StorytellerTimelineItem>[] {
   const groups: DeckGroup<StorytellerTimelineItem>[] = [];
   for (const card of timeline) {
     const item = card.action;
@@ -178,9 +180,15 @@ export function storytellerTimelineGroups(timeline: readonly StorytellerTimeline
     let group = groups.find(group => group.id === id);
     if (!group) {
       const actor = seats.find(seat => seat.id === item.actorId);
-      const label = item.queueLabel ?? nightActionName(item);
-      group = { id, label, roleId: item.queueRoleId ?? item.roleId,
-        title: `${label}${actor ? ` · ${playerName(actor.number, actor.name)}` : ''}`, cards: [] };
+      const actorTitle = item.actorId === '0' ? '说书人' : actor ? playerName(actor.number, actor.name) : undefined;
+      const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, secretSeats);
+      const ownerRole = ownerRoleId ? roleById(ownerRoleId) : undefined;
+      const abilityRole = ownerRole ? roleById(item.roleId) : undefined;
+      const label = item.queueLabel ?? ownerRole?.name ?? nightActionName(item);
+      const roleId = item.queueRoleId ?? ownerRole?.id ?? item.roleId;
+      const titleSuffix = abilityRole ? `（使用${abilityRole.name}能力）` : '';
+      group = { id, label, roleId,
+        title: `${label}${titleSuffix}${actorTitle ? ` · ${actorTitle}` : ''}`, cards: [] };
       groups.push(group);
     }
     group.cards.push(card);

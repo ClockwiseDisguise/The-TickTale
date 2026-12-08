@@ -114,7 +114,7 @@ it.each([
     round: 1, playerIds: [], text: `你的角色是${roleName}，阵营为善良。`,
   }] })));
 
-  expect(screen.queryByRole('dialog', { name: '你的身份是' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '你的身份变更为：' })).toBeNull();
   const dialog = screen.getByRole('dialog', { name: '分发身份牌' });
   const card = within(dialog).getByRole('button', { name: '翻开你的身份牌' }) as HTMLButtonElement;
   await waitFor(() => expect(card.disabled).toBe(false));
@@ -125,5 +125,5 @@ it.each([
 
   view.unmount(); render(<GameRoom {...props} />);
   expect(screen.queryByRole('dialog', { name: '分发身份牌' })).toBeNull();
-  expect(screen.queryByRole('dialog', { name: '你的身份是' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '你的身份变更为：' })).toBeNull();
 });

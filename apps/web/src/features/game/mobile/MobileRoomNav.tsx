@@ -15,12 +15,17 @@ const icons = {
 function mobileRoomDestinations(snapshot: RoomSnapshot): { main: Destination[]; more?: RoomTab[] } {
   const host = isStoryteller(snapshot);
   if (snapshot.viewer === 'spectator') return { main: ['table', 'vote', 'chat', 'logs'] };
-  if (snapshot.phase === 'finished') return { main: ['table', 'settlement', host ? 'settings' : 'role', 'chat', 'logs'] };
-  if (host) return { main: ['table', 'decisions', 'settings', 'chat', 'logs'] };
-  if (canEditAiSpeech(snapshot) || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost && snapshot.phase === 'setup')) {
-    return { main: ['table', 'settings', 'role', 'chat'], more: ['vote', 'declaration', 'logs'] };
+  if (snapshot.phase === 'finished') return { main: ['table', 'settlement', host ? 'decisions' : 'role', 'chat', 'logs'] };
+  if (host) {
+    if (snapshot.phase === 'setup' && !snapshot.rolesDealt) {
+      return { main: ['table', 'settings', 'decisions', 'chat', 'logs'] };
+    }
+    return { main: ['table', 'decisions', 'vote', 'chat', 'logs'] };
   }
-  return { main: ['table', 'role', 'vote', 'chat'], more: ['declaration', 'logs', ...(snapshot.storytellerKind === 'ai' ? ['settings' as const] : [])] };
+  if ((canEditAiSpeech(snapshot) || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost)) && snapshot.phase === 'setup') {
+    return { main: ['table', 'settings', 'role', 'chat', 'logs'] };
+  }
+  return { main: ['table', 'role', 'vote', 'chat', 'logs'] };
 }
 
 export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect }: {
@@ -57,8 +62,13 @@ export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSe
   }
   const pending = {
     role: snapshot.phase === 'night' && !!snapshot.myAction && ['active', 'delegated'].includes(snapshot.myAction.status) && snapshot.myAction.canAnswer !== false && snapshot.myAction.decision?.canAnswer !== false,
-    decisions: isStoryteller(snapshot) && snapshot.queue.some(action => action.decision && ['active', 'delegated'].includes(action.status)),
-    vote: snapshot.viewer === 'player' && snapshot.phase === 'day' && ['nominations', 'debate', 'vote'].includes(snapshot.dayStage),
+    decisions: isStoryteller(snapshot) && (
+      snapshot.queue.some(action => action.decision && ['active', 'delegated'].includes(action.status))
+      || !!snapshot.pendingDeclarationReview
+      || snapshot.declarationReviewDetails?.stage === 'settling'
+      || !!snapshot.pendingDeclaration
+    ),
+    vote: snapshot.phase === 'day' && ['nominations', 'debate', 'vote'].includes(snapshot.dayStage),
     chat: unread,
   };
 

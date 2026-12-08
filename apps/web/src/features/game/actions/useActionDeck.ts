@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
 export type DeckCursor = { groupId: string; cardId: string };
-export type DeckGroup<T> = { id: string; label: string; title?: string; disabled?: boolean; roleId?: string; cards: T[] };
+export type DeckGroup<T> = {
+  id: string; label: string; title?: string; disabled?: boolean; roleId?: string;
+  /** Static utility card (e.g. daytime Tinker / Madness tools) placed before the divider. */
+  isStatic?: boolean;
+  /** Render a vertical divider right after this group tab. */
+  dividerAfter?: boolean;
+  /** Optional attention dot or counter badge on the tab. */
+  badge?: string | number | true;
+  cards: T[];
+};
 export function movement(before: DeckCursor, after: DeckCursor): 'x' | 'y' | 'none' {
   if (before.cardId === after.cardId) return 'none';
   return before.groupId === after.groupId ? 'y' : 'x';

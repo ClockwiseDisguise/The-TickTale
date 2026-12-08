@@ -70,9 +70,9 @@ it('retains Dreamer role selection through mobile panel switches and live snapsh
     answer: { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'empath', evilRole: 'imp' } }]);
 });
 
-it('offers five player destinations and keeps phase/countdown visible while changing panels', async () => {
+it('offers five fixed player destinations and keeps phase/countdown visible while changing panels', async () => {
   const view = mount();
-  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '角色', '投票', '聊天', '更多']);
+  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '角色', '投票', '聊天', '日志']);
   const header = view.container.querySelector('.mobile-room-header')!;
   expect(header.textContent?.replace(/\s/g, '')).toContain('第1夜');
   expect(header.textContent).toContain('00:42');
@@ -89,7 +89,8 @@ it('offers five player destinations and keeps phase/countdown visible while chan
 
 it('maps storyteller and spectator destinations to their permitted operations', () => {
   const host = mount(hostSnapshot());
-  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '决策', '设置', '聊天', '日志']);
+  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '决策', '投票', '聊天', '日志']);
+  expect(screen.getByRole('button', { name: '对局设置' })).toBeTruthy();
   host.unmount();
   mount(playerSnapshot({ viewer: 'spectator', myRole: undefined, selfSeatId: undefined }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '投票', '聊天', '日志']);
@@ -115,24 +116,10 @@ it('applies a lunatic disguise from the seat marker without opening the settings
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Imp' }]);
 });
 
-it('maps AI-host preparation and reveals More destinations with Escape and current-item feedback', () => {
+it('maps AI-host preparation to five fixed destinations without a More drawer', () => {
   mount(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false }));
-  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '更多']);
-  const more = navigation().getByRole('button', { name: '更多' });
-  more.focus();
-  fireEvent.click(more);
-  const drawer = screen.getByRole('dialog');
-  expect(within(drawer).getByRole('button', { name: '提名投票' })).toBeTruthy();
-  expect(within(drawer).getByRole('button', { name: '公开声明' })).toBeTruthy();
-  expect(within(drawer).getByRole('button', { name: '全局日志' })).toBeTruthy();
-  fireEvent(drawer, new Event('cancel', { cancelable: true }));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.activeElement).toBe(more);
-  fireEvent.click(more);
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '全局日志' }));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  const selected = navigation().getByRole('button', { name: '全局日志' });
-  expect(selected.getAttribute('aria-current') === 'page' || selected.getAttribute('aria-pressed') === 'true').toBe(true);
+  expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '日志']);
+  expect(screen.getByRole('button', { name: 'AI 主持设置' })).toBeTruthy();
 });
 
 it('only finishes a mobile optional pair at an allowed count and respects refreshed bounds', () => {
@@ -188,13 +175,13 @@ it('cancels a selection back to its origin and restores the original draft', () 
 });
 
 it.each([
-  ['说书人裁定死亡', '选择裁定死亡的玩家', '裁定死亡'],
+  ['裁定死亡', '选择裁定死亡的玩家', '裁定死亡'],
   ['疯狂判定', '选择疯狂裁定对象', '提交疯狂判定'],
-])('returns focus to the original %s submission after picking its player', async (section, picker, submitLabel) => {
+])('returns focus to the original %s submission after picking its player in the daytime deck', async (tabLabel, picker, submitLabel) => {
   mount(hostSnapshot({ phase: 'day', dayStage: 'chat' }));
   navigate('决策');
-  fireEvent.click(screen.getByText(section));
-  if (section === '疯狂判定') fireEvent.change(screen.getByRole('textbox'), { target: { value: '公开声称的信息与疯狂要求不符' } });
+  fireEvent.click(screen.getByRole('tab', { name: tabLabel }));
+  if (tabLabel === '疯狂判定') fireEvent.change(screen.getByRole('textbox'), { target: { value: '公开声称的信息与疯狂要求不符' } });
   fireEvent.click(screen.getByRole('button', { name: picker }));
   fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
   fireEvent.click(screen.getByRole('button', { name: '完成返回' }));

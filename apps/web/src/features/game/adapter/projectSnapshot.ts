@@ -119,7 +119,7 @@ export function projectSnapshot({
     const actorSeat = decision.actorSeat ?? decision.ownerSeat ?? game.self?.seat;
     const sourceRole = !isStoryteller && decision.grantedByOther ? game.self?.role : decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined;
     const disguise = historicalDisplayRole(actorSeat);
-    const role = uiRole(sourceRole === 'drunk' && disguise && game.lifecycle !== 'starting' ? disguise : sourceRole ?? undefined);
+    const role = uiRole((sourceRole === 'drunk' || sourceRole === 'marionette') && disguise && game.lifecycle !== 'starting' ? disguise : sourceRole ?? undefined);
     const bluffs = decision.type === 'bluffs';
     const selectedBluffs = drafts.bluffs[decision.id];
     const reference = asRecord(decision.reference);
@@ -164,14 +164,14 @@ export function projectSnapshot({
     return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? (member?.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
-      ...(game?.lifecycle === 'ended' && player?.role === 'drunk' ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
+      ...(game?.lifecycle === 'ended' && (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
     };
   });
   const phase = !game ? 'setup' : game.lifecycle === 'ended' ? 'finished' : game.operation === 'enterNight' ? 'night' : game.lifecycle === 'ready' || game.lifecycle === 'starting' ? 'setup' : game.phase;
   const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
   const secretSeats: SecretSeat[] = seats.map(seat => {
     const player = gamePlayers.find(candidate => candidate.seat === seat.number);
-    return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: player?.role === 'drunk' ? uiRole(historicalDisplayRole(seat.number)) || undefined : player?.role ? uiRole(player.role) : undefined,
+    return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? uiRole(historicalDisplayRole(seat.number)) || undefined : player?.role ? uiRole(player.role) : undefined,
       trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
       ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
     };
@@ -246,7 +246,41 @@ export function projectSnapshot({
     outsiderAdjustments: !game && isStoryteller ? configuration?.rolePresets.flatMap(preset => preset.outsiderAdjustmentOptions ? [{
       seat: preset.seat, options: preset.outsiderAdjustmentOptions, value: preset.outsiderAdjustment,
     }] : []) : undefined,
-    ...(viewer === 'player' && game?.self?.role ? { myRole: { remaining: game.self.remaining, roleId: uiRole(game.self.role), ...(game.self.role==='philosopher' && game.self.dayAbilities?.[0] ? {abilityRoleId:uiRole(game.self.dayAbilities[0].role)} : {}), faction: game.self.alignment ?? 'good' } } : {}),
+    ...(viewer === 'player' && game?.self?.role ? (() => {
+      const ownRoleId = game.self.role;
+      const ownRole = uiRole(ownRoleId);
+      const ownInfos = ownInformationEntries(journal.entries, selfSeat);
+      const grantedFromBoffin = ownInfos.flatMap(entry =>
+        entry.event.actualMessage.type === 'abilityGrant' && entry.event.actualMessage.direction === 'received'
+          ? [uiRole(entry.event.actualMessage.role)] : [],
+      );
+      const alchemistRole = ownRoleId === 'alchemist'
+        ? (() => {
+          const latestFormula = ownInfos.findLast(entry => entry.event.actualMessage.type === 'roleInPlay');
+          return latestFormula?.event.actualMessage.type === 'roleInPlay' ? [uiRole(latestFormula.event.actualMessage.role)] : [];
+        })()
+        : [];
+      const hermitRoles = ownRoleId === 'hermit' && setup?.script?.roles
+        ? setup.script.roles
+          .filter(id => id !== 'hermit' && id !== 'drunk' && latest?.roles.find(role => role.id === id)?.team === 'outsider')
+          .map(uiRole)
+        : [];
+      const extraRoles = [...new Set([
+        ...(game.self.dayAbilities ?? []).map(item => uiRole(item.role)),
+        ...grantedFromBoffin,
+        ...alchemistRole,
+        ...hermitRoles,
+      ].filter(id => id && id !== ownRole))];
+      return {
+        myRole: {
+          remaining: game.self.remaining,
+          roleId: ownRole,
+          ...(extraRoles[0] ? { abilityRoleId: extraRoles[0] } : {}),
+          ...(extraRoles.length ? { abilityRoleIds: extraRoles } : {}),
+          faction: game.self.alignment ?? 'good',
+        },
+      };
+    })() : {}),
     myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat)) ?? history.findLast(action => action.actorId === String(selfSeat) && action.round === round) : undefined,
     actionHistory: viewer === 'player' ? history : undefined,
     nightInformation: information, journal: journal.entries, journalStatus: { loading: journal.loading ?? false, error: journal.error, hasEarlier: journal.hasEarlier, loadingEarlier: journal.loadingEarlier }, nomination,

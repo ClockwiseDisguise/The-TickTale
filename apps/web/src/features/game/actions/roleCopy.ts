@@ -302,4 +302,58 @@ export const rolePresentation: Record<string, RolePresentation> = {
     waitingPrompt: '等待{actor}选择要袭击的角色…',
     historyPrompt: '奥赫选择袭击以下角色：',
   }),
+  bountyhunter: informed('赏金猎人', '一名邪恶玩家', '你得知以下玩家是邪恶阵营：'),
+  huntsman: active('巡山人', '寻找落难少女', '请选择一名存活玩家，或保留能力：', {
+    ...preserve,
+    hostRolePrompt: '巡山人命中了落难少女，请为落难少女选择一个新的不在场镇民角色：',
+  }),
+  damsel: passive('落难少女', '落难少女的能力已触发：', {
+    information: information('爪牙', '落难少女在场', '你得知落难少女在场：'),
+  }),
+  puzzlemaster: passive('解谜大师', '解谜大师猜测了醉酒玩家：', {
+    hostTargetPrompt: '请选择因解谜大师而持续醉酒的玩家：',
+    information: information('解谜大师', '恶魔玩家（猜错则为错误信息）', '你得知的恶魔玩家是：'),
+  }),
+  ogre: active('食人魔', '结交', '请选择另一名玩家，你将变成其阵营（不会得知结果）：', {
+    submittedPrompt: '你选择了以下玩家：',
+    hostPrompt: '食人魔选择了：',
+    waitingPrompt: '等待{actor}选择一名玩家…',
+    historyPrompt: '食人魔选择了：',
+  }),
+  marionette: setup('提线木偶', '请选择提线木偶自以为是的善良角色：', '提线木偶的认知身份已确定：'),
+  mezepheles: informed('梅泽佩莱斯', '秘密词', '你得知的秘密词是：', {
+    historyPrompt: '梅泽佩莱斯的能力已结算：',
+  }),
+  lleech: kill('痢蛭', {
+    hostTargetPrompt: '痢蛭需要选择一名存活玩家作为宿主：',
+    targetPrompt: '请选择一名玩家（首夜选择宿主，其余夜晚选择杀害）：',
+    historyPrompt: '痢蛭的行动已结算：',
+  }),
+  yaggababble: informed('牙噶巴卜', '秘密短语', '你得知的秘密短语是：', {
+    hostTargetPrompt: '牙噶巴卜已公开说出秘密短语，请选择因短语额度死亡的玩家（或不选）：',
+    historyPrompt: '牙噶巴卜的能力已结算：',
+  }),
+  plaguedoctor: passive('瘟疫医生', '瘟疫医生死亡，说书人获得了一项爪牙能力：', {
+    hostRolePrompt: '瘟疫医生已死亡，请选择说书人获得的爪牙能力：',
+  }),
+  boffin: informed('Boffin', '恶魔获得的额外善良能力', '你得知恶魔额外获得了以下善良角色的能力：', {
+    hostRolePrompt: '请为恶魔选择一个不在场的善良角色能力：',
+  }),
+  pixie: informed('小精灵', '一名在场镇民角色', '你得知场上存在以下镇民角色：'),
+  hermit: passive('隐士', '隐士同时拥有剧本上其他外来者的能力：'),
+  lycanthrope: active('狼人', '袭击', '请选择一名存活玩家；若其为善良则死亡且当夜恶魔不能杀人：', {
+    hostTargetPrompt: '请选择一名将登记为邪恶的善良玩家：',
+  }),
+  preacher: active('传教士', '传教', '请选择一名玩家；若其为爪牙则失去能力：'),
+  cannibal: passive('食人族', '食人族继承了最近因处决而死玩家的能力：'),
+  alchemist: informed('炼金术士', '获得的爪牙能力', '你得知自己拥有以下爪牙能力：', {
+    hostRolePrompt: '请为炼金术士选择一个爪牙能力：',
+  }),
+  villageidiot: active('村夫', '查验阵营', '请选择一名玩家，得知其阵营：', {
+    hostTargetPrompt: '场上存在多名村夫，请选择其中一名永久醉酒：',
+    information: information('村夫', '所选玩家的阵营', '你得知所选玩家的阵营是：'),
+  }),
+  lordoftyphon: kill('堤丰之首'),
+  heretic: passive('异端分子', '异端分子使胜负结果反转：'),
+  politician: passive('政客', '政客触发了终局责任裁决：'),
 };

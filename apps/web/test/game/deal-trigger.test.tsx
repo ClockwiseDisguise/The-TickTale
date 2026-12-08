@@ -42,7 +42,7 @@ it('deals once when the player watched the preparation room start', () => {
 it('leaves the dealt identity to the animation instead of the old notice', () => {
   const store = mount(playerSnapshot({ phase: 'setup', rolesDealt: false, myRole: undefined, gameId: undefined }));
   act(() => store.replace(playerSnapshot({ phase: 'night', rolesDealt: true, gameId: 'deal-game', nightInformation: [identityInformation('setup')] })));
-  expect(screen.queryByRole('dialog', { name: '你的身份是' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: '你的身份变更为：' })).toBeNull();
   expect(screen.getByRole('dialog', { name: '分发身份牌' })).toBeTruthy();
 });
 
@@ -55,7 +55,7 @@ it('deals after the connection settles into a watched preparation room', () => {
 
 it('still notifies identity changes delivered by abilities', () => {
   mount(playerSnapshot({ phase: 'night', rolesDealt: true, gameId: 'running-game', nightInformation: [identityInformation('setup', 'a1')] }));
-  expect(screen.getByRole('dialog', { name: '你的身份是' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '你的身份变更为：' })).toBeTruthy();
 });
 
 it('does not replay the deal when entering a running game directly', () => {

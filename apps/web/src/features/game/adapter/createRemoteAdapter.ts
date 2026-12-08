@@ -266,6 +266,35 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         return gameCommand({ type: 'privateVisit', intentId: command.intentId!, request: command.key === 'artist' ? { type: 'artist', question: command.text?.trim() ?? '' } : { type: command.key } });
       }
       case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
+      case 'recordPhraseTrigger': {
+        requireStoryteller();
+        const phraseKey = command.phraseKey?.trim();
+        if (!phraseKey || (command.channel !== 'public' && command.channel !== 'private')) throw new Error('请选择有效的短语触发信息');
+        const count = command.value;
+        if (count !== undefined && (!Number.isSafeInteger(count) || count < 1 || count > 1000)) throw new Error('触发次数须为正整数');
+        return gameCommand({
+          type: 'recordPhraseTrigger',
+          seat: numberSeat(command.id),
+          phraseKey,
+          channel: command.channel,
+          ...(count !== undefined ? { count } : {}),
+          intentId: command.intentId ?? crypto.randomUUID(),
+        });
+      }
+      case 'useStorytellerAbility': {
+        requireStoryteller();
+        const abilityId = command.abilityId?.trim();
+        const targets = (command.ids ?? []).map(numberSeat);
+        if (!abilityId || !targets.length) throw new Error('请选择至少一名目标玩家');
+        return gameCommand({
+          type: 'useStorytellerAbility',
+          seat: numberSeat(command.id),
+          abilityId,
+          targets,
+          ...(command.instanceId ? { instanceId: command.instanceId } : {}),
+          intentId: command.intentId ?? crypto.randomUUID(),
+        });
+      }
       case 'klutzClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'custom', tag: 'klutz', text: String(numberSeat(command.id)) } });
       case 'jugglerClaim': {
         const ids = command.ids ?? [], roleIds = command.roleIds ?? [];

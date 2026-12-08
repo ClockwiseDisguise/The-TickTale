@@ -774,12 +774,23 @@
   font-size:1.875rem;
   margin:0 0 8px
 }
-.faction-label{
+.my-role-meta{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px
+}
+.faction-label,.role-category-label,.remaining-uses-inline{
+  display:inline-flex;
+  align-items:center;
   font-size:0.8125rem;
+  line-height:1.35;
+  padding:4px 8px;
+  border-radius:3px
+}
+.faction-label{
   border:1px solid #49608088;
   color:var(--blue);
-  padding:5px 8px;
-  border-radius:3px;
   background:#7d9fcb0a
 }
 .faction-label--evil{
@@ -787,10 +798,85 @@
   color:var(--danger);
   background:#9d3f5011
 }
+.role-category-label{
+  border:1px solid var(--line);
+  color:var(--muted);
+  background:color-mix(in srgb, var(--surface-soft) 72%, transparent)
+}
+.role-category-label--townsfolk,.role-category-label--outsider{
+  border-color:#49608066;
+  color:var(--blue)
+}
+.role-category-label--minion,.role-category-label--demon{
+  border-color:#98515e55;
+  color:var(--danger)
+}
+.remaining-uses-inline{
+  border:1px solid var(--line);
+  color:var(--muted);
+  background:transparent;
+  gap:3px
+}
+.remaining-uses-inline strong{
+  color:var(--gold);
+  font-weight:600
+}
 .ability-description{
   font-size:0.9375rem;
   line-height:1.8!important;
   color:var(--text)
+}
+.my-role-abilities{
+  display:grid;
+  gap:10px;
+  margin-top:12px
+}
+.my-role-abilities__rule{
+  position:relative;
+  height:1px;
+  margin-inline:4px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 52%,transparent),color-mix(in srgb,var(--line) 85%,transparent) 18%,color-mix(in srgb,var(--line) 85%,transparent) 82%,color-mix(in srgb,var(--gold) 52%,transparent))
+}
+.my-role-abilities__rule::before,
+.my-role-abilities__rule::after{
+  content:'';
+  position:absolute;
+  top:50%;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--gold) 78%,var(--text));
+  transform:translateY(-50%)
+}
+.my-role-abilities__rule::before{left:-4px}
+.my-role-abilities__rule::after{right:-4px}
+.my-role-abilities__content{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 12px;
+  padding-inline:2px
+}
+.my-role-abilities__label{
+  font-size:0.8125rem;
+  color:var(--muted);
+  white-space:nowrap
+}
+.my-role-abilities__list{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 14px
+}
+.my-role-abilities__item{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:0.9375rem;
+  font-weight:500
+}
+.my-role-abilities__item .role-icon{
+  flex-shrink:0
 }
 .remaining-uses{
   font-size:0.875rem;
@@ -1316,6 +1402,43 @@
 .settlement-heading--evil{
   color:var(--danger)
 }
+.settlement-badge--heretic{
+  display:inline-flex;
+  align-items:center;
+  margin-top:8px;
+  padding:3px 9px;
+  border:1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius:4px;
+  background:color-mix(in srgb, var(--gold) 12%, transparent);
+  color:var(--gold-bright);
+  font-size:0.75rem
+}
+.settlement-heretic-note{
+  margin-top:6px;
+  color:var(--gold-bright)!important;
+  font-size:0.875rem
+}
+.settlement-verdicts{
+  display:grid;
+  gap:8px;
+  margin-bottom:14px
+}
+.settlement-verdict-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  font-size:0.875rem
+}
+.settlement-verdict-row__result{
+  margin-left:auto;
+  font-size:0.8125rem
+}
+.settlement-verdict-row--win .settlement-verdict-row__result{color:var(--gold-bright)}
+.settlement-verdict-row--lose .settlement-verdict-row__result{color:var(--muted)}
 .settlement-context,.settlement-history__heading p,.settlement-player p,.settlement-related{color:var(--muted)}
 .settlement-player .settlement-perception{color:var(--gold)}
 .settlement-toolbar select{background:var(--surface-soft);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit;cursor:pointer}

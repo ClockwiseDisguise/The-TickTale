@@ -157,6 +157,8 @@
   text-align: center;
 }
 .identity-notice > strong { font-size: 1.5rem; color: var(--gold-bright); overflow-wrap: anywhere; }
+.identity-notice > strong.game-text--good { color: var(--game-good-text, var(--blue)); }
+.identity-notice > strong.game-text--evil { color: var(--game-evil-text, var(--danger)); }
 .information-tokens--single { grid-template-columns: minmax(0, 1fr); }
 .confirmation-summary dt { color: var(--muted); }
 .confirmation-state--effective { color: var(--success); }

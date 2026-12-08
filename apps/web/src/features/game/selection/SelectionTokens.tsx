@@ -3,6 +3,7 @@ import { roleById } from '../../../shared/roles/catalog';
 import type { Role } from '../../../shared/roles/catalog';
 import type { Seat } from '../model';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { AlignmentIcon } from '../night/ActionIcon';
 import { SeatPortrait } from '../seats/SeatPortrait';
 
 export function PlayerToken({ seat, showRevealedRole = true, role = showRevealedRole ? roleById(seat?.revealedRole) : undefined, avatars = !role }: { seat?: Seat; role?: Role; showRevealedRole?: boolean; avatars?: boolean }) {
@@ -14,4 +15,7 @@ export function CharacterToken({ roleId }: { roleId?: string | null }) {
     <circle cx="12" cy="9" r="2.25" />
     <path d="M8 17a4 4 0 0 1 8 0" />
   </svg>}</span>;
+}
+export function AlignmentToken({ alignment }: { alignment: 'good' | 'evil' }) {
+  return <span className="information-token game-seat" aria-hidden="true"><AlignmentIcon alignment={alignment} size={56} /></span>;
 }

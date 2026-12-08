@@ -74,10 +74,29 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const currentItem = cards.find(item => action && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
   const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)
     : snapshot.phase === 'finished' ? '本局已结束。' : '夜晚技能将在轮到你的行动时开启。';
+  const faction = snapshot.myRole?.faction ?? 'good';
+  const extraAbilities = [...new Set([
+    ...(snapshot.myRole?.abilityRoleIds ?? []),
+    ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : []),
+  ])].filter(id => id !== role.id).map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item);
   return <div className="game-panel-body"><div className="my-role-summary">
-    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><span className={`faction-label faction-label--${snapshot.myRole?.faction}`}><GameText text={snapshot.myRole?.faction === 'good' ? '善良阵营' : '邪恶阵营'} /> · {CATEGORY_NAMES[role.category]}{snapshot.myRole?.remaining !== undefined && <> · <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span></>}</span></div></div>
+    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><div className="my-role-meta"><span className={`faction-label faction-label--${faction}`}><GameText text={faction === 'good' ? '善良阵营' : '邪恶阵营'} /></span><span className={`role-category-label role-category-label--${role.category}`}>{CATEGORY_NAMES[role.category]}</span>{snapshot.myRole?.remaining !== undefined && <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span>}</div></div></div>
     <p className="ability-description">{role.text}</p>
-    {snapshot.myRole?.abilityRoleId && <p className="ability-description">已获得{roleById(snapshot.myRole.abilityRoleId)?.name}的能力：{roleById(snapshot.myRole.abilityRoleId)?.text}</p>}
+    {extraAbilities.length > 0 && <div className="my-role-abilities" aria-label="当前拥有的额外能力">
+      <div className="my-role-abilities__rule" aria-hidden="true" />
+      <div className="my-role-abilities__content">
+        <span className="my-role-abilities__label">你当前拥有的能力为</span>
+        <div className="my-role-abilities__list">
+          {extraAbilities.map(extra => (
+            <span key={extra.id} className="my-role-abilities__item" title={extra.text}>
+              <RoleIcon role={extra} size={28} />
+              <RoleName id={extra.id} />
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="my-role-abilities__rule" aria-hidden="true" />
+    </div>}
     </div>
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {

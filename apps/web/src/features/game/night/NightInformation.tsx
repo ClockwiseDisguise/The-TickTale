@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { AlignmentIcon } from './ActionIcon';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
-import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+import { AlignmentToken, CharacterToken, PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
@@ -63,7 +64,8 @@ export function ReceivedNightInformation({ information, seats, embedded = false 
 
 /** 决策预览与玩家回执共用同一份分组信息，避免头像、阵营和伪装混排。 */
 export function InformationContent({ info, seats, showDescription = true }: { info: NightInformation; seats: Seat[]; showDescription?: boolean }) {
-  const hasTokens = !info.empty && (info.playerIds.length > 0 || !!info.roleId || info.value !== undefined);
+  const showAlignmentToken = !!info.alignment && !info.roleId;
+  const hasTokens = !info.empty && (info.playerIds.length > 0 || !!info.roleId || showAlignmentToken || info.value !== undefined);
   const label = info.sourceLabel ?? `${roleById(info.sourceRoleId)?.name ?? '夜晚'}信息`;
   const description = showDescription ? info.text : undefined;
   return <>
@@ -76,6 +78,7 @@ export function InformationContent({ info, seats, showDescription = true }: { in
         {hasTokens && <>
           {info.playerIds.map(id => <InformationPlayer key={id} id={id} seats={seats} />)}
           {info.roleId && <div className="information-card__item" role="listitem"><CharacterToken roleId={info.roleId} /><span className="information-card__label"><RoleName id={info.roleId} fallback={info.roleId} />{info.alignment && <span className={`game-text--${info.alignment}`}> · {info.alignment === 'good' ? '善良阵营' : '邪恶阵营'}</span>}</span></div>}
+          {showAlignmentToken && info.alignment && <div className="information-card__item" role="listitem"><AlignmentToken alignment={info.alignment} /><span className="information-card__label"><span className={`game-text game-text--${info.alignment}`}>{info.alignment === 'good' ? '善良阵营' : '邪恶阵营'}</span></span></div>}
           {info.value !== undefined && <div className="information-card__item" role="listitem"><ValueToken value={info.value} messageType={info.messageType} /></div>}
         </>}
       </InformationCard>}
@@ -95,9 +98,14 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* In-memory acknowledgement remains available. */ }
   }
   const identity = pending.messageType === 'identity';
+  const alignmentChange = pending.messageType === 'alignment' ? pending.alignment : undefined;
+  const abilityChange = pending.messageType === 'abilityState' || pending.messageType === 'preacherChosen';
   const role = roleById(pending.roleId);
-  return <Modal title={identity ? '你的身份是' : '收到夜晚信息'} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
+  const title = identity ? '你的身份变更为：' : alignmentChange ? '你的阵营变更为：' : abilityChange ? '能力状态变更' : '收到夜晚信息';
+  return <Modal title={title} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
     {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong><RoleName id={pending.roleId} fallback={pending.roleId} /></strong></div>
+      : alignmentChange ? <div className="identity-notice"><AlignmentIcon alignment={alignmentChange} size={96} /><strong className={`game-text game-text--${alignmentChange}`}>{alignmentChange === 'good' ? '善良阵营' : '邪恶阵营'}</strong></div>
+      : abilityChange ? <p>{pending.text}</p>
       : <p>说书人已向你发送夜晚信息，请前往「我的角色」查看。</p>}
   </Modal>;
 }

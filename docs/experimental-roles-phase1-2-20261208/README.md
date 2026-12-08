@@ -17,7 +17,7 @@
 | **Phase 1（本目录覆盖）** | **11** | 直接收割期 | 几乎零底座改动，直接复用现有执行器与 `GrantedAbility` / `seat = 0` |
 | **Phase 2（本目录覆盖）** | **10** | 轻量局部补丁期 | 每 2 个角色只需补 1 个边界清晰的小原语，互不耦合、可并行推进 |
 | **Phase 3（本目录覆盖）** | **8** | 事务与白天策略化 | 原子批量换角、后置首夜设置、提名/投票额度与盲投（Engineer、Hatter、Kazali、Golem、Banshee、Vizier、Organ Grinder、Leviathan） |
-| Phase 4（后续立项） | 7 | 群体交互子流程 & 特殊恶魔 | 通用群体表决/对决子阶段、夜间串行交互、恶魔代币与群体恶魔（Cult Leader、Psychopath、Boomdandy、Al-Hadikhia、Legion、Lil' Monsta、Summoner） |
+| **Phase 4（本目录覆盖）** | **7** | 群体交互子流程 & 特殊恶魔 | 通用群体表决/对决子阶段、夜间串行交互、恶魔代币与群体恶魔（Cult Leader、Psychopath、Boomdandy、Al-Hadikhia、Legion、Lil' Monsta、Summoner） |
 | Phase 5（后续立项） | 6 | 独立模式与开放边界 | 强制连锁提名、实时观察通道、防泄密义务、非玩家目标与模板化能力（Riot、Wraith、Zealot、Atheist、Amnesiac、Wizard） |
 
 ---
@@ -35,10 +35,11 @@
 | [07-phase3-verification.md](07-phase3-verification.md) | Phase 3 后端实现、规则修正、接口与验收记录 |
 | [08-phase3-known-failures.md](08-phase3-known-failures.md) | 全量测试既有40项失败的完整名称与基线对照 |
 | [09-phase3-decisions.md](09-phase3-decisions.md) | 实施期间的规则、接口与兼容取舍，按作出顺序保留 |
+| [06-phase4-roles-plan.md](06-phase4-roles-plan.md) | Phase 4（7 个角色）通用群体交互原语、夜间串行交互与特殊恶魔形态方案 |
 
 ---
 
-## 3. Phase 1–3 角色总览与进度台账（共 29 个）
+## 3. Phase 1–4 角色总览与进度台账（共 36 个）
 
 | 阶段 | 批次 | 角色 | 类型 | 原分组 | 所需引擎前置 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,6 +72,13 @@
 | Phase 3 | 3B | 维齐尔 Vizier | 爪牙 | C | `onPostVote` 计票后同步立即处决窗口 + 公开身份 | 后端实现与独立审查完成 |
 | Phase 3 | 3C | 街头风琴手 Organ Grinder | 爪牙 | C | `voteVisibility: 'blind'` 端到端四层盲投脱敏 | 后端实现与独立审查完成 |
 | Phase 3 | 3C | 利维坦 Leviathan | 恶魔 | C | 跨日善良处决计数 + 第 5 天黄昏终局 + 无夜杀相克 | 后端实现与独立审查完成 |
+| Phase 4 | 4A | 邪教徒 Cult Leader | 镇民 | B | 通用群体决策原语（独立全员加入表决） | 待开发 |
+| Phase 4 | 4A | 精神病患者 Psychopath | 爪牙 | C | 处决前挂点 + 双人盲选猜拳对决 | 待开发 |
+| Phase 4 | 4A | 炸弹人 Boomdandy | 爪牙 | C | 处决后缩减 3 人 + 10 秒倒数全体指人 | 待开发 |
+| Phase 4 | 4B | 哈迪寂亚 Al-Hadikhia | 恶魔 | C | 夜间串行公告 + 私密生死选择（可复活） | 待开发 |
+| Phase 4 | 4C | 军团 Legion | 恶魔 | C | 复合团队登记 + 群体共享夜杀 + 全邪恶票归零 | 待开发 |
+| Phase 4 | 4C | 小怪宝 Lil' Monsta | 恶魔 | C | `demonHolderSeat` 代币解耦 + 爪牙意向同步 | 待开发 |
+| Phase 4 | 4C | 召唤师 Summoner | 爪牙 | C | 无恶魔开局 + 第 3 夜造恶魔承诺期 | 待开发 |
 
 ---
 

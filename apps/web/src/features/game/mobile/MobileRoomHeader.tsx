@@ -1,13 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Settings2 } from 'lucide-react';
 import { AccountMenu, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import type { RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
 import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 
-export function MobileRoomHeader({ title, snapshot, now, control, details, settings, account, onLeave, blocked }: {
+export function MobileRoomHeader({ title, snapshot, now, control, details, settings, account, onLeave, blocked, onOpenRoomSettings, roomSettingsActive }: {
   title: string; snapshot: RoomSnapshot; now: number; control?: ReactNode; details: ReactNode; settings: ReactNode;
   account?: AccountMenuProps; onLeave(): void; blocked: boolean;
+  onOpenRoomSettings?(): void; roomSettingsActive?: boolean;
 }) {
   const info = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
@@ -40,6 +41,10 @@ export function MobileRoomHeader({ title, snapshot, now, control, details, setti
       {snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock compact deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={disconnected} />}
     </div>
     {settings}
+    {onOpenRoomSettings && <button type="button" className={`icon-button${roomSettingsActive ? ' is-active' : ''}`}
+      aria-label={snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置'}
+      aria-pressed={roomSettingsActive}
+      onClick={onOpenRoomSettings}><Settings2 size={18} aria-hidden="true" /></button>}
     {account && <AccountMenu {...account} compact />}
   </header>;
 }

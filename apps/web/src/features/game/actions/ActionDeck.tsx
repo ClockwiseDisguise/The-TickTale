@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
 import { formatActionCopy } from './actionCopy';
@@ -73,12 +73,24 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
       <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label="行动阶段" onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault(); moveGroup(event.key === 'ArrowRight' ? 1 : -1);
-      }}>{groups.map((group,index) => <button key={group.id} ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
-        tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
-        onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
-          const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
-          return <><span className="action-deck__number">{String(index + 1).padStart(2,'0')}</span><span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span><span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span></>;
-        })() : group.label}</button>)}</div>
+      }}>{groups.map((group, index) => {
+        const dynamicIndex = group.isStatic ? undefined : groups.slice(0, index + 1).filter(item => !item.isStatic).length;
+        return <Fragment key={group.id}>
+          <button ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
+            tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
+            className={group.isStatic ? 'action-deck__tab--static' : undefined}
+            onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
+              const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
+              return <>
+                <span className="action-deck__number">{group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
+                <span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span>
+                <span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span>
+                {group.badge && <i className="action-deck__badge" aria-hidden="true">{group.badge === true ? '' : group.badge}</i>}
+              </>;
+            })() : group.label}</button>
+          {group.dividerAfter && <span className="action-deck__divider" aria-hidden="true" />}
+        </Fragment>;
+      })}</div>
       <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     <div className="action-deck__toolbar">

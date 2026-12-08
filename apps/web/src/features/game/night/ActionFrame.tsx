@@ -9,6 +9,7 @@ import { formatActionCopy } from '../actions/actionCopy';
 import { ActionIcon } from './ActionIcon';
 import { roleById } from '../../../shared/roles/catalog';
 import { presentationForRole, roleActionPrompt, roleSubmittedPrompt, roleUsesContentReceipt, roleWaitingText } from '../actions/rolePresentation';
+import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { GameText, RoleName } from '../text/GameText';
 
@@ -19,7 +20,8 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
   specialEffects?: ReactNode;
 }) {
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
-  const actorName = actor ? playerName(actor.number, actor.name) : '对应玩家';
+  const storytellerActor = action.actorId === '0';
+  const actorName = storytellerActor ? '说书人' : actor ? playerName(actor.number, actor.name) : '对应玩家';
   const chooser = action.decision?.kind === 'choose' && action.decision.ownerSeat !== undefined ? snapshot.seats.find(seat => seat.number === action.decision!.ownerSeat) : actor;
   const chooserName = chooser ? playerName(chooser.number, chooser.name) : actorName;
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
@@ -39,16 +41,20 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
   const waitingText = pending ? submittedText : delegated ? '行动已超时，由说书人托管选择'
     : snapshot.viewer === 'storyteller' && !storyteller ? `等待 ${chooserName} 完成选择`
     : waiting ?? (snapshot.viewer === 'player' ? '等待夜晚推进…' : roleWaitingText(action, copyViewer, chooserName));
-  const headerRoleId = action.roleId;
-  const evilSetup = ['__recognition', '__minions', '__demon', '__bluffs'].includes(action.roleId);
-  const headerTitle = roleById(action.roleId) ? <RoleName id={action.roleId} />
+  const abilityOwnership = resolveAbilityOwnership(action, snapshot);
+  const headerRoleId = abilityOwnership.headerRoleId;
+  const evilSetup = ['__recognition', '__minions', '__demon', '__bluffs'].includes(headerRoleId);
+  const headerTitle = roleById(headerRoleId) ? <RoleName id={headerRoleId} />
     : evilSetup ? <span className="game-text game-text--evil">{title ?? nightActionName(action)}</span>
     : title ?? nightActionName(action);
   const header = <><div className="action-shell__role">{snapshot.viewer === 'storyteller' && actor && <Avatar profile={{ displayName: actor.name ?? actorName, avatar: actor.avatar }} size={56} />}{headerRoleId && <ActionIcon roleId={headerRoleId} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && <span className="action-shell__source" title={actorName}>{actorName}</span>}</div></div>{action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" compact />}</>;
   const frozenPrompt = snapshot.viewer === 'player' && !storyteller && (pending || accepted) ? roleSubmittedPrompt(action) : undefined;
   const waitingPrompt = !allowed && !pending && !accepted && snapshot.viewer === 'storyteller' && !storyteller ? roleWaitingText(action, copyViewer, chooserName) : undefined;
   const promptText = frozenPrompt ?? waitingPrompt ?? description ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
-  const prompt = <GameText text={promptText} seats={snapshot.seats} />;
+  const abilityLead = abilityOwnership.usingAbilityRoleId
+    ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
+    : null;
+  const prompt = abilityLead ? <>{abilityLead}<GameText text={promptText} seats={snapshot.seats} /></> : <GameText text={promptText} seats={snapshot.seats} />;
   const choice = allowed || pending || accepted ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText ?? ''} seats={snapshot.seats} /></p></div>;
   const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : allowed ? footer ?? <span className="action-card__ownership">{ownership}</span> : <p role="status" className="action-shell__status--muted">{snapshot.viewer === 'storyteller' ? formatActionCopy('host.wait.submit') : formatActionCopy('player.idle')}</p>;
   const common = { header, prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
