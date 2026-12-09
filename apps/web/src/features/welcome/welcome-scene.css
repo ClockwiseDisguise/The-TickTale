@@ -13,10 +13,11 @@
 .welcome-scene__sky, .welcome-scene__night, .welcome-scene__dawn { position: absolute; inset: 0; }
 .welcome-scene__sky { background: linear-gradient(160deg, #3c4a5e, #141d2c 72%); }
 .welcome-scene__night { opacity: 0; background: linear-gradient(160deg, #16233a, #0a1220 70%); transition: opacity var(--welcome-sky) ease; }
-.welcome-scene__dawn { opacity: 0; background: linear-gradient(160deg, #7a5138, #2a1c1e 68%); transition: opacity var(--welcome-sky) ease; }
+.welcome-scene__dawn::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(160deg, #7a5138, #2a1c1e 68%); transition: opacity var(--welcome-sky) ease; }
 .welcome-scene[data-stage='night'] .welcome-scene__night { opacity: 1; }
 .welcome-scene[data-stage='dawn'] .welcome-scene__night { opacity: .3; }
-.welcome-scene[data-stage='dawn'] .welcome-scene__dawn { opacity: 1; }
+.welcome-scene[data-stage='dawn'] .welcome-scene__dawn::before { opacity: 1; }
+.welcome-scene__dawn .welcome-panel__lead { position: absolute; top: 18px; left: 20px; right: 20px; z-index: 3; margin: 0; max-width: none; }
 
 .welcome-scene__glow {
   position: absolute;

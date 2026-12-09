@@ -42,7 +42,9 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
   return <div className="welcome-scene" data-stage={stage} ref={sceneRef}>
     <div className="welcome-scene__sky" aria-hidden="true" />
     <div className="welcome-scene__night" aria-hidden="true" />
-    <div className="welcome-scene__dawn" aria-hidden="true" />
+    <div className="welcome-scene__dawn">
+      <p className="welcome-panel__lead">开局前先熟悉昼夜流转：钟声提示何时闭眼、何时天明；入夜后，所有人秘密行动，轮到你时会收到专属行动卡。</p>
+    </div>
     <div className="welcome-scene__glow" aria-hidden="true" />
     <div className={`welcome-bell${struck > 0 ? ' is-struck' : ''}`} aria-hidden="true">
       {struck > 0 && <>

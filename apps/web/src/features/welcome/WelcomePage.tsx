@@ -35,9 +35,9 @@ const SPOTS: readonly Spot[] = [
 
 const NIGHT_RULES = [
   { icon: SunMoon, title: '白昼与黑夜', body: '夜晚角色秘密行动，白天所有人公开交谈、提名与投票。' },
-  { icon: Vote, title: '提名与投票', body: '每个白天，存活玩家至多发起 1 次提名，每名玩家至多被提名 1 次；赞成票达到存活人数的一半（向上取整）且严格多于今天此前的最高票，才会被处决；平票则今天无人被处决。' },
+  { icon: Vote, title: '提名与投票', body: '每个白天，存活玩家至多发起 1 次提名，每名玩家至多被提名 1 次；赞成票达到存活人数的一半（向上取整）才会被处决；平票则今天无人被处决。' },
   { icon: Skull, title: '死亡不是退场', body: '死者失去提名权与常规能力，但仍可全程发言，并保留整局唯一 1 次死亡票。' },
-  { icon: Compass, title: '信息未必为真', body: '能力可能被干扰，身份可能被伪装。倾听、试探与说服，往往比手上的信息更关键。' },
+  { icon: Compass, title: '信息未必为真', body: '能力可被干扰，身份可能伪装。倾听、试探与说服，往往比手上的信息更关键。' },
   { icon: BookMarked, title: '胜负如何决定', body: '善良方处决恶魔即获胜；存活玩家降至 2 人时邪恶获胜；特殊角色技能可能改写结局。' },
 ];
 
@@ -48,10 +48,9 @@ function StagePreview({ profile, panel }: { profile: UserProfile; panel: TourPan
   return <TourStage profile={profile} panel={panel} theme={theme} />;
 }
 
-/** 背景图暂用现有素材占位，之后换成两张大厅的真实截图。 */
 const LOBBY_CARDS: readonly { view: LobbyView; title: string; body: string; image: string }[] = [
-  { view: '2d', title: '经典大厅', body: '钟盘卡片式布局，房间与入口一目了然。', image: '/art/clocktower-poster.webp' },
-  { view: '3d', title: '星空大厅', body: '入口随星环排布的沉浸式大厅。', image: '/lobby3d/space-purple-dream.webp' },
+  { view: '2d', title: '经典大厅', body: '钟盘卡片式布局，房间与入口一目了然。', image: '/compact/lobby2d.webp' },
+  { view: '3d', title: '星空大厅', body: '入口随星环排布的沉浸式大厅。', image: '/compact/lobby3d.webp' },
 ];
 
 /** locked：首次进入（未读完教程）的强制向导，除走完最后一步外不提供任何出口。 */
@@ -109,7 +108,6 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       case 'night': return <section className="welcome-panel">
         <p className="eyebrow">NIGHT AND DAY</p>
         <h1 tabIndex={-1} className="welcome-panel__title">昼夜交替，钟声为界</h1>
-        <p className="welcome-panel__lead">开局前先熟悉昼夜流转：钟声提示何时闭眼、何时天明；入夜后，轮到你时会收到专属行动卡。</p>
         <div className="welcome-night__body">
           <div className="welcome-night__frame">
             <FirstNightScene stage={nightStage} onAdvance={setNightStage} />
@@ -149,7 +147,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
         <div className="welcome-ready__checks">
           <p><Medal size={16} aria-hidden="true" />了解善良与邪恶阵营的胜负条件</p>
           <p><Compass size={16} aria-hidden="true" />熟悉夜晚行动与白天提名投票流程</p>
-          <p><UserRound size={16} aria-hidden="true" />可随时在设置中调整头像、气泡与看板娘</p>
+          <p><UserRound size={16} aria-hidden="true" />可随时在设置中调整个性装扮与默认大厅样式</p>
         </div>
         <div className="welcome-lobbies">
           {LOBBY_CARDS.map(card => <button key={card.view} type="button" className="welcome-lobby" style={{ backgroundImage: `url(${card.image})` }}

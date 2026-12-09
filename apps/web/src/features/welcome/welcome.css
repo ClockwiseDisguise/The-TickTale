@@ -156,19 +156,19 @@
 
 .welcome-lobbies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
 .welcome-lobby {
-  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
-  min-height: clamp(190px, 26vh, 260px); padding: 20px 22px; overflow: hidden;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: end; gap: 6px 16px;
+  width: 100%; aspect-ratio: 12 / 5; padding: 20px 22px; overflow: hidden;
   border: 1px solid #3b4353; border-radius: 12px;
-  background-color: #141d2c; background-position: center; background-size: cover; background-repeat: no-repeat;
+  background-color: #141d2c; background-position: center 30%; background-size: cover; background-repeat: no-repeat;
   color: var(--text); text-align: left;
   transition: border-color var(--duration-flow) ease, transform var(--duration-flow) ease;
 }
 .welcome-lobby::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0a142100 34%, #0a1421cc 72%, #0a1421f2); }
 .welcome-lobby > * { position: relative; }
 .welcome-lobby:hover:not(:disabled), .welcome-lobby:focus-visible { border-color: var(--gold); transform: translateY(-2px); }
-.welcome-lobby__title { font-family: var(--font-display); font-size: 1.375rem; font-weight: 400; letter-spacing: .03em; }
+.welcome-lobby__title { grid-column: 1 / -1; font-family: var(--font-display); font-size: 1.375rem; font-weight: 400; letter-spacing: .03em; }
 .welcome-lobby__note { color: var(--muted); font-size: .8125rem; line-height: 1.7; }
-.welcome-lobby__cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--gold-bright); font-size: .875rem; }
+.welcome-lobby__cta { display: inline-flex; align-items: center; gap: 6px; color: var(--gold-bright); font-size: .875rem; }
 
 .welcome-panel__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; padding-top: 18px; border-top: 1px solid #3e495966; }
 .welcome-panel__nav > .welcome-panel__skip { margin-left: auto; font-size: .9375rem; }
@@ -195,7 +195,7 @@
 }
 
 @media (max-width: 700px) {
-  .welcome-rules, .welcome-lobbies { grid-template-columns: 1fr; }
+  .welcome-rules, .welcome-lobbies { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 600px) {
@@ -215,7 +215,7 @@
   .welcome-rule, .welcome-mode { padding: 14px; gap: 12px; }
   .welcome-rule__icon { width: 38px; height: 38px; }
   .welcome-lobbies { margin-top: 20px; }
-  .welcome-lobby { min-height: 170px; padding: 16px 18px; }
+  .welcome-lobby { padding: 16px 18px; }
   .welcome-lobby__title { font-size: 1.1875rem; }
   .welcome-panel__nav { gap: 10px; }
   .welcome-panel__nav .button { flex: 1 1 100%; }
