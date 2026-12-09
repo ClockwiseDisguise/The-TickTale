@@ -279,9 +279,34 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'moonchildClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } });
       case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
       case 'privateVisit': {
-        if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman') throw new Error('请选择私访能力');
-        return gameCommand({ type: 'privateVisit', intentId: command.intentId!, request: command.key === 'artist' ? { type: 'artist', question: command.text?.trim() ?? '' } : { type: command.key } });
+        if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman' && command.key !== 'puzzlemaster') throw new Error('请选择私访能力');
+        const request = command.key === 'artist'
+          ? { type: 'artist', question: command.text?.trim() ?? '' }
+          : command.key === 'puzzlemaster'
+            ? { type: 'puzzlemaster', question: String(numberSeat(command.id ?? command.text?.trim())) }
+            : { type: command.key };
+        return gameCommand({ type: 'privateVisit', intentId: command.intentId ?? crypto.randomUUID(), request });
       }
+      case 'customClaim': {
+        const tag = command.key?.trim();
+        if (!tag) throw new Error('缺少声明类型');
+        return gameCommand({ type: 'publicClaim', intentId: command.intentId ?? crypto.randomUUID(), claim: { type: 'custom', tag, text: command.text ?? '' } });
+      }
+      case 'alsaahirClaim': {
+        const guesses = command.teamGuesses ?? [];
+        if (!guesses.length) throw new Error('请至少指定一名邪恶玩家');
+        return gameCommand({
+          type: 'publicClaim',
+          intentId: command.intentId ?? crypto.randomUUID(),
+          claim: { type: 'teamGuess', guesses: guesses.map(g => ({ target: numberSeat(g.id), team: g.team })) },
+        });
+      }
+      case 'damselGuess':
+        return gameCommand({
+          type: 'publicClaim',
+          intentId: command.intentId ?? crypto.randomUUID(),
+          claim: { type: 'roleGuess', ability: 'damsel', guesses: [{ target: numberSeat(command.id), role: 'damsel' }] },
+        });
       case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
       case 'recordPhraseTrigger': {
         requireStoryteller();

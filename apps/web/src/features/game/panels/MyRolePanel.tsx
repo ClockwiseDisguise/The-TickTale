@@ -14,6 +14,9 @@ import { ActionCardShell } from '../actions/ActionCardShell';
 import type { DeckGroup } from '../actions/useActionDeck';
 import { formatActionCopy } from '../actions/actionCopy';
 import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
+import { DayAbilityCard, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
+
+type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind };
 
 const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1) * 2 + (key.startsWith('D') ? 1 : 0);
 
@@ -62,9 +65,14 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       content: { type: 'grimoireReceipt', completed: false },
     } });
   }
-  const cards = composePlayerTimeline(timeline);
+  const cards: RoleDeckItem[] = composePlayerTimeline(timeline);
+  if (snapshot.phase === 'day') {
+    for (const kind of ownDayAbilityKinds(snapshot)) {
+      cards.push({ id: `dayAbility:${currentPhase}:${kind}`, phaseKey: currentPhase, dayAbility: kind });
+    }
+  }
   if (!cards.some(item => item.phaseKey === currentPhase)) cards.push({ id: `idle:${currentPhase}`, phaseKey: currentPhase, idle: true });
-  const groups: DeckGroup<TimelineItem>[] = Array.from({ length: Math.max(3, snapshot.round) * 2 }, (_, index) => {
+  const groups: DeckGroup<RoleDeckItem>[] = Array.from({ length: Math.max(3, snapshot.round) * 2 }, (_, index) => {
     const id: TimelineItem['phaseKey'] = `${index % 2 ? 'D' : 'N'}${Math.floor(index / 2) + 1}`;
     const label = `第${Math.floor(index / 2) + 1}${index % 2 ? '天' : '夜'}`;
     const phaseCards = cards.filter(item => item.phaseKey === id);
@@ -100,6 +108,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     </div>
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
+        if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;
         if (info) return <ActionCard action={{ id: item.id, phaseKey: item.phaseKey, actionId: info.actionId,

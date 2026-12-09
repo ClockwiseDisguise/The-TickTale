@@ -267,3 +267,14 @@
   color: var(--gold-bright);
   font-weight: 600;
 }
+.day-ability-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.day-ability-pair > .selection-choice {
+  flex: 1 1 120px;
+  margin: 0;
+}
