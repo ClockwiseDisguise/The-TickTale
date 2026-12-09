@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { customScriptNameSchema, customScriptRoleIdSchema, customScriptSchema } from '../dto/script.js';
 
 /** 与 accounts 的 MAX_CUSTOM_SCRIPTS 同源：账号持有上限、分页上限与单页条数一致。 */
-const SCRIPT_PAGE_LIMIT_MAX = 50;
+export const SCRIPT_PAGE_LIMIT_MAX = 50;
 const SCRIPT_PAGE_LIMIT_DEFAULT = 20;
 
 export const customScriptListQuerySchema = z.strictObject({

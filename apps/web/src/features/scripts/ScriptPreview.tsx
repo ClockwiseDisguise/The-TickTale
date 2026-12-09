@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { ChevronRight, Swords, X } from 'lucide-react';
 import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { CATEGORY_NAMES, SCRIPT_CATEGORIES, iconRole, workshopRole, type WorkshopRole } from './roles';
@@ -27,7 +27,6 @@ export function ScriptPreview({ roles, onRemove }: {
   return <section className="script-preview" aria-label="剧本预览">
     <div className="script-preview__header">
       <h3>剧本预览</h3>
-      <span className="script-preview__count">已选 {roles.length} 名</span>
     </div>
 
     {grouped.length === 0 ? (
@@ -35,8 +34,11 @@ export function ScriptPreview({ roles, onRemove }: {
     ) : (
       <div className="script-preview__body">
         {grouped.map(({ category, items }) => (
-          <div className="script-preview__group" data-category={category} key={category}>
-            <h4>{CATEGORY_NAMES[category]}<span>{items.length}</span></h4>
+          <details className="script-preview__group" data-category={category} key={category}>
+            <summary className="script-preview__group-summary">
+              <h4>{CATEGORY_NAMES[category]}<span>{items.length}</span></h4>
+              <ChevronRight size={14} className="script-preview__group-chevron" aria-hidden="true" />
+            </summary>
             <ul className="script-preview__list">
               {items.map((role: WorkshopRole) => (
                 <li key={role.id} className="script-preview__card" data-category={category}>
@@ -57,12 +59,12 @@ export function ScriptPreview({ roles, onRemove }: {
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         ))}
 
         {jinxes.length > 0 && (
           <div className="script-preview__jinxes">
-            <h4><Sparkles size={14} aria-hidden="true" />触发相克规则<span>{jinxes.length}</span></h4>
+            <h4><Swords size={14} aria-hidden="true" />触发相克规则<span>{jinxes.length}</span></h4>
             <ul>
               {jinxes.map(rule => {
                 const pair = rule.participants.map(id => workshopRole(id).name).join(' × ');

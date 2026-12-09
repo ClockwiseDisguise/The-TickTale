@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Copy, Download, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
+import { SCRIPT_PAGE_LIMIT_MAX } from '@ticktale/protocol';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -104,7 +105,7 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
       <img src="/workshop/bookshelf.webp" alt="" aria-hidden="true" />
       <div className="scripts-hero__body">
         <h2>我的剧本库</h2>
-        <p className="muted">剧本以引用形式持有：编辑被他人引用的剧本会复制出属于你的新版本，其他人不受影响。</p>
+        <p className="muted">已收录 {scripts ? scripts.length : '—'} / 上限 {SCRIPT_PAGE_LIMIT_MAX}</p>
         <form className="scripts-import" onSubmit={event => { event.preventDefault(); void importById(); }}>
           <label className="scripts-import__label" htmlFor={importFieldId}>通过 id 导入</label>
           <div className="scripts-import__row">
