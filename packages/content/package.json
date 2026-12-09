@@ -21,7 +21,8 @@
     "test": "vitest run",
     "wiki:sync": "tsx scripts/wiki-sync.ts",
     "wiki:verify": "tsx scripts/wiki-verify.ts",
-    "release:refresh": "tsx scripts/release-refresh.ts"
+    "release:refresh": "tsx scripts/release-refresh.ts",
+    "test:slow": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

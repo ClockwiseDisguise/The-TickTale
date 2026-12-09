@@ -1,6 +1,7 @@
 import { loadRoleActions } from '@ticktale/content/role-actions';
 import { loadStorytellerRoles } from '@ticktale/content/storyteller-roles';
 import { expect, it } from 'vitest';
+import { getInteractionDescription, interactionDescriptions } from '../src/interaction-rules.js';
 import { loadPersonas } from '../src/personas.js';
 import { loadRoleStrategies } from '../src/role-strategies.js';
 
@@ -51,4 +52,15 @@ it('loads declared action and storyteller cards through package exports with a s
       else expect(body.trim(), id).not.toBe('');
     }
   }
+});
+
+it('ships versioned public rules with explicit support boundaries and no executable policy', () => {
+  expect(interactionDescriptions.length).toBeGreaterThan(0);
+  expect(new Set(interactionDescriptions.map(rule => rule.id)).size).toBe(interactionDescriptions.length);
+  const rule = getInteractionDescription('recluse-sage');
+  expect(rule.participants).toEqual(['recluse', 'sage']);
+  expect(rule.source.url).toContain('oldid=');
+  expect(Object.isFrozen(rule)).toBe(true);
+  expect(rule).not.toHaveProperty('hooks');
+  expect(() => getInteractionDescription('missing')).toThrow();
 });

@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "play": "tsx scripts/play.ts"
+    "play": "tsx scripts/play.ts",
+    "test:fast": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@ticktale/content": "workspace:*",

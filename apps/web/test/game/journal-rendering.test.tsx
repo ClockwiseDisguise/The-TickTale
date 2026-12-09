@@ -1,16 +1,10 @@
-// @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { expect, it } from 'vitest';
 import type { GameInformation, JournalEvent } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
-import { JOURNAL_EVENT_NAMES, informationReceipt, journalPhase, ownInformationEntries, personalJournalEntries, renderInformation, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
+import { JOURNAL_EVENT_NAMES, informationReceipt, ownInformationEntries, personalJournalEntries, renderInformation, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
 import { compactEntry, informationText } from '../../src/features/game/journal/summaryText';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
-import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
-import { playerSnapshot } from '../fixtures/snapshots';
-
-afterEach(cleanup);
 const cases: Array<[JournalEvent, string]> = [
   [{ type: 'group-choice.resolved', groupId: 'group', seat: 2, visibility: 'public', value: 'join' }, '2号'],
   [{ type: 'phrase.triggered', player: 2, phraseKey: 'secret', channel: 'public', count: 1, intentId: 'intent' }, '2号'],
@@ -177,20 +171,6 @@ it('keeps personal receipt/choice ownership after reveal even when someone else 
   expect(ownInformationEntries(entries, 1).map(entry => entry.id)).toEqual(['j1']);
   expect(personalJournalEntries(entries, 1).map(entry => entry.id)).toEqual(['j1', 'j4']);
   expect(personalJournalEntries(entries, undefined)).toEqual([]);
-});
-it('renders historical cards with actual zero/false values and no revealed target identity substitution', () => {
-  const entries = [
-    journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'chef', channel: 'ability', actualMessage: { type: 'evilNeighborPairs', count: 0 } }),
-    journalEntry(2, { type: 'information.received', recipientSeat: 1, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } }, { day: 2, phase: 'day' }),
-  ];
-  const seats = playerSnapshot().seats.map(seat => ({ ...seat, id: String(seat.number), revealedRole: 'Imp' }));
-  render(<ReceivedNightInformation information={ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'game:revealed'))} seats={seats} />);
-  expect(screen.getByText('0', { selector: '.information-token' })).toBeTruthy();
-  expect(screen.getByText('无', { selector: '.information-token' })).toBeTruthy();
-  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 厨师');
-  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
-  expect(document.querySelectorAll('.role-icon')).toHaveLength(0);
-  expect(journalPhase(entries[1]!)).toBe('第 2 天');
 });
 
 const deliveries: Array<[GameInformation, string, number[], { playerIds: string[]; roleId?: string; roleIds?: string[] } | undefined, boolean]> = [

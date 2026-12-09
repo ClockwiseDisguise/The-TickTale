@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { FreeformQuestion, QuestionForm } from '@ticktale/core';
 import { projectQuestion, renderAnswerContract } from '../src/storyteller/prompts/index.js';
+import { projectInformationMessage } from '../src/storyteller/prompts/information.js';
 
 const question = (form: QuestionForm): FreeformQuestion<unknown> => ({ type: 'freeform', prompt: '私密说书裁定', actorSeat: 1, roleId: 'artist', form, schema: { parse: value => value } });
 const answer = (form: QuestionForm) => JSON.parse(renderAnswerContract(question(form)).example).answer;
@@ -90,6 +91,11 @@ it('information choice projects only authorized canonical alternatives and its e
   const projected = projectQuestion(question(form));
   expect(projected.question.form).toMatchObject({ shape: 'choice', choices: [expected] });
   expect(JSON.stringify(projected)).not.toContain('private-marker');
+});
+
+it('projects only the Balloonist notification fields from trusted storyteller metadata', () => {
+  expect(projectInformationMessage({ type: 'balloonistPlayer', player: { seat: 2, role: 'imp', team: 'demon' }, previousType: 'minion' }))
+    .toEqual({ type: 'balloonistPlayer', player: { seat: 2 } });
 });
 
 it('rejects form contracts that have no legal answer instead of inventing an out-of-contract example', () => {

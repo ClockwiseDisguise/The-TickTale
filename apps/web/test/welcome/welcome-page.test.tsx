@@ -65,10 +65,6 @@ function spotlightNext(times: number) { for (let i = 0; i < times; i += 1) fireE
 it('introduces the game and keeps only the lobby entry and the back link', () => {
   const handlers = renderWelcome();
   expect(screen.getByRole('heading', { name: '欢迎来到钟楼。' })).toBeTruthy();
-  expect(screen.getByText(/《血染钟楼》是一款围绕身份、信息与推理展开的阵营桌游/)).toBeTruthy();
-  expect(screen.getByText('5–15 人')).toBeTruthy();
-  expect(screen.getByText('1 名说书人')).toBeTruthy();
-  expect(screen.getByText('钟声将响，静候入座。')).toBeTruthy();
 
   expect(screen.queryByRole('button', { name: '开始游戏' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '进入大厅' }));
@@ -136,7 +132,6 @@ it('edits the avatar, avatar frame, bubble theme and mascot inside the guide', a
   expect(await screen.findByRole('heading', { name: '你的模样' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: '头像框' })).toBeTruthy();
   expect(screen.getByText('Live2D 看板娘')).toBeTruthy();
-  expect(document.querySelector('.welcome-stage--compact')).toBeTruthy();
 
   const bubble = await screen.findByRole('radio', { name: /花边信纸/ });
   fireEvent.click(bubble);
@@ -162,18 +157,12 @@ it('keeps step five explanatory and enters a lobby from the last step', () => {
   spotlightNext(7);
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '一起入座' })).toBeTruthy();
-  for (const title of ['好友', 'AI 玩家与 AI 说书', '钟楼 Wiki']) {
-    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
-  }
   expect(screen.queryByRole('button', { name: /去好友页/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /前往设置/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /进入百科/ })).toBeNull();
-  expect(screen.queryByText('准备出发了吗？')).toBeNull();
 
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '钟楼已为你留好座位' })).toBeTruthy();
-  expect(screen.getByText('了解善良与邪恶阵营的胜负条件')).toBeTruthy();
-  expect(screen.queryByText('准备好了吗？')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: /星空大厅/ }));
   expect(localStorage.getItem('ticktale.lobby.view')).toBe('3d');

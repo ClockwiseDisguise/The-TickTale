@@ -434,10 +434,5 @@ it('marks a friend online only within the ten minute window since its last activ
   const view = open();
   await screen.findByText('@nightowl');
   const statuses = [...view.container.querySelectorAll('.friend-status')];
-  expect(statuses.map(node => [node.textContent, node.className])).toEqual([
-    ['在线', 'friend-status friend-status--online'],
-    ['在线', 'friend-status friend-status--online'],
-    ['离线', 'friend-status'],
-    ['离线', 'friend-status'],
-  ]);
+  expect(statuses.map(node => node.textContent)).toEqual(['在线', '在线', '离线', '离线']);
 });

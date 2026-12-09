@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import { Connection, setUnauthorizedHandler } from '../../src/shared/network';
 import { networkSnapshot } from '../fixtures/snapshots';
 const snapshot = networkSnapshot();
+beforeEach(() => { vi.stubGlobal('location', new URL('http://localhost:3000')); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); setUnauthorizedHandler(null); });
 class FakeSocket {
   static OPEN = 1;

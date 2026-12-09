@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { GameRoom } from '../../src/features/game/GameRoom';
-import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
+import { hostSnapshot, playerSnapshot, snapshotStore } from '../fixtures/snapshots';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import type { Selection } from '../../src/features/game/selection/types';
 import type { RoomEntry } from '../../src/shared/types';
 
 const room: RoomEntry = { id: 'script-disclosure', title: '剧本栏目', viewer: 'player', mode: 'joined', profile: { id: 'script-player', username: 'script', displayName: '玩家', email: '', createdAt: 1 } };
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const scrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  if (scrollIntoView) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollIntoView);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+});
 
 it('shows only the empty state before a script is selected', () => {
   render(<ScriptInfo snapshot={hostSnapshot({ script: null, scriptId: '' })} selection={null} choose={() => {}} />);
@@ -85,4 +93,27 @@ it.each(['tb', 'trouble-brewing'])('resolves the existing artwork for the %s scr
   const snapshot = hostSnapshot();
   const { container } = render(<ScriptInfo snapshot={{ ...snapshot, scriptId: id, script: { ...snapshot.script!, id } }} selection={null} choose={() => {}} />);
   expect(container.querySelector('.script-info__heading img')?.getAttribute('src')).toBe('/compact/script-icon/Tb.webp');
+});
+
+describe('ScriptInfo jinx rules section', () => {
+  it('displays matching jinx rules in a flat list when both participants are in the script', () => {
+    const base = playerSnapshot();
+    const snapshot = {
+      ...base,
+      script: {
+        ...base.script!,
+        roles: [...base.script!.roles, 'Cerenovus', 'Goblin', 'Alchemist', 'Widow'],
+      },
+    };
+    render(<ScriptInfo snapshot={snapshot} selection={null} choose={() => {}} />);
+    expect(screen.getByRole('button', { name: /相克规则/ })).toBeTruthy();
+    expect(document.body.textContent).toContain('洗脑师可以要求玩家疯狂地证明自己是哥布林');
+    expect(document.body.textContent).toContain('炼金术士拥有寡妇能力时');
+  });
+
+  it('hides the jinx rules section when no jinx rules apply to the script', () => {
+    const snapshot = playerSnapshot();
+    render(<ScriptInfo snapshot={snapshot} selection={null} choose={() => {}} />);
+    expect(screen.queryByRole('button', { name: /相克规则/ })).toBeNull();
+  });
 });

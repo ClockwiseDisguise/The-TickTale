@@ -1,7 +1,7 @@
 import type { SessionRecord } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
-import { createRedisSessionStore } from '../src/index.js';
+import { createRedisSessionStore } from '../src/redis/session-store.js';
 
 const tokenHash = 'a'.repeat(64);
 const record: SessionRecord = { tokenHash, accountId: 'account-1' as AccountId, createdAt: 1000, expiresAt: 6000 };

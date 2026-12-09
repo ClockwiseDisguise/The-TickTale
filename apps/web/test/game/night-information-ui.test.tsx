@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { playerSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
+import { informationReceipt, journalPhase, ownInformationEntries } from '../../src/features/game/journal/journalRendering';
 import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import type { NightAction } from '../../src/features/game/model';
@@ -53,6 +55,21 @@ it('renders delivered zero, false and a single role without losing falsy informa
   expect(screen.queryByText('邪恶邻居数量：0。')).toBeNull();
   expect(screen.queryByText('否，没有被视为恶魔的玩家。')).toBeNull();
   expect(screen.getByText('今天死于处决的角色是共情者。')).toBeTruthy();
+});
+
+it('renders historical cards with actual zero/false values and no revealed target identity substitution', () => {
+  const entries = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'chef', channel: 'ability', actualMessage: { type: 'evilNeighborPairs', count: 0 } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 1, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } }, { day: 2, phase: 'day' }),
+  ];
+  const seats = playerSnapshot().seats.map(seat => ({ ...seat, id: String(seat.number), revealedRole: 'Imp' }));
+  render(<ReceivedNightInformation information={ownInformationEntries(entries, 1).map(entry => informationReceipt(entry, 'game:revealed'))} seats={seats} />);
+  expect(screen.getByText('0', { selector: '.information-token' })).toBeTruthy();
+  expect(screen.getByText('无', { selector: '.information-token' })).toBeTruthy();
+  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 1 夜 · 厨师');
+  expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
+  expect(document.querySelectorAll('.role-icon')).toHaveLength(0);
+  expect(journalPhase(entries[1]!)).toBe('第 2 天');
 });
 
 it.each([

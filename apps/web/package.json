@@ -10,7 +10,9 @@
     "wiki:local:preview": "vite preview --mode wiki-reading --host 127.0.0.1 --outDir ../../.data/wiki-preview --open /wiki-reading.html",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:fast": "vitest run --config vitest.layers.config.ts --project fast",
+    "test:slow": "vitest run --config vitest.layers.config.ts --project slow"
   },
   "dependencies": {
     "@ticktale/characters": "workspace:*",

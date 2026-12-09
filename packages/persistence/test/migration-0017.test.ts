@@ -13,7 +13,7 @@ describe('0017 game journal entries migration', () => {
 
   afterAll(async () => { await client?.close(); });
 
-  it('enforces unique seq, positive seq, object payloads and existing games', async () => {
+  it('enforces journal entry constraints and cascades game deletion', async () => {
     await client.query(
       "INSERT INTO game_records (game_id, winner, ended_at) VALUES ('g1','good',1000), ('g2','evil',2000)",
     );
@@ -29,9 +29,7 @@ describe('0017 game journal entries migration', () => {
     await expect(insert('g2', 2, '[]')).rejects.toThrow();
     await expect(insert('g2', 2, 'true')).rejects.toThrow();
     await expect(insert('missing', 1, '{"seq":1}')).rejects.toThrow();
-  });
 
-  it('removes entries together with the shared game record', async () => {
     await client.query("DELETE FROM game_records WHERE game_id = 'g1'");
     expect((await client.query("SELECT game_id FROM game_journal_entries WHERE game_id = 'g1'")).rows).toEqual([]);
     expect((await client.query("SELECT game_id FROM game_journal_entries WHERE game_id = 'g2'")).rows).toEqual([

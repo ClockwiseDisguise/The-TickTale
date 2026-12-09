@@ -10,7 +10,11 @@
     "./player-content": "./src/player/content.ts",
     "./storyteller-content": "./src/storyteller/content.ts"
   },
-  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:fast": "vitest run"
+  },
   "dependencies": { "@ticktale/content": "workspace:*", "@ticktale/core": "workspace:*" },
   "devDependencies": { "@types/node": "^24.7.2", "typescript": "^5.9.2", "vitest": "^3.2.4" }
 }

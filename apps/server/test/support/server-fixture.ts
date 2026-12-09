@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
-import { createCredentialCipher, type GameStatsRepository } from '@ticktale/accounts';
+import { createCredentialCipher, createPasswordHasher, type GameStatsRepository } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
@@ -12,6 +14,8 @@ import { createServer, type ServerOptions } from '../../src/server.js';
 
 export const PASSWORD = 'CorrectHorseBatteryStaple1';
 export const ROOM_KEY = 'Night-26';
+let fixturePasswordHash: Promise<string> | undefined;
+
 export async function createTestServer(
   options: ServerOptions = {},
   overrides: {
@@ -25,8 +29,9 @@ export async function createTestServer(
     ...overrides.env,
   });
   const records = createMemoryRecordRepositories();
+  const accountRepository = createInMemoryAccountRepository();
   const services = createAccountServices(
-    createInMemoryAccountRepository(), createInMemoryFriendRepository(),
+    accountRepository, createInMemoryFriendRepository(),
     { ...records, stats: overrides.gameStatsRepository ?? records.stats },
     createInMemoryInvitationCodeRepository(),
     createInMemorySessionStore(),
@@ -39,8 +44,28 @@ export async function createTestServer(
       aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );
+  // 只复用测试密码摘要，登录仍走真实的密码验证和会话签发。
+  const passwordHash = await (fixturePasswordHash ??= createPasswordHasher().hash(PASSWORD));
   for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'observer']) {
-    await services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username });
+    const result = await accountRepository.insert({
+      id: randomUUID() as AccountId,
+      username,
+      email: `${username}@qq.com`,
+      displayName: username,
+      avatar: null,
+      avatarVersion: null,
+      avatarFrameId: null,
+      bubbleThemeId: null,
+      cardBackId: null,
+      recordsVisibility: 'public',
+      tutorialSeen: false,
+      passwordHash,
+      status: 'active',
+      role: 'user',
+      createdAt: Date.now(),
+      lastActiveAt: null,
+    });
+    if (result !== 'inserted') throw new Error(`Could not seed fixture account ${username}: ${result}`);
   }
   const captcha = createCaptchaService();
   const container = { ...services, storage: 'memory' as const, close: async () => {} };

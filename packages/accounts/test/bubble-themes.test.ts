@@ -6,9 +6,6 @@ const WARM = {
   name: ' 暖白 ', image: png(325, 150),
   slice: { top: 50, right: 62, bottom: 40, left: 112 }, scaleBp: 620, textColor: '#1F2933',
 };
-const registration = {
-  username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'a long passphrase 🔔',
-};
 
 describe('bubble theme service', () => {
   it('creates a versioned catalog entry with parsed dimensions and normalized layout', async () => {
@@ -65,20 +62,20 @@ describe('bubble theme service', () => {
   it('keeps disabled themes in the catalog while rejecting new selections', async () => {
     const kit = createAccountTestKit();
     const theme = await kit.bubbleThemes.create(WARM);
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateBubbleTheme(profile.id, theme.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateBubbleTheme(id, theme.id);
     kit.clock.time = 2000;
     const disabled = await kit.bubbleThemes.update(theme.id, { disabled: true });
     expect(disabled).toMatchObject({ disabled: true, disabledAt: 2000, updatedAt: 2000 });
     expect(await kit.bubbleThemes.list()).toMatchObject([{ id: theme.id, disabled: true }]);
-    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ bubbleThemeId: theme.id });
-    await expect(kit.accounts.updateBubbleTheme(profile.id, theme.id))
+    expect(await kit.accounts.getProfile(id)).toMatchObject({ bubbleThemeId: theme.id });
+    await expect(kit.accounts.updateBubbleTheme(id, theme.id))
       .rejects.toMatchObject({ code: 'bubble-theme-disabled' });
-    await expect(kit.accounts.updateBubbleTheme(profile.id, 'missing'))
+    await expect(kit.accounts.updateBubbleTheme(id, 'missing'))
       .rejects.toMatchObject({ code: 'bubble-theme-not-found' });
     await kit.bubbleThemes.update(theme.id, { disabled: false });
-    expect((await kit.accounts.updateBubbleTheme(profile.id, theme.id)).bubbleThemeId).toBe(theme.id);
-    expect((await kit.accounts.updateBubbleTheme(profile.id, null)).bubbleThemeId).toBeNull();
+    expect((await kit.accounts.updateBubbleTheme(id, theme.id)).bubbleThemeId).toBe(theme.id);
+    expect((await kit.accounts.updateBubbleTheme(id, null)).bubbleThemeId).toBeNull();
   });
 
   it('updates layout within the stored dimensions', async () => {
@@ -116,12 +113,12 @@ describe('bubble theme service', () => {
   it('deletes the theme and clears account references', async () => {
     const kit = createAccountTestKit();
     const theme = await kit.bubbleThemes.create(WARM);
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateBubbleTheme(profile.id, theme.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateBubbleTheme(id, theme.id);
     const removed = await kit.bubbleThemes.delete(theme.id);
     expect(removed.id).toBe(theme.id);
     expect(await kit.bubbleThemes.find(theme.id)).toBeUndefined();
-    expect((await kit.accounts.getProfile(profile.id))?.bubbleThemeId).toBeNull();
+    expect((await kit.accounts.getProfile(id))?.bubbleThemeId).toBeNull();
     await expect(kit.bubbleThemes.delete(theme.id)).rejects.toMatchObject({ code: 'bubble-theme-not-found' });
     await expect(kit.bubbleThemes.update(theme.id, { name: '新名字' })).rejects.toMatchObject({ code: 'bubble-theme-not-found' });
     await expect(kit.bubbleThemes.replaceImage(theme.id, { image: png(10, 10) }))

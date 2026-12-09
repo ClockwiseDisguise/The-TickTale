@@ -7,9 +7,6 @@ const PNG = `data:image/png;base64,${Buffer.from([
 const PNG_ALT = `data:image/png;base64,${Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
 ]).toString('base64')}`;
-const registration = {
-  username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'a long passphrase 🔔',
-};
 
 describe('avatar frame service', () => {
   it('creates a versioned catalog entry and lists it with admin timestamps', async () => {
@@ -34,20 +31,20 @@ describe('avatar frame service', () => {
   it('keeps disabled frames in the catalog while rejecting new selections', async () => {
     const kit = createAccountTestKit();
     const frame = await kit.avatarFrames.create({ name: '金边', image: PNG });
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateAvatarFrame(profile.id, frame.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateAvatarFrame(id, frame.id);
     kit.clock.time = 2000;
     const disabled = await kit.avatarFrames.update(frame.id, { disabled: true });
     expect(disabled).toMatchObject({ disabled: true, disabledAt: 2000, updatedAt: 2000 });
     expect(await kit.avatarFrames.list()).toMatchObject([{ id: frame.id, disabled: true }]);
     // 已选中过的资料保留冻结引用；停用只拦新选择。
-    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ avatarFrameId: frame.id });
-    await expect(kit.accounts.updateAvatarFrame(profile.id, frame.id)).rejects.toMatchObject({ code: 'avatar-frame-disabled' });
-    await expect(kit.accounts.updateAvatarFrame(profile.id, 'missing')).rejects.toMatchObject({ code: 'avatar-frame-not-found' });
+    expect(await kit.accounts.getProfile(id)).toMatchObject({ avatarFrameId: frame.id });
+    await expect(kit.accounts.updateAvatarFrame(id, frame.id)).rejects.toMatchObject({ code: 'avatar-frame-disabled' });
+    await expect(kit.accounts.updateAvatarFrame(id, 'missing')).rejects.toMatchObject({ code: 'avatar-frame-not-found' });
     const enabled = await kit.avatarFrames.update(frame.id, { disabled: false });
     expect(enabled).toMatchObject({ disabled: false, disabledAt: null });
-    expect((await kit.accounts.updateAvatarFrame(profile.id, frame.id)).avatarFrameId).toBe(frame.id);
-    expect((await kit.accounts.updateAvatarFrame(profile.id, null)).avatarFrameId).toBeNull();
+    expect((await kit.accounts.updateAvatarFrame(id, frame.id)).avatarFrameId).toBe(frame.id);
+    expect((await kit.accounts.updateAvatarFrame(id, null)).avatarFrameId).toBeNull();
   });
 
   it('replaces the image URL and serves the current bytes for any version', async () => {
@@ -66,12 +63,12 @@ describe('avatar frame service', () => {
   it('deletes the frame and clears account references', async () => {
     const kit = createAccountTestKit();
     const frame = await kit.avatarFrames.create({ name: '金边', image: PNG });
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateAvatarFrame(profile.id, frame.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateAvatarFrame(id, frame.id);
     const removed = await kit.avatarFrames.delete(frame.id);
     expect(removed.id).toBe(frame.id);
     expect(await kit.avatarFrames.find(frame.id)).toBeUndefined();
-    expect((await kit.accounts.getProfile(profile.id))?.avatarFrameId).toBeNull();
+    expect((await kit.accounts.getProfile(id))?.avatarFrameId).toBeNull();
     await expect(kit.avatarFrames.delete(frame.id)).rejects.toMatchObject({ code: 'avatar-frame-not-found' });
     await expect(kit.avatarFrames.update(frame.id, { name: '新名字' })).rejects.toMatchObject({ code: 'avatar-frame-not-found' });
     await expect(kit.avatarFrames.replaceImage(frame.id, PNG)).rejects.toMatchObject({ code: 'avatar-frame-not-found' });

@@ -1,5 +1,5 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import { randomSetupPresets } from '@ticktale/core';
 import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/characters';
@@ -19,6 +19,9 @@ import type { RoomGameUsageSummary } from '../../src/application/rooms/room-game
 import { createQualityTable, scriptPlayerTurn } from '../support/room-ai-quality-fixture.js';
 
 const registry = createOfficialRegistry();
+let content: Awaited<ReturnType<typeof loadRoomPlayerContent>>;
+// Only the frozen public content is shared; each trajectory creates its own runtime and stores.
+beforeAll(async () => { content = await loadRoomPlayerContent(registry.all().map(role => role.id)); });
 const random: RandomSource = { next: () => 0, int: min => min, pick: rows => rows[0]!, shuffle: rows => [...rows] };
 // A repeatable deal of the actual Trouble Brewing script. Seat policies only see their own projected state.
 const roleOrder = ['soldier', 'mayor', 'slayer', 'monk', 'undertaker', 'ravenkeeper', 'chef', 'empath', 'librarian', 'saint', 'recluse'];
@@ -118,7 +121,6 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   const now = () => at;
   const services = await createServices(a > 0 || !humanHost);
   if (transferBilling) await attachModel(services, payer, 'player-only');
-  const content = await loadRoomPlayerContent(registry.all().map(role => role.id));
   const seatOwners = new Map<number, string>();
   const summaries: RoomGameUsageSummary[] = [];
   const signals: AbortSignal[] = [], aiIds = new Set<string>(), seenPlayers = new Set<string>();

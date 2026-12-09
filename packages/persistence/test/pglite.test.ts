@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { Account } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createPostgresAccountRepository } from '../src/index.js';
 import { createPgliteDatabase, migratePgliteDatabase } from '../src/pglite.js';
+import { createPostgresAccountRepository } from '../src/postgres/repositories/account-repository.js';
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',

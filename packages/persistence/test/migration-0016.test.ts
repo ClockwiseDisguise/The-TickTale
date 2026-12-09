@@ -13,7 +13,7 @@ describe('0016 game participants migration', () => {
 
   afterAll(async () => { await client?.close(); });
 
-  it('rejects duplicate seats, empty names and out-of-range values', async () => {
+  it('enforces participant constraints and cascades game deletion', async () => {
     await client.query(
       `INSERT INTO game_records (game_id, winner, ended_at) VALUES
         ('g1','good',1000), ('g2','evil',2000)`,
@@ -31,9 +31,7 @@ describe('0016 game participants migration', () => {
     await expect(insert("'g1',2,'a3','三号','','evil',false,true")).rejects.toThrow();
     await expect(insert("'g1',2,'a3','三号','imp','neutral',false,true")).rejects.toThrow();
     await expect(insert("'missing',3,'a3','三号','imp','evil',false,true")).rejects.toThrow();
-  });
 
-  it('removes participants together with the shared game record', async () => {
     await client.query("DELETE FROM game_records WHERE game_id = 'g1'");
     expect((await client.query('SELECT seat FROM game_participants WHERE game_id = \'g1\'')).rows).toEqual([]);
     expect((await client.query('SELECT game_id, seat FROM game_participants ORDER BY game_id, seat')).rows).toEqual([

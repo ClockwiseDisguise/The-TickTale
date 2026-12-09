@@ -3,9 +3,6 @@ import { createAccountTestKit } from './account-test-kit.js';
 import { png, webpVp8x } from './image-fixtures.js';
 
 const BACK = { name: ' 暮色 ', image: png(300, 420) };
-const registration = {
-  username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'a long passphrase 🔔',
-};
 
 describe('card back service', () => {
   it('creates a versioned catalog entry with parsed dimensions', async () => {
@@ -49,22 +46,22 @@ describe('card back service', () => {
   it('renames, disables and still lists the entry for frozen references', async () => {
     const kit = createAccountTestKit();
     const cardBack = await kit.cardBacks.create(BACK);
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateCardBack(profile.id, cardBack.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateCardBack(id, cardBack.id);
     kit.clock.time = 2000;
     const renamed = await kit.cardBacks.update(cardBack.id, { name: '夜色' });
     expect(renamed).toMatchObject({ name: '夜色', updatedAt: 2000 });
     const disabled = await kit.cardBacks.update(cardBack.id, { disabled: true });
     expect(disabled).toMatchObject({ disabled: true, disabledAt: 2000, updatedAt: 2000 });
     expect(await kit.cardBacks.list()).toMatchObject([{ id: cardBack.id, disabled: true }]);
-    expect(await kit.accounts.getProfile(profile.id)).toMatchObject({ cardBackId: cardBack.id });
-    await expect(kit.accounts.updateCardBack(profile.id, cardBack.id))
+    expect(await kit.accounts.getProfile(id)).toMatchObject({ cardBackId: cardBack.id });
+    await expect(kit.accounts.updateCardBack(id, cardBack.id))
       .rejects.toMatchObject({ code: 'card-back-disabled' });
-    await expect(kit.accounts.updateCardBack(profile.id, 'missing'))
+    await expect(kit.accounts.updateCardBack(id, 'missing'))
       .rejects.toMatchObject({ code: 'card-back-not-found' });
     await kit.cardBacks.update(cardBack.id, { disabled: false });
-    expect((await kit.accounts.updateCardBack(profile.id, cardBack.id)).cardBackId).toBe(cardBack.id);
-    expect((await kit.accounts.updateCardBack(profile.id, null)).cardBackId).toBeNull();
+    expect((await kit.accounts.updateCardBack(id, cardBack.id)).cardBackId).toBe(cardBack.id);
+    expect((await kit.accounts.updateCardBack(id, null)).cardBackId).toBeNull();
   });
 
   it('rejects empty updates', async () => {
@@ -91,12 +88,12 @@ describe('card back service', () => {
   it('deletes the entry and clears account references', async () => {
     const kit = createAccountTestKit();
     const cardBack = await kit.cardBacks.create(BACK);
-    const profile = await kit.accounts.register(registration);
-    await kit.accounts.updateCardBack(profile.id, cardBack.id);
+    const { id } = kit.seedAccount();
+    await kit.accounts.updateCardBack(id, cardBack.id);
     const removed = await kit.cardBacks.delete(cardBack.id);
     expect(removed.id).toBe(cardBack.id);
     expect(await kit.cardBacks.find(cardBack.id)).toBeUndefined();
-    expect((await kit.accounts.getProfile(profile.id))?.cardBackId).toBeNull();
+    expect((await kit.accounts.getProfile(id))?.cardBackId).toBeNull();
     await expect(kit.cardBacks.delete(cardBack.id)).rejects.toMatchObject({ code: 'card-back-not-found' });
     await expect(kit.cardBacks.update(cardBack.id, { name: '新名字' }))
       .rejects.toMatchObject({ code: 'card-back-not-found' });

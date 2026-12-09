@@ -181,7 +181,25 @@ async function expectFavoriteLimit(repository: GameStatsRepository) {
   expect((await repository.history(alice)).favorites).toHaveLength(20);
 }
 
+async function expectPersonalResults(repository: GameStatsRepository) {
+  const winner = 'personal-winner' as AccountId;
+  const loser = 'personal-loser' as AccountId;
+  const gameId = 'personal-verdict-reviewed' as GameId;
+  await repository.record({ gameId, winner: 'good', endedAt: 1000, journal: [], players: [
+    { accountId: winner, seat: 1, displayName: '个人赢家', role: 'politician', alignment: 'evil', won: true, alive: false },
+    { accountId: loser, seat: 2, displayName: '个人输家', role: 'hermit', alignment: 'good', won: false, alive: true },
+  ] });
+  expect((await repository.summary(winner)).total).toEqual({ games: 1, wins: 1 });
+  expect((await repository.summary(loser)).total).toEqual({ games: 1, wins: 0 });
+  expect((await repository.detail(winner, gameId))?.players.find((player) => player.seat === 1)).toMatchObject({ alignment: 'evil', won: true });
+  expect((await repository.detail(loser, gameId))?.players.find((player) => player.seat === 2)).toMatchObject({ alignment: 'good', won: false });
+}
+
 describe('in-memory game stats repository', () => {
+  it('keeps personal results in history and statistics without deriving them again from the team winner', async () => {
+    await expectPersonalResults(createInMemoryGameStatsRepository());
+  });
+
   it('aggregates wins by alignment and role with idempotent game keys', async () => {
     await expectAggregates(createInMemoryGameStatsRepository());
   });
@@ -226,6 +244,10 @@ describe('PostgreSQL game stats repository', () => {
     );
     return result.rows[0]!.count;
   };
+
+  it('keeps personal results in history and statistics without deriving them again from the team winner', async () => {
+    await expectPersonalResults(createPostgresGameStatsRepository(database.db));
+  });
 
   it('aggregates wins by alignment and role with idempotent game keys', async () => {
     await expectAggregates(createPostgresGameStatsRepository(database.db));

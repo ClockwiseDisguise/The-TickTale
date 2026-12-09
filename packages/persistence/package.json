@@ -11,7 +11,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --fileParallelism=false",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "test:fast": "vitest run --config vitest.layers.config.ts --project fast",
+    "test:slow": "vitest run --config vitest.layers.config.ts --project slow"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.12",

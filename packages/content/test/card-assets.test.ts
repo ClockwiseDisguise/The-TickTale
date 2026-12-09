@@ -1,10 +1,10 @@
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, it, vi } from 'vitest';
-import { contentAssetPaths } from '../src/assets.mjs';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { loadContentCards } from '../src/card-assets.js';
+import { createCardAssetSeed, writeCardAssetSeed, type CardAssetSeed } from './card-asset-seed.js';
 
 const readOrder = vi.hoisted(() => ({
   track: undefined as ((name: string) => Promise<void>) | undefined,
@@ -19,14 +19,21 @@ vi.mock('node:fs/promises', async load => {
   } };
 });
 
+let seed: CardAssetSeed;
+beforeAll(async () => {
+  seed = await createCardAssetSeed({
+    roleStrategies: ['unknown', 'baron', 'washerwoman'],
+    roleActions: ['imp'],
+    storytellerRoles: ['mayor'],
+    personas: ['cold-recorder', 'pink-elf'],
+  }, ['README.md']);
+});
+
 async function fixture(run: (root: URL, outside: string) => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), 'ticktale-content-'));
   try {
     const root = pathToFileURL(join(directory, 'content') + sep);
-    await mkdir(new URL('knowledge/', root), { recursive: true });
-    for (const path of ['manifest.json', 'knowledge', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'README.md']) {
-      await cp(new URL(path, contentAssetPaths().root), new URL(path, root), { recursive: true });
-    }
+    await writeCardAssetSeed(root, seed);
     await run(root, directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -50,9 +57,7 @@ function roleCardFixture(run: (root: URL) => Promise<void>) {
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     manifest.roleStrategies = manifest.roleStrategies.filter((id: string) => !manifest.pendingAiCopy?.includes(id));
     manifest.pendingAiCopy = [];
-    for (const [field, directory, id] of roleCardFamilies) {
-      manifest[field] = [id];
-      await mkdir(new URL(directory + '/', root), { recursive: true });
+    for (const [, directory, id] of roleCardFamilies) {
       await writeFile(new URL(directory + '/' + id + '.md', root), '第一行\n第二行\n');
     }
     await writeFile(manifestPath, JSON.stringify(manifest));

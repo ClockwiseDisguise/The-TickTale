@@ -12,7 +12,9 @@
     "account:disable": "tsx src/interfaces/cli/account-disable.ts",
     "account:role": "tsx src/interfaces/cli/account-role.ts",
     "content:check": "tsx src/interfaces/cli/ai-player-content.ts check",
-    "content:preview": "tsx src/interfaces/cli/ai-player-content.ts preview"
+    "content:preview": "tsx src/interfaces/cli/ai-player-content.ts preview",
+    "test:fast": "vitest run --config vitest.layers.config.ts --project fast",
+    "test:slow": "vitest run --config vitest.layers.config.ts --project slow"
   },
   "dependencies": {
     "@ticktale/accounts": "workspace:*",

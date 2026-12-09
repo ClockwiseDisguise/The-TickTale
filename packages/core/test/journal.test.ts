@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { journalEntrySchema, gameInformationSchema, recordGameEvent, journalEntriesFor, revealJournal } from '../src/journal/index.js';
+import { journalEntrySchema, gameInformationSchema, journalCategory, recordGameEvent, journalEntriesFor, revealJournal } from '../src/journal/index.js';
+import { testState } from './night-test-kit.js';
 
 const state = () => ({ gameId: 'test', dayNumber: 1, phase: 'night' as const, journal: { entries: [], revealed: false } });
 describe('canonical journal', () => {
@@ -61,4 +62,35 @@ describe('canonical journal', () => {
     expect(game.journal.entries).toEqual([]);
   });
 
+});
+
+it('classifies every event family without extension fallbacks', () => {
+  expect(journalCategory({ type: 'game.started' })).toBe('process');
+  expect(journalCategory({ type: 'nomination.made', nominator: 1, nominee: 2 })).toBe('publicAction');
+  expect(journalCategory({ type: 'life.announced', seat: 1, alive: false })).toBe('state');
+  expect(journalCategory({ type: 'information.received', recipientSeat: 1, channel: 'ability', actualMessage: { type: 'noMinions' } })).toBe('ability');
+  expect(journalCategory({ type: 'setup.applied', role: 'drunk', abilityKey: 'disguise', rule: 'disguise', selectedRole: 'chef' })).toBe('ruling');
+});
+
+describe('journal stamps', () => {
+  it('keeps sequential identity and historical phase/day snapshots', () => {
+    const state = testState('day', 1);
+    const first = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'game.started' } });
+    state.phase = 'night';
+    const second = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'phase.changed', phase: 'night' } });
+    state.dayNumber = 2;
+    state.phase = 'day';
+    const third = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'phase.changed', phase: 'day' } });
+    expect([first, second, third].map(entry => [entry.seq, entry.day, entry.phase])).toEqual([[1, 1, 'day'], [2, 1, 'night'], [3, 2, 'day']]);
+  });
+
+  it('reveals the existing journal without replacing or changing facts', () => {
+    const state = testState('night', 0);
+    const journal = state.journal;
+    const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'game.started' } });
+    revealJournal(journal);
+    expect(journal.revealed).toBe(true);
+    expect(journal.entries).toEqual([entry]);
+    expect(state.journal).toBe(journal);
+  });
 });

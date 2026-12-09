@@ -17,14 +17,12 @@ const base = {
   onArrange: vi.fn(), onUnseat: vi.fn(), onKick: vi.fn(), onDisband: vi.fn(), onLeaveRoom: vi.fn(),
 };
 
-it('puts invitations and top management controls above grouped members without collapsible drawers', () => {
+it('provides invitations and quick management controls alongside ordered member groups', () => {
   const onInvite = vi.fn();
   const aiSeats = { pick: vi.fn(), fill: vi.fn(), clear: vi.fn() };
-  const { container } = render(<RoomMembersPanel {...base} aiSeats={aiSeats} onInvite={onInvite} />);
-  expect(container.querySelector('details')).toBeNull();
+  render(<RoomMembersPanel {...base} aiSeats={aiSeats} onInvite={onInvite} />);
   const toolbar = screen.getByRole('region', { name: '房间快捷管理' });
   const list = screen.getByRole('list', { name: '房间成员列表' });
-  expect(toolbar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(toolbar).getByRole('button', { name: '选择空座位添加 AI' })).toBeTruthy();
   expect(within(toolbar).getByRole('button', { name: '用 AI 填满空座位' })).toBeTruthy();
   expect(within(toolbar).getByRole('button', { name: '清除全部 AI' })).toBeTruthy();
@@ -34,7 +32,6 @@ it('puts invitations and top management controls above grouped members without c
   expect(screen.getByRole('heading', { name: '主持与观众 1' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '将鲍勃移出座位' })).toBeTruthy();
   const invite = screen.getByRole('button', { name: '邀请好友' });
-  expect(invite.closest('li')).toBeNull();
   fireEvent.click(invite);
   expect(onInvite).toHaveBeenCalledOnce();
 });

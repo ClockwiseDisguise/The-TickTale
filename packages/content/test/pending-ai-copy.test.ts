@@ -1,23 +1,29 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, it } from 'vitest';
-import { contentAssetPaths } from '../src/assets.mjs';
+import { beforeAll, expect, it } from 'vitest';
 import { loadContentCards } from '../src/card-assets.js';
+import { createCardAssetSeed, writeCardAssetSeed, type CardAssetSeed } from './card-asset-seed.js';
+
+let seed: CardAssetSeed;
+beforeAll(async () => {
+  seed = await createCardAssetSeed({
+    roleStrategies: ['unknown', 'cultleader'],
+    roleActions: ['imp', 'cultleader'],
+    storytellerRoles: ['mayor'],
+    personas: ['cold-recorder'],
+  }, [], {
+    'role-strategies/cultleader.md': '',
+    'role-actions/cultleader.md': '',
+  });
+});
 
 async function fixture(run: (root: URL) => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), 'ticktale-pending-copy-'));
   const root = pathToFileURL(directory + sep);
   try {
-    const source = contentAssetPaths().root;
-    const manifest = JSON.parse(await readFile(new URL('manifest.json', source), 'utf8'));
-    Object.assign(manifest, { roleStrategies: ['unknown', 'cultleader'], roleActions: ['imp', 'cultleader'], storytellerRoles: ['mayor'], personas: ['cold-recorder'] });
-    for (const path of ['interaction-rules', 'role-strategies', 'role-actions', 'storyteller-roles', 'personas']) await mkdir(new URL(path + '/', root));
-    for (const path of ['knowledge', 'interaction-rules/official.json', 'role-strategies/unknown.md', 'role-actions/imp.md', 'storyteller-roles/mayor.md', 'personas/cold-recorder.json']) await cp(new URL(path, source), new URL(path, root), { recursive: true });
-    await writeFile(new URL('manifest.json', root), JSON.stringify(manifest));
-    await writeFile(new URL('role-strategies/cultleader.md', root), '');
-    await writeFile(new URL('role-actions/cultleader.md', root), '');
+    await writeCardAssetSeed(root, seed);
     await run(root);
   } finally {
     await rm(directory, { recursive: true, force: true });

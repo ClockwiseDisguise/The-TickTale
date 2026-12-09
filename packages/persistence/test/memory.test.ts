@@ -1,7 +1,9 @@
 import type { Account, FriendRequest, SessionRecord } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
-import { createInMemoryAccountRepository, createInMemoryFriendRepository, createInMemorySessionStore } from '../src/index.js';
+import { createInMemoryAccountRepository } from '../src/memory/account-repository.js';
+import { createInMemoryFriendRepository } from '../src/memory/friend-repository.js';
+import { createInMemorySessionStore } from '../src/memory/session-store.js';
 
 const alice: Account = {
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',

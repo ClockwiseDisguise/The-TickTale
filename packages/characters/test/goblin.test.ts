@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDayBus, declarationCanInterrupt, declarationQuota, declarationStages,
-  evaluateWinCondition, resolveDayDeclaration, submitPublicClaim,
+  evaluateWinCondition, recordGameEvent, resolveDayDeclaration, submitPublicClaim,
   type CharacterPlugin, type EffectId, type Player, type PublicClaim, type WinCheckTrigger,
 } from '@ticktale/core';
 import { acceptNomination, voteAcceptedNomination } from '../../core/src/day/nomination.js';
@@ -9,6 +9,7 @@ import { executeSeat } from '../../core/src/day/execution.js';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
+import { renderJournalEntry } from '../src/journal-text.js';
 import { createCharacterRegistry } from '../src/registry.js';
 import { goblin } from '../src/minions/goblin.js';
 import { minstrel } from '../src/townsfolk/minstrel.js';
@@ -292,4 +293,13 @@ describe('哥布林声明使用通用公开策略', () => {
     await expect(h.claim()).rejects.toThrow('current nomination nominee before voting');
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
   });
+});
+
+it.each([undefined, '随附文字不能撤回已经提交的技能声明'])('renders the explicit public Goblin declaration unambiguously: %s', text => {
+  const state = testState('day', 1);
+  recordGameEvent(state, {
+    audience: { kind: 'public' },
+    event: { type: 'public.claim', seat: 2, claim: { type: 'custom', tag: 'goblin', ...(text === undefined ? {} : { text }) } },
+  });
+  expect(renderJournalEntry(state.journal.entries[0]!)).toContain('公开宣称自己是哥布林');
 });

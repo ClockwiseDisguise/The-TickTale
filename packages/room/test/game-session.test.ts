@@ -2,6 +2,7 @@ import { nominateForTest } from './day-test-helpers.js';
 import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
+import { officialInteractions } from '../../characters/src/interactions/index.js';
 import { createGameSession } from '../src/index.js';
 import { createFiveSeatStartRequest, createTestRandom, createTestRegistry } from './test-kit.js';
 
@@ -386,4 +387,30 @@ describe('game session', () => {
     expect(game.pending).toEqual([]);
     await expect(decision).rejects.toThrow('abandoned');
   });
+});
+
+it('publishes the frozen script rule list to everyone even when neither character is in play', async () => {
+  const registry = { ...createTestRegistry(), interactions: officialInteractions };
+  const gameId = 'rules-game' as GameId;
+  const game = createGameSession({ roomId: 'rules-room' as RoomId, gameId, registry, random: createTestRandom(), manualProgression: true });
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  // Metadata selection is based on the entire script; stub registration needs no hidden ability.
+  registry.register({ id: 'sage', team: 'townsfolk', hooks: {} });
+  registry.register({ id: 'recluse', team: 'outsider', hooks: {} });
+  try {
+    await game.start({
+      gameId, script: { roles: [...roles, 'sage', 'recluse'], minPlayers: 5, maxPlayers: 5 },
+      seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' },
+    });
+    const player = game.snapshot({ kind: 'player', seat: 1 }).interactionRules;
+    const spectator = game.snapshot({ kind: 'spectator' }).interactionRules;
+    const storyteller = game.snapshot({ kind: 'storyteller' }).interactionRules;
+    expect(player).toEqual(spectator);
+    expect(player).toEqual(storyteller);
+    expect(player).toMatchObject({ version: officialInteractions.version, rules: [{ id: 'recluse-sage' }] });
+    expect(JSON.stringify(player)).not.toContain('active');
+    expect(JSON.stringify(player)).not.toContain('seat');
+  } finally {
+    game.close();
+  }
 });

@@ -1,5 +1,18 @@
 import { expect, it } from 'vitest';
-import { llmRequestListQuerySchema } from '../src/index.js';
+import { gameRecordEventsQuerySchema, gameRecordListQuerySchema, llmRequestListQuerySchema } from '../src/index.js';
+
+it('validates archive paging, filters and paired cursors', () => {
+  expect(gameRecordListQuerySchema.parse({})).toEqual({ limit: 25 });
+  expect(gameRecordEventsQuerySchema.parse({})).toEqual({ limit: 100 });
+  expect(gameRecordEventsQuerySchema.parse({ limit: '2', afterOrder: '0', scope: 'visible' })).toEqual({
+    limit: 2, afterOrder: 0, scope: 'visible',
+  });
+  expect(gameRecordListQuerySchema.safeParse({ afterAt: '5' }).success).toBe(false);
+  expect(gameRecordListQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
+  expect(gameRecordListQuerySchema.safeParse({ source: 'private' }).success).toBe(false);
+  expect(gameRecordEventsQuerySchema.safeParse({ scope: 'visible' }).success).toBe(false);
+  expect(gameRecordEventsQuerySchema.safeParse({ limit: 201 }).success).toBe(false);
+});
 
 it('validates bounded filtered trace pages and paired timestamp/attempt cursors', () => {
   expect(llmRequestListQuerySchema.parse({})).toEqual({ limit: 25 });

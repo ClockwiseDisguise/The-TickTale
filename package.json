@@ -21,6 +21,12 @@
     "dev:web": "pnpm --filter @ticktale/web dev",
     "account:create": "pnpm --filter @ticktale/server account:create",
     "account:disable": "pnpm --filter @ticktale/server account:disable",
-    "account:role": "pnpm --filter @ticktale/server account:role"
+    "account:role": "pnpm --filter @ticktale/server account:role",
+    "test:fast": "pnpm -r --workspace-concurrency=2 --if-present test:fast",
+    "test:slow": "pnpm -r --workspace-concurrency=2 --if-present test:slow",
+    "test:scripts": "node --test scripts/ai-release.test.mjs scripts/validate-five-seat.test.mjs scripts/summarize-full-game.test.mjs scripts/live2d/validate-models.test.mjs",
+    "test:lab": "node room-lab/run.mjs test",
+    "test:browser": "node room-lab/run.mjs browser-test",
+    "test:deploy": "bash scripts/ai-release-remote.test.sh"
   }
 }
