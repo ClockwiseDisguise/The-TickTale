@@ -1,6 +1,6 @@
 import type { AccountId, Storyteller, StorytellerQuestion } from '@ticktale/core';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import { loadStorytellerRoles, type CardSnapshot } from '@ticktale/content/storyteller-roles';
 import { publicRoleAssetId, publicRoleDescription } from '@ticktale/content/roles';
 import { buildStorytellerContext, createLlmStoryteller,
@@ -85,9 +85,8 @@ async function loadRoleSections(version: string, roleId: string): Promise<RuleSe
   const sourceRole = publicRoleDescription(roleId);
   const missing = () => new Error(`缺少完整主持规则资料：${roleId}（${version}）`);
   if (!sourceRole) throw missing();
-  const [ability, article, rules] = await Promise.all([
+  const [ability, rules] = await Promise.all([
     readFull(version, sourceRole.id, 'ability'),
-    readRoleArticle(version, sourceRole.id),
     readFull(version, sourceRole.id, 'rules'),
   ]);
   if (!ability || ability.status !== 'available') throw missing();
@@ -95,12 +94,11 @@ async function loadRoleSections(version: string, roleId: string): Promise<RuleSe
   if (!abilitySection.text.trim()) throw missing();
 
   const sections = [abilitySection];
-  const operation = article?.find(row => row.heading === '运作方式');
-  if (operation?.paragraphs.some(paragraph => paragraph.text.trim())) {
-    sections.push(ruleSection(roleId, 'operation', operation.heading, operation.paragraphs, ability.source.revisionId));
-  }
   if (rules?.status === 'available' && rules.paragraphs.some(paragraph => paragraph.text.trim())) {
-    sections.push(ruleSection(roleId, 'rules', rules.title, rules.paragraphs, rules.source.revisionId));
+    // The unified role source keeps a single rule section: 运作方式 where the wiki has it,
+    // otherwise 规则细节.
+    const section = rules.title === '运作方式' ? 'operation' : 'rules';
+    sections.push(ruleSection(roleId, section, rules.title, rules.paragraphs, rules.source.revisionId));
   }
   return sections;
 }

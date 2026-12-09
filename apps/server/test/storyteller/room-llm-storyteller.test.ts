@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import { loadStorytellerRoles } from '@ticktale/content/storyteller-roles';
 import {publicRoleAssetId} from '@ticktale/content/roles';
 import { createOfficialRegistry, zombuul } from '@ticktale/characters';
@@ -159,10 +159,8 @@ describe('room LLM storyteller context and routing', () => {
       fetch: forbidden, onCall: metric => metrics.push(metric), now: () => 10,
     });
     vi.mocked(readFull).mockClear();
-    vi.mocked(readRoleArticle).mockClear();
     await expect(provider.decide({ ...question, roleId: 'saint' })).resolves.toEqual({ confirmed: true });
     expect(readFull).not.toHaveBeenCalled();
-    expect(readRoleArticle).not.toHaveBeenCalled();
     expect(metrics).toEqual([{ route: 'fixed', questionType: 'freeform', outcome: 'success', attempts: 0, requests: 0, durationMs: 0, inputChars: 0 }]);
   });
   it('fails a discretionary production question when its working snapshot is unavailable', async () => {
@@ -206,29 +204,26 @@ describe('room LLM storyteller context and routing', () => {
   });
 
   it.each([
-    ['saint', 'Saint', '邪恶阵营获胜', '最后一名存活的恶魔'],
-    ['investigator', 'Investigator', '首个夜晚', '中毒或醉酒'],
-    ['mastermind', 'Mastermind', '没有玩家被处决', '主谋存活'],
-    ['spy', 'Spy', '探查或影响玩家的阵营或角色', '善良的间谍'],
-  ])('sends the full ability, operation and rules of %s', async (roleId, sourceRole, operationCondition, ruleCondition) => {
+    ['saint', 'Saint', '特定角色互动'],
+    ['investigator', 'Investigator', '中毒或醉酒'],
+    ['mastermind', 'Mastermind', '相克规则'],
+    ['spy', 'Spy', '善良的间谍'],
+  ])('sends the full ability and the unified rule section of %s', async (roleId, sourceRole, ruleCondition) => {
     const { provider, prompts } = recordPrompts(snapshot);
     await provider.decide({ type: 'chooseAlignment', prompt: 'choose', roleId });
     const { ruleKnowledge } = promptContext(prompts[0]!);
     const ability = (await readFull(KNOWLEDGE_VERSION, sourceRole, 'ability'))!;
-    const operation = (await readRoleArticle(KNOWLEDGE_VERSION, sourceRole))!.find(section => section.heading === '运作方式')!;
     const rules = (await readFull(KNOWLEDGE_VERSION, sourceRole, 'rules'))!;
     const expected = [
       ['ability', ability.title, ability.paragraphs],
-      ['operation', operation.heading, operation.paragraphs],
       ['rules', rules.title, rules.paragraphs],
     ] as const;
     expect(ruleKnowledge).toEqual({ version: KNOWLEDGE_VERSION,
       sections: expected.map(([section, title, paragraphs]) => ({ roleId, section, title,
         text: paragraphs.map(paragraph => paragraph.text).join('\n\n'),
         sourceRevision: ability.source.revisionId, paragraphIds: paragraphs.map(paragraph => paragraph.id) })) });
-    expect(ruleKnowledge.sections[1]!.text).toContain(operationCondition);
-    expect(ruleKnowledge.sections[2]!.text).toContain(ruleCondition);
-    if (roleId === 'spy') expect(ruleKnowledge.sections[2]!.text.length).toBeGreaterThan(600);
+    expect(ruleKnowledge.sections[1]!.text).toContain(ruleCondition);
+    if (roleId === 'spy') expect(ruleKnowledge.sections[1]!.text.length).toBeGreaterThan(600);
   });
 
   it('uses only the two explicit question roles, in order and without duplicates', async () => {
@@ -239,12 +234,12 @@ describe('room LLM storyteller context and routing', () => {
     await ask('fortuneteller');
     await ask('spy');
     expect(promptContext(prompts[0]!).ruleKnowledge.sections.map(section => section.roleId))
-      .toEqual(['spy', 'spy', 'spy', 'fortuneteller', 'fortuneteller', 'fortuneteller']);
+      .toEqual(['spy', 'spy', 'fortuneteller', 'fortuneteller']);
     expect(promptContext(prompts[1]!).ruleKnowledge.sections.map(section => section.roleId))
-      .toEqual(['spy', 'spy', 'spy']);
+      .toEqual(['spy', 'spy']);
   });
 
-  it('sends the ability and operation for a role with no rules section', async () => {
+  it('labels the rule section as operation when the wiki provides 运作方式', async () => {
     const { provider, prompts } = recordPrompts(snapshot);
     await provider.decide({ type: 'chooseAlignment', prompt: 'choose', roleId: 'imp' });
     expect(promptContext(prompts[0]!).ruleKnowledge.sections.map(section => section.section))
@@ -263,7 +258,7 @@ describe('room LLM storyteller context and routing', () => {
   it('shares one in-flight load and retries a failed load from the first cloned snapshot', async () => {
     let rejectLoad!: (error: Error) => void;
     const failedLoad = new Promise<never>((_, reject) => { rejectLoad = reject; });
-    vi.mocked(readRoleArticle).mockClear().mockReturnValueOnce(failedLoad);
+    vi.mocked(readFull).mockClear().mockImplementationOnce(() => failedLoad);
     const current = { ...snapshot(), day: 1 };
     const getSnapshot = vi.fn(() => current);
     const { provider, prompts, loadCredentials } = recordPrompts(getSnapshot);
@@ -273,7 +268,8 @@ describe('room LLM storyteller context and routing', () => {
     const results = Promise.allSettled([first, second]);
 
     expect(getSnapshot).toHaveBeenCalledOnce();
-    expect(readRoleArticle).toHaveBeenCalledOnce();
+    // The failing load still starts both section reads (ability and rules).
+    expect(readFull).toHaveBeenCalledTimes(2);
     expect(loadCredentials).not.toHaveBeenCalled();
     current.day = 7;
     const error = new Error('read failed');
@@ -282,7 +278,7 @@ describe('room LLM storyteller context and routing', () => {
       reason: expect.objectContaining({ reason: 'failed', cause: error, requests: 0 }) })));
     await expect(provider.decide(discretionary)).resolves.toBe('good');
     expect(getSnapshot).toHaveBeenCalledOnce();
-    expect(readRoleArticle).toHaveBeenCalledTimes(2);
+    expect(readFull).toHaveBeenCalledTimes(4);
     expect(promptContext(prompts[0]!).day).toBe(1);
     await provider.decide({ ...discretionary });
     expect(promptContext(prompts[1]!).day).toBe(7);

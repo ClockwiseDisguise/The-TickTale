@@ -16,6 +16,6 @@
 
 ## 说书人和 Wiki
 
-说书人的固定说明在 [system.ts](../../../packages/llm/src/storyteller/prompts/system.ts)。[房间说书人](../../../apps/server/src/application/storyteller/room-llm-storyteller.ts)根据问题的正式角色 ID 和登记能力角色读取完整能力、运作方式与规则细节，加入 `ruleKnowledge.sections`。每段保留来源版本和段落 ID。[主持消息组装](../../../packages/llm/src/storyteller/prompts/prompt.ts)合并裁决题、上下文和答复约束。
+说书人的固定说明在 [system.ts](../../../packages/llm/src/storyteller/prompts/system.ts)。[房间说书人](../../../apps/server/src/application/storyteller/room-llm-storyteller.ts)根据问题的正式角色 ID 和登记能力角色读取完整能力与统一后的规则章节（来源为运作方式或规则细节），加入 `ruleKnowledge.sections`。每段保留来源版本和段落 ID。[主持消息组装](../../../packages/llm/src/storyteller/prompts/prompt.ts)合并裁决题、上下文和答复约束。
 
 角色和规则 Wiki 按需从 [完整资料](../../../packages/content/src/knowledge/full.ts)读取原文。网页能继续显示打法和伪装等文章章节。资料来源、导入和验证见[共享资料说明](../../../packages/content/knowledge/README.md)。
