@@ -834,6 +834,12 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
 
 /** Input order is delivery order. Correlation never changes or sorts the authoritative journal. */
 export function summarizeJournal(entries: readonly JournalEntry[], reader: JournalReader = {}, history = entries): JournalSummary[] {
+  // Older implicit deliveries kept their causal ID only in the presentation.
+  const correlate = (entry: JournalEntry): JournalEntry => !entry.actionId && entry.presentation
+    ? { ...entry, actionId: entry.presentation.actionId } : entry;
+  const source = entries;
+  entries = entries.map(correlate);
+  history = history === source ? entries : history.map(correlate);
   // Opening identities are sent once per seat before the first night begins.
   // Keep subsequent changes (including changes during night one) as distinct receipts.
   const openingIdentities = new Set<string>();

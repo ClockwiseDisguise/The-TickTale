@@ -12,7 +12,10 @@ async function act(ctx: NightContext): Promise<void> {
       const demons = ctx.demons().filter(player => (player.actualAlive ?? player.alive));
       const available = ctx.scriptRoles.filter(role => role.team === 'minion' && minions.length > 0 || role.team === 'demon' && demons.length > 0);
       const first = await ctx.choose.role({prompt: '工程师：选择要在场的爪牙或恶魔角色；可放弃以保留机会', candidates: available.map(role => ({...role, name: characterName(role.id) ?? role.id})), optional: true});
-      if (!first) {ctx.action.resolve({outcome: 'passed'}); return;}
+      if (!first) {
+        await confirmAction(ctx, {action: 'reconfigure', outcome: 'passed', targets: []});
+        ctx.action.resolve({outcome: 'passed'}); return;
+      }
       const roles = [first];
       if (first.team === 'minion') for (let index = 1; index < minions.length; index++) {
         const remaining = available.filter(role => role.team === 'minion' && !roles.some(chosen => chosen.id === role.id));

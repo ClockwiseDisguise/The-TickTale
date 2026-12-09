@@ -1,10 +1,65 @@
 import { expect, it } from 'vitest';
-import { createDecisionGateway, type NightContext } from '@ticktale/core';
+import { createDecisionGateway, recordGameEvent, type NightContext } from '@ticktale/core';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createOfficialRegistry } from '../src/registry.js';
 import { trialKey } from '../src/interactions/al-hadikhia/mastermind.js';
 import { leviathanNightBenefit } from '../src/interactions/leviathan/night-benefit.js';
+
+it.each([
+  { role: 'courtier', answers: [null] },
+  { role: 'philosopher', answers: [null] },
+  { role: 'nightwatchman', answers: [[]] },
+  { role: 'huntsman', answers: [[]] },
+  { role: 'professor', answers: [[]] },
+  { role: 'seamstress', answers: [[]] },
+  { role: 'engineer', answers: [null] },
+  { role: 'assassin', answers: [[]] },
+  { role: 'alhadikhia', answers: [[]] },
+  { role: 'barber', answers: [[]] },
+  { role: 'hatter', answers: [null, null] },
+])('$role confirms an optional pass once without consuming its ability', async ({ role, answers }) => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 1, [role, 'chef', 'imp', 'poisoner', 'monk'].map((role, index) => testPlayer(index + 1, { role })));
+  const gateway = createDecisionGateway();
+  const host = createTestHost(state, registry, gateway);
+  if (role === 'professor') {
+    state.players[1]!.alive = false;
+    recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: 2, alive: false } });
+  }
+  if (role === 'barber') host.pluginStates.set(1, { barber: { dueNight: 2 } });
+  if (role === 'hatter') host.pluginStates.set(1, { hatterDueNight: 2 });
+  const night = host.factory.buildNightContext({ owner: state.players[0]!, role, nightNumber: 2,
+    night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} } });
+  const plugin = registry.get(role)!;
+  const run = role === 'hatter'
+    ? plugin.hooks.onNightSchedule!({ self: night.self, players: night.players, state: night.state, ability: night.ability, character: night.character, nightNumber: 2 })![0]!.action
+    : plugin.hooks.onNight!;
+  let settled = false;
+  const work = run(night).then(() => { settled = true; });
+  void work.catch(() => {});
+  try {
+    for (const answer of answers) {
+      await expect.poll(() => gateway.pending()[0]?.kind).toBe('choose');
+      gateway.answer(gateway.pending()[0]!.id, answer);
+    }
+    await expect.poll(() => settled || gateway.pending().length > 0).toBe(true);
+    expect(settled).toBe(false);
+    expect(gateway.pending()).toHaveLength(1);
+    expect(gateway.pending()[0]!.question).toMatchObject({ form: { type: 'confirmation' }, reference: { outcome: 'passed', targets: [] } });
+    expect(state.journal.entries.some(entry => entry.event.type === 'action.resolved' && entry.event.role === role)).toBe(false);
+    gateway.answer(gateway.pending()[0]!.id, { confirmed: true });
+    await work;
+    expect(gateway.pending()).toEqual([]);
+    expect(state.journal.entries.filter(entry => entry.event.type === 'ruling.made' && entry.event.role === role && entry.event.answer === true)).toHaveLength(1);
+    expect(state.journal.entries.filter(entry => entry.event.type === 'action.resolved' && entry.event.role === role && entry.event.outcome === 'passed')).toHaveLength(1);
+    expect(night.state.usesRemaining?.[role] ?? 1).toBe(1);
+    expect(night.state.engineerUsed).not.toBe(true);
+    expect(state.players[1]!.alive).toBe(role !== 'professor');
+    expect(state.players[1]!.role).toBe('chef');
+    expect(state.players.every(player => player.status.effects.length === 0)).toBe(true);
+  } finally { gateway.close(); await work.catch(() => {}); }
+});
 
 it.each(['king', 'eviltwin', 'cultleader'])('%s revalidates its information or alignment after other callbacks run during confirmation', async role => {
   const registry=createOfficialRegistry();

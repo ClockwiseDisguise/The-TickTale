@@ -23,7 +23,10 @@ async function act(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active) return;
   await ctx.action.run('liveOrDie', async () => {
     const targets = await ctx.choose.players({prompt: '哈迪寂亚：依次选择三名玩家，或放弃今晚行动', candidates: ctx.players, count: 3, optional: true});
-    if (!targets?.length) { ctx.action.resolve({outcome: 'passed'}); return; }
+    if (!targets?.length) {
+      await confirmAction(ctx, {action: 'liveOrDie', outcome: 'passed', targets: []});
+      ctx.action.resolve({outcome: 'passed'}); return;
+    }
     await confirmAction(ctx, {action: 'liveOrDie', targets: targets.map(target => target.seat), impaired: impaired(ctx)});
     if (!ctx.self.alive || !ctx.ability.active) return;
     const effective = !impaired(ctx);

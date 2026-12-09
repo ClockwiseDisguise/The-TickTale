@@ -918,7 +918,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
       }
       if (!allowsInformation(recipientSeat, actualMessage)) return;
-      const actionId = activeAction?.id;
+      const presentation = nextPresentation();
+      const actionId = presentation.actionId;
       const concealedIdentity = plugin?.concealedInformationSource === true;
       const lastIdentity = concealedIdentity ? [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
         && entry.event.recipientSeat === recipientSeat && entry.event.actualMessage.type === 'identity')?.event : undefined;
@@ -933,8 +934,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       recordGameEvent(state, {
         audience: {kind: 'seat', seat: recipientSeat},
         ...(recipientSeat === self.seat ? {actorSeat: self.seat} : {}),
-        ...(actionId ? {actionId} : {}),
-        presentation: nextPresentation(),
+        actionId,
+        presentation,
         event: {
           type: 'information.received',
           recipientSeat,
@@ -1352,7 +1353,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           }
           const id = JSON.stringify([identity.instanceId, systemId, key, night]);
           if ((state.systemRequests ??= []).some(request => request.id === id)) return;
-          state.systemRequests.push({ id, systemId, key, night });
+          state.systemRequests.push({ id, systemId, key, night, sourceRole: ability.role });
           emitTruth({ type: 'rule.applied', abilityKey: key, role: ability.role, rule: 'system-information-requested' });
         },
       },
@@ -1394,14 +1395,15 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
+        const presentation = nextPresentation();
         const tags = [
           ...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])]),
         ];
         return submitDeath({
-          presentation: nextPresentation(),
+          presentation,
           ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
           target,
-          ...(activeAction ? {actionId:activeAction.id}:{}),
+          actionId: presentation.actionId,
           ...(killOptions?.originActionId ? {originActionId:killOptions.originActionId}:{}),
           source,
           sourceSeat: killOptions?.sourceSeat ?? (isStoryteller ? null : self.seat),

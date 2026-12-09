@@ -1,6 +1,6 @@
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { informationRef, playerRef } from '../ability/ability.js';
+import { confirmAction, informationRef, playerRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 
 async function compare(ctx: NightContext): Promise<void> {
@@ -9,7 +9,10 @@ async function compare(ctx: NightContext): Promise<void> {
   if (candidates.length < 2) return;
   return ctx.action.run('information', async () => {
     const players = await ctx.choose.players({ prompt: '女裁缝：选择另外两名玩家，或保留本局能力', candidates: candidates.map(playerRef), count: 2, optional: true });
-    if (!players) { ctx.action.resolve({ outcome: 'passed' }); return; }
+    if (!players) {
+      await confirmAction(ctx, { action: 'information', outcome: 'passed', targets: [] });
+      ctx.action.resolve({ outcome: 'passed' }); return;
+    }
     const [first, second] = players;
     if (players.length !== 2 || !first || !second || first.seat === second.seat || players.some(player => !candidates.some(candidate => candidate.seat === player.seat))) throw new Error('女裁缝：必须选择两名不同的其他玩家');
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, seamstress: 0 }; });

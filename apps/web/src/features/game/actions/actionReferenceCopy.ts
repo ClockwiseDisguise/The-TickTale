@@ -38,6 +38,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const roleIds = operation === 'changeCharacters' && Array.isArray(reference.roles) ? reference.roles.filter((role): role is string => typeof role === 'string') : typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
   let prompt: string | undefined;
   switch (operation) {
+    case 'recognition-blocked': if (reference.sourceRole === 'poppygrower') prompt = '收到罂粟种植者影响，邪恶势力在本夜不会相认'; break;
     case 'reviewChoice': prompt = targetSeats.length || roleIds.length ? '请确认玩家的选择，或让玩家重新进行选择：' : '玩家选择本次不使用能力，请确认或让玩家重新进行选择：'; break;
     case 'friend': prompt = `${name}选择了以下朋友：`; break;
     case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;

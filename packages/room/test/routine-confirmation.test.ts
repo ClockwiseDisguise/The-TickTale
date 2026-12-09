@@ -23,6 +23,19 @@ it('automates only newly opened confirmations and leaves existing or non-confirm
   control.dispose(); gateway.close();
 });
 
+it('keeps an explicitly manual notice pending when routine confirmations are disabled', async () => {
+  const gateway = createDecisionGateway();
+  const control = createRoutineConfirmationControl(gateway, () => {}, false);
+  const id = 'poppy-notice' as DecisionId;
+  const work = gateway.open({ id, kind: 'storyteller', question: { form: { type: 'confirmation' }, reference: { manualConfirmation: true } }, parse: answer => answer });
+  control.opened(gateway.pending()[0]!);
+  await Promise.resolve();
+  expect(gateway.pending().map(decision => decision.id)).toContain(id);
+  gateway.answer(id, { confirmed: true });
+  await expect(work).resolves.toEqual({ confirmed: true });
+  control.dispose(); gateway.close();
+});
+
 it('records one accepted choice and effect when a request is replayed after automatic settlement', async () => {
   const registry = createTestRegistry();
   registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: async ctx => {

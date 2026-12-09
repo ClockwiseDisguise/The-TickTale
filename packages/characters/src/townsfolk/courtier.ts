@@ -25,6 +25,7 @@ async function chooseCharacter(ctx: NightContext): Promise<void> {
       candidates: ctx.scriptRoles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })), optional: true,
     });
     if (!role) {
+      await confirmAction(ctx, { action: 'inebriate', outcome: 'passed', targets: [] });
       ctx.action.resolve({ outcome: 'passed' });
       return;
     }

@@ -15,7 +15,7 @@ export interface SystemContext {
   readonly nightNumber: number;
   readonly players: readonly PluginPlayer[];
   readonly scriptRoles: readonly Role[];
-  recognition(plan: import('./recognition.js').RecognitionPlan): import('./recognition.js').RecognitionPlan | undefined;
+  recognition(plan: import('./recognition.js').RecognitionPlan, onSuppressed?: (sourceRole: string) => void): import('./recognition.js').RecognitionPlan | undefined;
   readonly random: Pick<import('../ports/random-source.js').RandomSource,'shuffle'>;
   readonly storyteller: Storyteller;
   inform(recipientSeats: readonly number[], message: GameInformation): Promise<void>;

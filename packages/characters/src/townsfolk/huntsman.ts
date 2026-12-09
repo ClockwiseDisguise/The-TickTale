@@ -6,7 +6,10 @@ async function rescue(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active || (ctx.state.usesRemaining?.huntsman ?? 1) <= 0) return;
   await ctx.action.run('rescue', async () => {
     const target = await ctx.choose.player({ prompt: '巡山人：选择一名存活玩家，或留空保留唯一一次机会', candidates: ctx.players.filter(p => p.alive).map(playerRef), optional: true });
-    if (!target) { ctx.action.resolve({ outcome: 'passed' }); return; }
+    if (!target) {
+      await confirmAction(ctx, { action: 'rescue', outcome: 'passed', targets: [] });
+      ctx.action.resolve({ outcome: 'passed' }); return;
+    }
     await confirmAction(ctx, { action: 'rescue', targets: [target.seat], impaired: impaired(ctx) });
     await ctx.update(d => { d.state.usesRemaining = { ...d.state.usesRemaining, huntsman: 0 }; });
     if (impaired(ctx) || !ctx.self.alive || !ctx.ability.active) { ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat }); return; }

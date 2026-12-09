@@ -5,8 +5,9 @@ function seats(players: SystemContext['players'], team: 'demon' | 'minion') {
   return players.filter(player => player.team === team).map(player => ({ seat: player.seat, alive: player.alive }));
 }
 
-async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', recipientSeats: readonly number[]) {
+async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', recipientSeats: readonly number[], poppyDied: boolean) {
   const minions = seats(ctx.players, 'minion');
+  let suppressedBy: string | undefined;
   const projected = ctx.recognition({
     audience,
     recipientSeats,
@@ -15,13 +16,25 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
     demons: seats(ctx.players, 'demon').filter(player => player.alive).map(player => player.seat),
     minions: minions.map(player => player.seat),
     nightNumber: ctx.nightNumber,
-  });
-  if (!projected || !projected.recipientSeats.length) return;
+  }, role => { suppressedBy = role; });
+  if (!projected) {
+    if (suppressedBy === 'poppygrower') await ctx.storyteller.decide({
+      type: 'freeform', prompt: '收到罂粟种植者影响，邪恶势力在本夜不会相认',
+      form: { type: 'confirmation' }, reference: { action: 'recognition-blocked', sourceRole: suppressedBy, manualConfirmation: true },
+      schema: { parse(value: unknown) {
+        if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1
+          || (value as { confirmed?: unknown }).confirmed !== true) throw new Error('confirm blocked recognition');
+        return { confirmed: true as const };
+      } },
+    });
+    return;
+  }
+  if (!projected.recipientSeats.length) return;
   const displayPlayer = (seat: number) => ({ seat, alive: ctx.players.find(player => player.seat === seat)?.alive ?? false });
   const demons = ctx.random.shuffle(projected.demons).map(displayPlayer);
   const displayedMinions = ctx.random.shuffle(projected.minions).map(displayPlayer);
   await ctx.storyteller.decide({
-    type: 'freeform', prompt: audience === 'minions' ? '向爪牙展示恶魔候选与其他爪牙' : '向恶魔展示爪牙候选',
+    type: 'freeform', prompt: `${poppyDied ? '罂粟种植者死亡。' : ''}${audience === 'minions' ? '请向爪牙展示恶魔与其他爪牙：' : '请向恶魔展示爪牙：'}`,
     form: { type: 'recognition', audience, ...(demons[0] ? { demon: demons[0] } : {}), demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
     schema: { parse(value: unknown) {
       if (value !== true) throw new Error('confirm recognition before sending');
@@ -67,18 +80,19 @@ export const evilInformation: SystemAbility = {
     const plans: SystemNightPlan[] = [];
     // One shared Minion Info step, followed by independent Demon Info and bluffs.
     const trigger = requests.length ? requests.map(request => request.id).join('|') : 'initial';
+    const poppyDied = requests.some(request => request.sourceRole === 'poppygrower');
     if (minions.length) {
       plans.push({
         key: `recognition:${trigger}`, deliveryKey: 'recognition:minions', actorSeat: minions[0]!.seat, order: 14,
         setup: { kind: 'minionRecognition', recipientSeats: minions.map(player => player.seat) },
-        run: ctx => recognition(ctx, 'minions', minions.map(player => player.seat)),
+        run: ctx => recognition(ctx, 'minions', minions.map(player => player.seat), poppyDied),
       });
     }
     for (const demon of demons) {
       plans.push({
         key: `recognition:${trigger}`, deliveryKey: `recognition:demon:${demon.seat}`, actorSeat: demon.seat, order: 14,
         setup: { kind: 'demonRecognition', recipientSeats: [demon.seat] },
-        run: ctx => recognition(ctx, 'demon', [demon.seat]),
+        run: ctx => recognition(ctx, 'demon', [demon.seat], poppyDied),
       });
       if (view.nightNumber === 1 && view.allowsBluffs?.(demon.seat) !== false) plans.push({
         key: 'bluffs', actorSeat: demon.seat, order: 14,

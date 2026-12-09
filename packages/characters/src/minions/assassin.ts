@@ -16,6 +16,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
           optional: true,
         });
         if (!target) {
+          await confirmAction(ctx, { action: 'assassinate', outcome: 'passed', targets: [] });
           ctx.action.resolve({ outcome: 'passed' });
           return;
         }

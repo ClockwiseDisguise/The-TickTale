@@ -34,6 +34,10 @@ async function fixture(role: CharacterPlugin, options: {
         if (q.type === 'chooseRole') value = q.candidates[0];
         else if (q.type === 'choosePlayer') value = q.candidates.slice(0, q.count?.min ?? 1);
         else if (q.type === 'freeform' && q.form?.type === 'confirmation') value = { confirmed: true };
+        else if (q.type === 'freeform' && q.form?.type === 'informationPlan') {
+          const plan = q.form.plan;
+          value = { planId: plan.id, revision: plan.revision, optionId: plan.options[0].id };
+        }
         else if (q.type === 'freeform') value = true;
         else throw new Error(`Unexpected decision ${JSON.stringify(q)}`);
       }
@@ -119,7 +123,12 @@ describe('Pixie adjudicated madness', () => {
   it('secretly grants the original Townsfolk after the marked player changes role and dies', async () => {
     const ran: number[] = [];
     const marked: CharacterPlugin = { id: 'marked', team: 'townsfolk', firstNightOrder: 30, hooks: { onFirstNight: async ctx => { ran.push(ctx.self.seat); } } };
-    const h = await fixture(pixie, { extras: [marked], seats: ['pixie', 'driver', 'marked', 'minion', 'demon'], decide: q => q.type === 'choosePlayer' ? [{ seat: 3, alive: true }] : undefined });
+    const h = await fixture(pixie, { extras: [marked], seats: ['pixie', 'driver', 'marked', 'minion', 'demon'], decide: q => {
+      if (q.type === 'freeform' && q.form?.type === 'informationPlan') {
+        const plan = q.form.plan;
+        return { planId: plan.id, revision: plan.revision, optionId: plan.options.find((option: any) => option.message.role === 'marked').id };
+      }
+    } });
     await h.engine.dispatch({ type: 'enterDay', actor: st });
     await h.engine.dispatch({ type: 'judgeMadness', actor: st, target: 1, evidence: '我持续假扮被告知的镇民', intentId: 'pixie-1' });
     await h.control().changeRole({ seat: 3, alive: true }, 'other');
@@ -132,7 +141,13 @@ describe('Pixie adjudicated madness', () => {
   });
 
   it('does not gain a real ability without sufficient madness or while poisoned at death', async () => {
-    const h = await fixture(pixie, { extras: [idle('marked')], seats: ['pixie', 'driver', 'marked', 'minion', 'demon'], decide: q => q.type === 'choosePlayer' ? [{ seat: 3, alive: true }] : q.type === 'freeform' ? false : undefined });
+    const h = await fixture(pixie, { extras: [idle('marked')], seats: ['pixie', 'driver', 'marked', 'minion', 'demon'], decide: q => {
+      if (q.type === 'freeform' && q.form?.type === 'informationPlan') {
+        const plan = q.form.plan;
+        return { planId: plan.id, revision: plan.revision, optionId: plan.options.find((option: any) => option.message.role === 'marked').id };
+      }
+      return q.type === 'freeform' ? false : undefined;
+    } });
     await h.control().kill({ seat: 3, alive: true });
     expect(h.engine.state.grantedAbilities ?? []).toEqual([]);
   });

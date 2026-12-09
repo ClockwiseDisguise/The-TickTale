@@ -16,9 +16,10 @@ export function createRoutineConfirmationControl(gateway: DecisionGateway, chang
     },
     owns(id: string) { return automated.has(id); },
     opened(decision: PendingDecision) {
-      const question = decision.question as { form?: { type?: string }; reference?: { action?: string } };
+      const question = decision.question as { form?: { type?: string }; reference?: { action?: string; manualConfirmation?: boolean } };
       if (disposed || failed || confirmRoutineActions || decision.kind !== 'storyteller'
-        || decision.ownerSeat !== undefined || question.form?.type !== 'confirmation' || question.reference?.action === 'reviewChoice') return;
+        || decision.ownerSeat !== undefined || question.form?.type !== 'confirmation' || question.reference?.action === 'reviewChoice'
+        || question.reference?.manualConfirmation === true) return;
       automated.add(decision.id);
       // The wrapper has to finish registering the opened decision before it is answered.
       void Promise.resolve().then(() => {

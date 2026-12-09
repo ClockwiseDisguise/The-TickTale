@@ -75,14 +75,14 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
       nightNumber: snapshot.nightNumber,
       players: snapshot.players,
       scriptRoles: snapshot.scriptRoles,
-      recognition: plan => {
+      recognition: (plan, onSuppressed) => {
         let projected = structuredClone(plan);
         for (const player of state.players) {
           if (!abilityPresent(state, registry, player)) continue;
           const project = registry.get(player.role)?.recognition?.project;
           if (!project) continue;
           const result = project(buildContext(player), projected);
-          if (!result) return undefined;
+          if (!result) { onSuppressed?.(player.role); return undefined; }
           projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
         }
         if (deps.buildGrantedContext) {
@@ -90,7 +90,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
             const project = registry.get(grant.role)?.recognition?.project;
             if (!project) continue;
             const result = project(deps.buildGrantedContext(grant), projected);
-            if (!result) return undefined;
+            if (!result) { onSuppressed?.(grant.role); return undefined; }
             projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
           }
         }

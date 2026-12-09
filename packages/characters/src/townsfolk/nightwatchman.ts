@@ -6,7 +6,10 @@ async function reveal(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active || (ctx.state.usesRemaining?.nightwatchman ?? 1) <= 0) return;
   await ctx.action.run('information', async () => {
     const chosen = await ctx.choose.player({ prompt: '守夜人：选择一名玩家得知你是守夜人，或保留本局能力', candidates: ctx.players.map(playerRef), optional: true });
-    if (!chosen) { ctx.action.resolve({ outcome: 'passed' }); return; }
+    if (!chosen) {
+      await confirmAction(ctx, { action: 'reveal', outcome: 'passed', targets: [] });
+      ctx.action.resolve({ outcome: 'passed' }); return;
+    }
     await confirmAction(ctx, { action: 'reveal', targets: [chosen.seat], impaired: impaired(ctx) });
     if (!ctx.ability.active || !ctx.self.alive) return;
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, nightwatchman: 0 }; });

@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest';
+import { createDecisionGateway, type DecisionGateway, type StorytellerQuestion } from '@ticktale/core';
+import { createStubDecisionGateway } from '@ticktale/core/testing';
+import { createTestHost } from '../../core/test/production-test-host.js';
+import { testPlayer, testState } from '../../core/test/night-test-kit.js';
+import { createOfficialRegistry } from '../src/registry.js';
+
+it.each(['minionRecognition', 'demonRecognition'] as const)('waits for confirmation when Poppy blocks %s', async kind => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 0, ['poppygrower', 'poisoner', 'imp', 'chef', 'monk', 'soldier', 'mayor'].map((role, i) => testPlayer(i + 1, { role })));
+  const gateway = createDecisionGateway();
+  const host = createTestHost(state, registry, gateway);
+  const system = registry.systemAbilities!.find(system => system.id === 'system-evil-information')!;
+  const plan = system.plan(host.factory.systemView()).find(plan => plan.setup?.kind === kind)!;
+  let done = false;
+  const work = host.factory.runSystemAction(system.id, plan, 'recognition').then(() => { done = true; });
+  try {
+    await expect.poll(() => done || gateway.pending().length > 0).toBe(true);
+    expect(done).toBe(false);
+    const pending = gateway.pending()[0]!;
+    expect(pending.question).toMatchObject({ prompt: '收到罂粟种植者影响，邪恶势力在本夜不会相认', form: { type: 'confirmation' },
+      reference: { manualConfirmation: true } });
+    gateway.answer(pending.id, { confirmed: true });
+    await work;
+    expect(state.journal.entries.some(entry => entry.event.type === 'information.received')).toBe(false);
+  } finally { gateway.close(); await work.catch(() => {}); }
+});
+
+it('begins death-triggered recognition with the Poppy death notice', async () => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 1, ['poppygrower', 'poisoner', 'imp', 'chef', 'monk', 'soldier', 'mayor'].map((role, i) => testPlayer(i + 1, { role })));
+  const base = createStubDecisionGateway([true]);
+  const questions: StorytellerQuestion[] = [];
+  const gateway: DecisionGateway = { ...base, open: async request => {
+    questions.push(request.question as StorytellerQuestion);
+    return base.open(request);
+  } };
+  const host = createTestHost(state, registry, gateway);
+  await host.deathResolver.submit({ target: { seat: 1, alive: true }, source: 'test:death' as never, sourceSeat: 3, tags: [] });
+  const system = registry.systemAbilities!.find(system => system.id === 'system-evil-information')!;
+  const plan = system.plan(host.factory.systemView()).find(plan => plan.setup?.kind === 'minionRecognition')!;
+  await host.factory.runSystemAction(system.id, plan, 'death-recognition');
+  expect(questions[0]!.prompt.startsWith('罂粟种植者死亡。')).toBe(true);
+  expect(state.journal.entries.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'teamRecognition')).toBe(true);
+});

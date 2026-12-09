@@ -20,7 +20,10 @@ async function exchange(ctx: NightContext): Promise<void> {
       candidates: ctx.players.filter(player => !ctx.demons().some(d => d.seat === player.seat) || player.seat === demon.seat).map(playerRef),
       count: 2, optional: true,
     });
-    if (!targets) { ctx.action.resolve({ outcome: 'passed' }); return; }
+    if (!targets) {
+      await confirmAction(ctx, { action: 'exchange', outcome: 'passed', targets: [] });
+      ctx.action.resolve({ outcome: 'passed' }); return;
+    }
     await confirmAction(ctx, { action: 'exchange', targets: targets.map(player => player.seat) });
     const [first, second] = targets.map(target => ctx.players.find(player => player.seat === target.seat)!);
     const role = first!.role;

@@ -69,6 +69,7 @@ async function act(ctx: NightContext): Promise<void> {
       optional: true,
     });
     if (!selected) {
+      await confirmAction(ctx, { action: 'gainAbility', outcome: 'passed', targets: [] });
       ctx.action.resolve({ outcome: 'passed' });
       return;
     }

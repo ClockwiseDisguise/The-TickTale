@@ -60,7 +60,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   }
   const decision = action.decision;
   if (viewer === 'storyteller') {
-    if (decision?.type === 'recognition') return action.roleId === '__minions' ? '请向爪牙展示恶魔与其他爪牙：' : '请向恶魔展示爪牙：';
+    if (decision?.type === 'recognition') return decision.prompt;
     if (decision?.type === 'bluffs') return '请选择 3 个不在场的善良角色作为恶魔伪装：';
     if (decision?.type === 'grimoire') return decision.grimoire?.editable ? '请调整并确认向该玩家展示的魔典：' : '请确认向该玩家展示当前魔典：';
   }

@@ -17,13 +17,13 @@ async function exchange(ctx: NightContext): Promise<void> {
         if (role) mutations.push({seat: player.seat, nextRole: role.id});
       }
       try {
-        if (mutations.length) await confirmAction(ctx, {action: 'changeCharacters', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
+        await confirmAction(ctx, {action: 'changeCharacters', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole), ...(!mutations.length ? {outcome: 'passed'} : {})});
         if (ctx.state.hatterDueNight !== ctx.nightNumber) return;
         const previousHolder=ctx.demonHolder()?.seat;
         const known = await ctx.changeRoles(mutations, {enforceRoleLimits: true});
         await finishDemonTokenReplacement(ctx,previousHolder,mutations);
         await ctx.update(draft => {delete draft.state.hatterDueNight;});
-        await informChangedRoles(ctx, known); ctx.action.resolve({outcome: 'effective'}); return;
+        await informChangedRoles(ctx, known); ctx.action.resolve({outcome: mutations.length ? 'effective' : 'passed'}); return;
       } catch (error) {if (!(error instanceof RoleChangeError)) throw error;}
     }
   });

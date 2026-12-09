@@ -15,6 +15,7 @@ export interface CharacterRecognition {
   readonly project: (context: PluginContext, plan: RecognitionPlan) => RecognitionPlan | undefined;
 }
 export interface SystemRequest {
+  readonly sourceRole?: string;
   readonly id: string;
   readonly systemId: string;
   readonly key: string;

@@ -1,7 +1,8 @@
-import type { PluginContext } from '@ticktale/core';
+import type { GameInformation, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { forcedFalseInformation, impaired } from '../ability/ability.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import { planInformation } from '../ability/information-plan.js';
 
 interface PixieRecord { seat: number; role: string; mad?: boolean; gained?: boolean }
 const record = (ctx: PluginContext) => ctx.state.pixie as PixieRecord | undefined;
@@ -16,13 +17,22 @@ export const pixie = defineCharacter('pixie', '小精灵', {
   hooks: {
     onFirstNight: async ctx => {
       if (record(ctx)) return;
-      const candidates = ctx.players.filter(p => p.seat !== ctx.self.seat && p.team === 'townsfolk');
+      const candidates = ctx.players.filter(p => p.seat !== ctx.self.seat && p.team === 'townsfolk').sort((a, b) => a.seat - b.seat);
       if (!candidates.length) return;
-      const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '小精灵：选择其开始得知的镇民玩家（只告知角色，不告知座位）', candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
-      if (!target) return;
-      const role = ctx.players.find(p => p.seat === target.seat)!.role;
+      const inPlay = [...new Set(candidates.map(player => player.role))];
+      // Vortox falsifies presence in the whole town, including the Pixie's own role.
+      const truthfulRoles = forcedFalseInformation(ctx) ? [...new Set(ctx.players.filter(player => player.team === 'townsfolk').map(player => player.role))] : inPlay;
+      const roles = [...new Set([...ctx.scriptRoles.filter(role => role.team === 'townsfolk').map(role => role.id), ...truthfulRoles])];
+      const message = await planInformation(ctx, { prompt: '小精灵：选择开始得知的镇民角色（只告知角色，不告知玩家）', reads: [],
+        messages: roles.map(role => ({ type: 'roleInPlay', role })),
+        evaluate: () => truthfulRoles.map(role => ({ type: 'roleInPlay', role }) satisfies GameInformation),
+        consideredSeats: candidates.map(player => player.seat) });
+      if (message.type !== 'roleInPlay') throw new Error('Pixie information must name a Townsfolk role');
+      const role = message.role;
+      // A role-only choice still marks one real Townsfolk. An out-of-play role told
+      // under impairment/Vortox keeps that mark, so recovery can grant the told ability.
+      const target = candidates.find(player => player.role === role) ?? candidates[0]!;
       await ctx.update(d => { d.state.pixie = { seat: target.seat, role } satisfies PixieRecord; });
-      await ctx.inform({ type: 'roleInPlay', role });
     },
     onMadness: async (ctx, event) => {
       if (event.player.seat !== ctx.self.seat || !record(ctx) || record(ctx)?.gained) return;

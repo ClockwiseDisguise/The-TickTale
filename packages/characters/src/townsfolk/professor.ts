@@ -16,6 +16,7 @@ export const professor = defineCharacter('professor', '教授', {
           candidates, optional: true,
         });
         if (!target) {
+          await confirmAction(ctx, { action: 'resurrect', outcome: 'passed', targets: [] });
           ctx.action.resolve({ outcome: 'passed' });
           return;
         }
