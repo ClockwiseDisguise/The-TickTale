@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { DecisionGateway, GameInformation, InformationPlanForm, NightContext, RegisteredIdentity, RegistrationPlan, StorytellerQuestion } from '@ticktale/core';
+import type { DecisionGateway, GameInformation, InformationPlanForm, NightContext, RegisteredIdentity, RegistrationOption, RegistrationPlan, StorytellerQuestion } from '@ticktale/core';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createCharacterRegistry, officialCharacters } from '../src/registry.js';
@@ -15,12 +15,13 @@ function harness(role: string, forced = false) {
   const questions: StorytellerQuestion[] = [];
   let form!: InformationPlanForm;
   let plan!: RegistrationPlan;
-  const registrationAnswers: string[] = [];
+  const registrationAnswers: RegistrationOption[] = [];
   const gateway: DecisionGateway = { closed: false, pending: () => [], answer() {}, abandon() {}, close() {}, async open(request) {
     if (request.kind === 'choose') return request.parse([2, 3]);
     const question = request.question as StorytellerQuestion;
     questions.push(question);
-    if (question.type === 'registerPlayer' && registrationAnswers.length) return request.parse({ role: registrationAnswers.shift()! });
+    if (question.type === 'registerPlayer' && registrationAnswers.length) return request.parse(registrationAnswers.shift()!);
+    if (question.type === 'freeform' && question.form?.type === 'confirmation') return request.parse({ confirmed: true });
     if (question.type !== 'freeform' || question.form?.type !== 'informationPlan') throw new Error('irrelevant identities must not force registration preselection');
     expect(state.journal.entries.some(entry => entry.event.type === 'information.received' || role !== 'juggler' && entry.event.type === 'registration.resolved')).toBe(false);
     form = question.form;
@@ -130,11 +131,13 @@ it.each([undefined, { role: 'recluse', effective: true }, { role: 'recluse', eff
 it('Slayer settles the selected Recluse registration through the real death pipeline without changing the target character', async () => {
   const h = harness('slayer');
   h.state.phase = 'day';
-  h.registrationAnswers.push('imp');
+  h.registrationAnswers.push({ team: 'demon' });
   const plugin = officialCharacters.find(plugin => plugin.id === 'slayer')!;
   await plugin.hooks.onPublicClaim!(h.host.factory.buildContext(h.state.players[0]!), { player: { seat: 1, alive: true },
     claim: { type: 'slayer', target: 3, intentId: 'registered-shot' } });
   expect(h.state.players[2]).toMatchObject({ role: 'recluse', alive: false });
-  expect(h.state.journal.entries.some(entry => entry.event.type === 'registration.resolved')).toBe(true);
+  expect(h.state.journal.entries).toContainEqual(expect.objectContaining({ event: expect.objectContaining({
+    type: 'registration.resolved', seat: 3, reading: 'team', after: expect.objectContaining({ role: 'recluse', team: 'demon' }),
+  }) }));
   expect(h.registrationAnswers).toEqual([]);
 });

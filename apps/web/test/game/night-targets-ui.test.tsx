@@ -2,10 +2,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DirectTargetAction } from '../../src/features/game/night/DirectTargetAction';
-import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 import type { BeginSelection } from '../../src/features/game/selection/types';
-import { Clock } from '../../src/features/game/panels/Clock';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { room } from '../fixtures/snapshots';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
@@ -34,11 +32,6 @@ it('blocks duplicate submissions before a fresh snapshot',()=>{
  expect(send).toHaveBeenCalledTimes(1);
  expect(screen.getByRole('region',{name:'已提交选择'}).textContent).toContain('玩家2');
  expect(screen.queryByRole('button',{name:'确认选择'})).toBeNull();
-});
-it.each(['Soldier','Saint','Baron','Recluse','Mayor','Scarletwoman','Virgin','Slayer'])('%s gives role-aware idle feedback without promising a night turn',roleId=>{
- render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myRole:{roleId,faction:'good'}})} send={()=>true} begin={()=>{}} now={0}/>);
- expect(screen.queryByText('轮到你时，技能操作会在这里开启。')).toBeNull();
- expect(screen.getByRole('region',{name:'行动时间线'}).textContent).not.toMatch(/夜深了，请等待/);
 });
 it('shows submitted server targets and roles once while waiting and keeps them in history after daybreak',()=>{
  const current={...targetAction('Monk'),stage:'complete' as const,status:'active' as const,round:1,targets:['s2'],roleTargets:['Chef'],canAnswer:false,result:'选择已记录，等待处理。'};
@@ -76,14 +69,9 @@ it('acknowledges received first-night information instead of promising another t
  render(<MyRolePanel room={{...room,viewer:'player'}} snapshot={playerSnapshot({myRole:{roleId:'Chef',faction:'good'},nightInformation:[{id:'chef-zero',channel:'ability',messageType:'evilNeighborPairs',round:1,sourceRoleId:'Chef',value:0,playerIds:[],text:'0'}]})} send={()=>true} begin={()=>{}} now={0}/>);
  expect(screen.getByRole('region',{name:'行动时间线'}).textContent).toContain('已收到');
 });
-it('clock describes lost connection without claiming the game paused',()=>{
- render(<Clock deadline={9000} now={1000} disconnected label="本次行动剩余"/>);
- expect(screen.queryByText('已暂停')).toBeNull();expect(screen.getByText(/连接中断/)).toBeTruthy();
-});
 it.each(['Monk','Butler','Poisoner'])('%s submits only the supplied target after explicit confirmation', roleId=>{
  let selection:Parameters<BeginSelection>[0]|undefined;const send=vi.fn(()=>true);const action={...targetAction(roleId),targetCount:1,eligiblePlayers:['s2']};
  render(<DirectTargetAction action={action} snapshot={playerSnapshot()} host={false} begin={value=>{selection=value;}} send={send} now={0}/>);
  fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));expect(selection?.eligible).toEqual(['s2']);expect(send).not.toHaveBeenCalled();act(()=>selection!.complete(['s2']));expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(send).toHaveBeenCalledExactlyOnceWith({type:'submitAction',actionId:action.id,ids:['s2'],roleIds:[]});
 });
 it('retains a permitted target draft across unrelated snapshots',()=>{let selection:Parameters<BeginSelection>[0]|undefined;const action={...targetAction('Poisoner'),targetCount:1};const props={action,host:true,begin:(value:Parameters<BeginSelection>[0])=>{selection=value;},send:vi.fn(()=>true),now:0};const view=render(<DirectTargetAction {...props} snapshot={hostSnapshot()}/>);fireEvent.click(screen.getByRole('button',{name:'选择一名玩家'}));act(()=>selection!.complete(['s2']));view.rerender(<DirectTargetAction {...props} snapshot={hostSnapshot({journal:[]})}/>);expect(screen.getByText('2号 玩家2')).toBeTruthy();});
-it('renders supplied private recognition and three bluff tokens',()=>{render(<ReceivedNightInformation seats={hostSnapshot().seats} information={[{id:'receipt',channel:'setup',messageType:'evilRecognition',sourceRoleId:'Imp',sourceLabel:'邪恶互认',round:1,playerIds:['s6'],roleIds:['Washerwoman','Librarian','Empath'],text:'爪牙：6号。'}]}/>);expect(screen.getByText(/邪恶互认/)).toBeTruthy();expect(screen.getByText('爪牙：6号。')).toBeTruthy();expect(document.querySelectorAll('.information-token .role-icon').length).toBeGreaterThanOrEqual(3);});

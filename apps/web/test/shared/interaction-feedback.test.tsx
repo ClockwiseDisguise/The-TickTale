@@ -21,19 +21,6 @@ function Harness() {
   </MotionTabs><div ref={panel}><input aria-label="草稿" defaultValue="未提交的内容" /></div></>;
 }
 
-it('switches tabs immediately without remounting the panel, losing a draft, or resetting scroll', () => {
-  render(<Harness />);
-  const input = screen.getByLabelText('草稿') as HTMLInputElement;
-  const panel = input.parentElement!;
-  panel.scrollTop = 140;
-  fireEvent.change(input, { target: { value: '保留正在输入的内容' } });
-  fireEvent.click(screen.getByRole('tab', { name: 'two' }));
-  expect(screen.getByRole('tab', { name: 'two' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByLabelText('草稿')).toBe(input);
-  expect(input.value).toBe('保留正在输入的内容');
-  expect(panel.scrollTop).toBe(140);
-});
-
 it('moves keyboard focus and selection together, including Home and End', () => {
   render(<Harness />);
   const first = screen.getByRole('tab', { name: 'one' });

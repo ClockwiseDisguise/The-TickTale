@@ -19,12 +19,47 @@ import type { SessionRecord } from '../src/session/session.js';
 export const password = 'a long passphrase 🔔';
 export const accountId = 'account-1' as AccountId;
 
+/** 三种素材仓库各自持有独立 Map；保留浅快照、启停过滤与写入前检查。 */
+function createCatalogTestRepository<T extends { readonly id: string; readonly disabledAt: number | null }>(
+  rows: Map<string, T>, label: string,
+) {
+  return {
+    async list(includeDisabled: boolean) {
+      return [...rows.values()]
+        .filter((record) => includeDisabled || record.disabledAt === null)
+        .map((record) => ({ ...record }));
+    },
+    async find(id: string) {
+      const record = rows.get(id);
+      return record && { ...record };
+    },
+    async insert(record: T) {
+      if (rows.has(record.id)) throw new Error(`${label} already exists`);
+      rows.set(record.id, { ...record });
+    },
+    async update(record: T) {
+      if (!rows.has(record.id)) throw new Error(`${label} does not exist`);
+      rows.set(record.id, { ...record });
+    },
+    async delete(id: string) {
+      rows.delete(id);
+    },
+  };
+}
+
 /** 仓库替身只放测试侧；复制读写值并执行原子判重，遵守真实适配器的端口契约。 */
 export function createAccountTestKit() {
   const accountRows = new Map<AccountId, Account>();
   const sessionRows = new Map<string, SessionRecord>();
   const clock = { time: 1000 };
   let sequence = 0;
+  function updateActiveAccount(id: AccountId, changes: Partial<Account>): Account | undefined {
+    const record = accountRows.get(id);
+    if (!record || record.status !== 'active') return undefined;
+    const updated = { ...record, ...changes };
+    accountRows.set(id, updated);
+    return { ...updated };
+  }
   const repository: AccountRepository = {
     async findById(id) {
       const record = accountRows.get(id);
@@ -68,25 +103,13 @@ export function createAccountTestKit() {
       return 'inserted';
     },
     async updateDisplayName(id, displayName) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, displayName };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { displayName });
     },
     async updateAvatar(id, avatar, avatarVersion) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, avatar, avatarVersion };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { avatar, avatarVersion });
     },
     async updateAvatarFrame(id, avatarFrameId) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, avatarFrameId };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { avatarFrameId });
     },
     async clearAvatarFrameReferences(avatarFrameId) {
       for (const [id, record] of accountRows) {
@@ -94,11 +117,7 @@ export function createAccountTestKit() {
       }
     },
     async updateBubbleTheme(id, bubbleThemeId) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, bubbleThemeId };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { bubbleThemeId });
     },
     async clearBubbleThemeReferences(bubbleThemeId) {
       for (const [id, record] of accountRows) {
@@ -106,11 +125,7 @@ export function createAccountTestKit() {
       }
     },
     async updateCardBack(id, cardBackId) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, cardBackId };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { cardBackId });
     },
     async clearCardBackReferences(cardBackId) {
       for (const [id, record] of accountRows) {
@@ -118,18 +133,10 @@ export function createAccountTestKit() {
       }
     },
     async updateRecordsVisibility(id, visibility) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, recordsVisibility: visibility };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { recordsVisibility: visibility });
     },
     async updateTutorialSeen(id, tutorialSeen) {
-      const record = accountRows.get(id);
-      if (!record || record.status !== 'active') return undefined;
-      const updated = { ...record, tutorialSeen };
-      accountRows.set(id, updated);
-      return { ...updated };
+      return updateActiveAccount(id, { tutorialSeen });
     },
     async updateEmail(id, email) {
       const record = accountRows.get(id);
@@ -252,28 +259,7 @@ export function createAccountTestKit() {
   const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
   const sessions = createSessionService(sessionDeps);
   const frameRows = new Map<string, AvatarFrameRecord>();
-  const avatarFrameRepository: AvatarFrameRepository = {
-    async list(includeDisabled) {
-      return [...frameRows.values()]
-        .filter((record) => includeDisabled || record.disabledAt === null)
-        .map((record) => ({ ...record }));
-    },
-    async find(id) {
-      const record = frameRows.get(id);
-      return record && { ...record };
-    },
-    async insert(frame) {
-      if (frameRows.has(frame.id)) throw new Error('avatar frame already exists');
-      frameRows.set(frame.id, { ...frame });
-    },
-    async update(frame) {
-      if (!frameRows.has(frame.id)) throw new Error('avatar frame does not exist');
-      frameRows.set(frame.id, { ...frame });
-    },
-    async delete(id) {
-      frameRows.delete(id);
-    },
-  };
+  const avatarFrameRepository: AvatarFrameRepository = createCatalogTestRepository(frameRows, 'avatar frame');
   const avatarFrames = createAvatarFrameService({
     repository: avatarFrameRepository,
     accounts: repository,
@@ -281,28 +267,7 @@ export function createAccountTestKit() {
     frameId: () => `frame-${++sequence}`,
   });
   const themeRows = new Map<string, BubbleThemeRecord>();
-  const bubbleThemeRepository: BubbleThemeRepository = {
-    async list(includeDisabled) {
-      return [...themeRows.values()]
-        .filter((record) => includeDisabled || record.disabledAt === null)
-        .map((record) => ({ ...record }));
-    },
-    async find(id) {
-      const record = themeRows.get(id);
-      return record && { ...record };
-    },
-    async insert(theme) {
-      if (themeRows.has(theme.id)) throw new Error('bubble theme already exists');
-      themeRows.set(theme.id, { ...theme });
-    },
-    async update(theme) {
-      if (!themeRows.has(theme.id)) throw new Error('bubble theme does not exist');
-      themeRows.set(theme.id, { ...theme });
-    },
-    async delete(id) {
-      themeRows.delete(id);
-    },
-  };
+  const bubbleThemeRepository: BubbleThemeRepository = createCatalogTestRepository(themeRows, 'bubble theme');
   const bubbleThemes = createBubbleThemeService({
     repository: bubbleThemeRepository,
     accounts: repository,
@@ -310,28 +275,7 @@ export function createAccountTestKit() {
     themeId: () => `theme-${++sequence}`,
   });
   const cardBackRows = new Map<string, CardBackRecord>();
-  const cardBackRepository: CardBackRepository = {
-    async list(includeDisabled) {
-      return [...cardBackRows.values()]
-        .filter((record) => includeDisabled || record.disabledAt === null)
-        .map((record) => ({ ...record }));
-    },
-    async find(id) {
-      const record = cardBackRows.get(id);
-      return record && { ...record };
-    },
-    async insert(cardBack) {
-      if (cardBackRows.has(cardBack.id)) throw new Error('card back already exists');
-      cardBackRows.set(cardBack.id, { ...cardBack });
-    },
-    async update(cardBack) {
-      if (!cardBackRows.has(cardBack.id)) throw new Error('card back does not exist');
-      cardBackRows.set(cardBack.id, { ...cardBack });
-    },
-    async delete(id) {
-      cardBackRows.delete(id);
-    },
-  };
+  const cardBackRepository: CardBackRepository = createCatalogTestRepository(cardBackRows, 'card back');
   const cardBacks = createCardBackService({
     repository: cardBackRepository,
     accounts: repository,

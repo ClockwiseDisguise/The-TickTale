@@ -5,13 +5,12 @@ import { RoomForm } from '../../src/features/lobby/LobbyPages';
 import { LobbyPage3D } from '../../src/features/lobby3d/LobbyPage3D';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts, notify } from '../../src/shared/ui/useToast';
-import { HttpFailure } from '../../src/shared/network';
 import * as roomsApi from '../../src/features/lobby/roomsApi';
 import { profile } from '../fixtures/snapshots';
 
 vi.mock('../../src/features/lobby3d/iconTextures', () => ({ loadIconCanvases: async () => new Map() }));
 vi.mock('../../src/features/lobby3d/scene', () => ({ createWheelScene: () => { throw new Error('WebGL unavailable'); } }));
-afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function openForm() {
   render(<><ToastViewport /><RoomForm creating={false} profile={profile} onNavigate={() => {}} onEnterRoom={() => {}} onResume={() => {}} notify={notify} /></>);
@@ -28,13 +27,19 @@ it('moves transient room entry failures to the global viewport', async () => {
   expect(document.querySelector('.inline-error')).toBeNull();
 });
 
-it('keeps room-key correction feedback in the entry form', async () => {
-  vi.spyOn(roomsApi, 'joinRemoteRoom').mockRejectedValue(new HttpFailure('房间密钥不正确', 403, 'wrong-room-key'));
+it('keeps an HTTP room-key rejection inline, preserves the room code and focuses the cleared key', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/auth/me'
+    ? Response.json({ ...profile, avatar: null })
+    : Response.json({ error: { code: 'wrong-room-key', message: '房间密钥不正确' } }, { status: 403 })));
   openForm();
   const message = await screen.findByText('房间密钥不正确');
   expect(message.closest('.inline-error')).toBeTruthy();
   expect(message.closest('.toast')).toBeNull();
-  expect((screen.getByPlaceholderText('输入房间密钥') as HTMLInputElement).value).toBe('');
+  expect(screen.getAllByText('房间密钥不正确')).toHaveLength(1);
+  expect(screen.getByPlaceholderText('输入 6 位房间 ID')).toHaveProperty('value', '731204');
+  const key = screen.getByPlaceholderText('输入房间密钥');
+  expect(key).toHaveProperty('value', '');
+  await vi.waitFor(() => expect(document.activeElement).toBe(key));
 });
 
 it('announces the 3D fallback once without leaving a persistent notice in the lobby', async () => {

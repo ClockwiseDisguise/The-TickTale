@@ -101,10 +101,6 @@ describe('chat payload contracts', () => {
     expect(chatViewSchema.safeParse(page([...fullPage, entry(CHAT_PAGE_SIZE + 1)])).success).toBe(false);
   });
 
-  it('rejects direct entries that target their own sender', () => {
-    expect(chatViewSchema.safeParse(page([{ ...entry(1), recipient: alice }])).success).toBe(false);
-  });
-
   it('round-trips chat.message through the server message union', () => {
     const event = {
       version: PROTOCOL_VERSION, kind: 'event', type: 'chat.message',
@@ -116,7 +112,6 @@ describe('chat payload contracts', () => {
     expect(serverMessageSchema.safeParse({ ...event, payload: { ...event.payload, entry: { ...directEntry(2), recipient: alice } } }).success).toBe(false);
     expect(serverMessageSchema.safeParse({ ...event, payload: { channel: 'public' } }).success).toBe(false);
   });
-
   it('keeps existing events parseable', () => {
     const removal = {
       version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed',

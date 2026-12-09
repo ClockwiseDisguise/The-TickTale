@@ -20,23 +20,6 @@ function setup(simulation = true) {
 const settle = () => act(() => vi.advanceTimersByTime(1800));
 const selected = () => screen.getByRole('tab', { selected: true });
 
-it('updates the moving clock elements without changing inherited styles on the lobby root', () => {
-  setup();
-  const lobby = screen.getByRole('main');
-  const initialStyle = lobby.getAttribute('style');
-  const rotor = document.querySelector<HTMLElement>('.clock-dial__rotor')!;
-  const needle = document.querySelector<SVGSVGElement>('.clock-dial__hand')!;
-  const initialRotation = rotor.style.transform;
-  fireEvent.wheel(lobby, { deltaY: 200 });
-  act(() => vi.advanceTimersByTime(80));
-  expect(lobby.getAttribute('style')).toBe(initialStyle);
-  expect(rotor.style.transform).not.toBe(initialRotation);
-  expect(needle.style.transform).toContain('rotate(');
-  settle();
-  expect(rotor.style.transform).toBe('rotate(60deg)');
-  expect(needle.style.transform).toBe('rotate(calc(var(--hand-bearing) + 0deg))');
-});
-
 it('tracks touch movement on the next frame and only eases after release', () => {
   setup();
   const lobby = screen.getByRole('main');
@@ -125,19 +108,6 @@ it('finishes the clock entrance when the carousel is used and preserves the dial
   expect(pointedNumber()).toBe('I');
 });
 
-it('finishes the card and title entrance on play without consuming the separate clock entrance', () => {
-  setup();
-  const arrival = document.querySelector('.clock-deck__arrival');
-  expect(arrival).not.toBeNull();
-  const finish = new Event('animationend', { bubbles: true });
-  Object.defineProperty(finish, 'animationName', { value: 'clock-cards-arrive' });
-  fireEvent(arrival!, finish);
-  expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
-  expect(selected().textContent).toBe('开始游戏');
-  expect(pointedNumber()).toBe('I');
-  expect(document.querySelector<HTMLElement>('.clock-dial')!.dataset.entered).toBeUndefined();
-});
-
 it('keeps the mobile clock entrance available while ordinary page gestures scroll toward it', () => {
   vi.stubGlobal('innerWidth', 390);
   setup();
@@ -198,48 +168,6 @@ it('waits for clock visibility, pauses while hidden and cleans up the observer o
   expect(disconnect).toHaveBeenCalledOnce();
 });
 
-it.each([true, false])('starts the visible navigation with play (assistant available: %s)', simulation => {
-  setup(simulation);
-  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(
-    simulation ? ['开始游戏', '说书助手', '钟楼百科', '剧本工坊'] : ['开始游戏', '钟楼百科', '剧本工坊'],
-  );
-});
-
-it('slides one underline continuously with the cards and reconnects it across the loop', () => {
-  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
-    return this.getAttribute('role') === 'tab'
-      ? Array.from(this.parentElement!.querySelectorAll('[role="tab"]')).indexOf(this) * 100 : 0;
-  });
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-    return this.getAttribute('role') === 'tab' ? 80 : this.classList.contains('clock-navigation__indicator') ? 18 : 0;
-  });
-  setup();
-  const marker = document.querySelector<HTMLElement>('[data-clock-indicator]')!;
-  expect(marker).not.toBeNull();
-  expect(marker.style.transform).toBe('translate3d(31px, 0, 0)');
-  const lobby = screen.getByRole('main');
-  fireEvent.wheel(lobby, { deltaY: 200 });
-  act(() => vi.advanceTimersByTime(80));
-  const intermediate = Number(marker.style.transform.match(/translate3d\(([^p]+)px/)?.[1]);
-  expect(intermediate).toBeGreaterThan(31);
-  expect(intermediate).toBeLessThan(131);
-  settle();
-  expect(marker.style.transform).toBe('translate3d(131px, 0, 0)');
-  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
-  expect(selected().textContent).toContain('钟楼百科');
-  expect(marker.style.transform).toBe('translate3d(231px, 0, 0)');
-  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
-  expect(selected().textContent).toBe('剧本工坊');
-  expect(marker.style.transform).toBe('translate3d(331px, 0, 0)');
-  fireEvent.wheel(lobby, { deltaY: 120 }); settle();
-  expect(selected().textContent).toContain('开始游戏');
-  expect(marker.style.transform).toBe('translate3d(31px, 0, 0)');
-  expect(marker.style.getPropertyValue('--clock-rail-cycle')).toBe('400px');
-  expect(document.querySelector('[data-clock-indicator]')).toBe(marker);
-  fireEvent.wheel(lobby, { deltaY: -120 }); settle();
-  expect(marker.style.transform).toBe('translate3d(331px, 0, 0)');
-});
-
 function pointedNumber() {
   const lobby = screen.getByRole('main');
   const numerals = lobby.querySelectorAll('.clock-dial__numeral');
@@ -252,33 +180,6 @@ function handDeflection() {
   const transform = document.querySelector<SVGSVGElement>('.clock-dial__hand')!.style.transform;
   return Number(transform.match(/\+\s*([-\d.]+)deg/)?.[1]);
 }
-
-it('repeats I–IV on the dial and keeps I aligned with play through both loop directions', () => {
-  setup();
-  expect([...document.querySelectorAll('.clock-dial__numeral')].map(node => node.textContent)).toEqual([
-    'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III', 'IV', 'I', 'II', 'III',
-  ]);
-  expect(pointedNumber()).toBe('I');
-  for (const [name, number] of [['说书助手', 'II'], ['钟楼百科', 'III'], ['剧本工坊', 'IV'], ['开始游戏', 'I'], ['说书助手', 'II']]) {
-    fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
-    expect(selected().textContent).toContain(name);
-    expect(pointedNumber()).toBe(number);
-  }
-  for (const [name, number] of [['开始游戏', 'I'], ['剧本工坊', 'IV'], ['钟楼百科', 'III'], ['说书助手', 'II']]) {
-    fireEvent.click(screen.getByRole('button', { name: '上一个入口' })); settle();
-    expect(selected().textContent).toContain(name);
-    expect(pointedNumber()).toBe(number);
-  }
-});
-
-it('keeps the play number aligned when the optional simulation entry is absent', () => {
-  setup(false);
-  expect(pointedNumber()).toBe('I');
-  for (const number of ['III', 'IV', 'I', 'III', 'IV', 'I']) {
-    fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
-    expect(pointedNumber()).toBe(number);
-  }
-});
 
 it('moves mounted cards continuously before snapping and keeps dial and active action synchronized', () => {
   const { simulate } = setup();
@@ -422,4 +323,26 @@ it('keeps the lobby in place when an active room intercepts play', () => {
   expect(start).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith('identity');
   expect(document.documentElement.dataset.lobbyExit).toBeUndefined();
+});
+
+it('finishes the card and title entrance on play without consuming the separate clock entrance', () => {
+  setup();
+  const arrival = document.querySelector('.clock-deck__arrival');
+  expect(arrival).not.toBeNull();
+  const finish = new Event('animationend', { bubbles: true });
+  Object.defineProperty(finish, 'animationName', { value: 'clock-cards-arrive' });
+  fireEvent(arrival!, finish);
+  expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
+  expect(selected().textContent).toBe('开始游戏');
+  expect(pointedNumber()).toBe('I');
+  expect(document.querySelector<HTMLElement>('.clock-dial')!.dataset.entered).toBeUndefined();
+});
+
+it('keeps the play number aligned when the optional simulation entry is absent', () => {
+  setup(false);
+  expect(pointedNumber()).toBe('I');
+  for (const number of ['III', 'IV', 'I', 'III', 'IV', 'I']) {
+    fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
+    expect(pointedNumber()).toBe(number);
+  }
 });

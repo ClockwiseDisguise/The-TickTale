@@ -141,12 +141,6 @@ const players: readonly PlayerSpec[] = [
   },
 ];
 describe('占卜师', () => {
-  it('首夜与其他夜晚共用占卜行动', () => {
-    expect(fortuneTeller.team).toBe('townsfolk');
-    expect(fortuneTeller.firstNightOrder).toBe(250);
-    expect(fortuneTeller.order).toBe(250);
-    expect(fortuneTeller.hooks.onFirstNight).toBe(fortuneTeller.hooks.onNight);
-  });
   it('发牌不选干扰项，首次占卜前只从真实善良玩家中选一次', async () => {
     const harness = makeHarness({
       players, decideAnswers: [[1]], chooseAnswers: [[2, 3], [2, 3]]

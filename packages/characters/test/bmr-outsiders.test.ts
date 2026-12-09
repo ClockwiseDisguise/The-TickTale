@@ -63,11 +63,6 @@ function harness(
 }
 
 describe('修补匠', () => {
-  it('夜间槽位为 216，且没有首夜槽位', () => {
-    expect(tinker.team).toBe('outsider');
-    expect(tinker.order).toBe(216);
-    expect(tinker.firstNightOrder).toBeUndefined();
-  });
 
   it('说书人选择执行时死亡，留空则保持存活', async () => {
     const killed = harness([

@@ -110,23 +110,13 @@ it('ignores chat events addressed to another room', () => {
   connection.dispose();
 });
 
-it('reports membership removal instead of leaving the kicked client on a stale room', async () => {
+it.each(['kicked', 'closed'] as const)('reports room removal as %s', async reason => {
   FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
   const removed = vi.fn();
   const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn(), removed);
   const socket = FakeSocket.instances[0]!; socket.open();
-  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9, reason: 'kicked' });
-  expect(removed).toHaveBeenCalledWith('kicked');
-  connection.dispose();
-});
-
-it('labels a dissolved room removal as closed', async () => {
-  FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
-  const removed = vi.fn();
-  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn(), removed);
-  const socket = FakeSocket.instances[0]!; socket.open();
-  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9, reason: 'closed' });
-  expect(removed).toHaveBeenCalledWith('closed');
+  socket.message({ version: PROTOCOL_VERSION, kind: 'event', type: 'room.removed', roomId: '731204', sequence: 9, reason });
+  expect(removed).toHaveBeenCalledWith(reason);
   connection.dispose();
 });
 

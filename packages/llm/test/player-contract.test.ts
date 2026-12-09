@@ -164,7 +164,6 @@ describe('parseTurnOutput', () => {
     { update: { memory: { focusEvidenceIds: [] } }, answer: { silent: true } },
     { update: { memory: { suspicion: { 4: '高度怀疑' } } }, answer: { silent: true } },
     { update: { memory: { notebook: null } }, answer: { silent: true } },
-    { update: { strategy: { bluff: { roleId: 'empath', stage: 'planned' } } }, answer: { silent: true } },
     { update: {}, answer: { silent: true }, requestId: 'host-only' },
     { update: {}, answer: { say: '甲', followUps: ['乙'] } },
     { update: {}, intent: { kind: 'silent' }, memo: {} },

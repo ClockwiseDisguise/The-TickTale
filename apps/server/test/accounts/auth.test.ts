@@ -172,6 +172,15 @@ describe('account HTTP API', () => {
     expect(updated.status).toBe(200);
     expect((await read<AccountBody>(updated)).displayName).toBe('钟楼旅人');
 
+    const blankName = await fetch(`${server.base}/api/accounts/me`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ displayName: '   ' }),
+    });
+    expect(blankName.status).toBe(400);
+    expect((await read<ErrorBody>(blankName)).error.code).toBe('invalid-display-name');
+    const unchanged = await fetch(`${server.base}/api/auth/me`, { headers: { cookie } });
+    expect((await read<AccountBody>(unchanged)).displayName).toBe('钟楼旅人');
+
     const logout = await fetch(`${server.base}/api/auth/logout`, { method: 'POST', headers: { cookie } });
     expect(logout.status).toBe(200);
     expect(await read<{ ok: boolean }>(logout)).toEqual({ ok: true });
@@ -289,26 +298,18 @@ describe('account HTTP API', () => {
 
   it('enforces domain validation from accounts', async () => {
     const server = await startServer();
-    const weak = await post(server.base, '/api/auth/register', {
-      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'short',
-      ...solvedCaptcha(server),
-    });
-    expect(weak.status).toBe(400);
-    expect((await read<ErrorBody>(weak)).error.code).toBe('invalid-password');
-
-    const badName = await post(server.base, '/api/auth/register', {
-      username: '1alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
-      ...solvedCaptcha(server),
-    });
-    expect(badName.status).toBe(400);
-    expect((await read<ErrorBody>(badName)).error.code).toBe('invalid-username');
-
-    const badEmail = await post(server.base, '/api/auth/register', {
-      username: 'alice', email: 'alice@example.com', displayName: '爱丽丝', password: PASSWORD,
-      ...solvedCaptcha(server),
-    });
-    expect(badEmail.status).toBe(400);
-    expect((await read<ErrorBody>(badEmail)).error.code).toBe('invalid-email');
+    for (const [patch, code] of [
+      [{ password: 'short' }, 'invalid-password'],
+      [{ username: '1alice' }, 'invalid-username'],
+      [{ email: 'alice@example.com' }, 'invalid-email'],
+    ] as const) {
+      const response = await post(server.base, '/api/auth/register', {
+        username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+        ...patch, ...solvedCaptcha(server),
+      });
+      expect(response.status).toBe(400);
+      expect((await read<ErrorBody>(response)).error.code).toBe(code);
+    }
   });
 
   it('rejects a duplicate email even when the username is available', async () => {

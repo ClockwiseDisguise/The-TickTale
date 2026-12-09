@@ -37,6 +37,22 @@ describe('canonical journal', () => {
     expect(() => recordGameEvent(game, { audience: { kind: 'seat', seat: 1 }, event: { type: 'information.received', recipientSeat: 2, channel: 'ability', actualMessage: { type: 'noOutsiders' } } })).toThrow();
     expect(gameInformationSchema.safeParse({ type: 'playerRole', player: { seat: 1, role: 'imp' }, role: 'chef' }).success).toBe(false);
   });
+  it.each([
+    { message: { type: 'kingRole', role: 'chef' }, secret: { player: { seat: 2 } } },
+    { message: { type: 'alignmentPlayers', alignment: 'good', players: [{ seat: 1 }, { seat: 3 }] }, secret: { role: 'secret-source' } },
+  ] as const)('accepts a private $message.type receipt but rejects hidden identity fields before appending', ({ message, secret }) => {
+    const game = state();
+    const receipt = { audience: { kind: 'seat' as const, seat: 1 }, event: {
+      type: 'information.received' as const, recipientSeat: 1, channel: 'ability' as const, actualMessage: message,
+    } };
+    recordGameEvent(game, receipt);
+    expect(() => recordGameEvent(game, { ...receipt, event: { ...receipt.event,
+      actualMessage: { ...message, ...secret },
+    } } as never)).toThrow();
+    expect(journalEntriesFor(game.journal, { kind: 'player', seat: 1 })[0]?.event).toMatchObject({ actualMessage: message });
+    expect(journalEntriesFor(game.journal, { kind: 'player', seat: 2 })).toEqual([]);
+    expect(game.journal.entries).toHaveLength(1);
+  });
   it('rejects oversized and nonfinite facts before any append',()=>{
     const game=state();
     for(const count of [Infinity,NaN]) expect(()=>recordGameEvent(game,{audience:{kind:'seat',seat:1},event:{type:'information.received',recipientSeat:1,channel:'ability',actualMessage:{type:'evilNeighborCount',count}}})).toThrow();

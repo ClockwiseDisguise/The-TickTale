@@ -14,8 +14,7 @@ it('represents a human-hosted lobby and an AI room whose host is a seated player
     ...room, storyteller: { kind: 'ai' }, members: [{ ...room.members[0], seat: 1 }],
   }).success).toBe(true);
   expect(roomViewSchema.safeParse({ ...room, storyteller: { kind: 'human', accountId: 'missing' } }).success).toBe(false);
-  const { storyteller, ...missingIdentity } = room;
-  expect(storyteller.kind).toBe('human');
+  const { storyteller: _storyteller, ...missingIdentity } = room;
   expect(roomViewSchema.safeParse(missingIdentity).success).toBe(false);
   expect(roomViewSchema.safeParse({ ...room, storytellerId: null }).success).toBe(false);
   expect(roomViewSchema.safeParse({ ...room, storyteller: { kind: 'pending' } }).success).toBe(false);
@@ -65,9 +64,9 @@ it('accepts only a member id and a persona id when switching an AI persona', () 
   ]) expect(clientRequestSchema.safeParse({ ...request, payload }).success).toBe(false);
 });
 
-it('accepts the AI seat commands and the public typing signal with only a room id', () => {
+it('accepts the AI seat commands with only a room id', () => {
   const request = (type: string, payload: unknown) => ({ version: PROTOCOL_VERSION, kind: 'request', requestId: 'req-ai', type, payload });
-  for (const type of ['room.fillAiSeats', 'room.clearAiSeats', 'chat.typing']) {
+  for (const type of ['room.fillAiSeats', 'room.clearAiSeats']) {
     expect(clientRequestSchema.safeParse(request(type, { roomId: room.id })).success).toBe(true);
     expect(clientRequestSchema.safeParse(request(type, { roomId: room.id, channel: 'public' })).success).toBe(false);
     expect(clientRequestSchema.safeParse(request(type, {})).success).toBe(false);
@@ -89,9 +88,12 @@ it('accepts only an explicit seat and room when adding one AI', () => {
   }
 });
 
-it('accepts a directed typing signal with exactly one recipient and no draft', () => {
+it('accepts public typing or a directed signal with exactly one recipient and no draft', () => {
   const signal = (payload: object) => clientRequestSchema.safeParse({ version: PROTOCOL_VERSION, kind: 'request',
     type: 'chat.typing', requestId: 'typed', payload: {roomId: room.id, ...payload} }).success;
+  expect(signal({})).toBe(true);
+  expect(signal({channel: 'public'})).toBe(false);
+  expect(signal({roomId: undefined})).toBe(false);
   expect(signal({channel: 'direct', peerAccountId: 'seat-b'})).toBe(true);
   expect(signal({channel: 'direct'})).toBe(false);
   expect(signal({channel: 'direct', peerAccountId: 'seat-b', draft:'secret'})).toBe(false);

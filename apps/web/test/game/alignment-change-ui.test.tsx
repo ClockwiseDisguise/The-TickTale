@@ -1,21 +1,32 @@
 // @vitest-environment jsdom
+import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NightInformationNotice } from '../../src/features/game/night/NightInformation';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
-import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
+import { hostSnapshot, playerSnapshot, room as fixtureRoom, targetAction } from '../fixtures/snapshots';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
 import type { NightAction } from '../../src/features/game/model';
-import { playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
 
 const room = { ...fixtureRoom, viewer: 'player' as const, profile: { ...fixtureRoom.profile, id: 'p1' } };
 
 beforeEach(() => {
   sessionStorage.clear();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it.each([
+  { messageType: 'alignment' as const, alignment: 'good' as const, expected: '已告知3号 玩家3阵营变更为善良阵营。' },
+  { messageType: 'preacherChosen' as const, expected: '已告知3号 玩家3被传教士选中并失去了能力。' },
+])('keeps the actual recipient in the storyteller $messageType receipt', ({ messageType, alignment, expected }) => {
+  const action: NightAction = { ...targetAction('Preacher'), stage: 'complete', status: 'done', cardStage: 'delivered', cardRecipientId: 's3',
+    information: { id: 'notice', channel: 'ability', sourceRoleId: 'Preacher', messageType, alignment, round: 2, playerIds: [], text: '' } };
+  const { container } = render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe(expected);
+  expect(screen.getByRole('status').textContent).toBe('已发送');
+});
 
 it('shows alignment change modal with official good/evil icon and updated title', () => {
   const { rerender } = render(
@@ -87,19 +98,6 @@ it('decouples alignment badge from character category badge in MyRolePanel heade
   expect(factionBadge?.textContent).toBe('邪恶阵营');
   expect(categoryBadge?.textContent).toBe('镇民');
   expect(remainingBadge?.textContent).toBe('剩余 1 次');
-});
-
-it('formats alignment receipt prompt for both player and storyteller', () => {
-  const action: NightAction = {
-    id: 'a-align', actorId: '1', roleId: '', mode: 'M3', stage: 'complete', status: 'done', cardStage: 'delivered',
-    targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
-    information: {
-      id: 'i-align', channel: 'ability', messageType: 'alignment', sourceRoleId: '', round: 2,
-      playerIds: [], alignment: 'good', text: '你的阵营现在是善良。',
-    },
-  };
-  expect(roleReadOnlyPrompt(action, 'player')).toBe('你的阵营变更为：');
-  expect(roleReadOnlyPrompt(action, 'storyteller')).toBe('已告知该玩家阵营变更为善良阵营。');
 });
 
 it('shows ability state change modal with dedicated title and message text', () => {

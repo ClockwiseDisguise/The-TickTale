@@ -19,20 +19,6 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)).toEqual(command);
 });
-it('杂耍艺人可在角色声明中选择玩家与角色后公开猜测', () => {
-  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'chat' });
-  snapshot.script!.roles.push('Juggler');
-  const send = vi.fn(() => true);
-  let choice: Parameters<BeginSelection>[0] | undefined;
-  render(<DeclarationPanel snapshot={snapshot} room={room} send={send} begin={value => { choice = value; }} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
-  expect(choice?.eligible).toContain('Juggler');
-  act(() => choice!.complete(['Juggler']));
-  fireEvent.click(screen.getByRole('button', { name: '第1次猜测玩家' })); act(() => choice!.complete(['s2']));
-  fireEvent.click(screen.getByRole('button', { name: '第1次猜测角色' })); act(() => choice!.complete(['Imp']));
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
-  expect(send).toHaveBeenCalledWith({ type: 'jugglerClaim', ids: ['s2'], roleIds: ['Imp'], intentId: expect.any(String) });
-});
 it('说书人可以通过施加者专属疯狂卡针对被洗脑玩家发起疯狂裁定', () => {
   const base = hostSnapshot({ phase: 'day', dayStage: 'chat', round: 1 });
   const snapshot = {

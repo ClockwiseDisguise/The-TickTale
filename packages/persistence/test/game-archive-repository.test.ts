@@ -439,8 +439,6 @@ describe('in-memory game archives and requests', () => {
   let requests: LlmRequestRepository;
   let stats: GameStatsRepository;
   beforeEach(() => {
-    expect(persistence.createInMemoryGameArchiveRepository, 'archive factory is available').toBeTypeOf('function');
-    expect(persistence.createInMemoryLlmRequestRepository, 'trace factory is available').toBeTypeOf('function');
     archive = persistence.createInMemoryGameArchiveRepository();
     requests = persistence.createInMemoryLlmRequestRepository(archive);
     stats = persistence.createInMemoryGameStatsRepository(archive);
@@ -456,8 +454,6 @@ describe('PostgreSQL game archives and requests', () => {
   let stats: GameStatsRepository;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
   beforeEach(async () => {
-    expect(persistence.createPostgresGameArchiveRepository, 'archive factory is available').toBeTypeOf('function');
-    expect(persistence.createPostgresLlmRequestRepository, 'trace factory is available').toBeTypeOf('function');
     await database.client.exec('TRUNCATE game_records, account_stats, account_role_stats CASCADE');
     archive = persistence.createPostgresGameArchiveRepository(database.db);
     requests = persistence.createPostgresLlmRequestRepository(database.db);

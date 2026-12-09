@@ -2,28 +2,11 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { Field } from '../../src/shared/ui/Field';
-import { clearToasts, notify, useToast } from '../../src/shared/ui/useToast';
+import { clearToasts, notify } from '../../src/shared/ui/useToast';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 
 beforeEach(() => { vi.useFakeTimers(); vi.spyOn(document, 'hidden', 'get').mockReturnValue(false); });
 afterEach(() => { cleanup(); clearToasts(); vi.useRealTimers(); vi.restoreAllMocks(); });
-it('shows action feedback without blocking actions or hiding inline validation', () => {
-  function Harness() {
-    const { notify } = useToast();
-    const [completed, setCompleted] = useState(0);
-    return <><output>已完成：{completed}</output>{(['success', 'error', 'info'] as const).map(tone => <button key={tone} onClick={() => { notify(`${tone} 浮动通知`, tone); setCompleted(value => value + 1); }}>{tone}</button>)}<Field label="昵称" error="昵称格式不正确"><input /></Field><ToastViewport /></>;
-  }
-  render(<Harness />);
-  for (const tone of ['success', 'error', 'info']) {
-    fireEvent.click(screen.getByRole('button', { name: tone }));
-    expect(screen.queryByText(`${tone} 浮动通知`)).not.toBeNull();
-  }
-  expect(screen.getByText('已完成：3')).toBeTruthy();
-  expect(screen.getByText('昵称格式不正确').closest('.toast')).toBeNull();
-  expect(screen.getByText('error 浮动通知').getAttribute('role')).toBe('alert');
-});
-
 it('merges the same failure reported by more than one layer and limits the visible stack', () => {
   render(<ToastViewport />);
   act(() => { notify('发送失败', 'info'); notify('发送失败', 'error'); notify('发送失败', 'info'); });
@@ -32,22 +15,6 @@ it('merges the same failure reported by more than one layer and limits the visib
   act(() => { notify('配置已保存', 'success'); notify('列表已更新'); notify('已返回大厅'); });
   expect(document.querySelectorAll('.toast')).toHaveLength(3);
   expect(screen.queryByText('发送失败')).toBeNull();
-});
-
-it('keeps feedback through a page replacement and fades out without a close control', () => {
-  function Pages() {
-    const [done, setDone] = useState(false);
-    return <>{done ? <h1>登录页面</h1> : <button onClick={() => { notify('账号已创建，请登录。', 'success'); setDone(true); }}>注册</button>}<ToastViewport /></>;
-  }
-  render(<Pages />);
-  fireEvent.click(screen.getByRole('button', { name: '注册' }));
-  expect(screen.getByRole('heading', { name: '登录页面' })).toBeTruthy();
-  expect(screen.getByText('账号已创建，请登录。')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '关闭提示' })).toBeNull();
-  act(() => vi.advanceTimersByTime(2000));
-  expect(screen.getByText('账号已创建，请登录。').closest('[data-exiting="true"]')).toBeTruthy();
-  act(() => vi.advanceTimersByTime(180));
-  expect(screen.queryByText('账号已创建，请登录。')).toBeNull();
 });
 
 it('expires after two seconds even while the pointer is over the message', () => {

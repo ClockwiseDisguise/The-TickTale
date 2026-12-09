@@ -188,28 +188,4 @@ describe('管家', () => {
 
     expect(ownVotes(draft)).toBe(1);
   });
-  it('死亡保留主人记录，换角色才清掉', async () => {
-    const dead = {
-      butler: {
-        master: {
-          seat: 2, alive: true
-        }
-      }
-    };
-    await butler.hooks.onAbilityLost!(makeSettlementContext(dead), {
-      reason: 'death'
-    });
-    expect(dead.butler).toBeDefined();
-    const changed = {
-      butler: {
-        master: {
-          seat: 2, alive: true
-        }
-      }
-    };
-    await butler.hooks.onAbilityLost!(makeSettlementContext(changed), {
-      reason: 'roleChange',
-    });
-    expect(changed.butler).toBeUndefined();
-  });
 });

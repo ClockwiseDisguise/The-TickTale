@@ -67,11 +67,6 @@ describe('player state', () => {
     });
   });
 
-  it('creates a bluff with only its role, reason and stage', () => {
-    const bluff = { roleId: 'empath', why: 'blend', stage: 'planned' } as const;
-    expect(applyStatePatch(initial(), { strategy: { bluff } }, scope).strategy.bluff).toStrictEqual(bluff);
-  });
-
   it('requires complete new bluff identity and discards prior optional fields on replacement', () => {
     const before = applyStatePatch(initial(), { strategy: { bluff: claimed } }, scope);
     expect(() => applyStatePatch(before, { strategy: { bluff: { roleId: 'chef' } } }, scope)).toThrow();

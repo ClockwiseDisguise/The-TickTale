@@ -1,26 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { GameRoom } from '../../src/features/game/GameRoom';
-import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
+import { mockDialogMethods } from '../fixtures/dialog';
+import { cleanupGameRoom, mountHostGameRoom as setup } from '../fixtures/gameRoom';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
-
-function setup(patch: Parameters<typeof hostSnapshot>[0]) {
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  const store = snapshotStore(hostSnapshot(patch));
-  render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
-  return store;
-}
+beforeEach(mockDialogMethods);
+afterEach(cleanupGameRoom);
 
 function openKeyDialog() {
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));

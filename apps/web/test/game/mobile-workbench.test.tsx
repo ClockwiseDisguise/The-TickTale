@@ -169,6 +169,8 @@ it('returns a completed player selection to the retained action card and submits
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([
     { type: 'submitAction', actionId: 'target-1', ids: ['s1', 's2'], roleIds: [] },
   ]);
+  expect(screen.getByRole('region', { name: '已提交选择' }).textContent).toMatch(/玩家1.*玩家2/);
+  expect(screen.queryByRole('button', { name: '选择 2 名玩家' })).toBeNull();
 });
 
 it('cancels a selection back to its origin and restores the original draft', () => {

@@ -5,6 +5,7 @@ import { render } from './renderWithToast';
 import type { AdminCardBackDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
+import { deferredResponse } from '../fixtures/deferredResponse';
 
 const cardBack: AdminCardBackDto = {
   id: 'card_one', name: '旧钟楼', url: '/api/card-backs/card_one/0123456789abcdef.webp',
@@ -189,11 +190,6 @@ it('rejects a PNG whose header cannot be measured', async () => {
   expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 });
 
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>(done => { resolve = done; });
-  return { promise, resolve };
-}
 
 it('requires both a name and an image before creating', async () => {
   const request = fetcher(async () => Response.json({ cardBacks: [] }));

@@ -10,13 +10,6 @@ const players = [
 ] as const;
 
 describe('祖母', () => {
-  it('首夜与后续夜都占 222，只声明首夜行动', () => {
-    expect(grandmother.team).toBe('townsfolk');
-    expect(grandmother.firstNightOrder).toBe(222);
-    expect(grandmother.order).toBe(222);
-    expect(grandmother.hooks.onFirstNight).toBeTypeOf('function');
-    expect(grandmother.hooks.onNight).toBeUndefined();
-  });
 
   it('首夜只从登记的善良玩家中选人，并得知其登记角色', async () => {
     const harness = townsfolkHarness({

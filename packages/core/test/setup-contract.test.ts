@@ -11,10 +11,9 @@ describe('setup declarations', () => {
     { rules: ['one-evil-townsfolk'] }, { rules: ['demon-neighbor'] },
     { rules: ['no-evil-characters'] }, { rules: ['replace-minions-with-self'] },
     { rules: ['majority-self'] },
-  ])('accepts a supported declaration %s', (setup) => {
+  ])('accepts a supported declaration %s', setup => {
     expect(check(setup).issues).toEqual([]);
   });
-
   it.each([[], [1, 1], [1, 1.5], [6], 'all'])('rejects an invalid outsider delta %s', (outsiderDelta) => {
     expect(check({ outsiderDelta }).ok).toBe(false);
   });

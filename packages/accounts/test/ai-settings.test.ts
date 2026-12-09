@@ -6,6 +6,7 @@ import {
 import type {
   AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository,
 } from '../src/index.js';
+import { createAiPresetTestRepository as createPresetRepository } from './ai-preset-test-kit.js';
 
 const alice = 'account-alice' as AccountId;
 const bob = 'account-bob' as AccountId;
@@ -34,32 +35,6 @@ function createRepository() {
     },
     async delete(accountId) {
       rows.delete(accountId);
-    },
-  };
-  return { repository, rows };
-}
-
-function createPresetRepository(initial: readonly AiPresetRecord[] = []) {
-  const rows = new Map(initial.map((entry) => [entry.id, entry]));
-  const repository: AiPresetRepository = {
-    async list(includeDisabled) {
-      return [...rows.values()]
-        .filter((entry) => includeDisabled || entry.disabledAt === null)
-        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-        .map((entry) => ({ ...entry }));
-    },
-    async find(id) {
-      const entry = rows.get(id);
-      return entry && { ...entry };
-    },
-    async insert(entry) {
-      rows.set(entry.id, { ...entry });
-    },
-    async update(entry) {
-      rows.set(entry.id, { ...entry });
-    },
-    async delete(id) {
-      rows.delete(id);
     },
   };
   return { repository, rows };
@@ -453,15 +428,6 @@ describe('AI settings service', () => {
       .rejects.toMatchObject({ code: 'invalid-ai-settings' });
     await expect(service.update(alice, [{ presetId: 'primary', model: 'm', apiKey: 'k'.repeat(513) }]))
       .rejects.toMatchObject({ code: 'invalid-ai-settings' });
-  });
-
-  it('accepts local presets maintained by administrators', async () => {
-    const { repository } = createRepository();
-    const { service } = createService(repository);
-    const saved = await service.update(alice, [{ presetId: 'local', model: 'm', apiKey: 'k' }]);
-    expect(saved.entries[0]).toMatchObject({
-      presetId: 'local', baseUrl: 'http://127.0.0.1:11434/v1', hasKey: true, available: true,
-    });
   });
 
   it('rejects stored payloads that violate the same entry rules as user input', async () => {

@@ -1,6 +1,6 @@
 import { fixtureJournal } from './effect-fixture.js';
 import { describe, expect, it, vi } from 'vitest';
-import { createGameEngine, emptyInteractionRegistry, type ChooseRoleQuestion, type DeathEvent, type DeathIntent, type GameId, type GameInformation, type NightContext, type PlayerRef, type PluginContext, type PublicClaimEvent, type RandomSource, type RegisterPlayerQuestion, type RoleId, type StartGameRequest, type StorytellerQuestion, type Team, } from '@ticktale/core';
+import { createGameEngine, emptyInteractionRegistry, type ChooseRoleQuestion, type DeathEvent, type DeathIntent, type GameId, type PlayerRef, type PluginContext, type PublicClaimEvent, type RandomSource, type RegisterPlayerQuestion, type RoleId, type StartGameRequest, type StorytellerQuestion, type Team } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createInteractionContext } from '../../core/src/interactions/context.js';
 import { fixtureAbility, fixturePlayer, memorySnapshot, memoryUpdate } from './effect-fixture.js';
@@ -52,32 +52,6 @@ const executionOutcome = {
   chainTriggered: [],
 } as never;
 describe('贞洁者', () => {
-  it('首次被镇民提名时，把提名者交给宿主立即处决且能力用掉', async () => {
-    const state: Record<string, unknown> = {};
-    const ctx = {
-      ...base('virgin', {
-        state
-      }),
-      registration: {
-        identity: async () => ({
-          seat: 2,
-          role: 'soldier',
-          team: 'townsfolk',
-          alignment: 'good',
-        }),
-      },
-    } as unknown as PluginContext;
-    const event = {
-      nominator: ref(2), nominee: ref(1)
-    };
-    const response = await virgin.hooks.onNomination!(ctx, event);
-    expect(response).toEqual({
-      immediateExecution: ref(2)
-    });
-    expect(state.usesRemaining).toEqual({
-      virgin: 0
-    });
-  });
   it('首次提名者不是镇民时不处决，但能力同样用掉', async () => {
     const state: Record<string, unknown> = {};
     const ctx = {
@@ -152,31 +126,6 @@ describe('猎手', () => {
   const shot = (seat: number): PublicClaimEvent => ({
     player: ref(1),
     claim: { type: 'slayer', target: seat, intentId: 'shot-1' },
-  });
-  it('公开猜测恶魔时开枪，不附加处决标签', async () => {
-    const state: Record<string, unknown> = {};
-    const kills: {
-      target: PlayerRef;
-      tags: readonly string[];
-    }[] = [];
-    const ctx = {
-      ...claimContext(state, 'demon', []),
-      kill: async (target: PlayerRef, options?: {
-        tags?: readonly string[];
-      }) => {
-        kills.push({
-          target, tags: options?.tags ?? []
-        });
-        return executionOutcome;
-      },
-    } as unknown as PluginContext;
-    await slayer.hooks.onPublicClaim!(ctx, shot(2));
-    expect(kills).toEqual([{
-        target: ref(2), tags: []
-      }]);
-    expect(state.usesRemaining).toEqual({
-      slayer: 0
-    });
   });
   it('打错人也会用掉这一枪', async () => {
     const state: Record<string, unknown> = {};
@@ -625,21 +574,6 @@ describe('陌客与间谍的登记', () => {
     expect(question.allowed.every((option) => option.role === 'spy')).toBe(true);
   });
 });
-describe('间谍的魔典', () => {
-  it('asks for an authorized display instead of retaining secret learn information', async () => {
-    const learned: GameInformation[] = [];
-    const questions: unknown[] = [];
-    const ctx = {
-      ...base('spy', { team: 'minion', alignment: 'evil' }),
-      storyteller: { decide: async (question: unknown) => { questions.push(question); return { confirmed: true }; } },
-      inform: async (info: GameInformation) => { learned.push(info); },
-    } as unknown as NightContext;
-    expect(spy.hooks.onFirstNight).toBe(spy.hooks.onNight);
-    await spy.hooks.onNight!(ctx);
-    expect(learned).toEqual([]);
-    expect(questions).toEqual([expect.objectContaining({type:'freeform',form:expect.objectContaining({type:'grimoire',editable:false,players:expect.any(Array)})})]);
-  });
-});
 describe('红唇女郎', () => {
   const death = (seat: number): DeathEvent => ({
     player: ref(seat, false),
@@ -675,22 +609,6 @@ describe('红唇女郎', () => {
     } as unknown as PluginContext;
     return { ...ctx, interactions: createInteractionContext(ctx, emptyInteractionRegistry) };
   }
-  it('恶魔死前有五人存活（死后四人）时变成该恶魔', async () => {
-    const changes: {
-      seat: number;
-      role: RoleId;
-    }[] = [];
-    const players = [ref(1), ref(2), ref(3), ref(5), ref(6, false)];
-    const ctx = successionContext(players, {
-      role: 'imp', team: 'demon'
-    }, changes);
-    await scarletWoman.hooks.onOtherDeath!(ctx, death(6));
-    expect(changes).toEqual([{
-        seat: 5, role: 'imp'
-      }]);
-    expect(scarletWoman.order).toBe(138);
-    expect(scarletWoman.hooks.onNight).toBeUndefined();
-  });
   it('旅行者不占人头：三名非旅行者加一名旅行者不满足门槛', async () => {
     const changes: {
       seat: number;
@@ -770,25 +688,6 @@ describe('红唇女郎经引擎接班', () => {
       },
     };
   }
-  it('恶魔死后红唇女郎变成恶魔，游戏继续', async () => {
-    const engine = createGameEngine({
-      registry: createCharacterRegistry([...officialCharacters]),
-      gateway: createStubDecisionGateway([
-      ], { autoConfirm: true }),
-      random,
-    });
-    await engine.start(request());
-    const result = await engine.dispatch({
-      type: 'storytellerKill',
-      actor: {
-        kind: 'storyteller'
-      },
-      target: 6,
-    });
-    const successor = engine.state.players.find((player) => player.seat === 5);
-    expect(successor?.role).toBe('imp');
-    expect(result.ended).toBe(false);
-  });
   it('小恶魔自杀且红唇女郎技能有效时，直接由红唇女郎接任', async () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters]),

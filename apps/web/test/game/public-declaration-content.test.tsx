@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
+import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { PublicDeclarationDialog } from '../../src/features/game/day/PublicDeclarationDialog';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable:true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable:true, value() { this.removeAttribute('open'); } });
-});
+beforeEach(mockDialogMethods);
 afterEach(cleanup);
 const declaration = { actor:1, target:3, ability:'slayer' as const, intentId:'intent-1' };
 

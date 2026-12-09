@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
 import type { DecisionDto } from '@ticktale/protocol';
+import type { BeginSelection } from '../../src/features/game/selection/types';
 
 afterEach(cleanup);
 
@@ -12,6 +13,21 @@ function action(patch: Partial<DecisionDto>) {
   return { ...base, decision: { ...base.decision!, kind: 'storyteller' as const, ownerSeat: undefined, ...patch } };
 }
 const props = { snapshot: hostSnapshot(), host: true, begin: vi.fn(), now: 0 };
+
+it('keeps a player-owned Fortune Teller choice read-only until the storyteller is explicitly authorized', () => {
+  const send = vi.fn(() => true); let request!: Parameters<BeginSelection>[0];
+  const action = targetAction('Fortuneteller', false);
+  const begin: BeginSelection = value => { request = value; };
+  const view = render(<ActionCard {...props} begin={begin} action={action} send={send} />);
+  expect(screen.queryByRole('button', { name: '确认选择' })).toBeNull();
+  expect(screen.getByText(/等待.*选择占卜目标/)).toBeTruthy();
+  view.rerender(<ActionCard {...props} begin={begin} action={{ ...action, canAnswer: true, decision: { ...action.decision!, canAnswer: true } }} send={send} />);
+  fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
+  act(() => request.complete(['s1', 's2']));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s1', 's2'], roleIds: [] });
+});
 
 it('identifies the storyteller and recipient for a grandmother assignment', () => {
   render(<ActionCard {...props} action={action({ type: 'choosePlayer', min: 1, max: 1 })} send={() => true} />);

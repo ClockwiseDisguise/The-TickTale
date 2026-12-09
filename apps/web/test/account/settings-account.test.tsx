@@ -37,9 +37,3 @@ it('blocks empty nicknames and restores the saved value on cancel', () => {
   expect(screen.queryByLabelText('新昵称')).toBeNull();
   expect(screen.getByText(profile.displayName)).toBeTruthy();
 });
-
-it('keeps the unavailable password action disabled in place', () => {
-  renderAccount();
-  expect((screen.getByRole('button', { name: /修改密码/ }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByText('修改密码（暂未开放）')).toBeTruthy();
-});

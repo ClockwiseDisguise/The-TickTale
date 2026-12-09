@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
@@ -19,8 +20,7 @@ const day = playerSnapshot({ phase: 'day', gameId: 'declaration-game' });
 beforeEach(() => {
   sessionStorage.clear();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -37,6 +37,10 @@ function canContinue() {
   return !!button && !button.disabled;
 }
 function next() { fireEvent.click(within(dialog()).getByRole('button', { name: '继续' })); }
+function openDecisionDeck() {
+  fireEvent.click(screen.getByRole('button', { name: '前往决策卡' }));
+  return screen.getByRole('region', { name: '说书人白天决策队列' });
+}
 it('action cards reveal a declaration only when the server publishes the result and scope receipts by actor', () => {
   const publication={id:'shared-intent',actor:1,stage:'revealing' as const,claim:{type:'statement' as const,text:'三号是恶魔。'},startedAt:0,revealAt:2250};
   const props={snapshot:day,send:()=>true,now:10000,onContinue:()=>{}};
@@ -77,19 +81,21 @@ it('keeps true state and registration plans out of the author review UI', () => 
   expect(screen.queryByRole('button',{name:'公开并公布结果'})).toBeNull();
 });
 
-it('keeps necessary downstream role choices in the same private processing dialog', () => {
+it('handles downstream role choices privately in the daytime decision card', () => {
   const base=targetAction('Mayor');
   const action={...base,id:'private-ruling',stage:'choose' as const,actorId:'s2',eligibleRoles:['Imp','Poisoner'],eligiblePlayers:[],roleCount:1,targetCount:0,
     decision:{...base.decision!,id:'private-ruling',kind:'storyteller' as const,type:'chooseRole' as const,actorSeat:2,ownerSeat:undefined,min:1,max:1,roles:['imp','poisoner'],candidates:[]}};
   const state=hostSnapshot({phase:'day',paused:true,queue:[action],declarationReviewDetails:{id:'private-declaration',actor:2,day:1,stage:'settling',actualRole:'slayer',alive:true,drunk:false,poisoned:false}});
   const game=openRoom(state);
-  const privateDialog=screen.getByRole('dialog',{name:'处理公开声明'});
-  expect(within(privateDialog).queryByRole('button',{name:'公开并公布结果'})).toBeNull();
-  fireEvent.click(within(privateDialog).getByRole('button',{name:'选择 1 个角色'}));
-  fireEvent.click(within(privateDialog).getByRole('button',{name:/^小恶魔：/}));
-  fireEvent.click(within(privateDialog).getByRole('button',{name:'确认行动'}));
+  expect(screen.queryByRole('dialog',{name:'处理公开声明'})).toBeNull();
+  const deck=openDecisionDeck();
+  expect(within(deck).queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+  fireEvent.click(within(deck).getByRole('button',{name:'选择 1 个角色'}));
+  fireEvent.click(screen.getByRole('button',{name:/^小恶魔：/}));
+  fireEvent.click(within(deck).getByRole('button',{name:'确认行动'}));
   expect(game.commands.filter(command=>command.type!=='tick')).toEqual([{type:'submitAction',actionId:'private-ruling',roleIds:['Imp']}]);
-  expect(within(privateDialog).queryByRole('button',{name:'继续'})).toBeNull();
+  expect(within(deck).queryByRole('button',{name:'继续'})).toBeNull();
+  expect(screen.queryByRole('dialog',{name:publicTitle})).toBeNull();
 });
 
 it('locks every player in the public claim until the matching result arrives and the player continues', () => {
@@ -182,7 +188,7 @@ it('recovers a missed result from the public journal when a newer result overtak
   expect(dialog().textContent).toContain('5号玩家死亡');
 });
 
-it('lets the storyteller retry a failed ruling inside the locked dialog and waits for the published result', async () => {
+it('lets the storyteller retry a failed decision-card ruling and waits for the published result', async () => {
   const base = targetAction('Slayer');
   const action = { ...base, id: 'ruling', stage: 'decision' as const, actorId: 's2',
     decision: { ...base.decision!, id: 'ruling', roleId: 'slayer', actorSeat: first.actor, ownerSeat: undefined,
@@ -195,34 +201,44 @@ it('lets the storyteller retry a failed ruling inside the locked dialog and wait
     game.replace({ ...state, network: { ...state.network, error: '裁定发送失败' } });
     return Promise.reject(new Error('裁定发送失败'));
   }).mockResolvedValue(undefined);
-  fireEvent.click(within(dialog()).getByRole('button', { name: adjudicate }));
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  const deck = openDecisionDeck();
+  fireEvent.click(within(deck).getByRole('button', { name: adjudicate }));
   await act(async () => {});
-  await waitFor(() => expect(within(dialog()).getByRole<HTMLButtonElement>('button', { name: adjudicate }).disabled).toBe(false));
-  expect(canContinue()).toBe(false);
-  fireEvent.click(within(dialog()).getByRole('button', { name: adjudicate }));
+  await waitFor(() => expect(within(deck).getByRole<HTMLButtonElement>('button', { name: adjudicate }).disabled).toBe(false));
+  expect(screen.getByRole('alert').textContent).toContain('裁定发送失败');
+  expect(screen.queryByRole('button', { name: '继续' })).toBeNull();
+  fireEvent.click(within(deck).getByRole('button', { name: adjudicate }));
   await waitFor(() => expect(send.mock.calls.filter(([command]) => command.type === 'answer')).toEqual([
     [{ type: 'answer', actionId: 'ruling', answer: { confirmed: true } }],
     [{ type: 'answer', actionId: 'ruling', answer: { confirmed: true } }],
   ]));
-  expect(canContinue()).toBe(false);
+  expect(within(deck).queryByRole('button', { name: adjudicate })).toBeNull();
+  expect(within(deck).getByText('正在提交…')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '继续' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
   game.update({ ...state, paused: false, pendingDeclaration: undefined, declarationResult: resolved, queue: [] });
+  expect(dialog().textContent).toContain(resolved.text);
+  expect(canContinue()).toBe(true);
   next();
   expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
 });
 
-it('keeps the final ruling control available while selecting a role inside the public dialog', () => {
+it('keeps role selection local until the storyteller submits the daytime decision card', () => {
   const base = targetAction('Mayor');
   const action = { ...base, id: 'role-ruling', actorId: 's2', stage: 'choose' as const,
     eligibleRoles: ['Librarian', 'Imp'], eligiblePlayers: [], roleCount: 1, targetCount: 0,
     decision: { ...base.decision!, id: 'role-ruling', kind: 'storyteller' as const, type: 'chooseRole' as const,
       actorSeat: first.actor, ownerSeat: undefined, min: 1, max: 1, roles: ['librarian', 'imp'], candidates: [] } };
   const game = openRoom(hostSnapshot({ phase: 'day', paused: true, gameId: day.gameId, pendingDeclaration: first, queue: [action] }));
-  const choice = within(dialog()).getByRole('button', { name: '选择 1 个角色' });
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
+  const deck = openDecisionDeck();
+  const choice = within(deck).getByRole('button', { name: '选择 1 个角色' });
   fireEvent.click(choice);
-  const submit = within(dialog()).getByRole<HTMLButtonElement>('button', { name: '确认行动' });
+  const submit = within(deck).getByRole<HTMLButtonElement>('button', { name: '确认行动' });
   expect(submit.disabled).toBe(true);
-  expect(within(dialog()).queryByRole('button', { name: '确定' })).toBeNull();
-  fireEvent.click(within(dialog()).getByRole('button', { name: /^小恶魔：/ }));
+  expect(screen.queryByRole('button', { name: '确定' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
   expect(choice.textContent).toContain('小恶魔');
   expect(submit.disabled).toBe(false);
   expect(game.commands.filter(command => command.type !== 'tick')).toEqual([]);
@@ -230,6 +246,7 @@ it('keeps the final ruling control available while selecting a role inside the p
   expect(game.commands.filter(command => command.type !== 'tick')).toEqual([
     { type: 'submitAction', actionId: 'role-ruling', roleIds: ['Imp'] },
   ]);
-  expect(within(dialog()).queryByRole('button', { name: '取消' })).toBeNull();
-  expect(canContinue()).toBe(false);
+  expect(within(deck).queryByRole('button', { name: '取消' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '继续' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: publicTitle })).toBeNull();
 });

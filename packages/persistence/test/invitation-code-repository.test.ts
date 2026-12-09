@@ -52,6 +52,33 @@ describe('PostgreSQL invitation code repository', () => {
     expect(await repository.revoke('missing', 4_000)).toBeUndefined();
   });
 
+  it('enforces kind, counter and code constraints on direct database writes', async () => {
+    const base: { kind: string; maxUses: number | null; usedCount: number; expiresAt: number | null; code: string } = {
+      kind: 'usage', maxUses: 2, usedCount: 0, expiresAt: null, code: 'ABCDEFGHJK',
+    };
+    const insert = (change: Partial<typeof base>) => {
+      const row = { ...base, ...change };
+      return database.client.query(
+        'INSERT INTO invitation_codes (id, code, kind, max_uses, used_count, expires_at, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        ['invalid', row.code, row.kind, row.maxUses, row.usedCount, row.expiresAt, 'admin', 1000],
+      );
+    };
+    for (const change of [
+      { maxUses: null }, { maxUses: 0 },
+      { kind: 'time', maxUses: null }, { kind: 'time', expiresAt: 2000 },
+      { kind: 'permanent' }, { kind: 'permanent', maxUses: null, expiresAt: 2000 },
+      { kind: 'forever', maxUses: null }, { usedCount: 3 }, { usedCount: -1 },
+      { code: 'ABCDEFGH0K' }, { code: 'ABCDEFGHI' },
+    ]) await expect(insert(change)).rejects.toMatchObject({ code: '23514' });
+
+    const repository = createPostgresInvitationCodeRepository(database.db);
+    expect(await repository.insert({
+      id: 'permanent', code: 'CDEFGHJKMN', kind: 'permanent', maxUses: null, usedCount: 0,
+      expiresAt: null, createdBy: 'admin' as AccountId, createdAt: 1000, revokedAt: null,
+    })).toBe(true);
+    expect((await repository.consume('CDEFGHJKMN', 2000))?.usedCount).toBe(1);
+  });
+
   it('keeps a deadline on a single-use code and preserves its usage audit', async () => {
     const repository = createPostgresInvitationCodeRepository(database.db);
     const base = { kind: 'usage' as const, maxUses: 1, expiresAt: 2_000,

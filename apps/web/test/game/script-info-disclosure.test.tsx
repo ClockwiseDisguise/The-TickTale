@@ -18,12 +18,6 @@ it('shows only the empty state before a script is selected', () => {
   expect(document.querySelector('.script-info__heading')).toBeNull();
 });
 
-it.each(['tb', 'trouble-brewing'])('resolves the existing artwork for the %s script id', id => {
-  const snapshot = hostSnapshot();
-  const { container } = render(<ScriptInfo snapshot={{ ...snapshot, scriptId: id, script: { ...snapshot.script!, id } }} selection={null} choose={() => {}} />);
-  expect(container.querySelector('.script-info__heading img')?.getAttribute('src')).toBe('/compact/script-icon/Tb.webp');
-});
-
 it('keeps role content mounted for the exit transition while removing it from navigation', () => {
   render(<ScriptInfo snapshot={hostSnapshot()} selection={null} choose={() => {}} />);
   const heading = screen.getByRole('button', { name: /^镇民/ });
@@ -85,4 +79,10 @@ it('keeps server-issued role candidates selectable outside the current script', 
  const base=hostSnapshot(); const choose=vi.fn();
  render(<ScriptInfo snapshot={{...base,script:{...base.script!,roles:['Imp']}}} selection={{kind:'roles',count:1,eligible:['Empath'],selected:[],title:'选择角色',complete(){}}} choose={choose}/>);
  fireEvent.click(screen.getByRole('button',{name:/^共情者：/}));expect(choose).toHaveBeenCalledWith('Empath');
+});
+
+it.each(['tb', 'trouble-brewing'])('resolves the existing artwork for the %s script id', id => {
+  const snapshot = hostSnapshot();
+  const { container } = render(<ScriptInfo snapshot={{ ...snapshot, scriptId: id, script: { ...snapshot.script!, id } }} selection={null} choose={() => {}} />);
+  expect(container.querySelector('.script-info__heading img')?.getAttribute('src')).toBe('/compact/script-icon/Tb.webp');
 });

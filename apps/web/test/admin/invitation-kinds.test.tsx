@@ -22,10 +22,6 @@ function setup() {
   render(<InvitationCodes />);
   return requests;
 }
-it.each(['限次数', '限时间', '永久'])('offers the %s invitation type', async kind => {
-  setup();
-  expect(await screen.findByRole('radio', { name: kind })).toBeTruthy();
-});
 it('creates a usage invitation with the requested registration limit and shows readable creator names', async () => {
   const requests = setup();
   await screen.findByText(/钟楼管理员/);

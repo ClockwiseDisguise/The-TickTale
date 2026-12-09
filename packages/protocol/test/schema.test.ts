@@ -17,7 +17,6 @@ const room = {
 };
 const playingRoom = { ...room, status: 'playing' };
 
-function roundTrip(schema: { parse(value: unknown): unknown }, value: unknown) { const result = schema.parse(value); expect(schema.parse(result)).toEqual(result); return result; }
 function gameRequest(command: unknown) { return { kind: 'request', version: VERSION, requestId: 'req-1', type: 'game.command', payload: { roomId: '123456', command } }; }
 describe('account contracts', () => {
   it('accepts bounded raw input while leaving business normalization to accounts', () => {
@@ -218,7 +217,6 @@ describe('game command contracts', () => {
 
   it('round-trips bounded commands and derives the actor from the session', () => {
     for (const command of commands) {
-      roundTrip(protocol.gameActionSchema, command);
       const request = gameRequest(command);
       expect(protocol.clientMessageSchema.parse(request)).toEqual(request);
       expect(protocol.clientMessageSchema.safeParse({

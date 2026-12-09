@@ -14,7 +14,7 @@ const random: RandomSource = {
 };
 /**
 * 5 人最小局：洗衣妇 / 图书管理员 / 调查员 / 投毒者 / 小恶魔。
-* 首夜先确认邪恶互认并选择恶魔伪装（14），投毒者随后（58），三件套再行动（126/128/130）。
+* 五人局跳过默认互认和伪装；投毒者先行动，随后结算首夜信息。
 */
 function startRequest(): StartGameRequest {
   return {
@@ -60,24 +60,18 @@ const fakeInfo: GameInformation = {
   role: 'investigator',
 };
 /**
-* 首夜决策：说书人确认爪牙、恶魔互认后选恶魔伪装；投毒者选 1；洗衣妇中毒，整体信息表单
+* 首夜决策：投毒者选 1；洗衣妇中毒，整体信息表单
 * 裁定为 `fakeInfo`；图书管理员获知没有外来者；调查员获知座位 4 / 1 中有投毒者。
 */
 const firstNightAnswers: readonly unknown[] = [
-  true, // 确认向爪牙展示互认信息
-  true, // 确认向恶魔展示互认信息
-  ['chef', 'empath', 'fortuneteller'],
   [1],
   fakeInfo,
   {
-    type: 'noOutsiders'
-  },
-  {
     type: 'twoPlayersOneRole',
     players: [{
-        seat: 4
-      }, {
         seat: 1
+      }, {
+        seat: 4
       }],
     role: 'poisoner',
   },
@@ -112,7 +106,7 @@ describe('最小可跑测试局', () => {
         throw new Error('unreachable');
       return [entry.audience.seat, (entry.event.type === 'information.received' ? entry.event.actualMessage : entry.event) as GameInformation] as const;
     }));
-    expect(learned.size).toBe(5);
+    expect(learned.size).toBe(3);
     expect(learned.get(1)).toEqual(fakeInfo);
     expect(learned.get(2)).toEqual({
       type: 'noOutsiders'
@@ -121,10 +115,10 @@ describe('最小可跑测试局', () => {
       type: 'twoPlayersOneRole',
       players: [
         {
-          seat: 4
+          seat: 1
         },
         {
-          seat: 1
+          seat: 4
         },
       ],
       role: 'poisoner',

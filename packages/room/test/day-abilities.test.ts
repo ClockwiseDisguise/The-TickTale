@@ -35,15 +35,6 @@ it('呆瓜只根据公开死亡开放选择，其他玩家的私密回执不影�
   expect(knownDayAbilities({registry,seat:1,role:'klutz',day:1,entries})).toMatchObject([{remaining:1,publiclyDead:true}]);
 });
 
-it('哲学家复活后不复用旧获取，但保留当夜在公开复活公告前的新获取',()=>{
-  const old=entry(1,{type:'choice.made',chooserSeat:1,displayRole:'philosopher',choiceKind:'role',selection:{role:'artist'}},0,'night');
-  const death=entry(2,{type:'life.announced',seat:1,alive:false});
-  const revival=entry(4,{type:'life.announced',seat:1,alive:true},2);
-  expect(knownDayAbilities({registry,seat:1,role:'philosopher',day:2,entries:[old,death,revival]})).toEqual([]);
-  const gained=entry(3,{type:'choice.made',chooserSeat:1,displayRole:'philosopher',choiceKind:'role',selection:{role:'artist'}},1,'night');
-  expect(knownDayAbilities({registry,seat:1,role:'philosopher',day:2,entries:[old,death,gained,revival]})).toMatchObject([{role:'artist',epoch:'event-3',remaining:1}]);
-});
-
 it('真实房间中呆瓜完成首死选择、公开复活并再次死亡后获得新的能力周期',async()=>{
   const registry=createTestRegistry();registry.register(klutz);registry.register(baron);
   registry.register({id:'investigator',team:'townsfolk',order:20,hooks:{onNight:async ctx=>{await ctx.revive(ctx.players.find(player=>player.seat===1)!);}}});

@@ -134,6 +134,27 @@ it('retries the failed current page at the successful offset without another sna
   expect(adapter.getSnapshot().journal.map(e => e.seq)).toEqual([1, 2]); expect(adapter.getSnapshot().network.error).toBeUndefined();
 });
 
+it('retries a failed page from the successful offset when an unchanged snapshot arrives before the timer', async () => {
+  vi.useFakeTimers();
+  const requests = pending(); const adapter = start(); const snapshot = state('game:seat1', 2);
+  transport.receive(snapshot);
+  requests[0]!.resolve({ entries: [entry(1)], epoch: 'game:seat1', head: 2, hasMore: true });
+  await vi.advanceTimersByTimeAsync(0);
+  requests[1]!.reject(new Error('同步中断'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(adapter.getSnapshot().journal.map(e => e.seq)).toEqual([1]);
+  expect(adapter.getSnapshot().network.error).toBe('同步中断');
+  transport.receive(structuredClone(snapshot));
+  expect(requests).toHaveLength(3);
+  expect(requests[2]).toMatchObject({ afterOffset: 1, epoch: 'game:seat1' });
+  requests[2]!.resolve({ entries: [entry(2)], epoch: 'game:seat1', head: 2, hasMore: false });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(adapter.getSnapshot().journal.map(e => e.seq)).toEqual([1, 2]);
+  expect(adapter.getSnapshot().network.error).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(requests).toHaveLength(3);
+});
+
 it('wipes cached private entries on an authority rejection and waits for authoritative refresh', async () => {
   vi.useFakeTimers(); const requests = pending(); const adapter = start(); transport.receive(state('game:seat1', 2));
   requests[0]!.resolve({ entries: [entry(1)], epoch: 'game:seat1', head: 2, hasMore: true });

@@ -187,17 +187,27 @@ describe('trusted characters own impairment', () => {
     });
     expect(h.owner().self.role).toBe('scarlet-woman');
   });
-  it('Monk updates detached memory, then clears the ward at dawn', async () => {
+  it.each(['dawn', 'death', 'roleChange'] as const)('Monk keeps detached memory and clears the ward at %s', async boundary => {
     const h = harness('monk', [[2]]);
     const before = h.owner().state;
     await monk.hooks.onNight!(h.night());
+    expect(h.questions).toContainEqual(expect.objectContaining({
+      type: 'choosePlayer', candidates: h.players.slice(1).map(({ seat, alive }) => ({ seat, alive })),
+    }));
+    const shield = monk.hooks.passive!.deathImmunity!;
+    expect(await shield(h.owner(), attack, 'night')).toBe(true);
+    expect(await shield(h.owner(), { ...attack, target: { seat: 3, alive: true } }, 'night')).toBe(false);
+    for (const tags of [['execution'], ['pierce']] as const) {
+      expect(await shield(h.owner(), { ...attack, tags }, 'day')).toBe(false);
+    }
     expect(before.monk).toBeUndefined();
     expect(h.owner().state.monk).toEqual({
       target: {
         seat: 2, alive: true
       }
     });
-    await monk.hooks.onDawn!(h.owner(), {});
+    if (boundary === 'dawn') await monk.hooks.onDawn!(h.owner(), {});
+    else await monk.hooks.onAbilityLost!(h.owner(), { reason: boundary });
     expect(h.owner().state.monk).toBeUndefined();
     expect(await monk.hooks.passive!.deathImmunity!(h.owner(), attack, h.state.phase)).toBe(false);
   });
@@ -342,19 +352,41 @@ describe('trusted characters own impairment', () => {
       }, role: 'imp'
     });
   });
-  it('Undertaker projects the learned player to public fields', async () => {
+  it('Undertaker learns the registered executed role with public player fields and consumes the record', async () => {
     const h = harness('undertaker');
+    h.players[1]!.role = 'poisoner';
+    h.players[1]!.alive = false;
     await undertaker.hooks.onOtherDeath!(h.owner(), {
       player: {
         seat: 2, alive: false
       }, sourceSeat: null, tags: ['execution'], phase: 'day'
     });
     await undertaker.hooks.onNight!(h.night());
-    expect(h.state.journal.entries.flatMap(e => e.event.type === 'information.received' ? [e.event.actualMessage] : []).at(-1)).toMatchObject({
-      player: {
-        seat: 2
-      }
+    expect(h.state.journal.entries.flatMap(e => e.event.type === 'information.received' ? [e.event.actualMessage] : []).at(-1)).toEqual({
+      type: 'executedRole', player: { seat: 2 }, role: 'poisoner'
     });
+    expect(h.owner().state.undertaker).toBeUndefined();
+  });
+  it('Undertaker ignores non-execution deaths and reports no execution', async () => {
+    const h = harness('undertaker');
+    for (const tags of [['demon-ability'], ['pierce']] as const) {
+      await undertaker.hooks.onOtherDeath!(h.owner(), {
+        player: { seat: 2, alive: false }, sourceSeat: null, tags, phase: tags[0] === 'demon-ability' ? 'night' : 'day'
+      });
+    }
+    expect(h.owner().state.undertaker).toBeUndefined();
+    await undertaker.hooks.onNight!(h.night());
+    expect(h.state.journal.entries.flatMap(e => e.event.type === 'information.received' ? [e.event.actualMessage] : []).at(-1)).toEqual({ type: 'noExecutionToday' });
+  });
+  it('Undertaker clears an unconsumed record at dawn or on ability loss', async () => {
+    const h = harness('undertaker');
+    for (const reason of ['dawn', 'death', 'roleChange'] as const) {
+      await undertaker.hooks.onOtherDeath!(h.owner(), { player: { seat: 2, alive: false }, sourceSeat: null, tags: ['execution'], phase: 'day' });
+      expect(h.owner().state.undertaker).toEqual({ seat: 2 });
+      if (reason === 'dawn') await undertaker.hooks.onDawn!(h.owner(), {});
+      else await undertaker.hooks.onAbilityLost!(h.owner(), { reason });
+      expect(h.owner().state.undertaker).toBeUndefined();
+    }
   });
   it('Drunk simulates Monk with isolated memory and no real protection', async () => {
     const h = harness('drunk', [[2]]);
@@ -576,6 +608,9 @@ describe('canonical role histories through the real host', () => {
         tags: ['demon-ability']
       });
     });
+    expect(h.questions).toContainEqual(expect.objectContaining({
+      type: 'choosePlayer', candidates: h.players.map(({ seat, alive }) => ({ seat, alive })),
+    }));
     const started = h.state.journal.entries.find(e => e.event.type === 'action.started' && e.event.role === 'ravenkeeper');
     expect(started?.event).toMatchObject({
       parentActionId: attackId

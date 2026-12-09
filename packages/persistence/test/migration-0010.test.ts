@@ -1,34 +1,21 @@
 import { avatarVersion } from '@ticktale/accounts';
 import { PGlite } from '@electric-sql/pglite';
-import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-const migration = async (name: string): Promise<string> => readFile(
-  new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8',
-);
+import { applyMigration, migrateBefore } from './migration-test-kit.js';
 
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 
 describe('0010 avatar version migration', () => {
   let client: PGlite;
 
-  const apply = async (name: string): Promise<void> => {
-    const sql = (await migration(name)).replaceAll('--> statement-breakpoint', '');
-    await client.exec(sql);
-  };
-
   beforeAll(async () => {
     client = new PGlite();
-    for (const name of [
-      '0000_accounts', '0001_account_email', '0002_account_avatar', '0003_account_profile_hidden',
-      '0004_friends', '0005_shocking_frightful_four', '0006_amusing_shadow_king',
-      '0007_curious_pepper_potts', '0008_late_mastermind', '0009_records_visibility',
-    ]) await apply(name);
+    await migrateBefore(client, 10);
     await client.exec(`INSERT INTO accounts
       (id, username, email, display_name, avatar, password_hash, status, created_at) VALUES
       ('alice','alice','alice@example.com','爱丽丝','${avatar}','$argon2id$fixture','active',1000),
       ('bob','bob','bob@example.com','鲍勃',null,'$argon2id$fixture','active',1000)`);
-    await apply('0010_charming_reaper');
+    await applyMigration(client, '0010_charming_reaper');
   }, 30_000);
 
   afterAll(async () => { await client?.close(); });

@@ -141,13 +141,6 @@ describe('酒鬼', () => {
     expect(second.map(plan => plan.order)).toEqual([empath.order]);
     expect(h.state).toEqual(before);
   });
-  it('只占首夜槽位 0，没有常规夜晚行动，靠排期钩子每夜补插', () => {
-    expect(drunk.team).toBe('outsider');
-    expect(drunk.firstNightOrder).toBe(0);
-    expect(drunk.order).toBeUndefined();
-    expect(drunk.hooks.onNight).toBeUndefined();
-    expect(drunk.hooks.onNightSchedule).toBeTypeOf('function');
-  });
   it('发牌时优先挑不在场的镇民并送达伪装身份', async () => {
     const harness = makeHarness({
       selfSeat: 1,
@@ -389,7 +382,6 @@ describe('酒鬼', () => {
       reason: 'death'
     });
     // 酒鬼永远醉：死亡不解除，复活后伪装行动才继续吃假信息。
-    expect(harness.effects.status(1).drunk).toBe(true);
     expect(harness.effects.status(1).drunk).toBe(true);
     await drunk.hooks.onAbilityLost!(harness.ctx, {
       reason: 'roleChange'

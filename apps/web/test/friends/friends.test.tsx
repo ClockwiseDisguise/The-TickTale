@@ -8,6 +8,7 @@ import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { App } from '../../src/app/App';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
+import { deferredResponse } from '../fixtures/deferredResponse';
 
 const me = { id: profile.id, username: profile.username, displayName: profile.displayName, avatar: null, createdAt: 1 };
 const other = { id: 'p1', username: 'nightowl', displayName: '夜行客', avatar: null, createdAt: 1 };
@@ -37,11 +38,6 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 const open = (onEnterRoom = vi.fn()) => render(<><FriendsPage profile={profile} activeRoom={null} onHome={() => {}} onResume={() => {}} onEnterRoom={onEnterRoom} /><ToastViewport /></>);
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>(done => { resolve = done; });
-  return { promise, resolve };
-}
 
 it.each(['manual', 'focus'] as const)('keeps the friend list mounted without inserting a loading row during a %s refresh', async trigger => {
   friends = [{ profile: other, friendsSince: 2, remark: null, lastActiveAt: null }];

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { apiErrorCodeSchema, invitationCodeSchema, registerRequestSchema } from '../src/index.js';
+import { invitationCodeSchema, registerRequestSchema, serverResponseSchema, PROTOCOL_VERSION } from '../src/index.js';
 
 const registration = { username: 'guest', email: 'guest@qq.com', displayName: '受邀玩家', password: 'password-123', captchaId: 'challenge', captcha: 'ABCD' };
 const invitation = { id: 'invite-1', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 1, usedCount: 0, createdBy: 'admin-1', createdAt: 1000, expiresAt: 604801000, revokedAt: null };
@@ -19,7 +19,11 @@ it('requires every invitation record to carry a code while retaining audit field
   expect(invitationCodeSchema.safeParse({ ...invitation, tokenHash: 'obsolete' }).success).toBe(false);
 });
 
-it('does not publish obsolete token error codes', () => {
-  expect(apiErrorCodeSchema.safeParse('registration-invitation-invalid').success).toBe(false);
-  expect(apiErrorCodeSchema.safeParse('registration-invitation-not-found').success).toBe(false);
+it('rejects obsolete invitation-token error codes in server responses', () => {
+  const response = { version: PROTOCOL_VERSION, kind: 'response', requestId: 'registration', ok: false,
+    error: { code: 'invitation-invalid', message: 'Invalid invitation' } };
+  expect(serverResponseSchema.safeParse(response).success).toBe(true);
+  for (const code of ['registration-invitation-invalid', 'registration-invitation-not-found']) {
+    expect(serverResponseSchema.safeParse({ ...response, error: { ...response.error, code } }).success).toBe(false);
+  }
 });

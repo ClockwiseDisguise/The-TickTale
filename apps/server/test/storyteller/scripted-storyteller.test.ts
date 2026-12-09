@@ -1,30 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { createScriptedStoryteller } from '../support/scripted-storyteller.js';
 
-describe('scripted storyteller', () => {
-  it('matches questions before consuming a step and fails clearly when exhausted', async () => {
-    const provider = createScriptedStoryteller({ steps: [{ type: 'chooseAlignment', answer: 'evil' }] });
-    await expect(provider.decide({ type: 'chooseRole', prompt: '角色', candidates: [] })).rejects.toThrow();
-    expect(await provider.decide({ type: 'chooseAlignment', prompt: '阵营' })).toBe('evil');
-    await expect(provider.decide({ type: 'chooseAlignment', prompt: '阵营' })).rejects.toThrow();
-  });
-  it('uses the caller’s schema for every information decision', async () => {
-    const provider = createScriptedStoryteller({ steps: [
-      { type: 'freeform', answer: 'bad' },
-      { type: 'freeform', answer: 1 },
-    ] });
-    await expect(provider.decide({ type: 'freeform', prompt: '信息', schema: { parse() { throw new Error('invalid'); } } })).rejects.toThrow('invalid');
-    const question = { type: 'freeform' as const, prompt: '信息', schema: { parse(value: unknown) {
-      if (typeof value !== 'number') throw new Error('expected count');
-      return { type: 'empathCount', count: value };
-    } } };
-    expect(await provider.decide(question)).toEqual({ type: 'empathCount', count: 1 });
-    await expect(provider.decide(question)).rejects.toThrow('exhausted');
-  });
+it('rejects a different question or form without consuming the scripted decision', async () => {
+  const provider = createScriptedStoryteller({ steps: [{ type: 'freeform', form: 'confirmation', roleId: 'monk', answer: { confirmed: true } }] });
+  await expect(provider.decide({ type: 'chooseAlignment', prompt: 'wrong type' })).rejects.toThrow('mismatch');
+  const question = { type: 'freeform' as const, prompt: 'confirm', roleId: 'monk', form: { type: 'confirmation' as const }, schema: { parse: (value: unknown) => value } };
+  await expect(provider.decide({ ...question, roleId: 'poisoner' })).rejects.toThrow('mismatch');
+  await expect(provider.decide({ ...question, form: { type: 'information', shape: 'none', targets: [], editable: false, value: { type: 'noExecutionToday' } } })).rejects.toThrow('mismatch');
+  await expect(provider.decide(question)).resolves.toEqual({ confirmed: true });
+  await expect(provider.decide(question)).rejects.toThrow('exhausted');
 });
 
-it('matches exact typed freeform forms before consuming a scripted confirmation',async()=>{
- const provider=createScriptedStoryteller({steps:[{type:'freeform',form:'confirmation',answer:{confirmed:true}}]});
- await expect(provider.decide({type:'freeform',prompt:'different information',form:{type:'information',shape:'none',targets:[],editable:false,value:{type:'noExecutionToday'}},schema:{parse:value=>value}})).rejects.toThrow('mismatch');
- await expect(provider.decide({type:'freeform',prompt:'confirm',form:{type:'confirmation'},schema:{parse:value=>value}})).resolves.toEqual({confirmed:true});
+it('uses the current caller schema to reject or normalize scripted answers', async () => {
+  const provider = createScriptedStoryteller({ steps: [{ type: 'freeform', answer: 'bad' }, { type: 'freeform', answer: 1 }] });
+  const question = { type: 'freeform' as const, prompt: 'count', schema: { parse(value: unknown) {
+    if (typeof value !== 'number') throw new Error('expected count');
+    return { type: 'evilNeighborCount' as const, count: value };
+  } } };
+  await expect(provider.decide(question)).rejects.toThrow('expected count');
+  await expect(provider.decide(question)).resolves.toEqual({ type: 'evilNeighborCount', count: 1 });
 });

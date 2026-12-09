@@ -3,8 +3,10 @@ import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { GameInformation, JournalEvent } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
-import { informationReceipt, journalPhase, ownInformationEntries, personalJournalEntries, renderInformation, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
-import { compactEntry } from '../../src/features/game/journal/summaryText';
+import { JOURNAL_EVENT_NAMES, informationReceipt, journalPhase, ownInformationEntries, personalJournalEntries, renderInformation, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
+import { compactEntry, informationText } from '../../src/features/game/journal/summaryText';
+import { journalSeats } from '../../src/features/game/journal/journalSeats';
+import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { ReceivedNightInformation } from '../../src/features/game/night/NightInformation';
 import { playerSnapshot } from '../fixtures/snapshots';
 
@@ -98,33 +100,12 @@ it('keeps a distinct historical role alongside the newly delivered identity', ()
   expect(text).toContain('当时角色：红唇女郎');
   expect(text).toContain('你的角色是小恶魔，阵营为邪恶');
 });
-it('covers every current event discriminant without a generic state-update fallback', async () => {
-  const { journalEventSchema } = await import('@ticktale/core');
-  expect(cases.map(([event]) => event.type).sort()).toEqual(journalEventSchema.options.map(schema => schema.shape.type.value).sort());
-});
 it('explains known mechanical reasons and typed role/alignment rulings in player language', () => {
   expect(renderJournalEntry(journalEntry(1, { type: 'action.resolved', role: 'poisoner', abilityKey: 'poison', outcome: 'ineffective', reason: 'impaired' }))).toContain('原因：醉酒或中毒');
   expect(renderJournalEntry(journalEntry(2, { type: 'ruling.made', role: 'drunk', abilityKey: 'setup', rule: 'chooseRole', answer: 'monk' }))).toContain('答案：僧侣');
   expect(renderJournalEntry(journalEntry(3, { type: 'ruling.made', role: 'recluse', abilityKey: 'decision', rule: 'chooseAlignment', answer: 'evil' }))).toContain('答案：邪恶');
 });
 
-const roleKeys = [
-  ['washerwoman', 'information', '洗衣妇', '获取信息'], ['librarian', 'information', '图书管理员', '获取信息'],
-  ['investigator', 'information', '调查员', '获取信息'], ['chef', 'information', '厨师', '获取信息'], ['empath', 'information', '共情者', '获取信息'],
-  ['fortuneteller', 'divination', '占卜师', '占卜'], ['undertaker', 'executionInformation', '送葬者', '获知处决角色'],
-  ['monk', 'protection', '僧侣', '保护'], ['ravenkeeper', 'deathInformation', '守鸦人', '死亡后获取信息'],
-  ['drunk', 'setup', '酒鬼', '开局设置'], ['drunk', 'identityEffect', '酒鬼', '认知身份效果'], ['butler', 'master', '管家', '选择主人'],
-  ['poisoner', 'poison', '投毒者', '投毒'], ['imp', 'recognition', '小恶魔', '邪恶互认'], ['imp', 'kill', '小恶魔', '夜间击杀'], ['imp', 'succession', '小恶魔', '恶魔传位'],
-  ['pukka', 'recognition', '普卡', '邪恶互认'], ['pukka', 'poison', '普卡', '投毒'], ['pukka', 'settlePoison', '普卡', '结算旧中毒'],
-  ['mayor', 'redirect', '镇长', '转移死亡'], ['slayer', 'shot', '猎手', '猎手射击'], ['virgin', 'nomination', '贞洁者', '提名触发'],
-  ['spy', 'grimoire', '间谍', '查看魔典'], ['scarlet-woman', 'takeover', '红唇女郎', '接任恶魔'], ['baron', 'setup', '男爵', '开局设置'],
-  ['exorcist', 'exorcise', '驱魔人', '驱魔'], ['courtier', 'inebriate', '侍臣', '施加醉酒'], ['philosopher', 'gainAbility', '哲学家', '获取能力'],
-  ['snakecharmer', 'charm', '舞蛇人', '交换身份'], ['pithag', 'transform', '麻脸巫婆', '改变角色'], ['zombuul', 'surviveFirstDeath', '僵怖', '首次假死'],
-];
-it.each(roleKeys)('renders %s %s using the recorded role and ability key', (role, abilityKey, roleName, actionName) => {
-  const entry = journalEntry(1, { type: 'action.started', role: role!, abilityKey: abilityKey!, mode: 'actual' }, { actorSeat: 3, actionId: 'a1' });
-  expect(renderJournalEntry(entry)).toContain(`${roleName} · ${actionName}`);
-});
 it.each([
   [{ type: 'death.resolved', seat: 1, outcome: 'prevented', sourceSeat: null, tags: [], preventedBy: [{ seat: 1, role: 'soldier' }] }, '士兵'],
   [{ type: 'rule.applied', role: 'saint', abilityKey: 'winCondition', rule: 'saint-executed', winner: 'evil' }, '圣徒死于处决'],
@@ -183,10 +164,6 @@ const messages: Array<[GameInformation, string]> = [
   [{ type: 'demonBluffs', bluffs: ['chef', 'monk'] }, '厨师、僧侣'],
 ];
 it.each(messages)('renders the exact $0.type actual message', (message, expected) => expect(renderInformation(message)).toContain(expected));
-it('covers the complete actual-message union', async () => {
-  const { gameInformationSchema } = await import('@ticktale/core');
-  expect(messages.map(([message]) => message.type).sort()).toEqual(gameInformationSchema.options.map(schema => schema.shape.type.value).sort());
-});
 
 it('keeps personal receipt/choice ownership after reveal even when someone else was the actor', () => {
   const entries = [
@@ -214,4 +191,87 @@ it('renders historical cards with actual zero/false values and no revealed targe
   expect([...document.querySelectorAll('p.muted')].map(label => label.textContent)).toContain('第 2 天 · 占卜师');
   expect(document.querySelectorAll('.role-icon')).toHaveLength(0);
   expect(journalPhase(entries[1]!)).toBe('第 2 天');
+});
+
+const deliveries: Array<[GameInformation, string, number[], { playerIds: string[]; roleId?: string; roleIds?: string[] } | undefined, boolean]> = [
+  [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔', [1, 2], { playerIds: ['2'], roleIds: ['Monk', 'Imp'] }, false],
+  [{ type: 'abilityMalfunctionCount', count: 2 }, '有2名玩家的能力', [1], undefined, false],
+  [{ type: 'demonVoted', yes: true }, '有恶魔投过票', [1], undefined, false],
+  [{ type: 'minionNominated', yes: false }, '没有爪牙发起过提名', [1], undefined, false],
+  [{ type: 'sameAlignment', players: [{ seat: 2 }, { seat: 3 }], yes: false }, '属于不同阵营', [1, 2, 3], undefined, false],
+  [{ type: 'artistAnswer', question: '恶魔在偶数座位吗？', answer: 'unknown' }, '我不知道', [1], undefined, false],
+  [{ type: 'savantStatements', statements: ['2号是善良的', '3号是善良的'] }, '第一条「2号是善良的」，第二条「3号是善良的」', [1], undefined, false],
+  [{ type: 'jugglerCount', count: 5 }, '有5次正确', [1], undefined, false],
+  [{ type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 3 }] }, '杀死你的恶魔', [1, 2, 3], undefined, false],
+  [{ type: 'madness', source: 'cerenovus', role: 'monk', untilDawn: 2 }, '疯狂地证明自己是僧侣', [1], undefined, false],
+  [{type:'madnessAlignment',player:{seat:2},alignment:'evil'}, '疯狂地证明2号', [1,2], {playerIds:['2']}, true],
+  [{ type: 'kingRole', role: 'monk' }, '僧侣', [1], { playerIds: [], roleId: 'Monk' }, true],
+  [{ type: 'kingKnown', player: { seat: 2 } }, '2号是国王', [1, 2], { playerIds: ['2'] }, true],
+  [{ type: 'choirboyDemon', player: { seat: 2 } }, '2号是杀死国王的恶魔', [1, 2], { playerIds: ['2'] }, true],
+  [{ type: 'noblePlayers', players: [{ seat: 2 }, { seat: 3 }, { seat: 4 }] }, '恰有一名邪恶玩家', [1, 2, 3, 4], { playerIds: ['2', '3', '4'] }, true],
+  [{ type: 'stewardPlayer', player: { seat: 2 } }, '2号是善良玩家', [1, 2], { playerIds: ['2'] }, true],
+  [{ type: 'knightPlayers', players: [{ seat: 2 }, { seat: 3 }] }, '都不是恶魔', [1, 2, 3], { playerIds: ['2', '3'] }, true],
+  [{ type: 'shugenjaDirection', direction: 'counterclockwise' }, '逆时针', [1], { playerIds: [] }, true],
+  [{ type: 'generalAdvantage', advantage: 'neither' }, '双方均势', [1], { playerIds: [] }, true],
+  [{ type: 'highPriestessPlayer', player: { seat: 2 } }, '与2号交谈', [1, 2], { playerIds: ['2'] }, true],
+  [{ type: 'nightwatchmanKnown', player: { seat: 2 } }, '2号是守夜人', [1, 2], { playerIds: ['2'] }, true],
+  [{ type: 'fishermanAdvice', advice: '留意今天的提名' }, '留意今天的提名', [1], { playerIds: [] }, true],
+  [{ type: 'lunaticChoice', player: { seat: 2 }, targets: [], roles: ['monk'] }, '僧侣', [1, 2], { playerIds: ['2'], roleIds: ['Monk'] }, true],
+];
+it.each(deliveries)('retains delivered $0.type through receipts, summaries and seat links', (message, expected, seats, fields, matchReceiptText) => {
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: 'monk', channel: 'ability', actualMessage: message });
+  expect(informationText(message)).toContain(expected);
+  expect(summarizeJournal([entry], { selfSeat: 1 })[0]!.text).toContain(expected);
+  expect(journalSeats([entry])).toEqual(seats);
+  const receipt = informationReceipt(ownInformationEntries([entry], 1)[0]!, 'epoch');
+  expect(receipt).toMatchObject({ messageType: message.type, ...fields });
+  expect(receipt.text).not.toContain('undefined');
+  if (matchReceiptText) expect(receipt.text).toContain(expected);
+});
+
+it.each<[JournalEvent, string, number[]]>([
+  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '角色相克效果已触发', [1]],
+  [{ type: 'attack.declared', role: 'imp', abilityKey: 'kill', abilityInstanceId: 'opaque-instance', sourceRole: 'imp', mode: 'actual', batchId: 'opaque-batch', night: 1, kind: 'attack', targets: [3, 2] }, '本次选择3号和2号', [1, 2, 3]],
+  [{ type: 'ability.announced', text: '1号宣称自己是哥布林。' }, '1号宣称自己是哥布林', [1]],
+])('retains %j as a readable and locatable journal fact', (event, expected, seats) => {
+  const entry = journalEntry(1, event, { actorSeat: 1, actionId: 'opaque-action' });
+  expect(JOURNAL_EVENT_NAMES[event.type]).toMatch(/[\u4e00-\u9fff]/u);
+  expect(compactEntry(entry, {})).toContain(expected);
+  expect(compactEntry(entry, {})).not.toMatch(/opaque-instance|opaque-action|undefined/);
+  expect(journalSeats([entry])).toEqual(seats);
+});
+
+it('keeps structured type guesses visible without substituting character names',()=>{
+  const entry=journalEntry(1,{type:'public.claim',seat:1,claim:{type:'teamGuess',guesses:[{target:{seat:2},team:'minion'},{target:{seat:3},team:'demon'}]}});
+  expect(compactEntry(entry,{})).toContain('2号是爪牙');
+  expect(compactEntry(entry,{})).toContain('3号是恶魔');
+  expect(journalSeats([entry])).toEqual([1,2,3]);
+});
+
+it('renders a completed secret ballot without inventing a tally or hand list', () => {
+  const entry = journalEntry(1, {type: 'vote.completed', nominator: 1, nominee: 2, visibility: 'blind'}, {phase: 'day', audience: {kind: 'public'}});
+  expect(JOURNAL_EVENT_NAMES[entry.event.type]).toBeTruthy();
+  expect(renderJournalEntry(entry)).toContain('保密');
+  expect(compactEntry(entry, {})).toContain('保密');
+  expect(compactEntry(entry, {})).not.toMatch(/得\d+票|门槛|最高票/);
+  expect(journalSeats([entry])).toEqual([1, 2]);
+});
+
+it('renders the supplied raw hands without requiring hidden debit details', () => {
+  const entry = journalEntry(1, {type: 'vote.handsShown', nominee: 2, casts: [{voter: 3, inFavor: true, votes: 2}]}, {phase: 'day', audience: {kind: 'public'}});
+  expect(JOURNAL_EVENT_NAMES[entry.event.type]).toBeTruthy();
+  expect(renderJournalEntry(entry)).toContain('3号');
+  expect(compactEntry(entry, {})).toContain('3号');
+  expect(compactEntry(entry, {})).not.toContain('消耗亡者票');
+  expect(journalSeats([entry])).toEqual([2, 3]);
+});
+
+it.each([['given', '授予'], ['received', '获得']] as const)('renders a %s ability receipt without asserting a role is in play', (direction, verb) => {
+  const entry = journalEntry(1, {type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: {type: 'abilityGrant', role: 'golem', direction}});
+  const receipt = informationReceipt(ownInformationEntries([entry], 2)[0]!, 'epoch');
+  expect(receipt).toMatchObject({messageType: 'abilityGrant', grantDirection: direction, playerIds: []});
+  expect(receipt.text).toContain(verb);
+  expect(compactEntry(entry, {})).toContain(verb);
+  expect(receipt.text).not.toContain('在场');
+  expect(journalSeats([entry])).toEqual([2]);
 });

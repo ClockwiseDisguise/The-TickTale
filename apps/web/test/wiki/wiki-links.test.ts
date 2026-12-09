@@ -1,17 +1,12 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ROLES, SCRIPTS, roleById } from '../../src/shared/roles/catalog';
-import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
-import { WIKI_ORIGIN, WIKI_TITLE_ALIASES, wikiSectionUrl, wikiTitle, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
+import { ROLES, SCRIPTS } from '../../src/shared/roles/catalog';
+import { WIKI_ORIGIN, wikiSectionUrl, wikiTitle, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash, wikiUrl } from '../../src/features/wiki/wikiLinks';
 
-const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
 
 describe('wiki links', () => {
-  it('uses local deep links for every role reference', () => {
-    for (const role of ROLES) expect(wikiUrl(role)).toBe(wikiRoleHash(role.id));
-  });
   it('encodes ordinary role titles', () => {
     expect(wikiSourceUrl({ id: 'Washerwoman', name: '洗衣妇' })).toBe(`${WIKI_ORIGIN}/index.php?title=${encodeURIComponent('洗衣妇')}`);
   });
@@ -27,10 +22,6 @@ describe('wiki links', () => {
     expect(wikiTitle({ id: 'Nodashii', name: '诺·达鲺' })).toBe('诺-达鲺');
     expect(wikiSourceUrl({ id: 'Eviltwin', name: '邪恶双子' })).toContain(encodeURIComponent('镜像双子'));
     expect(wikiSourceUrl({ id: 'Nodashii', name: '诺·达鲺' })).toContain(encodeURIComponent('诺-达鲺'));
-  });
-
-  it('keeps every alias key attached to a real role', () => {
-    for (const id of Object.keys(WIKI_TITLE_ALIASES)) expect(roleById(id), id).toBeTruthy();
   });
 
   it('reserves tab hashes while keeping role deep links', () => {
@@ -51,21 +42,10 @@ describe('wiki links', () => {
     expect(new Set(urls).size).toBe(ROLES.length);
     for (const role of ROLES) if (wikiTitle(role) !== role.id) expect(wikiSourceUrl(role)).not.toContain(role.id);
   });
+});
 
-  it('ships a local avatar for every role in the three standard scripts', () => {
-    for (const id of new Set(SCRIPTS.flatMap(script => script.roles))) expect(existsSync(`${avatarDir}${id}.webp`), id).toBe(true);
-  });
+const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
 
-  it('ships play paragraphs for every role independently of executable plugins', async () => {
-    for (const role of ROLES) {
-      const detail = await readFull(KNOWLEDGE_VERSION, role.id, 'play');
-      if (detail?.status === 'available') {
-        expect(detail.paragraphs.length, role.id).toBeGreaterThan(0);
-        expect(detail.paragraphs.every(p => p.text.trim().length > 0 && p.id.startsWith(role.id)), role.id).toBe(true);
-      } else {
-        const rules = await readFull(KNOWLEDGE_VERSION, role.id, 'rules');
-        expect(rules?.paragraphs.length, role.id).toBeGreaterThan(0);
-      }
-    }
-  });
+it('ships a local avatar for every role in the three standard scripts', () => {
+  for (const id of new Set(SCRIPTS.flatMap(script => script.roles))) expect(existsSync(avatarDir + id + '.webp'), id).toBe(true);
 });

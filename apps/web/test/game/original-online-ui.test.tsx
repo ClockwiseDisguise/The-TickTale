@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
-import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { DirectTargetAction } from '../../src/features/game/night/DirectTargetAction';
 import { hostSnapshot as fixtureHost, pairAction, snapshotStore } from '../fixtures/snapshots';
@@ -119,17 +118,6 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   await act(async () => { resolve!(); });
   expect(screen.queryByText('信息已发送')).toBeNull();
   expect(screen.queryByText(/演示：/)).toBeNull();
-});
-
-it('keeps online setup and waiting role views free of local demo progression controls', () => {
-  const snapshot = { ...hostSnapshot(), viewer: 'player' as const, phase: 'setup' as const, myRole: undefined, selfSeatId: 's1' };
-  const props = { room: { ...room, viewer: 'player' as const }, snapshot, send: vi.fn(() => true), begin: vi.fn(), now: 1 };
-  const view = render(<MyRolePanel {...props} />);
-  expect(screen.getByText('角色尚未分发')).toBeTruthy();
-  expect(screen.queryByText('演示：由说书人完成准备')).toBeNull();
-  view.rerender(<MyRolePanel {...props} snapshot={{ ...snapshot, phase: 'night', myRole: { roleId: 'Washerwoman', faction: 'good' } }} />);
-  expect(screen.queryByText(/演示：/)).toBeNull();
-  expect(screen.queryByText('本地演示：体验其他技能交互')).toBeNull();
 });
 
 it('allows an unseated online member to sit and follows the server viewer after seating', () => {

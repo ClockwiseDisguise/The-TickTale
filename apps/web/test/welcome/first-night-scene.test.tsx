@@ -65,5 +65,6 @@ it('drops a pending bell timer when unmounted', () => {
   const view = render(<Scene />);
   fireEvent.click(screen.getByRole('button', { name: '敲响钟声' }));
   view.unmount();
-  expect(() => act(() => { vi.advanceTimersByTime(2000); })).not.toThrow();
+  expect(vi.getTimerCount()).toBe(0);
+  act(() => { vi.advanceTimersByTime(2000); });
 });

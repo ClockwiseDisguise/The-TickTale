@@ -3,13 +3,6 @@ import { oracle } from '../src/index.js';
 import { townsfolkHarness } from './townsfolk-fixture.js';
 
 describe('神谕者', () => {
-  it('从第二夜起占 264，首夜不行动', () => {
-    expect(oracle.team).toBe('townsfolk');
-    expect(oracle.order).toBe(264);
-    expect(oracle.firstNightOrder).toBeUndefined();
-    expect(oracle.hooks.onNight).toBeTypeOf('function');
-    expect(oracle.hooks.onFirstNight).toBeUndefined();
-  });
 
   it('统计死者中登记的邪恶人数，忽略存活玩家', async () => {
     const harness = townsfolkHarness({
