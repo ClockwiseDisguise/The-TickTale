@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CopyPlus, LoaderCircle, Save, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CopyPlus, Eye, LayoutGrid, LoaderCircle, Save, Search, Trash2, X } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { Field } from '../../shared/ui/Field';
@@ -7,6 +7,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { ScriptHints } from './ScriptHints';
+import { ScriptPreview } from './ScriptPreview';
 import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, iconRole, matchesQuery, unavailableRoles, workshopRole } from './roles';
 import { scriptsApi } from './transport';
 
@@ -26,6 +27,7 @@ function playersError(value: string): string {
 }
 const roleOrder = new Map(WORKSHOP_ROLES.map((role, index) => [role.id, index]));
 type Source = { state: 'loading' | 'found' | 'deleted' | 'unknown'; name?: string };
+type MobilePane = 'pick' | 'preview';
 
 export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
   script: CustomScriptDto | null;
@@ -38,6 +40,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
   const [maxPlayers, setMaxPlayers] = useState(String(script?.maxPlayers ?? MAX_PLAYERS));
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? []));
   const [query, setQuery] = useState('');
+  const [mobilePane, setMobilePane] = useState<MobilePane>('pick');
   const [busy, setBusy] = useState(false);
   const [forkConfirm, setForkConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -139,7 +142,16 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     </p>}
     {script && script.refCount > 1 && <p className="script-editor__shared">该剧本被 {script.refCount} 人引用，保存时会复制出一份新剧本，并把原剧本的引用量 -1。</p>}
 
-    <div className="script-editor__layout">
+    <div className="script-editor__mobile-tabs" role="tablist" aria-label="编辑器视图切换">
+      <button type="button" role="tab" aria-selected={mobilePane === 'pick'} onClick={() => setMobilePane('pick')}>
+        <LayoutGrid size={15} aria-hidden="true" />选角
+      </button>
+      <button type="button" role="tab" aria-selected={mobilePane === 'preview'} onClick={() => setMobilePane('preview')}>
+        <Eye size={15} aria-hidden="true" />剧本预览<span>{roles.length}</span>
+      </button>
+    </div>
+
+    <div className="script-editor__layout" data-mobile-pane={mobilePane}>
       <div className="script-editor__main">
         <div className="script-editor__fields">
           <Field label="剧本名称" error={name ? nameProblem : undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
@@ -153,20 +165,32 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
           </Field>
           <Field label="搜索角色" hint="按名称或 id 过滤">
             <div className="script-editor__search">
-              <Search size={16} aria-hidden="true" />
+              <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
               <input type="search" value={query} placeholder="输入角色名称" onChange={event => setQuery(event.target.value)} />
+              {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
             </div>
           </Field>
         </div>
 
-        {groups.map(({ category, roles: options }) => <section className="script-role-group" key={category} aria-label={CATEGORY_NAMES[category]}>
+        {groups.map(({ category, roles: options }) => <section className="script-role-group" data-category={category} key={category} aria-label={CATEGORY_NAMES[category]}>
           <h3>{CATEGORY_NAMES[category]}<span>已选 {counts.get(category) ?? 0} / {options.length}</span></h3>
           {options.length === 0 ? <p className="muted">没有匹配的角色。</p> : <div className="script-role-grid">
-            {options.map(role => <button type="button" key={role.id} className="script-role-option" aria-pressed={selected.has(role.id)}
-              title={role.text || role.name} onClick={() => toggle(role.id)}>
-              <RoleIcon role={iconRole(role)} size={44} />
-              <span>{role.name}</span>
-            </button>)}
+            {options.map(role => {
+              const isSelected = selected.has(role.id);
+              return <button
+                type="button"
+                key={role.id}
+                className="script-role-option"
+                data-category={category}
+                aria-pressed={isSelected}
+                title={role.text || role.name}
+                onClick={() => toggle(role.id)}
+              >
+                {isSelected && <span className="script-role-option__check" aria-hidden="true"><Check size={12} /></span>}
+                <RoleIcon role={iconRole(role)} size={42} />
+                <span>{role.name}</span>
+              </button>;
+            })}
           </div>}
         </section>)}
 
@@ -176,7 +200,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
           <div className="script-role-grid">
             {unavailable.map(role => <button type="button" key={role.id} className="script-role-option" aria-pressed onClick={() => toggle(role.id)}
               title={role.text} aria-label={`移除${role.name}`}>
-              <RoleIcon role={iconRole(role)} size={44} />
+              <RoleIcon role={iconRole(role)} size={42} />
               <span>{role.name}</span>
             </button>)}
           </div>
@@ -185,12 +209,15 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
 
       <aside className="script-editor__side">
         <div className="script-summary">
-          <h3>剧本概览</h3>
-          <p className="script-summary__total"><strong>{roles.length}</strong>名角色 · {minPlayers || '?'}–{maxPlayers || '?'} 人</p>
-          <ul>{SCRIPT_CATEGORIES.map(category => <li key={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
+          <div className="script-summary__top">
+            <h3>剧本概览</h3>
+            <p className="script-summary__total"><strong>{roles.length}</strong>名角色 · {minPlayers || '?'}–{maxPlayers || '?'} 人</p>
+          </div>
+          <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
           {roleProblem && <p className="inline-error" role="alert">{roleProblem}</p>}
         </div>
         <ScriptHints roles={roles} minPlayers={Number(minPlayers) || MIN_PLAYERS} maxPlayers={Number(maxPlayers) || MAX_PLAYERS} unavailable={unavailable} />
+        <ScriptPreview roles={roles} onRemove={toggle} />
       </aside>
     </div>
 

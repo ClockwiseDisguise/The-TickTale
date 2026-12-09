@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Copy, Download, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
-import { Field } from '../../shared/ui/Field';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
@@ -17,6 +16,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const sharedLabel = (script: CustomScriptDto) => (script.refCount > 1 ? `被 ${script.refCount} 人引用` : '仅你持有');
 
 export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
+  const importFieldId = useId();
   const [scripts, setScripts] = useState<CustomScriptDto[]>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -102,14 +102,25 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
 
     <section className="scripts-hero" aria-label="剧本工坊">
       <img src="/workshop/bookshelf.webp" alt="" aria-hidden="true" />
-      <div>
+      <div className="scripts-hero__body">
         <h2>我的剧本库</h2>
         <p className="muted">剧本以引用形式持有：编辑被他人引用的剧本会复制出属于你的新版本，其他人不受影响。</p>
         <form className="scripts-import" onSubmit={event => { event.preventDefault(); void importById(); }}>
-          <Field label="通过 id 导入" error={importError || undefined} hint="粘贴同伴分享的剧本 id">
-            <input value={importId} placeholder="例如 3f1c…-…" onChange={event => { setImportId(event.target.value); setImportError(''); }} />
-          </Field>
-          <button type="submit" className="button button--secondary" disabled={importing || !importId.trim()}>{importing ? <LoaderCircle size={16} className="spin" /> : <Download size={16} />}导入</button>
+          <label className="scripts-import__label" htmlFor={importFieldId}>通过 id 导入</label>
+          <div className="scripts-import__row">
+            <input
+              id={importFieldId}
+              className="scripts-import__input"
+              value={importId}
+              aria-invalid={Boolean(importError) || undefined}
+              placeholder="粘贴同伴分享的剧本 id（例如 3f1c…-…）"
+              onChange={event => { setImportId(event.target.value); setImportError(''); }}
+            />
+            <button type="submit" className="button button--secondary scripts-import__submit" disabled={importing || !importId.trim()}>
+              {importing ? <LoaderCircle size={16} className="spin" /> : <Download size={16} />}导入
+            </button>
+          </div>
+          {importError && <p className="scripts-import__error" role="alert">{importError}</p>}
         </form>
       </div>
     </section>

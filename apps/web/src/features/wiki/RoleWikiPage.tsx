@@ -43,7 +43,9 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
     return () => cancelAnimationFrame(frame);
   }, [role.id, target]);
 
-  return <main className="account-main wiki-page wiki-role-page">
+  const alignment = role.category === 'minion' || role.category === 'demon' ? 'evil' : 'good';
+
+  return <main className="account-main wiki-page wiki-role-page" data-category={role.category} data-alignment={alignment}>
     <div className="wiki-role-nav">
       <button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} />返回上一页</button>
       {onHome && <button type="button" className="back-link" onClick={onHome}><Home size={16} />返回大厅</button>}
