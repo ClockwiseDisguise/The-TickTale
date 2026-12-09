@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { repositoryRoleSource, sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
+import { repositoryRoleSource, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
@@ -17,9 +17,10 @@ function focusSection(section: WikiRoleSection) {
   heading?.focus({ preventScroll: true });
 }
 
-export function RoleWikiPage({ role, section, onBack, onHome }: {
+export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
   role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void;
 }) {
+  const role = {...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id)};
   const source = ROLE_WIKI_SOURCES[role.id];
   const repositorySource = repositoryRoleSource(role.id);
   const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
@@ -73,9 +74,9 @@ export function RoleWikiPage({ role, section, onBack, onHome }: {
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>{repositorySource ? '规则与游玩建议由本站撰写，规则依据见官方 Wiki。' : '正文整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系。'}</p>
+      <p>本页仅展示已核验的中文官网原文，未收录正文保留空白。</p>
       <a className="button button--secondary" href={repositorySource ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
-        {repositorySource ? '查看官方 Wiki 原文' : '查看社区 Wiki 原文'}<ExternalLink size={16} aria-hidden="true" />
+        查看中文官网原文<ExternalLink size={16} aria-hidden="true" />
       </a>
     </footer>
   </main>;

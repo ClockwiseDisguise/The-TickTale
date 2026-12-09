@@ -3,6 +3,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadRoomPlayerContent, playerPublicRoleCards } from '../../src/application/ai-player/runtime/player-content.js';
+import {buildFixedPrompt, buildPlayerMessages, createInitialPlayerState, type PlayerContext} from '@ticktale/llm/player';
 
 const edits = vi.hoisted(() => ({ digest: undefined as string | undefined, rulesVersion: undefined as string | undefined }));
 
@@ -25,6 +26,26 @@ vi.mock('@ticktale/content/personas', async load => {
 afterEach(() => { edits.digest = undefined; edits.rulesVersion = undefined; });
 
 const roleIds = createOfficialRegistry().all().map(role => role.id);
+
+it('passes cleared own, bluff and action cards to the model as empty while retaining operational prompts', async () => {
+  const content = await loadRoomPlayerContent(roleIds);
+  expect(content.strategies.cards['lil-monsta']).toBe('');
+  expect(content.strategies.cards).not.toHaveProperty('lilmonsta');
+  expect(content.roleActions.cards['lil-monsta']).toBe('');
+  const scriptRoleIds = ['engineer', 'golem', 'imp'];
+  const fixed = buildFixedPrompt(content, {perceivedRole: 'engineer', perceivedAlignment: 'good', bluffRoleId: 'golem',
+    scriptRoleIds, scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: 7});
+  const context: PlayerContext = {self: {seat: 1, name: '自己', role: 'engineer', alignment: 'good', alive: true, day: 1, phase: 'night',
+    table: [{seat: 1, name: '自己', alive: true}, {seat: 2, name: '对手', alive: true}]},
+    information: [], actions: [], log: [], ...createInitialPlayerState([2], {cardId: 'pink-elf'})};
+  const speech = JSON.parse(buildPlayerMessages(content, fixed, context, {kind: 'speech', channel: 'public', trigger: 'opening'})[1].content);
+  expect(speech.roleStrategies).toEqual({own: {roleId: 'engineer', text: ''}, bluff: {roleId: 'golem', text: ''}});
+  const action = JSON.parse(buildPlayerMessages(content, fixed, context, {kind: 'choosePlayers', prompt: '选择一名玩家', candidates: [2], min: 1, max: 1})[1].content);
+  expect(action.roleAction).toEqual({roleId: 'engineer', text: ''});
+  expect(action.task.prompt).toBe('选择一名玩家');
+  expect(action.taskGuide).not.toBe('');
+  expect(content.strategies.cards.unknown).not.toBe('');
+});
 
 it('loads one frozen snapshot with exactly the registered role strategies and the formally unknown card', async () => {
   const original = process.cwd();

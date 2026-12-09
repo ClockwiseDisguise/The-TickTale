@@ -18,10 +18,12 @@
 
 ## 校对与发布
 
-当前知识清单版本为 `wiki-2026-12-07.1`。实验性角色通过 `repository/roles.json` 提供仓库摘要和官方固定修订引用，寡妇、罂粟种植者、魔术师分别固定至 3616、3550、3556；这些摘要不计入下述 72 份授权原文。角色文件保留来源段落 ID 与修订，角色简介的补充段落在 `overviewReferences` 中记录标识和指纹。清单记录 Codex 于 2026-11-21 进行的来源核查，独立人工签核仍待进行。
+当前知识清单版本为 `wiki-2026-12-09.2`。实验性角色通过 `repository/roles.json` 提供仓库摘要和官方固定修订引用，寡妇、罂粟种植者、魔术师分别固定至 3616、3550、3556；这些摘要不计入下述 72 份授权原文。角色文件保留来源段落 ID 与修订，角色简介的补充段落在 `overviewReferences` 中记录标识和指纹。清单记录 Codex 于 2026-11-21 进行的来源核查，独立人工签核仍待进行。
 
 在仓库根目录执行 `pnpm --filter @ticktale/content wiki:verify` 重建并比对本地清单。检查器校验完整章节、来源段落、分发授权和公开元数据的指纹。历史简卡及其来源修订核查见 [复核记录](../../../docs/records/validation/role-knowledge/ai-semantic-cards-20261121.json)。
 
 执行 `pnpm --filter @ticktale/content wiki:import SNAPSHOT_DIR` 可只读核验 72 个固定修订。每个输入文件以来源角色 ID 命名，如 `Investigator.json`，内容为来源站 `action=parse` 返回的 `parse.title`、`parse.revid` 和 `parse.text`。
 
 需要在获准分发的新版中收录完整原文时，执行 `pnpm --filter @ticktale/content wiki:import SNAPSHOT_DIR NEW_RELEASE_DIR GRANT_JSON`。授权记录的 `origin` 必须匹配来源，`scope` 为 `redistribution`，`evidence` 指向与记录相邻的书面依据文件，`evidenceSha256` 为该文件的 UTF-8 文本 SHA-256，`revisions` 按角色列明覆盖的修订，`releaseVersion` 为新版本号。维护者核实书面依据的真实性和适用范围。导入器逐章保留嵌套结构和链接，检查归一化后的全文，完成后把候选目录一次性发布到指定的新路径。失败保留原发布件。正式采用候选前重新核对来源与构建清单。
+
+本次仅清空调查清单指定的93个仓库建议章节，保留对应的空数组与来源信息；其他chat和授权原文的建议、角色能力和规则不变。`readFull`对这些空章节返回`absent`，不回退复制Wiki或生成建议。今后AI具体文案仅创建空文件或空章节。

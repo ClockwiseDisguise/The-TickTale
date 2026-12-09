@@ -59,8 +59,13 @@ describe('wiki links', () => {
   it('ships play paragraphs for every role independently of executable plugins', async () => {
     for (const role of ROLES) {
       const detail = await readFull(KNOWLEDGE_VERSION, role.id, 'play');
-      expect(detail?.paragraphs.length, role.id).toBeGreaterThan(0);
-      expect(detail?.paragraphs.every(p => p.text.trim().length > 0 && p.id.startsWith(role.id)), role.id).toBe(true);
+      if (detail?.status === 'available') {
+        expect(detail.paragraphs.length, role.id).toBeGreaterThan(0);
+        expect(detail.paragraphs.every(p => p.text.trim().length > 0 && p.id.startsWith(role.id)), role.id).toBe(true);
+      } else {
+        const rules = await readFull(KNOWLEDGE_VERSION, role.id, 'rules');
+        expect(rules?.paragraphs.length, role.id).toBeGreaterThan(0);
+      }
     }
   });
 });

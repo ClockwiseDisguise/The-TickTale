@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-09.1",
+  "version": "content-2026-12-09.3",
   "knowledge": {
-    "version": "wiki-2026-12-09.1",
+    "version": "wiki-2026-12-09.3",
     "digest": "44d327843879b156059807576fc07b339a7ae04a77f794d6b7645f0a018c80f5"
   },
   "roleCatalogueVersion": "roles-2026-12-09.1",
@@ -249,14 +249,5 @@
   "interactionRules": {
     "version": "jinx-2026-12-09.1",
     "digest": "59e94ead23a3d0598ac4004df4933c60e0f172a3b81a19f4d34d15545cd18df5"
-  },
-  "pendingAiCopy": [
-    "alhadikhia",
-    "boomdandy",
-    "cultleader",
-    "legion",
-    "lilmonsta",
-    "psychopath",
-    "summoner"
-  ]
+  }
 }

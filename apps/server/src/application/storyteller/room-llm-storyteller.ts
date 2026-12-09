@@ -2,7 +2,7 @@ import type { AccountId, Storyteller, StorytellerQuestion } from '@ticktale/core
 import { createOfficialRegistry } from '@ticktale/characters';
 import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
 import { loadStorytellerRoles, type CardSnapshot } from '@ticktale/content/storyteller-roles';
-import { publicRoleDescription } from '@ticktale/content/roles';
+import { publicRoleAssetId, publicRoleDescription } from '@ticktale/content/roles';
 import { buildStorytellerContext, createLlmStoryteller,
   type FullRuleKnowledge, type LlmStorytellerOptions, type StorytellerPromptContext } from '@ticktale/llm';
 import type { StorytellerContextSnapshot } from '@ticktale/room';
@@ -24,7 +24,7 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
   const version = options.knowledgeVersion ?? KNOWLEDGE_VERSION;
   let directors: Promise<CardSnapshot<string>> | undefined;
   function directorCards() {
-    directors ??= loadStorytellerRoles(options.registeredRoleIds ?? officialRoleIds()).catch(error => {
+    directors ??= loadStorytellerRoles((options.registeredRoleIds ?? officialRoleIds()).map(publicRoleAssetId)).catch(error => {
       directors = undefined;
       throw error;
     });
@@ -63,7 +63,7 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
 const officialRoleIds = () => createOfficialRegistry().all().map(role => role.id);
 
 export async function loadRoomStorytellerContext(snapshot: StorytellerContextSnapshot, question: StorytellerQuestion,
-  version = KNOWLEDGE_VERSION, directors = loadStorytellerRoles(officialRoleIds()), decisionId?: string): Promise<StorytellerPromptContext> {
+  version = KNOWLEDGE_VERSION, directors = loadStorytellerRoles(officialRoleIds().map(publicRoleAssetId)), decisionId?: string): Promise<StorytellerPromptContext> {
   const system = question.systemId === undefined ? undefined
     : createOfficialRegistry().systemAbilities?.find(ability => ability.id === question.systemId);
   if (question.systemId !== undefined && (!system || question.roleId !== system.id)) throw new Error('未知系统信息来源');
@@ -72,7 +72,7 @@ export async function loadRoomStorytellerContext(snapshot: StorytellerContextSna
   const [cards, sectionsByRole] = await Promise.all([directors, Promise.all(roleIds.map(roleId => loadRoleSections(version, roleId)))]);
   if (cards.rulesSource.version !== version) throw new Error(`主持规则版本与导演卡来源不一致：${version} / ${cards.rulesSource.version}`);
   const sections = sectionsByRole.flat();
-  const selected = Object.fromEntries(roleIds.filter(roleId => Object.hasOwn(cards.cards, roleId)).map(roleId => [roleId, cards.cards[roleId]!]));
+  const selected = Object.fromEntries(roleIds.filter(roleId => Object.hasOwn(cards.cards, publicRoleAssetId(roleId))).map(roleId => [roleId, cards.cards[publicRoleAssetId(roleId)]!]));
   return { ...buildStorytellerContext(snapshot, question),
     ...(decisionId ? { decisionId } : {}),
     directorGuides: { contentDigest: cards.digest, cards: selected },

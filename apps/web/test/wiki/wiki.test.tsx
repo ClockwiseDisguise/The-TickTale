@@ -82,7 +82,7 @@ it('opens a role detail page with rules, tips and a safe external link', async (
   expect(screen.getByRole('heading', { name: '游玩建议' })).toBeTruthy();
   expect(screen.getByText(/每个夜晚，选择两名玩家/)).toBeTruthy();
   expect(await screen.findByText(/得到"没有恶魔"的信息/)).toBeTruthy();
-  const link = screen.getByRole('link', { name: /查看社区 Wiki 原文/ });
+  const link = screen.getByRole('link', { name: /查看中文官网原文/ });
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toContain('noopener');
   expect(link.getAttribute('rel')).toContain('noreferrer');
@@ -135,7 +135,7 @@ it('restores a role detail from a url hash', async () => {
 it('links the evil twin to the wiki alias title', () => {
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: '查看邪恶双子的百科详情' }));
-  const link = screen.getByRole('link', { name: /查看社区 Wiki 原文/ });
+  const link = screen.getByRole('link', { name: /查看中文官网原文/ });
   expect(link.getAttribute('href')).toContain(encodeURIComponent('镜像双子'));
   expect(link.getAttribute('href')).not.toContain(encodeURIComponent('邪恶双子'));
 });

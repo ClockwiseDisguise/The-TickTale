@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KNOWLEDGE_VERSION, readFull, readRoleArticle } from '@ticktale/content/knowledge/full';
 import { loadStorytellerRoles } from '@ticktale/content/storyteller-roles';
+import {publicRoleAssetId} from '@ticktale/content/roles';
 import { createOfficialRegistry, zombuul } from '@ticktale/characters';
 import type { AccountId, GameId, RoomId, StorytellerQuestion } from '@ticktale/core';
 import { createGameSession, type StorytellerContextSnapshot } from '@ticktale/room';
@@ -83,7 +84,7 @@ describe('room LLM storyteller context and routing', () => {
     } finally { game.close(); }
   });
   it('attaches only both requested director cards in the user guide and records the asset digests for initial and repair', async () => {
-    const cards = await loadStorytellerRoles(createOfficialRegistry().all().map(role => role.id));
+    const cards = await loadStorytellerRoles(createOfficialRegistry().all().map(role => publicRoleAssetId(role.id)));
     const traces: { contentDigest?: string; promptDigest?: string; requestBody: string }[] = [];
     const services = { aiSettings: { credentials: async () => credentials } } as unknown as AccountServices;
     let calls = 0;

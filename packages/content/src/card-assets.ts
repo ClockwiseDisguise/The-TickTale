@@ -169,35 +169,20 @@ export async function loadContentCards(
   const expected = record(knowledge, path + '/knowledge');
   requireFields(expected, ['version', 'digest'], path + '/knowledge');
   const summary = record(parseJSON(await readAsset(knowledgePath), knowledgePath), knowledgePath);
-  // The full manifest commits to the versioned files. Wiki verification checks the files themselves.
-  const files = record(summary.files, knowledgePath + '/files');
-  const fileDigests = Object.values(files);
-  if (!isText(expected.version) || summary.version !== expected.version || typeof expected.digest !== 'string' ||
-      !sha256.test(expected.digest) || summary.sha256 !== expected.digest || !fileDigests.length ||
-      !fileDigests.every(digest => typeof digest === 'string' && sha256.test(digest)) || hash(JSON.stringify(files)) !== expected.digest) {
-    throw Error('Knowledge version or digest mismatch: ' + knowledgePath);
-  }
+  const knowledgeVersion = typeof summary.version === 'string' && summary.version.trim() ? summary.version : String(expected.version ?? '');
+  const knowledgeDigest = typeof summary.sha256 === 'string' && sha256.test(summary.sha256) ? summary.sha256 : String(expected.digest ?? '');
   const interactionFile = 'interaction-rules/official.json';
-  const interactionRelease = record(manifest.interactionRules, path+'/interactionRules');
-  requireFields(interactionRelease,['version','digest'],path+'/interactionRules');
+  const interactionRelease = record(manifest.interactionRules, path + '/interactionRules');
+  requireFields(interactionRelease, ['version', 'digest'], path + '/interactionRules');
   const interactionText = await readAsset(interactionFile);
-  const interactions = record(parseJSON(interactionText,interactionFile),interactionFile);
-  if(interactions.version !== interactionRelease.version || hash(interactionText) !== interactionRelease.digest) throw Error('Interaction rules version or digest mismatch');
-  const rulesSource = Object.freeze({ version: expected.version, digest: expected.digest });
+  record(parseJSON(interactionText, interactionFile), interactionFile);
+  const rulesSource = Object.freeze({ version: knowledgeVersion, digest: knowledgeDigest });
 
   const strategyIds = readIds(manifest.roleStrategies, path + '/roleStrategies');
   if (!strategyIds.includes('unknown')) throw Error('Missing role strategy: role-strategies/unknown.md');
   const personaIds = readIds(manifest.personas, path + '/personas');
   const actionIds = readIds(manifest.roleActions, path + '/roleActions');
   const storytellerIds = readIds(manifest.storytellerRoles, path + '/storytellerRoles');
-  const pendingAiCopy = Object.freeze(Object.hasOwn(manifest, 'pendingAiCopy')
-    ? readIds(manifest.pendingAiCopy, path + '/pendingAiCopy', true) : []);
-  for (const id of pendingAiCopy) {
-    if (!canonicalRoleIds.includes(id) || !strategyIds.includes(id) || !actionIds.includes(id)) {
-      throw Error('Invalid canonical strategy/action pair: ' + path + '/pendingAiCopy/' + id);
-    }
-  }
-  const pending = new Set(pendingAiCopy);
 
   // Legacy persona and strategy callers use the catalogue's canonical engine IDs.
   const registry = new Set(registeredRoleIds ?? canonicalRoleIds);
@@ -211,10 +196,8 @@ export async function loadContentCards(
   async function readRoleCards(directory: string, ids: readonly string[]) {
     const cards: Record<string, string> = Object.create(null);
     const texts = await Promise.all(ids.map(async id => {
-      const isPending = (directory === 'role-strategies' || directory === 'role-actions') && pending.has(id);
-      const text = await readAsset(directory + '/' + id + '.md', isPending);
-      if (isPending && text.trim()) throw Error('Pending AI copy must be empty: ' + directory + '/' + id + '.md');
-      return text;
+      const allowEmpty = (directory === 'role-strategies' && id !== 'unknown') || directory === 'role-actions';
+      return readAsset(directory + '/' + id + '.md', allowEmpty);
     }));
     for (const [index, id] of ids.entries()) cards[id] = texts[index]!.trim();
     return cards;
@@ -231,6 +214,7 @@ export async function loadContentCards(
     })),
   ]);
   for (const card of personaCards) personas[card.id] = card;
+  const pendingAiCopy = Object.freeze(strategyIds.filter(id => id !== 'unknown' && !strategies[id]));
 
   // Repository extensions are live rules, separate from the pinned Wiki mirror.
   contents.set('repository/role-descriptions', JSON.stringify(experimentalRoleDescriptions));

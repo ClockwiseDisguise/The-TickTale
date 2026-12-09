@@ -1,14 +1,36 @@
 import { roleDocument, articleDocument } from './loaders.js';
 import { repositoryRoleArticles } from './repository-roles.js';
-import { publicRoleDescription } from '../role-catalogue.js';
+import { allRoleDescriptions, publicRoleDescription } from '../role-catalogue.js';
 import { wikiSectionUrl, wikiUrl } from '../wiki-reference.js';
 import manifest from '../../knowledge/manifest.json' with { type: 'json' };
 import { paragraphId, roleParagraphs, type FullSection, type Purpose, type RoleWikiDetail, type RuleArticle } from './types.js';
 
 export { type FullSection, type Purpose, type ReadingSection, type RoleWikiDetail, type RoleWikiBlock, type RuleArticle, type RuleBlock, type SourceNode } from './types.js';
 export const KNOWLEDGE_VERSION = manifest.version;
-export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> = manifest.roles;
-export const repositoryRoleSource = (id: string) => repositoryRoleArticles[id]?.source.url;
+export const wikiAbilityText = (id: string) => publicRoleDescription(id)?.text ?? '';
+export const wikiRoleTitle = (id: string) => publicRoleDescription(id)?.name ?? id;
+
+const experimentalSourceMetadata: Record<string, RoleWikiDetail['source']> = Object.fromEntries(
+  allRoleDescriptions.flatMap(role => {
+    const article = repositoryRoleArticles[role.id];
+    if (!article) return [];
+    const isEvil = role.category === 'minion' || role.category === 'demon';
+    return [[role.id, {
+      revisionId: article.source.revisionId ?? 0,
+      sections: {
+        rules: '运作方式',
+        play: '提示与技巧',
+        ...(isEvil ? { counter: `对抗${role.name}` } : { bluff: `伪装成${role.name}` }),
+      },
+    }]];
+  }),
+);
+
+export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> = {
+  ...experimentalSourceMetadata,
+  ...manifest.roles,
+};
+export const repositoryRoleSource = (id: string) => repositoryRoleArticles[publicRoleDescription(id)?.id ?? id]?.source.url;
 
 const repositorySectionTitles = {
   ability: '角色能力', overview: '角色简介', rules: '规则细节', play: '游玩建议', bluff: '伪装建议', counter: '对抗建议',
@@ -16,7 +38,7 @@ const repositorySectionTitles = {
 
 export async function readRoleArticle(version: string, subject: string) {
   const role = publicRoleDescription(subject);
-  if (version !== KNOWLEDGE_VERSION || !role || !Object.hasOwn(sourceMetadata, role.id)) return;
+  if (version !== KNOWLEDGE_VERSION || !role || !Object.hasOwn(manifest.roles, role.id)) return;
   return (await roleDocument(role.id)).readingSections;
 }
 
@@ -36,8 +58,11 @@ export async function readFull(version: string, subject: string, section: Purpos
   if (repositoryArticle) {
     const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }] : repositoryArticle.sections[section] ?? [];
     const paragraphs = roleParagraphs(role.id, section, blocks);
-    return { version, section, title: repositorySectionTitles[section], status: blocks.length ? 'available' : 'absent',
-      source: { origin: 'repository', ...repositoryArticle.source }, paragraphs, paragraphRefs: paragraphs.map(p => p.id), blocks };
+    return {
+      version, section, title: repositorySectionTitles[section], status: blocks.length ? 'available' : 'absent',
+      source: { origin: blocks.length ? 'repository' : 'wiki-reference', ...repositoryArticle.source },
+      paragraphs, paragraphRefs: paragraphs.map(p => p.id), blocks,
+    };
   }
   const detail: RoleWikiDetail = await roleDocument(role.id);
   const title = section === 'overview' ? '角色简介' : section === 'ability' ? '角色能力' : detail.source.sections[section];

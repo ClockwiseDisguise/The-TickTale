@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowLeft, Search } from 'lucide-react';
-import { CATEGORY_NAMES, ROLES, roleById } from '../../shared/roles/catalog';
+import { CATEGORY_NAMES, ROLES as GAME_ROLES } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -9,13 +9,14 @@ import { MotionTabs } from '../../shared/motion';
 import { pushView, replaceView } from '../../shared/viewHistory';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
-import { KNOWLEDGE_VERSION, readFull, type RuleArticle } from '@ticktale/content/knowledge/full';
+import { KNOWLEDGE_VERSION, readFull, wikiAbilityText, wikiRoleTitle, type RuleArticle } from '@ticktale/content/knowledge/full';
 import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';
 
 const normalize = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
+const ROLES = GAME_ROLES.map(role => ({...role, name: wikiRoleTitle(role.id), text: wikiAbilityText(role.id)}));
 
 export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void }) {
   const searchId = useId();
@@ -33,7 +34,7 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
   const groups = categories
     .map(id => ({ category: id, roles: filtered.filter(role => role.category === id) }))
     .filter(group => group.roles.length > 0);
-  const selectedRole = roleById(selectedId ?? undefined);
+  const selectedRole = ROLES.find(role => role.id === selectedId);
   const [loadedArticle, setLoadedArticle] = useState<RuleArticle | null>(null);
   const [failedArticle, setFailedArticle] = useState<string | null>(null);
   const article = loadedArticle?.id === tab ? loadedArticle : null;
@@ -135,7 +136,7 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
             </div>
           </section>)}
         <footer className="wiki-footer">
-          <p>各角色页面标注规则与游玩建议的来源。能力描述以游戏内为准。</p>
+          <p>角色资料以中文官网原文为准，未收录正文保留空白。</p>
         </footer>
       </>}
     </div>

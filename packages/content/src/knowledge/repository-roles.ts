@@ -2,7 +2,7 @@ import repositoryRoles from '../../repository/roles.json' with { type: 'json' };
 import type { Purpose, RoleWikiBlock } from './types.js';
 
 interface RepositoryRoleArticle {
-  source: { url: string; revisionId?: number; checkedAt?: string; snapshotSha256?: string };
+  source: { url: string; revisionId?: number; checkedAt?: string };
   sections: Partial<Record<Purpose | 'overview', RoleWikiBlock[]>>;
 }
 
