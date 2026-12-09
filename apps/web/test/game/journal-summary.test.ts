@@ -189,7 +189,7 @@ it('retains independent consequences and all five category facets when summarizi
     journalEntry(3, { type: 'effect.changed', role: 'poisoner', sourceSeat: 5, targetSeat: 2, kind: 'poisoned', state: 'active', effectId: 'effect' }, { actionId: 'poison', actorSeat: 5 }),
   ];
   const [row] = summarizeJournal(entries, { storyteller: true });
-  expect(row!.text).toBe('5号投毒者对2号的毒生效了。');
+  expect(row!.text).toBe('5号投毒者对2号的毒已施加。');
   expect(row!.categories).toEqual(['ability', 'ruling', 'state']);
   expect(row!.entries).toHaveLength(3);
 });
@@ -202,7 +202,7 @@ it('deduplicates paired effect/status changes and merges unlinked dusk recoverie
     journalEntry(4, { type: 'status.changed', seat: 2, before: { drunk: false, poisoned: false }, after: { drunk: true, poisoned: false } }, { actionId: 'drink', actorSeat: 5 }),
     journalEntry(5, { type: 'action.resolved', role: 'sailor', abilityKey: 'drink', outcome: 'effective', targetSeat: 2 }, { actionId: 'drink', actorSeat: 5 }),
   ];
-  expect(summarizeJournal(active, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果生效了。']);
+  expect(summarizeJournal(active, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果已施加。']);
 
   const duskClear = [
     journalEntry(6, { type: 'effect.changed', role: 'sailor', sourceSeat: 5, targetSeat: 2, kind: 'drunk', state: 'ended', effectId: 'e1' }),

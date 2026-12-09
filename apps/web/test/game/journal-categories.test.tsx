@@ -23,7 +23,7 @@ it('renders a correlated summary without exposing raw facts', () => {
   ];
   render(<LogsPanel snapshot={hostSnapshot({ journal })} />);
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
-  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2的毒生效了。');
+  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2的毒已施加。');
   expect(screen.queryByText(/poison-effect/)).toBeNull();
 });
 

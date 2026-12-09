@@ -31,7 +31,7 @@ it.each<[GameInformation, string, number[], { playerIds: string[]; roleId?: stri
 });
 
 it.each<[JournalEvent, string, number[]]>([
-  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '角色效果已生效', [1]],
+  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '角色相克效果已触发', [1]],
   [{ type: 'attack.declared', role: 'imp', abilityKey: 'kill', abilityInstanceId: 'opaque-instance', sourceRole: 'imp', mode: 'actual', batchId: 'opaque-batch', night: 1, kind: 'attack', targets: [3, 2] }, '本次选择3号和2号', [1, 2, 3]],
   [{ type: 'ability.announced', text: '1号宣称自己是哥布林。' }, '1号宣称自己是哥布林', [1]],
 ])('retains %j as a readable and locatable journal fact', (event, expected, seats) => {

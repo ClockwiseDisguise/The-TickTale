@@ -33,7 +33,11 @@ export const abilityNames: Record<string, string> = {
   death: '能力致死', deathDefault: '默认选择自己', deathKill: '月之子致死',
   charm: '交换身份', exchange: '交换角色', transform: '改变角色', gainAbility: '获取能力',
   chosen: '被选反应', curse: '施加诅咒', 'curse-death': '诅咒致死', madness: '疯狂判定',
+  bluffs: '发送恶魔伪装', fear: '设置恐惧目标', 'protect-execution': '保护免于处决',
+  learnAbility: '告知获得的能力', grantAbility: '告知授予的能力', revealKing: '告知国王身份',
+  summon: '召唤恶魔', selfDrunk: '选择自醉', twinRecognition: '双子互认', changeCharacters: '更换角色',
 };
+export const abilityLabel = (key: string): string => abilityNames[key] ?? abilityNames[key.split(':')[0]!] ?? '行动';
 
 export const verdictReasonText: Record<string, string> = {
   'all-demons-dead': '所有恶魔均已死亡',
@@ -64,9 +68,10 @@ export function informationText(message: GameInformation, recipient?: number, re
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
     case 'secretWord': case 'secretPhrase': case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
-    case 'madnessAlignment': case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
+    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
-    case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而未正常生效` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
+    case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
     case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名`;
     case 'sameAlignment': return `${names(message.players.map(player => player.seat))}${message.yes ? '属于同一阵营' : '属于不同阵营'}`;
@@ -96,7 +101,8 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noOutsiders': return '场上没有外来者';
     case 'noMinions': return '没有可告知的爪牙';
     case 'noExecutionToday': return '今天无人死于处决';
-    case 'roleInPlay': case 'abilityGrant': case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'abilityGrant': return `${isSelf ? '你' : ''}${message.direction === 'given' ? '授予' : '获得'}了${journalRoleName(message.role)}的能力`;
+    case 'roleInPlay': case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'teamRecognition': {
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
       return renderInformation(message, name).replace(/[。]+$/u, '');
@@ -283,7 +289,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
   switch (event.type) {
     case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语 ${event.count} 次。`;
     case 'information.rulingRecorded': return '已确认本次信息。';
-    case 'interaction.applied': return '角色效果已生效。';
+    case 'interaction.applied': return '角色相克效果已触发。';
     case 'ability.announced': return sentence(event.text);
     case 'attack.declared': return event.kind === 'charge' ? `${who}本次蓄力。` : event.kind === 'pass' ? `${who}本次不使用能力。` : `${who}本次选择${event.targets.length ? joinNames(event.targets, reader) : event.selectedRole ? journalRoleName(event.selectedRole) : '行动目标'}。`;
     case 'game.started': return '对局开始。';
@@ -342,15 +348,15 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       const person = subject(event.recipientSeat, undefined, reader);
       return { authorized: `${person}获准查看魔典。`, opened: `${person}查看了魔典。`, collapsed: `${person}收起了魔典。`, ended: `对${person}的魔典展示已结束。` }[event.state];
     }
-    case 'action.started': return `${who}开始${event.mode === 'simulated' ? '模拟' : ''}${abilityNames[event.abilityKey] ?? event.abilityKey}。`;
+    case 'action.started': return `${who}开始${event.mode === 'simulated' ? '模拟' : ''}${abilityLabel(event.abilityKey)}。`;
     case 'action.resolved': {
       if (event.abilityKey === 'madness') {
         return event.outcome === 'scheduled'
           ? `${who}的疯狂效果触发，${target || '目标玩家'}将被立即处决。`
           : `经疯狂判定，${target || '目标玩家'}未被处决。`;
       }
-      const action = abilityNames[event.abilityKey] ?? event.abilityKey;
-      const outcome = { effective: '已生效', ineffective: '未生效', noChange: '未造成变化', passed: '已放弃', scheduled: '将在后续夜晚结算' }[event.outcome];
+      const action = abilityLabel(event.abilityKey);
+      const outcome = { effective: '已完成', ineffective: '无效', noChange: '未造成变化', passed: '已放弃', scheduled: '将在后续夜晚结算' }[event.outcome];
       const reasonLabel = event.reason === 'notTownsfolk'
         ? (event.role === 'virgin' ? '提名者未被视为镇民' : '目标未被视为镇民')
         : event.reason ? ({
@@ -381,11 +387,13 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
     }
     case 'life.changed': case 'life.announced': return `${subject(event.seat, undefined, reader)}${event.alive ? '复活' : '死亡'}。`;
     case 'status.changed': return sentence(changedStatus(event, reader));
-    case 'effect.changed': return `${event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '生效了', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
+    case 'effect.changed': return `${event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
     case 'privateState.changed': {
       const label = event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人';
       return event.key === 'protection'
-        ? `${subject(event.ownerSeat, event.role, reader)}对${target}的${label}${event.state === 'active' ? '已生效' : '已结束'}。`
+        ? (event.state === 'active'
+          ? `${subject(event.ownerSeat, event.role, reader)}为${target}施加了${label}。`
+          : `${subject(event.ownerSeat, event.role, reader)}对${target}的${label}已结束。`)
         : `${target}${event.state === 'active' ? '成为' : '不再是'}${subject(event.ownerSeat, event.role, reader)}的主人。`;
     }
     case 'identity.changed': return `${name(event.seat)}由${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
@@ -400,7 +408,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       }
       if (event.answer === undefined) return `对${who}的本次裁定已完成。`;
       const answer = event.rule === 'chooseAlignment' && (event.answer === 'good' || event.answer === 'evil') ? factionName(event.answer) : answerText(event.answer, reader);
-      if (event.answer === true) return `说书人确认了${who}的${abilityNames[event.abilityKey] ?? '行动'}。`;
+      if (event.answer === true) return `说书人确认了${who}的${abilityLabel(event.abilityKey)}。`;
       return `说书人为${who}的本次行动选定了「${answer}」。`;
     }
     case 'setup.applied':
