@@ -162,5 +162,18 @@ export function createInMemoryAccountRepository(): AccountRepository {
       byId.set(id, updated);
       return { ...updated };
     },
+    async touchLastActive(id, at) {
+      const account = byId.get(id);
+      if (!account) return;
+      byId.set(id, { ...account, lastActiveAt: at });
+    },
+    async findLastActive(ids) {
+      const found = new Map<AccountId, number>();
+      for (const id of new Set(ids)) {
+        const at = byId.get(id)?.lastActiveAt;
+        if (at !== undefined && at !== null) found.set(id, at);
+      }
+      return found;
+    },
   };
 }

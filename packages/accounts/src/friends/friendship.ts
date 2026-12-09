@@ -44,6 +44,8 @@ export interface FriendEntry {
   readonly profile: PublicAccountProfile;
   readonly friendsSince: number;
   readonly remark: string | null;
+  /** 对方最近一次成功解析会话的时间；从未活跃为 null。 */
+  readonly lastActiveAt: number | null;
 }
 
 export interface FriendRequestEntry {

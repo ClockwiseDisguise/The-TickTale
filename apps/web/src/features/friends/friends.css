@@ -30,6 +30,8 @@
 .friend-remark-target > span > span { color: var(--subtle); font-size: .875rem; }
 .friend-row__detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .friend-row__detail > span, .friend-row__detail > p + span { color: var(--subtle); font-size: .875rem; }
+.friend-status { margin-right: 10px; }
+.friend-status--online { color: var(--success); }
 .friend-row__actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
 .friends-empty { text-align: center; padding-bottom: 24px; }
 .friends-empty .empty-state { padding-bottom: 16px; }

@@ -168,6 +168,16 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         .where(eq(table.id, id)).returning();
       return rows[0];
     },
+    async touchLastActive(id, at) {
+      await database.update(table).set({ lastActiveAt: at }).where(eq(table.id, id));
+    },
+    async findLastActive(ids) {
+      const unique = [...new Set(ids)];
+      if (unique.length === 0) return new Map();
+      const rows = await database.select({ id: table.id, lastActiveAt: table.lastActiveAt })
+        .from(table).where(inArray(table.id, unique));
+      return new Map(rows.flatMap((row) => row.lastActiveAt === null ? [] : [[row.id, row.lastActiveAt] as const]));
+    },
   };
 }
 

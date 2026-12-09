@@ -1,6 +1,6 @@
 import type { AccountId } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
-import { createSessionService } from '../src/session/session-service.js';
+import { ACTIVITY_WRITE_INTERVAL_MS, createSessionService } from '../src/session/session-service.js';
 import { accountId, createAccountTestKit } from './account-test-kit.js';
 
 describe('session service', () => {
@@ -119,6 +119,24 @@ describe('session service', () => {
     kit.seedAccount({ status: 'disabled' });
     await expect(kit.sessions.create(accountId)).rejects.toMatchObject({ code: 'account-unavailable' });
     expect(kit.sessionRows.size).toBe(0);
+  });
+
+  it('records the last active time on resolve and throttles repeated writes', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+    const sessions = createSessionService({ ...kit.sessionDeps, lifetimeMs: 10 * 60_000 });
+    const grant = await sessions.create(accountId);
+
+    await sessions.resolve(grant.token);
+    expect(await kit.accounts.getLastActive(accountId)).toBe(1000);
+
+    kit.clock.time = 1000 + ACTIVITY_WRITE_INTERVAL_MS - 1;
+    await sessions.resolve(grant.token);
+    expect(await kit.accounts.getLastActive(accountId)).toBe(1000);
+
+    kit.clock.time = 1000 + ACTIVITY_WRITE_INTERVAL_MS;
+    await sessions.resolve(grant.token);
+    expect(await kit.accounts.getLastActive(accountId)).toBe(kit.clock.time);
   });
 
   it('rejects malformed and unknown tokens without touching another session', async () => {

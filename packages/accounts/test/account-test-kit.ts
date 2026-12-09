@@ -169,6 +169,18 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { ...updated };
     },
+    async touchLastActive(id, at) {
+      const record = accountRows.get(id);
+      if (record) accountRows.set(id, { ...record, lastActiveAt: at });
+    },
+    async findLastActive(ids) {
+      const found = new Map<AccountId, number>();
+      for (const id of new Set(ids)) {
+        const at = accountRows.get(id)?.lastActiveAt;
+        if (at !== undefined && at !== null) found.set(id, at);
+      }
+      return found;
+    },
   };
   const store: SessionStore = {
     async find(tokenHash) {
@@ -364,6 +376,7 @@ export function createAccountTestKit() {
         status: 'active',
         role: 'user',
         createdAt: 1000,
+        lastActiveAt: null,
         ...overrides,
       };
       accountRows.set(record.id, record);

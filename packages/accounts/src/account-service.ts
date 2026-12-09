@@ -85,6 +85,8 @@ export interface AccountService {
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
   /** 标记新手教程已完成；重复调用保持幂等。 */
   markTutorialSeen(id: AccountId): Promise<AccountProfile>;
+  /** 最近一次成功解析会话的时间；从未活跃为 null。只用于好友等社交投影。 */
+  getLastActive(id: AccountId): Promise<number | null>;
 }
 
 /**
@@ -119,6 +121,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         status: 'active',
         role: 'user',
         createdAt: readTime(deps.now),
+        lastActiveAt: null,
       };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
       let inserted: Awaited<ReturnType<AccountRepository['insert']>>;
@@ -257,6 +260,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const account = await deps.repository.updateTutorialSeen(id, true);
       if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
       return accountProfile(account);
+    },
+
+    async getLastActive(id) {
+      return (await deps.repository.findLastActive([id])).get(id) ?? null;
     },
   };
 }

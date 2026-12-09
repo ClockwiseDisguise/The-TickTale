@@ -37,4 +37,6 @@ export interface Account {
   readonly role: AccountRole;
   /** Unix 毫秒。时钟由宿主注入，不借用游戏引擎的时间。 */
   readonly createdAt: number;
+  /** 最近一次成功解析会话的时间；从未活跃为 null。 */
+  readonly lastActiveAt: number | null;
 }

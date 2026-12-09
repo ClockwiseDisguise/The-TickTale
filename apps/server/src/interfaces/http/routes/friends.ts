@@ -72,9 +72,10 @@ export async function handleFriendsRoutes(
     if (requestAction[2] === 'accept') {
       const friend = await deps.friends.acceptRequest(actor.id, requestId);
       // 每一侧收到的都是“对方”的投影，客户端可直接合并进自己的好友列表。
+      const actorLastActiveAt = await deps.accounts.getLastActive(actor.id);
       publish(friend.profile.id, {
         version: PROTOCOL_VERSION, kind: 'event', type: 'friend.request-resolved',
-        payload: { requestId, status: 'accepted', friend: { profile: actorProfile, friendsSince: friend.friendsSince, remark: null } },
+        payload: { requestId, status: 'accepted', friend: { profile: actorProfile, friendsSince: friend.friendsSince, remark: null, lastActiveAt: actorLastActiveAt } },
       });
       publish(actor.id, {
         version: PROTOCOL_VERSION, kind: 'event', type: 'friend.request-resolved',

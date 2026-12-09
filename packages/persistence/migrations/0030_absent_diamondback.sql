@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "last_active_at" bigint;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_last_active_at_safe" CHECK ("accounts"."last_active_at" is null or "accounts"."last_active_at" between 0 and 9007199254740991);

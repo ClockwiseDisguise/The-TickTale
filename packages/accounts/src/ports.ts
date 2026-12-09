@@ -110,6 +110,13 @@ export interface AccountRepository {
   enable(id: AccountId): Promise<Account | undefined>;
   /** 幂等地只改角色；不存在返回 undefined，不覆盖其他字段。 */
   setRole(id: AccountId, role: AccountRole): Promise<Account | undefined>;
+  /**
+   * 只写最近活跃时间这一列，不读回账号；账号不存在时是空操作。
+   * 写入频率由用例层节流，存储层不去重。
+   */
+  touchLastActive(id: AccountId, at: number): Promise<void>;
+  /** 批量读取最近活跃时间；从未活跃或账号不存在时缺席，由调用方按 null 处理。 */
+  findLastActive(ids: readonly AccountId[]): Promise<ReadonlyMap<AccountId, number>>;
 }
 
 /** 管理员维护的头像框素材；image 是规范化 Data URL，版本为内容摘要。 */

@@ -9,6 +9,8 @@ export const friendViewSchema = z.strictObject({
   friendsSince: timestampSchema,
   /** 查询者私有备注；无备注时为 null。 */
   remark: visibleTextSchema(24).nullable(),
+  /** 对方最近一次成功解析会话的时间；从未活跃为 null。是否算在线由客户端按窗口判定。 */
+  lastActiveAt: timestampSchema.nullable(),
 });
 
 /** 申请附言与账号域的规范化一致：已去空白、NFC、无控制符、最多 80 码点。 */

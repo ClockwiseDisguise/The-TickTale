@@ -31,7 +31,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
     await repository.insert({
       id: `${role}-1` as AccountId, username: role, email: `${role}@qq.com`,
       displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false,
-      passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(),
+      passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
     });
   }
   const services = createAccountServices(

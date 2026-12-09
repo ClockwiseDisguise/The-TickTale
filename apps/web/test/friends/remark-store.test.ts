@@ -53,7 +53,7 @@ it('hydrates the friend list once per account instead of refetching on focus or 
     calls.push(path);
     if (path !== '/api/friends') throw new Error(`Unexpected request: ${path}`);
     return new Response(JSON.stringify({
-      friends: [{ profile: { id: 'p1', username: 'nightowl', displayName: '夜行客', avatar: null, createdAt: 1 }, friendsSince: 1, remark: '老B' }],
+      friends: [{ profile: { id: 'p1', username: 'nightowl', displayName: '夜行客', avatar: null, createdAt: 1 }, friendsSince: 1, remark: '老B', lastActiveAt: null }],
       total: 1, limit: 100,
     }));
   }));

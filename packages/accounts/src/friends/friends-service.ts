@@ -90,7 +90,10 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
       const friends = friendships.flatMap((friendship): FriendEntry[] => {
         const otherId = friendship.accountId === viewerId ? friendship.friendId : friendship.accountId;
         const account = accounts.get(otherId);
-        return account ? [{ profile: publicAccountProfile(account), friendsSince: friendship.createdAt, remark: friendship.remark }] : [];
+        return account ? [{
+          profile: publicAccountProfile(account), friendsSince: friendship.createdAt, remark: friendship.remark,
+          lastActiveAt: account.lastActiveAt,
+        }] : [];
       }).sort((left, right) => right.friendsSince - left.friendsSince);
       return { friends, total, limit: MAX_FRIENDS };
     },
@@ -161,7 +164,10 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
       // 关系已存在或刚建立，申请都已被满足，不再留在双方的申请列表里。
       await deps.friends.declineRequest(requestId, viewerId);
       if (result === 'exists') throw new AccountError('already-friends', 'accounts are already friends');
-      return { profile: publicAccountProfile(requester), friendsSince: createdAt, remark: null };
+      return {
+        profile: publicAccountProfile(requester), friendsSince: createdAt, remark: null,
+        lastActiveAt: requester.lastActiveAt,
+      };
     },
 
     async declineRequest(viewerId, requestId) {

@@ -26,10 +26,19 @@ export interface SessionCreateOptions {
   readonly browserId?: string;
 }
 
+/**
+ * 最近活跃时间的写入间隔。好友列表按十分钟窗口判在线，写入必须比窗口密得多，
+ * 否则持续活跃的账号会被读成离线。
+ */
+export const ACTIVITY_WRITE_INTERVAL_MS = 120_000;
+
 export interface SessionService {
   /** 只供可信宿主在验证凭据之后调用；账号 id 本身不是登录凭据。 */
   create(accountId: AccountId, options?: SessionCreateOptions): Promise<SessionGrant>;
-  /** 无效令牌、过期、被其他浏览器顶替或账号不可用时返回 undefined；基础设施故障原样上抛。 */
+  /**
+   * 无效令牌、过期、被其他浏览器顶替或账号不可用时返回 undefined；基础设施故障原样上抛。
+   * 解析成功即按 ACTIVITY_WRITE_INTERVAL_MS 节流记录最近活跃时间，不续期会话。
+   */
   resolve(token: string): Promise<AccountProfile | undefined>;
   /** 只撤销这一枚令牌；重复退出是空操作，删除失败仍须通知调用方。 */
   revoke(token: string): Promise<void>;
@@ -58,6 +67,13 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
   const scopes = new Map<string, { accountId: AccountId; browserId: string }>();
   const latestBrowser = new Map<AccountId, string>();
   const revocationVersions = new Map<AccountId, symbol>();
+  const activityWrites = new Map<AccountId, number>();
+  const touchActivity = async (accountId: AccountId, at: number): Promise<void> => {
+    const written = activityWrites.get(accountId);
+    if (written !== undefined && at - written < ACTIVITY_WRITE_INTERVAL_MS) return;
+    activityWrites.set(accountId, at);
+    await deps.accounts.touchLastActive(accountId, at);
+  };
 
   return {
     async create(accountId, options) {
@@ -122,6 +138,7 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
       const scope = scopes.get(tokenHash);
       // 保留被顶替的会话记录，后续请求仍能据此给出明确提示。
       if (scope && latestBrowser.get(scope.accountId) !== scope.browserId) return undefined;
+      await touchActivity(account.id, now);
       return accountProfile(account);
     },
 

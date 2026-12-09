@@ -24,6 +24,9 @@ type Remark = { profile: PublicAccountProfileDto; value: string };
 const date = (time: number) => new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(time);
 const errorText = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请稍后重试。';
 const MAX_REMARK_CODE_POINTS = 24;
+/** 十分钟内解析过会话即视为在线；服务端只给原始时间戳，窗口由前端判定。 */
+const ONLINE_WINDOW_MS = 10 * 60_000;
+const isOnline = (lastActiveAt: number | null, now: number) => lastActiveAt !== null && now - lastActiveAt <= ONLINE_WINDOW_MS;
 const remarkTooLong = (value: string) => [...value.normalize('NFC').trim()].length > MAX_REMARK_CODE_POINTS;
 const invalidRemark = (value: string) => remarkTooLong(value) || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value);
 
@@ -145,7 +148,7 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
         {data && <>
           {tab === 'friends' && <>
             <div className="friends-toolbar"><div><h2>我的好友</h2><p className="muted">{data.list.total} / {data.list.limit} 位好友</p></div><Field label="筛选好友"><input type="search" value={filter} placeholder="输入昵称、备注或用户名" onChange={event => setFilter(event.target.value)} /></Field></div>
-            {data.list.friends.length === 0 ? <div className="friends-empty"><EmptyState icon={<Users size={32} />} title="还没有好友" description="搜索熟悉的玩家，发送一份好友申请。" /><button className="button button--primary" type="button" onClick={() => changeTab('search')}><UserPlus size={17} />寻找好友</button></div> : visibleFriends.length === 0 ? <EmptyState title="没有匹配的好友" description="试试其他昵称或用户名。" /> : <ul className="friend-list">{visibleFriends.map(friend => <Person key={friend.profile.id} profile={friend.profile} frames={frames} onView={() => setViewed(friend.profile)} detail={<span>{date(friend.friendsSince)} 成为好友</span>}>
+            {data.list.friends.length === 0 ? <div className="friends-empty"><EmptyState icon={<Users size={32} />} title="还没有好友" description="搜索熟悉的玩家，发送一份好友申请。" /><button className="button button--primary" type="button" onClick={() => changeTab('search')}><UserPlus size={17} />寻找好友</button></div> : visibleFriends.length === 0 ? <EmptyState title="没有匹配的好友" description="试试其他昵称或用户名。" /> : <ul className="friend-list">{visibleFriends.map(friend => <Person key={friend.profile.id} profile={friend.profile} frames={frames} onView={() => setViewed(friend.profile)} detail={<span><span className={`friend-status${isOnline(friend.lastActiveAt, now) ? ' friend-status--online' : ''}`}>{isOnline(friend.lastActiveAt, now) ? '10 分钟内活跃' : '离线'}</span>{date(friend.friendsSince)} 成为好友</span>}>
               {activeRoom && <button className="button button--secondary" disabled={disabled} type="button" onClick={() => void act(() => friendsApi.invite(friend.profile.id), `已邀请${remarkName(friend.profile.id, friend.profile.displayName)}加入房间`)}>邀请入房</button>}
               <button className="button button--ghost" type="button" disabled={disabled} aria-label={`设置${remarkName(friend.profile.id, friend.profile.displayName)}的备注`} onClick={() => setRemark({ profile: friend.profile, value: friend.remark ?? '' })}><PencilLine size={16} />备注</button>
               <button className="button button--ghost" type="button" disabled={disabled} aria-label={`删除好友${remarkName(friend.profile.id, friend.profile.displayName)}`} onClick={() => ask('remove', friend.profile)}>删除</button>

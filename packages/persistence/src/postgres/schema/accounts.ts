@@ -27,6 +27,8 @@ export const accounts = pgTable('accounts', {
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  /** 最近一次成功解析会话的时间；从未活跃为 null。 */
+  lastActiveAt: bigint('last_active_at', { mode: 'number' }),
 }, (table) => [
   check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
   check('accounts_username_canonical', sql`${table.username} ~ '^[a-z][a-z0-9_]{2,31}$'`),
@@ -43,4 +45,5 @@ export const accounts = pgTable('accounts', {
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),
   check('accounts_records_visibility_valid', sql`${table.recordsVisibility} in ('public', 'friends', 'private')`),
   check('accounts_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
+  check('accounts_last_active_at_safe', sql`${table.lastActiveAt} is null or ${table.lastActiveAt} between 0 and 9007199254740991`),
 ]);
