@@ -13,6 +13,7 @@ export interface SecretSeat { id: string; trueRole?: string; perceivedRole?: str
 export interface NightAction { recipientIds?: string[]; draftNotice?: string; round?: number; decision?: DecisionDto; canAnswer?: boolean; recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'choose' | 'decision' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string }
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; visibility?: 'public' | 'blind'; votes: Record<string, boolean>; voteCounts?: Record<string, number>; hands?: Record<string, { raised: boolean; votes?: number; useDeadVote: boolean }> }
 export interface NightAction {
+  ownerRoleId?: string;
   displayId?: string; queueLabel?: string; queueRoleId?: string;
   choiceOperation?: 'exchange' | 'kill'; choiceIndex?: number; choiceTotal?: number;
   cardRecipientId?: string;

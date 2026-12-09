@@ -124,21 +124,15 @@ it('leaves the only compatible role empty until it is explicitly chosen', () => 
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'selectInformation', actionId: 'pair-1', key: 'role', id: 'Librarian' });
 });
 
-it('routes storyteller death adjudication through living-seat selection before confirmation', () => {
-  const snapshot = hostSnapshot(); snapshot.seats[1]!.alive = false;
-  let request: Parameters<BeginSelection>[0] | undefined;
+it('renders a dedicated Tinker death card only when Tinker is alive and confirms against that seat', () => {
+  const base = hostSnapshot({ phase: 'day', dayStage: 'chat' });
+  const snapshot = { ...base, secretSeats: base.secretSeats.map((s, i) => i === 2 ? { ...s, trueRole: 'Tinker' } : s) };
   let confirmAction: (() => void) | undefined;
   const send = vi.fn(() => true);
-  render(<DecisionsPanel room={room} snapshot={snapshot} send={send} begin={value => { request = value; }} now={0} confirm={(_title, _body, action) => { confirmAction = action; }} />);
-  fireEvent.click(screen.getByText('说书人裁定死亡'));
-  const trigger = screen.getByRole('button', { name: '选择裁定死亡的玩家' });
-  expect(trigger.querySelector('.game-seat--empty')).toBeTruthy();
-  fireEvent.click(trigger);
-  expect(request).toMatchObject({ kind: 'players', count: 1, eligible: ['s1', 's3', 's4', 's5', 's6', 's7'] });
-  act(() => request!.complete(['s3']));
+  render(<DecisionsPanel room={room} snapshot={snapshot} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => { confirmAction = action; }} />);
+  fireEvent.click(screen.getByRole('button', { name: '裁定修补匠死亡' }));
   expect(send).not.toHaveBeenCalled();
-  expect(confirmAction).toBeUndefined();
-  fireEvent.click(screen.getByRole('button', { name: '裁定死亡' }));
+  expect(confirmAction).toBeDefined();
   confirmAction!();
   expect(send).toHaveBeenCalledWith({ type: 'storytellerKill', id: 's3' });
 });

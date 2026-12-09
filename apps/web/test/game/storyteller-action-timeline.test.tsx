@@ -53,6 +53,19 @@ it('groups bluff sending with the scheduled Demon action without sharing its cho
   expect(queue[1]?.status).toBe('active');
 });
 
+it('groups system-owned recognition across its real audiences and bluffs with the Demon ability', () => {
+  const actions = [
+    { id: 'minions', night: 1, actorSeat: 3, roleId: 'system-evil-information', state: 'completed' as const, targets: [], roleTargets: [], setup: { kind: 'minionRecognition' as const, recipientSeats: [3] } },
+    { id: 'demon', night: 1, actorSeat: 5, roleId: 'system-evil-information', state: 'completed' as const, targets: [], roleTargets: [], setup: { kind: 'demonRecognition' as const, recipientSeats: [5] } },
+    { id: 'bluffs', night: 1, actorSeat: 5, roleId: 'system-evil-information', state: 'completed' as const, targets: [], roleTargets: [], setup: { kind: 'demonBluffs' as const, recipientSeats: [5] } },
+    { id: 'pukka', night: 1, actorSeat: 5, roleId: 'pukka', state: 'running' as const, targets: [2], roleTargets: [] },
+  ];
+  const queue = projectStorytellerQueue({ actions }, [], 1, role => role === 'pukka' ? 'Pukka' : role ?? '');
+  const groups = storytellerTimelineGroups(composeStorytellerTimeline(queue, seats), seats);
+  expect(groups.map(group => [group.label, group.cards.length])).toEqual([['邪恶互认', 2], ['普卡', 2]]);
+  expect(queue.map(card => card.actorId)).toEqual(['3', '5', '5', '5']);
+});
+
 it('evolves the viewed Fortune Teller card through waiting, editing and delivery while routing the current decision', () => {
   const setup = chosen('red-herring', 0, { decisionKind: 'storyteller', targets: ['s4'], setup: 'redHerring' });
   const waiting = chosen('choice', 1, { stage: 'choose', status: 'active', cardStage: 'waitingPlayer', targets: [],

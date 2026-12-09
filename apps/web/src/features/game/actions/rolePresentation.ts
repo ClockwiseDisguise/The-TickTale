@@ -86,6 +86,8 @@ export function roleWaitingText(action: NightAction, viewer: Viewer, actor = '�
 }
 export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot?: RoomSnapshot): string {
   if (viewer === 'storyteller' && action.status === 'waiting') return ({ __minions: '等待向爪牙告知恶魔与其他爪牙。', __demon: '等待向恶魔告知爪牙。', __bluffs: '等待选择并向恶魔发送伪装角色。' } as Record<string, string>)[action.roleId] ?? `${presentationForRole(action.roleId)?.name ?? '本项行动'}尚未开始。`;
+  if (viewer === 'storyteller' && !action.cardId && !action.content && !action.decision && action.actionId === action.id)
+    return action.status === 'skipped' ? '本项行动已跳过。' : action.status === 'active' ? '本项行动进行中。' : '本项能力未触发。';
   const info = action.information;
   const presentation = action.grantedByOther ? undefined : presentationForRole(action.roleId);
   if (info) {

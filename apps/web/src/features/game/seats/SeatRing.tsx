@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Armchair, Check, Trophy, WifiOff } from 'lucide-react';
+import { Armchair, Check, Megaphone, Trophy, WifiOff } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { NominationDisplay } from '../day/NominationDisplay';
@@ -12,16 +12,17 @@ import { SeatPortrait } from './SeatPortrait';
 import { SeatLabels } from './SeatLabels';
 import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
-import { isPerceivedRole } from './perceivedRole';
+import { hasSeatRoleChoice } from './perceivedRole';
 import type { SeatNotesMap } from './useSeatNotes';
 import { playerName } from '../text/playerName';
 
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes }: {
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes, onOpenPublicClaim }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
   compact?: boolean;
   onSeatViewChange?(view: SeatView): void;
   seatNotes?: SeatNotesMap;
+  onOpenPublicClaim?(): void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const mobileList = selection?.kind !== 'players' && seatListActive(seatView, snapshot.seats.length);
@@ -55,6 +56,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
       <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
+        {onOpenPublicClaim && <button type="button" className="table-public-claim-trigger" disabled={!!selection} onClick={onOpenPublicClaim}><Megaphone size={14} aria-hidden="true" /><span>发表公开声明</span></button>}
       </div>
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
       {selection?.kind !== 'players' && onSeatViewChange && <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
@@ -81,11 +83,13 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const displayRole = role ?? notedRoles[0];
         const notedRoleLabel = !role && notedRoles.length > 1 ? notedRoles.map(item => item.name).join(' / ') : undefined;
         const displayAlignment = role ? seat.revealedFaction ?? authorized?.alignment ?? undefined : note?.alignment;
-        const perceivedRole = roleById(snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
-        const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}认知角色` : '';
-        const perceived = isPerceivedRole(role?.id);
+        const abilityChoice = role?.id === 'Alchemist' && host ? snapshot.setupChoices.find(choice => choice.seat === seat.number && choice.id === 'ability') : undefined;
+        const perceivedRole = roleById(role?.id === 'Alchemist' ? abilityChoice?.value
+          : snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
+        const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}${role.id === 'Alchemist' ? '能力' : '认知角色'}` : '';
+        const perceived = hasSeatRoleChoice(role?.id);
         const canEditPerceived = perceived && host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onPerceivedRole;
-        // 酒鬼对局内仍展示真实认知角色；疯子的伪装不在对局投影中，只在开局设置阶段提供入口。
+        // 酒鬼对局内保留认知角色；疯子与炼金术士的角标仅用于发牌前设置。
         const showPerceived = authorized ? !!authorized.perceivedRole : perceived && (role?.id === 'Drunk' || canEditPerceived);
         const PerceivedMarker = canEditPerceived ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;

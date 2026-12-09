@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import type { NightAction, RoomSnapshot } from '../../src/features/game/model';
@@ -8,13 +8,15 @@ import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
 });
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function open(snapshot: RoomSnapshot) {
+function open(snapshot: RoomSnapshot, active = false) {
   const store = snapshotStore(snapshot);
   render(<GameRoom room={{ ...room, viewer: snapshot.viewer }} adapterFactory={() => store.adapter}
-    onLeave={() => {}} onProfile={() => {}} active={false} />);
+    onLeave={() => {}} onProfile={() => {}} active={active} />);
   if (snapshot.viewer === 'storyteller') fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   return store;
 }
@@ -191,17 +193,16 @@ it('updates Klutz living targets while its public-claim picker remains open', ()
   snapshot.seats[2]!.alive = false;
   snapshot.script = { ...snapshot.script!, roles: [...snapshot.script!.roles, 'Klutz'] };
   snapshot.roles = [...snapshot.roles, { id: 'klutz', icon: 'Klutz', name: '呆瓜', team: 'outsider', enabled: true }];
-  const store = open(snapshot);
-  fireEvent.click(screen.getByRole('tab', { name: '公开声明' }));
-  fireEvent.click(screen.getByRole('button', { name: '公开声明角色' }));
-  fireEvent.click(screen.getByRole('button', { name: /^呆瓜：/ }));
-  fireEvent.click(screen.getByRole('button', { name: '呆瓜选择目标' }));
+  const store = open(snapshot, true);
+  fireEvent.click(screen.getByRole('button', { name: '发表公开声明' }));
+  const dialog = screen.getByRole('dialog', { name: '发表公开声明' });
+  fireEvent.click(within(dialog).getByRole('tab', { name: /呆瓜/ }));
   act(() => store.replace({ ...snapshot, seats: snapshot.seats.map(seat => ({ ...seat,
     alive: seat.id === 's2' ? false : seat.id === 's3' ? true : seat.alive })) }));
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: /^2号，/ }).disabled).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: /^3号，/ }).disabled).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: /^3号，/ }));
-  fireEvent.click(screen.getByRole('button', { name: '确认呆瓜选择' }));
+  expect(within(dialog).getByRole<HTMLButtonElement>('radio', { name: /2号/ }).disabled).toBe(true);
+  expect(within(dialog).getByRole<HTMLButtonElement>('radio', { name: /3号/ }).disabled).toBe(false);
+  fireEvent.click(within(dialog).getByRole('radio', { name: /3号/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认呆瓜选择' }));
   expect(store.commands).toEqual([{ type: 'klutzClaim', id: 's3', intentId: expect.any(String) }]);
 });
 

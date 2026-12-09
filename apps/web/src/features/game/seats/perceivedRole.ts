@@ -2,3 +2,8 @@
 export function isPerceivedRole(roleId?: string) {
   return roleId === 'Drunk' || roleId === 'Lunatic';
 }
+
+/** Role choices edited through the existing seat-corner control. */
+export function hasSeatRoleChoice(roleId?: string) {
+  return isPerceivedRole(roleId) || roleId === 'Alchemist';
+}

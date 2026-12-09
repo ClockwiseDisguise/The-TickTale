@@ -20,11 +20,12 @@ const choicePresentationFor = (source: ChoicePresentation): ChoicePresentation =
 });
 
 /** An observational projection. Only delivered seat events enter the player branch. */
-export function createActionCardState(perceived: (seat: number) => string | undefined) {
+export function createActionCardState(perceived: (seat: number) => string | undefined,
+  actual: (seat: number) => string | undefined = perceived) {
   const truth = new Map<string, Card>();
   const seats = new Map<number, Map<string, Card>>();
   const decisions = new Map<string, { truth: Card; own?: Card }>();
-  const actions = new Map<string, { role?: string; actor?: number; system?: true; ref: ActionPresentationRef }>();
+  const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; ref: ActionPresentationRef }>();
   const seen = new Set<string>();
   const delivered = new Set<string>();
   const completions = new Map<PhaseKey, PhaseCompletion>();
@@ -42,10 +43,16 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   }
   function build(key: string, ref: ActionPresentationRef, clock: Clock, content: CardContent,
     source: Source, seat?: number): Card {
+    const action = actions.get(ref.actionId);
+    const actor = source.actorSeat;
+    const ownerRoleId = seat === undefined
+      ? (action?.actor === actor ? action?.ownerRoleId : undefined) ?? (actor === undefined ? undefined : actual(actor))
+      : (action?.actor === seat ? action.ownerKnownRoleId : undefined) ?? perceived(seat);
     if (seat === undefined) {
       const card: Card = { ...ref, ...choicePresentationFor(source), ...(source.grantedByOther ? { grantedByOther: true } : {}), cardId: key, phaseKey: phaseOf(clock), family: 'result', stage: 'settled',
         ...(source.actorSeat === undefined ? {} : { actorSeat: source.actorSeat }),
         ...(source.roleId ? { displayRoleId: source.roleId } : {}),
+        ...(ownerRoleId ? { ownerRoleId } : {}),
         revision: 0, canSubmit: false, content, viewer: 'storyteller', storytellerDetails: {
           ...(source.actorSeat === undefined ? {} : { sourceSeat: source.actorSeat }),
           ...(source.roleId ? { sourceRoleId: source.roleId } : {}),
@@ -62,6 +69,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       ...(source.grantedByOther ? { grantedByOther: true } : {}),
       groupId: phaseOf(clock), stepIndex: records.size, phaseKey: phaseOf(clock), actorSeat: seat,
       ...(source.roleId ? { displayRoleId: source.roleId } : {}),
+      ...(ownerRoleId ? { ownerRoleId } : {}),
       family: 'result', stage: 'accepted', revision: 0, canSubmit: false, content, viewer: 'player' };
     records.set(key, card);
     return card;
@@ -92,7 +100,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     if (decision.kind === 'choose' && decision.ownerSeat !== undefined && decision.ownerSeat !== 0) {
       const seat = decision.ownerSeat;
       own = playerCards(seat).get(key) ?? build(key, ref, clock, selection,
-        { roleId: perceived(seat) ?? source.roleId, ...choicePresentationFor(source), ...(source.grantedByOther ? { grantedByOther: true } : {}) }, seat);
+        { roleId: source.grantedByOther ? perceived(seat) : source.roleId ?? perceived(seat), ...choicePresentationFor(source), ...(source.grantedByOther ? { grantedByOther: true } : {}) }, seat);
       Object.assign(own, choicePresentationFor(source));
       if (source.grantedByOther) own.grantedByOther = true;
       own.family = family; own.stage = 'editing'; own.decisionId = decision.id; own.canSubmit = true;
@@ -148,7 +156,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const key = keyOf(ref);
     const clock = { phase: entry.phase, day: entry.day };
     if (event.type === 'action.started' && entry.actionId) {
-      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat, ref });
+      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat,
+        ...(entry.actorSeat === undefined ? {} : { ownerRoleId: event.sourceRole ?? actual(entry.actorSeat), ownerKnownRoleId: perceived(entry.actorSeat) }), ref });
       return;
     }
     const action = actions.get(entry.actionId ?? '');
@@ -238,7 +247,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const content: CardContent = { type: 'selection',
         seats: event.type === 'choice.made' && 'seats' in event.selection ? [...event.selection.seats] : [],
         roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [] };
-      const card = playerCards(seat).get(key) ?? build(key, ref, clock, content, { roleId: perceived(seat) ?? event.displayRole,
+      const card = playerCards(seat).get(key) ?? build(key, ref, clock, content, { roleId: event.grantedByOther ? perceived(seat) : event.displayRole,
         ...choicePresentationFor(event), ...(event.grantedByOther ? { grantedByOther: true } : {}) }, seat);
       Object.assign(card, choicePresentationFor(event));
       if (event.grantedByOther) card.grantedByOther = true;

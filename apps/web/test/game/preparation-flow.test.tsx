@@ -9,6 +9,13 @@ import { hostSnapshot, pairAction, room } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
+it('keeps the Alchemist corner choice out of the settings panel', () => {
+  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'ability', prompt: '炼金术士能力', candidates: ['Poisoner'] }] });
+  snapshot.secretSeats[0] = { id: 's1', presetRole: 'Alchemist', trueFaction: 'good', drunk: false, poisoned: false };
+  render(<SettingsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} distribute={() => {}} />);
+  expect(screen.queryByRole('button', { name: /炼金术士能力/ })).toBeNull();
+});
+
 it('applies a setup role choice immediately and keeps the saved value on cancellation', () => {
   const choice = { seat: 1, id: 'setup', prompt: '开局角色', candidates: ['Librarian', 'Imp'], value: 'Librarian' };
   const send = vi.fn(() => true);

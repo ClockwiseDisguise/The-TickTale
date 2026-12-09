@@ -36,7 +36,8 @@ it.each([true, false])('lets the storyteller allow or block the current private 
 });
 
 it('keeps the author waiting, acknowledges a block across refresh, and preserves the used daily chance', () => {
-  const state = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, usedDeclarationsToday: ['slayer', 'statement'] });
+  const base = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, usedDeclarationsToday: ['slayer', 'statement'] });
+  const state = { ...base, script: { ...base.script!, roles: [...base.script!.roles, 'Slayer'] } };
   const game = openRoom(state);
   const waiting = screen.getByRole('dialog', { name: title });
   expect(waiting.textContent).toContain('你提交了公开声明。');
@@ -49,8 +50,10 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '继续' }));
   game.view.unmount(); game.mount();
   expect(screen.queryByRole('dialog', { name: title })).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: '公开声明' }));
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '公开声明角色' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '发表公开声明' }));
+  const claimDialog = screen.getByRole('dialog', { name: '发表公开声明' });
+  expect(within(claimDialog).getByText('今日该项公开声明机会已用完。')).toBeTruthy();
+  expect(within(claimDialog).getByRole<HTMLButtonElement>('button', { name: '发动猎手射击' }).disabled).toBe(true);
 });
 
 it('lets the author acknowledge approved text while another player never sees private review details', () => {

@@ -25,7 +25,7 @@ export interface ScheduledAction extends NightInsertOptions {
   readonly granted?: import('../plugin/granted-ability.js').GrantedAbility;
   /** Wake hook; absent for a role that only settles delayed effects. */
   readonly run?: NightAction;
-  readonly runSystem?: () => Promise<void>;
+  readonly runSystem?: (groupId: string) => Promise<void>;
   /** Own-role settlement runs at the same slot, after waking (if any). */
   readonly resolve?: NightResolveTrigger;
   /** Waking can be suppressed independently of settlement. */

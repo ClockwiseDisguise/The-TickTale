@@ -122,15 +122,17 @@ it('retains a protected nomination without manufacturing a zero vote result', ()
   adapter.dispose?.();
 });
 
-it('keeps the preplanned first-night queue without setup receipts and with two recognition cards', async () => {
+it.each([false, true])('keeps the preplanned first-night queue without setup receipts and with two recognition cards (system=%s)', async system => {
   const adapter = start();
+  const sourceRole = system ? 'system-evil-information' : 'imp';
+  const minionActor = system ? 4 : 5;
   const reference = { audience: 'minions', demon: { seat: 5 }, minions: [{ seat: 4 }] };
-  const data = live([{ id: 'recognize-minions', type: 'recognition', actorSeat: 5, roleId: 'imp', reference,
+  const data = live([{ id: 'recognize-minions', type: 'recognition', actorSeat: minionActor, roleId: sourceRole, reference,
     presentation: { actionId: 'recognition-action', groupId: 'minions-slot', stepIndex: 0 } }]);
   data.game!.actions = [
-    { id: 'minions-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'running', targets: [], roleTargets: [], setup: { kind: 'minionRecognition', recipientSeats: [4] } },
-    { id: 'demon-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonRecognition', recipientSeats: [5] } },
-    { id: 'bluffs-slot', night: 1, actorSeat: 5, roleId: 'imp', state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonBluffs', recipientSeats: [5] } },
+    { id: 'minions-slot', night: 1, actorSeat: minionActor, roleId: sourceRole, state: 'running', targets: [], roleTargets: [], setup: { kind: 'minionRecognition', recipientSeats: [4] } },
+    { id: 'demon-slot', night: 1, actorSeat: 5, roleId: sourceRole, state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonRecognition', recipientSeats: [5] } },
+    { id: 'bluffs-slot', night: 1, actorSeat: 5, roleId: sourceRole, state: 'queued', targets: [], roleTargets: [], setup: { kind: 'demonBluffs', recipientSeats: [5] } },
     { id: 'washerwoman-slot', night: 1, actorSeat: 1, roleId: 'washerwoman', state: 'queued', targets: [], roleTargets: [] },
   ];
   const identity = (seat: number, role: string): ActionCardDto => ({ viewer: 'storyteller', cardId: `initial-${seat}`, actionId: `initial-${seat}`,
@@ -138,9 +140,9 @@ it('keeps the preplanned first-night queue without setup receipts and with two r
     content: { type: 'information', message: { type: 'identity', role, alignment: seat === 5 ? 'evil' : 'good' } },
     storytellerDetails: { questionType: 'initialIdentity', recipientSeat: seat } });
   const recognition: ActionCardDto = { viewer: 'storyteller', cardId: 'recognition-card', actionId: 'recognition-action',
-    groupId: 'minions-slot', stepIndex: 0, phaseKey: 'N1', displayRoleId: 'imp', actorSeat: 5, revision: 0, family: 'target',
+    groupId: 'minions-slot', stepIndex: 0, phaseKey: 'N1', displayRoleId: system ? undefined : 'imp', actorSeat: minionActor, revision: 0, family: 'target',
     stage: 'editing', canSubmit: true, decisionId: 'recognize-minions', content: { type: 'selection', seats: [], roles: [] },
-    storytellerDetails: { sourceSeat: 5, sourceRoleId: 'imp', questionKind: 'storyteller', questionType: 'recognition' } };
+    storytellerDetails: { sourceSeat: minionActor, sourceRoleId: system ? undefined : 'imp', questionKind: 'storyteller', questionType: 'recognition' } };
   data.game!.actions.push({ id: 'internal-drunk', night: 1, actorSeat: 2, roleId: 'drunk', state: 'completed', targets: [], roleTargets: [] });
   const internalDrunk: ActionCardDto = { ...recognition, cardId: 'internal-drunk-card', actionId: 'drunk-action', groupId: 'internal-drunk', displayRoleId: 'drunk',
     actorSeat: 2, decisionId: undefined, canSubmit: false, stage: 'settled', content: { type: 'status', key: 'history.settled' }, storytellerDetails: { sourceSeat: 2, sourceRoleId: 'drunk' } };
@@ -160,14 +162,14 @@ it('keeps the preplanned first-night queue without setup receipts and with two r
   fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: '确认发送' }));
   await vi.waitFor(() => expect(transport.request).toHaveBeenCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'recognize-minions', answer: true } }));
 
-  data.game!.decisions = [{ ...data.game!.decisions[0]!, id: 'recognize-demon', reference: { ...reference, audience: 'demon' },
+  data.game!.decisions = [{ ...data.game!.decisions[0]!, id: 'recognize-demon', actorSeat: 5, reference: { ...reference, audience: 'demon' },
     presentation: { actionId: 'demon-recognition-action', groupId: 'demon-slot', stepIndex: 0 } }];
   data.game!.actions[0] = { ...data.game!.actions[0]!, state: 'completed' };
   data.game!.actions[1] = { ...data.game!.actions[1]!, state: 'running' };
   data.game!.actionCards = [identity(1, 'washerwoman'), identity(5, 'imp'), internalDrunk,
     { ...recognition, decisionId: undefined, canSubmit: false, stage: 'settled' },
     { ...recognition, cardId: 'minion-delivery', decisionId: undefined, canSubmit: false, stage: 'delivered', content: { type: 'information', message: { type: 'evilRecognition', demon: { seat: 5 }, minions: [{ seat: 4 }] } }, storytellerDetails: { recipientSeat: 4 } },
-    { ...recognition, cardId: 'demon-recognition-card', actionId: 'demon-recognition-action', groupId: 'demon-slot', decisionId: 'recognize-demon' }];
+    { ...recognition, actorSeat: 5, storytellerDetails: { ...recognition.storytellerDetails, sourceSeat: 5 }, cardId: 'demon-recognition-card', actionId: 'demon-recognition-action', groupId: 'demon-slot', decisionId: 'recognize-demon' }];
   transport.receive(data);
   view.rerender(createElement(DecisionsPanel, { ...props, snapshot: adapter.getSnapshot() }));
   expect(screen.getAllByRole('tab')).toHaveLength(4);
@@ -1106,6 +1108,20 @@ it('edits a Drunk perception locally and sends it only with the final draft', as
  expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
 });
 
+it('stores the Alchemist corner choice locally and includes it in the final deal', async () => {
+ const adapter = start(); const initial = structuredClone(networkSnapshot());
+ initial.roles.push({id:'alchemist',name:'炼金术士',icon:'Alchemist',team:'townsfolk',enabled:true});
+ initial.setup = {...initial.setup,script:{...initial.setup.script!,roles:[...initial.setup.script!.roles,'alchemist']}};
+ transport.receive(initial);
+ for(const [i,role] of ['Alchemist','Librarian','Investigator','Empath','Fortuneteller','Poisoner','Imp'].entries()) adapter.dispatch({type:'preset',id:String(i+1),text:role});
+ adapter.dispatch({type:'roleChoice',id:'1',key:'ability',text:'Poisoner'});
+ expect(adapter.getSnapshot().setupChoices.find(choice=>choice.seat===1&&choice.id==='ability')?.value).toBe('Poisoner');
+ expect(transport.request).not.toHaveBeenCalled();
+ await adapter.dispatch({type:'distribute'});
+ expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[0]).toEqual({seat:1,role:'alchemist',choices:{ability:'poisoner'}});
+ adapter.dispose?.();
+});
+
 it.each([0, 1])('submits numeric outsider adjustment %i without adding a script preset', async adjustment => {
   const adapter = start();
   const initial = live();
@@ -1133,15 +1149,16 @@ it.each([0, 1])('submits numeric outsider adjustment %i without adding a script 
   await act(async () => {
     for (const [i, role] of roles.entries()) await adapter.dispatch({ type: 'preset', id: String(i + 1), text: role });
   });
-  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: /调整外来者数量/ });
+  const group = screen.getByRole('radiogroup', { name: '调整外来者数量' });
   const distribute = screen.getByRole<HTMLButtonElement>('button', { name: /核对并分发角色/ });
-  expect(Array.from(select.options, option => option.value)).toEqual(['', '0', '1']);
+  expect(within(group).getAllByRole('radio').map(button => button.textContent)).toEqual(['0', '+1']);
   expect(distribute.disabled).toBe(true);
-  fireEvent.change(select, { target: { value: String(adjustment) } });
+  const pillLabel = adjustment === 0 ? '0' : `+${adjustment}`;
+  fireEvent.click(within(group).getByRole('radio', { name: pillLabel }));
   expect(adapter.getSnapshot().distribution?.target?.outsider).toBe(adjustment);
   expect(distribute.disabled).toBe(false);
   act(() => { transport.receive(structuredClone(initial)); });
-  expect(select.value).toBe(String(adjustment));
+  expect(within(group).getByRole('radio', { name: pillLabel }).getAttribute('aria-checked')).toBe('true');
   expect(transport.request).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(distribute); });
   expect(transport.request.mock.calls[0]![0]).toMatchObject({ type: 'game.start', payload: { configuration: {

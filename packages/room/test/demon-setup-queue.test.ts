@@ -108,6 +108,27 @@ it('keeps independent progress and bluff choices for every Demon', async () => {
   } finally { game.close(); await night.catch(() => {}); }
 });
 
+it('keeps system decisions and delivered cards in their preplanned setup slots', async () => {
+  const { game, night } = await setup(demons.find(role => role.id === 'imp')!);
+  try {
+    for (const kind of ['minionRecognition', 'demonRecognition', 'demonBluffs'] as const) {
+      await expect.poll(() => game.snapshot(host).actions.find(action => action.setup?.kind === kind)?.state).toBe('running');
+      const snapshot = game.snapshot(host);
+      const slot = snapshot.actions.find(action => action.setup?.kind === kind)!;
+      const decision = game.pending[0]!;
+      expect(snapshot.actionCards?.find(card => card.decisionId === decision.id)?.groupId).toBe(slot.id);
+      game.answer(decision.id, kind === 'demonBluffs' ? ['chef', 'monk', 'butler'] : true, true);
+    }
+    await night;
+    const snapshot = game.snapshot(host);
+    for (const slot of snapshot.actions.filter(action => action.setup)) {
+      const cards = snapshot.actionCards?.filter(card => card.groupId === slot.id) ?? [];
+      expect(cards.some(card => card.stage === 'delivered')).toBe(true);
+      expect(cards.every(card => !card.displayRoleId)).toBe(true);
+    }
+  } finally { game.close(); await night.catch(() => {}); }
+});
+
 it('omits the Minion delivery when there are no Minions', async () => {
   const { game, night } = await setup(demons.find(role => role.id === 'imp')!, { noMinions: true });
   try {

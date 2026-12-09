@@ -300,7 +300,9 @@ it('Engineer replaces a token Demon with an ordinary Demon and removes the virtu
 it('Hatter offers Demon roles to a good Townsfolk token keeper and removes the virtual ability after replacement',async()=>{
   const {hatter}=await import('../src/outsiders/hatter.js');const plugin=await role('lil-monsta');
   const f=fixture([plugin,hatter,{id:'new-demon',team:'demon',hooks:{}}],['hatter','good-a','minion-a','good-b','good-c'],['new-demon',undefined],1);f.virtual(plugin);f.state.demonHolderSeat=2;
-  await f.ctx().update(draft=>{draft.state.hatterDueNight=2;});await hatter.hooks.onNight!(f.bound());
+  await f.ctx().update(draft=>{draft.state.hatterDueNight=2;});
+  const ctx=f.bound();const [plan]=hatter.hooks.onNightSchedule!({character:ctx.character,self:ctx.self,players:ctx.players,state:ctx.state,ability:ctx.ability,nightNumber:2})??[];
+  expect(plan).toBeDefined();await plan!.action(ctx);
   expect(f.state.players[1]!.role).toBe('new-demon');expect(f.state.demonHolderSeat).toBeUndefined();expect(f.state.grantedAbilities??[]).toEqual([]);
 });
 it('Lil Monsta night kills preserve the current keeper as the Sage killer source',async()=>{

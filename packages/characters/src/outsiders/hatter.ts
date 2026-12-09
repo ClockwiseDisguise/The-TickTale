@@ -27,7 +27,8 @@ async function exchange(ctx: NightContext): Promise<void> {
   });
 }
 export const hatter = defineCharacter('hatter', '帽匠', {team: 'outsider', order: 14, actsWhileDead: true,
-  hooks: {onNight: exchange,
+  hooks: {
+    onNightSchedule: view => view.state.hatterDueNight === view.nightNumber ? [{order: 14, action: exchange}] : [],
     onDeath: async ctx => {
       if (impaired(ctx) || ctx.ability.mode !== 'actual') return;
       await ctx.update(draft => {draft.state.hatterDueNight = ctx.clock.nightNumber;});

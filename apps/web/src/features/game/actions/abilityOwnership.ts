@@ -1,4 +1,4 @@
-import { roleById } from '../../../shared/roles/catalog';
+import { roleById, ROLES } from '../../../shared/roles/catalog';
 import { isStoryteller, type NightAction, type RoomSnapshot, type SecretSeat } from '../model';
 
 const normalize = (id?: string) => (id ?? '').replaceAll('-', '').toLowerCase();
@@ -34,20 +34,27 @@ export function resolveOwnerRoleId(
   if (!action.roleId || action.roleId.startsWith('__') || action.grantedByOther) return undefined;
   if (action.information && (!action.information.sourceRoleId || action.information.sourceLabel || NON_ABILITY_NOTICES.has(action.information.messageType))) return undefined;
   if (!roleById(action.roleId)) return undefined;
-  const ownerRoleId = secretSeats
+  const ownerRoleId = action.ownerRoleId ?? (secretSeats
     ? secretSeats.find(seat => seat.id === action.actorId)?.trueRole
-    : selfRoleId;
+    : selfRoleId);
   if (!ownerRoleId || !roleById(ownerRoleId) || normalize(ownerRoleId) === normalize(action.roleId)) return undefined;
   if (!canUseExtraAbility(ownerRoleId, action.roleId, knownExtraRoles)) return undefined;
   return ownerRoleId;
 }
 
 export function resolveAbilityOwnership(action: NightAction, snapshot: RoomSnapshot): AbilityOwnership {
+  const eventId = action.eventId ?? action.information?.eventId;
+  const event = !action.ownerRoleId && eventId ? snapshot.journal.find(entry => entry.id === eventId) : undefined;
+  const identity = event && snapshot.journal.findLast(entry => entry.seq <= event.seq && entry.event.type === 'information.received'
+    && String(entry.event.recipientSeat) === action.actorId && entry.event.actualMessage.type === 'identity');
+  const historicalRoleId = identity?.event.type === 'information.received' && identity.event.actualMessage.type === 'identity'
+    ? identity.event.actualMessage.role : undefined;
+  const historicalRole = historicalRoleId ? ROLES.find(role => normalize(role.id) === normalize(historicalRoleId))?.id : undefined;
   const knownExtraRoles = isStoryteller(snapshot)
     ? undefined
     : [...(snapshot.myRole?.abilityRoleIds ?? []), ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : [])];
   const ownerRoleId = resolveOwnerRoleId(
-    action,
+    historicalRole ? { ...action, ownerRoleId: historicalRole } : action,
     isStoryteller(snapshot) ? snapshot.secretSeats : undefined,
     isStoryteller(snapshot) ? undefined : snapshot.myRole?.roleId,
     knownExtraRoles,

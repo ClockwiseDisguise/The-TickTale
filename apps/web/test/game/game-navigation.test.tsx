@@ -121,20 +121,18 @@ it('restores the pre-edit local draft when cancellation happens while disconnect
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
 });
 
-it('closes the seat picker when the storyteller confirms a death ruling', () => {
+it('confirms a Tinker death ruling directly from the daytime Tinker card', () => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-  const store = snapshotStore(hostSnapshot());
+  const base = hostSnapshot({ phase: 'day', dayStage: 'chat' });
+  const withTinker = { ...base, secretSeats: base.secretSeats.map((s, i) => i === 2 ? { ...s, trueRole: 'Tinker' } : s) };
+  const store = snapshotStore(withTinker);
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
-  fireEvent.click(screen.getByText('说书人裁定死亡'));
-  fireEvent.click(screen.getByRole('button', { name: '选择裁定死亡的玩家' }));
-  fireEvent.click(screen.getByRole('button', { name: /^3号，/ }));
-  fireEvent.click(screen.getByRole('button', { name: '裁定死亡' }));
+  fireEvent.click(screen.getByRole('button', { name: '裁定修补匠死亡' }));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' }));
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'storytellerKill', id: 's3' }]);
-  expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
 });
 
 it('updates the action draft on every seat click and submits only from the right panel', () => {

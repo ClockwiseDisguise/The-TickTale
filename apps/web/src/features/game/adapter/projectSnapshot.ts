@@ -10,6 +10,7 @@ import { informationChoice, type DecisionDrafts } from './decisionDrafts';
 import type { JournalView } from './journalSync';
 import { projectActionCards } from './projectActionCards';
 import { projectStorytellerQueue, setupQueueGroup } from './projectStorytellerQueue';
+import { knownExtraAbilities } from './knownExtraAbilities';
 
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const refSeats = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [String(asRecord(item).seat)] : []) : [];
@@ -201,7 +202,7 @@ export function projectSnapshot({
     id: summary.id, actorId: String(summary.actorSeat),
     roleId: summary.setup ? { minionRecognition: '__minions', demonRecognition: '__demon', demonBluffs: '__bluffs' }[summary.setup.kind] : uiRole(summary.roleId), mode: 'M3',
     ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
-    ...setupQueueGroup(summary, game?.actions, uiRole),
+    ...setupQueueGroup(summary, game?.actions, uiRole, game?.players.find(player => player.seat === summary.actorSeat)?.role),
     stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
     targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
     eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,
@@ -272,17 +273,6 @@ export function projectSnapshot({
     ...(viewer === 'player' && game?.self?.role ? (() => {
       const ownRoleId = game.self.role;
       const ownRole = uiRole(ownRoleId);
-      const ownInfos = ownInformationEntries(journal.entries, selfSeat);
-      const grantedFromBoffin = ownInfos.flatMap(entry =>
-        entry.event.actualMessage.type === 'abilityGrant' && entry.event.actualMessage.direction === 'received'
-          ? [uiRole(entry.event.actualMessage.role)] : [],
-      );
-      const alchemistRole = ownRoleId === 'alchemist'
-        ? (() => {
-          const latestFormula = ownInfos.findLast(entry => entry.event.actualMessage.type === 'roleInPlay');
-          return latestFormula?.event.actualMessage.type === 'roleInPlay' ? [uiRole(latestFormula.event.actualMessage.role)] : [];
-        })()
-        : [];
       const hermitRoles = ownRoleId === 'hermit' && setup?.script?.roles
         ? setup.script.roles
           .filter(id => id !== 'hermit' && id !== 'drunk' && latest?.roles.find(role => role.id === id)?.team === 'outsider')
@@ -290,8 +280,7 @@ export function projectSnapshot({
         : [];
       const extraRoles = [...new Set([
         ...(game.self.dayAbilities ?? []).map(item => uiRole(item.role)),
-        ...grantedFromBoffin,
-        ...alchemistRole,
+        ...knownExtraAbilities(journal.entries, selfSeat, ownRoleId).map(uiRole),
         ...hermitRoles,
       ].filter(id => id && id !== ownRole))];
       return {
@@ -311,9 +300,7 @@ export function projectSnapshot({
     voteResults: game?.nominations.flatMap<VoteResult>(item =>
       typeof item.votes === 'number'
         ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
-        : item.tallyConcealed
-          ? [{ actorId: String(item.nominator), targetId: String(item.nominee), tallyConcealed: true as const }]
-          : [],
+        : [],
     ) ?? [],
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
     candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),

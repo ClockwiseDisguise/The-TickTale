@@ -331,7 +331,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const knownIdentityOrigins = new Map<number, NonNullable<DayAbilityKnowledgeInput['identityOrigin']>>();
   const knownIdentityChanges = new Map<number, number>();
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
-  const cardState = createActionCardState(seat => knowledge.get(seat)?.role);
+  const cardState = createActionCardState(seat => knowledge.get(seat)?.role, seat => engine.state.players.find(player => player.seat === seat)?.role);
   let cardJournalHead = 0;
   function captureCards() {
     const entries = engine.state.journal.entries;

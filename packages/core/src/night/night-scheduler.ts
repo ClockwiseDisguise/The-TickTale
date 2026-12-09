@@ -53,7 +53,7 @@ export interface NightProgress extends NightInsertOptions {
   readonly state: 'queued' | 'running' | 'completed' | 'skipped';
 }
 export interface NightScheduler {
-  insertSystem(role: string, plan: import('../system/system-ability.js').SystemNightPlan, run: () => Promise<void>): void;
+  insertSystem(role: string, plan: import('../system/system-ability.js').SystemNightPlan, run: (groupId: string) => Promise<void>): void;
   /** 夜晚结束后变成 true，之后表就不能再改了。 */
   readonly closed: boolean;
 

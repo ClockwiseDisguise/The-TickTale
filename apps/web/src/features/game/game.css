@@ -1678,3 +1678,347 @@
   }
 }
 .remote-game-notice{position:fixed;bottom:24px;left:50%;z-index:60;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--text);font-size:.875rem;line-height:1.5;text-align:center;overflow-wrap:anywhere;box-shadow:0 8px 24px #070d1647;pointer-events:none}
+
+.table-status__identity{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:6px;
+}
+.table-public-claim-trigger{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 11px;
+  border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--gold) 36%,transparent);
+  background:color-mix(in srgb,var(--gold) 10%,var(--surface));
+  color:var(--gold);
+  font-size:.8125rem;
+  font-weight:500;
+  line-height:1.4;
+  cursor:pointer;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .12s ease;
+}
+.table-public-claim-trigger:hover:not(:disabled){
+  background:color-mix(in srgb,var(--gold) 18%,var(--surface));
+  border-color:color-mix(in srgb,var(--gold) 62%,transparent);
+}
+.table-public-claim-trigger:active:not(:disabled){
+  transform:translateY(1px);
+}
+.table-public-claim-trigger:disabled{
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+.public-claim-modal{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.public-claim-roles{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.public-claim-role{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 11px 6px 8px;
+  border-radius:10px;
+  border:1px solid var(--line-subtle);
+  background:var(--surface-soft);
+  color:var(--text);
+  font-size:.875rem;
+  cursor:pointer;
+  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease;
+}
+.public-claim-role:hover{
+  border-color:color-mix(in srgb,var(--gold) 45%,var(--line));
+}
+.public-claim-role.is-active{
+  border-color:var(--gold);
+  background:color-mix(in srgb,var(--gold) 13%,var(--surface));
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 35%,transparent);
+}
+.public-claim-role.is-unavailable:not(.is-active){
+  opacity:.62;
+}
+.public-claim-role__name{
+  font-weight:500;
+}
+.public-claim-role__tag{
+  padding:1px 6px;
+  border-radius:999px;
+  background:var(--surface);
+  border:1px solid var(--line-subtle);
+  color:var(--muted);
+  font-size:.7rem;
+}
+
+.public-claim-card{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  padding:16px;
+  border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--gold) 24%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 6%,var(--surface-soft)),var(--surface));
+}
+.public-claim-card__head{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--line-subtle);
+}
+.public-claim-card__title{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+}
+.public-claim-card__heading{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.public-claim-card__heading h3{
+  margin:0;
+  font-size:1.05rem;
+  color:var(--text);
+}
+.public-claim-card__timing{
+  padding:2px 8px;
+  border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--gold) 32%,transparent);
+  background:color-mix(in srgb,var(--gold) 10%,transparent);
+  color:var(--gold);
+  font-size:.75rem;
+}
+.public-claim-card__desc{
+  margin:0;
+  font-size:.875rem;
+  line-height:1.5;
+  color:var(--muted);
+}
+.public-claim-card__body{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.public-claim-card__notice{
+  margin:0;
+  padding:9px 12px;
+  border-radius:8px;
+  border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line));
+  background:color-mix(in srgb,var(--gold) 8%,var(--surface));
+  color:var(--gold);
+  font-size:.875rem;
+  line-height:1.45;
+}
+.public-claim-section{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.public-claim-section__label{
+  margin:0;
+  font-size:.8125rem;
+  color:var(--muted);
+}
+.public-claim-seats{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(116px,1fr));
+  gap:8px;
+}
+.public-claim-seat{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 10px;
+  border-radius:9px;
+  border:1px solid var(--line-subtle);
+  background:var(--surface-soft);
+  color:var(--text);
+  font-size:.875rem;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease;
+}
+.public-claim-seat:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--gold) 50%,var(--line));
+}
+.public-claim-seat.is-selected{
+  border-color:var(--gold);
+  background:color-mix(in srgb,var(--gold) 15%,var(--surface));
+}
+.public-claim-seat.is-dead{
+  opacity:.72;
+}
+.public-claim-seat:disabled{
+  opacity:.4;
+  cursor:not-allowed;
+}
+.public-claim-seat__num{
+  flex-shrink:0;
+  color:var(--gold);
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+}
+.public-claim-seat__name{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.public-claim-seat__dead{
+  margin-left:auto;
+  flex-shrink:0;
+  font-size:.7rem;
+  color:var(--muted);
+}
+.public-claim-seat__check{
+  margin-left:auto;
+  flex-shrink:0;
+  color:var(--gold);
+}
+.public-claim-builder{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.public-claim-builder select{
+  flex:1 1 130px;
+  min-width:120px;
+  padding:7px 10px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--text);
+  font-size:.875rem;
+}
+.public-claim-segment{
+  display:inline-flex;
+  border-radius:8px;
+  border:1px solid var(--line);
+  overflow:hidden;
+}
+.public-claim-segment button{
+  padding:6px 12px;
+  border:0;
+  background:var(--surface);
+  color:var(--muted);
+  font-size:.8125rem;
+  cursor:pointer;
+}
+.public-claim-segment button.is-active{
+  background:color-mix(in srgb,var(--gold) 20%,var(--surface));
+  color:var(--gold);
+  font-weight:600;
+}
+.public-claim-callout{
+  margin:0;
+  padding:10px 12px;
+  border-radius:8px;
+  border:1px solid var(--line-subtle);
+  background:var(--surface-soft);
+  color:var(--muted);
+  font-size:.875rem;
+  line-height:1.5;
+}
+
+.ruling-target-card{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:11px 13px;
+  border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--gold) 24%,var(--line-subtle));
+  background:color-mix(in srgb,var(--gold) 5%,var(--surface-soft));
+}
+.ruling-target-card__row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  font-size:.875rem;
+}
+.ruling-target-card__label{
+  color:var(--muted);
+  flex-shrink:0;
+}
+.ruling-target-card__value{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--text);
+  font-weight:500;
+}
+.ruling-target-card__role{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--gold);
+  font-weight:500;
+}
+.ruling-target-card__tag{
+  padding:1px 6px;
+  border-radius:999px;
+  border:1px solid var(--line-subtle);
+  background:var(--surface);
+  color:var(--muted);
+  font-size:.72rem;
+  font-weight:400;
+}
+
+.outsider-adjust-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:8px 11px;
+  border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--gold) 22%,var(--line-subtle));
+  background:color-mix(in srgb,var(--gold) 5%,var(--surface-soft));
+}
+.outsider-adjust-bar__label{
+  font-size:.8125rem;
+  color:var(--muted);
+}
+.outsider-adjust-bar__pills{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.outsider-adjust-pill{
+  min-width:38px;
+  padding:4px 11px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--text);
+  font-size:.8125rem;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease,color .15s ease;
+}
+.outsider-adjust-pill:hover:not(:disabled){
+  border-color:color-mix(in srgb,var(--gold) 55%,var(--line));
+}
+.outsider-adjust-pill.is-active{
+  border-color:var(--gold);
+  background:color-mix(in srgb,var(--gold) 18%,var(--surface));
+  color:var(--gold);
+  font-weight:600;
+}
+.outsider-adjust-pill:disabled{
+  opacity:.45;
+  cursor:not-allowed;
+}

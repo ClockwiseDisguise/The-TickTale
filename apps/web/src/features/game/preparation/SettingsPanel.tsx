@@ -1,17 +1,98 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
 import type { ScriptDto } from '@ticktale/protocol';
-import { Field } from '../../../shared/ui/Field';
-import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { RoleSelection } from '../selection/SelectionChoices';
-import { isPerceivedRole } from '../seats/perceivedRole';
+import { hasSeatRoleChoice } from '../seats/perceivedRole';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
 import { ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 import { playerName } from '../text/playerName';
+
+type OutsiderAdjustmentItem = NonNullable<RoomSnapshot['outsiderAdjustments']>[number];
+interface MergedOutsiderOption {
+  total: number;
+  assignments: { seat: number; value: number }[];
+}
+
+function mergeOutsiderOptions(items: readonly OutsiderAdjustmentItem[]): MergedOutsiderOption[] {
+  if (!items.length) return [];
+  let combos: { total: number; assignments: { seat: number; value: number }[] }[] = [{ total: 0, assignments: [] }];
+  for (const item of items) {
+    const next: typeof combos = [];
+    for (const combo of combos) {
+      for (const option of item.options) {
+        next.push({ total: combo.total + option, assignments: [...combo.assignments, { seat: item.seat, value: option }] });
+      }
+    }
+    combos = next;
+  }
+  const byTotal = new Map<number, MergedOutsiderOption>();
+  for (const combo of combos) {
+    if (!byTotal.has(combo.total)) byTotal.set(combo.total, combo);
+  }
+  return [...byTotal.values()].sort((a, b) => a.total - b.total);
+}
+
+function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
+  snapshot: RoomSnapshot;
+  disabled: boolean;
+  send: PanelProps['send'];
+}) {
+  const items = snapshot.outsiderAdjustments ?? [];
+  const merged = useMemo(() => mergeOutsiderOptions(items), [items]);
+  const allSelected = items.length > 0 && items.every(item => item.value !== undefined);
+  const appliedSum = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
+  const activeTotal = allSelected ? appliedSum : undefined;
+  const currentOutsiders = snapshot.distribution?.current?.outsider;
+  const targetOutsiders = snapshot.distribution?.target?.outsider;
+  const lastSnapKey = useRef<string | undefined>(undefined);
+
+  const applyOption = (option: MergedOutsiderOption) => {
+    for (const { seat, value } of option.assignments) {
+      const current = items.find(item => item.seat === seat)?.value;
+      if (current !== value) {
+        send({ type: 'outsiderAdjustment', id: String(seat), value });
+      }
+    }
+  };
+
+  // Auto-snap to the matching legal delta when the storyteller places/changes outsiders directly.
+  useEffect(() => {
+    if (disabled || !merged.length || currentOutsiders === undefined || targetOutsiders === undefined) return;
+    const baseOutsiders = targetOutsiders - appliedSum;
+    const neededDelta = currentOutsiders - baseOutsiders;
+    const snapKey = `${items.map(i => `${i.seat}:${i.options.join(',')}`).join('|')}@${currentOutsiders}`;
+    if (lastSnapKey.current === snapKey) return;
+    lastSnapKey.current = snapKey;
+    if (activeTotal === neededDelta) return;
+    const match = merged.find(option => option.total === neededDelta);
+    if (match && allSelected) {
+      applyOption(match);
+    }
+  }, [disabled, merged, currentOutsiders, targetOutsiders, appliedSum, activeTotal, allSelected, items]);
+
+  if (!merged.length) return null;
+
+  return <div className="outsider-adjust-bar" role="radiogroup" aria-label="调整外来者数量">
+    <span className="outsider-adjust-bar__label">外来者调整</span>
+    <div className="outsider-adjust-bar__pills">
+      {merged.map(option => {
+        const selected = activeTotal === option.total;
+        const label = option.total === 0 ? '0' : option.total > 0 ? `+${option.total}` : String(option.total);
+        return <button key={option.total} type="button" role="radio" aria-checked={selected}
+          disabled={disabled}
+          className={`outsider-adjust-pill${selected ? ' is-active' : ''}`}
+          onClick={() => applyOption(option)}>
+          {label}
+        </button>;
+      })}
+    </div>
+  </div>;
+}
 
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
   const blocked = remoteWriteBlocked(snapshot);
@@ -28,14 +109,15 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
 export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void }) {
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
+  const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   if (!isStoryteller(snapshot)) return null;
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
   const ended = snapshot.phase === 'finished';
   const writeBlocked = remoteWriteBlocked(snapshot);
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
-  // 酒鬼/疯子的认知角色在座位环入口设置，设置面板不再重复。
-  const perceivedSeats = snapshot.secretSeats.filter(secret => isPerceivedRole(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
+  // 座位右上角已提供的角色选择不在设置面板重复。
+  const cornerChoiceSeats = snapshot.secretSeats.filter(secret => hasSeatRoleChoice(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
   const changeScript = (script: ScriptDto) => {
     const action = () => send({ type: 'script', script });
     if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action);
@@ -55,16 +137,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
         <button className="button button--secondary" disabled={writeBlocked || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button>
       </div>
       <AllocationCounts snapshot={snapshot} />
-      {!locked && snapshot.setupChoices.filter(choice => !perceivedSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
-      {!locked && snapshot.outsiderAdjustments?.map(({ seat, options, value }) => <Field key={seat}
-        label={`${playerName(seat, snapshot.seats.find(item => item.number === seat)?.name)} · 调整外来者数量`}>
-        <select value={value ?? ''} disabled={writeBlocked} onChange={event => {
-          if (event.target.value !== '') send({ type: 'outsiderAdjustment', id: String(seat), value: Number(event.target.value) });
-        }}>
-          <option value="" disabled>请选择调整量</option>
-          {options.map(option => <option key={option} value={option}>{option === 0 ? '不调整（0）' : option > 0 ? `+${option}` : option}</option>)}
-        </select>
-      </Field>)}
+      {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
+      {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
       statusText={locked ? '自动保存' : '分发时生效'}
@@ -83,5 +157,16 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
+    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <section className="game-section">
+      <h3>异常结束对局</h3>
+      <p className="muted settings-hint">选定获胜阵营后提前结束本局并保存结算。</p>
+      <div className="force-finish-row">
+        <div className="button-row">
+          <label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label>
+          <label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label>
+        </div>
+        <button type="button" className="button button--danger button--small" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button>
+      </div>
+    </section>}
   </div>;
 }

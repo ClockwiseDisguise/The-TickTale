@@ -200,8 +200,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
           const key = `${system.id}:${plan.key}:${plan.actorSeat}`;
           if (scheduledSystems.has(key)) continue;
           scheduledSystems.add(key);
-          scheduler.insertSystem(system.id, plan, () => contexts.runSystemAction(system.id, plan,
-            `system:${state.dayNumber + 1}:${system.id}:${plan.key}:${plan.actorSeat}`));
+          scheduler.insertSystem(system.id, plan, groupId => contexts.runSystemAction(system.id, plan, groupId));
         }
       }
     };

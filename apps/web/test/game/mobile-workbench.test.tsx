@@ -116,6 +116,17 @@ it('applies a lunatic disguise from the seat marker without opening the settings
   expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Imp' }]);
 });
 
+it.each([true, false])('sets the Alchemist ability from the seat corner (compact=%s)', small => {
+  compact = small;
+  const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole: 'Alchemist', trueFaction: 'good', drunk: false, poisoned: false }],
+    setupChoices: [{ seat: 1, id: 'ability', prompt: '炼金术士能力', candidates: ['Poisoner'] }] }));
+  if (small) navigate('圆桌');
+  fireEvent.click(screen.getByRole('button', { name: '设置1号炼金术士能力' }));
+  fireEvent.click(screen.getByRole('button', { name: /^投毒者：/ }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'ability', text: 'Poisoner' }]);
+  expect(screen.getByRole('tab', { name: small ? '座位' : '对局状态' }).getAttribute('aria-selected')).toBe('true');
+});
+
 it('maps AI-host preparation to five fixed destinations without a More drawer', () => {
   mount(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '日志']);
@@ -174,18 +185,25 @@ it('cancels a selection back to its origin and restores the original draft', () 
   expect(screen.queryByRole('button', { name: '完成返回' })).toBeNull();
 });
 
-it.each([
-  ['裁定死亡', '选择裁定死亡的玩家', '裁定死亡'],
-  ['疯狂判定', '选择疯狂裁定对象', '提交疯狂判定'],
-])('returns focus to the original %s submission after picking its player in the daytime deck', async (tabLabel, picker, submitLabel) => {
-  mount(hostSnapshot({ phase: 'day', dayStage: 'chat' }));
+it('returns focus to the Yaggababble kill submission after picking its player in the daytime deck', async () => {
+  mount(hostSnapshot({
+    phase: 'day',
+    dayStage: 'chat',
+    storytellerPhraseTools: [{
+      kind: 'yaggababble',
+      seatId: 's7',
+      phraseKey: 'yaggababble.phrase:今天天气真好',
+      text: '今天天气真好',
+      triggeredToday: 1,
+      killsUsedToday: 0,
+    }],
+  }));
   navigate('决策');
-  fireEvent.click(screen.getByRole('tab', { name: tabLabel }));
-  if (tabLabel === '疯狂判定') fireEvent.change(screen.getByRole('textbox'), { target: { value: '公开声称的信息与疯狂要求不符' } });
-  fireEvent.click(screen.getByRole('button', { name: picker }));
+  fireEvent.click(screen.getByRole('tab', { name: /牙噶巴卜/ }));
+  fireEvent.click(screen.getByRole('button', { name: '选择牙噶巴卜死亡目标' }));
   fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
   fireEvent.click(screen.getByRole('button', { name: '完成返回' }));
-  const submit = screen.getByRole<HTMLButtonElement>('button', { name: submitLabel });
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: /发动牙噶巴卜死亡/ });
   expect(submit.disabled).toBe(false);
   await waitFor(() => expect(document.activeElement).toBe(submit));
 });

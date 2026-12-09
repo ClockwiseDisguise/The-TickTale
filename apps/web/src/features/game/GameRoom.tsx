@@ -42,7 +42,7 @@ import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
 import type { Selection } from './selection/types';
 import { ChatPanel } from './panels/ChatPanel';
-import { DeclarationPanel } from './day/DeclarationPanel';
+import { PublicClaimModal, canOpenPublicClaim } from './day/PublicClaimModal';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
 import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
@@ -189,6 +189,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [renameOpen, setRenameOpen] = useState(false);
   const [setKeyOpen, setSetKeyOpen] = useState(false);
   const [distributionOpen, setDistributionOpen] = useState(false);
+  const [publicClaimOpen, setPublicClaimOpen] = useState(false);
   const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
   const [reviewSeatId, setReviewSeatId] = useState<string>();
@@ -220,7 +221,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const preferSettings = (snapshot.storytellerKind === 'human' && host) || aiHostSettings || speechHost;
   const tabs: { id: RoomTab; name: string }[] = host
     ? [{ id: 'decisions', name: '能力决策' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }, { id: 'settings', name: '对局设置' }]
-    : [{ id: 'role', name: '我的角色' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }, { id: 'declaration', name: '公开声明' }];
+    : [{ id: 'role', name: '我的角色' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }];
   if (snapshot.storytellerKind === 'ai' && !host) tabs.push({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
   else if (!host && speechHost) tabs.push({ id: 'settings', name: '对局设置' });
   if (snapshot.phase === 'finished') tabs.unshift({ id: 'settlement', name: '本局结算' });
@@ -241,10 +242,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   useEffect(() => {
     if (!publicDeclarationOpen) return;
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
-    setConfirmation(null); setDistributionOpen(false); setManagedSeat(null); setViewedMember(null); setRenameOpen(false); setSetKeyOpen(false);
+    setConfirmation(null); setDistributionOpen(false); setPublicClaimOpen(false); setManagedSeat(null); setViewedMember(null); setRenameOpen(false); setSetKeyOpen(false);
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [publicDeclarationOpen]);
-  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active, publicDeclarationOpen || !!confirmation || distributionOpen || !!managedSeat || !!viewedMember);
+  const showPublicClaimEntry = canOpenPublicClaim(snapshot);
+  useEffect(() => { if (!showPublicClaimEntry) setPublicClaimOpen(false); }, [showPublicClaimEntry]);
+  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active, publicDeclarationOpen || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat || !!viewedMember);
   const preparing = isPreparing(snapshot);
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
   function canManageAiSeatsIn(state: RoomSnapshot) {
@@ -663,7 +666,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         return <ChatPanel room={viewRoom} snapshot={snapshot} chat={adapter.chat} now={now}
           active={active} visible={active && !publicDeclarationOpen && !dynamicHidden && dynamicTab === 'chat'} onUnreadChange={setChatUnread} />;
       case 'declaration':
-        return <DeclarationPanel {...common} />;
+        return null;
       case 'vote':
         return <VotingPanel {...common} confirm={confirm} decisionCard={!host && snapshot.phase === 'day' && snapshot.myAction?.decision && snapshot.myAction.canAnswer ? <ActionCard action={snapshot.myAction} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : undefined} />;
       case 'role':
@@ -728,6 +731,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
               compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
               review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: relatedReviewSeats } : undefined}
               seatNotes={seatNotes.notes}
+              onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setPublicClaimOpen(true) : undefined}
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
               onManage={seat => snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
@@ -772,7 +776,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         current={activeMobileView === 'table' ? 'table' : dynamicTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={dealing || !!confirmation || distributionOpen || !!managedSeat} onView={() => {
+    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={dealing || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat} onView={() => {
       setSelection(null); selectionOrigin.current = null; showDynamic('role');
       cancelAnimationFrame(navigationFrame.current ?? 0);
       navigationFrame.current = requestAnimationFrame(() => {
@@ -787,6 +791,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction}
       selfSeatId={snapshot.selfSeatId} seats={snapshot.seats}
       onDone={() => setRevealedGameId(snapshot.gameId)} />}
+    {active && !publicDeclarationOpen && publicClaimOpen && showPublicClaimEntry && <PublicClaimModal snapshot={snapshot} send={send} onClose={() => setPublicClaimOpen(false)} />}
     {active && !publicDeclarationOpen && renameOpen && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
       onClose={() => setRenameOpen(false)} onSubmit={title => send({ type: 'renameRoom', text: title }, () => setRenameOpen(false))} />}
     {active && !publicDeclarationOpen && seatNotesActive && noteSeatId && (() => {

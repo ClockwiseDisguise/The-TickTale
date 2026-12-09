@@ -59,6 +59,8 @@ interface ActionCardBase extends ActionPresentationRef, ChoicePresentation {
   readonly stage: CardStage;
   readonly actorSeat?: number;
   readonly displayRoleId?: string;
+  /** Owner's identity at the time of the action, scoped to the card's viewer. */
+  readonly ownerRoleId?: string;
   readonly revision: number;
   readonly canSubmit: boolean;
   readonly decisionId?: string;

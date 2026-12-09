@@ -50,7 +50,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     const event = entry.event;
     if (nativeEventIds.has(entry.id) || (event.type !== 'choice.made' && event.type !== 'choice.passed')) continue;
     const phaseKey: TimelineItem['phaseKey'] = `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`;
-    timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, actionId: visibleActionId(entry.actionId), actorId: String(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
+    timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, eventId: entry.id, actionId: visibleActionId(entry.actionId), actorId: String(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
       cardStage: snapshot.phaseCompletions?.some(completion => completion.phaseKey === phaseKey) ? 'completed' : 'accepted',
       grantedByOther: event.grantedByOther,
       choiceOperation: event.choiceOperation, choiceIndex: event.choiceIndex, choiceTotal: event.choiceTotal,
@@ -111,7 +111,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;
-        if (info) return <ActionCard action={{ id: item.id, phaseKey: item.phaseKey, actionId: info.actionId,
+        if (info) return <ActionCard action={{ id: item.id, eventId: info.eventId, phaseKey: item.phaseKey, actionId: info.actionId,
           actorId: snapshot.selfSeatId ?? '', roleId: info.sourceRoleId, mode: 'M3', stage: 'complete', status: 'done', cardStage: 'delivered',
           targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], information: info,
         }} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;

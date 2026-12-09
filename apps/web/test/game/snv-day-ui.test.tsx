@@ -33,14 +33,21 @@ it('杂耍艺人可在角色声明中选择玩家与角色后公开猜测', () =
   fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(send).toHaveBeenCalledWith({ type: 'jugglerClaim', ids: ['s2'], roleIds: ['Imp'], intentId: expect.any(String) });
 });
-it('说书人可以通过目标与证据发起疯狂裁定', () => {
-  const snapshot = hostSnapshot({ phase: 'night' });
-  const send = vi.fn(() => true); let choice: Parameters<BeginSelection>[0] | undefined;
-  render(<DecisionsPanel snapshot={snapshot} room={room} send={send} begin={value => { choice = value; }} now={0} confirm={(_title, _body, action) => action()} />);
-  fireEvent.click(screen.getByText('疯狂判定'));
-  fireEvent.click(screen.getByRole('button', { name: '选择疯狂裁定对象' })); act(() => choice!.complete(['s2']));
+it('说书人可以通过施加者专属疯狂卡针对被洗脑玩家发起疯狂裁定', () => {
+  const base = hostSnapshot({ phase: 'day', dayStage: 'chat', round: 1 });
+  const snapshot = {
+    ...base,
+    secretSeats: base.secretSeats.map((s, i) => i === 5 ? { ...s, trueRole: 'Cerenovus' } : s),
+    journal: [{
+      id: 'j-mad-1', seq: 1, day: 1, phase: 'night' as const, category: 'ability' as const, audience: { kind: 'seat' as const, seat: 2 },
+      event: { type: 'information.received' as const, channel: 'ability' as const, recipientSeat: 2, actualMessage: { type: 'madness' as const, source: 'cerenovus' as const, role: 'washerwoman', untilDawn: 2 } },
+    }],
+  };
+  const send = vi.fn(() => true);
+  render(<DecisionsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => action()} />);
+  expect(screen.getByRole('tab', { name: /洗脑师/ })).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox', { name: '疯狂行为证据' }), { target: { value: '公开否认指定身份' } });
-  fireEvent.click(screen.getByRole('button', { name: '提交疯狂判定' }));
+  fireEvent.click(screen.getByRole('button', { name: '判定洗脑师疯狂效果' }));
   expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's2', text: '公开否认指定身份', intentId: expect.any(String) });
 });
 

@@ -21,6 +21,7 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       ...(current ?? { mode: 'M3', stage: 'complete', targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] }),
       id: card.cardId, cardId: card.cardId, eventId: card.eventId, actionId: card.actionId, parentActionId: card.parentActionId,
       groupId: card.groupId, phaseKey: card.phaseKey, stepIndex: card.stepIndex, revision: card.revision,
+      ...(card.ownerRoleId ? { ownerRoleId: uiRole(card.ownerRoleId) } : {}),
       choiceOperation: card.choiceOperation ?? current?.choiceOperation, choiceIndex: card.choiceIndex ?? current?.choiceIndex, choiceTotal: card.choiceTotal ?? current?.choiceTotal,
       cardStage: card.decisionId && accepted.has(card.decisionId) ? 'accepted' : card.decisionId && submitting.has(card.decisionId) ? 'submitting' : stage,
       content, grantedByOther: card.grantedByOther ?? current?.grantedByOther, cardFamily: card.family, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: current?.roleId.startsWith('__') ? current.roleId : uiRole(card.displayRoleId),

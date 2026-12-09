@@ -38,7 +38,7 @@ const cardBase = {
   ...actionPresentationRefSchema.shape, cardId: causalId, phaseKey: phaseKeySchema,
   family: z.enum(['target', 'value', 'review', 'editor', 'result']),
   stage: z.enum(['waitingPlayer', 'editing', 'submitting', 'accepted', 'awaitingRuling', 'settled', 'completed', 'delivered', 'skipped', 'failed']),
-  actorSeat: seatSchema.optional(), displayRoleId: identifierSchema.optional(), revision: z.number().int().nonnegative().safe(),
+  actorSeat: seatSchema.optional(), displayRoleId: identifierSchema.optional(), ownerRoleId: identifierSchema.optional(), revision: z.number().int().nonnegative().safe(),
   canSubmit: z.boolean(), decisionId: z.string().min(1).max(200).optional(), content: cardContentSchema,
 };
 export const actionCardSchema = z.discriminatedUnion('viewer', [

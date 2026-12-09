@@ -5,6 +5,7 @@ import { plagueDoctor } from '../src/outsiders/plague-doctor.js';
 import { boffin } from '../src/minions/boffin.js';
 import { pixie } from '../src/townsfolk/pixie.js';
 import { hermit } from '../src/outsiders/hermit.js';
+import { hatter } from '../src/outsiders/hatter.js';
 import { poisoner } from '../src/minions/poisoner.js';
 
 const st = { kind: 'storyteller' as const };
@@ -15,6 +16,7 @@ async function fixture(role: CharacterPlugin, options: {
   seats?: string[];
   decide?: (q: Record<string, any>, req: DecisionRequest<unknown>) => unknown;
   driver?: (ctx: PluginContext) => Promise<void>;
+  onNightProgress?: Parameters<typeof createGameEngine>[0]['onNightProgress'];
 } = {}) {
   let control!: PluginContext;
   const requests: DecisionRequest<unknown>[] = [];
@@ -23,6 +25,7 @@ async function fixture(role: CharacterPlugin, options: {
   const plugins = [idle('villager'), idle('other'), idle('minion', 'minion'), idle('demon', 'demon'), driver, role, ...(options.extras ?? [])];
   const registry = makeRegistry(plugins);
   const engine = createGameEngine({ registry, random: { next: () => 0, int: min => min, pick: a => a[0]!, shuffle: a => a },
+    onNightProgress: options.onNightProgress,
     gateway: { closed: false, open: req => {
       requests.push(req as DecisionRequest<unknown>);
       const q = req.question as Record<string, any>;
@@ -136,6 +139,30 @@ describe('Pixie adjudicated madness', () => {
 });
 
 describe('Hermit composable Outsiders', () => {
+  it.each(['day', 'night'] as const)('does not schedule Hatter choices for a living Hermit, but triggers them after a %s death', async deathPhase => {
+    const scheduled: string[] = [];
+    const h = await fixture(hermit, { extras: [hatter],
+      onNightProgress: progress => { if (progress.state === 'queued') scheduled.push(progress.roleId); },
+      decide: q => q.type === 'chooseRole' ? null : undefined,
+    });
+    expect(h.engine.state.players[0]?.alive).toBe(true);
+    expect(scheduled).not.toContain('hatter');
+    await h.next();
+    expect(scheduled).not.toContain('hatter');
+    if (deathPhase === 'day') await h.engine.dispatch({ type: 'enterDay', actor: st });
+    const beforeDeath = h.requests.length;
+    await h.control().kill({ seat: 1, alive: true });
+    expect(h.engine.state.players[0]?.alive).toBe(false);
+    if (deathPhase === 'day') {
+      expect(h.requests).toHaveLength(beforeDeath);
+      await h.engine.dispatch({ type: 'endDay', actor: st });
+      await h.engine.dispatch({ type: 'enterNight', actor: st });
+      expect(scheduled).toContain('hatter');
+    }
+    expect(h.requests.slice(beforeDeath).filter(request => (request.question as { type?: string }).type === 'chooseRole')
+      .map(request => request.ownerSeat)).toEqual([4, 5]);
+  });
+
   it('grants every script Outsider with independent state and keeps only after-death abilities', async () => {
     const seen: number[] = [];
     const a: CharacterPlugin = { id: 'a-outsider', team: 'outsider', firstNightOrder: 40, hooks: { onFirstNight: async ctx => { await ctx.update(d => { d.state.uses = 1; }); seen.push(ctx.state.uses as number); } } };

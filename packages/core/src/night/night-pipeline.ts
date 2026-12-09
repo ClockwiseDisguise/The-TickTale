@@ -169,7 +169,7 @@ export async function runNight(
     let entry = scheduler.takeNext();
     while (entry && state.status !== 'ended') {
       if (entry.kind === 'system') {
-        await entry.runSystem?.();
+        await entry.runSystem?.(entry.id!);
         deps.refreshSystems?.();
         entry = scheduler.takeNext();
         continue;

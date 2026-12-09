@@ -117,6 +117,20 @@ it('offers the lunatic demon disguise on the seat until roles are dealt', () => 
   expect(screen.queryByRole('img', { name: /疯子认知角色/ })).toBeNull();
 });
 
+it('offers the Alchemist ability in the seat corner and shows the selected Minion', () => {
+  const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'ability', prompt: '炼金术士能力', candidates: ['Poisoner'], value: 'Poisoner' }] });
+  snapshot.secretSeats[0] = { id: 's1', presetRole: 'Alchemist', trueFaction: 'good', drunk: false, poisoned: false };
+  const change = vi.fn();
+  const props = { snapshot, selection: null, onChoose() {}, onSeat() {}, onManage() {}, onPerceivedRole: change, now: 0 };
+  const view = render(<SeatRing {...props} />);
+  const marker = screen.getByRole('button', { name: '设置1号炼金术士能力' });
+  expect(marker.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Poisoner.webp');
+  fireEvent.click(marker);
+  expect(change).toHaveBeenCalledWith(snapshot.seats[0]);
+  view.rerender(<SeatRing {...props} snapshot={{ ...snapshot, rolesDealt: true }} />);
+  expect(screen.queryByRole('button', { name: '设置1号炼金术士能力' })).toBeNull();
+});
+
 it.each(['night', 'finished'] as const)('uses only public drunk information for the player view during %s', phase => {
   const snapshot = playerSnapshot({phase});
   if(phase==='finished') snapshot.seats[0]={...snapshot.seats[0]!,revealedRole:'Drunk',perceivedReveal:'Washerwoman'};

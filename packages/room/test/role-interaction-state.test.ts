@@ -19,6 +19,32 @@ const receiptEvent: Extract<JournalEntry['event'], { type: 'information.received
     actualMessage: { type: 'playerRole', player: { seat: 2 }, role: 'empath' } };
 const receipt = delivery(2, receiptEvent);
 
+it('preserves a known acquired choice role and the owner identity when the card was created', () => {
+  let identity = 'philosopher';
+  const cards = createActionCardState(() => identity);
+  cards.opened({ ...choice(), question: { type: 'choosePlayer', roleId: 'monk' } }, { phase: 'night', day: 1 });
+  identity = 'other';
+  const card = cards.project({ kind: 'player', seat: 1 })[0]!;
+  expect(card).toMatchObject({ displayRoleId: 'monk', ownerRoleId: 'philosopher' });
+  expect(actionCardSchema.parse(card)).toMatchObject({ ownerRoleId: 'philosopher' });
+});
+
+it('preserves a storyteller action owner before a later character change', () => {
+  let identity = 'monk';
+  const cards = createActionCardState(() => identity);
+  cards.observe(delivery(1, { type: 'action.started', abilityKey: 'protection', role: 'monk', mode: 'actual' }, { actorSeat: 1 }));
+  identity = 'philosopher';
+  cards.observe(delivery(2, acceptedChoiceEvent, { actorSeat: 1 }));
+  expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({ ownerRoleId: 'monk' });
+});
+
+it('uses the recorded source identity when a self-transformation is observed later', () => {
+  const cards = createActionCardState(() => 'imp');
+  cards.observe(delivery(1, { type: 'action.started', abilityKey: 'takeover', role: 'scarlet-woman', sourceRole: 'alchemist', mode: 'actual' }, { actorSeat: 1 }));
+  cards.observe(delivery(2, { type: 'action.resolved', abilityKey: 'takeover', role: 'scarlet-woman', outcome: 'effective' }, { actorSeat: 1 }));
+  expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({ ownerRoleId: 'alchemist' });
+});
+
 it('marks only initial identity receipts as a separate setup action without changing player delivery', () => {
   const cards = createActionCardState(() => 'washerwoman');
   const event = { type: 'information.received' as const, recipientSeat: 1, channel: 'setup' as const,

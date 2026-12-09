@@ -49,7 +49,7 @@ it('keeps system entries when the queue anchor dies, changes role or has its own
   scheduler.controlFor(1,'b').suppress({seat:1,alive:false});
   const entry = scheduler.takeNext();
   expect(entry?.kind).toBe('system');
-  await entry?.runSystem?.();
+  await entry?.runSystem?.(entry.id!);
   expect(completed).toBe(true);
   expect(scheduler.takeNext()).toBeUndefined();
 });

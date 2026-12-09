@@ -5,19 +5,21 @@ import { roleById } from '../../../shared/roles/catalog';
 type Scheduled = GameDto['actions'][number];
 const setupRole = { minionRecognition: '__minions', demonRecognition: '__demon', demonBluffs: '__bluffs' } as const;
 
-export function setupQueueGroup(summary: Scheduled, schedule: readonly Scheduled[] = [], uiRole: (id: string | undefined) => string = id => id ?? ''): { groupId: string; queueLabel?: string; queueRoleId?: string } {
+export function setupQueueGroup(summary: Scheduled, schedule: readonly Scheduled[] = [], uiRole: (id: string | undefined) => string = id => id ?? '', actorRoleId?: string): { groupId: string; queueLabel?: string; queueRoleId?: string } {
   const recognition = summary.setup?.kind === 'minionRecognition' || summary.setup?.kind === 'demonRecognition';
-  if (recognition) return { groupId: `recognition:${summary.night}:${summary.actorSeat}`, queueLabel: '邪恶互认', queueRoleId: '__recognition' };
+  if (recognition) return { groupId: `recognition:${summary.night}`, queueLabel: '邪恶互认', queueRoleId: '__recognition' };
   if (summary.setup?.kind === 'demonBluffs') {
-    const own = schedule.find(item => item.night === summary.night && item.actorSeat === summary.actorSeat && item.roleId === summary.roleId && !item.setup && !item.id.startsWith('decision-action:'));
-    const role = uiRole(summary.roleId);
-    return { groupId: own?.id ?? summary.id, queueLabel: roleById(role)?.name ?? '恶魔行动', queueRoleId: role };
+    const own = schedule.find(item => item.night === summary.night && item.actorSeat === summary.actorSeat
+      && (item.roleId === summary.roleId || roleById(uiRole(item.roleId))?.category === 'demon')
+      && !item.setup && !item.id.startsWith('decision-action:'));
+    const role = uiRole(own?.roleId ?? (roleById(uiRole(summary.roleId)) ? summary.roleId : actorRoleId) ?? summary.roleId);
+    return { groupId: own?.id ?? summary.id, queueLabel: roleById(role)?.name ?? '恶魔行动', queueRoleId: roleById(role) ? role : '__bluffs' };
   }
   return { groupId: summary.id };
 }
 
 /** The authoritative schedule supplies future slots; card receipts supply only their progress. */
-export function projectStorytellerQueue(game: Pick<GameDto, 'actions'>, cards: readonly NightAction[], round: number,
+export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial<Pick<GameDto, 'players'>>, cards: readonly NightAction[], round: number,
   uiRole: (id: string | undefined) => string): NightAction[] {
   const current = cards.filter(card => card.round === round);
   const identityCards = current.filter(card => card.decisionType === 'initialIdentity'
@@ -49,7 +51,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'>, cards: r
         ?? children.at(-1) ?? placeholder;
       const deliveredRecipients = [...new Set(children.filter(card => card.cardStage === 'delivered' && card.information)
         .flatMap(card => card.cardRecipientId ? [card.cardRecipientId] : []))];
-      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole), displayId: summary.id, roleId,
+      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role), displayId: summary.id, roleId,
         status: placeholder.status,
         actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String),
         ...(deliveredRecipients.length ? { cardRecipientIds: deliveredRecipients } : {}),
@@ -59,7 +61,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'>, cards: r
         result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });
       else result.push(...children);
     }
-    else if (round !== 1 || summary.roleId !== 'drunk') result.push(placeholder);
+    else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received'].includes(summary.state)) result.push(placeholder);
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.
   result.push(...current.filter(card => !used.has(card.id) && (round !== 1 || card.roleId !== uiRole('drunk'))));
