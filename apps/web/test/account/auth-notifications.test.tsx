@@ -51,12 +51,19 @@ it('announces a network login failure outside the form and keeps user input', as
   expect(within(screen.getByRole('main')).queryByText('网络断开')).toBeNull();
   expect((screen.getByLabelText('用户名') as HTMLInputElement).value).toBe('traveler');
 });
-it('retains a credential rejection beside the form', async () => {
-  loginFailure = Response.json({ error: { code: 'invalid-credentials', message: '用户名或密码错误' } }, { status: 401 });
+it.each([
+  { code: 'invalid-credentials', message: '用户名或密码错误', status: 401 },
+  { code: 'invalid-captcha', message: '验证码错误，请刷新', status: 400 },
+])('retains $code inline once and refreshes the consumed captcha', async ({ code, message, status }) => {
+  loginFailure = Response.json({ error: { code, message } }, { status });
   open();
+  await screen.findByAltText('登录验证码');
+  const challenges = vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/auth/captcha').length;
   await submit();
-  expect(await within(screen.getByRole('main')).findByText('用户名或密码错误')).toBeTruthy();
-  expect(screen.getAllByText('用户名或密码错误')).toHaveLength(1);
+  expect(await within(screen.getByRole('main')).findByText(message)).toBeTruthy();
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([path]) => path === '/api/auth/captcha')).toHaveLength(challenges + 1));
+  expect(screen.getByLabelText('验证码')).toHaveProperty('value', '');
 });
 it('announces a failed manual captcha refresh while retaining the current challenge', async () => {
   open();

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
-import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { informationContent } from '../../src/features/game/journal/journalRendering';
 import type { NightAction } from '../../src/features/game/model';
@@ -18,22 +17,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('renders extra abilities strip between two dotted rules in MyRolePanel', () => {
-  const snapshot = playerSnapshot({
-    phase: 'day',
-    round: 2,
-    myRole: { roleId: 'Hermit', faction: 'good', abilityRoleIds: ['Recluse', 'Saint'] },
-  });
-  const { container } = render(
-    <MyRolePanel room={playerRoom} snapshot={snapshot} send={() => true} begin={() => {}} now={0} />,
-  );
+it('shows all current extra abilities without replacing the original identity', () => {
+  const snapshot = playerSnapshot({ phase: 'day', round: 2,
+    myRole: { roleId: 'Hermit', faction: 'good', abilityRoleIds: ['Recluse', 'Saint'] } });
+  const { rerender } = render(<MyRolePanel room={playerRoom} snapshot={snapshot} send={() => true} begin={() => {}} now={0} />);
+  expect(screen.getByRole('heading', { name: '隐士', level: 2 })).toBeTruthy();
   const strip = screen.getByLabelText('当前拥有的额外能力');
-  expect(strip.querySelectorAll('.my-role-abilities__rule').length).toBe(2);
-  expect(within(strip).getByText('你当前拥有的能力为')).toBeTruthy();
   expect(within(strip).getByText('陌客')).toBeTruthy();
   expect(within(strip).getByText('圣徒')).toBeTruthy();
-  expect(strip.querySelectorAll('.role-icon').length).toBe(2);
-  expect(container.querySelector('.my-role-summary')?.textContent).not.toContain('已获得');
+  rerender(<MyRolePanel room={playerRoom} snapshot={{ ...snapshot, myRole: { ...snapshot.myRole!, abilityRoleIds: [] } }} send={() => true} begin={() => {}} now={0} />);
+  expect(screen.queryByLabelText('当前拥有的额外能力')).toBeNull();
+  expect(screen.getByRole('heading', { name: '隐士', level: 2 })).toBeTruthy();
 });
 
 it('keeps original role on player action card and prefixes gained ability lead-in copy', () => {
@@ -103,33 +97,6 @@ it('displays storyteller label for Plague Doctor seat-0 actions on queue tab and
   expect(container.querySelector('.action-shell__source')?.textContent).toBe('说书人');
 });
 
-it('formats Alchemist and Preacher receipt prompts accurately', () => {
-  const base: Omit<NightAction, 'information'> = {
-    id: 'a-receipt', actorId: '1', roleId: 'Alchemist', mode: 'M3', stage: 'complete', status: 'done', cardStage: 'delivered',
-    targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
-  };
-  const alchemistAction: NightAction = {
-    ...base,
-    information: {
-      id: 'i-alch', channel: 'ability', messageType: 'roleInPlay', sourceRoleId: 'Alchemist',
-      round: 1, playerIds: [], roleId: 'Poisoner', text: '投毒者在场。',
-    },
-  };
-  expect(roleReadOnlyPrompt(alchemistAction, 'player')).toBe('你获得了投毒者的能力：');
-  expect(roleReadOnlyPrompt(alchemistAction, 'storyteller')).toBe('已向该玩家告知其获得了投毒者的能力。');
-
-  const preacherAction: NightAction = {
-    ...base,
-    roleId: 'Preacher',
-    information: {
-      id: 'i-preach', channel: 'ability', messageType: 'preacherChosen', sourceRoleId: 'Preacher',
-      round: 1, playerIds: [], text: '你被传教士选中，失去了能力。',
-    },
-  };
-  expect(roleReadOnlyPrompt(preacherAction, 'player')).toBe('你被传教士选中，失去了能力。');
-  expect(roleReadOnlyPrompt(preacherAction, 'storyteller')).toBe('已告知该玩家被传教士选中并失去了能力。');
-});
-
 it('shows the Alchemist icon and describes its Witch gift as an acquired ability', () => {
   const snapshot = hostSnapshot();
   snapshot.secretSeats[0] = { ...snapshot.secretSeats[0]!, trueRole: 'Alchemist' };
@@ -143,5 +110,18 @@ it('shows the Alchemist icon and describes its Witch gift as an acquired ability
   expect(screen.getByRole('heading', { name: '炼金术士' })).toBeTruthy();
   expect(container.querySelector('.action-shell__role .role-icon img')?.getAttribute('src')).toBe('/char-avatar/Alchemist.webp');
   expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('已向1号 玩家1告知其获得了女巫的能力。');
+  expect(container.textContent).not.toContain('女巫在场');
+});
+
+it('tells an Alchemist player which ability was acquired without claiming that role is in play', () => {
+  const snapshot = playerSnapshot({ myRole: { roleId: 'Alchemist', faction: 'good', abilityRoleId: 'Witch' } });
+  const action: NightAction = { id: 'alchemist-receipt', actorId: 's1', roleId: 'Alchemist', cardRecipientId: 's1',
+    stage: 'complete', status: 'done', cardStage: 'delivered', mode: 'M3', targets: [], roleTargets: [],
+    targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
+    information: informationContent({ type: 'roleInPlay', role: 'witch' }, { id: 'info', channel: 'ability',
+      messageType: 'roleInPlay', sourceRoleId: 'Alchemist', round: 1, playerIds: [], text: '女巫在场。' }) };
+  const { container } = render(<ActionCard action={action} snapshot={snapshot} begin={() => {}} send={() => true} host={false} now={0} />);
+  expect(screen.getByRole('heading', { name: '炼金术士' })).toBeTruthy();
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('你获得了女巫的能力：');
   expect(container.textContent).not.toContain('女巫在场');
 });

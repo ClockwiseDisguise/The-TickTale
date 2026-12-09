@@ -1,22 +1,13 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { RoomForm } from '../../src/features/lobby/LobbyPages';
 import { profile } from '../fixtures/snapshots';
 import * as roomsApi from '../../src/features/lobby/roomsApi';
 import type { RoomEntry } from '../../src/shared/types';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
-
-it.each([true, false])('shows the entry, room and ready steps without a storyteller step (creating=%s)', creating => {
-  render(<RoomForm creating={creating} profile={profile} onEnterRoom={() => {}} onNavigate={() => {}} onResume={() => {}} notify={() => {}} />);
-  const steps = screen.getByRole('list', { name: creating ? '建房进度' : '加入进度' });
-  expect(within(steps).getAllByRole('listitem')).toHaveLength(3);
-  expect(within(steps).getByText(creating ? '创建房间' : '加入房间').closest('li')?.getAttribute('aria-current')).toBe('step');
-  expect(within(steps).queryByText('选择说书人')).toBeNull();
-  expect(within(steps).getByText('准备开始')).toBeTruthy();
-});
 
 it('fires automatic entry once even when the still-visible parent rerenders while entry is pending', async () => {
   vi.useFakeTimers();

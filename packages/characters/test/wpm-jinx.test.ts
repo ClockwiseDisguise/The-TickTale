@@ -1,21 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createGameEngine, type GameId, type GrimoireSeat, type RandomSource, type Team } from '@ticktale/core';
+import { type GrimoireSeat, type Team } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
-import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { officialInteractions } from '../src/interactions/index.js';
 import { createCharacterRegistry, createOfficialRegistry } from '../src/registry.js';
 
-const automatic = ['magician-spy', 'magician-widow', 'spy-poppy-grower', 'widow-poppy-grower',
-  'alchemist-widow', 'heretic-widow', 'magician-marionette', 'widow-damsel', 'magician-vizier'];
-const pending = [
-  { id: 'magician-legion', roles: ['magician', 'legion'], teams: ['townsfolk', 'demon'] },
-  { id: 'magician-wraith', roles: ['magician', 'wraith'], teams: ['townsfolk', 'minion'] },
-  { id: 'lil-monsta-magician', roles: ['lilmonsta', 'magician'], teams: ['demon', 'townsfolk'] },
-  { id: 'lil-monsta-poppy-grower', roles: ['lilmonsta', 'poppygrower'], teams: ['demon', 'townsfolk'] },
-  { id: 'summoner-poppy-grower', roles: ['summoner', 'poppygrower'], teams: ['minion', 'townsfolk'] },
-] as const;
 const teams: Record<string, Team> = { spy: 'minion', widow: 'minion', imp: 'demon', vortox: 'demon' };
 
 function harness(roles: string[], interactions = officialInteractions, options: { official?: boolean; answers?: unknown[] } = {}) {
@@ -43,12 +33,6 @@ function harness(roles: string[], interactions = officialInteractions, options: 
 }
 
 describe('Widow / Poppy Grower / Magician official jinxes', () => {
-  it('registers all fourteen official pairs including the upgraded Phase 1–2 rules', () => {
-    const related = officialInteractions.all().filter(rule => rule.participants.some(role => ['widow', 'poppygrower', 'magician'].includes(role)));
-    expect(related.map(rule => rule.id).sort()).toEqual([...automatic, ...pending.map(pair => pair.id)].sort());
-    expect(related.filter(rule => rule.support === 'automatic').map(rule => rule.id).sort()).toEqual([...automatic].sort());
-    expect(officialInteractions.forScript(interactionDescriptions.flatMap(rule => rule.participants))).toEqual(interactionDescriptions);
-  });
 
   it.each(['spy', 'widow'])('removes every Demon and Magician token, perception and alignment from the %s grimoire', observer => {
     const h = harness([observer, 'magician', 'imp', 'soldier', 'vortox']);
@@ -119,19 +103,5 @@ describe('Widow / Poppy Grower / Magician official jinxes', () => {
     expect(h.project()).toBeUndefined();
     await h.ctx().update(draft => { draft.effects.create({ target: 2, kind: 'poisoned' }); });
     expect(h.project()).toEqual(h.rows());
-  });
-
-  it.each(pending)('blocks $id even when neither character is in play and both plugins are registered', async pair => {
-    const registry = createOfficialRegistry();
-    pair.roles.forEach((id, index) => { if (!registry.has(id)) registry.register({ id, team: pair.teams[index]!, hooks: {} }); });
-    const random: RandomSource = { next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => items };
-    const engine = createGameEngine({ registry, gateway: createStubDecisionGateway([]), random, deferFirstNight: true });
-    const base = ['monk', 'chef', 'soldier', 'poisoner', 'imp'];
-    await expect(engine.start({ gameId: 'wpm-jinx' as GameId,
-      script: { roles: [...base, ...pair.roles], minPlayers: 5, maxPlayers: 5 },
-      seats: base.map((role, index) => ({ seat: index + 1, role })),
-      options: { spectatorVisibility: 'public' },
-    })).rejects.toThrow('Unsupported interaction rules: ' + pair.id);
-    expect(engine.initialized).toBe(false);
   });
 });

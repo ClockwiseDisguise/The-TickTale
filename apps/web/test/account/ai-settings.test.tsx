@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AiModelEntrySummaryDto, AiPresetDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
@@ -21,10 +22,7 @@ const deepseekEntry: AiModelEntrySummaryDto = {
   model: 'deepseek-v4-flash', thinking: 'enabled', reasoningEffort: 'high', maxTokens: 8192,
 };
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 function apiFetcher({ initial = [savedEntry], availablePresets = presets, update, test }: {

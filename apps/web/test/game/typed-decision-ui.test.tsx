@@ -238,11 +238,6 @@ it('requires a fresh registration choice if multiple roles return after permissi
   expect((screen.getByRole('button', {name:'确认行动'}) as HTMLButtonElement).disabled).toBe(true);
   expect(send).not.toHaveBeenCalled();
 });
-it('confirmation describes protection without promising death and sends exact acknowledgment',()=>{
- const {send,item}=open({type:'confirmation',reference:{action:'kill',targets:[2],impaired:false,protected:true,outcome:'passive-protection-only'}});
- expect(screen.getByText('目标当前受到保护，本次不会死亡。')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{confirmed:true}});expect(screen.queryByRole('textbox')).toBeNull();
-});
-
 it.each([
  { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择让该玩家明天疯狂扮演：' },
  { roleId: 'Pithag', action: 'transform', selectedRole: 'chef', field: 'role', prompt: '麻脸巫婆选择变更角色：' },

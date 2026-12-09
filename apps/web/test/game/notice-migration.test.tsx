@@ -15,6 +15,27 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearToasts(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('copies the room number successfully without adding a confirmation or toast', async () => {
+  const writeText = vi.fn(async () => {});
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    const store = snapshotStore(playerSnapshot());
+    render(<><ToastViewport /><GameRoom room={room} adapterFactory={() => store.adapter} active={false} onLeave={() => {}} onProfile={() => {}} /></>);
+    const button = screen.getByRole('button', { name: `复制房间号 ${room.id}` });
+    await act(async () => { fireEvent.click(button); });
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(room.id);
+    expect(button.textContent).toContain(room.id);
+    expect(button.textContent).not.toContain('已复制');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  } finally {
+    if (previous) Object.defineProperty(navigator, 'clipboard', previous);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
 it('reports clipboard failures in the global viewport with a usable room number', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
   const store = snapshotStore(hostSnapshot());

@@ -24,9 +24,16 @@ it('upgrades an existing 0011 database while preserving accounts and invitation 
     await database.client.exec("INSERT INTO accounts (id,username,email,display_name,avatar,avatar_version,records_visibility,password_hash,status,role,created_at) VALUES ('legacy-admin','legacyadmin','legacyadmin@qq.com','管理员',NULL,NULL,'public','fixture','active','admin',1000)");
     const codes = createPostgresInvitationCodeRepository(database.db);
     await database.client.exec("INSERT INTO invitation_codes (id,code,kind,max_uses,used_count,created_by,created_at) VALUES ('legacy-code','ABCDEFGHJK','usage',3,1,'legacy-admin',1000)");
+    await database.client.exec(`INSERT INTO invitation_codes
+      (id,code,kind,max_uses,used_count,expires_at,created_by,created_at) VALUES
+      ('legacy-timed','CDEFGHJKMN','time',NULL,2,5000,'legacy-admin',1000),
+      ('legacy-permanent','DEFGHJKMNP','permanent',NULL,4,NULL,'legacy-admin',1000)`);
     await migratePgliteDatabase(database.db);
+    const upgraded = (await codes.list({ offset: 0, limit: 20 })).invitations;
+    expect(upgraded.find(row => row.id === 'legacy-timed')).toMatchObject({ kind: 'time', maxUses: null, usedCount: 2, expiresAt: 5000, usedAt: null, usedBy: null });
+    expect(upgraded.find(row => row.id === 'legacy-permanent')).toMatchObject({ kind: 'permanent', maxUses: null, usedCount: 4, expiresAt: null, usedAt: null, usedBy: null });
     expect(await accounts.findById('legacy-admin' as AccountId)).toMatchObject({ username: 'legacyadmin', role: 'admin' });
-    expect((await codes.list({ offset: 0, limit: 20 })).invitations).toMatchObject([{ id: 'legacy-code', usedCount: 1, maxUses: 3 }]);
+    expect(upgraded.find(row => row.id === 'legacy-code')).toMatchObject({ usedCount: 1, maxUses: 3, usedAt: null, usedBy: null });
     await migratePgliteDatabase(database.db);
     expect((await codes.list({ offset: 0, limit: 20 })).invitations.find(row => row.id === 'legacy-code')?.usedCount).toBe(1);
     expect(await codes.insert({ id: 'audited', code: 'BCDEFGHJKM', kind: 'usage', maxUses: 1, usedCount: 1,

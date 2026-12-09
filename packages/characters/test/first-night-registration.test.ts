@@ -26,6 +26,7 @@ async function run(plugin: CharacterPlugin, desired: GameInformation, configure?
     if (question.type !== 'freeform' || question.form?.type !== 'informationPlan') throw new Error('normal first-night information must not preselect a registration');
     expect(state.journal.entries.filter(entry => entry.event.type === 'registration.resolved' || entry.event.type === 'information.received')).toEqual([]);
     form = question.form;
+    expect(() => request.parse(desired)).toThrow();
     // Compare the role-specific solver to exhaustive legal registrations on this real
     // script, and verify every transmitted evidence variant rather than just its default.
     const team = plugin === investigator ? 'minion' : plugin === librarian ? 'outsider' : 'townsfolk';
@@ -99,6 +100,19 @@ it('Librarian zero requires all in-play Outsiders to register outside that type 
   expect(changes).toHaveLength(1);
   expect(changes[0]).toMatchObject({ seat: 3, before: { role: 'recluse' } });
   expect(changes[0]!.after).not.toMatchObject({ team: 'outsider' });
+});
+
+it.each([
+  { plugin: librarian, type: 'noOutsiders' },
+  { plugin: investigator, type: 'noMinions' },
+] as const)('$plugin.id defaults to the sole absence answer when no player can register as its target type', async ({ plugin, type }) => {
+  const { form } = await run(plugin, { type }, (ctx, state) => {
+    state.players[1]!.role = 'monk';
+    state.players[2]!.role = 'soldier';
+    return ctx;
+  });
+  expect(form.plan.options.map(option => option.message)).toEqual([{ type }]);
+  expect(form.plan.defaultOptionId).toBe(form.plan.options[0]!.id);
 });
 
 it('dead players remain eligible first-knowledge targets and retain their misregistration ability', async () => {

@@ -2,8 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
-import { sourceMetadata as ROLE_WIKI_SOURCES } from '@ticktale/content/knowledge/full';
-import { publicRoleDescriptions } from '@ticktale/content/roles';
 import { wikiSectionUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash, wikiRoleSectionFromHash } from '../../src/features/wiki/wikiLinks';
 
@@ -13,39 +11,6 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); history.replaceState({}, '', '/'); });
-
-it('separates investigator play advice from its exact source-specific bluff reference', () => {
-  const detail = ROLE_WIKI_SOURCES.Investigator!;
-  expect(detail.sections.play).toBe('提示与技巧');
-  expect(detail.sections.bluff).toBe('伪装成调查员');
-  expect(detail.revisionId).toBeGreaterThan(0);
-});
-
-it('has a distinct source advice perspective for all 72 roles without inventing bluff sections for evil roles', () => {
-  let bluffs = 0, counters = 0;
-  for (const role of publicRoleDescriptions) {
-    const detail = ROLE_WIKI_SOURCES[role.id]!;
-    expect(detail.sections.play, role.id).toBe('提示与技巧');
-    expect(detail.revisionId, role.id).toBeGreaterThan(0);
-    const bluff = role.category === 'townsfolk' || role.category === 'outsider';
-    expect(Boolean(detail.sections.bluff), role.id).toBe(bluff);
-    expect(Boolean(detail.sections.counter), role.id).toBe(!bluff);
-    if (bluff) bluffs++; else counters++;
-  }
-  expect([bluffs, counters]).toEqual([51, 21]);
-});
-
-it('opens Balloonist as an experimental role with repository advice and the official source', async () => {
-  history.replaceState({}, '', '#wiki/Balloonist');
-  render(<WikiPage onHome={() => {}} />);
-  expect(screen.getByRole('heading', { name: '气球驾驶员' })).toBeTruthy();
-  expect(screen.getByText('镇民 · 实验性角色')).toBeTruthy();
-  expect(document.querySelector('.wiki-role-ability')?.textContent).toMatch(/每个夜晚.*角色类型.*不同/);
-  expect(await within(screen.getByRole('region', { name: '规则细节' })).findByText(/相克规则/)).toBeTruthy();
-  const source = screen.getByRole('link', { name: '查看中文官网原文' });
-  expect(source.getAttribute('href')).toContain('https://clocktower-wiki.gstonegames.com/');
-  expect(screen.queryByText('完整角色原文')).toBeNull();
-});
 
 it('renders distinct play and bluff reading sections with direct source links', () => {
   history.replaceState({}, '', '#wiki/Investigator');
@@ -83,4 +48,16 @@ it('preserves role routes while encoding reading sections and safe source anchor
   expect(wikiRoleSectionFromHash('#wiki/Investigator?section=invalid')).toBeNull();
   expect(wikiRoleSectionFromHash('#wiki/rules?section=play')).toBeNull();
   expect(wikiSectionUrl({id: 'Eviltwin', name: '邪恶双子'}, '对抗镜像双子')).toBe('https://clocktower-wiki.gstonegames.com/index.php?title=' + encodeURIComponent('镜像双子') + '#' + encodeURIComponent('对抗镜像双子'));
+});
+
+it('opens Balloonist as an experimental role with repository advice and the official source', async () => {
+  history.replaceState({}, '', '#wiki/Balloonist');
+  render(<WikiPage onHome={() => {}} />);
+  expect(screen.getByRole('heading', { name: '气球驾驶员' })).toBeTruthy();
+  expect(screen.getByText('镇民 · 实验性角色')).toBeTruthy();
+  expect(document.querySelector('.wiki-role-ability')?.textContent).toMatch(/每个夜晚.*角色类型.*不同/);
+  expect(await within(screen.getByRole('region', { name: '规则细节' })).findByText(/相克规则/)).toBeTruthy();
+  const source = screen.getByRole('link', { name: '查看中文官网原文' });
+  expect(source.getAttribute('href')).toContain('https://clocktower-wiki.gstonegames.com/');
+  expect(screen.queryByText('完整角色原文')).toBeNull();
 });

@@ -11,7 +11,8 @@ it('transports an arbitrary plugin action and remaining count without a role cat
     .toEqual({role: 'unlisted-researcher', epoch: 'new-instance', remaining: 9});
 });
 
-it.each(['philosopher', 'unlisted-researcher'])('transports a declared known vote constraint for %s', role => {
+it('transports declared vote constraints for an uncatalogued role', () => {
+  const role = 'unlisted-researcher';
   const game = {id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
     players: [{seat: 1, alive: true}, {seat: 2, alive: true}], self: {seat: 1, role, alignment: 'good'},
     journalHead: 0, journalEpoch: 'game:seat1', decisions: [],

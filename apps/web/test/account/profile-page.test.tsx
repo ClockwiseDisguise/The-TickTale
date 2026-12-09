@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { profile } from '../fixtures/snapshots';
 
@@ -28,11 +28,4 @@ it('shows a read-only profile with the equipped frame and theme, and no inline e
   for (const name of ['更换头像', '换头像框', '气泡主题', '编辑昵称']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
-});
-
-it('routes the single settings entry to the settings page', async () => {
-  const onSettings = vi.fn();
-  render(<ProfilePage profile={profile} onHome={() => {}} onSettings={onSettings} activeRoom={null} onResume={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: /前往设置/ }));
-  expect(onSettings).toHaveBeenCalledOnce();
 });

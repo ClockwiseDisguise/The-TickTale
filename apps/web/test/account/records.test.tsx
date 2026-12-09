@@ -2,14 +2,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GameStats } from '../../src/features/account/Records';
+import { deferredResponse } from '../fixtures/deferredResponse';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const stats = { total: { games: 4, wins: 3 }, byAlignment: { good: { games: 4, wins: 3 }, evil: { games: 0, wins: 0 } }, byRole: [{ role: 'washerwoman', games: 4, wins: 3 }] };
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>(done => { resolve = done; });
-  return { promise, resolve };
-}
 const recordViews = [
   { label: 'stats', Component: GameStats, refresh: '刷新统计', loading: '正在读取统计…', body: stats, content: '.records-totals' },
 ] as const;

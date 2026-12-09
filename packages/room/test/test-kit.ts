@@ -120,3 +120,23 @@ export function startTestGame(manager: RoomManager, roomId: RoomId, actorId: Acc
   void completed.catch(() => {});
   return { accepted, completed };
 }
+
+/** Fresh five-seat setup; callers retain their own game identity. */
+export function createFiveSeatStartRequest(gameId: GameId) {
+  return {
+    gameId,
+    script: {
+      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const,
+      minPlayers: 5,
+      maxPlayers: 5,
+    },
+    seats: [
+      { seat: 1, role: 'washerwoman' },
+      { seat: 2, role: 'librarian' },
+      { seat: 3, role: 'investigator' },
+      { seat: 4, role: 'poisoner' },
+      { seat: 5, role: 'imp' },
+    ] as const,
+    options: { spectatorVisibility: 'public' as const },
+  };
+}

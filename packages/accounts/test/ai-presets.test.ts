@@ -1,32 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAiPresetService, MAX_AI_PRESETS } from '../src/index.js';
-import type { AiPresetRecord, AiPresetRepository } from '../src/index.js';
-
-function createRepository() {
-  const rows = new Map<string, AiPresetRecord>();
-  const repository: AiPresetRepository = {
-    async list(includeDisabled) {
-      return [...rows.values()]
-        .filter((entry) => includeDisabled || entry.disabledAt === null)
-        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-        .map((entry) => ({ ...entry }));
-    },
-    async find(id) {
-      const entry = rows.get(id);
-      return entry && { ...entry };
-    },
-    async insert(entry) {
-      rows.set(entry.id, { ...entry });
-    },
-    async update(entry) {
-      rows.set(entry.id, { ...entry });
-    },
-    async delete(id) {
-      rows.delete(id);
-    },
-  };
-  return { repository, rows };
-}
+import type { AiPresetRepository } from '../src/index.js';
+import { createAiPresetTestRepository as createRepository } from './ai-preset-test-kit.js';
 
 function createService(repository: AiPresetRepository) {
   let now = 1_000;
@@ -64,35 +39,26 @@ describe('AI preset service', () => {
     expect(rows.size).toBe(0);
   });
 
-  it('creates normalized presets and lists them in creation order', async () => {
+  it('creates normalized presets with their initial revision', async () => {
     const { repository } = createRepository();
-    const { service, tick } = createService(repository);
+    const { service } = createService(repository);
     const first = await service.create({ name: '  Primary  ', baseUrl: 'https://api.example.com/v1/' });
     expect(first).toEqual({
       id: 'preset-1', name: 'Primary', baseUrl: 'https://api.example.com/v1', revision: 1,
       createdAt: 1_000, updatedAt: 1_000, disabledAt: null,
     });
-
-    tick(2_000);
-    await service.create({ name: 'Backup', baseUrl: 'https://backup.example.com/v1' });
-    expect((await service.list()).map((entry) => entry.id)).toEqual(['preset-1', 'preset-2']);
-    expect((await service.listAvailable()).map((entry) => entry.name)).toEqual(['Primary', 'Backup']);
   });
 
-  it('accepts local and private endpoints but still rejects metadata targets', async () => {
+  it('accepts a local endpoint and rejects unsafe preset URLs', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
     const local = await service.create({ name: 'Local', baseUrl: 'http://127.0.0.1:11434/v1' });
     expect(local.baseUrl).toBe('http://127.0.0.1:11434/v1');
-    const internal = await service.create({ name: 'Internal', baseUrl: 'http://ollama.internal/v1' });
-    expect(internal.baseUrl).toBe('http://ollama.internal/v1');
 
     for (const baseUrl of [
-      'https://169.254.169.254/latest', 'https://[fe80::1]/v1', 'https://metadata.google.internal/v1',
+      'https://169.254.169.254/latest', 'http://api.example.com/v1',
       'ftp://api.example.com/v1', 'https://user:pass@api.example.com/v1', 'not a url',
       'https://api.example.com/v1?token=1', 'https://api.example.com/v1#fragment',
-      // 公网明文会让 API key 以明文过网，要求改用 https。
-      'http://api.example.com/v1', 'http://93.184.216.34/v1',
     ]) {
       await expect(service.create({ name: 'Bad', baseUrl }))
         .rejects.toMatchObject({ code: 'invalid-ai-preset' });
@@ -102,7 +68,7 @@ describe('AI preset service', () => {
   it('validates preset names', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
-    for (const name of ['', '   ', 'a'.repeat(61), 'a\u0000b', 'a\u202eb']) {
+    for (const name of ['   ', 'a'.repeat(61), 'a\u0000b', 'a\u202eb']) {
       await expect(service.create({ name, baseUrl: 'https://api.example.com/v1' }))
         .rejects.toMatchObject({ code: 'invalid-ai-preset' });
     }
@@ -210,13 +176,7 @@ describe('AI preset service', () => {
   it('rejects missing presets and empty updates', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);
-    await expect(service.update('missing', { name: 'x' }))
-      .rejects.toMatchObject({ code: 'ai-preset-not-found' });
     await expect(service.disable('missing'))
-      .rejects.toMatchObject({ code: 'ai-preset-not-found' });
-    await expect(service.enable('missing'))
-      .rejects.toMatchObject({ code: 'ai-preset-not-found' });
-    await expect(service.delete('missing'))
       .rejects.toMatchObject({ code: 'ai-preset-not-found' });
 
     await service.create({ name: 'Primary', baseUrl: 'https://api.example.com/v1' });

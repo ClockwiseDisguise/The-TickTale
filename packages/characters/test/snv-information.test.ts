@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameInformationSchema, type CharacterPlugin, type GameInformation, type NightContext, type StorytellerQuestion } from '@ticktale/core';
+import { type CharacterPlugin, type GameInformation, type NightContext, type StorytellerQuestion } from '@ticktale/core';
 import { confirmationFixtureAnswer } from '@ticktale/core/testing';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
@@ -13,7 +13,6 @@ import { juggler } from '../src/townsfolk/juggler.js';
 import { artist } from '../src/townsfolk/artist.js';
 import { savant } from '../src/townsfolk/savant.js';
 import { sage } from '../src/townsfolk/sage.js';
-import { renderInformation } from '../src/reference.js';
 import { fixtureInformationPlanAnswer } from './effect-fixture.js';
 
 const roles: Record<string, CharacterPlugin> = { dreamer, mathematician, flowergirl, towncrier, seamstress, juggler, artist, savant, sage };
@@ -47,26 +46,6 @@ async function harness(id: string, answers: unknown[] = [], day = 1) {
 }
 
 describe('Sects & Violets information', () => {
-  it('renders every new receipt in player-facing language', () => {
-    const messages: GameInformation[] = [
-      { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' },
-      { type: 'abilityMalfunctionCount', count: 2 }, { type: 'demonVoted', yes: true }, { type: 'minionNominated', yes: false },
-      { type: 'sameAlignment', players: [{ seat: 2 }, { seat: 3 }], yes: false },
-      { type: 'artistAnswer', question: '恶魔在偶数座位吗？', answer: 'unknown' },
-      { type: 'savantStatements', statements: ['2号是善良的', '3号是善良的'] },
-      { type: 'jugglerCount', count: 5 }, { type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 3 }] },
-      { type: 'madness', source: 'cerenovus', role: 'monk', untilDawn: 2 },
-    ];
-    for (const message of messages) expect(renderInformation(message)).toBeTypeOf('string');
-  });
-  it.each([
-    { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' },
-    { type: 'abilityMalfunctionCount', count: 2 }, { type: 'demonVoted', yes: true }, { type: 'minionNominated', yes: false },
-    { type: 'sameAlignment', players: [{ seat: 2 }, { seat: 3 }], yes: false },
-    { type: 'artistAnswer', question: '恶魔在偶数座位吗？', answer: 'unknown' },
-    { type: 'savantStatements', statements: ['2号是善良的', '3号是善良的'] },
-    { type: 'jugglerCount', count: 5 }, { type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: 3 }] },
-  ])('validates typed $type receipts', message => { expect(gameInformationSchema.safeParse(message).success).toBe(true); });
 
   it('Dreamer chooses others including dead players, and reveals one good and one evil role with the true role', async () => {
     const h = await harness('dreamer', [{ type: 'dreamerRoles', player: { seat: 5 }, goodRole: 'recluse', evilRole: 'imp' }]);

@@ -5,6 +5,7 @@ import { render } from './renderWithToast';
 import type { AdminAiPresetDto, InvitationCodeDto } from '@ticktale/protocol';
 import { AiPresets } from '../../src/features/admin/AiPresets';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
+import { deferredResponse } from '../fixtures/deferredResponse';
 
 const preset: AdminAiPresetDto = {
   id: 'preset_one', name: '公共模型', baseUrl: 'https://api.example.com/v1', revision: 1,
@@ -15,11 +16,6 @@ const invitation: InvitationCodeDto = {
   expiresAt: null, revokedAt: null, createdAt: 1000, createdBy: 'admin',
 };
 
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>(done => { resolve = done; });
-  return { promise, resolve };
-}
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WelcomePage } from '../../src/features/welcome/WelcomePage';
+import { TourStage } from '../../src/features/welcome/TourStage';
 import type { ProfileTransport } from '../../src/features/account/profileTransport';
 import type { UserProfile } from '../../src/shared/types';
 import { profile as fixture } from '../fixtures/snapshots';
@@ -76,57 +77,30 @@ it('introduces the game and keeps only the lobby entry and the back link', () =>
   expect(handlers.onBack).toHaveBeenCalledOnce();
 });
 
-it('walks the table spotlight and swaps the live panel for each stop', () => {
+it('updates the tutorial viewer name and avatar through the real read-only table preview', () => {
+  const { container, rerender } = render(<TourStage profile={profile} panel="vote" />);
+  const self = () => container.querySelector<HTMLButtonElement>('button[aria-label^="1号，"]')!;
+  expect(self().getAttribute('aria-label')).toContain(profile.displayName);
+  expect(self().querySelector('img')?.getAttribute('src')).toBe(profile.avatar);
+  expect(container.querySelector('.welcome-stage')?.hasAttribute('inert')).toBe(true);
+  const changed = { ...profile, displayName: '新来的旅人', avatar: '/avatars/changed.png' };
+  rerender(<TourStage profile={changed} panel="vote" />);
+  expect(self().getAttribute('aria-label')).toContain(changed.displayName);
+  expect(self().querySelector('img')?.getAttribute('src')).toBe(changed.avatar);
+});
+
+it('switches the read-only live preview to the panel targeted by each spotlight step', () => {
   renderWelcome();
   openTable();
-  expect(screen.getByRole('heading', { name: '读懂这张桌子' })).toBeTruthy();
-  const stage = document.querySelector('.welcome-stage');
-  expect(stage?.hasAttribute('inert')).toBe(true);
-  expect(stage?.querySelector('[data-tour="seats"]')).toBeTruthy();
-  expect(document.querySelector('[data-tour="role"]')).toBeTruthy();
-  expect(document.querySelector('[data-tour="chat"]')).toBeNull();
-  expect(screen.getByText('步骤 1 / 6')).toBeTruthy();
-  expect(screen.getByRole('heading', { name: '圆桌与座位' })).toBeTruthy();
-  expect(screen.getByText(/座位以环形或列表排布/)).toBeTruthy();
-
-  spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '右侧页签' })).toBeTruthy();
-  expect(document.querySelector('[data-tour="tabs"]')).toBeTruthy();
-  for (const name of ['我的角色', '提名投票', '聊天室', '全局日志', '公开声明']) {
-    expect(within(document.querySelector('[data-tour="tabs"]') as HTMLElement).getByRole('tab', { name })).toBeTruthy();
+  const stage = document.querySelector('.welcome-stage')!;
+  expect(stage.hasAttribute('inert')).toBe(true);
+  for (const [index, target] of ['seats', 'tabs', 'role', 'vote', 'chat', 'logs'].entries()) {
+    expect(stage.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
+    expect(screen.getByText(`步骤 ${index + 1} / 6`)).toBeTruthy();
+    if (target === 'vote') expect(stage.querySelector('[data-tour="vote"]')?.textContent).toContain('待处决最低票数');
+    spotlightNext(1);
   }
-
-  spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '我的角色' })).toBeTruthy();
-  expect(document.querySelector('[data-tour="role"]')).toBeTruthy();
-
-  spotlightNext(1);
-  const callout = document.querySelector('.spotlight__callout') as HTMLElement;
-  expect(within(callout).getByRole('heading', { name: '提名与投票' })).toBeTruthy();
-  const vote = document.querySelector('[data-tour="vote"]');
-  expect(vote).toBeTruthy();
-  expect(within(vote as HTMLElement).getByText('待处决最低票数')).toBeTruthy();
-
-  spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '聊天' })).toBeTruthy();
-  const chat = document.querySelector('[data-tour="chat"]');
-  expect(chat).toBeTruthy();
-  expect(within(chat as HTMLElement).getByRole('heading', { name: '大群聊' })).toBeTruthy();
-
-  spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '日志' })).toBeTruthy();
-  expect(document.querySelector('[data-tour="logs"]')).toBeTruthy();
-  expect(screen.getByText('第 1 夜')).toBeTruthy();
-  expect(screen.queryByText('第一夜 · 夜晚')).toBeNull();
-
-  spotlightNext(1);
   expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();
-  for (const title of ['白昼与黑夜', '提名与投票', '死亡不是退场', '信息未必为真', '胜负如何决定']) {
-    expect(screen.getByRole('heading', { name: title })).toBeTruthy();
-  }
-  expect(screen.getByRole('button', { name: '敲响钟声' })).toBeTruthy();
-  expect(screen.getByText(/赞成票达到存活人数的一半（向上取整）且严格多于今天此前的最高票/)).toBeTruthy();
-  expect(screen.getByText(/整局唯一 1 次死亡票/)).toBeTruthy();
 });
 
 it('steps the spotlight with arrow keys and skips with escape', () => {

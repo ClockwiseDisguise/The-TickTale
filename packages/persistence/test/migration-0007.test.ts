@@ -1,25 +1,13 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-const migration = async (name: string): Promise<string> => readFile(
-  new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8',
-);
+import { applyMigration, migrateBefore } from './migration-test-kit.js';
 
 describe('0007 account game retention migration', () => {
   let client: PGlite;
 
-  const apply = async (name: string): Promise<void> => {
-    const sql = (await migration(name)).replaceAll('--> statement-breakpoint', '');
-    await client.exec(sql);
-  };
-
   beforeAll(async () => {
     client = new PGlite();
-    for (const name of [
-      '0000_accounts', '0001_account_email', '0002_account_avatar', '0003_account_profile_hidden',
-      '0004_friends', '0005_shocking_frightful_four', '0006_amusing_shadow_king',
-    ]) await apply(name);
+    await migrateBefore(client, 7);
 
     const rows = [
       "('alice','g1','washerwoman','good',true,1001)",
@@ -32,8 +20,8 @@ describe('0007 account game retention migration', () => {
     await client.exec(`INSERT INTO account_game_results
       (account_id, game_id, role, alignment, won, played_at) VALUES ${rows.join(',')}`);
 
-    await apply('0007_curious_pepper_potts');
-    await apply('0008_late_mastermind');
+    await applyMigration(client, '0007_curious_pepper_potts');
+    await applyMigration(client, '0008_late_mastermind');
   }, 30_000);
 
   afterAll(async () => { await client?.close(); });

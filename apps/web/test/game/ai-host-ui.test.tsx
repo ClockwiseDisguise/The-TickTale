@@ -20,18 +20,6 @@ it('uses unified script cards for the three base scripts even when Balloonist is
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'snv', name: '梦殒春宵', minPlayers: 5, maxPlayers: 15 }) });
 });
 
-it('uses unified seat count control with human seat floor and local confirmation', () => {
-  const send = vi.fn(() => true);
-  const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
-  render(<PublicSetupPanel snapshot={state} send={send} />);
-  const input = screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement;
-  expect(input.min).toBe('7');
-  fireEvent.change(input, { target: { value: '9' } });
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
-  expect(send).toHaveBeenCalledWith({ type: 'setSeatCount', value: 9 });
-});
-
 it('exposes public preparation and retry to a player host without role-assignment controls', () => {
   const send = vi.fn(() => true);
   const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true, canStartGame: true });
@@ -46,4 +34,16 @@ it('exposes public preparation and retry to a player host without role-assignmen
   expect(send).toHaveBeenLastCalledWith({ type: 'retryStoryteller' });
   rerender(<PublicSetupPanel snapshot={{ ...state, isRoomHost: false }} send={send} />);
   expect(screen.queryByRole('button', { name: '开始对局' })).toBeNull();
+});
+
+it('uses unified seat count control with human seat floor and local confirmation', () => {
+  const send = vi.fn(() => true);
+  const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
+  render(<PublicSetupPanel snapshot={state} send={send} />);
+  const input = screen.getByRole('spinbutton', { name: '座位人数' }) as HTMLInputElement;
+  expect(input.min).toBe('7');
+  fireEvent.change(input, { target: { value: '9' } });
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
+  expect(send).toHaveBeenCalledWith({ type: 'setSeatCount', value: 9 });
 });

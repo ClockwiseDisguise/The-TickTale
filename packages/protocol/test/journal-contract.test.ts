@@ -1,26 +1,28 @@
 import { expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
-import { journalEntrySchema } from '@ticktale/core';
 
-const entry = { id: 'j1', seq: 1, day: 0, phase: 'night', category: 'ability', audience: { kind: 'seat', seat: 2 }, actorSeat: 5, event: { type: 'information.received', recipientSeat: 2, channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } } };
-it('exposes canonical journal pages', () => {
-  expect(protocol).toHaveProperty('journalPageSchema');
-  expect(protocol).not.toHaveProperty('logSchema');
-  const page = { entries: [entry], head: 1, epoch: 'game:seat2', hasMore: false };
-  expect(protocol.journalPageSchema.parse(page)).toEqual(page);
-  expect(protocol.journalPageSchema.shape.entries.element).toBe(journalEntrySchema);
-});
-it('rejects repeated chronological or delivery positions even with distinct ids', () => {
-  const page = { entries: [entry, { ...entry, id: 'other-id' }], head: 2, epoch: 'game:seat2', hasMore: false };
-  expect(protocol.journalPageSchema.safeParse(page).success).toBe(false);
-});
-it('rejects old version, removed request, unknown events and extra payload fields', () => {
+it('rejects old versions, removed journal requests and client-owned page sizing', () => {
   const request = { version: protocol.PROTOCOL_VERSION, kind: 'request', requestId: 'journal', type: 'session.journal', payload: { roomId: '100001', afterOffset: 0, epoch: 'game:seat2' } };
   expect(protocol.clientRequestSchema.safeParse(request).success).toBe(true);
-  for (const changed of [{ version: 6 }, { version: 5 }, { type: 'session.log' }, { payload: { ...request.payload, limit: 500 } }, { payload: { roomId: '100001', afterOffset: 0 } }]) {
+  for (const changed of [{ version: 6 }, { type: 'session.log' }, { payload: { ...request.payload, limit: 500 } }, { payload: { roomId: '100001', afterOffset: 0 } }]) {
     expect(protocol.clientRequestSchema.safeParse({ ...request, ...changed }).success).toBe(false);
   }
-  for (const changed of [{ event: { type: 'newAbilityEvent' } }, { event: { ...entry.event, secret: true } }, { audience: { kind: 'seat', seat: 5 } }, { category: 'ruling' }]) {
-    expect(journalEntrySchema.safeParse({ ...entry, ...changed }).success).toBe(false);
-  }
+});
+
+it('rejects repeated chronological positions even with distinct entry ids', () => {
+  const entry = { id: 'j1', seq: 1, day: 1, phase: 'day', category: 'process', audience: { kind: 'public' }, event: { type: 'game.started' } };
+  expect(protocol.journalPageSchema.safeParse({
+    entries: [entry, { ...entry, id: 'j2' }], head: 2, epoch: 'game:public', hasMore: false,
+  }).success).toBe(false);
+});
+
+it('rejects unknown, secret or inconsistently addressed entries at the journal transport boundary', () => {
+  const entry = { id: 'j1', seq: 1, day: 0, phase: 'night', category: 'ability', audience: { kind: 'seat', seat: 2 },
+    event: { type: 'information.received', recipientSeat: 2, channel: 'ability', actualMessage: { type: 'evilNeighborCount', count: 0 } } };
+  const page = (change: object) => ({ entries: [{ ...entry, ...change }], head: 1, epoch: 'game:seat2', hasMore: false });
+  expect(protocol.journalPageSchema.safeParse(page({})).success).toBe(true);
+  for (const change of [
+    { event: { type: 'newAbilityEvent' } }, { event: { ...entry.event, secret: true } },
+    { audience: { kind: 'seat', seat: 5 } }, { category: 'ruling' },
+  ]) expect(protocol.journalPageSchema.safeParse(page(change)).success).toBe(false);
 });

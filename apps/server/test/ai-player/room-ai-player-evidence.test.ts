@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { renderJournalEntry } from '@ticktale/characters/journal-text';
 import { drunk, fortuneTeller, spy } from '@ticktale/characters';
 import type { ApplicationActor, AuthorizedSeatEvent } from '@ticktale/communication';
-import type { AccountId, GameId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoomId, StorytellerQuestion } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
@@ -48,7 +48,17 @@ it('projects the same accepted choice and delivery statuses for real and simulat
       await expect.poll(() => game.pending[0]?.ownerSeat).toBe(1);
       game.answer(game.pending[0]!.id, [2, 6]);
       await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
-      game.answer(game.pending[0]!.id, reading, true);
+      const decision = game.pending[0]!;
+      const question = decision.question as StorytellerQuestion;
+      if (question.type !== 'freeform' || question.form?.type !== 'informationPlan') throw Error('expected an information plan');
+      const { plan } = question.form;
+      const option = plan.options.find(({ message }) => message.type === 'demonAmongTwo' && message.yes === reading.yes
+        && message.players.length === reading.players.length
+        && message.players.every((player, index) => player.seat === reading.players[index]!.seat));
+      expect(option?.message).toEqual(reading);
+      const registrationVariantId = plan.defaultVariantByOption[option!.id] ?? option!.registrationVariantIds[0];
+      game.answer(decision.id, { planId: plan.id, revision: plan.revision, optionId: option!.id,
+        ...(registrationVariantId === undefined ? {} : { registrationVariantId }) }, true);
       await night;
 
       const events = game.seatHistory(1, accountId);

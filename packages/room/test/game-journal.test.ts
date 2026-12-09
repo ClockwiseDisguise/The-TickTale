@@ -1,4 +1,4 @@
-import { createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
+import { createFiveSeatStartRequest, createHumanRoom, setTestPreset, startTestGame } from './test-kit.js';
 import { prepareGameEvents, projectJournalEntry, recordGameEvent } from '@ticktale/core';
 import { JOURNAL_PAGE_BYTES, journalPageSchema } from '@ticktale/protocol';
 import type { AccountId, GameId, GameViewer, NightContext, RoleId, RoomId } from '@ticktale/core';
@@ -14,24 +14,7 @@ import { createTestGameIds, createTestRandom, createTestRegistry, createTestRoom
 const ROOM = '100001' as RoomId;
 const GAME = 'game-1' as GameId;
 
-function request() {
-  return {
-    gameId: GAME,
-    script: {
-      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const,
-      minPlayers: 5,
-      maxPlayers: 5,
-    },
-    seats: [
-      { seat: 1, role: 'washerwoman' },
-      { seat: 2, role: 'librarian' },
-      { seat: 3, role: 'investigator' },
-      { seat: 4, role: 'poisoner' },
-      { seat: 5, role: 'imp' },
-    ] as const,
-    options: { spectatorVisibility: 'public' as const },
-  };
-}
+const request = () => createFiveSeatStartRequest(GAME);
 
 async function startWithImp(impHook: (ctx: NightContext, game: GameSession) => Promise<void>, archive?: RoomArchiveObserver) {
   const registry = createTestRegistry();

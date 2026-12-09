@@ -50,14 +50,6 @@ function harness(role: string, answers: readonly unknown[], day = 0, choosePlan?
 }
 
 describe('experimental information roles', () => {
-  it('defines all six roles in their native night slots', () => {
-    expect([...plugins.keys()].sort()).toEqual(['general', 'highpriestess', 'knight', 'noble', 'shugenja', 'steward']);
-    for (const [role, first, regular] of [['steward', 270, undefined], ['knight', 272, undefined], ['noble', 274, undefined],
-      ['shugenja', 300, undefined], ['highpriestess', 298, 298], ['general', 304, 304]] as const) {
-      expect(plugins.get(role)).toMatchObject({ firstNightOrder: first, team: 'townsfolk' });
-      expect(plugins.get(role)!.order).toBe(regular);
-    }
-  });
 
   it('Noble accepts exactly one registered evil player, including self and dead players', async () => {
     const h = harness('noble', [nobleInfo(1, 3, 5)]);

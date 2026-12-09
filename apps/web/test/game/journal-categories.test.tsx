@@ -6,14 +6,6 @@ import { hostSnapshot, playerSnapshot } from '../fixtures/snapshots';
 import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 
 afterEach(cleanup);
-it('retains phase headings without full-record or detail controls', () => {
-  render(<LogsPanel snapshot={playerSnapshot({ journal: [journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'chef', actualMessage: { type: 'evilNeighborPairs', count: 0 } })] })} />);
-  expect(journalSummaryTexts()).toContain('你得知，场上没有相邻的邪恶玩家。');
-  expect(screen.getByRole('heading', { name: '第 1 夜' })).toBeTruthy();
-  expect(screen.queryByRole('checkbox', { name: '完整记录' })).toBeNull();
-  expect(screen.queryByText(/查看明细/)).toBeNull();
-});
-
 it('renders a correlated summary without exposing raw facts', () => {
   const action = { actionId: 'poison', actorSeat: 5 };
   const journal = [

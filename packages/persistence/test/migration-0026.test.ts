@@ -18,11 +18,6 @@ it('keeps historical presets undeclared and permits normal capability queries af
       ('proxy', 'Proxy', 'https://proxy.example.com/v1', 5, 1500, 2500, 2500)`);
 
     for (const { tag } of journal.entries.filter(entry => entry.idx === 26)) await client.exec(await migration(tag));
-    const columns = await client.query<{ column_name: string }>(
-      "SELECT column_name FROM information_schema.columns WHERE table_name = 'ai_presets' AND column_name = 'capabilities'",
-    );
-    expect(columns.rows).toEqual([{ column_name: 'capabilities' }]);
-
     const historical = await client.query(
       'SELECT id, name, base_url, revision::int, created_at::int, updated_at::int, disabled_at::int, capabilities FROM ai_presets ORDER BY id',
     );

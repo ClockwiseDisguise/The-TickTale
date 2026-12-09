@@ -3,29 +3,12 @@ import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { createGameSession } from '../src/index.js';
-import { createTestRandom, createTestRegistry } from './test-kit.js';
+import { createFiveSeatStartRequest, createTestRandom, createTestRegistry } from './test-kit.js';
 
 const ROOM = '100001' as RoomId;
 const GAME = 'game-1' as GameId;
 
-function request() {
-  return {
-    gameId: GAME,
-    script: {
-      roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const,
-      minPlayers: 5,
-      maxPlayers: 5,
-    },
-    seats: [
-      { seat: 1, role: 'washerwoman' },
-      { seat: 2, role: 'librarian' },
-      { seat: 3, role: 'investigator' },
-      { seat: 4, role: 'poisoner' },
-      { seat: 5, role: 'imp' },
-    ] as const,
-    options: { spectatorVisibility: 'public' as const },
-  };
-}
+const request = () => createFiveSeatStartRequest(GAME);
 
 function session(gateway = createDecisionGateway()) {
   return createGameSession({

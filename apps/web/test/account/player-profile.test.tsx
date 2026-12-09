@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
+import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlayerProfileModal } from '../../src/features/account/PlayerProfileModal';
 import { RoomMembersPanel } from '../../src/features/game/room/RoomMembersPanel';
 import { playerSnapshot } from '../fixtures/snapshots';
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('opens the profile of another member from the room roster', () => {

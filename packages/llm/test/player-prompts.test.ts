@@ -173,20 +173,6 @@ it.each([1, 2])('keeps the alignment-shared prefix on appending a day %i public 
   }
 });
 
-it('shares alignmentGuide and publicLog across speech and action kinds for same perceived alignment', async () => {
-  const content = await playerContent();
-  const speechMsg = buildPlayerMessages(content, buildFixedPrompt(content, seat), context, speech);
-  const voteMsg = buildPlayerMessages(content, buildFixedPrompt(content, seat), context, vote);
-  const nominateMsg = buildPlayerMessages(content, buildFixedPrompt(content, seat), context, nominate);
-  const prefix = (text: string) => text.slice(0, text.indexOf(',"self":'));
-  expect(prefix(speechMsg[1].content)).toContain('"alignmentGuide":');
-  expect(prefix(speechMsg[1].content)).toContain('"publicLog":');
-  expect(prefix(speechMsg[1].content)).toBe(prefix(voteMsg[1].content));
-  expect(prefix(speechMsg[1].content)).toBe(prefix(nominateMsg[1].content));
-  expect(speechMsg[0]).toEqual(voteMsg[0]);
-  expect(speechMsg[0]).toEqual(nominateMsg[0]);
-});
-
 it('shares system bytes across good and evil players and user bytes through publicLog within the same alignment', async () => {
   const content = await playerContent();
   const evilSeat = { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' as const };

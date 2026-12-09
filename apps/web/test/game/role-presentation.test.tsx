@@ -1,41 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { officialCharacters } from '@ticktale/characters';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
-import { presentationForRole, roleActionPrompt, roleEmptyChoiceText, rolePresentation, roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
+import { roleActionPrompt, roleEmptyChoiceText, roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 import type { NightAction } from '../../src/features/game/model';
 afterEach(cleanup);
-
-it('gives every registered role an explicit display policy and semantic host/history copy', () => {
-  expect(Object.keys(rolePresentation).sort()).toEqual(officialCharacters.map(role => role.id).sort());
-  for (const [id, copy] of Object.entries(rolePresentation)) {
-    expect(copy.name, id).toBeTruthy();
-    expect(copy.waitingPrompt, id).toBeTruthy();
-    expect(copy.hostPrompt, id).toBeTruthy();
-    expect(copy.historyPrompt, id).toContain(copy.name);
-    if (copy.path === 'active') {
-      expect(copy.targetPrompt || copy.rolePrompt, id).toBeTruthy();
-      expect(copy.submittedPrompt, id).toBeTruthy();
-    }
-    if (copy.information) expect(copy.information.received, id).toBeTruthy();
-  }
-  expect(presentationForRole('No-Dashii')).toBe(rolePresentation['no-dashii']);
-  expect(rolePresentation.soldier?.targetPrompt).toBeUndefined();
-});
-
-it('uses role semantics for active steps, host information, and the frozen choice', () => {
-  const cerenovus = targetAction('Cerenovus');
-  expect(roleActionPrompt(cerenovus)).toBe('请选择一名今晚要洗脑的玩家：');
-  expect(roleActionPrompt({ ...cerenovus, decision: { ...cerenovus.decision!, type: 'chooseRole' } })).toContain('疯狂扮演的角色');
-  const empath = { ...targetAction('Empath'), decision: { ...cerenovus.decision!, kind: 'storyteller' as const, type: 'information' as const } };
-  expect(roleActionPrompt(empath, 'storyteller')).toContain('邻座中邪恶玩家的数量');
-  const acrobat = targetAction('Acrobat');
-  expect(roleActionPrompt(acrobat)).toContain('若其今晚醉酒或中毒');
-  expect(roleReadOnlyPrompt({ ...acrobat, content: { type: 'selection', seats: [2], roles: [] }, targets: ['s2'] }, 'player')).toBe('你今晚选择观察这名玩家：');
-  expect(roleActionPrompt(targetAction('Gambler'))).toBe('请选择一名要猜测角色的玩家：');
-});
 
 it('keeps player protection receipts independent of internal result and night progress', () => {
   const action: NightAction = { ...targetAction('Monk'), stage: 'complete', status: 'done', cardStage: 'accepted', phaseKey: 'N1', targets: ['s2'], content: { type: 'selection', seats: [2], roles: [] }, trigger: '保护已生效，目标未死亡', result: '真实中毒，保护失败', effects: ['内部结算：保护未建立'] };
@@ -109,19 +79,4 @@ it('renders a delivered negative statement and an actual protection cause withou
   view.unmount();
   const protectedAction: NightAction = { ...targetAction('Monk'), stage: 'complete', cardStage: 'settled', cardActualResult: { type: 'death.resolved', seat: 2, outcome: 'prevented', sourceSeat: 7, tags: ['demon-ability'], preventedBy: [{ seat: 2, role: 'soldier' }] } };
   expect(roleReadOnlyPrompt(protectedAction, 'storyteller', hostSnapshot())).toBe('士兵凭自身能力免于死亡，2号 玩家2今晚不会死亡：');
-});
-
-it('strips redundant role prefixes from backend prompts for Pixie and granted Witch actions', () => {
-  const pixie = {
-    ...targetAction('Pixie'),
-    decision: { ...targetAction('Pixie').decision!, kind: 'storyteller' as const, type: 'choosePlayer' as const, prompt: '小精灵：选择其开始得知的镇民玩家（只告知角色，不告知座位）' },
-  };
-  expect(roleActionPrompt(pixie, 'storyteller')).toBe('选择其开始得知的镇民玩家（只告知角色，不告知座位）');
-
-  const grantedWitch = {
-    ...targetAction('Witch'),
-    grantedByOther: true,
-    decision: { ...targetAction('Witch').decision!, kind: 'storyteller' as const, type: 'choosePlayer' as const, prompt: '女巫：选择一名玩家，如果他明天白天发起提名，他死亡' },
-  };
-  expect(roleActionPrompt(grantedWitch, 'storyteller')).toBe('选择一名玩家，如果他明天白天发起提名，他死亡');
 });

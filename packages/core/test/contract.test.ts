@@ -129,19 +129,13 @@ describe('validateCharacterContract', () => {
     expect(codes(noNightOrder)).toEqual(['unscheduled-hook']);
   });
 
-  it('accepts dawn and dusk hooks without any night slot', () => {
-    // 黎明/黄昏钩子不是夜晚动作，不需要 order/firstNightOrder。
-    const sailor: CharacterPlugin = {
-      id: 'sailor',
-      team: 'townsfolk',
-      hooks: {
-        onDawn: async () => {},
-        onDusk: async () => {},
-      },
-    };
-    expect(validateCharacterContract(sailor).ok).toBe(true);
-    expect(codes(validateCharacterContract(sailor))).toEqual([]);
-  });
+  it.each(['onDawn', 'onDusk', 'onAbilityLost', 'onIdentityRegistration', 'winCondition', 'onNightSchedule', 'onSetup'] as const)(
+    'accepts %s without a night slot and rejects non-functions', hook => {
+      const plugin = { id: 'slotless', team: 'townsfolk', hooks: { [hook]: () => {} } };
+      expect(validateCharacterContract(plugin).ok).toBe(true);
+      expect(codes(validateCharacterContract({ ...plugin, hooks: { [hook]: 'yes' } }))).toEqual(['invalid-hook']);
+    },
+  );
 
   it('requires a night slot for resolve-only hooks and validates status observers', () => {
     const resolver = { id: 'delayed', team: 'demon', hooks: { onNightResolve: async () => {} } };
@@ -151,90 +145,6 @@ describe('validateCharacterContract', () => {
     expect(codes(validateCharacterContract({ ...resolver, hooks: { onNightResolve: 'yes' } }))).toEqual(['invalid-hook']);
     expect(validateCharacterContract({ ...resolver, hooks: { onStatusChanged: () => {} } }).ok).toBe(true);
     expect(codes(validateCharacterContract({ ...resolver, hooks: { onStatusChanged: 'yes' } }))).toEqual(['invalid-hook']);
-  });
-
-  it('accepts onAbilityLost without a night slot and rejects non-functions', () => {
-    const cleaner: CharacterPlugin = {
-      id: 'cleaner',
-      team: 'townsfolk',
-      hooks: { onAbilityLost: async () => {} },
-    };
-    expect(validateCharacterContract(cleaner).ok).toBe(true);
-
-    const bad = validateCharacterContract({
-      ...cleaner,
-      hooks: { onAbilityLost: 'yes' },
-    });
-    expect(codes(bad)).toEqual(['invalid-hook']);
-  });
-
-  it('accepts onIdentityRegistration without a night slot and rejects non-functions', () => {
-    const recluse: CharacterPlugin = {
-      id: 'recluse',
-      team: 'outsider',
-      hooks: {
-        onIdentityRegistration: async () => {
-          throw new Error('not used in the contract test');
-        },
-      },
-    };
-    expect(validateCharacterContract(recluse).ok).toBe(true);
-
-    const bad = validateCharacterContract({
-      ...recluse,
-      hooks: { onIdentityRegistration: 'yes' },
-    });
-    expect(codes(bad)).toEqual(['invalid-hook']);
-  });
-
-  it('accepts winCondition without a night slot and rejects non-functions', () => {
-    const saint: CharacterPlugin = {
-      id: 'saint',
-      team: 'outsider',
-      hooks: {
-        winCondition: () => ({ winner: 'evil', reason: 'saint-executed' }),
-      },
-    };
-    expect(validateCharacterContract(saint).ok).toBe(true);
-
-    const bad = validateCharacterContract({
-      ...saint,
-      hooks: { winCondition: 'yes' },
-    });
-    expect(codes(bad)).toEqual(['invalid-hook']);
-  });
-
-  it('accepts onNightSchedule without a night slot and rejects non-functions', () => {
-    // 排期钩子只回答"本夜补插什么"，自己的时段不是必需的。
-    const drunk: CharacterPlugin = {
-      id: 'drunk',
-      team: 'outsider',
-      firstNightOrder: 0,
-      hooks: { onNightSchedule: () => [] },
-    };
-    expect(validateCharacterContract(drunk).ok).toBe(true);
-    expect(codes(validateCharacterContract(drunk))).toEqual([]);
-
-    const bad = validateCharacterContract({
-      ...drunk,
-      hooks: { onNightSchedule: 'yes' },
-    });
-    expect(codes(bad)).toEqual(['invalid-hook']);
-  });
-
-  it('accepts onSetup without a night slot and rejects non-function values', () => {
-    const customized = validateCharacterContract({
-      ...washerwoman,
-      firstNightOrder: undefined,
-      hooks: { onSetup: async () => ({ role: 'monk', alignment: 'good' }) },
-    });
-    expect(customized.ok).toBe(true);
-
-    const notAFunction = validateCharacterContract({
-      ...washerwoman,
-      hooks: { onSetup: 'yes' },
-    });
-    expect(codes(notAFunction)).toContain('invalid-hook');
   });
 
   it('rejects misspelled hooks and non-function hook values', () => {

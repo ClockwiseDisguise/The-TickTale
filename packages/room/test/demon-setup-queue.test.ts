@@ -102,6 +102,13 @@ it('keeps independent progress and bluff choices for every Demon', async () => {
     for (let step = 0; step < 5; step++) {
       await expect.poll(() => game.pending.length).toBe(1);
       expect(queue().map(action => action.state)).toEqual(ids.map((_, index) => index < step ? 'completed' : index === step ? 'running' : 'queued'));
+      if (queue()[step]!.setup?.kind === 'demonBluffs') {
+        const id = game.pending[0]!.id;
+        for (const invalid of [['imp', 'monk', 'butler'], ['chef', 'chef', 'butler'], ['chef', 'monk', 'missing'], ['chef', 'monk']]) {
+          expect(() => game.answer(id, invalid, true)).toThrow();
+          expect(game.pending[0]?.id).toBe(id);
+        }
+      }
       game.answer(game.pending[0]!.id, queue()[step]!.setup?.kind==='demonBluffs' ? bluffs[bluffIndex++] : true, true);
     }
     await night;

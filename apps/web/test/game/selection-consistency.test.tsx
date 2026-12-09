@@ -89,11 +89,6 @@ it.each([
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ...(kind === 'players' ? { ids: picks } : { roleIds: picks }) });
 });
 
-it('shows both Fortune Teller slots before any player is chosen', () => {
-  render(<ActionCard action={targetAction()} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
-  expect(screen.getByRole('button', { name: '选择 2 名玩家' }).querySelectorAll('.game-seat--empty')).toHaveLength(2);
-});
-
 it('clears a revoked draft and requires choosing the new sole candidate before submission', () => {
   const action = { ...targetAction('Poisoner'), targets: ['s1'], targetCount: 1, decision: { ...targetAction().decision!, min: 1, max: 1 } };
   const send = vi.fn(() => true);

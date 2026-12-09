@@ -10,16 +10,23 @@ import type { BeginSelection } from '../../src/features/game/selection/types';
 
 afterEach(cleanup);
 
-it('lets the storyteller choose the Balloonist notification from the permitted seats',()=>{
-  const action={...targetAction('Balloonist'),targetCount:1,eligiblePlayers:['s1','s3'],decision:{...targetAction().decision!,
-    roleId:'balloonist',kind:'storyteller' as const,type:'choosePlayer' as const,ownerSeat:undefined,min:1,max:1,candidates:[1,3]}};
-  let request!:Parameters<BeginSelection>[0];const send=vi.fn(()=>true);
-  render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);
-  expect(screen.getByRole('heading',{name:'气球驾驶员'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'选择 1 名玩家'}));
-  expect(request.eligible).toEqual(['s1','s3']);act(()=>request.complete(['s3']));
-  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
-  expect(send).toHaveBeenCalledWith({type:'submitAction',actionId:action.id,ids:['s3']});
+it('chooses the Balloonist recipient from the current server plan and submits its option identity', () => {
+  const base = targetAction('Balloonist');
+  const options = [1, 3].map(seat => ({ id: `seat-${seat}`, message: { type: 'balloonistPlayer' as const, player: { seat } }, registrationVariantIds: [] }));
+  const action = { ...base, decision: { ...base.decision!, kind: 'storyteller' as const, ownerSeat: undefined,
+    type: 'informationPlan' as const, informationPlan: { type: 'informationPlan' as const,
+      plan: { id: 'balloonist-plan', actionId: base.id, revision: 4, options, defaultVariantByOption: {} }, registrationVariants: [] } } };
+  const send = vi.fn(() => true); let request!: Parameters<BeginSelection>[0];
+  render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={value => { request = value; }} send={send} now={0} />);
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认发送' });
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '选择 1 名玩家' }));
+  expect(request.eligible).toEqual(['s1', 's3']);
+  act(() => request.complete(['s3']));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: action.id,
+    answer: { planId: 'balloonist-plan', revision: 4, optionId: 'seat-3' } });
 });
 
 it('shows the Balloonist player token without disclosing their role or type', () => {

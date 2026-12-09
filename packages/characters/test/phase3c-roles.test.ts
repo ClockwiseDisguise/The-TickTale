@@ -37,9 +37,6 @@ function fixture(role: string, answers: unknown[] = [], extras: CharacterPlugin[
   const verdict = (trigger: 'execution' | 'dusk') => evaluateWinCondition(state, {registry, buildContext: host.factory.buildContext, buildGrantedContext: host.factory.buildGrantedContext}, {trigger});
   return {state, registry, host, ctx, bus, night, execute, verdict};
 }
-it('a sober Organ Grinder declares secret voting', () => {
-  const h = fixture('organgrinder'); expect(organGrinder.hooks.passive?.voteVisibility?.(h.ctx())).toBe('blind');
-});
 it('Organ Grinder can become drunk until dusk, then resume its voting policy', async () => {
   const h = fixture('organgrinder', [[1]]); await h.night();
   expect(h.ctx().self.status.drunk).toBe(true); expect(organGrinder.hooks.passive?.voteVisibility?.(h.ctx())).toBe('public');
@@ -68,7 +65,6 @@ it('Leviathan wins at the fifth dusk but not earlier, and poisoning suppresses i
   await h.ctx(5).update(draft => {draft.effects.create({target: 1, kind: 'poisoned'});});
   expect(await leviathan.hooks.winClaim!(h.ctx(), {trigger: 'dusk', current: null})).toBeNull();
 });
-it('Leviathan declares no ordinary night kill', () => {expect(leviathan.hooks.onNight).toBeUndefined();});
 it('Leviathan kills and activates a selected Banshee through the true death pipeline', async () => {
   const h = fixture('leviathan', [[2]], [banshee], ['leviathan', 'banshee', 'plain', 'minion', 'plain']);
   await h.night(); expect(h.state.players[1]!.alive).toBe(false);

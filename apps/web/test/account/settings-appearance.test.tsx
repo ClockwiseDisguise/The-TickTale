@@ -50,56 +50,35 @@ function renderSettings(current: UserProfile, updateProfile: ProfileTransport['u
   return onUpdate;
 }
 
-it('shows the frame grid by default, blocks disabled frames and saves the chosen frame', async () => {
+const appearanceChoices = [
+  { field: 'avatarFrameId', id: 'frame_gold', group: '头像框', selected: /金边/, disabled: /旧框/, clear: /无框/ },
+  { field: 'bubbleThemeId', id: 'bubble_gold', group: '气泡主题', selected: /花边信纸/, disabled: /旧气泡/, clear: /原生气泡/ },
+  { field: 'cardBackId', id: 'back_dusk', group: '卡背', selected: /暮色/, disabled: /旧卡背/, clear: /内置卡背/ },
+] as const;
+
+it.each(appearanceChoices)('blocks disabled $field choices and saves the selected item', async ({ field, id, group, selected, disabled }) => {
   stubCatalogs();
-  const updated = { ...profile, avatarFrameId: 'frame_gold' };
+  const updated = { ...profile, [field]: id };
   const updateProfile = vi.fn(async () => updated);
   const onUpdate = renderSettings(profile, updateProfile);
 
-  expect(await screen.findByRole('radio', { name: /金边/ })).toBeTruthy();
-  expect((screen.getByRole('radio', { name: /旧框/ }) as HTMLButtonElement).disabled).toBe(true);
-  expect(within(screen.getByRole('radiogroup', { name: '头像框' })).getByText('已停用')).toBeTruthy();
-
-  fireEvent.click(screen.getByRole('radio', { name: /金边/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(profile, { avatarFrameId: 'frame_gold' }));
+  const choice = await screen.findByRole('radio', { name: selected });
+  expect((screen.getByRole('radio', { name: disabled }) as HTMLButtonElement).disabled).toBe(true);
+  if (field !== 'bubbleThemeId') expect(within(screen.getByRole('radiogroup', { name: group })).getByText('已停用')).toBeTruthy();
+  fireEvent.click(choice);
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(profile, { [field]: id }));
   expect(onUpdate).toHaveBeenCalledWith(updated);
 });
 
-it('clears the equipped frame with the no-frame option', async () => {
+it.each(appearanceChoices)('clears the equipped $field with its native option', async ({ field, id, clear }) => {
   stubCatalogs();
-  const current = { ...profile, avatarFrameId: 'frame_gold' };
+  const current = { ...profile, [field]: id };
   const cleared = { ...profile };
   const updateProfile = vi.fn(async () => cleared);
   const onUpdate = renderSettings(current, updateProfile);
 
-  fireEvent.click(await screen.findByRole('radio', { name: /无框/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { avatarFrameId: null }));
-  expect(onUpdate).toHaveBeenCalledWith(cleared);
-});
-
-it('lists bubble themes, blocks disabled ones and saves the chosen theme', async () => {
-  stubCatalogs();
-  const updated = { ...profile, bubbleThemeId: 'bubble_gold' };
-  const updateProfile = vi.fn(async () => updated);
-  const onUpdate = renderSettings(profile, updateProfile);
-
-  expect(await screen.findByRole('radio', { name: /花边信纸/ })).toBeTruthy();
-  expect((screen.getByRole('radio', { name: /旧气泡/ }) as HTMLButtonElement).disabled).toBe(true);
-
-  fireEvent.click(screen.getByRole('radio', { name: /花边信纸/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(profile, { bubbleThemeId: 'bubble_gold' }));
-  expect(onUpdate).toHaveBeenCalledWith(updated);
-});
-
-it('restores the native bubble with the clear option', async () => {
-  stubCatalogs();
-  const current = { ...profile, bubbleThemeId: 'bubble_gold' };
-  const cleared = { ...profile };
-  const updateProfile = vi.fn(async () => cleared);
-  const onUpdate = renderSettings(current, updateProfile);
-
-  fireEvent.click(await screen.findByRole('radio', { name: /原生气泡/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { bubbleThemeId: null }));
+  fireEvent.click(await screen.findByRole('radio', { name: clear }));
+  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { [field]: null }));
   expect(onUpdate).toHaveBeenCalledWith(cleared);
 });
 
@@ -112,33 +91,6 @@ it('explains a removed theme and reloads the catalog', async () => {
   expect(await screen.findByText('这个气泡主题已不存在，请重新选择。')).toBeTruthy();
   expect(within(screen.getByRole('tabpanel')).queryByText('这个气泡主题已不存在，请重新选择。')).toBeNull();
   await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === '/api/bubble-themes')).toHaveLength(2));
-});
-
-it('lists card backs, blocks disabled ones and saves the chosen card back', async () => {
-  stubCatalogs();
-  const updated = { ...profile, cardBackId: 'back_dusk' };
-  const updateProfile = vi.fn(async () => updated);
-  const onUpdate = renderSettings(profile, updateProfile);
-
-  expect(await screen.findByRole('radio', { name: /暮色/ })).toBeTruthy();
-  expect((screen.getByRole('radio', { name: /旧卡背/ }) as HTMLButtonElement).disabled).toBe(true);
-  expect(within(screen.getByRole('radiogroup', { name: '卡背' })).getByText('已停用')).toBeTruthy();
-
-  fireEvent.click(screen.getByRole('radio', { name: /暮色/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(profile, { cardBackId: 'back_dusk' }));
-  expect(onUpdate).toHaveBeenCalledWith(updated);
-});
-
-it('restores the built-in card back with the clear option', async () => {
-  stubCatalogs();
-  const current = { ...profile, cardBackId: 'back_dusk' };
-  const cleared = { ...profile };
-  const updateProfile = vi.fn(async () => cleared);
-  const onUpdate = renderSettings(current, updateProfile);
-
-  fireEvent.click(await screen.findByRole('radio', { name: /内置卡背/ }));
-  await waitFor(() => expect(updateProfile).toHaveBeenCalledWith(current, { cardBackId: null }));
-  expect(onUpdate).toHaveBeenCalledWith(cleared);
 });
 
 it('explains a removed card back and reloads the catalog', async () => {

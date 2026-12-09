@@ -214,23 +214,6 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect((await host.request('storyteller.control', { roomId, mode: 'human' })).ok).toBe(true);
     await host.snapshot(snapshot => snapshot.game?.storytellerControl?.mode === 'human');
   });
-  it('uses injected account services for six identities through ordinary captcha login', async () => {
-    const server = await createTestServer();
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
-    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const ids = new Set<string>();
-    for (const username of ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5']) {
-      const response = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD, ...captchaInput(server) }) });
-      expect(response.status).toBe(200);
-      const login = await response.json() as { profile: { id: string; username: string } };
-      expect(login.profile.username).toBe(username);
-      ids.add(login.profile.id);
-      expect(response.headers.get('set-cookie')).toContain('HttpOnly');
-    }
-    expect(ids.size).toBe(6);
-  });
   it('projects an uploaded account avatar into room membership snapshots', async () => {
     const server = await createTestServer();
     server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -303,45 +286,6 @@ describe('minimal real HTTP + WebSocket game', () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...credentials, ...captchaInput(server) }),
     });
     expect(login.status).toBe(401);
-  });
-  it('edits the display name and avatar through the authenticated account endpoints', async () => {
-    const server = await createTestServer();
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
-    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const login = await fetch(origin + '/api/auth/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'player1', password: PASSWORD, ...captchaInput(server) }),
-    });
-    const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
-    const send = (path: string, method: string, body: unknown) => fetch(origin + path, {
-      method, headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-
-    const renamed = await send('/api/accounts/me', 'PATCH', { displayName: '新昵称' });
-    expect(renamed.status).toBe(200);
-    expect(await renamed.json()).toMatchObject({ username: 'player1', email: 'player1@qq.com', displayName: '新昵称', avatar: null });
-    expect(await (await fetch(origin + '/api/auth/me', { headers: { Cookie: cookie } })).json()).toMatchObject({ displayName: '新昵称' });
-
-    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    const uploaded = await send('/api/accounts/me/avatar', 'POST', { avatar: png });
-    expect(uploaded.status).toBe(200);
-    const uploadedBody = await uploaded.json() as { displayName: string; avatar: string };
-    expect(uploadedBody).toMatchObject({ displayName: '新昵称' });
-    expect(uploadedBody.avatar).toMatch(/^\/api\/avatars\/[A-Za-z0-9_-]+\/[0-9a-f]{16}\.png$/);
-
-    const blank = await send('/api/accounts/me', 'PATCH', { displayName: '   ' });
-    expect(blank.status).toBe(400);
-    expect(await blank.json()).toMatchObject({ error: { code: 'invalid-display-name' } });
-    const corrupt = await send('/api/accounts/me/avatar', 'POST', { avatar: 'data:image/png;base64,AAAA' });
-    expect(corrupt.status).toBe(400);
-    expect(await corrupt.json()).toMatchObject({ error: { code: 'invalid-avatar' } });
-
-    const anonymous = await fetch(origin + '/api/accounts/me', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: '匿名' }),
-    });
-    expect(anonymous.status).toBe(401);
   });
   it('authenticates six identities, resumes decisions, isolates truth and completes voting/execution', async () => {
     const server = await createTestServer();

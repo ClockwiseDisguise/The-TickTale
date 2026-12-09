@@ -37,17 +37,6 @@ it('keeps references to other roles inside the local wiki and supports browser h
   await screen.findByRole('heading', { name: '洗衣妇', level: 1 });
 });
 
-it('renders all roles grouped by category', () => {
-  openWiki();
-  expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
-  expect(screen.getByRole('status').textContent).toContain(String(ROLES.length));
-  expect(screen.getByRole('heading', { name: /镇民/ })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: /外来者/ })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: /爪牙/ })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: /恶魔/ })).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(ROLES.length);
-});
-
 it('filters by name and folds punctuation in search', () => {
   openWiki();
   const search = screen.getByLabelText(/搜索角色/);
@@ -71,6 +60,9 @@ it('filters by category, combines with search and clears an empty result', () =>
   fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
   expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(ROLES.length);
   expect((screen.getByLabelText(/搜索角色/) as HTMLInputElement).value).toBe('');
+  for (const category of ['镇民', '外来者', '爪牙', '恶魔']) {
+    expect(screen.getByRole('heading', { name: new RegExp(category) })).toBeTruthy();
+  }
 });
 
 it('opens a role detail page with rules, tips and a safe external link', async () => {
@@ -125,21 +117,6 @@ it('keeps an experimental role readable through the existing avatar error fallba
   expect(container.textContent).toBe('事');
 });
 
-it('restores a role detail from a url hash', async () => {
-  history.replaceState({}, '', '#wiki/Washerwoman');
-  openWiki();
-  expect(screen.getByRole('heading', { name: '洗衣妇' })).toBeTruthy();
-  expect(await screen.findByText(/洗衣妇这个角色看起来非常强大/)).toBeTruthy();
-});
-
-it('links the evil twin to the wiki alias title', () => {
-  openWiki();
-  fireEvent.click(screen.getByRole('button', { name: '查看邪恶双子的百科详情' }));
-  const link = screen.getByRole('link', { name: /查看中文官网原文/ });
-  expect(link.getAttribute('href')).toContain(encodeURIComponent('镜像双子'));
-  expect(link.getAttribute('href')).not.toContain(encodeURIComponent('邪恶双子'));
-});
-
 it('restores the wiki route after validating the login session', async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return response({ ...profile, avatar: null });
@@ -192,4 +169,12 @@ it('sends logged-out wiki deep links to login', async () => {
   render(<App />);
   await screen.findByLabelText('用户名');
   await waitFor(() => expect(location.hash).toBe('#login'));
+});
+
+it('links the evil twin to the wiki alias title', () => {
+  openWiki();
+  fireEvent.click(screen.getByRole('button', { name: '查看邪恶双子的百科详情' }));
+  const link = screen.getByRole('link', { name: /查看中文官网原文/ });
+  expect(link.getAttribute('href')).toContain(encodeURIComponent('镜像双子'));
+  expect(link.getAttribute('href')).not.toContain(encodeURIComponent('邪恶双子'));
 });

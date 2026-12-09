@@ -53,5 +53,6 @@ describe('PostgreSQL AI settings repository', () => {
     const repository = createPostgresAiSettingsRepository(database.db);
     await expect(repository.upsert({ accountId: alice.id, payload: '', updatedAt: 1000 })).rejects.toThrow();
     await expect(repository.upsert({ accountId: alice.id, payload: 'v1.payload', updatedAt: -1 })).rejects.toThrow();
+    await expect(repository.upsert({ accountId: 'missing' as typeof alice.id, payload: 'v1.payload', updatedAt: 1000 })).rejects.toThrow();
   });
 });

@@ -57,13 +57,22 @@ function harness(answers: readonly number[], gateway?: DecisionGateway) {
 }
 
 describe('harmful demon effect protection through real contexts', () => {
-  it('healthy Soldier rejects Pukka poison without scheduling a future death', async () => {
+  it('healthy Soldier rejects Demon poison and death while execution and attacks on other seats still work', async () => {
     const h = harness([2]);
     await h.act(1);
     expect(h.poisoned(2)).toBe(false);
     expect(h.players[1]!.status.effects[0]?.state).toBe('ended');
     expect(h.ctx(1).state.pukka).toEqual({ poisonings: [] });
     expect(h.state.journal.entries.find(entry=>entry.event.type==='action.resolved' && entry.event.abilityKey==='poison')?.event).toMatchObject({outcome:'noChange',targetSeat:2});
+    await expect(h.ctx(1).preview.death({ seat: 2, alive: true }, { tags: ['demon-ability'] })).resolves.toMatchObject({ state: 'knownProtected', protected: true });
+    await expect(h.ctx(1).preview.death({ seat: 2, alive: true }, { tags: ['demon-ability', 'pierce'] })).resolves.toMatchObject({ state: 'knownUnprotected', protected: false });
+    expect(h.players[1]!.alive).toBe(true);
+    await h.ctx(1).kill({ seat: 4, alive: true }, { tags: ['demon-ability'] });
+    expect(h.players[3]!.alive).toBe(false);
+    await h.ctx(1).kill({ seat: 2, alive: true }, { tags: ['demon-ability'] });
+    expect(h.players[1]!.alive).toBe(true);
+    await h.ctx(6).kill({ seat: 2, alive: true }, { tags: ['execution'] });
+    expect(h.players[1]!.alive).toBe(false);
   });
 
   it('healthy Monk ward rejects Pukka poison while Poisoner still poisons it', async () => {
@@ -158,15 +167,6 @@ it('preview uses trusted demon provenance and reassesses protection without appl
  await h.ctx(1).update(draft=>{draft.effects.create({target,kind:'poisoned'});});
  expect(h.poisoned(2)).toBe(true);
 });
-it('death preview reports passive protection, honors pierce and leaves resolution untouched', async () => {
- const h=harness([]); const target={seat:2,alive:true};
- const ctx=h.nightCtx();
- expect(await ctx.preview.death(target,{tags:['demon-ability']})).toEqual({protected:true});
- expect(await ctx.preview.death(target,{tags:['demon-ability','pierce']})).toEqual({protected:false});
- expect(h.players[1]!.alive).toBe(true);
- await ctx.kill(target,{tags:['demon-ability']});expect(h.players[1]!.alive).toBe(true);
-});
-
 it.each([1,3,5])('seat %s choice does not apply an effect until the storyteller confirms', async seat => {
  const gateway=createDecisionGateway();const h=harness([],gateway);const running=h.act(seat);
  gateway.answer(gateway.pending()[0]!.id,[4]);
@@ -195,13 +195,6 @@ it('Pukka old-target settlement waits with poison intact, then kills and ends on
  gateway.answer(gateway.pending()[0]!.id,{confirmed:true});await settlement;
  expect(h.players[3]!.alive).toBe(false);expect(h.poisoned(4)).toBe(false);expect(h.poisoned(5)).toBe(true);
 });
-it('death preview awaits async immunity and never invokes redirect hooks',async()=>{
- const h=harness([]);let redirects=0;
- h.registry.register({id:'ward',team:'townsfolk',hooks:{passive:{deathImmunity:async(_ctx,intent,phase)=>intent.sourceSeat===1 && intent.tags.includes('demon-ability') && phase==='night'},onWillDeath:async()=>{redirects++;return false;}}});
- expect(await h.ctx(1).preview.death({seat:4,alive:true},{tags:['demon-ability']})).toEqual({protected:true});
- expect(redirects).toBe(0);expect(h.players[3]!.alive).toBe(true);
-});
-
 it('protection preview re-reads stale target references and rejects nonexistent seats',async()=>{
  const h=harness([]);h.players[3]!.alive=false;
  h.registry.register({id:'controller',team:'townsfolk',hooks:{passive:{effectImmunity:(_ctx,intent)=>!intent.target.alive}}});

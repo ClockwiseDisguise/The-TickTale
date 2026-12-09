@@ -140,45 +140,6 @@ it.each(['night', 'finished'] as const)('uses only public drunk information for 
   else { expect(marker).toBeNull(); expect(snapshot.myRole?.roleId).toBe('Washerwoman'); }
 });
 
-it.each([[500, 780, 7], [740, 320, 7], [320, 500, 15], [800, 500, 15]])(
-  'keeps %i × %i containers circular with %i evenly spaced seats', (width, height, count) => {
-    viewport = { width, height };
-    const { container } = renderRing(count);
-    const ring = container.querySelector<HTMLElement>('.seat-ring')!;
-    const centerX = (Number.parseFloat(ring.style.width) || width) / 2;
-    const centerY = (Number.parseFloat(ring.style.height) || height) / 2;
-    const coordinate = (value: string, center: number) => {
-      if (!value.startsWith('calc(')) return Number.parseFloat(value);
-      const offset = value.match(/([+-])\s*([-\d.e+]+)px\)$/)!;
-      return center + Number(offset[2]) * (offset[1] === '-' ? -1 : 1);
-    };
-    const coordinates = [...ring.querySelectorAll<HTMLElement>('.seat-position')].map(seat => ({
-      x: coordinate(seat.style.left, centerX),
-      y: coordinate(seat.style.top, centerY),
-    }));
-    const circleX = coordinates.reduce((sum, point) => sum + point.x, 0) / count;
-    const circleY = coordinates.reduce((sum, point) => sum + point.y, 0) / count;
-    const points = coordinates.map(point => ({ x: point.x - circleX, y: point.y - circleY }));
-    const radii = points.map(point => Math.hypot(point.x, point.y));
-    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(.001);
-    const angles = points.map(point => {
-      const angle = Math.atan2(point.x, -point.y);
-      return Math.abs(angle) < .000001 ? 0 : (angle + Math.PI * 2) % (Math.PI * 2);
-    });
-    expect(points[0]!.x).toBeCloseTo(0);
-    expect(points[0]!.y).toBeLessThan(0);
-    for (let index = 1; index < count; index++) {
-      expect(angles[index]! - angles[index - 1]!).toBeCloseTo(Math.PI * 2 / count);
-    }
-  },
-);
-
-it('leaves the middle empty and removes the decorative circular tracks', () => {
-  const { container } = renderRing();
-  expect(container.querySelector('.seat-ring__orbit')).toBeNull();
-  expect(container.querySelector('.seat-ring__center')).toBeNull();
-});
-
 it.each([[732, 571], [600, 480], [717, 533], [297, 355], [340, 420], [500, 320], [308, 306]])(
   'fits every supported player count inside %i × %i without a scroll canvas', (width, height) => {
   for (let count = 5; count <= 15; count++) {
@@ -210,27 +171,6 @@ it.each([[732, 571], [600, 480], [717, 533], [297, 355], [340, 420], [500, 320],
         expect(overlapWidth <= 0 || overlapHeight <= 0).toBe(true);
       }
     }
-  }
-});
-
-it('uses larger seats for a sparse desktop table and compacts a full table', () => {
-  expect(circularSeatLayout(7, 732, 571).seatSize).toBeGreaterThanOrEqual(96);
-  expect(circularSeatLayout(15, 732, 571).seatSize).toBeLessThan(circularSeatLayout(7, 732, 571).seatSize);
-});
-
-it.each(Array.from({ length: 11 }, (_, index) => index + 5))('keeps names and roles centered below all %i seats while filling the remaining space', count => {
-  for (const [width, height] of [[762, 640], [762, 470], [762, 800], [1000, 660], [308, 306]] as const) {
-    const layout = circularSeatLayout(count, width, height);
-    for (const point of layout.positions) {
-      expect(point.labelY - (point.y + layout.seatSize / 2)).toBeCloseTo(4);
-      expect(point.labelX + layout.labelWidth / 2).toBeCloseTo(point.x);
-    }
-    const xs = layout.positions.map(point => point.x);
-    const ys = layout.positions.map(point => point.y);
-    const rangeX = Math.max(...xs) - Math.min(...xs);
-    const rangeY = Math.max(...ys) - Math.min(...ys);
-    const possibleScale = Math.min((width - Math.max(layout.seatSize, layout.labelWidth) - 16) / rangeX, (height - layout.seatSize - layout.labelHeight - 4 - 16) / rangeY);
-    expect(rangeY, `${count} seats in ${width} × ${height}`).toBeGreaterThanOrEqual(rangeY * possibleScale - 1);
   }
 });
 

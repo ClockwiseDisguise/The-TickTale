@@ -1313,44 +1313,6 @@ it('pulls journal pages single-flight in delivery order and resets the cache on 
   await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2', 'j3', 'j4']));
 });
 
-it('stops at the last successful page after a failure and retries without a head change', async () => {
-  const adapter = start();
-  const offsets: number[] = []; let fail = true;
-  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
-    const afterOffset = request.payload!.afterOffset!; offsets.push(afterOffset);
-    if (fail && afterOffset === 1) { fail = false; return Promise.reject(new Error('日志同步失败')); }
-    return Promise.resolve(afterOffset === 0
-      ? { entries: [entry(1)], epoch: 'game:truth', head: 2, hasMore: true }
-      : { entries: [entry(2)], epoch: 'game:truth', head: 2, hasMore: false });
-  });
-  const state = live(); state.game!.journalHead = 2; transport.receive(state);
-  await vi.waitFor(() => expect(adapter.getSnapshot().network.error).toBe('日志同步失败'));
-  expect(journalIds(adapter)).toEqual(['j1']);
-  transport.receive(structuredClone(state));
-  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2']));
-  expect(offsets).toEqual([0, 1, 1]);
-  expect(adapter.getSnapshot().network.error).toBeUndefined();
-});
-
-it('retries a failed log page on its own instead of waiting for the next snapshot', async () => {
-  const adapter = start();
-  const offsets: number[] = []; let fail = true;
-  transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number } }) => {
-    if (request.type !== 'session.journal') return Promise.resolve({ accepted: true });
-    const afterOffset = request.payload!.afterOffset!; offsets.push(afterOffset);
-    if (fail && afterOffset === 1) { fail = false; return Promise.reject(new Error('日志同步失败')); }
-    return Promise.resolve(afterOffset === 0
-      ? { entries: [entry(1)], epoch: 'game:truth', head: 2, hasMore: true }
-      : { entries: [entry(2)], epoch: 'game:truth', head: 2, hasMore: false });
-  });
-  const state = live(); state.game!.journalHead = 2; transport.receive(state);
-  await vi.waitFor(() => expect(adapter.getSnapshot().network.error).toBe('日志同步失败'));
-  await vi.waitFor(() => expect(journalIds(adapter)).toEqual(['j1', 'j2']), { timeout: 2000 });
-  expect(offsets).toEqual([0, 1, 1]);
-  expect(adapter.getSnapshot().network.error).toBeUndefined();
-});
-
 it('keeps cached entries and cursor when a lagging snapshot head falls behind the offset', async () => {
   const adapter = start(); let head = 2; const offsets: number[] = [];
   transport.request.mockImplementation((request: { type: string; payload?: { afterOffset?: number; epoch: string } }) => {

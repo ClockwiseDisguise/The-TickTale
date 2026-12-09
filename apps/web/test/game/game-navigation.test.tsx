@@ -261,23 +261,19 @@ it('keeps selecting targets in the locked tab until the action panel submits and
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: '角色与对局操作' })));
 });
 
-it.each(['players', 'roles'] as const)('fits the title mask and animates it out for an unfinished %s selection', async kind => {
+it.each(['players', 'roles'] as const)('cancels an unfinished %s selection without leaving navigation locked', async kind => {
+  const store = snapshotStore(kind === 'players'
+    ? playerSnapshot({ myRole: { roleId: 'Fortuneteller', faction: 'good' }, myAction: targetAction() })
+    : hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman'] }] }));
+  vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={kind === 'players' ? { ...room, viewer: 'player', mode: 'joined' } : room} onLeave={() => {}} onProfile={() => {}} />);
   if (kind === 'players') {
     fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
     fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
-    expect(screen.getByRole('button', { name: '选择 2 名玩家' }).textContent).toContain('1号 玩家1');
-  } else {
-    fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
-  }
-  const prompt = screen.getByRole('button', { name: '取消' }).closest<HTMLElement>('.selection-banner')!;
-  expect(prompt.classList.contains('selection-banner--inline')).toBe(false);
-  await waitFor(() => expect(prompt.style.height).toBe('44px'));
+  } else fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
-  expect(screen.queryByText(kind === 'players' ? '已取消玩家选择' : '已取消角色选择')).toBeNull();
   expect(screen.queryByRole('button', { name: '取消' })).toBeNull();
-  const closingBanner = document.querySelector('.selection-banner--exiting');
-  expect(closingBanner).toBeTruthy();
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
   if (kind === 'players') {
     expect(screen.getByRole('button', { name: '选择 2 名玩家' }).querySelectorAll('.game-seat--empty')).toHaveLength(2);
     expect(document.querySelector('.game-seat--selected')).toBeNull();

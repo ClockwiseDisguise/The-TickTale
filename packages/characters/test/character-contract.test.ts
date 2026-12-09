@@ -3,7 +3,6 @@ import { validateCharacterContracts, type CharacterPlugin } from '@ticktale/core
 import { characterId, characterName, defineCharacter } from '../src/define-character.js';
 import {
   createCharacterRegistry,
-  createOfficialRegistry,
   officialCharacters,
 } from '../src/registry.js';
 
@@ -82,14 +81,6 @@ describe('official registry', () => {
     expect(result.issues).toEqual([]);
   });
 
-  it('构造出的注册表与静态清单一致', () => {
-    const registry = createOfficialRegistry();
-
-    expect(registry.all()).toHaveLength(officialCharacters.length);
-    for (const character of officialCharacters) {
-      expect(registry.get(character.id)).toBe(character);
-    }
-  });
 });
 
 describe('defineCharacter', () => {
@@ -104,15 +95,6 @@ describe('defineCharacter', () => {
     expect(washerwoman.order).toBeUndefined();
     expect(characterId('测试洗衣妇')).toBe('define-test-washerwoman');
     expect(characterName('define-test-washerwoman')).toBe('测试洗衣妇');
-  });
-
-  it('无夜槽角色不声明行动值即可（声明值与文档表的一致性由镜像测试把关）', () => {
-    const soldier = defineCharacter('define-test-soldier', '测试士兵', {
-      team: 'townsfolk',
-      hooks: {},
-    });
-    expect(soldier.order).toBeUndefined();
-    expect(soldier.firstNightOrder).toBeUndefined();
   });
 
   it('同 id 或同名重复注册报错', () => {

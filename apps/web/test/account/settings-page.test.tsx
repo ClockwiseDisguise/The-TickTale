@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsPage } from '../../src/features/account/SettingsPage';
@@ -41,6 +42,21 @@ it('scopes the own records to everyone, friends or self from the privacy tab', a
   expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ recordsVisibility: 'friends' }));
   fireEvent.click(screen.getByRole('radio', { name: '仅自己' }));
   await waitFor(() => expect(transport.updateProfile).toHaveBeenCalledWith(profile, { recordsVisibility: 'private' }));
+});
+
+it('confirms a saved privacy choice in the selected option without sending a success notification', async () => {
+  stubSettingsFetch();
+  const notify = vi.fn();
+  function PrivacySettings() {
+    const [current, setCurrent] = useState(profile);
+    return <SettingsPage profile={current} transport={{ updateProfile: async (_profile, patch) => ({ ...current, recordsVisibility: patch.recordsVisibility ?? current.recordsVisibility }) }} onUpdate={setCurrent} onHome={() => {}} notify={notify} />;
+  }
+  render(<PrivacySettings />);
+  fireEvent.click(screen.getByRole('tab', { name: '隐私' }));
+  fireEvent.click(screen.getByRole('radio', { name: '仅好友' }));
+  await waitFor(() => expect(screen.getByRole('radio', { name: '仅好友' }).getAttribute('aria-checked')).toBe('true'));
+  expect(screen.getByText('只有你的好友能查看你的胜率统计。')).toBeTruthy();
+  expect(notify).not.toHaveBeenCalled();
 });
 
 it('keeps the Live2D mascot preference in this browser from the appearance tab', () => {

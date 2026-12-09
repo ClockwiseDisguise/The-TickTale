@@ -75,6 +75,17 @@ function humanAnswer(decision: DecisionDto): unknown {
     }
     case 'recognition': return true;
     case 'information': return decision.information!.value;
+    case 'informationPlan': {
+      const { plan } = decision.informationPlan!;
+      const option = plan.options.find(option => option.id === plan.defaultOptionId) ?? plan.options[0]!;
+      const registrationVariantId = plan.defaultVariantByOption[option.id] ?? option.registrationVariantIds[0];
+      return { planId: plan.id, revision: plan.revision, optionId: option.id,
+        ...(registrationVariantId === undefined ? {} : { registrationVariantId }) };
+    }
+    case 'informationPlanFilter': {
+      const { planId, revision, queryId } = decision.informationPlanFilter!;
+      return { planId, revision, queryId, candidateIndex: 0 };
+    }
     case 'confirmation': return { confirmed: true };
     case 'grimoire': return { confirmed: true, ...(decision.grimoire!.editable ? { players: decision.grimoire!.players } : {}) };
     case 'bluffs': return decision.roles.slice(0, decision.max);
