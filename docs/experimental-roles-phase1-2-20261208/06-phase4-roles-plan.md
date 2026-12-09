@@ -31,10 +31,10 @@
 
 ### 角色实现
 
-- **30. 邪教徒 Cult Leader（镇民）**：
+- **30. 异教领袖 Cult Leader（镇民）**：
   - `onFirstNight` / `onNight`：检查左右存活邻座的登记阵营——若同阵营则变为该阵营，若异阵营由说书人裁决变为其中之一（`ctx.changeAlignment`）。
   - 白天组织加入邪教：通过 `dayAbilities.declarations` 声明公开“加入邪教”发起入口（全员可伪装发起以防泄密）；触发后调用 `ctx.collectChoices({ seats: allSeats, mode: 'parallel', visibility: 'public', ... })`，让全体玩家（含死者）二选一「加入 / 不加入」（不消耗死票）。
-  - 若发起者为清醒有效的邪教徒，且**所有善良玩家**（按登记或固定官方口径）均选择加入，通过 `winClaim` 宣告邪教徒当前所属阵营获胜。
+  - 若发起者为清醒有效的异教领袖，且**所有善良玩家**（按登记或固定官方口径）均选择加入，通过 `winClaim` 宣告异教领袖当前所属阵营获胜。
   - **相克边界**：Pit-Hag / Boffin 禁止自行转善的相关相克登记。
 
 - **31. 精神病患者 Psychopath（爪牙）**：

@@ -97,6 +97,7 @@ export const allRoleDescriptions: readonly RoleDescription[] = [...publicRoleDes
 const engineRoleIdOverrides = new Map([
   ['Scarletwoman', 'scarlet-woman'],
   ['Nodashii', 'no-dashii'],
+  ['Lilmonsta', 'lil-monsta'],
 ]);
 export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescriptions.map(({ id }) =>
   engineRoleIdOverrides.get(id) ?? id.toLowerCase(),

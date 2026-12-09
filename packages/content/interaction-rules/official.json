@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-09.1",
+  "version": "jinx-2026-12-09.2",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -368,7 +368,7 @@
     {
       "id": "lil-monsta-magician",
       "participants": [
-        "lilmonsta",
+        "lil-monsta",
         "magician"
       ],
       "revision": "djinn-3669",
@@ -382,7 +382,7 @@
     {
       "id": "lil-monsta-poppy-grower",
       "participants": [
-        "lilmonsta",
+        "lil-monsta",
         "poppygrower"
       ],
       "revision": "djinn-3669",
@@ -634,7 +634,7 @@
     {
       "id": "lil-monsta-marionette",
       "participants": [
-        "lilmonsta",
+        "lil-monsta",
         "marionette"
       ],
       "publicText": "提线木偶在恶魔确定后加入，并必须与恶魔邻座。",
@@ -763,7 +763,7 @@
         "boffin",
         "cultleader"
       ],
-      "publicText": "恶魔拥有邪教徒能力时，不能因该能力变为善良。",
+      "publicText": "恶魔拥有异教领袖能力时，不能因该能力变为善良。",
       "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
@@ -1223,7 +1223,7 @@
       "id": "vizier-lil-monsta",
       "participants": [
         "vizier",
-        "lilmonsta"
+        "lil-monsta"
       ],
       "revision": "2026-12-08",
       "source": {
@@ -1349,7 +1349,7 @@
       "id": "hatter-lil-monsta",
       "participants": [
         "hatter",
-        "lilmonsta"
+        "lil-monsta"
       ],
       "revision": "2026-12-08",
       "source": {
@@ -1538,7 +1538,7 @@
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-09"
       },
-      "publicText": "麻脸巫婆将邪恶玩家变为邪教徒时，该玩家不能因自身能力变为善良。",
+      "publicText": "麻脸巫婆将邪恶玩家变为异教领袖时，该玩家不能因自身能力变为善良。",
       "support": "automatic"
     },
     {
@@ -1600,7 +1600,7 @@
     {
       "id": "lil-monsta-psychopath",
       "participants": [
-        "lilmonsta",
+        "lil-monsta",
         "psychopath"
       ],
       "revision": "djinn-3669",
@@ -1614,7 +1614,7 @@
     {
       "id": "lil-monsta-scarlet-woman",
       "participants": [
-        "lilmonsta",
+        "lil-monsta",
         "scarlet-woman"
       ],
       "revision": "djinn-3669",

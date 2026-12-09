@@ -6,8 +6,8 @@ import { loadRoleStrategies } from '../src/role-strategies.js';
 import { getInteractionDescription, interactionDescriptions } from '../src/interaction-rules.js';
 
 const roles = [
-  ['cultleader', '邪教徒'], ['psychopath', '精神病患者'], ['boomdandy', '炸弹人'],
-  ['alhadikhia', '哈迪寂亚'], ['legion', '军团'], ['lilmonsta', '小怪宝'],
+  ['cultleader', '异教领袖'], ['psychopath', '精神病患者'], ['boomdandy', '炸弹人'],
+  ['alhadikhia', '哈迪寂亚'], ['legion', '军团'], ['lil-monsta', '小怪宝'],
   ['summoner', '召唤师'],
 ] as const;
 
