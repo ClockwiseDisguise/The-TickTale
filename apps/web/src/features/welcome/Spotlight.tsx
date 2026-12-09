@@ -5,8 +5,8 @@ import type { TourPanel } from './TourStage';
 
 export interface Spot {
   id: string;
-  /** 挖孔目标：`seats` 或右侧面板的 data-tour 值。 */
-  target: 'seats' | TourPanel;
+  /** 挖孔目标：座位区、右侧面板的 data-tour 值，或页签条本身。 */
+  target: 'seats' | TourPanel | 'tabs';
   /** 聚焦该点时右侧舞台展示的面板。 */
   panel: TourPanel;
   title: string;

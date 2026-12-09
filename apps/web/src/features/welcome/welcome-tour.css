@@ -49,8 +49,7 @@
 .welcome-demo-chat .chat-messages { flex: 1; min-height: 0; max-height: none; padding: 12px 14px; }
 .welcome-demo-chat .chat-message { margin-bottom: 12px; }
 
-/* 欢迎页演示日志：分类按钮仅为外观，不承担交互。 */
-.welcome-demo-logs .log-filters { margin: 0 0 14px; }
+/* 欢迎页演示日志：静态条目沿用真实日志的分组与时间线外观。 */
 .welcome-demo-logs .journal-phase { margin: 0 0 8px; color: var(--gold); font-size: 0.8125rem; font-weight: 500; }
 .welcome-demo-logs .journal-phase-group + .journal-phase-group { margin-top: 12px; padding-top: 10px; }
 .welcome-demo-logs .game-timeline { margin-top: 0; }

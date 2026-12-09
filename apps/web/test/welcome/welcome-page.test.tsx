@@ -34,6 +34,7 @@ function stubMotion(reduce: boolean) {
 let scrollIntoView: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  localStorage.clear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   scrollIntoView = vi.fn();
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
@@ -51,10 +52,7 @@ function renderWelcome(locked = false) {
   const transport: ProfileTransport = { updateProfile: vi.fn(async (current, patch) => ({ ...current, ...patch })) };
   const onUpdate = vi.fn();
   const notify = vi.fn(showToast);
-  const handlers = {
-    onStart: vi.fn(), onStay: vi.fn(), onBack: vi.fn(),
-    onWiki: vi.fn(), onFriends: vi.fn(), onSettings: vi.fn(),
-  };
+  const handlers = { onStay: vi.fn(), onBack: vi.fn() };
   render(<><WelcomePage profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} locked={locked} {...handlers} /><ToastViewport /></>);
   return { transport, onUpdate, notify, ...handlers };
 }
@@ -63,7 +61,7 @@ const next = () => screen.getByRole('button', { name: /下一步/ });
 const openTable = () => fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
 function spotlightNext(times: number) { for (let i = 0; i < times; i += 1) fireEvent.click(next()); }
 
-it('introduces the game and keeps every exit on the prologue', () => {
+it('introduces the game and keeps only the lobby entry and the back link', () => {
   const handlers = renderWelcome();
   expect(screen.getByRole('heading', { name: '欢迎来到钟楼。' })).toBeTruthy();
   expect(screen.getByText(/《血染钟楼》是一款围绕身份、信息与推理展开的阵营桌游/)).toBeTruthy();
@@ -71,9 +69,8 @@ it('introduces the game and keeps every exit on the prologue', () => {
   expect(screen.getByText('1 名说书人')).toBeTruthy();
   expect(screen.getByText('钟声将响，静候入座。')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: '开始游戏' }));
-  expect(handlers.onStart).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: '直接进入大厅' }));
+  expect(screen.queryByRole('button', { name: '开始游戏' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '进入大厅' }));
   expect(handlers.onStay).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
   expect(handlers.onBack).toHaveBeenCalledOnce();
@@ -88,19 +85,20 @@ it('walks the table spotlight and swaps the live panel for each stop', () => {
   expect(stage?.querySelector('[data-tour="seats"]')).toBeTruthy();
   expect(document.querySelector('[data-tour="role"]')).toBeTruthy();
   expect(document.querySelector('[data-tour="chat"]')).toBeNull();
-  expect(screen.getByText('步骤 1 / 5')).toBeTruthy();
+  expect(screen.getByText('步骤 1 / 6')).toBeTruthy();
   expect(screen.getByRole('heading', { name: '圆桌与座位' })).toBeTruthy();
   expect(screen.getByText(/座位以环形或列表排布/)).toBeTruthy();
 
   spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '我的角色' })).toBeTruthy();
-  expect(document.querySelector('[data-tour="role"]')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '右侧页签' })).toBeTruthy();
+  expect(document.querySelector('[data-tour="tabs"]')).toBeTruthy();
+  for (const name of ['我的角色', '提名投票', '聊天室', '全局日志', '公开声明']) {
+    expect(within(document.querySelector('[data-tour="tabs"]') as HTMLElement).getByRole('tab', { name })).toBeTruthy();
+  }
 
   spotlightNext(1);
-  expect(screen.getByRole('heading', { name: '聊天' })).toBeTruthy();
-  const chat = document.querySelector('[data-tour="chat"]');
-  expect(chat).toBeTruthy();
-  expect(within(chat as HTMLElement).getByRole('heading', { name: '大群聊' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '我的角色' })).toBeTruthy();
+  expect(document.querySelector('[data-tour="role"]')).toBeTruthy();
 
   spotlightNext(1);
   const callout = document.querySelector('.spotlight__callout') as HTMLElement;
@@ -110,9 +108,16 @@ it('walks the table spotlight and swaps the live panel for each stop', () => {
   expect(within(vote as HTMLElement).getByText('待处决最低票数')).toBeTruthy();
 
   spotlightNext(1);
+  expect(screen.getByRole('heading', { name: '聊天' })).toBeTruthy();
+  const chat = document.querySelector('[data-tour="chat"]');
+  expect(chat).toBeTruthy();
+  expect(within(chat as HTMLElement).getByRole('heading', { name: '大群聊' })).toBeTruthy();
+
+  spotlightNext(1);
   expect(screen.getByRole('heading', { name: '日志' })).toBeTruthy();
   expect(document.querySelector('[data-tour="logs"]')).toBeTruthy();
-  expect(screen.getByText('第一夜 · 夜晚')).toBeTruthy();
+  expect(screen.getByText('第 1 夜')).toBeTruthy();
+  expect(screen.queryByText('第一夜 · 夜晚')).toBeNull();
 
   spotlightNext(1);
   expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();
@@ -120,7 +125,7 @@ it('walks the table spotlight and swaps the live panel for each stop', () => {
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   }
   expect(screen.getByRole('button', { name: '敲响钟声' })).toBeTruthy();
-  expect(screen.getByText(/赞成票达到当前存活人数一半（向上取整）/)).toBeTruthy();
+  expect(screen.getByText(/赞成票达到存活人数的一半（向上取整）且严格多于今天此前的最高票/)).toBeTruthy();
   expect(screen.getByText(/整局唯一 1 次死亡票/)).toBeTruthy();
 });
 
@@ -128,7 +133,7 @@ it('steps the spotlight with arrow keys and skips with escape', () => {
   const handlers = renderWelcome();
   openTable();
   fireEvent.keyDown(document, { key: 'ArrowRight' });
-  expect(screen.getByRole('heading', { name: '我的角色' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '右侧页签' })).toBeTruthy();
   fireEvent.keyDown(document, { key: 'ArrowLeft' });
   expect(screen.getByRole('heading', { name: '圆桌与座位' })).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -141,7 +146,7 @@ it('announces six steps and moves focus to each panel heading', () => {
   expect(screen.getByText('第 2 步，共 6 步：读懂这张桌子')).toBeTruthy();
   expect(document.querySelector('[aria-current="step"]')?.textContent).toBe('02');
 
-  spotlightNext(5);
+  spotlightNext(6);
   expect(screen.getByText('第 3 步，共 6 步：昼夜交替')).toBeTruthy();
   expect(document.activeElement?.textContent).toContain('昼夜交替，钟声为界');
 
@@ -152,7 +157,7 @@ it('announces six steps and moves focus to each panel heading', () => {
 it('edits the avatar, avatar frame, bubble theme and mascot inside the guide', async () => {
   const { transport, onUpdate, notify } = renderWelcome();
   openTable();
-  spotlightNext(6);
+  spotlightNext(7);
 
   expect(await screen.findByRole('heading', { name: '你的模样' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: '头像框' })).toBeTruthy();
@@ -177,38 +182,38 @@ it('edits the avatar, avatar frame, bubble theme and mascot inside the guide', a
   expect(notify).toHaveBeenCalledWith('仅支持 JPG/PNG/GIF/WebP 格式', 'error');
 });
 
-it('links to friends, settings and the wiki, then closes the guide', () => {
+it('keeps step five explanatory and enters a lobby from the last step', () => {
   const handlers = renderWelcome();
   openTable();
-  spotlightNext(6);
+  spotlightNext(7);
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '一起入座' })).toBeTruthy();
   for (const title of ['好友', 'AI 玩家与 AI 说书', '钟楼 Wiki']) {
     expect(screen.getByRole('heading', { name: title })).toBeTruthy();
   }
-  fireEvent.click(screen.getByRole('button', { name: /去好友页/ }));
-  fireEvent.click(screen.getByRole('button', { name: /前往设置/ }));
-  fireEvent.click(screen.getByRole('button', { name: /进入百科/ }));
-  expect(handlers.onFriends).toHaveBeenCalledOnce();
-  expect(handlers.onSettings).toHaveBeenCalledOnce();
-  expect(handlers.onWiki).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: /去好友页/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /前往设置/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /进入百科/ })).toBeNull();
+  expect(screen.queryByText('准备出发了吗？')).toBeNull();
 
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '钟楼已为你留好座位' })).toBeTruthy();
   expect(screen.getByText('了解善良与邪恶阵营的胜负条件')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /开始我的第一局/ }));
-  fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
-  fireEvent.click(screen.getByRole('button', { name: /查看规则百科/ }));
-  expect(handlers.onStart).toHaveBeenCalledOnce();
+  expect(screen.queryByText('准备好了吗？')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /星空大厅/ }));
+  expect(localStorage.getItem('ticktale.lobby.view')).toBe('3d');
   expect(handlers.onStay).toHaveBeenCalledOnce();
-  expect(handlers.onWiki).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
+  expect(localStorage.getItem('ticktale.lobby.view')).toBe('2d');
+  expect(handlers.onStay).toHaveBeenCalledTimes(2);
 });
 
 it('shows a failed appearance save outside the guide card without adding a success notice', async () => {
   const { transport } = renderWelcome();
   vi.mocked(transport.updateProfile).mockRejectedValueOnce(new TypeError('offline'));
   openTable();
-  spotlightNext(6);
+  spotlightNext(7);
   fireEvent.click(await screen.findByRole('radio', { name: /花边信纸/ }));
   const message = '气泡主题更换失败，请检查网络后重试。';
   expect(await screen.findByText(message)).toBeTruthy();
@@ -220,8 +225,7 @@ it('locks every exit until the first-visit guide reaches the last step', () => {
   const handlers = renderWelcome(true);
   expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '开始游戏' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '直接进入大厅' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '进入大厅' })).toBeNull();
 
   openTable();
   expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
@@ -229,30 +233,26 @@ it('locks every exit until the first-visit guide reaches the last step', () => {
   expect(handlers.onStay).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: '读懂这张桌子' })).toBeTruthy();
 
-  spotlightNext(5);
+  spotlightNext(6);
   expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '跳过向导，回到大厅' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
 
   fireEvent.click(next());
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '一起入座' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /去好友页/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: /前往设置/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: /进入百科/ })).toBeNull();
 
   fireEvent.click(next());
   expect(screen.getByRole('heading', { name: '钟楼已为你留好座位' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /开始我的第一局/ }));
-  fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
-  expect(handlers.onStart).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: /星空大厅/ }));
+  expect(localStorage.getItem('ticktale.lobby.view')).toBe('3d');
   expect(handlers.onStay).toHaveBeenCalledOnce();
 });
 
 it('keeps back and skip available between steps', () => {
   const handlers = renderWelcome();
   openTable();
-  spotlightNext(5);
-  fireEvent.click(screen.getByRole('button', { name: '跳过向导，回到大厅' }));
+  spotlightNext(6);
+  fireEvent.click(screen.getByRole('button', { name: '跳过向导' }));
   expect(handlers.onStay).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: /上一步/ }));
   expect(screen.getByRole('heading', { name: '读懂这张桌子' })).toBeTruthy();

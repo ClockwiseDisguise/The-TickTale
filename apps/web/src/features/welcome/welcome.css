@@ -3,6 +3,8 @@
   --welcome-sky: 720ms;
   --welcome-bell: 760ms;
   --welcome-pad-x: clamp(18px, 4vw, 64px);
+  --welcome-max: 1280px;
+  --welcome-measure: 60ch;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -25,8 +27,16 @@
 }
 .welcome-page[data-step='night'] .welcome-page__veil {
   background:
-    linear-gradient(100deg, #060d17fc 6%, #060d17f0 42%, #060d1790 68%, #060d1733 100%),
+    radial-gradient(120% 95% at 50% 46%, #060d17f7 0%, #060d17e0 46%, #060d1799 76%, #060d1759 100%),
     linear-gradient(180deg, #060d17d9, transparent 20%, transparent 66%, #060d17eb);
+}
+/* 居中容器的步骤：暗部跟着内容中轴走，四角留给海报。 */
+.welcome-page[data-step='origin'] .welcome-page__veil,
+.welcome-page[data-step='company'] .welcome-page__veil,
+.welcome-page[data-step='ready'] .welcome-page__veil {
+  background:
+    radial-gradient(120% 95% at 50% 46%, #0a1421f2 0%, #0a1421d9 46%, #0a14218c 76%, #0a14214d 100%),
+    linear-gradient(180deg, #0a1421cc, transparent 22%, transparent 68%, #0a1421e0);
 }
 .welcome-page__halo { position: absolute; right: -6%; top: -8%; width: min(70vw, 860px); aspect-ratio: 1; background: radial-gradient(circle, #f6c56520, transparent 62%); }
 .welcome-page__vignette { position: absolute; inset: 0; box-shadow: inset 0 0 min(20vw, 240px) #03080fcc; }
@@ -62,13 +72,22 @@
   padding: clamp(6px, 1.6vh, 18px) var(--welcome-pad-x) max(22px, env(safe-area-inset-bottom));
   animation: welcome-panel-in var(--welcome-swap) var(--ease-out) both;
 }
-.welcome-layout--origin { justify-items: center; }
-.welcome-layout--origin .welcome-panel { width: 100%; max-width: 64ch; }
+/* origin 用 stretch + 自动外边距做垂直居中：内容超高时仍能从顶部滚动。 */
+.welcome-layout--origin { align-content: normal; }
+.welcome-layout--origin .welcome-panel { width: 100%; max-width: 64ch; margin-inline: auto; }
 .welcome-layout--table,
 .welcome-layout--personalize { grid-template-columns: minmax(0, 1fr); }
-.welcome-layout--night .welcome-panel { max-width: 100%; }
 
 .welcome-step { display: grid; gap: 0; min-width: 0; }
+/* origin / night / company / ready 共用居中容器；table 与 personalize 保持全宽。 */
+.welcome-layout--origin .welcome-step,
+.welcome-layout--night .welcome-step,
+.welcome-layout--company .welcome-step,
+.welcome-layout--ready .welcome-step { width: 100%; max-width: var(--welcome-max); margin-inline: auto; }
+.welcome-layout--origin .welcome-step { margin-block: auto; }
+.welcome-layout--night .welcome-panel,
+.welcome-layout--company .welcome-panel,
+.welcome-layout--ready .welcome-panel { max-width: none; }
 
 @keyframes welcome-panel-in { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 
@@ -76,7 +95,7 @@
 .welcome-panel__title { margin: 8px 0 14px; font-family: var(--font-display); font-size: clamp(1.7rem, 2.6vw, 2.2rem); font-weight: 400; letter-spacing: .03em; }
 .welcome-panel__title--hero { margin: 13px 0 18px; font-size: clamp(2.2rem, 4.4vw, 4.2rem); line-height: 1.14; }
 .welcome-panel__title:focus { outline: none; }
-.welcome-panel__lead { color: var(--muted); font-size: 1rem; line-height: 1.95; }
+.welcome-panel__lead { max-width: var(--welcome-measure); color: var(--muted); font-size: 1rem; line-height: 1.95; }
 .welcome-panel__lead + .welcome-panel__lead { margin-top: 12px; }
 .welcome-layout--origin .welcome-panel__lead { font-size: 1.0625rem; }
 .welcome-arrival__note { margin-top: 18px; color: var(--gold); font-size: .875rem; letter-spacing: .14em; }
@@ -92,23 +111,23 @@
 .welcome-table-step__heading .welcome-panel__title { margin: 0; font-size: clamp(1.35rem, 2vw, 1.75rem); }
 .welcome-table-step .welcome-stage { flex: 1 1 auto; height: auto; min-height: min(64vh, 760px); }
 
-/* 第 3 步：钟声场景 + 规则卡。 */
+/* 第 3 步：钟声场景 + 规则卡，桌面端左右两栏、窄屏上下排。 */
+.welcome-night__body { display: grid; gap: clamp(20px, 3vw, 40px); align-items: stretch; margin-top: 20px; }
 .welcome-night__frame {
   position: relative;
-  height: clamp(300px, 46vh, 460px);
-  margin: 20px 0 24px;
+  display: grid;
+  min-height: clamp(300px, 46vh, 460px);
   overflow: hidden;
   border: 1px solid #3b4353;
   border-radius: 12px;
   background: #141d2c;
 }
 
-.welcome-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.welcome-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .welcome-rule, .welcome-mode { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 16px 18px; border: 1px solid #3b4353; border-radius: 10px; background: #1b2536; }
 .welcome-rule__icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #c7a56a38; border-radius: 50%; background: #c7a56a0a; color: var(--gold); }
 .welcome-rule h2, .welcome-mode h2 { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 500; }
 .welcome-rule p, .welcome-mode p { margin-top: 6px; color: var(--muted); font-size: .8125rem; line-height: 1.75; }
-.welcome-mode .text-button { margin-top: 10px; }
 
 /* 第 4 步：个性化卡片 + 右侧实时预览。 */
 .welcome-personalize { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: clamp(20px, 3vw, 46px); align-items: start; min-width: 0; }
@@ -126,25 +145,37 @@
 .welcome-setting-card > .profile-privacy { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px; margin: 0; padding: 0; border-top: 0; }
 .welcome-setting-card .mascot-settings { margin: 0; padding: 0; border-top: 0; }
 
-/* 第 5 步：好友 / AI / Wiki。 */
-.welcome-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+/* 第 5 步：好友 / AI / Wiki。auto-fit 折叠空轨，三张卡不会留下 2+1 孤儿。 */
+.welcome-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 22px; }
 .welcome-mode { padding: 20px 22px; }
-.welcome-cta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 22px; margin-top: 26px; padding: 24px 28px; border: 1px solid var(--line); border-radius: 12px; background: #1b2536; }
-.welcome-cta--compact { margin-top: 20px; padding: 18px 22px; }
-.welcome-cta h2 { font-family: var(--font-display); font-size: 1.375rem; font-weight: 400; }
-.welcome-cta p { margin-top: 7px; color: var(--muted); font-size: .9375rem; }
-.welcome-cta__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* 第 6 步：出发前清单。 */
-.welcome-ready__checks { display: grid; gap: 8px; margin-top: 18px; }
+/* 第 6 步：出发前清单 + 大厅选择。 */
+.welcome-ready__checks { display: grid; gap: 8px; max-width: var(--welcome-measure); margin-top: 18px; }
 .welcome-ready__checks p { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--muted); font-size: .875rem; }
 .welcome-ready__checks svg { flex: none; color: var(--gold); }
+
+.welcome-lobbies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+.welcome-lobby {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+  min-height: clamp(190px, 26vh, 260px); padding: 20px 22px; overflow: hidden;
+  border: 1px solid #3b4353; border-radius: 12px;
+  background-color: #141d2c; background-position: center; background-size: cover; background-repeat: no-repeat;
+  color: var(--text); text-align: left;
+  transition: border-color var(--duration-flow) ease, transform var(--duration-flow) ease;
+}
+.welcome-lobby::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0a142100 34%, #0a1421cc 72%, #0a1421f2); }
+.welcome-lobby > * { position: relative; }
+.welcome-lobby:hover:not(:disabled), .welcome-lobby:focus-visible { border-color: var(--gold); transform: translateY(-2px); }
+.welcome-lobby__title { font-family: var(--font-display); font-size: 1.375rem; font-weight: 400; letter-spacing: .03em; }
+.welcome-lobby__note { color: var(--muted); font-size: .8125rem; line-height: 1.7; }
+.welcome-lobby__cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--gold-bright); font-size: .875rem; }
 
 .welcome-panel__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; padding-top: 18px; border-top: 1px solid #3e495966; }
 .welcome-panel__nav > .welcome-panel__skip { margin-left: auto; font-size: .9375rem; }
 
 @media (min-width: 1100px) {
-  .welcome-layout--night .welcome-step { max-width: 78ch; }
+  .welcome-night__body { grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); }
+  .welcome-night__body .welcome-rules { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 1000px) {
@@ -159,13 +190,12 @@
   .welcome-page .back-link { min-height: 44px; padding-block: 8px; font-size: .8125rem; }
   .welcome-panel__title--hero { font-size: clamp(1.9rem, 5vw, 2.6rem); }
   .welcome-panel__lead { font-size: .9375rem; line-height: 1.8; }
-  .welcome-night__frame { height: clamp(280px, 42vh, 400px); }
-  .welcome-cta { flex-direction: column; align-items: flex-start; padding: 22px 24px; }
+  .welcome-night__frame { min-height: clamp(280px, 42vh, 400px); }
   .welcome-table-step .welcome-stage { min-height: 0; }
 }
 
 @media (max-width: 700px) {
-  .welcome-rules, .welcome-modes { grid-template-columns: 1fr; }
+  .welcome-rules, .welcome-lobbies { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -184,16 +214,15 @@
   .welcome-panel__actions .button { flex: 1 1 100%; }
   .welcome-rule, .welcome-mode { padding: 14px; gap: 12px; }
   .welcome-rule__icon { width: 38px; height: 38px; }
-  .welcome-cta { margin-top: 20px; padding: 18px; }
-  .welcome-cta h2 { font-size: 1.1875rem; }
-  .welcome-cta__actions { width: 100%; }
-  .welcome-cta__actions .button { flex: 1 1 100%; }
+  .welcome-lobbies { margin-top: 20px; }
+  .welcome-lobby { min-height: 170px; padding: 16px 18px; }
+  .welcome-lobby__title { font-size: 1.1875rem; }
   .welcome-panel__nav { gap: 10px; }
   .welcome-panel__nav .button { flex: 1 1 100%; }
   .welcome-panel__nav > .welcome-panel__skip { margin-left: 0; min-height: 36px; }
   .welcome-setting-card { padding: 14px; }
   .welcome-avatar-row { align-items: flex-start; }
-  .welcome-night__frame { margin: 16px 0 18px; }
+  .welcome-night__body { margin-top: 16px; }
 }
 
 @media (max-width: 380px) {

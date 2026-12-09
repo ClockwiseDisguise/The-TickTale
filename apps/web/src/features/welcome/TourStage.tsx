@@ -10,11 +10,13 @@ import { welcomeRoom, welcomeSnapshot } from './welcomeSnapshot';
 
 export type TourPanel = 'role' | 'vote' | 'chat' | 'logs';
 
-const PANELS: { id: TourPanel; name: string }[] = [
+/** 与真实房间的玩家页签同名同序；公开声明在向导里只列名，不做演示面板。 */
+const PANELS: { id: TourPanel | 'declaration'; name: string }[] = [
   { id: 'role', name: '我的角色' },
-  { id: 'logs', name: '全局日志' },
-  { id: 'chat', name: '聊天室' },
   { id: 'vote', name: '提名投票' },
+  { id: 'chat', name: '聊天室' },
+  { id: 'logs', name: '全局日志' },
+  { id: 'declaration', name: '公开声明' },
 ];
 
 /**
@@ -35,9 +37,9 @@ export function TourStage({ profile, panel, theme, frame, compact, ownChatFirst 
       <section className="game-box welcome-stage__table" data-tour="seats" aria-label="圆桌演示">
         <div className="game-box__heading">
           <div className="game-tabs game-tabs--table" role="tablist" aria-label="对局展示">
-            <button type="button" role="tab" aria-selected className="is-active">圆桌</button>
-            <button type="button" role="tab" aria-selected={false}>成员</button>
-            <button type="button" role="tab" aria-selected={false}>剧本</button>
+            <button type="button" role="tab" aria-selected className="is-active">对局状态</button>
+            <button type="button" role="tab" aria-selected={false}>房间成员</button>
+            <button type="button" role="tab" aria-selected={false}>剧本信息</button>
           </div>
         </div>
         <div className="game-box__content welcome-stage__ring">
@@ -45,7 +47,7 @@ export function TourStage({ profile, panel, theme, frame, compact, ownChatFirst 
         </div>
       </section>
       <section className="game-box welcome-stage__panel" data-tour={panel} aria-label="角色与对局操作">
-        <div className="game-tabs game-tabs--dynamic" role="tablist" aria-label="对局操作">
+        <div className="game-tabs game-tabs--dynamic" role="tablist" aria-label="对局操作" data-tour="tabs">
           {PANELS.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={tab.id === panel}
             className={tab.id === panel ? 'is-active' : ''}>{tab.name}</button>)}
         </div>

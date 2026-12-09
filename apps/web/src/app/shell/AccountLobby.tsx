@@ -175,8 +175,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       {(page === 'lobby-2d' || (page === 'lobby' && !lobby3D)) && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} />}
       {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
       {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
-        onBack={goBack} onStart={() => finishWelcome('identity')} onStay={() => finishWelcome('lobby')}
-        onWiki={() => finishWelcome('wiki')} onFriends={() => finishWelcome('friends')} onSettings={() => finishWelcome('settings')} />}
+        onBack={goBack} onStay={() => finishWelcome('lobby')} />}
       {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={goBack} /></Suspense>}
       {page === 'identity' && <IdentityPage onNavigate={navigate} onBack={goBack} />}
       {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}

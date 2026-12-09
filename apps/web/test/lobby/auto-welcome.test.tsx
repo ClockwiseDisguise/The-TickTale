@@ -40,14 +40,14 @@ it('opens a locked guide for an unseen account and marks it seen only after fini
   expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
   expect(document.querySelector('.app-header')).toBeNull();
   expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '直接进入大厅' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '进入大厅' })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
-  for (let i = 0; i < 8; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+  for (let i = 0; i < 9; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
   await screen.findByRole('heading', { name: '钟楼已为你留好座位' }, { timeout: 5000 });
   expect(marked).toBe(false);
 
-  fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
+  fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
   await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
   expect(screen.getByRole('banner')).toBeTruthy();
   expect(location.hash).toBe('#lobby');
