@@ -6,8 +6,8 @@ import { loadRoleStrategies } from '../src/role-strategies.js';
 import { getInteractionDescription, interactionDescriptions } from '../src/interaction-rules.js';
 
 const roles = [
-  ['cultleader', '邪教徒', 3575], ['psychopath', '精神病患者', 3622], ['boomdandy', '炸弹人', 3634],
-  ['alhadikhia', '哈迪寂亚', 3652], ['legion', '军团', 3648], ['lilmonsta', '小怪宝', 3704],
+  ['cultleader', '异教领袖', 3575], ['psychopath', '精神病患者', 3622], ['boomdandy', '炸弹人', 3634],
+  ['alhadikhia', '哈迪寂亚', 3652], ['legion', '军团', 3648], ['lil-monsta', '小怪宝', 3704],
   ['summoner', '召唤师', 3482],
 ] as const;
 
@@ -28,7 +28,7 @@ it('loads the seven explicitly pending AI copy placeholders in the same release 
   const ids = roles.map(([id]) => id);
   const strategies = await loadRoleStrategies(ids);
   const actions = await loadRoleActions(canonicalRoleIds);
-  expect(actions).toMatchObject({ version: 'content-2026-12-09.1', digest: strategies.digest, rulesSource: strategies.rulesSource });
+  expect(actions).toMatchObject({ version: 'content-2026-12-09.2', digest: strategies.digest, rulesSource: strategies.rulesSource });
   expect(actions.pendingAiCopy).toEqual([...ids].sort());
   expect(strategies.pendingAiCopy).toEqual([...ids].sort());
   for (const id of ids) {

@@ -8,7 +8,7 @@
 
 `@ticktale/content/role-strategies` 和 `@ticktale/content/personas` 提供 Node 加载器。`loadRoleStrategies` 接收实际注册表的角色 ID，要求每个角色都有对应文件。策略文件名使用游戏注册表原 ID，例如 `scarlet-woman.md`。Wiki 文件沿用来源 ID，例如 `Scarletwoman.json`。`unknown.md` 专用于本席认知角色未知的情况。人设使用十字段 `{ id, name, nickname, maxBubbles, summary, traits, style, stress, rewrites, avoid }`。`nickname` 是界面显示名，至多 12 码点；风格名 `name` 不进入界面。`maxBubbles` 为 1 或 2；`rewrites` 包含 `{ plain, say: string[] }`，每个示范为 1 至上限条单行文本，每条至多 300 码点并禁止固定数字座号。加载器校验结构并深度冻结卡片，局内状态只保存卡片 ID 与情绪。
 
-`manifest.pendingAiCopy` 显式列出尚未编写 AI 文案的七个第四阶段角色：`cultleader`、`psychopath`、`boomdandy`、`alhadikhia`、`legion`、`lilmonsta`、`summoner`。仅这些 ID 在策略和玩家行动两个目录下允许且要求留空；文件仍须存在。其他策略、行动、导演和人设资产继续要求非空。列表必须无重复、使用规范角色 ID，并同时在两个目录清单中声明。策略和行动加载器返回的 `AiCopySnapshot` 保留 `cards[id] === ''`，另含冻结的 `pendingAiCopy` 列表，不补写默认文案。旧清单不带该字段时按空列表处理；字段参与内容摘要，发布摘要分别报告 ready/pending。
+`manifest.pendingAiCopy` 显式列出尚未编写 AI 文案的七个第四阶段角色：`cultleader`、`psychopath`、`boomdandy`、`alhadikhia`、`legion`、`lil-monsta`、`summoner`。仅这些 ID 在策略和玩家行动两个目录下允许且要求留空；文件仍须存在。其他策略、行动、导演和人设资产继续要求非空。列表必须无重复、使用规范角色 ID，并同时在两个目录清单中声明。策略和行动加载器返回的 `AiCopySnapshot` 保留 `cards[id] === ''`，另含冻结的 `pendingAiCopy` 列表，不补写默认文案。旧清单不带该字段时按空列表处理；字段参与内容摘要，发布摘要分别报告 ready/pending。
 
 `@ticktale/content/role-actions` 的 `loadRoleActions` 加载玩家行动卡，供选目标和可选技能决策使用。`@ticktale/content/storyteller-roles` 的 `loadStorytellerRoles` 加载说书人导演卡，供自由裁决使用。两者均接收完整的实际角色注册表 ID。清单中的 `roleActions` 和 `storytellerRoles` 各声明一个非空子集，只为有对应决策场景的角色建卡。文件按注册角色 ID 命名并保存为 Markdown。
 

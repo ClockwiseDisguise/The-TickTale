@@ -9,7 +9,7 @@ async function align(ctx: PluginContext): Promise<void> {
   const options = new Set<string>();
   for (const neighbor of neighbors) options.add((await ctx.registration.identity(neighbor, 'alignment', 'evilNeighborCount')).alignment);
   if (!options.size) return;
-  const alignment = options.size === 1 ? [...options][0] : await ctx.storyteller.decide({type: 'chooseAlignment', prompt: '邪教徒：选择其中一名存活邻居的阵营'});
+  const alignment = options.size === 1 ? [...options][0] : await ctx.storyteller.decide({type: 'chooseAlignment', prompt: '异教领袖：选择其中一名存活邻居的阵营'});
   if (alignment !== 'good' && alignment !== 'evil' || !options.has(alignment) || alignment === ctx.self.alignment) return;
   if (!ctx.interactions.allowsAlignmentChange(ctx.self, alignment)) return;
   await ctx.changeAlignment(ctx.self, alignment);
@@ -25,7 +25,7 @@ async function ceremony(ctx: PluginContext, _claim: PublicClaim): Promise<void> 
     data: [...answers].filter(([, answer]) => answer === 'join').map(([seat]) => seat)});
 }
 
-export const cultLeader = defineCharacter('cultleader', '邪教徒', {
+export const cultLeader = defineCharacter('cultleader', '异教领袖', {
   team: 'townsfolk', firstNightOrder: 360, order: 360,
   dayAbilities: {declarations: [{id: 'cultleader', matches: claim => claim.type === 'custom' && claim.tag === 'cultleader',
     stages: ['chat', 'nominations', 'debate'], quota: {key: 'cultleader', limit: 1}, perform: ceremony}]},
