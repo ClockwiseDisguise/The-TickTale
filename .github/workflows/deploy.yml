@@ -70,12 +70,12 @@ jobs:
           recover=1
           trap 'status=$?; if [ "$recover" = 1 ]; then ssh $SSH_OPTS "$REMOTE" "bash $helper rollback $deployment_id" || { echo "自动恢复失败，请检查远程服务和本次配对快照"; exit 1; }; fi; exit "$status"' EXIT
           ssh $SSH_OPTS "$REMOTE" "bash $helper prepare $deployment_id"
-          rsync -az --delete \
+          rsync -azc --delete \
             --exclude '.git/' --exclude '.data/' --exclude '.env' --exclude '.env.*' \
             --exclude 'logs/' --exclude '*.log' --exclude '.github/' --exclude 'ticktale.prev/' \
             --exclude '.superpowers/' --exclude '.agents/' --exclude '.codex/' \
             -e "ssh $SSH_OPTS" "$artifact/" "$REMOTE:/home/admin/ticktale/"
-          rsync -az --delete -e "ssh $SSH_OPTS" "$artifact/apps/web/dist/" "$REMOTE:/srv/ticktale/apps/web/dist/"
+          rsync -azc --delete -e "ssh $SSH_OPTS" "$artifact/apps/web/dist/" "$REMOTE:/srv/ticktale/apps/web/dist/"
           ssh $SSH_OPTS "$REMOTE" "bash $helper apply $deployment_id $GITHUB_SHA"
           recover=0
 

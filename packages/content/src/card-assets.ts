@@ -3,8 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentAssetPaths } from './assets.mjs';
-import { canonicalRoleIds, experimentalRoleDescriptions, ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
-import { repositoryRoleArticles } from './knowledge/repository-roles.js';
+import { canonicalRoleIds, ROLE_CATALOGUE_VERSION } from './role-catalogue.js';
 
 export interface CardSnapshot<T> {
   readonly version: string;
@@ -217,8 +216,8 @@ export async function loadContentCards(
   const pendingAiCopy = Object.freeze(strategyIds.filter(id => id !== 'unknown' && !strategies[id]));
 
   // Repository extensions are live rules, separate from the pinned Wiki mirror.
-  contents.set('repository/role-descriptions', JSON.stringify(experimentalRoleDescriptions));
-  contents.set('repository/role-articles', JSON.stringify(repositoryRoleArticles));
+  const experimentalDescriptions = JSON.parse(await readAsset('repository/descriptions.json')) as { id: string }[];
+  await Promise.all(experimentalDescriptions.map(role => readAsset(`repository/roles/${role.id}.json`)));
   const digest = hash(JSON.stringify([...contents].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
   return { version, digest, rulesSource, strategies, roleActions, storytellerRoles, personas, pendingAiCopy };
 }

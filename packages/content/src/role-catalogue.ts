@@ -1,4 +1,4 @@
-import repositoryRoles from '../repository/roles.json' with { type: 'json' };
+import experimentalDescriptions from '../repository/descriptions.json' with { type: 'json' };
 
 export type Category = 'townsfolk' | 'outsider' | 'minion' | 'demon';
 export const roleCategoryNames: Readonly<Record<Category, string>> = {
@@ -90,7 +90,7 @@ export const publicRoleDescriptions: readonly RoleDescription[] = [
   role('Vortox', '涡流', 'demon', '每个夜晚*，选择一名玩家：他死亡。镇民获得错误信息。如果白天无人被处决，邪恶获胜。'),
 ];
 
-export const experimentalRoleDescriptions: readonly RoleDescription[] = repositoryRoles.descriptions as readonly RoleDescription[];
+export const experimentalRoleDescriptions: readonly RoleDescription[] = experimentalDescriptions as readonly RoleDescription[];
 
 export const allRoleDescriptions: readonly RoleDescription[] = [...publicRoleDescriptions, ...experimentalRoleDescriptions];
 

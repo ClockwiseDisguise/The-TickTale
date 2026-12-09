@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ROLES_JSON = ROOT / 'packages' / 'content' / 'repository' / 'roles.json'
+ROLES_JSON = ROOT / 'packages' / 'content' / 'repository' / 'descriptions.json'
 AVATAR_DIR = ROOT / 'public' / 'char-avatar'
 HEADERS = {'User-Agent': 'The-TickTale-IconSync/1.0'}
 
@@ -109,9 +109,9 @@ def find_icon_url(role_id: str, role_name: str) -> str | None:
 
 
 def main():
-    repo = json.loads(ROLES_JSON.read_text(encoding='utf-8'))
+    descriptions = json.loads(ROLES_JSON.read_text(encoding='utf-8'))
     existing = {p.stem for p in AVATAR_DIR.glob('*.webp')}
-    missing = [r for r in repo['descriptions'] if r['id'] not in existing]
+    missing = [r for r in descriptions if r['id'] not in existing]
     print(f'Found {len(missing)} missing role icons.')
     saved = []
     failed = []

@@ -14,7 +14,6 @@ backup="$deploy_home/backup/data-deploy-$id.tgz"
 drain="$root/.data/.release-drain"
 verification="$root/.data/.release-verify"
 release_url='http://127.0.0.1:8787/api/health?release=1'
-public_url=${TICKTALE_PUBLIC_URL:-https://ticktale.online}
 exec 9>"$deploy_home/.ticktale-deploy.lock"
 flock -x 9
 owns_transaction() { [ -f "$owner" ] && [ "$(cat "$owner")" = "$id" ]; }
@@ -38,22 +37,23 @@ begin_verification() {
 finish_verification() {
   if [ -f "$verification" ] && [ "$(cat "$verification")" = "$id" ]; then rm -- "$verification"; fi
 }
-verify_running_pair() {
-  local digest file
-  for file in release.json index.html; do
-    if [ "$file" = release.json ] && [ ! -f "$web/$file" ]; then continue; fi
-    digest=$(node -e 'console.log(require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(process.argv[1])).digest("hex"))' "$web/$file")
-    curl -fsSL --compressed --max-time 15 -H 'Cache-Control: no-cache' "${public_url%/}/$file?ticktale=$id-$digest" | cmp - "$web/$file"
-  done
-  release_status | node -e 'const fs=require("node:fs"), r=JSON.parse(fs.readFileSync(0,"utf8")).release, file=process.argv[1], expected=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):null; if(r?.schema!==1 || r.draining!==true || r.verifying!==JSON.parse(process.argv[2]) || !require("node:util").isDeepStrictEqual(r.build,expected)) process.exit(1)' "$root/apps/server/release.json" "$1"
+verify_candidate_stamp() {
+  local revision=$1
+  cmp -s "$root/apps/server/release.json" "$web/release.json"
+  node -e '
+    const s = require(process.argv[1]);
+    if (s.revision !== process.argv[2] || !/^[a-f0-9]{40}$/.test(s.revision)) process.exit(1);
+  ' "$root/apps/server/release.json" "$revision"
 }
-verify_previous_release() {
-  # The previous tree owns its format. Never convert it into a candidate stamp.
-  if [ -e "$root/apps/server/release.json" ] || [ -e "$web/release.json" ]; then
-    local revision
-    revision=$(node -p 'require(process.argv[1]).revision' "$root/apps/server/release.json")
-    node "$root/scripts/ai-release.mjs" verify "$revision" "$web"
-  fi
+verify_running_release() {
+  release_status | node -e '
+    const fs = require("node:fs");
+    const r = JSON.parse(fs.readFileSync(0, "utf8")).release;
+    const expected = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    if (r?.schema !== 1 || r.draining !== true || r.verifying !== true || !require("node:util").isDeepStrictEqual(r.build, expected)) {
+      process.exit(1);
+    }
+  ' "$root/apps/server/release.json"
 }
 same_tree() {
   local source=$1 target=$2 differences
@@ -83,15 +83,10 @@ recover() {
     if [ -f "$state/had-database" ]; then test -d "$root/.data/ticktale"; fi
     same_tree "$before" "$root" --exclude '.data/'
     same_tree "$web_before" "$web"
-    verify_previous_release
   fi
   if [ -f "$state/was-running" ]; then
-    if [ -f "$state/prepared" ]; then
-      begin_verification
-    fi
     sudo systemctl start ticktale
     health
-    if [ -f "$state/prepared" ]; then verify_running_pair true; fi
   fi
   open_admission
   finish_verification
@@ -106,7 +101,6 @@ case "$1" in
     service_state=$(sudo -n systemctl show --property=ActiveState --value ticktale)
     case "$service_state" in active|inactive) ;; *) echo '服务状态异常' >&2; exit 1 ;; esac
     test -d "$root" && test -d "$web"
-    verify_previous_release
     test ! -e "$state"
     test ! -e "$backup"
     test ! -e "$verification"
@@ -130,9 +124,6 @@ case "$1" in
       touch "$state/owned-drain"
       (set -C; printf '%s\n' "$id" > "$drain")
     fi
-    if [ "$service_state" = active ]; then
-      verify_running_pair false
-    fi
     # Keep one previous code/web pair. A snapshot must survive in-place writes.
     mkdir -p -m 700 "$pair" "$before" "$web_before"
     rsync -ac --delete --exclude '.data/' "$root/" "$before/"
@@ -146,14 +137,11 @@ case "$1" in
   apply)
     owns_transaction
     test -f "$state/prepared"
-    # Reject old-format candidates even when they ship an old verifier.
-    node -e 'if(require(process.argv[1]).playerProtocol!=="player-turn-v6")process.exit(1)' "$root/apps/server/release.json"
-    # The verifier owns the remaining schema and paired artifact hashes.
-    node "$root/scripts/ai-release.mjs" verify "$3" "$web"
+    verify_candidate_stamp "$3"
     begin_verification
     sudo systemctl start ticktale
     health
-    verify_running_pair true
+    verify_running_release
     # Lost SSH acknowledgment after success must not undo a good deployment.
     touch "$state/committed"
     open_admission

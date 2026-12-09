@@ -10,11 +10,11 @@ export interface RuleArticle {
   id: 'rules' | 'details'; title: string; origin: 'project' | 'wiki'; summary: string; updated: string; blocks: RuleBlock[];
 }
 export interface Paragraph { id: string; text: string }
-export interface ReadingSection { heading: string; nodes: SourceNode[]; paragraphs: Paragraph[] }
+export interface ReadingSection { heading: string; nodes: SourceNode[]; paragraphs?: Paragraph[] }
 export interface RoleWikiDetail {
   readingSections?: ReadingSection[];
-  rules: RoleWikiBlock[];
-  playTips: RoleWikiBlock[];
+  rules?: RoleWikiBlock[];
+  playTips?: RoleWikiBlock[];
   source: { revisionId: number; sections: Partial<Record<Purpose, string>> };
   citedSection?: { section: Purpose; sha256: string; paragraphs: { id: string; sha256: string }[] };
   overviewReferences?: { id: string; sha256: string }[];
@@ -43,4 +43,25 @@ export function paragraphId(subject: string, section: string, text: string): str
 export function roleParagraphs(subject: string, section: string, blocks: RoleWikiBlock[]): Paragraph[] {
   return blocks.flatMap(block => block.kind === 'list' ? block.items : [block.text])
     .map(text => ({ id: paragraphId(subject, section, text), text }));
+}
+
+function sourceNodeText(nodes: SourceNode[]): string {
+  return nodes.map(n => n.kind === 'text' ? n.text : sourceNodeText(n.children)).join('');
+}
+
+export function extractSourceParagraphs(subject: string, section: string, nodes: SourceNode[]): Paragraph[] {
+  const paragraphs: Paragraph[] = [];
+  function record(list: SourceNode[]): void {
+    for (const n of list) {
+      if (n.kind === 'text') continue;
+      if (['li', 'p', 'h3', 'h4', 'dt', 'dd', 'blockquote'].includes(n.tag)) {
+        const own = n.children.filter(c => c.kind === 'text' || !['ul', 'ol', 'dl'].includes(c.tag));
+        const text = sourceNodeText(own).replace(/\s+/g, ' ').trim();
+        if (text) paragraphs.push({ id: paragraphId(subject, section, text), text });
+        record(n.children.filter(c => !own.includes(c)));
+      } else record(n.children);
+    }
+  }
+  record(nodes);
+  return paragraphs;
 }

@@ -23,6 +23,17 @@ function textOf(node: HtmlNode): string {
 
 const clean = (value: string) => value.replace(/\u00a0/g, ' ').replace(/[ \t\r\n]+/g, ' ').trim();
 
+function mergeAdjacentLists(blocks: RoleWikiBlock[]): RoleWikiBlock[] {
+  const merged: RoleWikiBlock[] = [];
+  for (const block of blocks) {
+    const prev = merged[merged.length - 1];
+    if (block.kind === 'list' && prev?.kind === 'list') prev.items.push(...block.items);
+    else if (block.kind === 'list') merged.push({ kind: 'list', items: [...block.items] });
+    else merged.push(block);
+  }
+  return merged;
+}
+
 function collectBlocks(nodes: HtmlNode[]): RoleWikiBlock[] {
   const blocks: RoleWikiBlock[] = [];
   for (const node of nodes) {
@@ -53,7 +64,7 @@ function collectBlocks(nodes: HtmlNode[]): RoleWikiBlock[] {
       blocks.push(...collectBlocks(children(node)));
     }
   }
-  return blocks;
+  return mergeAdjacentLists(blocks);
 }
 
 function* walk(node: HtmlNode): Generator<HtmlNode> {
@@ -115,11 +126,11 @@ const TITLE_OVERRIDES: Record<string, string> = {
 };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const rolesPath = resolve(root, 'repository/roles.json');
-const repo = JSON.parse(await readFile(rolesPath, 'utf8')) as {
-  descriptions: { id: string; name: string; category: string; text: string }[];
-  articles: Record<string, { source: { url: string; revisionId?: number; checkedAt?: string }; sections: Partial<Record<SectionKey, RoleWikiBlock[]>> }>;
-};
+const descriptionsPath = resolve(root, 'repository/descriptions.json');
+const sourcesPath = resolve(root, 'repository/sources.json');
+const rolesDir = resolve(root, 'repository/roles');
+const descriptions = JSON.parse(await readFile(descriptionsPath, 'utf8')) as { id: string; name: string; category: string; text: string }[];
+const sources = JSON.parse(await readFile(sourcesPath, 'utf8')) as Record<string, { url: string; revisionId?: number; checkedAt?: string }>;
 
 const onlyMissing = process.argv.includes('--only-missing');
 const today = new Date().toISOString().slice(0, 10);
@@ -127,10 +138,14 @@ let updatedRoles = 0;
 let updatedSections = 0;
 const missingPages: string[] = [];
 
-for (const role of repo.descriptions) {
+for (const role of descriptions) {
   const isEvil = role.category === 'minion' || role.category === 'demon';
   const expectedKeys: SectionKey[] = ['overview', 'rules', 'play', isEvil ? 'counter' : 'bluff'];
-  const current = repo.articles[role.id] ?? { source: { url: '' }, sections: {} };
+  const roleFile = resolve(rolesDir, `${role.id}.json`);
+  const current = JSON.parse(await readFile(roleFile, 'utf8').catch(() => '{"source":{"url":""},"sections":{}}')) as {
+    source: { url: string; revisionId?: number; checkedAt?: string };
+    sections: Partial<Record<SectionKey, RoleWikiBlock[]>>;
+  };
   const hasEmpty = expectedKeys.some(key => !(current.sections[key]?.length));
   if (onlyMissing && !hasEmpty) continue;
 
@@ -158,17 +173,16 @@ for (const role of repo.descriptions) {
       nextSections[key] = existing;
     }
   }
-  repo.articles[role.id] = {
-    source: {
-      url: `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(page.title)}&oldid=${page.revid}`,
-      revisionId: page.revid,
-      checkedAt: today,
-    },
-    sections: nextSections,
+  const nextSource = {
+    url: `${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(page.title)}&oldid=${page.revid}`,
+    revisionId: page.revid,
+    checkedAt: today,
   };
+  sources[role.id] = nextSource;
+  await writeFile(roleFile, JSON.stringify({ source: nextSource, sections: nextSections }, null, 2) + '\n', 'utf8');
   if (changed) updatedRoles++;
   process.stdout.write(`Fetched ${role.id} (${page.title}, rev ${page.revid}): ${expectedKeys.map(k => `${k}=${nextSections[k]?.length ?? 0}`).join(', ')}\n`);
 }
 
-await writeFile(rolesPath, JSON.stringify(repo, null, 2) + '\n', 'utf8');
+await writeFile(sourcesPath, JSON.stringify(sources, null, 2) + '\n', 'utf8');
 console.log(JSON.stringify({ updatedRoles, updatedSections, missingPages }, null, 2));

@@ -5,8 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { expect, it, vi } from 'vitest';
 import { contentAssetPaths } from '../src/assets.mjs';
 import { loadContentCards } from '../src/card-assets.js';
-import { publicRoleDescription } from '../src/role-catalogue.js';
-import { repositoryRoleArticles } from '../src/knowledge/repository-roles.js';
 
 const readOrder = vi.hoisted(() => ({
   track: undefined as ((name: string) => Promise<void>) | undefined,
@@ -26,7 +24,7 @@ async function fixture(run: (root: URL, outside: string) => Promise<void>) {
   try {
     const root = pathToFileURL(join(directory, 'content') + sep);
     await mkdir(new URL('knowledge/', root), { recursive: true });
-    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'README.md']) {
+    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'repository', 'README.md']) {
       await cp(new URL(path, contentAssetPaths().root), new URL(path, root), { recursive: true });
     }
     await run(root, directory);
@@ -156,17 +154,21 @@ it('includes changed card text in the digest and normalizes line endings', () =>
 }));
 
 it.each(['ability', 'rules'])('includes repository %s edits without changing the pinned Wiki digest', kind => fixture(async root => {
-  const target = kind === 'ability' ? publicRoleDescription('balloonist')! : repositoryRoleArticles.Balloonist!.sections.overview![0]!;
-  const original = Object.getOwnPropertyDescriptor(target, 'text')!;
   const before = await loadContentCards(root);
-  try {
-    Object.defineProperty(target, 'text', { ...original, value: original.value + '（规则更新）' });
-    const after = await loadContentCards(root);
-    expect(after.digest).not.toBe(before.digest);
-    expect(after.rulesSource).toEqual(before.rulesSource);
-  } finally {
-    Object.defineProperty(target, 'text', original);
+  if (kind === 'ability') {
+    const file = new URL('repository/descriptions.json', root);
+    const data = JSON.parse(await readFile(file, 'utf8'));
+    data[0].text += '（规则更新）';
+    await writeFile(file, JSON.stringify(data));
+  } else {
+    const file = new URL('repository/roles/Balloonist.json', root);
+    const data = JSON.parse(await readFile(file, 'utf8'));
+    data.sections.overview[0].text += '（规则更新）';
+    await writeFile(file, JSON.stringify(data));
   }
+  const after = await loadContentCards(root);
+  expect(after.digest).not.toBe(before.digest);
+  expect(after.rulesSource).toEqual(before.rulesSource);
 }));
 
 it('reports validated rules metadata from the same read and ignores README edits', () => fixture(async root => {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { wikiUrl } from '../src/wiki-reference.js';
-import { paragraphId, type Purpose, type ReadingSection, type SafeTag, type SourceNode } from '../src/knowledge/types.js';
+import { paragraphId, type Paragraph, type Purpose, type ReadingSection, type SafeTag, type SourceNode } from '../src/knowledge/types.js';
 
 type HtmlNode = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -47,11 +47,11 @@ export function extractSection(html: string, role: {id: string; name: string}, p
 }
 
 /** Keep the article's source order, including headings outside the role advice tabs. */
-export function extractArticle(html: string, role: {id: string; name: string}, anchors: Partial<Record<Purpose, string>>): ReadingSection[] {
+export function extractArticle(html: string, role: {id: string; name: string}, anchors: Partial<Record<Purpose, string>>): (ReadingSection & { paragraphs: Paragraph[] })[] {
   const names = new Map<string, string>(Object.entries(anchors).map(([purpose, label]) => [label, purpose]));
   names.set('角色能力', 'ability');
   names.set('角色简介', 'overview');
-  const sections: ReadingSection[] = [];
+  const sections: (ReadingSection & { paragraphs: Paragraph[] })[] = [];
   for (const node of walk(parseFragment(html))) {
     if (!isElement(node) || node.tagName !== 'h2') continue;
     const heading = sourceText(safeNodes(children(node), wikiUrl(role))).trim();
@@ -61,7 +61,7 @@ export function extractArticle(html: string, role: {id: string; name: string}, a
   return sections;
 }
 
-function readHeading(heading: Element, role: {id: string; name: string}, purpose: string, anchor: string): ReadingSection {
+function readHeading(heading: Element, role: {id: string; name: string}, purpose: string, anchor: string): ReadingSection & { paragraphs: Paragraph[] } {
   const parent = heading.parentNode;
   const start = parent && isElement(parent) && attr(parent, 'class')?.split(/\s+/).includes('mw-heading') ? parent : heading;
   const siblings = start.parentNode ? children(start.parentNode) : [];

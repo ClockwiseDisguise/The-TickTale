@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { contentAssetPaths } from '../src/assets.mjs';
 import { editionRoles, publicRoleDescriptions, ROLE_CATALOGUE_VERSION, roleCategoryNames } from '../src/role-catalogue.js';
 import { WIKI_ORIGIN, WIKI_TITLE_ALIASES } from '../src/wiki-reference.js';
-import { paragraphId, type RoleWikiDetail, type RuleArticle } from '../src/knowledge/types.js';
+import { extractSourceParagraphs, paragraphId, type RoleWikiDetail, type RuleArticle } from '../src/knowledge/types.js';
 import { hash, sourceText } from './wiki-source.js';
 
 const { knowledgeDirectory, knowledgeManifest } = contentAssetPaths();
@@ -40,7 +40,8 @@ function verifyRole(id: string, full: RoleWikiDetail) {
   for (const section of full.readingSections) {
     if (!section.heading || !section.nodes.length) throw Error('Empty article section: ' + id);
     const purpose = purposeByHeading.get(section.heading) ?? section.heading;
-    for (const paragraph of section.paragraphs) {
+    const sectionParagraphs = section.paragraphs ?? extractSourceParagraphs(id, purpose, section.nodes);
+    for (const paragraph of sectionParagraphs) {
       if (paragraphId(id, purpose, paragraph.text) !== paragraph.id) throw Error('Changed paragraph ID: ' + paragraph.id);
       paragraphs.set(paragraph.id, hash(paragraph.text));
     }
@@ -68,7 +69,7 @@ export async function buildManifest(version: string, assetRoot = knowledgeDirect
     originals += originalCount;
     roles[role.id] = full.source;
     files[path] = fingerprint(full);
-    if (full.playTips.length) plays++;
+    if (full.playTips?.length || full.readingSections?.some(section => section.heading === full.source.sections.play)) plays++;
     if (full.source.sections.bluff) bluffs++;
     if (full.source.sections.counter) counters++;
   }

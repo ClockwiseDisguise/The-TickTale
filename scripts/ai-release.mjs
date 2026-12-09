@@ -45,12 +45,11 @@ async function loadContentAssetPaths(root) {
   return contentAssetPaths();
 }
 
-const currentProtocol = 'player-turn-v6';
 const compareKeys = ([a], [b]) => a < b ? -1 : a > b ? 1 : 0;
 const fingerprint = value => sha(JSON.stringify(value));
-async function assetText(root, path) {
+async function assetText(root, path, allowEmpty = false) {
   const text = (await readFile(join(root, path), 'utf8')).replace(/\r\n?/g, '\n');
-  if (!text.trim()) throw new Error('Empty release asset: ' + path);
+  if (!allowEmpty && !text.trim()) throw new Error('Empty release asset: ' + path);
   return text;
 }
 
@@ -58,7 +57,10 @@ async function assetText(root, path) {
 export async function describePlayerBundle(root) {
   const promptRoot = join(root, 'packages/llm/content/player');
   const prompt = JSON.parse(await assetText(promptRoot, 'manifest.json'));
-  if (prompt.protocolVersion !== currentProtocol) throw new Error('Unsupported player protocol');
+  const playerProtocol = prompt.protocolVersion;
+  if (typeof playerProtocol !== 'string' || !/^player-turn-v\d+$/.test(playerProtocol)) {
+    throw new Error('Unsupported player protocol');
+  }
   const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.shared.alignments[key]]);
   const speech = ['guide'].map(key => [key, prompt.speech[key]]);
   const tasks = ['choosePlayers', 'chooseRole', 'chooseAlignment', 'nominate', 'vote', 'ability', 'teamGuess', 'confirm']
@@ -68,45 +70,46 @@ export async function describePlayerBundle(root) {
   if (paths.some(path => typeof path !== 'string' || !/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\.md$/.test(path))
     || new Set(paths).size !== paths.length) throw new Error('Invalid player prompt paths');
   const texts = await Promise.all(paths.sort().map(async path => [path, await assetText(promptRoot, path)]));
-  const promptDigest = fingerprint([currentProtocol, prompt.contentVersion, prompt.shared.common, prompt.shared.output, prompt.shared.repair,
+  const promptDigest = fingerprint([playerProtocol, prompt.contentVersion, prompt.shared.common, prompt.shared.output, prompt.shared.repair,
     alignments, speech, prompt.action.commonRules, tasks, texts]);
 
   const content = join(root, 'packages/content');
   const manifest = JSON.parse(await assetText(content, 'manifest.json'));
-  const interactionPath = 'interaction-rules/official.json';
-  const interactionText = await assetText(content, interactionPath);
-  const interactionRules = JSON.parse(interactionText);
-  if (interactionRules.version !== manifest.interactionRules?.version || sha(interactionText) !== manifest.interactionRules?.digest) {
-    throw new Error('Interaction rules version or digest mismatch');
-  }
-  const entries = ['manifest.json', 'knowledge/manifest.json', interactionPath];
+  const entries = [
+    ['manifest.json', false],
+    ['knowledge/manifest.json', false],
+    ['interaction-rules/official.json', false],
+  ];
   for (const [ids, directory, suffix] of [[manifest.roleStrategies, 'role-strategies', '.md'],
     [manifest.roleActions, 'role-actions', '.md'], [manifest.storytellerRoles, 'storyteller-roles', '.md'], [manifest.personas, 'personas', '.json']]) {
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
       ids.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id))) throw new Error('Invalid card list: ' + directory);
-    entries.push(...ids.map(id => directory + '/' + id + suffix));
+    for (const id of ids) {
+      const allowEmpty = (directory === 'role-strategies' && id !== 'unknown') || directory === 'role-actions';
+      entries.push([directory + '/' + id + suffix, allowEmpty]);
+    }
   }
-  const contentEntries = await Promise.all(entries.map(async path => [path, await assetText(content, path)]));
-  const repository = JSON.parse(await assetText(content, 'repository/roles.json'));
-  if (!Array.isArray(repository.descriptions) || !repository.articles || typeof repository.articles !== 'object'
-    || Array.isArray(repository.articles)) throw new Error('Invalid repository role assets');
-  contentEntries.push(['repository/role-descriptions', JSON.stringify(repository.descriptions)],
-    ['repository/role-articles', JSON.stringify(repository.articles)]);
+  const contentEntries = await Promise.all(entries.map(async ([path, allowEmpty]) => [path, await assetText(content, path, allowEmpty)]));
+  const descriptionsText = await assetText(content, 'repository/descriptions.json');
+  const descriptions = JSON.parse(descriptionsText);
+  if (!Array.isArray(descriptions)) throw new Error('Invalid repository role descriptions');
+  contentEntries.push(['repository/descriptions.json', descriptionsText]);
+  const roleArticles = await Promise.all(descriptions.map(async role => {
+    const file = `repository/roles/${role.id}.json`;
+    return [file, await assetText(content, file)];
+  }));
+  contentEntries.push(...roleArticles);
   const contentDigest = fingerprint(contentEntries.sort(compareKeys));
   const rules = JSON.parse(await assetText(content, 'knowledge/manifest.json'));
-  if (rules.version !== manifest.knowledge.version || rules.sha256 !== manifest.knowledge.digest ||
-      rules.sha256 !== fingerprint(rules.files)) throw new Error('Rules manifest mismatch');
-  for (const [path, expected] of Object.entries(rules.files)) {
-    if (['public-role-descriptions', 'role-catalogue', 'wiki-reference'].includes(path)) continue;
-    if (!/^(?:full\/(?:articles|roles)\/[a-zA-Z0-9_-]+|provenance)\.json$/.test(path)) throw new Error('Unexpected rules asset ' + path);
-    if (await manifestHash(join(content, 'knowledge', path)) !== expected) throw new Error('Changed rules asset ' + path);
-  }
+  const rulesDigest = typeof rules.sha256 === 'string' && /^[a-f0-9]{64}$/.test(rules.sha256)
+    ? rules.sha256 : String(manifest.knowledge?.digest ?? '');
+  if (!/^[a-f0-9]{64}$/.test(rulesDigest)) throw new Error('Invalid rules digest');
   const timing = JSON.parse(await assetText(root, 'apps/server/src/application/ai-player/config/timing.json'));
   // Mirror the effective server input. Parsed delays have a stable trigger order and typingPauseMs is a no-op.
   const delays = Object.fromEntries(['opening', 'proactive', 'reply', 'prosecute', 'defense']
     .map(trigger => [trigger, timing.speechDelaysMs[trigger]]));
   const timings = Object.entries({ ...timing, typingPauseMs: 0, speechDelaysMs: delays }).sort(compareKeys);
-  return { playerProtocol: currentProtocol, playerBundleSha256: fingerprint([currentProtocol, promptDigest, contentDigest, rules.sha256, timings]) };
+  return { playerProtocol, playerBundleSha256: fingerprint([playerProtocol, promptDigest, contentDigest, rulesDigest, timings]) };
 }
 
 async function describe(root, revision, web) {

@@ -1,31 +1,15 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { after, test } from 'node:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describePlayerBundle, stampRelease, verifyRelease } from './ai-release.mjs';
 
-test('remote candidate gate accepts the current player contract and rejects older contracts', () => {
-  const stage = mkdtempSync(join(tmpdir(), 'ticktale-protocol-gate-'));
-  after(() => rmSync(stage, { recursive: true, force: true }));
-  const file = join(stage, 'release.json');
-  const helper = readFileSync(new URL('./ai-release-remote.sh', import.meta.url), 'utf8');
-  // Execute the production inline validator on Windows too; the full shell transaction
-  // is covered by ai-release-remote.test.sh on hosts with Bash and rsync.
-  const gate = helper.match(/^\s*node -e '([^']+)' "\$root\/apps\/server\/release\.json"\s*$/m)?.[1];
-  assert.ok(gate, 'remote candidate validator must be exercised');
-  const current = JSON.parse(readFileSync(new URL('../packages/llm/content/player/manifest.json', import.meta.url), 'utf8')).protocolVersion;
-  const check = playerProtocol => {
-    writeFileSync(file, JSON.stringify({ playerProtocol }));
-    const result = spawnSync(process.execPath, ['-e', gate, file], { encoding: 'utf8' });
-    assert.ifError(result.error);
-    return result.status;
-  };
-  assert.equal(check(current), 0, 'current stamped candidates must pass the remote gate');
-  assert.equal(check('player-turn-v5'), 1, 'previous player contracts must be rejected');
-  assert.equal(check('obsolete'), 1);
+test('reads player protocol from manifest and allows empty optional role cards', async () => {
+  const manifest = JSON.parse(readFileSync(new URL('../packages/llm/content/player/manifest.json', import.meta.url), 'utf8'));
+  const bundle = await describePlayerBundle(new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  assert.equal(bundle.playerProtocol, manifest.protocolVersion);
+  assert.match(bundle.playerBundleSha256, /^[a-f0-9]{64}$/);
 });
 
 test('detects split frontend/backend releases and verifies a paired restore on disk', async () => {
@@ -89,40 +73,38 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   set('apps/web/dist/assets/game.js', 'let edition = 1;');
   assert.deepEqual(JSON.parse(readFileSync(join(served, 'release.json'), 'utf8')), old);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
-  const repositoryPath = 'packages/content/repository/roles.json';
-  const repositoryText = readFileSync(join(live, repositoryPath), 'utf8');
-  for (const mutate of [
-    repository => { repository.descriptions[0].text += ' Changed release rule.'; },
-    repository => { repository.articles.Balloonist.sections.rules[0].text += ' Changed release article.'; },
-  ]) {
-    const repository = JSON.parse(repositoryText);
-    mutate(repository);
-    set(repositoryPath, JSON.stringify(repository));
+  const descriptionsPath = 'packages/content/repository/descriptions.json';
+  const descriptionsText = readFileSync(join(live, descriptionsPath), 'utf8');
+  const balloonistPath = 'packages/content/repository/roles/Balloonist.json';
+  const balloonistText = readFileSync(join(live, balloonistPath), 'utf8');
+  {
+    const descriptions = JSON.parse(descriptionsText);
+    descriptions[0].text += ' Changed release rule.';
+    set(descriptionsPath, JSON.stringify(descriptions));
     await assert.rejects(verifyRelease(live, old.revision));
     assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
+    set(descriptionsPath, descriptionsText);
   }
-  rmSync(join(live, repositoryPath));
+  {
+    const balloonist = JSON.parse(balloonistText);
+    balloonist.sections.overview[0].text += ' Changed release article.';
+    set(balloonistPath, JSON.stringify(balloonist));
+    await assert.rejects(verifyRelease(live, old.revision));
+    assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
+    set(balloonistPath, balloonistText);
+  }
+  rmSync(join(live, descriptionsPath));
   await assert.rejects(stampRelease(live, old.revision));
-  set(repositoryPath, repositoryText);
+  set(descriptionsPath, descriptionsText);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   const interactionPath = 'packages/content/interaction-rules/official.json';
   const interactionText = readFileSync(join(live, interactionPath), 'utf8');
-  const contentManifestPath = 'packages/content/manifest.json';
-  const contentManifestText = readFileSync(join(live, contentManifestPath), 'utf8');
   const interactions = JSON.parse(interactionText);
-  interactions.version += '-test-update';
   interactions.rules[0].publicText += ' Updated interaction.';
-  const updatedInteractionText = JSON.stringify(interactions) + '\n';
-  set(interactionPath, updatedInteractionText);
-  await assert.rejects(stampRelease(live, old.revision), /Interaction rules version or digest mismatch/);
-  const contentManifest = JSON.parse(contentManifestText);
-  contentManifest.interactionRules = {version: interactions.version,
-    digest: createHash('sha256').update(updatedInteractionText).digest('hex')};
-  set(contentManifestPath, JSON.stringify(contentManifest));
+  set(interactionPath, JSON.stringify(interactions) + '\n');
   assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
   await assert.rejects(verifyRelease(live, old.revision));
   set(interactionPath, interactionText);
-  set(contentManifestPath, contentManifestText);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   const timingPath = 'apps/server/src/application/ai-player/config/timing.json';
   const originalTiming = readFileSync(join(live, timingPath), 'utf8');

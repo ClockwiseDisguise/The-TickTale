@@ -1,9 +1,9 @@
 import { roleDocument, articleDocument } from './loaders.js';
-import { repositoryRoleArticles } from './repository-roles.js';
+import { loadRepositoryRoleArticle, repositoryRoleSources } from './repository-roles.js';
 import { allRoleDescriptions, publicRoleDescription } from '../role-catalogue.js';
 import { wikiSectionUrl, wikiUrl } from '../wiki-reference.js';
 import manifest from '../../knowledge/manifest.json' with { type: 'json' };
-import { paragraphId, roleParagraphs, type FullSection, type Purpose, type RoleWikiDetail, type RuleArticle } from './types.js';
+import { extractSourceParagraphs, paragraphId, roleParagraphs, type FullSection, type Purpose, type RoleWikiDetail, type RuleArticle } from './types.js';
 
 export { type FullSection, type Purpose, type ReadingSection, type RoleWikiDetail, type RoleWikiBlock, type RuleArticle, type RuleBlock, type SourceNode } from './types.js';
 export const KNOWLEDGE_VERSION = manifest.version;
@@ -12,11 +12,11 @@ export const wikiRoleTitle = (id: string) => publicRoleDescription(id)?.name ?? 
 
 const experimentalSourceMetadata: Record<string, RoleWikiDetail['source']> = Object.fromEntries(
   allRoleDescriptions.flatMap(role => {
-    const article = repositoryRoleArticles[role.id];
-    if (!article) return [];
+    const source = repositoryRoleSources[role.id];
+    if (!source) return [];
     const isEvil = role.category === 'minion' || role.category === 'demon';
     return [[role.id, {
-      revisionId: article.source.revisionId ?? 0,
+      revisionId: source.revisionId ?? 0,
       sections: {
         rules: '运作方式',
         play: '提示与技巧',
@@ -30,7 +30,7 @@ export const sourceMetadata: Readonly<Record<string, RoleWikiDetail['source']>> 
   ...experimentalSourceMetadata,
   ...manifest.roles,
 };
-export const repositoryRoleSource = (id: string) => repositoryRoleArticles[publicRoleDescription(id)?.id ?? id]?.source.url;
+export const repositoryRoleSource = (id: string) => repositoryRoleSources[publicRoleDescription(id)?.id ?? id]?.url;
 
 const repositorySectionTitles = {
   ability: '角色能力', overview: '角色简介', rules: '规则细节', play: '游玩建议', bluff: '伪装建议', counter: '对抗建议',
@@ -54,8 +54,9 @@ export async function readFull(version: string, subject: string, section: Purpos
   }
   const role = publicRoleDescription(subject);
   if (!role) return;
-  const repositoryArticle = repositoryRoleArticles[role.id];
-  if (repositoryArticle) {
+  if (Object.hasOwn(repositoryRoleSources, role.id)) {
+    const repositoryArticle = await loadRepositoryRoleArticle(role.id);
+    if (!repositoryArticle) return;
     const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }] : repositoryArticle.sections[section] ?? [];
     const paragraphs = roleParagraphs(role.id, section, blocks);
     return {
@@ -68,13 +69,16 @@ export async function readFull(version: string, subject: string, section: Purpos
   const title = section === 'overview' ? '角色简介' : section === 'ability' ? '角色能力' : detail.source.sections[section];
   const saved = detail.readingSections?.find(row => row.heading === title);
   const blocks = section === 'ability' ? [{ kind: 'p' as const, text: role.text }]
-    : section === 'rules' ? detail.rules : section === 'play' ? detail.playTips : [];
+    : section === 'rules' ? (detail.rules ?? []) : section === 'play' ? (detail.playTips ?? []) : [];
   const local = roleParagraphs(role.id, section, blocks);
-  if (saved) return {
-    version, section, title: saved.heading, status: 'available', nodes: saved.nodes, blocks: [],
-    paragraphs: saved.paragraphs, paragraphRefs: [...new Set([...local, ...saved.paragraphs].map(p => p.id))],
-    source: { origin: 'wiki-original', revisionId: detail.source.revisionId, url: wikiSectionUrl(role, saved.heading, detail.source.revisionId) },
-  };
+  if (saved) {
+    const savedParagraphs = saved.paragraphs ?? extractSourceParagraphs(role.id, section, saved.nodes);
+    return {
+      version, section, title: saved.heading, status: 'available', nodes: saved.nodes, blocks: [],
+      paragraphs: savedParagraphs, paragraphRefs: [...new Set([...local, ...savedParagraphs].map(p => p.id))],
+      source: { origin: 'wiki-original', revisionId: detail.source.revisionId, url: wikiSectionUrl(role, saved.heading, detail.source.revisionId) },
+    };
+  }
   if (section === 'overview') {
     const refs = detail.overviewReferences ?? [];
     return { version, section, title: '角色简介', status: 'source-link', blocks: [], paragraphs: [],

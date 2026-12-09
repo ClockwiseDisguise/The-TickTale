@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { canonicalRoleIds, publicRoleDescription } from '../src/role-catalogue.js';
-import { repositoryRoleArticles } from '../src/knowledge/repository-roles.js';
+import { loadRepositoryRoleArticle } from '../src/knowledge/repository-roles.js';
 import { loadRoleActions } from '../src/role-actions.js';
 import { loadRoleStrategies } from '../src/role-strategies.js';
 import { getInteractionDescription } from '../src/interaction-rules.js';
@@ -13,7 +13,7 @@ it('publishes the eight Phase 3 roles with Chinese official Wiki articles and em
   for (const id of ids) {
     const role = publicRoleDescription(id);
     expect(role, id).toBeDefined();
-    const article = repositoryRoleArticles[role!.id];
+    const article = await loadRepositoryRoleArticle(role!.id);
     expect(article?.source.url, id).toMatch(/^https:\/\/clocktower-wiki\.gstonegames\.com\//);
     expect(article?.source.revisionId, id).toBeGreaterThan(0);
     expect(article?.sections.overview?.length, `${id}/overview`).toBeGreaterThan(0);
