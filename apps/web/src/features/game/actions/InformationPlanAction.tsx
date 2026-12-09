@@ -10,14 +10,13 @@ import { GameText } from '../text/GameText';
 import { roleById } from '../../../shared/roles/catalog';
 import type { BeginSelection } from '../selection/types';
 import { hasCompactPlanChoices, hasTokenPlanChoices, InformationPlanChoice } from './InformationPlanChoice';
-import { presentationForRole } from './rolePresentation';
 
 /** Each message and registration variant is selected from the same server-owned plan. */
 export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: number; begin: BeginSelection }) {
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
   // Older open plans may still contain an arbitrary default; keep their allowed options and IDs.
-  const [optionId, setOption] = useState(presentationForRole(action.roleId)?.informationDefault === 'unique' && (form?.plan.options.length ?? 0) > 1 ? '' : form?.plan.defaultOptionId ?? '');
+  const [optionId, setOption] = useState(form?.plan.options.length === 1 ? form.plan.defaultOptionId ?? '' : '');
   const [candidateIndex, setCandidate] = useState<number>();
   const [search, setSearch] = useState('');
   const [requestedPage, setPage] = useState(0);

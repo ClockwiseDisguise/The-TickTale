@@ -48,7 +48,7 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
     <div className={`game-result game-result--${snapshot.winner}`}>
       <Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2>
       <p>{snapshot.winnerReason}</p>
-      {hereticInverted && <p className="settlement-heretic-note">异端分子反转生效：本局原胜负阵营已对调</p>}
+      {hereticInverted && <p className="settlement-heretic-note">异端分子在场：本局原胜负阵营已对调</p>}
       {snapshot.selfSeatId && selfOutcome && <p>你的阵营：{faction === 'good' ? '善良' : '邪恶'} · {selfOutcome.individual ? `个人裁定：${selfOutcome.won ? '获胜' : '落败'}` : selfOutcome.won ? '获胜' : '落败'}</p>}
     </div>
   </Modal>;
@@ -92,7 +92,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selecte
       <div>
         <h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2>
         <p>{snapshot.winnerReason}</p>
-        {hereticInverted && <span className="settlement-badge settlement-badge--heretic">异端分子反转生效</span>}
+        {hereticInverted && <span className="settlement-badge settlement-badge--heretic">异端分子反转</span>}
       </div>
     </header>
     <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>

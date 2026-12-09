@@ -272,7 +272,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'setRoutineConfirmation': {
         requireStoryteller();
         return send({ type: 'room.setRoutineConfirmation', payload: { roomId: room.id, confirmRoutineActions: command.yes === true } }).then(() => {
-          notify('设置已更新，从下一项行动确认开始生效。', 'info');
+          notify('设置已更新，将从下一项行动确认起应用。', 'info');
         });
       }
       case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });

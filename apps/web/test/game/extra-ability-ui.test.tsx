@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { informationContent } from '../../src/features/game/journal/journalRendering';
 import type { NightAction } from '../../src/features/game/model';
 import { hostSnapshot, playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
 
@@ -114,7 +116,7 @@ it('formats Alchemist and Preacher receipt prompts accurately', () => {
     },
   };
   expect(roleReadOnlyPrompt(alchemistAction, 'player')).toBe('你获得了投毒者的能力：');
-  expect(roleReadOnlyPrompt(alchemistAction, 'storyteller')).toBe('已告知该玩家获得投毒者的能力。');
+  expect(roleReadOnlyPrompt(alchemistAction, 'storyteller')).toBe('已向该玩家告知其获得了投毒者的能力。');
 
   const preacherAction: NightAction = {
     ...base,
@@ -126,4 +128,20 @@ it('formats Alchemist and Preacher receipt prompts accurately', () => {
   };
   expect(roleReadOnlyPrompt(preacherAction, 'player')).toBe('你被传教士选中，失去了能力。');
   expect(roleReadOnlyPrompt(preacherAction, 'storyteller')).toBe('已告知该玩家被传教士选中并失去了能力。');
+});
+
+it('shows the Alchemist icon and describes its Witch gift as an acquired ability', () => {
+  const snapshot = hostSnapshot();
+  snapshot.secretSeats[0] = { ...snapshot.secretSeats[0]!, trueRole: 'Alchemist' };
+  const action: NightAction = { id: 'alchemist-receipt', actorId: 's1', roleId: 'Alchemist', cardRecipientId: 's1',
+    stage: 'complete', status: 'done', cardStage: 'delivered', mode: 'M3', targets: [], roleTargets: [],
+    targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
+    information: informationContent({ type: 'roleInPlay', role: 'witch' }, { id: 'info', channel: 'ability',
+      messageType: 'roleInPlay', sourceRoleId: 'Alchemist', round: 1, playerIds: [], text: '女巫在场。' }) };
+  const { container } = render(<ActionCard action={action} snapshot={snapshot} begin={() => {}} send={() => true} host now={0} />);
+  expect(action.information?.text).toBe('你获得了女巫的能力。');
+  expect(screen.getByRole('heading', { name: '炼金术士' })).toBeTruthy();
+  expect(container.querySelector('.action-shell__role .role-icon img')?.getAttribute('src')).toBe('/char-avatar/Alchemist.webp');
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('已向1号 玩家1告知其获得了女巫的能力。');
+  expect(container.textContent).not.toContain('女巫在场');
 });

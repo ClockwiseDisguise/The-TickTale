@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
-import { hostSnapshot, room } from '../fixtures/snapshots';
+import { hostSnapshot, room, targetAction } from '../fixtures/snapshots';
+import { SectsDecisionAction } from '../../src/features/game/night/SectsDecisionAction';
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -15,6 +16,38 @@ afterEach(() => {
 });
 
 describe('Storyteller per-enforcer ruling cards & force-finish relocation', () => {
+  it('shows only current daytime actions while retaining daytime decisions and completed actions', () => {
+    const action = targetAction('Fortuneteller');
+    const snapshot = hostSnapshot({ phase: 'day', round: 2, queue: [
+      { ...action, id: 'last-night', groupId: 'last-night', phaseKey: 'N2', stage: 'complete', status: 'done', decision: undefined },
+      { ...action, id: 'old-day', groupId: 'old-day', roleId: 'Gossip', phaseKey: 'D1', stage: 'complete', status: 'done', decision: undefined },
+      { ...action, id: 'day-result', groupId: 'day-result', roleId: 'Slayer', phaseKey: 'D2', stage: 'complete', status: 'done', decision: undefined },
+      { ...action, id: 'day-pending', groupId: 'day-pending', roleId: 'Artist', phaseKey: 'D2' },
+    ] });
+    const props = { room, send: () => true, begin: () => {}, now: 0, confirm: () => {} };
+    const view = render(<DecisionsPanel {...props} snapshot={snapshot} />);
+    expect(screen.queryByRole('tab', { name: '占卜师' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: '造谣者' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '猎手' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '艺术家' })).toBeTruthy();
+    view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, queue: [snapshot.queue[0]!] }} />);
+    expect(screen.getByText('当前暂无待处理白天决策')).toBeTruthy();
+    view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, queue: [action] }} />);
+    expect(screen.getByRole('tab', { name: '占卜师' })).toBeTruthy();
+  });
+
+  it('renders madness ruling targets with the original ability tokens instead of evidence', () => {
+    const base = targetAction('Cerenovus');
+    const action = { ...base, stage: 'decision' as const, decision: { ...base.decision!, kind: 'storyteller' as const,
+      type: 'madness' as const, madness: { type: 'madness' as const, player: { seat: 2, alive: true }, role: 'washerwoman', evidence: '旧的原因' } } };
+    render(<SectsDecisionAction action={action} snapshot={hostSnapshot()} send={() => true} begin={() => {}} />);
+    const targets = screen.getByRole('region', { name: '能力选择的对象' });
+    expect(targets.querySelectorAll('.information-card__item')).toHaveLength(2);
+    expect(targets.textContent).toContain('玩家2');
+    expect(targets.textContent).toContain('洗衣妇');
+    expect(screen.queryByText('旧的原因')).toBeNull();
+  });
+
   it('hides Tinker, madness cards, and disclosures when none of those roles are in play', () => {
     const daySnap = hostSnapshot({ phase: 'day', dayStage: 'chat' });
     const { unmount } = render(
@@ -71,17 +104,57 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     expect(screen.getByRole('tab', { name: /畸形秀演员/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /小精灵/ })).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('tab', { name: /洗脑师/ }));
+    const cerenovusTargets = screen.getByRole('region', { name: '能力选择的对象' });
+    expect(cerenovusTargets.querySelectorAll('.information-card__item')).toHaveLength(2);
+    expect(cerenovusTargets.textContent).toContain('玩家4');
+    expect(cerenovusTargets.textContent).toContain('共情者');
+
     // Switch to Harpy card and verify target + accused player are displayed
     fireEvent.click(screen.getByRole('tab', { name: /鹰身女妖/ }));
     expect(document.body.textContent).toContain('4号 玩家4');
     expect(document.body.textContent).toContain('1号 玩家1');
-    fireEvent.change(screen.getByRole('textbox', { name: '疯狂行为证据' }), { target: { value: '帮1号辩护' } });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const targets = screen.getByRole('region', { name: '能力选择的对象' });
+    expect(targets.querySelectorAll('.information-card__item')).toHaveLength(2);
+    expect(targets.textContent).toContain('玩家4');
+    expect(targets.textContent).toContain('玩家1');
     fireEvent.click(screen.getByRole('button', { name: '判定鹰身女妖疯狂效果' }));
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'judgeMadness', id: 's4', text: '帮1号辩护' }));
+    expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's4', intentId: expect.any(String) });
 
     // Switch to Pixie card and verify roleInPlay is displayed
     fireEvent.click(screen.getByRole('tab', { name: /小精灵/ }));
     expect(document.body.textContent).toContain('洗衣妇');
+  });
+
+  it('keeps a madness judgment retry stable after remounting and permits another judgment', () => {
+    const snapshot = hostSnapshot({ phase: 'day' });
+    snapshot.secretSeats[0]!.trueRole = 'Mutant';
+    const send = vi.fn(() => true);
+    const props = { room, snapshot, send, begin: () => {}, now: 0, confirm: () => {} };
+    const view = render(<DecisionsPanel {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: '判定畸形秀演员疯狂效果' }));
+    const original = send.mock.calls[0];
+    view.unmount();
+    render(<DecisionsPanel {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
+    expect(send.mock.calls.at(-1)).toEqual(original);
+    fireEvent.click(screen.getByRole('button', { name: '再次判定' }));
+    fireEvent.click(screen.getByRole('button', { name: '判定畸形秀演员疯狂效果' }));
+    expect(send.mock.calls.at(-1)).not.toEqual(original);
+  });
+
+  it('retries a pre-update submission with its original payload without requesting another reason', () => {
+    const snapshot = hostSnapshot({ phase: 'day' });
+    snapshot.secretSeats[0]!.trueRole = 'Mutant';
+    sessionStorage.setItem('madness-ruling:1:day:1:__madness:mutant:s1', JSON.stringify({
+      id: 's1', text: '更新前已提交的原因', intentId: 'original-intent',
+    }));
+    const send = vi.fn(() => true);
+    render(<DecisionsPanel room={room} snapshot={snapshot} send={send} begin={() => {}} now={0} confirm={() => {}} />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
+    expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's1', text: '更新前已提交的原因', intentId: 'original-intent' });
   });
 
   it('places 异常结束对局 inside SettingsPanel during active game phases', () => {

@@ -50,8 +50,11 @@ it('labels Mathematician judgment separately and submits the selected reference 
   const reference = {type:'abilityMalfunctionCount' as const, count:1};
   const message = {type:'abilityMalfunctionCount' as const, count:0};
   const {action, send} = open('Mathematician', {type:'subjectiveInformation', references:[reference, message], messages:[reference, message], defaultReference:reference, policy:'false'});
-  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('请核定因其他角色能力而未正常生效的不同玩家人数');
-  expect(screen.getByRole('group', {name:'核定人数（仅说书人可见）'})).toBeTruthy();
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('请核定因其他角色能力而产生异常的不同玩家人数');
+  const referenceGroup = screen.getByRole('group', {name:'核定人数（仅说书人可见）'});
+  expect(screen.queryByRole('group', {name:'实际告知'})).toBeNull();
+  expect((screen.getByRole('button', {name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(within(referenceGroup).getByRole('radio', {name:'1 人'}));
   fireEvent.click(within(screen.getByRole('group', {name:'实际告知'})).getByRole('radio'));
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer', actionId:action.id, answer:{reference, message}});

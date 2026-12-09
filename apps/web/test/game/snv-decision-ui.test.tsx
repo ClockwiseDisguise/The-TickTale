@@ -28,9 +28,10 @@ it('博学者以两条文本及说书人专用真假标记提交，校验一真�
   fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: 'target-1', answer: { type: 'savantStatements', statements: ['1号善良', '1号邪恶'], truths: [true, false] } });
 });
-it('疯狂裁定呈现证据及处决选项，不要求用户输入结构化答案', () => {
+it('疯狂裁定呈现能力对象及处决选项，隐藏旧证据文案', () => {
   const send = open({ type: 'madness', madness: { type: 'madness', player: { seat: 2, alive: true }, evidence: '公开承认外来者' } });
-  expect(screen.getByText('公开承认外来者')).toBeTruthy();
+  expect(screen.getByRole('region', { name: '能力选择的对象' }).textContent).toContain('2号');
+  expect(screen.queryByText('公开承认外来者')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '不处决' }));
   fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
   expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: 'target-1', answer: { execute: false } });

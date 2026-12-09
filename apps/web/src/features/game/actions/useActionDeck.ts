@@ -22,16 +22,19 @@ export function useActionDeck<T extends { id: string }>(groups: DeckGroup<T>[], 
   const [viewed, setViewed] = useState<DeckCursor>();
   const [axis, setAxis] = useState<'x' | 'y' | 'none'>('none');
   const prevCurrent = useRef<DeckCursor | undefined>(current);
+  const previousCards = useRef(new Set(groups.flatMap(group => group.cards.map(card => card.id))));
 
   useEffect(() => {
     const prev = prevCurrent.current;
     if (current && prev && !sameCursor(prev, current)) {
-      if (!viewed || sameCursor(viewed, prev)) {
-        setAxis(movement(prev, current));
+      const newCardInViewedGroup = viewed?.groupId === current.groupId && !previousCards.current.has(current.cardId);
+      if (!viewed || sameCursor(viewed, prev) || newCardInViewedGroup) {
+        setAxis(movement(newCardInViewedGroup && viewed ? viewed : prev, current));
         setViewed(undefined);
       }
     }
     prevCurrent.current = current;
+    previousCards.current = new Set(groups.flatMap(group => group.cards.map(card => card.id)));
   }, [current?.groupId, current?.cardId, viewed]);
 
   const valid = (cursor: DeckCursor | undefined) => cursor && groups.some(group => group.id === cursor.groupId && group.cards.some(card => card.id === cursor.cardId));

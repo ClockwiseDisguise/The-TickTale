@@ -72,7 +72,7 @@ export function InformationContent({ info, seats, showDescription = true }: { in
     {info.recognition && <InformationCard label="邪恶互认">{[
       { label: (info.recognition.demonIds?.length ?? 0) > 1 ? '恶魔候选' : '恶魔', ids: info.recognition.audience === 'demon' ? [] : info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : []) },
       { label: '爪牙', ids: info.recognition.minionIds },
-    ].flatMap(group => group.ids.map(id => <InformationPlayer key={`${group.label}:${id}`} id={id} seats={seats} roleLabel={group.label} />))}</InformationCard>}
+    ].flatMap(group => group.ids.map(id => <InformationPlayer key={`${group.label}:${id}`} id={id} seats={seats} roleLabel={group.label} />))}{info.recognition.audience === 'minions' && !(info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : [])).length && <p>没有恶魔</p>}</InformationCard>}
     {!info.recognition && !(info.messageType === 'demonBluffs' && info.roleIds?.length) && (hasTokens || description) &&
       <InformationCard label={label} description={description}>
         {hasTokens && <>

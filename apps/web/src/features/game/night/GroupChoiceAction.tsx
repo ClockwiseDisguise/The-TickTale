@@ -102,7 +102,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
       )}
       {mutable && !host && (
         <p className="muted group-choice__hint" role="status">
-          {group?.shareDrafts ? '队友意向实时可见，意见一致后自动生效。' : '截止前可随时修改你的选择。'}
+          {group?.shareDrafts ? '队友意向实时可见，意见一致后自动提交。' : '截止前可随时修改你的选择。'}
         </p>
       )}
       {drafts.length > 0 && (

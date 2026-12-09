@@ -49,8 +49,20 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], 
 export function SetupIssues({ snapshot }: { snapshot: RoomSnapshot }) {
   const issues = [...new Set(snapshot.setupIssues?.map(issue => describeIssue(issue, snapshot)) ?? [])];
   const pending = snapshot.setupChoices.filter(choice => !choice.value);
-  if (!issues.length && !pending.length) return null;
+  const missing: string[] = [];
+  if (!snapshot.scriptId) {
+    missing.push('尚未选择剧本');
+  } else {
+    const emptySeats = snapshot.seats.filter(seat => !seat.playerId).length;
+    if (emptySeats > 0) missing.push(`尚有 ${emptySeats} 个空座位`);
+    if (isStoryteller(snapshot)) {
+      const unsetSeats = snapshot.seats.filter(seat => !snapshot.secretSeats.find(secret => secret.id === seat.id)?.presetRole).length;
+      if (unsetSeats > 0) missing.push(`尚有 ${unsetSeats} 个座位未预设角色`);
+    }
+  }
+  if (!issues.length && !pending.length && !missing.length) return null;
   return <div className="game-callout game-callout--warning" role="status"><div>
+    {missing.map(text => <p key={text}>{text}</p>)}
     {issues.map(text => <p key={text}>{text}</p>)}
     {pending.map(choice => <p key={`${choice.seat}:${choice.id}`}>{playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · {choice.prompt}：尚未选择</p>)}
   </div></div>;

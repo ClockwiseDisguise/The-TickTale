@@ -75,11 +75,13 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
       const requirement = preparationChoices(draft, registry).find(item => item.seat === seat)?.requirements.find(item => item.id === key);
       if (!preset || !requirement?.candidates.includes(value)) return;
       preset.choices = { ...preset.choices, [key]: value };
+      prunePreparationChoices(draft, registry);
     },
     outsiderAdjustment(seat: number, value: number) {
       const index = draft.rolePresets.findIndex(item => item.seat === seat);
       const preset = draft.rolePresets[index];
-      if (!preset || !outsiderAdjustmentAlternatives(preset.role, registry)?.includes(value)) return;
+      const view = { scriptRoles: draft.script?.roles ?? [], seats: draft.rolePresets, registry };
+      if (!preset || !outsiderAdjustmentAlternatives(preset.role, registry, view, preset.choices)?.includes(value)) return;
       draft.rolePresets[index] = { ...preset, outsiderAdjustment: value };
     },
     time(key: string, value: number) {

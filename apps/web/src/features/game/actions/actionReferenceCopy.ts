@@ -9,6 +9,8 @@ const actionLabels: Readonly<Record<string, string>> = {
   curse: '施加诅咒', madness: '疯狂要求', transform: '变更角色', fear: '恐惧目标', charge: '蓄力',
   'kill-character': '袭击角色', observe: '夜间观察', exorcise: '驱魔', 'guess-role': '猜测角色',
   inebriate: '使角色醉酒', exchange: '交换角色', resurrect: '复活目标', charm: '舞蛇查验',
+  friend: '选择朋友', gainAbility: '获得能力', selfDrunk: '选择自醉', reveal: '展示守夜人', summon: '召唤恶魔', liveOrDie: '生死选择', caretaking: '确定照看者',
+  convert: '转变阵营', changeAlignment: '改变自身阵营', revealKing: '展示国王', introduceDamsel: '告知落难少女在场', learnAbility: '告知获得的能力', grantAbility: '告知授予的能力', twinRecognition: '双子互认', changeCharacters: '更换角色', nightBenefit: '相克夜间效果',
 };
 
 export type ConfirmationPresentation = {
@@ -32,10 +34,27 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   // A Slayer's reference.role is private actual identity, not a role selected by
   // the actor. Only these explicit operations carry a chosen role parameter.
   const selectedRole = operation === 'kill-character' ? reference.chosenRole : operation === 'guess-role' ? reference.guessedRole
-    : ['madness', 'transform', 'inebriate'].includes(operation) ? reference.role : undefined;
-  const roleIds = typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
+    : ['madness', 'transform', 'inebriate', 'gainAbility', 'summon', 'learnAbility', 'grantAbility', 'nightBenefit', 'reviewChoice'].includes(operation) ? reference.role : undefined;
+  const roleIds = operation === 'changeCharacters' && Array.isArray(reference.roles) ? reference.roles.filter((role): role is string => typeof role === 'string') : typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
   let prompt: string | undefined;
   switch (operation) {
+    case 'reviewChoice': prompt = targetSeats.length || roleIds.length ? '请确认玩家的选择，或让玩家重新进行选择：' : '玩家选择本次不使用能力，请确认或让玩家重新进行选择：'; break;
+    case 'friend': prompt = `${name}选择了以下朋友：`; break;
+    case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;
+    case 'selfDrunk': prompt = reference.drunk ? `${name}选择醉酒至黄昏：` : `${name}选择保持清醒：`; break;
+    case 'reveal': prompt = `${name}选择向该玩家展示守夜人身份：`; break;
+    case 'summon': prompt = `${name}选择将该玩家变为以下恶魔角色：`; break;
+    case 'liveOrDie': prompt = `${name}依次选择了以下三名玩家：`; break;
+    case 'caretaking': prompt = '爪牙选择由该玩家照看小怪宝：'; break;
+    case 'convert': prompt = '灵言师的秘密词已被说出，请确认该玩家变为邪恶：'; break;
+    case 'changeAlignment': prompt = `${name}将变为${reference.alignment === 'evil' ? '邪恶' : '善良'}阵营：`; break;
+    case 'revealKing': prompt = '请向以下恶魔展示国王身份：'; break;
+    case 'introduceDamsel': prompt = '请告知以下爪牙，落难少女在场：'; break;
+    case 'learnAbility': prompt = `${name}将得知自己获得的能力：`; break;
+    case 'grantAbility': prompt = '请告知本次授予恶魔的能力：'; break;
+    case 'twinRecognition': prompt = '请向双子展示彼此的身份：'; break;
+    case 'changeCharacters': prompt = '帽匠死亡，邪恶玩家选择更换以下角色：'; break;
+    case 'nightBenefit': prompt = '请确认利维坦相克的夜间效果：'; break;
     case 'kill': {
       const attackNumber = typeof reference.attackNumber === 'number' && Number.isSafeInteger(reference.attackNumber) && reference.attackNumber > 0 ? reference.attackNumber : undefined;
       prompt = attackNumber ? `${name}第 ${attackNumber} 次选择杀害：`
@@ -49,7 +68,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'settle-poison': prompt = `${name}昨晚下毒的目标即将死亡并解除旧毒：`; break;
     case 'assassinate': prompt = `${name}选择刺杀：`; break;
     case 'curse': prompt = `${name}选择诅咒：`; break;
-    case 'madness': prompt = madnessRuling ? '请裁定该玩家是否违反疯狂要求，并决定是否处决：' : `${name}选择让该玩家明天疯狂证明：`; break;
+    case 'madness': prompt = madnessRuling ? '请裁定该玩家是否遵守疯狂要求，并决定是否处决：' : `${name}选择让该玩家明天疯狂扮演：`; break;
     case 'transform': prompt = `${name}选择变更角色：`; break;
     case 'fear': prompt = `${name}选择了恐惧目标：`; break;
     case 'charge': prompt = `${name}今晚选择了蓄力。`; break;

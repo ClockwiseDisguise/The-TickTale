@@ -2022,3 +2022,43 @@
   opacity:.45;
   cursor:not-allowed;
 }
+
+.script-jinxes__list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin:0;
+  padding:4px 0 8px;
+  list-style:none;
+}
+.script-jinxes__item{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding:9px 11px;
+  border-radius:8px;
+  border:1px solid color-mix(in srgb,var(--gold) 20%,var(--line-subtle));
+  background:color-mix(in srgb,var(--gold) 5%,var(--surface-soft));
+}
+.script-jinxes__pair{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.script-jinxes__role{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:.875rem;
+}
+.script-jinxes__sep{
+  color:var(--muted);
+  margin-right:2px;
+}
+.script-jinxes__text{
+  margin:0;
+  font-size:.8125rem;
+  line-height:1.5;
+  color:var(--muted);
+}

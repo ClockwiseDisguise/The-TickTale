@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Dices, Moon } from 'lucide-react';
+import { ChevronRight, Dices, Moon } from 'lucide-react';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
@@ -141,7 +141,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
-      statusText={locked ? '自动保存' : '分发时生效'}
+      statusText={locked ? '自动保存' : '分发时应用'}
       isFieldDisabled={key => ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && key !== 'night' && !(snapshot.phase === 'day' && (
         key === 'chat' && snapshot.dayStage === 'chat' || key === 'vote' && snapshot.dayStage !== 'vote' ||
         (key === 'nomination' || key === 'debate') && snapshot.dayStage === 'chat'
@@ -149,11 +149,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
     <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
     <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
     {!locked && <section className="setup-readiness">
-      <h3>开场检查</h3>
       <SetupIssues snapshot={snapshot} />
-      <ul>{snapshot.checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul>
       <button className="button button--primary button--wide" disabled={writeBlocked || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
-      <p className="muted">确认后将私密分发角色，随后由说书人开启首夜。</p>
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {snapshot.phase === 'day' && <section className="game-section"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}

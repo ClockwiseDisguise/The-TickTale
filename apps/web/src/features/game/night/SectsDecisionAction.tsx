@@ -7,9 +7,11 @@ import { RoleSelection } from '../selection/SelectionChoices';
 import { renderInformation } from '../journal/journalRendering';
 import { useActionSubmission } from './useActionDraft';
 import { RoundOptions } from './RoundOptions';
+import { ChoiceResultCard } from './NightInformation';
 import { ActionFrame } from './ActionFrame';
 import { hasTokenPlanChoices, InformationPlanChoice } from '../actions/InformationPlanChoice';
 import { playerName } from '../text/playerName';
+import { ROLES } from '../../../shared/roles/catalog';
 
 /** Storyteller-only bounded editors; truth labels never enter player messages. */
 export function SectsDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: number }) {
@@ -28,6 +30,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const savant = decision.savantInformation;
   const artist = decision.artistInformation;
   const madness = decision.madness;
+  const madRoleId = madness?.role && (ROLES.find(role => role.id.toLowerCase() === madness.role!.toLowerCase())?.id ?? madness.role);
   const ruling = decision.booleanRuling;
   const choice = decision.information?.shape === 'choice' ? decision.information : undefined;
   const chosen = choice?.choices.find(value => JSON.stringify(value) === answer);
@@ -68,8 +71,9 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
       <RoundOptions label="艺术家回答" options={artist.answers.map(id => ({ id, label: labels[id] }))} selected={answer} disabled={blocked} onChange={setAnswer} />
     </>}
     {madness && <>
-      <p>裁定对象：{playerName(madness.player.seat, snapshot.seats.find(seat => seat.number === madness.player.seat)?.name)}</p>
-      <p className="game-callout">{madness.evidence}</p>
+      <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
+        playerIds={[snapshot.seats.find(seat => seat.number === madness.player.seat)?.id ?? String(madness.player.seat)]}
+        roleIds={madRoleId ? [madRoleId] : action.roleTargets} />
       <RoundOptions label="疯狂处理" options={[{ id: 'true', label: '处决' }, { id: 'false', label: '不处决' }]} selected={answer} disabled={blocked} onChange={setAnswer} />
     </>}
     {choice && <>

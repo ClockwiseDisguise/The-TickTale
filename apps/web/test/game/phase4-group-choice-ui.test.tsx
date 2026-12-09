@@ -108,6 +108,6 @@ it('renders Lil Monsta shared minion drafts for caretaker consensus', () => {
   };
 
   render(<ActionCard action={action} snapshot={snapshot} begin={() => {}} send={() => true} host={false} now={1000} />);
-  expect(screen.getByText('队友意向实时可见，意见一致后自动生效。')).toBeTruthy();
+  expect(screen.getByText('队友意向实时可见，意见一致后自动提交。')).toBeTruthy();
   expect(within(screen.getByLabelText('当前群体选择状态')).getByText(/2号/)).toBeTruthy();
 });

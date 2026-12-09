@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
 import { officialCharacters } from '@ticktale/characters';
-import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
+import { interactionDescriptions } from '@ticktale/content/interaction-rules';
+import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, ROLES, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionIcon } from '../night/ActionIcon';
 import { RoleName, roleTone } from '../text/GameText';
@@ -19,6 +20,7 @@ const normalizeRoleId = (id: string) => id.replaceAll('-', '').toLowerCase();
 
 export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, onToggleCategory }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void; collapsedCategories?: Category[]; onToggleCategory?(category: Category): void }) {
   const script = snapshot.script; const [localCollapsed, setLocalCollapsed] = useState<Category[]>([]);
+  const [jinxesCollapsed, setJinxesCollapsed] = useState(false);
   const [orderCollapsed, setOrderCollapsed] = useState(false);
   const collapsed = collapsedCategories ?? localCollapsed;
   const toggleCategory = (category: Category) => {
@@ -49,6 +51,19 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     otherNights.sort((a, b) => a.order - b.order);
     return { firstNight, otherNights };
   }, [script, snapshot.roles]);
+  const jinxes = useMemo(() => {
+    if (!script || script.roles.length < 2) return [];
+    const roleSet = new Set(script.roles.map(normalizeRoleId));
+    const roleMap = new Map(ROLES.map(role => [normalizeRoleId(role.id), role]));
+    return interactionDescriptions
+      .filter(rule => rule.support !== 'unsupported' && rule.participants.every(id => roleSet.has(normalizeRoleId(id))))
+      .map(rule => ({
+        id: rule.id,
+        text: rule.publicText,
+        roles: rule.participants.map(id => roleMap.get(normalizeRoleId(id))),
+        participantIds: rule.participants,
+      }));
+  }, [script]);
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色与能力列表将在此展示。</p></div>;
   const roles = snapshot.roles.filter(role => (script.roles.includes(role.icon) || (selection?.kind === 'roles' && selection.eligible.includes(role.icon)))).map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
   const card = (role: Role) => {
@@ -71,6 +86,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     </div>
   );
   const artwork = scriptById(script.id)?.icon ?? CUSTOM_SCRIPT_ICON;
+  const jinxContentId = `${groupId}-jinxes`;
   const orderContentId = `${groupId}-night-order`;
   return <div className="script-info"><div className="script-info__heading"><img src={artwork} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
@@ -83,6 +99,29 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
         </div>
       </section>;
     })}
+    {jinxes.length > 0 && <section className="role-group script-jinxes">
+      <button className="role-group__title" id={`${jinxContentId}-title`} aria-controls={jinxContentId} aria-expanded={!jinxesCollapsed} onClick={() => setJinxesCollapsed(value => !value)}><span>相克规则<small>{jinxes.length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
+      <div id={jinxContentId} className={`role-group__content${jinxesCollapsed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${jinxContentId}-title`} aria-hidden={jinxesCollapsed} inert={jinxesCollapsed}>
+        <div className="role-group__clip">
+          <ul className="script-jinxes__list">
+            {jinxes.map(rule => (
+              <li key={rule.id} className="script-jinxes__item">
+                <div className="script-jinxes__pair">
+                  {rule.roles.map((role, index) => (
+                    <span key={rule.participantIds[index]} className="script-jinxes__role">
+                      {index > 0 && <span className="script-jinxes__sep" aria-hidden="true">×</span>}
+                      {role && <RoleIcon role={role} size={22} />}
+                      <strong>{role ? <RoleName id={role.id} /> : rule.participantIds[index]}</strong>
+                    </span>
+                  ))}
+                </div>
+                <p className="script-jinxes__text">{rule.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>}
     <section className="role-group script-night-order">
       <button className="role-group__title" id={`${orderContentId}-title`} aria-controls={orderContentId} aria-expanded={!orderCollapsed} onClick={() => setOrderCollapsed(value => !value)}><span>行动顺序</span><ChevronDown size={16} aria-hidden="true" /></button>
       <div id={orderContentId} className={`role-group__content${orderCollapsed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${orderContentId}-title`} aria-hidden={orderCollapsed} inert={orderCollapsed}>

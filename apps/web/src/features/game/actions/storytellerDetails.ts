@@ -5,8 +5,8 @@ import { registrationClause } from '../journal/summaryText';
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const deviationPolicyText: Readonly<Record<string, string>> = {
   unrestricted: '该玩家当前醉酒或中毒，可自由告知信息',
-  false: '涡流生效中，本次必须告知错误信息',
-  bothFalse: '涡流生效中，本次两条信息均须为假',
+  false: '涡流在场，本次必须告知错误信息',
+  bothFalse: '涡流在场，本次两条信息均须为假',
   unhelpful: '该玩家当前受异常影响，建议须无助于获胜',
 };
 
@@ -16,9 +16,9 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
   const result: string[] = [];
   const reference = record(details.reference);
 
-  if (reference.drunk === true) result.push('该玩家当前醉酒，能力不会正常生效');
-  else if (reference.poisoned === true) result.push('该玩家当前中毒，能力不会正常生效');
-  else if (reference.impaired === true) result.push('该玩家受醉毒或伪装影响，能力不会正常生效');
+  if (reference.drunk === true) result.push('该玩家当前醉酒，本次行动无效');
+  else if (reference.poisoned === true) result.push('该玩家当前中毒，本次行动无效');
+  else if (reference.impaired === true) result.push('该玩家受醉酒、中毒或伪装影响，本次行动无效');
   if (typeof reference.redHerringSeat === 'number') {
     result.push(reference.redHerringSelected
       ? `${name(reference.redHerringSeat)}是占卜师的干扰项，本次会被视为恶魔`
@@ -47,8 +47,8 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
   if (actual.success) {
     const event = actual.data;
     if (event.type === 'action.resolved') {
-      if (event.reason === 'impaired') result.push('该玩家受醉酒或中毒影响，能力未生效');
-      else if (event.reason === 'vortox') result.push('涡流生效中，本次必须告知错误信息');
+      if (event.reason === 'impaired') result.push('该玩家受醉酒或中毒影响，本次行动无效');
+      else if (event.reason === 'vortox') result.push('涡流在场，本次必须告知错误信息');
     } else if (event.type === 'death.resolved') {
       if (event.outcome === 'prevented') {
         for (const source of event.preventedBy ?? []) result.push(`${source.seat === null ? '说书人' : name(source.seat)}（${roleName(source.role)}）的保护阻止了${name(event.seat)}死亡`);

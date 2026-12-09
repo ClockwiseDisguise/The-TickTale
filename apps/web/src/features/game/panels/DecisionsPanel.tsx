@@ -57,7 +57,11 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   // Completed death-triggered decisions can retain active history entries.
   const nightComplete = !snapshot.unifiedActions || snapshot.phaseCompletions?.some(completion => completion.phaseKey === `N${snapshot.round}`);
   const waitingForNight = snapshot.resolving || !nightComplete || snapshot.queue.some(item => item.status !== 'done' && item.status !== 'skipped');
-  const timeline = composeStorytellerTimeline(snapshot.queue, snapshot.seats);
+  const visibleQueue = snapshot.phase === 'day'
+    ? snapshot.queue.filter(item => item.phaseKey === `D${snapshot.round}`
+      || (!item.phaseKey && item.decision && ['active', 'delegated'].includes(item.status)))
+    : snapshot.queue;
+  const timeline = composeStorytellerTimeline(visibleQueue, snapshot.seats);
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
   const dawnReady = !waitingForNight && !snapshot.grimoire?.id;
   const phraseTools = snapshot.storytellerPhraseTools ?? [];
@@ -195,6 +199,17 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     if (legacyDeclarationAction && group.cards.some(card => card.sourceIds.includes(legacyDeclarationAction.id))) continue;
     if (declarationProcessingAction && settlingDeclaration && group.cards.some(card => card.sourceIds.includes(declarationProcessingAction.id))) continue;
     const isPending = group.cards.some(card => card.action.decision && ['active', 'delegated'].includes(card.action.status));
+    // Follow-up rulings belong to the same role holder's standing tool.
+    const standingGroup = dayStaticGroups.find(candidate => candidate.roleId === group.roleId && candidate.cards.some(card => {
+      const holderId = card.kind === 'madness' ? (card.spec.enforcerSeat ?? card.spec.targetSeat).id
+        : card.kind === 'tinker' ? card.seat.id : card.kind === 'staticPhrase' ? card.tool.seatId : undefined;
+      return holderId && group.cards.every(item => item.action.actorId === holderId);
+    }));
+    if (standingGroup) {
+      standingGroup.cards.push(...group.cards.map(card => ({ id: card.id, kind: 'action' as const, action: card.action })));
+      if (isPending) standingGroup.badge = true;
+      continue;
+    }
     dayDynamicGroups.push({
       id: group.id,
       label: group.label,
@@ -210,14 +225,19 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   }
   const dayGroups: DeckGroup<DayDeckCard>[] = [...dayStaticGroups, ...dayDynamicGroups];
 
-  const activeDayDynamic = dayDynamicGroups.find(group => group.badge) ?? (currentCard && dayDynamicGroups.find(group => group.cards.some(card => card.id === currentCard.id)));
-  const dayCursor: DeckCursor | undefined = activeDayDynamic
-    ? { groupId: activeDayDynamic.id, cardId: activeDayDynamic.cards[0]!.id }
-    : dayDynamicGroups.length
-      ? { groupId: dayDynamicGroups[dayDynamicGroups.length - 1]!.id, cardId: dayDynamicGroups[dayDynamicGroups.length - 1]!.cards[0]!.id }
-      : dayStaticGroups.length
-        ? { groupId: dayStaticGroups[0]!.id, cardId: dayStaticGroups[0]!.cards[0]!.id }
-        : undefined;
+  const activeDayCard = [...dayDynamicGroups, ...dayStaticGroups].flatMap(group => group.cards.map(card => ({ group, card })))
+    .find(({ card }) => card.kind === 'declarationReview'
+      || card.kind === 'action' && card.action.decision && ['active', 'delegated'].includes(card.action.status));
+  const currentDayGroup = currentCard && dayGroups.find(group => group.cards.some(card => card.id === currentCard.id));
+  const dayCursor: DeckCursor | undefined = activeDayCard
+    ? { groupId: activeDayCard.group.id, cardId: activeDayCard.card.id }
+    : currentDayGroup && currentCard
+      ? { groupId: currentDayGroup.id, cardId: currentCard.id }
+      : dayDynamicGroups.length
+        ? { groupId: dayDynamicGroups[dayDynamicGroups.length - 1]!.id, cardId: dayDynamicGroups[dayDynamicGroups.length - 1]!.cards[0]!.id }
+        : dayStaticGroups.length
+          ? { groupId: dayStaticGroups[0]!.id, cardId: dayStaticGroups[0]!.cards[0]!.id }
+          : undefined;
 
   const dayDeck = dayGroups.length > 0
     ? <ActionDeck groups={dayGroups} current={dayCursor} render={item => {

@@ -48,7 +48,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
       </div>
     </section>
     <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
-      statusText={locked ? '本局已锁定' : canConfigure ? '开局时生效' : '仅房主可调整'}
+      statusText={locked ? '本局已锁定' : canConfigure ? '开局时应用' : '仅房主可调整'}
       isFieldDisabled={() => !canConfigure} />
     {canConfigure
       ? <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked} send={send} onDirty={setDelayDirty} />

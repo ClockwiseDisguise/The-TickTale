@@ -46,9 +46,9 @@ it('说书人可以通过施加者专属疯狂卡针对被洗脑玩家发起疯�
   const send = vi.fn(() => true);
   render(<DecisionsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => action()} />);
   expect(screen.getByRole('tab', { name: /洗脑师/ })).toBeTruthy();
-  fireEvent.change(screen.getByRole('textbox', { name: '疯狂行为证据' }), { target: { value: '公开否认指定身份' } });
+  expect(screen.queryByRole('textbox', { name: '疯狂行为证据' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '判定洗脑师疯狂效果' }));
-  expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's2', text: '公开否认指定身份', intentId: expect.any(String) });
+  expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's2', intentId: expect.any(String) });
 });
 
 it('公开得知死亡的呆瓜可选择存活目标并用稳定intent提交',()=>{

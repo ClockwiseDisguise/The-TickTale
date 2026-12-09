@@ -37,13 +37,31 @@ it('action cards send typed fisherman advice with its private ruling', () => {
  fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{type:'fishermanAdvice',advice:'请公开讨论昨天的票型。',helpsTeamWin:false}});
 });
+it('Mathematician requires an explicit ruling instead of prefilling its suggested count', () => {
+ const references = [0, 1, 2].map(count => ({type:'abilityMalfunctionCount' as const,count}));
+ const {send,item}=open({type:'subjectiveInformation',subjectiveInformation:{type:'subjectiveInformation',references,policy:'truthful',defaultReference:references[0]}},'Mathematician');
+ expect(screen.getAllByRole('radio').some(input => (input as HTMLInputElement).checked)).toBe(false);
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('radio',{name:'1 人'}));
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{reference:references[1],message:references[1]}});
+});
 it('typed outsider-role lists allow an empty answer without a JSON editor', () => {
  const {send,item}=open({type:'roleListInformation',roleListInformation:{type:'roleListInformation',allowedRoleIds:['recluse','drunk'],minCount:0,maxCount:2,value:{type:'outsiderRoles',roles:['recluse']}}});
- fireEvent.click(screen.getByRole('button',{name:'清空告知角色'}));
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'不告知任何外来者角色'}));
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{type:'outsiderRoles',roles:[]}});
  expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('Godfather starts with no selected outsider roles and sends only the explicitly selected list', () => {
+ const {send,item,selection}=open({type:'roleListInformation',roleListInformation:{type:'roleListInformation',allowedRoleIds:['recluse','drunk'],minCount:0,maxCount:2,value:{type:'outsiderRoles',roles:['drunk']}}},'Godfather');
+ fireEvent.click(screen.getByRole('button',{name:'选择告知的外来者角色'}));
+ expect(selection()!.initialSelected).toEqual([]);
+ act(()=>selection()!.complete(['recluse']));
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{type:'outsiderRoles',roles:['recluse']}});
 });
 it('unsupported freeform decisions expose no JSON editor or executable fallback', () => {
  const {send}=open({type:'freeform',reference:{truth:{type:'evilNeighborCount',count:1}}});
@@ -95,6 +113,15 @@ it('information plan token slots resolve only an exact legal pair and role after
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'paired',revision:2,optionId:'pair-34-librarian'}});
+});
+it.each(['Empath', 'Chef', 'Dreamer', 'King', 'Villageidiot'])('%s does not prefill a multi-option information plan from an older default', roleId => {
+ const options = [0, 1].map(count => ({id:`option-${count}`,message:{type:'evilNeighborCount' as const,count},registrationVariantIds:[]}));
+ const {send,item}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'no-prefill',revision:1,actionId:'action',options,defaultOptionId:'option-0',defaultVariantByOption:{}},registrationVariants:[]}},roleId);
+ expect(screen.getAllByRole('button').filter(button => button.getAttribute('aria-pressed') === 'true')).toEqual([]);
+ expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'1'}));
+ fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
+ expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'no-prefill',revision:1,optionId:'option-1'}});
 });
 it('Investigator exposes server-authorized no-minions even when no pairs exist',()=>{
  const item={...pairAction(),roleId:'Investigator',informationChoice:{players:[null,null] as [null,null],roleId:null,eligiblePlayers:[[],[]] as [string[],string[]],eligiblePairs:[],eligibleRoles:[],ready:false,allowNone:true}};
@@ -217,9 +244,11 @@ it('confirmation describes protection without promising death and sends exact ac
 });
 
 it.each([
- { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择让该玩家明天疯狂证明：' },
+ { roleId: 'Cerenovus', action: 'madness', selectedRole: 'chef', field: 'role', prompt: '洗脑师选择让该玩家明天疯狂扮演：' },
  { roleId: 'Pithag', action: 'transform', selectedRole: 'chef', field: 'role', prompt: '麻脸巫婆选择变更角色：' },
  { roleId: 'Ojo', action: 'kill-character', selectedRole: 'chef', field: 'chosenRole', prompt: '奥赫选择袭击角色：' },
+ { roleId: 'Philosopher', action: 'gainAbility', selectedRole: 'chef', field: 'role', prompt: '哲学家选择获得以下角色的能力：' },
+ { roleId: 'Summoner', action: 'summon', selectedRole: 'chef', field: 'role', prompt: '召唤师选择将该玩家变为以下恶魔角色：' },
 ])('previews the actual $action operation with its chosen role and submits only acknowledgment', ({ roleId, action, selectedRole, field, prompt }) => {
  const item = targetAction(roleId);
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'confirmation',
@@ -276,7 +305,7 @@ it('preserves a confirmation target whose seat profile is unavailable', () => {
   open({ type: 'confirmation', reference: { action: 'kill', targets: [19], impaired: true, protected: false } });
   const targets = screen.getByRole('region', { name: '行动目标' });
   expect(within(targets).getByText('19号')).toBeTruthy();
-  expect(screen.getByText('来源处于醉酒、中毒或伪装状态，本次能力不会生效。')).toBeTruthy();
+  expect(screen.getByText('该玩家受醉酒、中毒或伪装影响，本次行动无效。')).toBeTruthy();
 });
 
 it('waits for the ruling when the chosen role has multiple permitted registrations', () => {

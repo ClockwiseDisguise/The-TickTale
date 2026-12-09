@@ -1,6 +1,6 @@
 import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { renderInformation } from '@ticktale/characters/reference';
-import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
+import { journalPhase, journalRoleId, journalRoleName } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
 
 export { journalAudience, journalPhase, journalRoleId, journalRoleName, renderJournalEntry } from '@ticktale/characters/journal-text';
@@ -24,7 +24,7 @@ export const JOURNAL_EVENT_NAMES: Record<JournalEvent['type'], string> = {
   'life.changed': '生死变化', 'life.announced': '生死公告', 'effect.changed': '效果变化', 'status.changed': '状态变化',
   'privateState.changed': '角色状态', 'identity.changed': '角色变化', 'ruling.made': '说书裁定',
   'alignment.changed': '阵营变化',
-  'registration.resolved': '身份判定', 'setup.applied': '设置调整', 'rule.applied': '规则生效',
+  'registration.resolved': '身份判定', 'setup.applied': '设置调整', 'rule.applied': '规则触发',
 };
 const defaultName = (seat: number) => `${seat}号`;
 const unreachable = (value: never): never => { throw new Error(`未覆盖的信息：${JSON.stringify(value)}`); };
@@ -73,7 +73,8 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'noExecutionToday': return { ...base, empty: true };
-    case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role) };
+    case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role),
+      ...(base.sourceRoleId.toLowerCase() === 'alchemist' ? { text: `你获得了${journalRoleName(message.role)}的能力。` } : {}) };
     case 'abilityGrant': return { ...base, roleId: journalRoleId(message.role), grantDirection: message.direction };
     case 'alignmentPlayers': return {...base, alignment: message.alignment, playerIds: message.players.map(player => String(player.seat))};
     case 'teamRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds: message.demons.map(player => String(player.seat)), audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };

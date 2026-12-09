@@ -8,7 +8,7 @@ import { ActionCardShell } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
 import { ActionIcon } from './ActionIcon';
 import { roleById } from '../../../shared/roles/catalog';
-import { presentationForRole, roleActionPrompt, roleSubmittedPrompt, roleUsesContentReceipt, roleWaitingText } from '../actions/rolePresentation';
+import { presentationForRole, roleActionPrompt, roleSubmittedPrompt, roleUsesContentReceipt, roleWaitingText, stripRolePrefix } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { GameText, RoleName } from '../text/GameText';
@@ -50,11 +50,16 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
   const header = <><div className="action-shell__role">{snapshot.viewer === 'storyteller' && actor && <Avatar profile={{ displayName: actor.name ?? actorName, avatar: actor.avatar }} size={56} />}{headerRoleId && <ActionIcon roleId={headerRoleId} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && <span className="action-shell__source" title={actorName}>{actorName}</span>}</div></div>{action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" compact />}</>;
   const frozenPrompt = snapshot.viewer === 'player' && !storyteller && (pending || accepted) ? roleSubmittedPrompt(action) : undefined;
   const waitingPrompt = !allowed && !pending && !accepted && snapshot.viewer === 'storyteller' && !storyteller ? roleWaitingText(action, copyViewer, chooserName) : undefined;
-  const promptText = frozenPrompt ?? waitingPrompt ?? description ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
+  const grantedPlayerPrompt = snapshot.viewer === 'player' && abilityOwnership.usingAbilityRoleId && action.decision?.type === 'choosePlayer' && action.choiceOperation !== 'exchange'
+    ? presentationForRole(abilityOwnership.usingAbilityRoleId)?.targetPrompt
+    : undefined;
+  const rawPromptText = frozenPrompt ?? waitingPrompt ?? description ?? grantedPlayerPrompt ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
+  const promptText = stripRolePrefix(rawPromptText);
   const abilityLead = abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
-  const prompt = abilityLead ? <>{abilityLead}<GameText text={promptText} seats={snapshot.seats} /></> : <GameText text={promptText} seats={snapshot.seats} />;
+  const reselect = snapshot.viewer === 'player' && action.decision?.reselect && !pending && !accepted;
+  const prompt = <>{reselect && '请重新进行选择。'}{abilityLead}<GameText text={reselect ? promptText.replace(/^请重新进行选择。/, '') : promptText} seats={snapshot.seats} /></>;
   const choice = allowed || pending || accepted || allowHostInspect ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText ?? ''} seats={snapshot.seats} /></p></div>;
   const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : allowed || allowHostInspect ? footer ?? <span className="action-card__ownership">{ownership}</span> : <p role="status" className="action-shell__status--muted">{snapshot.viewer === 'storyteller' ? formatActionCopy('host.wait.submit') : formatActionCopy('player.idle')}</p>;
   const common = { header, prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };

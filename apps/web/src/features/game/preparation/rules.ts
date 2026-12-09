@@ -22,7 +22,7 @@ export function preparationRegistry(roles: readonly RoleDto[]): CharacterRegistr
 export function preparationChoices(draft: PreparationDraft, registry: CharacterRegistry) {
   const view = { scriptRoles: draft.script?.roles ?? [], seats: draft.rolePresets, registry };
   return draft.rolePresets.map(preset => {
-    const options = outsiderAdjustmentAlternatives(preset.role, registry);
+    const options = outsiderAdjustmentAlternatives(preset.role, registry, view, preset.choices);
     return { ...preset,
       ...(options ? { outsiderAdjustmentOptions: [...options] } : {}),
       requirements: (registry.get(preset.role)?.setup?.requirements ?? []).map(requirement => ({
@@ -34,8 +34,10 @@ export function preparationChoices(draft: PreparationDraft, registry: CharacterR
 }
 
 export function prunePreparationChoices(draft: PreparationDraft, registry: CharacterRegistry): void {
-  draft.rolePresets = preparationChoices(draft, registry).map(({ seat, role, requirements, outsiderAdjustment, outsiderAdjustmentOptions }) => {
+  const view = { scriptRoles: draft.script?.roles ?? [], seats: draft.rolePresets, registry };
+  draft.rolePresets = preparationChoices(draft, registry).map(({ seat, role, requirements, outsiderAdjustment }) => {
     const choices = Object.fromEntries(requirements.filter(item => item.value && item.candidates.includes(item.value)).map(item => [item.id, item.value!]));
+    const outsiderAdjustmentOptions = outsiderAdjustmentAlternatives(role, registry, view, choices);
     return { seat, role, ...(Object.keys(choices).length ? { choices } : {}),
       ...(outsiderAdjustment !== undefined && outsiderAdjustmentOptions?.includes(outsiderAdjustment) ? { outsiderAdjustment } : {}),
     };

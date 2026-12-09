@@ -109,12 +109,12 @@ it('displays Heretic inversion badge and Politician individual verdict in settle
 
   render(<SettlementNotice storageKey="test-settlement-hp" snapshot={snapshot} active onViewSettlement={() => {}} />);
   const dialog = screen.getByRole('dialog', { name: '终局揭晓' });
-  expect(within(dialog).getByText('异端分子反转生效：本局原胜负阵营已对调')).toBeTruthy();
+  expect(within(dialog).getByText('异端分子在场：本局原胜负阵营已对调')).toBeTruthy();
   expect(within(dialog).getByText('你的阵营：善良 · 个人裁定：获胜')).toBeTruthy();
 
   cleanup();
   render(<SettlementPanel snapshot={snapshot} send={() => true} confirm={() => {}} leave={() => {}} selectedSeatId={selfId} />);
-  expect(screen.getByText('异端分子反转生效')).toBeTruthy();
+  expect(screen.getByText('异端分子反转')).toBeTruthy();
   expect(screen.getByText('你获胜了（个人裁定）')).toBeTruthy();
   const verdicts = screen.getByRole('region', { name: '个人胜负裁定' });
   expect(within(verdicts).getByText(/政客/)).toBeTruthy();

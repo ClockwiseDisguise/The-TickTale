@@ -99,7 +99,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
     const isGolem = snapshot.myRole?.roleId === 'Golem';
     const isBansheeActive = dayPolicy?.allowWhileDead === true && maxPerDay > 1;
     note = !me ? '请先入座。'
-      : isBansheeActive ? `报丧女妖能力生效中：今日已提名 ${usedToday}/${maxPerDay} 次，每轮可投 0～${maxVotes} 票。`
+      : isBansheeActive ? `报丧女妖已觉醒：今日已提名 ${usedToday}/${maxPerDay} 次，每轮可投 0～${maxVotes} 票。`
       : maxPerDay === 0 ? (isGolem ? '你本局的提名资格已用尽（魔像每局限提名一次）。' : '你今天已无法发起提名。')
       : !me.alive && !dayPolicy?.allowWhileDead ? '死亡玩家不能发起提名，仍可使用剩余死亡票。'
       : usedToday >= maxPerDay ? '你今天已发起过提名，请等待其他玩家。'
@@ -128,7 +128,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
   return <div className="game-panel-body voting-panel" data-stage={stage ?? 'closed'}>
     <header className="voting-heading"><h2>提名与投票</h2>{timedStage ? <Clock deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label={stage === 'debate' ? '对话剩余' : stage === 'vote' ? '本座计票' : stage === 'chat' ? '公聊剩余' : '提名窗口'} /> : <span className={`voting-stage${snapshot.paused ? ' voting-stage--paused' : ''}`}>{snapshot.network.connection !== 'connected' ? '连接中断' : snapshot.paused ? '已暂停' : stageLabel}</span>}</header>
     <section className="voting-session" aria-label="提名投票进程">
-      {isBlind && <p className="voting-blind-banner" role="status">{host ? '街头风琴手盲投生效中（玩家不可见他人举手与票数）' : '街头风琴手盲投生效中：他人举手与票数已隐藏'}</p>}
+      {isBlind && <p className="voting-blind-banner" role="status">{host ? '街头风琴手盲投进行中（玩家不可见他人举手与票数）' : '街头风琴手盲投进行中：他人举手与票数已隐藏'}</p>}
       <div className="voting-metrics voting-nomination-counts"><div><span>当前提名次数</span><output aria-label="当前提名次数" aria-live="off"><small>第</small> {nominators.size} <small>次</small></output></div><div><span>总提名次数</span><strong aria-label="总提名次数">{nominationRounds} <small>次</small></strong></div></div>
       <div className="voting-pair"><div><span>提名者</span><strong className="nomination-actor" title={names(nomination?.actorId)}>{nomination ? names(nomination.actorId) : '—'}</strong></div><ChevronRight size={18} aria-hidden="true" /><div><span>{nomination || !result ? '被提名者' : '上轮被提名者'}</span><strong className="nomination-target" title={names(nomination?.targetId ?? result?.targetId)}>{names(nomination?.targetId ?? result?.targetId)}</strong></div></div>
       <div className="voting-metrics"><div><span>{nomination || !result ? '本轮票数' : '上轮票数'}</span><output aria-label={nomination || !result ? '本轮票数' : '上轮票数'} aria-live="off">{concealTally ? '盲投隐藏' : votes === undefined ? '—' : `${votes} 票`}</output></div><div><span>待处决最低票数</span><strong>{voteThreshold} <small>票</small></strong></div></div>

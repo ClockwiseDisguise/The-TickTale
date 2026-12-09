@@ -17,7 +17,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const kind = form?.references[0]?.type;
   const question = form?.references.find(message => message.type === 'artistAnswer');
   const name = (seat: number) => playerName(seat, snapshot.seats.find(player => player.number === seat)?.name);
-  const [referenceKey, setReference] = useState(form?.defaultReference && form.references.some(message => key(message) === key(form.defaultReference!)) ? key(form.defaultReference) : '');
+  const [referenceKey, setReference] = useState(form?.references.length === 1 && form.defaultReference && form.references.some(message => key(message) === key(form.defaultReference!)) ? key(form.defaultReference) : '');
   const [messageKey, setMessage] = useState('');
   const [advice, setAdvice] = useState('');
   const [helpful, setHelpful] = useState<boolean>();
@@ -31,7 +31,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     ? { type: 'fishermanAdvice', advice: advice.trim(), helpsTeamWin: helpsTeamWin! } : { reference: reference!, message: message! } }));
   const description = fisherman ? '请向渔夫提供一条行动建议：'
     : kind === 'artistAnswer' ? '请裁定艺术家问题的真实答案，并选择实际告知：'
-    : kind === 'abilityMalfunctionCount' ? '请核定因其他角色能力而未正常生效的不同玩家人数，并选择告知数字：'
+    : kind === 'abilityMalfunctionCount' ? '请核定因其他角色能力而产生异常的不同玩家人数，并选择告知数字：'
     : kind === 'generalAdvantage' ? '请告知将军当前哪一方更占优势：'
     : kind === 'highPriestessPlayer' ? '请告知女祭司应当交谈的玩家：' : undefined;
   const referenceLabel = kind === 'artistAnswer' ? '真实答案（仅说书人可见）'
@@ -65,7 +65,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const deviationNotes: string[] = [];
   if (fisherman?.truthPolicy === 'unhelpful') deviationNotes.push('该玩家当前受异常影响，建议须无助于获胜');
   else if (fisherman?.truthPolicy === 'unrestricted') deviationNotes.push('该玩家当前醉酒或中毒，可自由提供建议');
-  else if (form?.policy === 'false') deviationNotes.push('涡流生效中，本次必须告知错误信息');
+  else if (form?.policy === 'false') deviationNotes.push('涡流在场，本次必须告知错误信息');
   else if (form?.policy === 'unrestricted') deviationNotes.push('该玩家当前醉酒或中毒，可自由告知信息');
   if (kind === 'abilityMalfunctionCount' && evidenceBySeat.size > 0) {
     for (const [seat, reasons] of evidenceBySeat) deviationNotes.push(`${name(seat)}：${[...reasons].join('；')}`);

@@ -46,7 +46,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       const refCount = reference.type === 'abilityMalfunctionCount' && typeof reference.count === 'number' ? reference.count : undefined;
       return viewer === 'storyteller'
         ? refCount !== undefined ? `已告知${actor}异常人数为 ${count}（核定 ${refCount}）。` : `已告知${actor}异常人数为 ${count}。`
-        : `你得知今天因其他角色能力而未正常生效的玩家有 ${count} 名：`;
+        : `你得知今天因其他角色能力而产生异常的玩家有 ${count} 名：`;
     }
     case 'demonVoted': return yes === undefined ? undefined : viewer === 'storyteller' ? `已告知${actor}：今天${yes ? '有' : '没有'}恶魔投票。` : `你得知今天${yes ? '有' : '没有'}恶魔投票：`;
     case 'minionNominated': return yes === undefined ? undefined : viewer === 'storyteller' ? `已告知${actor}：今天${yes ? '有' : '没有'}爪牙发起提名。` : `你得知今天${yes ? '有' : '没有'}爪牙发起提名：`;
@@ -79,7 +79,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
     case 'alignment': return info.alignment ? viewer === 'storyteller' ? `已告知${actor}阵营变更为${info.alignment === 'evil' ? '邪恶' : '善良'}阵营。` : '你的阵营变更为：' : undefined;
     case 'roleInPlay': return normalized(info.sourceRoleId) === 'alchemist'
-      ? viewer === 'storyteller' ? `已告知${actor}获得${role(info.roleId)}的能力。` : `你获得了${role(info.roleId)}的能力：`
+      ? viewer === 'storyteller' ? `已向${actor}告知其获得了${role(info.roleId)}的能力。` : `你获得了${role(info.roleId)}的能力：`
       : told(`${role(info.roleId)}在场`);
     case 'preacherChosen': return viewer === 'storyteller'
       ? `已告知${actor}被传教士选中并失去了能力。`
@@ -94,7 +94,10 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     // A bluff receipt does not expose whether its authorized roles were actually in play.
     case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';
     case 'lunaticChoice': return viewer === 'storyteller' ? `已向${actor}告知疯子的身份与选择：` : roles.length ? '你得知疯子的身份与今晚选择的角色：' : info.playerIds.length > 1 ? '你得知疯子的身份与今晚选择的目标：' : '你得知了疯子的身份：';
-    case 'madness': return viewer === 'storyteller' ? `已向${actor}发送疯狂要求：` : '你明天需要疯狂证明自己是：';
+    case 'madness': return viewer === 'storyteller' ? `已向${actor}发送疯狂要求：` : '你明天需要疯狂扮演以下角色（否则可能被处决）：';
+    case 'madnessAlignment': return viewer === 'storyteller'
+      ? `已告知${actor}：明天需要尽力证明${target}是邪恶的，否则两名玩家有可能死亡。`
+      : `你明天需要尽力证明${target}是邪恶的，否则你们有可能死亡`;
     case 'nightwatchmanKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是守夜人。` : `你得知${target}是守夜人：`;
     case 'kingKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是国王。` : `你得知${target}是国王：`;
     case 'noTownsfolk': return viewer === 'storyteller' ? `已告知${actor}：没有可告知的镇民。` : '你得知场上没有可告知的镇民。';

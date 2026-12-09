@@ -16,6 +16,20 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('lets a prepared Alchemist Godfather select an adjustment and clears it when changing ability', () => {
+    const snapshot = lobby(6);
+    snapshot.setup.script!.roles = ['alchemist', 'godfather', 'xaan', 'baron', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp', 'butler', 'saint'];
+    const draft = createPreparationDraft(snapshot, { seatCount: 6, script: snapshot.setup.script!,
+      times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      rolePresets: ['alchemist', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({
+        seat: i + 1, role, ...(i === 0 ? { choices: { ability: 'godfather' } } : {}),
+      })) });
+    expect(draft.inspect().rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1] });
+    draft.outsiderAdjustment(1, -1);
+    expect(draft.inspect().readiness.canStart).toBe(true);
+    draft.choice(1, 'ability', 'baron');
+    expect(draft.read().rolePresets[0]).not.toHaveProperty('outsiderAdjustment');
+  });
   it('keeps the cached wire speech configuration isolated from inspected data', () => {
     const snapshot = lobby(7);
     snapshot.setup.aiSpeech = { preset: 'relaxed', publicGap: { minSeconds: 2, maxSeconds: 6 }, ambientGap: { minSeconds: 12, maxSeconds: 21 } };

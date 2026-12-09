@@ -9,6 +9,12 @@ import type { NightAction } from '../../src/features/game/model';
 
 afterEach(() => { cleanup(); sessionStorage.clear(); });
 const snapshot = playerSnapshot;
+it('shows the Minion team with an explicit absence of Demon candidates', () => {
+ render(<ReceivedNightInformation seats={snapshot().seats} information={[{id:'minions-only',channel:'setup',messageType:'teamRecognition',sourceRoleId:'',sourceLabel:'邪恶互认',round:1,playerIds:[],text:'',recognition:{audience:'minions',demonId:'',demonIds:[],minionIds:['s5','s6']}}]} />);
+ const card = screen.getByRole('region',{name:'邪恶互认'});
+ expect(within(card).getByText('没有恶魔')).toBeTruthy();
+ expect(within(card).getAllByRole('listitem')).toHaveLength(2);
+});
 function action(roleId:string):NightAction {return {...pairAction(),roleId};}
 
 it.each(['Librarian', 'Investigator'])('%s offers the supplied player pair and compatible roles', roleId => {

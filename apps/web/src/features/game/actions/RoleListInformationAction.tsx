@@ -11,16 +11,16 @@ export function RoleListInformationAction({ action, snapshot, begin, send, now }
   action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; now: number;
 }) {
   const form = action.decision!.roleListInformation!;
-  const draft = useActionDraft(action, snapshot, form.allowedRoleIds, form.value.roles, form.maxCount);
-  const valid = draft.picks.length >= form.minCount && draft.picks.length <= form.maxCount;
+  const draft = useActionDraft(action, snapshot, form.allowedRoleIds, [], form.maxCount);
+  const valid = draft.hasChoice && draft.picks.length >= form.minCount && draft.picks.length <= form.maxCount;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} contentMode="editor"
     footer={<button className="button button--primary" data-selection-submit disabled={draft.blocked || !valid}
       onClick={() => draft.submit(() => send({type:'answer',actionId:action.id,answer:{type:'outsiderRoles',roles:draft.picks}}))}>确认发送</button>}>
     {draft.submittedPicks ? <ChoiceResultCard playerIds={[]} roleIds={draft.submittedPicks} seats={snapshot.seats} label="待发送的信息" /> : <>
       <RoleSelection snapshot={snapshot} begin={begin} eligible={form.allowedRoleIds} selected={draft.picks} count={Math.min(form.maxCount, form.allowedRoleIds.length)} min={form.minCount}
         decisionId={action.id} label="选择告知的外来者角色" disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
-      {draft.picks.length > 0 && form.minCount === 0 && <button className="button button--secondary" disabled={draft.blocked} onClick={() => draft.choose([])}>清空告知角色</button>}
+      {form.minCount === 0 && <button className="button button--secondary" disabled={draft.blocked} aria-pressed={draft.hasChoice && !draft.picks.length} onClick={() => draft.choose([])}>{draft.picks.length ? '清空告知角色' : '不告知任何外来者角色'}</button>}
     </>}
-    {!draft.picks.length && <p role="status">本次不告知任何外来者角色。</p>}
+    {!draft.picks.length && <p role="status">{draft.hasChoice ? '本次不告知任何外来者角色。' : '请选择要告知的外来者角色，或明确选择不告知任何角色。'}</p>}
   </ActionFrame>;
 }

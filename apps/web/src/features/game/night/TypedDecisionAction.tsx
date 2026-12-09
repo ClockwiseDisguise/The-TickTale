@@ -16,6 +16,8 @@ import type { GameInformation } from '@ticktale/core';
 import { ActionFrame } from './ActionFrame';
 import { notify } from '../../../shared/ui/useToast';
 import { confirmationPresentation } from '../actions/actionReferenceCopy';
+import { resolveAbilityOwnership } from '../actions/abilityOwnership';
+import { roleById } from '../../../shared/roles/catalog';
 
 const teamNames: Record<string, string> = {townsfolk:'镇民',outsider:'外来者',minion:'爪牙',demon:'恶魔',traveler:'旅行者',fabled:'传奇'};
 function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? id; }
@@ -67,7 +69,11 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
     render={(choice, footer) => <ActionFrame action={action} snapshot={snapshot} now={now} title={title} submitted={submission.submitted} className="typed-decision-action" footer={footer}>
       <p>本次查询：{seatName(snapshot, decision.registration!.player)}</p>{choice}
     </ActionFrame>} />;
-  const footer = decision.type === 'confirmation' ? <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认公布结果' : '确认行动'}</button>
+  const reviewOwner = reference.action === 'reviewChoice' ? roleById(resolveAbilityOwnership(action, snapshot).headerRoleId)?.name ?? '玩家' : undefined;
+  const footer = decision.type === 'confirmation' ? <div className="action-shell__footer-actions">
+    {reviewOwner && <button className="button button--secondary button--wide" disabled={blocked} onClick={() => submit({ confirmed: false })}>让{reviewOwner}重新选择</button>}
+    <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认公布结果' : '确认行动'}</button>
+    </div>
     : form ? <button className="button button--primary button--wide" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
       onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" />确认发送</button> : undefined;
   const confirmation = decision.type === 'confirmation' ? confirmationPresentation(action, snapshot.seats.find(seat => seat.id === action.actorId)?.number) : undefined;
@@ -76,7 +82,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const confirmationNotes = decision.type === 'confirmation' ? confirmationEffects(action, snapshot) : [];
   const truthValue = form?.shape === 'boolean' ? form.value.yes === true : form?.shape === 'role' ? String(form.value.role) : form?.shape === 'number' ? form.value.count : undefined;
   const infoDeviation = form?.editable && form.shape !== 'none'
-    ? falseInformation ? '涡流生效中，本次必须告知错误信息'
+    ? falseInformation ? '涡流在场，本次必须告知错误信息'
     : malady ? '该玩家当前醉酒或中毒，可自由告知信息' : undefined : undefined;
   const specialEffects = decision.type === 'confirmation'
     ? confirmationNotes.length ? <ul className="action-shell__effect-list">{confirmationNotes.map((note, index) => <li key={index}>{note}</li>)}</ul> : undefined
@@ -144,10 +150,13 @@ function confirmationEffects(action: NightAction, snapshot: RoomSnapshot): strin
   const decision = action.decision!;
   const preview = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
   const notes: string[] = [];
+  const hasMaladyEffect = action.effects?.some(effect => /醉酒|中毒|醉毒|伪装/.test(effect)) === true;
   if (preview.impaired === true) {
-    notes.push(preview.action === 'assassinate'
-      ? '来源处于醉酒、中毒或伪装状态，本次刺杀将按实际状态结算。'
-      : '来源处于醉酒、中毒或伪装状态，本次能力不会生效。');
+    if (preview.action === 'assassinate') {
+      notes.push('该玩家处于醉酒、中毒或伪装状态，本次刺杀将按实际状态结算。');
+    } else if (!hasMaladyEffect) {
+      notes.push('该玩家受醉酒、中毒或伪装影响，本次行动无效。');
+    }
   }
   const protectionState = preview.state === 'knownProtected' || preview.state === 'knownUnprotected' || preview.state === 'needsRuling' ? preview.state
     : typeof preview.protected === 'boolean' ? preview.protected ? 'knownProtected' : 'knownUnprotected' : undefined;

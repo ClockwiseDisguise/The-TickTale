@@ -1,4 +1,5 @@
 import type { NightAction, RoomSnapshot } from '../model';
+import { ROLES } from '../../../shared/roles/catalog';
 import { rolePresentation, type RolePresentation } from './roleCopy';
 import { receiptCopy } from './roleReceiptCopy';
 import { playerName } from '../text/playerName';
@@ -8,6 +9,20 @@ import { storytellerResultCopy } from './roleResultCopy';
 export { rolePresentation } from './roleCopy';
 const normalize = (id: string) => id.replaceAll('-', '').toLowerCase();
 const normalizedPresentations = new Map(Object.entries(rolePresentation).map(([id, presentation]) => [normalize(id), presentation]));
+const KNOWN_ROLE_NAMES = new Set<string>([
+  ...ROLES.map(role => role.name),
+  ...Object.values(rolePresentation).map(item => item.name),
+]);
+
+/** Strips a redundant leading `角色名：` prefix when the card header or ability lead already names the role. */
+export function stripRolePrefix(text: string): string {
+  const match = /^([\u4e00-\u9fa5·]{1,10})[：:]\s*/u.exec(text);
+  if (match && KNOWN_ROLE_NAMES.has(match[1]!)) {
+    return text.slice(match[0].length);
+  }
+  return text;
+}
+
 export function presentationForRole(id: string): RolePresentation | undefined {
   return normalizedPresentations.get(normalize(id));
 }
@@ -35,7 +50,10 @@ export function roleSubmittedPrompt(action: NightAction): string | undefined {
 export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player', snapshot?: RoomSnapshot): string | undefined {
   // Preserve the authorized operation without repeating a source-bearing plugin prefix.
   if (action.grantedByOther) {
-    if (viewer === 'storyteller') return action.decision?.prompt ?? action.trigger;
+    if (viewer === 'storyteller') {
+      const raw = action.decision?.prompt ?? action.trigger;
+      return raw ? stripRolePrefix(raw) : undefined;
+    }
     if (action.decision?.type === 'choosePlayer') return action.choiceOperation === 'exchange'
       ? '请选择两名玩家交换角色，或本次不使用：' : '请选择本次行动的玩家：';
     return action.decision?.type === 'chooseRole' ? '请选择本次行动的角色：' : '请完成本次选择：';
@@ -58,7 +76,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
     if (decision?.type === 'chooseRole' && ['gambler', 'cerenovus', 'pithag'].includes(normalize(action.roleId))) {
       const target = snapshot?.seats.find(seat => action.targets.includes(seat.id) || action.targets.includes(String(seat.number)));
       const targetName = target ? playerName(target.number, target.name) : '所选玩家';
-      return normalize(action.roleId) === 'gambler' ? `请猜测${targetName}的角色：` : normalize(action.roleId) === 'cerenovus' ? `请选择${targetName}需要疯狂证明的角色：` : `请选择希望${targetName}变成的角色：`;
+      return normalize(action.roleId) === 'gambler' ? `请猜测${targetName}的角色：` : normalize(action.roleId) === 'cerenovus' ? `请选择${targetName}明天需要疯狂扮演的角色：` : `请选择希望${targetName}变成的角色：`;
     }
     return decision?.type === 'chooseRole' ? presentation.rolePrompt : presentation.playerPrompt;
   }
@@ -71,8 +89,16 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   if (decision?.kind !== 'storyteller') return ownChoiceInformation.has(normalize(action.roleId)) ? presentation.information?.prompt : presentation.hostPrompt;
   // A role may have several storyteller branches with different candidate rules.
   // Keep that question's authorized instruction (for example intoxicated Grandmother).
-  if (decision?.type === 'choosePlayer') return normalize(action.roleId) === 'fortuneteller' ? '请选择占卜师的善良干扰项：' : decision.prompt;
-  if (decision?.type === 'chooseRole') return decision.prompt;
+  if (decision?.type === 'choosePlayer') {
+    const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : undefined;
+    if (normalize(action.roleId) === 'harpy' && reference?.action === 'madness-death' && Array.isArray(reference.targets)) {
+      const names = reference.targets.filter((seat): seat is number => typeof seat === 'number')
+        .map(number => playerName(number, snapshot?.seats.find(seat => seat.number === number)?.name));
+      if (names.length === 2) return `请选择${names.join('和')}中零至两名存活玩家死亡，将按顺序结算死亡。`;
+    }
+    return normalize(action.roleId) === 'fortuneteller' ? '请选择占卜师的善良干扰项：' : stripRolePrefix(decision.prompt);
+  }
+  if (decision?.type === 'chooseRole') return stripRolePrefix(decision.prompt);
   // Confirmation/reference sub-actions retain their backend description and private details.
   return undefined;
 }

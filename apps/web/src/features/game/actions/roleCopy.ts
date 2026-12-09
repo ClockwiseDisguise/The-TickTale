@@ -84,11 +84,11 @@ export const rolePresentation: Record<string, RolePresentation> = {
     waitingPrompt: '等待{actor}选择一名存活玩家…',
     historyPrompt: '舞蛇人选择了：',
   }),
-  mathematician: informed('数学家', '因其他角色能力而未正常生效的玩家人数', '你得知今天因其他角色能力而未正常生效的玩家人数为：', {
+  mathematician: informed('数学家', '因其他角色能力而产生异常的玩家人数', '你得知今天因其他角色能力而产生异常的玩家人数为：', {
     information: {
       subject: '异常人数',
-      prompt: '请核定因其他角色能力而未正常生效的玩家人数，并选择告知数字：',
-      received: '你得知今天因其他角色能力而未正常生效的玩家有 {count} 名：',
+      prompt: '请核定因其他角色能力而产生异常的玩家人数，并选择告知数字：',
+      received: '你得知今天因其他角色能力而产生异常的玩家有 {count} 名：',
       history: '已告知{actor}异常人数为 {count}（核定 {referenceCount}）：',
     },
   }),
@@ -181,7 +181,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     submittedPrompt: '你今晚选择复活这名玩家：',
   }),
   minstrel: passive('吟游诗人', '吟游诗人的能力已触发：'),
-  tealady: passive('茶艺师', '茶艺师的保护已生效：'),
+  tealady: passive('茶艺师', '茶艺师保护了邻座，本次不会死亡：'),
   pacifist: passive('和平主义者', '和平主义者的能力已裁定：'),
   fool: passive('弄臣', '弄臣的首次免死已触发：'),
   noble: informed('贵族', '三名玩家（其中恰有一名邪恶）', '你得知以下三名玩家中恰有一名邪恶玩家：', { hostTargetPrompt: '请选择告知贵族的三名玩家：' }),
@@ -235,7 +235,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   lunatic: setup('疯子', '请选择疯子自以为是的恶魔角色：', '已设置疯子的假恶魔身份：'),
   moonchild: passive('月之子', '月之子的能力已结算：', { targetPrompt: '请选择一名存活玩家，公开声明月之子能力：', submittedPrompt: '你公开选择了这名玩家：' }),
   tinker: passive('修补匠', '修补匠的死亡裁定已结算：'),
-  snitch: passive('告密者', '告密者生效，已向爪牙发送伪装角色：'),
+  snitch: passive('告密者', '告密者已向爪牙发送伪装角色：'),
   poisoner: active('投毒者', '下毒', '请选择一名玩家，使其今晚和明天白天中毒：'),
   widow: active('寡妇', '下毒', '请选择一名玩家，使其持续中毒：', {
     hostTargetPrompt: '请选择一名善良玩家得知寡妇在场：',
@@ -246,7 +246,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     historyPrompt: '间谍已查看今晚的魔典：',
   }),
   'scarlet-woman': passive('红唇女郎', '红唇女郎已接任成为恶魔：'),
-  baron: setup('男爵', '男爵在场，外来者人数已增加：', '男爵的初始配置已生效：'),
+  baron: setup('男爵', '男爵在场，外来者人数已增加：', '男爵在场，外来者人数已增加：'),
   assassin: active('刺客', '刺杀', '请选择一名要刺杀的玩家，或保留能力：', preserve),
   devilsadvocate: active('魔鬼代言人', '保护', '请选择一名与昨晚不同的存活玩家，使其明天不会被处决死亡：'),
   godfather: active('教父', '杀害', '今天有外来者死亡，请选择一名要杀害的玩家：', {
@@ -255,9 +255,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
   mastermind: passive('主谋', '主谋的能力已触发：'),
   eviltwin: informed('镜像双子', '对立双子的身份', '你得知对立双子的身份是：', { historyPrompt: '已告知镜像双子对立双子的身份：' }),
   witch: active('女巫', '诅咒', '请选择一名要诅咒的玩家：'),
-  cerenovus: active('洗脑师', '洗脑', '请选择一名要洗脑的玩家：', {
-    rolePrompt: '请选择其明天需要疯狂证明的角色：',
-    hostPrompt: '洗脑师选择让以下玩家疯狂证明指定角色：',
+  cerenovus: active('洗脑师', '洗脑', '请选择一名今晚要洗脑的玩家：', {
+    rolePrompt: '请选择其明天需要疯狂扮演的角色：',
+    hostPrompt: '洗脑师选择让以下玩家明天疯狂扮演指定角色：',
   }),
   pithag: active('麻脸巫婆', '变身', '请选择一名要变更角色的玩家：', {
     rolePrompt: '请选择希望其变成的角色：',
@@ -272,9 +272,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
     waitingPrompt: '等待{actor}选择恐惧目标…',
     historyPrompt: '恐惧之灵选择了恐惧目标：',
   }),
-  xaan: setup('限', '请选择限的初始外来者数量：', '限的中毒效果已生效：'),
+  xaan: setup('限', '请选择限的初始外来者数量：', '限已使所有镇民中毒：'),
   goblin: passive('哥布林', '哥布林声明已记录：', { playerPrompt: '请公开声明你是哥布林：', submittedPrompt: '你已公开声明你是哥布林。' }),
-  harpy: active('鹰身女妖', '设置疯狂任务', '请选择本次疯狂任务的玩家（先选需要疯狂者，再选被指认为邪恶者）：'),
+  harpy: active('鹰身女妖', '设置疯狂目标', '请依次选择两名玩家：先选明天需要疯狂的玩家，再选其须指认为邪恶的玩家：', { waitingPrompt: '等待{actor}选择设置疯狂目标…' }),
   imp: kill('小恶魔'),
   pukka: active('普卡', '下毒', '请选择一名要下毒的玩家：', { historyPrompt: '普卡选择下毒：' }),
   zombuul: kill('僵怖', { targetPrompt: '今天白天无人死亡，请选择一名要杀害的玩家：' }),

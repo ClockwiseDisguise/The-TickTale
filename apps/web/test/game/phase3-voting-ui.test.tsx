@@ -30,7 +30,7 @@ it('hides vote counts and other seats hands during Organ Grinder blind voting fo
   };
 
   render(<VotingPanel room={playerRoom} snapshot={blindPlayer} send={() => true} begin={() => {}} now={0} />);
-  expect(screen.getByText(/街头风琴手盲投生效中/)).toBeTruthy();
+  expect(screen.getByText(/街头风琴手盲投进行中/)).toBeTruthy();
   expect(screen.getByLabelText('本轮票数').textContent).toBe('盲投隐藏');
   expect(screen.getByLabelText('当前处决候选').textContent).toContain('盲投阶段隐藏候选');
 
