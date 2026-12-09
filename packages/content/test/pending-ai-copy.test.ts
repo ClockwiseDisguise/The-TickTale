@@ -13,8 +13,8 @@ async function fixture(run: (root: URL) => Promise<void>) {
     const source = contentAssetPaths().root;
     const manifest = JSON.parse(await readFile(new URL('manifest.json', source), 'utf8'));
     Object.assign(manifest, { roleStrategies: ['unknown', 'cultleader'], roleActions: ['imp', 'cultleader'], storytellerRoles: ['mayor'], personas: ['cold-recorder'] });
-    for (const path of ['knowledge', 'interaction-rules', 'role-strategies', 'role-actions', 'storyteller-roles', 'personas']) await mkdir(new URL(path + '/', root));
-    for (const path of ['knowledge/manifest.json', 'interaction-rules/official.json', 'role-strategies/unknown.md', 'role-actions/imp.md', 'storyteller-roles/mayor.md', 'personas/cold-recorder.json', 'repository']) await cp(new URL(path, source), new URL(path, root), { recursive: true });
+    for (const path of ['interaction-rules', 'role-strategies', 'role-actions', 'storyteller-roles', 'personas']) await mkdir(new URL(path + '/', root));
+    for (const path of ['knowledge', 'interaction-rules/official.json', 'role-strategies/unknown.md', 'role-actions/imp.md', 'storyteller-roles/mayor.md', 'personas/cold-recorder.json']) await cp(new URL(path, source), new URL(path, root), { recursive: true });
     await writeFile(new URL('manifest.json', root), JSON.stringify(manifest));
     await writeFile(new URL('role-strategies/cultleader.md', root), '');
     await writeFile(new URL('role-actions/cultleader.md', root), '');

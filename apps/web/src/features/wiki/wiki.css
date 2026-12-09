@@ -130,3 +130,19 @@
   .wiki-section-heading h2 { scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
   .wiki-role-reading ul { padding-left: 1.1em; }
 }
+
+.wiki-role-flavor {
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border-left: 2px solid color-mix(in srgb, var(--accent, #c79a52) 55%, transparent);
+  color: var(--ink-muted, rgba(232, 224, 210, 0.78));
+  font-style: italic;
+  font-size: 0.94rem;
+  line-height: 1.6;
+}
+
+.wiki-official-advice ul ul {
+  margin: 6px 0 4px;
+  padding-left: 20px;
+  list-style-type: circle;
+}

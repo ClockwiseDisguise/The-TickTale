@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-ROLES_JSON = ROOT / 'packages' / 'content' / 'repository' / 'descriptions.json'
+ROLES_JSON = ROOT / 'packages' / 'content' / 'knowledge' / 'roles-index.json'
 AVATAR_DIR = ROOT / 'public' / 'char-avatar'
 HEADERS = {'User-Agent': 'The-TickTale-IconSync/1.0'}
 

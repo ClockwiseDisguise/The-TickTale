@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { FullRoleArticle, OfficialWikiAdvice } from './OfficialWikiAdvice';
+import { OfficialWikiAdvice, RoleFlavor } from './OfficialWikiAdvice';
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { repositoryRoleSource, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
+import { roleSourceUrl, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
@@ -20,12 +20,14 @@ function focusSection(section: WikiRoleSection) {
 export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
   role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void;
 }) {
-  const role = {...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id)};
+  const role = { ...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id) };
   const source = ROLE_WIKI_SOURCES[role.id];
-  const repositorySource = repositoryRoleSource(role.id);
+  const sourceUrl = roleSourceUrl(role.id);
   const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
-    { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与能力互动', anchor: source?.sections.rules },
+    { id: 'overview', label: '角色简介', title: '角色简介', description: '定位与能力概述', anchor: source?.sections.overview },
+    { id: 'examples', label: '范例', title: '范例', description: '典型对局结算举例', anchor: source?.sections.examples },
+    { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与运作方式', anchor: source?.sections.rules },
     { id: 'play', label: '游玩建议', title: '游玩建议', description: '思路与配合要点', anchor: source?.sections.play },
     ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳话术与应对', anchor: source.sections.bluff }] : []),
     ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与反制思路', anchor: source.sections.counter }] : []),
@@ -52,6 +54,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
         <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts || '实验性角色'}</p>
         <h1>{role.name}</h1>
         <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} /></p>
+        <RoleFlavor key={role.id} role={role} />
       </div>
     </header>
     <div className="wiki-role-layout">
@@ -70,12 +73,11 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
 
           <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} />
         </section>)}
-        <FullRoleArticle key={role.id} role={role} />
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>本页仅展示已核验的中文官网原文，未收录正文保留空白。</p>
-      <a className="button button--secondary" href={repositorySource ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
+      <p>本页内容整理自中文钟楼百科原文，未收录正文保留空白。</p>
+      <a className="button button--secondary" href={sourceUrl ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看中文官网原文<ExternalLink size={16} aria-hidden="true" />
       </a>
     </footer>

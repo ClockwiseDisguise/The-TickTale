@@ -24,7 +24,7 @@ async function fixture(run: (root: URL, outside: string) => Promise<void>) {
   try {
     const root = pathToFileURL(join(directory, 'content') + sep);
     await mkdir(new URL('knowledge/', root), { recursive: true });
-    for (const path of ['manifest.json', 'knowledge/manifest.json', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'repository', 'README.md']) {
+    for (const path of ['manifest.json', 'knowledge', 'personas', 'role-strategies', 'role-actions', 'storyteller-roles', 'interaction-rules', 'README.md']) {
       await cp(new URL(path, contentAssetPaths().root), new URL(path, root), { recursive: true });
     }
     await run(root, directory);
@@ -153,15 +153,15 @@ it('includes changed card text in the digest and normalizes line endings', () =>
   expect((await loadContentCards(root)).digest).not.toBe(digest);
 }));
 
-it.each(['ability', 'rules'])('includes repository %s edits without changing the pinned Wiki digest', kind => fixture(async root => {
+it.each(['ability', 'rules'])('includes knowledge %s edits without changing the pinned Wiki digest', kind => fixture(async root => {
   const before = await loadContentCards(root);
   if (kind === 'ability') {
-    const file = new URL('repository/descriptions.json', root);
+    const file = new URL('knowledge/roles-index.json', root);
     const data = JSON.parse(await readFile(file, 'utf8'));
     data[0].text += '（规则更新）';
     await writeFile(file, JSON.stringify(data));
   } else {
-    const file = new URL('repository/roles/Balloonist.json', root);
+    const file = new URL('knowledge/roles/Balloonist.json', root);
     const data = JSON.parse(await readFile(file, 'utf8'));
     data.sections.overview[0].text += '（规则更新）';
     await writeFile(file, JSON.stringify(data));

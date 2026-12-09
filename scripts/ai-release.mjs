@@ -90,12 +90,12 @@ export async function describePlayerBundle(root) {
     }
   }
   const contentEntries = await Promise.all(entries.map(async ([path, allowEmpty]) => [path, await assetText(content, path, allowEmpty)]));
-  const descriptionsText = await assetText(content, 'repository/descriptions.json');
-  const descriptions = JSON.parse(descriptionsText);
-  if (!Array.isArray(descriptions)) throw new Error('Invalid repository role descriptions');
-  contentEntries.push(['repository/descriptions.json', descriptionsText]);
-  const roleArticles = await Promise.all(descriptions.map(async role => {
-    const file = `repository/roles/${role.id}.json`;
+  const rolesIndexText = await assetText(content, 'knowledge/roles-index.json');
+  const rolesIndex = JSON.parse(rolesIndexText);
+  if (!Array.isArray(rolesIndex)) throw new Error('Invalid knowledge role index');
+  contentEntries.push(['knowledge/roles-index.json', rolesIndexText]);
+  const roleArticles = await Promise.all(rolesIndex.map(async role => {
+    const file = `knowledge/roles/${role.id}.json`;
     return [file, await assetText(content, file)];
   }));
   contentEntries.push(...roleArticles);

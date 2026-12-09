@@ -35,9 +35,9 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     cpSync(new URL('../' + path, import.meta.url), target, { recursive: true });
   };
   for (const path of ['packages/llm/content/player', 'packages/llm/content/storyteller', 'packages/content/role-strategies', 'packages/content/role-actions',
-    'packages/content/storyteller-roles', 'packages/content/personas', 'packages/content/repository', 'packages/content/interaction-rules',
+    'packages/content/storyteller-roles', 'packages/content/personas', 'packages/content/interaction-rules',
     'packages/content/manifest.json', 'packages/content/knowledge', 'apps/server/src/application/ai-player/config/timing.json']) copyAsset(path);
-  const rolePath = 'packages/content/knowledge/full/roles/Saint.json';
+  const rolePath = 'packages/content/knowledge/roles/Saint.json';
   const roleBytes = readFileSync(join(live, rolePath));
   const old = await stampRelease(live, 'a'.repeat(40));
   assert.deepEqual(Object.keys(old).sort(), ['revision','serverSha256','webSha256','knowledgeSha256','playerProtocol','playerBundleSha256'].sort());
@@ -73,17 +73,17 @@ test('detects split frontend/backend releases and verifies a paired restore on d
   set('apps/web/dist/assets/game.js', 'let edition = 1;');
   assert.deepEqual(JSON.parse(readFileSync(join(served, 'release.json'), 'utf8')), old);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
-  const descriptionsPath = 'packages/content/repository/descriptions.json';
-  const descriptionsText = readFileSync(join(live, descriptionsPath), 'utf8');
-  const balloonistPath = 'packages/content/repository/roles/Balloonist.json';
+  const rolesIndexPath = 'packages/content/knowledge/roles-index.json';
+  const rolesIndexText = readFileSync(join(live, rolesIndexPath), 'utf8');
+  const balloonistPath = 'packages/content/knowledge/roles/Balloonist.json';
   const balloonistText = readFileSync(join(live, balloonistPath), 'utf8');
   {
-    const descriptions = JSON.parse(descriptionsText);
-    descriptions[0].text += ' Changed release rule.';
-    set(descriptionsPath, JSON.stringify(descriptions));
+    const rolesIndex = JSON.parse(rolesIndexText);
+    rolesIndex[0].text += ' Changed release rule.';
+    set(rolesIndexPath, JSON.stringify(rolesIndex));
     await assert.rejects(verifyRelease(live, old.revision));
     assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
-    set(descriptionsPath, descriptionsText);
+    set(rolesIndexPath, rolesIndexText);
   }
   {
     const balloonist = JSON.parse(balloonistText);
@@ -93,9 +93,9 @@ test('detects split frontend/backend releases and verifies a paired restore on d
     assert.notEqual((await describePlayerBundle(live)).playerBundleSha256, old.playerBundleSha256);
     set(balloonistPath, balloonistText);
   }
-  rmSync(join(live, descriptionsPath));
+  rmSync(join(live, rolesIndexPath));
   await assert.rejects(stampRelease(live, old.revision));
-  set(descriptionsPath, descriptionsText);
+  set(rolesIndexPath, rolesIndexText);
   assert.deepEqual(await verifyRelease(live, old.revision), old);
   const interactionPath = 'packages/content/interaction-rules/official.json';
   const interactionText = readFileSync(join(live, interactionPath), 'utf8');

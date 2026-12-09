@@ -14,10 +14,12 @@ it('reads the published bluff advice and complete role article without external 
   render(<WikiPage onHome={() => {}} />);
   const play = screen.getByRole('region', {name:'游玩建议'});
   expect((await within(play).findByText(/在第一天尽早公布你的信息/)).textContent).toContain('爪牙');
-  const bluff = screen.getByRole('region', {name:'伪装成调查员'});
+  const bluff = screen.getByRole('region', { name: '伪装成调查员' });
   await waitFor(() => expect(bluff.querySelector('[data-source-revision="6197"] li')?.textContent?.trim()).toBeTruthy());
-  fireEvent.click(await screen.findByText('完整角色原文'));
-  expect(await screen.findByRole('heading', { name: '范例' })).toBeTruthy();
+  expect(screen.queryByText('完整角色原文')).toBeNull();
+  const examples = screen.getByRole('region', { name: '范例' });
+  expect((await within(examples).findAllByText(/男爵/)).length).toBeGreaterThan(0);
+  expect(await screen.findByText(/散步的好夜晚/)).toBeTruthy();
   expect(within(bluff).getByRole('link',{name:'查看伪装建议原文'}).getAttribute('href')).toContain(encodeURIComponent('伪装成调查员'));
   expect(within(bluff).getByRole('link',{name:'查看伪装建议原文'}).getAttribute('href')).toContain('oldid=6197');
   expect(within(bluff).queryByText(/在第一天尽早公布你的信息/)).toBeNull();

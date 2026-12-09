@@ -1,8 +1,8 @@
 import type { Role } from '../../shared/roles/catalog';
 
 export type WikiTab = 'roles' | 'rules' | 'details';
-export type WikiRoleSection = 'rules' | 'play' | 'bluff' | 'counter';
-const roleSections: readonly string[] = ['rules', 'play', 'bluff', 'counter'];
+export type WikiRoleSection = 'overview' | 'examples' | 'rules' | 'play' | 'bluff' | 'counter';
+const roleSections: readonly string[] = ['overview', 'examples', 'rules', 'play', 'bluff', 'counter'];
 
 export const wikiRoleHash = (roleId: string, section?: WikiRoleSection) => `#wiki/${encodeURIComponent(roleId)}${section ? `?section=${section}` : ''}`;
 

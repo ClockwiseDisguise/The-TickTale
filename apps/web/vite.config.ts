@@ -1,36 +1,27 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { normalizePath, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { contentAssetPaths } from '@ticktale/content/assets';
-import type { ReadingSection, RoleWikiDetail } from '@ticktale/content/knowledge/full';
 
-// Only the standalone reader may preview a separate snapshot of this edition.
-function localWiki(): Plugin | undefined {
-  const { knowledgeManifest, fullRoleDirectory, localWikiDirectory } = contentAssetPaths();
-  const manifest: { version: string } = JSON.parse(readFileSync(knowledgeManifest, 'utf8'));
-  const file = new URL(manifest.version + '.json', localWikiDirectory);
-  if (!existsSync(file)) return;
-  const bundle: { version: string; roles: Record<string, { revisionId: number; sections: ReadingSection[] }> } =
-    JSON.parse(readFileSync(file, 'utf8'));
-  if (bundle.version !== manifest.version) throw Error('Local Wiki version mismatch');
-  const prefix = normalizePath(fileURLToPath(fullRoleDirectory));
+// Vite dev serves `.json?import` as `text/javascript`, which browsers reject when
+// dynamic `import()` keeps Node's `{ with: { type: 'json' } }` import attribute.
+function stripDynamicJsonImportAttr(): Plugin {
   return {
-    name: 'ticktale-local-wiki', enforce: 'pre',
-    load(id) {
-      const path = normalizePath(id.split('?')[0]!);
-      if (!path.startsWith(prefix) || !path.endsWith('.json')) return;
-      const roleId = path.slice(prefix.length, -5);
-      const detail: RoleWikiDetail = JSON.parse(readFileSync(path, 'utf8'));
-      const local = bundle.roles[roleId];
-      if (!local?.sections.length || local.revisionId !== detail.source.revisionId) throw Error('Local Wiki mismatch: ' + roleId);
-      return JSON.stringify({ ...detail, readingSections: local.sections });
+    name: 'ticktale-strip-dynamic-json-attr',
+    enforce: 'pre',
+    apply: 'serve',
+    transform(code) {
+      if (!code.includes('.json') || !code.includes('with')) return;
+      const next = code.replace(
+        /(\bimport\s*\(\s*['"][^'"]+\.json['"])\s*,\s*\{\s*with\s*:\s*\{\s*type\s*:\s*['"]json['"]\s*\}\s*\}\s*\)/g,
+        '$1)',
+      );
+      if (next !== code) return { code: next, map: null };
     },
   };
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'wiki-reading' ? [localWiki()] : [],
+  plugins: [stripDynamicJsonImportAttr()],
   // The default (cores - 1) forks starve lazy chunks and layout measurements of
   // their 1s findBy timeout; 4 workers keeps the suite green on 22-core hosts.
   test: { maxWorkers: 4 },

@@ -215,9 +215,8 @@ export async function loadContentCards(
   for (const card of personaCards) personas[card.id] = card;
   const pendingAiCopy = Object.freeze(strategyIds.filter(id => id !== 'unknown' && !strategies[id]));
 
-  // Repository extensions are live rules, separate from the pinned Wiki mirror.
-  const experimentalDescriptions = JSON.parse(await readAsset('repository/descriptions.json')) as { id: string }[];
-  await Promise.all(experimentalDescriptions.map(role => readAsset(`repository/roles/${role.id}.json`)));
+  const rolesIndex = JSON.parse(await readAsset('knowledge/roles-index.json')) as { id: string }[];
+  await Promise.all(rolesIndex.map(role => readAsset(`knowledge/roles/${role.id}.json`)));
   const digest = hash(JSON.stringify([...contents].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
   return { version, digest, rulesSource, strategies, roleActions, storytellerRoles, personas, pendingAiCopy };
 }

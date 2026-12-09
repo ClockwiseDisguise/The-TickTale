@@ -8,7 +8,7 @@ export function contentAssetPaths() {
     storytellerRolesDirectory: new URL('storyteller-roles/', root),
     knowledgeDirectory,
     knowledgeManifest: new URL('manifest.json', knowledgeDirectory),
-    fullRoleDirectory: new URL('full/roles/', knowledgeDirectory),
+    fullRoleDirectory: new URL('roles/', knowledgeDirectory),
     localWikiDirectory: new URL('../../.data/wiki-reading/', root),
   };
 }

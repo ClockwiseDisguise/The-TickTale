@@ -19,10 +19,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "wiki:import": "tsx scripts/wiki-import.ts",
-    "wiki:local": "tsx scripts/wiki-local.ts",
+    "wiki:sync": "tsx scripts/wiki-sync.ts",
     "wiki:verify": "tsx scripts/wiki-verify.ts",
-    "wiki:fetch-experimental": "tsx scripts/wiki-fetch-experimental.ts",
     "release:refresh": "tsx scripts/release-refresh.ts"
   },
   "devDependencies": {
