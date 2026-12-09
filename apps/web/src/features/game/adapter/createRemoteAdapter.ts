@@ -121,7 +121,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     const decisionId = card?.decisionId ?? (card && host() ? decisions.find(decision => decision.presentation?.actionId === card.actionId && decision.presentation.stepIndex === card.stepIndex)?.id : undefined) ?? command.actionId;
     const found = decisionId ? decisions.find(decision => decision.id === decisionId) : decisions[0];
     if (!found) throw new Error('该行动已过期，请查看当前行动');
-    if (!found.canAnswer || submitted.has(found.id)) throw new Error('请等待该玩家完成选择，或稍候片刻');
+    const mutableGroup = !!(found.group?.mutableUntilDeadline || found.group?.shareDrafts);
+    if (!found.canAnswer || (!mutableGroup && submitted.has(found.id))) throw new Error('请等待该玩家完成选择，或稍候片刻');
     return found;
   }
   function send(request: Request, decisionId?: string): Promise<void> {
@@ -249,7 +250,23 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'removeSeat': requireSetup(); return send({ type: 'room.removeSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'distribute': if (aiHost()) return send({ type: 'game.start', payload: { roomId: room.id } }); requireSetup(); return send({ type: 'game.start', payload: { roomId: room.id, configuration: preparation!.submission() } });
       case 'refresh': return send({ type: 'session.get', payload: { roomId: room.id } });
-      case 'answer': { const decision = current(command); if (command.answer === undefined) throw new Error('请填写答复'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, decision.id); }
+      case 'answer': {
+        const decision = current(command);
+        if (command.answer === undefined) throw new Error('请填写答复');
+        const mutableGroup = !!(decision.group?.mutableUntilDeadline || decision.group?.shareDrafts);
+        return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: command.answer } }, mutableGroup ? undefined : decision.id);
+      }
+      case 'groupChoiceClock': {
+        requireStoryteller();
+        const groupId = command.id?.trim();
+        if (!groupId) throw new Error('缺少群体选择标识');
+        return gameCommand({
+          type: 'groupChoiceClock',
+          groupId,
+          ...(command.value !== undefined ? { deadlineAt: command.value } : {}),
+          ...(command.yes !== undefined ? { freeze: command.yes } : {}),
+        });
+      }
       case 'abandon': { const decision = current(command); return send({ type: 'decision.abandon', payload: { roomId: room.id, decisionId: decision.id } }, decision.id); }
       case 'control': requireStoryteller(); return send({ type: 'storyteller.control', payload: { roomId: room.id, mode: command.yes ? 'automated' : 'human' } });
       case 'setRoutineConfirmation': {
@@ -366,7 +383,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);
           if (!allowsPlayerCount(decision, ids.length) || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
-          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, decision.id);
+          const mutableGroup = !!(decision.group?.mutableUntilDeadline || decision.group?.shareDrafts);
+          return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, mutableGroup ? undefined : decision.id);
         }
         if (decision.type === 'chooseRole') {
           const roles = (command.roleIds ?? []).map(backendRole);
@@ -390,6 +408,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const vote = latest!.game?.voting; const seat = selfSeat();
         if (!vote || seat === undefined || host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
         const index = vote.order.indexOf(seat); if (index < vote.cursor || index < 0 || (!latest!.game?.manualProgression && index === vote.cursor && now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
+        if (command.value !== undefined) {
+          return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, votes: command.value, raised: command.value > 0, useDeadVote: command.useDeadVote === true } });
+        }
         return send({ type: 'vote.set', payload: { roomId: room.id, voteId: vote.id, raised: command.yes === true, useDeadVote: command.useDeadVote === true } });
       }
       case 'advanceVote': { requireStoryteller(); const vote = latest!.game?.voting; if (!vote || command.actionId && command.actionId !== vote.id) throw new Error('本轮投票已失效'); return send({ type: 'vote.advance', payload: { roomId: room.id, voteId: vote.id } }); }

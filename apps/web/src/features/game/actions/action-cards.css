@@ -241,3 +241,29 @@
   display: inline;
   color: var(--action-muted);
 }
+.group-choice__hint {
+  margin: 0;
+  text-align: center;
+  font-size: .8125rem;
+}
+.group-choice__drafts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.group-choice__draft-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--action-line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--surface-soft) 78%, transparent);
+  font-size: .75rem;
+  color: var(--muted);
+}
+.group-choice__draft-pill strong {
+  color: var(--gold-bright);
+  font-weight: 600;
+}

@@ -5,7 +5,7 @@ import { aiAvatarUrl } from '@ticktale/content/ai-avatars';
 import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
-import type { GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat, StorytellerPhraseTool } from '../model';
+import type { GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat, StorytellerPhraseTool, VoteResult } from '../model';
 import { informationChoice, type DecisionDrafts } from './decisionDrafts';
 import type { JournalView } from './journalSync';
 import { projectActionCards } from './projectActionCards';
@@ -157,12 +157,30 @@ export function projectSnapshot({
   const setup = local ?? latest?.setup;
   const viewer = isStoryteller ? 'storyteller' : selfSeat !== undefined || !game ? 'player' : 'spectator';
   const gamePlayers = game?.players ?? [];
+  const publicRoles = new Map<number, string>();
+  if (game && game.lifecycle !== 'ended') {
+    for (const entry of journal.entries) {
+      const event = entry.event;
+      if (event.type === 'ability.announced') {
+        if (event.fact?.key === 'banshee.activation' && event.fact.value === true && typeof event.fact.seat === 'number') {
+          publicRoles.set(event.fact.seat, uiRole('banshee'));
+        } else {
+          const vizierMatch = /^([1-9]\d*)号是维齐尔[。.]?$/.exec(event.text.trim());
+          if (vizierMatch) publicRoles.set(Number(vizierMatch[1]), uiRole('vizier'));
+        }
+      } else if (event.type === 'life.announced' && event.alive && publicRoles.get(event.seat) === uiRole('banshee')) {
+        publicRoles.delete(event.seat);
+      }
+    }
+  }
   const seats = Array.from({ length: latest?.room.seatCount ?? 0 }, (_, index) => {
     const number = index + 1;
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
+    const publicRole = publicRoles.get(number);
     return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? (member?.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
+      ...(publicRole ? { publicRole } : {}),
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
       ...(game?.lifecycle === 'ended' && (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? { perceivedReveal: uiRole(historicalDisplayRole(number)) || undefined } : {}),
     };
@@ -204,8 +222,10 @@ export function projectSnapshot({
   const pendingNomination = game?.pendingNomination;
   const nomination = voting ? {
     actorId: String(voting.nominator), targetId: String(voting.nominee), order: voting.order.map(String), cursor: voting.cursor,
+    ...(voting.visibility ? { visibility: voting.visibility } : {}),
     votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
-    hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, useDeadVote: ballot.useDeadVote === true }])),
+    voteCounts: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined && ballot.votes !== undefined).map(ballot => [String(ballot.seat), ballot.votes!])),
+    hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, ...(ballot.votes !== undefined ? { votes: ballot.votes } : {}), useDeadVote: ballot.useDeadVote === true }])),
   } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
   const snapshot: GameSnapshot = {
@@ -227,6 +247,9 @@ export function projectSnapshot({
     pendingDeclarationReview: game?.pendingDeclarationReview, declarationReviewResult: game?.declarationReviewResult,
     usedDeclarationsToday: game?.self?.usedDeclarationsToday,
     dayAbilities:game?.self?.dayAbilities,
+    dayPolicy: viewer === 'player' ? game?.self?.dayPolicy : undefined,
+    nominationCandidates: viewer === 'player' && game?.self?.nominationCandidates ? game.self.nominationCandidates.map(String) : undefined,
+    tallyConcealed: game?.tallyConcealed,
     dayPreview: isStoryteller ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
     dawn: game?.dawn ? { day: game.dawn.day, deathIds: game.dawn.deaths.map(String) } : undefined,
     lifecycle: game?.lifecycle,
@@ -285,7 +308,13 @@ export function projectSnapshot({
     actionHistory: viewer === 'player' ? history : undefined,
     nightInformation: information, journal: journal.entries, journalStatus: { loading: journal.loading ?? false, error: journal.error, hasEarlier: journal.hasEarlier, loadingEarlier: journal.loadingEarlier }, nomination,
     ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
-    voteResults: game?.nominations.flatMap(item => typeof item.votes === 'number' ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes }] : []) ?? [],
+    voteResults: game?.nominations.flatMap<VoteResult>(item =>
+      typeof item.votes === 'number'
+        ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
+        : item.tallyConcealed
+          ? [{ actorId: String(item.nominator), targetId: String(item.nominee), tallyConcealed: true as const }]
+          : [],
+    ) ?? [],
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
     candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
     winner: game?.verdict?.winner,
@@ -302,6 +331,18 @@ export function projectSnapshot({
       'mastermind-execution': '主谋的额外白天发生了处决，被处决者的阵营落败',
       'mastermind-no-execution': '主谋的额外白天无人被处决，善良阵营获胜',
       'heretic-inverted': '异端分子在场，本局胜负结果反转',
+      'fearmonger-executed': '被恐惧之灵标记的玩家死于处决，恐惧之灵阵营获胜',
+      'goblin-executed': '公开宣称自己是哥布林的玩家死于处决，哥布林阵营获胜',
+      'damsel-guessed': '落难少女被爪牙准确猜中，落难少女阵营落败',
+      'alsaahir-correct-guess': '先知（Alsaahir）准确指出了所有邪恶玩家，善良阵营获胜',
+      'lleech-mastermind-inactive': '痢蛭宿主已死亡且主谋能力未能延续，善良阵营获胜',
+      'leviathan-good-executions': '利维坦在场且已有超过一名善良玩家死于处决，邪恶阵营获胜',
+      'leviathan-day-five': '利维坦在场并存活至第 5 天黄昏，邪恶阵营获胜',
+      'leviathan-grandchild-executed': '利维坦在场且祖母的孙子死于处决，邪恶阵营获胜',
+      'leviathan-mayor-day-five': '利维坦在场且镇长存活至第 5 天且无人被处决，善良阵营获胜',
+      'cult-joined': '所有存活善良玩家均同意加入教派，异教领袖阵营获胜',
+      'al-hadikhia-mastermind': '哈迪寂亚与主谋的额外白天已结算',
+      'summoner-failed': '召唤师未能成功造出恶魔',
     } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
     roomMembers, memberLimit: latest?.room.memberLimit,
     personas: latest?.personas ?? [],

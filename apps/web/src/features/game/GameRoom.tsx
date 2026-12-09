@@ -4,6 +4,7 @@ import { canPick, selectionReady } from './selection/types';
 import { GameSky, useSkyPhase } from './room/GameSky';
 import { grimoireTable } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
+import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
@@ -664,7 +665,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       case 'declaration':
         return <DeclarationPanel {...common} />;
       case 'vote':
-        return <VotingPanel {...common} confirm={confirm} />;
+        return <VotingPanel {...common} confirm={confirm} decisionCard={!host && snapshot.phase === 'day' && snapshot.myAction?.decision && snapshot.myAction.canAnswer ? <ActionCard action={snapshot.myAction} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : undefined} />;
       case 'role':
         return dealing
           ? <div className="game-panel-body"><EmptyState title="身份牌已送达" description="请在桌面中央翻开你的身份牌。" icon={<Moon size={38} />} /></div>

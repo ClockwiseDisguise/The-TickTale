@@ -6,6 +6,7 @@ const NON_ABILITY_NOTICES = new Set([
   'identity', 'alignment', 'evilRecognition', 'teamRecognition', 'demonBluffs',
   'madness', 'kingKnown', 'nightwatchmanKnown', 'lunaticChoice', 'abilityState', 'preacherChosen', 'abilityGrant',
 ]);
+const ABILITY_GAINING_ROLES = new Set(['philosopher', 'alchemist', 'hermit', 'pixie', 'cannibal']);
 
 export interface AbilityOwnership {
   /** Role displayed on card header and queue tab (always the original role when using a gained ability). */
@@ -14,22 +15,42 @@ export interface AbilityOwnership {
   usingAbilityRoleId?: string;
 }
 
-export function resolveOwnerRoleId(action: NightAction, secretSeats?: readonly SecretSeat[], selfRoleId?: string): string | undefined {
+function canUseExtraAbility(ownerRoleId: string, abilityRoleId: string, knownExtraRoles?: readonly string[]): boolean {
+  const normAbility = normalize(abilityRoleId);
+  if (knownExtraRoles?.some(id => normalize(id) === normAbility)) return true;
+  const normOwner = normalize(ownerRoleId);
+  if (ABILITY_GAINING_ROLES.has(normOwner)) return true;
+  const owner = roleById(ownerRoleId);
+  const ability = roleById(abilityRoleId);
+  return owner?.category === 'demon' && (ability?.category === 'townsfolk' || ability?.category === 'outsider');
+}
+
+export function resolveOwnerRoleId(
+  action: NightAction,
+  secretSeats?: readonly SecretSeat[],
+  selfRoleId?: string,
+  knownExtraRoles?: readonly string[],
+): string | undefined {
   if (!action.roleId || action.roleId.startsWith('__') || action.grantedByOther) return undefined;
-  if (action.information && NON_ABILITY_NOTICES.has(action.information.messageType)) return undefined;
+  if (action.information && (!action.information.sourceRoleId || action.information.sourceLabel || NON_ABILITY_NOTICES.has(action.information.messageType))) return undefined;
   if (!roleById(action.roleId)) return undefined;
   const ownerRoleId = secretSeats
     ? secretSeats.find(seat => seat.id === action.actorId)?.trueRole
     : selfRoleId;
   if (!ownerRoleId || !roleById(ownerRoleId) || normalize(ownerRoleId) === normalize(action.roleId)) return undefined;
+  if (!canUseExtraAbility(ownerRoleId, action.roleId, knownExtraRoles)) return undefined;
   return ownerRoleId;
 }
 
 export function resolveAbilityOwnership(action: NightAction, snapshot: RoomSnapshot): AbilityOwnership {
+  const knownExtraRoles = isStoryteller(snapshot)
+    ? undefined
+    : [...(snapshot.myRole?.abilityRoleIds ?? []), ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : [])];
   const ownerRoleId = resolveOwnerRoleId(
     action,
     isStoryteller(snapshot) ? snapshot.secretSeats : undefined,
     isStoryteller(snapshot) ? undefined : snapshot.myRole?.roleId,
+    knownExtraRoles,
   );
   if (!ownerRoleId) return { headerRoleId: action.roleId };
   return {

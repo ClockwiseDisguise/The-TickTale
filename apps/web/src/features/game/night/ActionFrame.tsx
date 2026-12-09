@@ -14,10 +14,10 @@ import { Avatar } from '../../../shared/ui/Avatar';
 import { GameText, RoleName } from '../text/GameText';
 
 /** Shared ownership, timing and feedback for role interaction cards. */
-export function ActionFrame({ action, snapshot, now, title, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects }: {
+export function ActionFrame({ action, snapshot, now, title, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
   action: NightAction; snapshot: RoomSnapshot; now?: number; title?: string; description?: string;
   submitted?: boolean; waiting?: string; className?: string; children: ReactNode; footer?: ReactNode; contentMode?: 'standard' | 'editor';
-  specialEffects?: ReactNode;
+  specialEffects?: ReactNode; allowHostInspect?: boolean;
 }) {
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const storytellerActor = action.actorId === '0';
@@ -55,8 +55,8 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
   const prompt = abilityLead ? <>{abilityLead}<GameText text={promptText} seats={snapshot.seats} /></> : <GameText text={promptText} seats={snapshot.seats} />;
-  const choice = allowed || pending || accepted ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText ?? ''} seats={snapshot.seats} /></p></div>;
-  const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : allowed ? footer ?? <span className="action-card__ownership">{ownership}</span> : <p role="status" className="action-shell__status--muted">{snapshot.viewer === 'storyteller' ? formatActionCopy('host.wait.submit') : formatActionCopy('player.idle')}</p>;
+  const choice = allowed || pending || accepted || allowHostInspect ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText ?? ''} seats={snapshot.seats} /></p></div>;
+  const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : allowed || allowHostInspect ? footer ?? <span className="action-card__ownership">{ownership}</span> : <p role="status" className="action-shell__status--muted">{snapshot.viewer === 'storyteller' ? formatActionCopy('host.wait.submit') : formatActionCopy('player.idle')}</p>;
   const common = { header, prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
   return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={<>{specialEffects}{action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : !specialEffects && <p>{formatActionCopy('host.no.effects')}</p>}</>} /> : <ActionCardShell {...common} viewer="player" />;
 }

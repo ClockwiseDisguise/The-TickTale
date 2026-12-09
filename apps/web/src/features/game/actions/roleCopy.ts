@@ -356,4 +356,67 @@ export const rolePresentation: Record<string, RolePresentation> = {
   lordoftyphon: kill('堤丰之首'),
   heretic: passive('异端分子', '异端分子使胜负结果反转：'),
   politician: passive('政客', '政客触发了终局责任裁决：'),
+  engineer: active('工程师', '改写邪恶角色', '请选择要替换成的恶魔或爪牙角色（每局限一次，可跳过）：', {
+    rolePrompt: '请选择要替换成的恶魔或爪牙角色（可跳过）：',
+    submittedPrompt: '你选择了替换以下角色：',
+    emptyChoiceText: '你今晚保留了工程师能力。',
+    passLabel: '今晚不使用',
+    hostPrompt: '工程师选择改写邪恶角色：',
+    historyPrompt: '工程师的行动已结算：',
+  }),
+  hatter: passive('帽匠', '帽匠死亡，爪牙与恶魔可以选择更换角色：', {
+    rolePrompt: '帽匠已死亡，请选择你想要变成的同阵营邪恶角色（可跳过）：',
+    submittedPrompt: '你选择了更换为：',
+    emptyChoiceText: '你选择了保持原有角色。',
+    passLabel: '保持原角色',
+    hostPrompt: '帽匠死亡，等待邪恶玩家决定是否更换角色：',
+  }),
+  kazali: kill('卡扎力', {
+    hostTargetPrompt: '首夜：卡扎力正在选定爪牙玩家及其角色：',
+    targetPrompt: '请选择一名玩家（首夜选择爪牙人选，其余夜晚选择杀害）：',
+    rolePrompt: '请为所选玩家指定一个爪牙角色：',
+    historyPrompt: '卡扎力的行动已结算：',
+  }),
+  golem: passive('魔像', '魔像提名了非恶魔玩家并使其死亡：'),
+  banshee: passive('报丧女妖', '报丧女妖死于恶魔袭击，现已公开并获得双票与两次提名资格：'),
+  vizier: passive('维齐尔', '维齐尔在白天触发了立即处决裁定：', {
+    hostPrompt: '维齐尔可决定是否立即处决当前被提名玩家：',
+  }),
+  organgrinder: active('街头风琴手', '闭眼投票开关', '请选择今晚是否保持醉酒（或开启盲投）：', {
+    submittedPrompt: '你已提交今晚的街头风琴手状态选择：',
+    hostPrompt: '街头风琴手已决定今晚的状态：',
+    historyPrompt: '街头风琴手的行动已结算：',
+  }),
+  leviathan: passive('利维坦', '利维坦在场（第 5 天黄昏或累计 2 名善良玩家死于处决时邪恶获胜）：'),
+  cultleader: passive('异教领袖', '异教领袖的阵营或教派加入表决已结算：', {
+    hostPrompt: '异教领袖能力正在结算：',
+  }),
+  psychopath: passive('精神病患者', '精神病患者在白天公开发动了击杀或猜拳对决：', {
+    hostPrompt: '精神病患者能力正在结算：',
+  }),
+  boomdandy: passive('炸弹人', '炸弹人死于处决，其余存活玩家进行指人结算：', {
+    hostPrompt: '炸弹人能力已触发，正在进行全体指人结算：',
+  }),
+  alhadikhia: kill('哈迪寂亚', {
+    targetPrompt: '请选择三名玩家，依次由其私密决定生死：',
+    submittedPrompt: '你今晚选择了以下三名玩家：',
+    hostPrompt: '哈迪寂亚选择了以下三名玩家：',
+    historyPrompt: '哈迪寂亚的三人生死裁决已结算：',
+  }),
+  legion: kill('军团', {
+    hostTargetPrompt: '军团在场，请由说书人选择今晚被杀害的玩家（或不选）：',
+    historyPrompt: '军团的夜晚行动已结算：',
+  }),
+  'lil-monsta': passive('小怪宝', '爪牙们正在决定今晚由谁照看小怪宝：', {
+    targetPrompt: '请选择今晚照看小怪宝的玩家：',
+    submittedPrompt: '你提议由以下玩家照看小怪宝：',
+    hostTargetPrompt: '请由说书人决定小怪宝今晚的杀害目标（或不选）：',
+    hostPrompt: '小怪宝的宿主与击杀正在结算：',
+  }),
+  summoner: active('召唤师', '召唤恶魔', '第 3 夜：请选择一名玩家并将其变为一名不在场的恶魔：', {
+    rolePrompt: '请选择要召唤出的恶魔角色：',
+    submittedPrompt: '你选择了召唤恶魔：',
+    hostPrompt: '召唤师正在选定新恶魔的人选与角色：',
+    historyPrompt: '召唤师的行动已结算：',
+  }),
 };

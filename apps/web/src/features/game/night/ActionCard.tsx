@@ -51,6 +51,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
 export function ActionCard(props: Props) {
   if (props.action.stage === 'complete') return <ReadOnlyAction {...props} />;
   const decision = props.action.decision;
+  if (decision && (decision.type === 'chooseOption' || decision.group)) return <GroupChoiceAction key={decision.id} {...props} />;
   if (decision?.type === 'roleListInformation' && decision.roleListInformation) return <RoleListInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'subjectiveInformation' || decision?.type === 'fishermanAdvice') return <SubjectiveInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'informationPlan' || decision?.type === 'informationPlanFilter') return <InformationPlanAction key={`${decision.id}:${decision.informationPlan?.plan.revision ?? decision.informationPlanFilter?.revision}`} {...props} />;
@@ -66,6 +67,7 @@ export function ActionCard(props: Props) {
 }
 import { GrimoirePreparation } from '../panels/GrimoirePanel';
 import { SectsDecisionAction } from './SectsDecisionAction';
+import { GroupChoiceAction } from './GroupChoiceAction';
 function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const info = action.information;
   const source = snapshot.seats.find(seat => seat.id === action.actorId);
