@@ -133,6 +133,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     ...(type === 'choosePlayer' && count.allowedCounts !== undefined ? { allowedCounts: count.allowedCounts } : {}),
     ...(decision.kind === 'choose' && question.grantedByOther === true ? { grantedByOther: true } : {}),
+    ...(decision.kind === 'choose' && question.reselect === true ? { reselect: true } : {}),
     ...(decision.kind === 'choose' ? {
       ...(question.choiceOperation !== undefined ? { choiceOperation: question.choiceOperation } : {}),
       ...(question.choiceIndex !== undefined ? { choiceIndex: question.choiceIndex } : {}),
@@ -155,6 +156,6 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
     allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
-    ...(type === 'recognition' ? { reference: { audience: form.audience, demon: form.demon, ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), minions: form.minions } } : {}),
+    ...(type === 'recognition' ? { reference: { audience: form.audience, ...(form.demon ? { demon: form.demon } : {}), ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), minions: form.minions } } : {}),
   });
 }

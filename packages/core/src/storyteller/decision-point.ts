@@ -43,6 +43,9 @@ export interface QuestionSource {
 /** Safe to project to the chooser. Identifies no granting role or seat. */
 export interface PlayerChoiceOrigin extends ChoicePresentation {
   readonly grantedByOther?: true;
+  /** This choice must remain with its player, including after a timeout. */
+  readonly playerOnly?: true;
+  readonly reselect?: true;
 }
 
 export interface ChoosePlayerQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
@@ -95,7 +98,7 @@ export interface RecognitionForm {
   readonly demons?: readonly PlayerRef[];
   readonly recipientSeats?: readonly number[];
   readonly audience: 'minions' | 'demon';
-  readonly demon: PlayerRef;
+  readonly demon?: PlayerRef;
   readonly minions: readonly PlayerRef[];
 }
 

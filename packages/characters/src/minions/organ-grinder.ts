@@ -1,6 +1,6 @@
 import type {EffectId, NightContext, PluginContext} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
-import {impaired, playerRef} from '../ability/ability.js';
+import {confirmAction, impaired, playerRef} from '../ability/ability.js';
 
 async function clear(ctx: PluginContext): Promise<void> {
   const id = ctx.state.organGrinderSelfEffect as EffectId | undefined;
@@ -11,6 +11,7 @@ async function choose(ctx: NightContext): Promise<void> {
   await ctx.action.run('selfDrunk', async () => {
     const drunk = ctx.self.seat > 0 ? !!await ctx.choose.player({prompt: '街头风琴手：选择自己表示醉酒至黄昏，或放弃保持清醒', candidates: [playerRef(ctx.self)], optional: true})
       : await ctx.storyteller.decide({type: 'freeform', prompt: '说书人持有街头风琴手能力：是否自醉至黄昏？回答true或false', schema: {parse(value: unknown) {if (typeof value !== 'boolean') throw new Error('需要明确的布尔选择'); return value;}}});
+    if (ctx.self.seat > 0) await confirmAction(ctx, {action: 'selfDrunk', targets: [ctx.self.seat], drunk, impaired: impaired(ctx)});
     if (impaired(ctx) || !ctx.ability.active) {ctx.action.resolve({outcome: 'ineffective', reason: 'impaired'}); return;}
     await clear(ctx);
     if (drunk) await ctx.update(draft => {

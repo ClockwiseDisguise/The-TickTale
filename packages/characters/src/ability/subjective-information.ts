@@ -21,7 +21,7 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
   const policy = forcedFalseInformation(ctx) ? 'false' : impaired(ctx) ? 'unrestricted' : 'truthful';
   const messages = options.messages ?? options.references;
   const form: SubjectiveInformationForm = { type: 'subjectiveInformation', references: options.references, policy,
-    ...(options.messages ? { messages } : {}), ...(options.defaultReference ? { defaultReference: options.defaultReference } : {}) };
+    ...(options.messages ? { messages } : {}), ...(options.references.length === 1 && options.defaultReference ? { defaultReference: options.defaultReference } : {}) };
   const schema = { parse(value: unknown): SubjectiveAnswer {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${options.label}：需要参考和实际告知`);
     const input = value as Record<string, unknown>;

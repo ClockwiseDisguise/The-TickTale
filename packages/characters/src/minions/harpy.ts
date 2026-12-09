@@ -19,14 +19,11 @@ async function choose(ctx: NightContext): Promise<void> {
   await ctx.action.run('madness', async () => {
     // 旧任务在来源真正再次行动时结束；醉毒行动也会结束旧任务。
     await clear(ctx);
-    const first = await ctx.choose.player({
-      prompt: '鹰身女妖：先选择明天需要疯狂的玩家（可以选择死者）',
-      candidates: ctx.players.map(playerRef),
+    const [first, second] = await ctx.choose.players({
+      prompt: '鹰身女妖：依次选择两名不同玩家（可以选择死者），第一名玩家须疯狂地证明第二名玩家邪恶',
+      candidates: ctx.players.map(playerRef), count: 2,
     });
-    const second = await ctx.choose.player({
-      prompt: '鹰身女妖：再选择另一名玩家，第一名玩家须疯狂地证明此人邪恶（可以选择死者）',
-      candidates: ctx.players.filter(player => player.seat !== first.seat).map(playerRef),
-    });
+    if (!first || !second) throw new Error('鹰身女妖：必须选择两名不同玩家');
     await confirmAction(ctx, { action: 'madness', targets: [first.seat, second.seat], impaired: impaired(ctx) });
     if (!ctx.ability.active || impaired(ctx)) {
       ctx.action.resolve({ outcome: 'ineffective', targetSeat: first.seat });
@@ -55,7 +52,8 @@ export const harpy = defineCharacter('harpy', '鹰身女妖', {
       await ctx.action.run('madness-death', async () => {
         const chosen = await ctx.storyteller.decide({
           type: 'choosePlayer',
-          prompt: `鹰身女妖：${marked.first}号须尽力证明${marked.second}号邪恶。证据：${event.evidence}。如未遵守疯狂，可选择零至两名被标记的存活玩家死亡；按希望的死亡顺序选择。`,
+          prompt: `请选择${marked.first}号和${marked.second}号中零至两名存活玩家死亡，将按顺序结算死亡。`,
+          reference: { action: 'madness-death', targets: [marked.first, marked.second] },
           candidates, count: { min: 0, max: candidates.length },
         });
         if (!ctx.ability.active || impaired(ctx)) return;

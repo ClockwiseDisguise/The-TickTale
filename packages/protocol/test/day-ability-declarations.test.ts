@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { dayAbilitySchema, gameActionSchema, gameSchema } from '../src/dto/game.js';
 
+it('accepts a madness judgment without a written reason', () => {
+  expect(gameActionSchema.safeParse({ type: 'judgeMadness', target: 2, evidence: '', intentId: 'madness-no-reason' }).success).toBe(true);
+  expect(gameActionSchema.safeParse({ type: 'judgeMadness', target: 2, evidence: '\u0000', intentId: 'madness-invalid' }).success).toBe(false);
+});
+
 it('transports an arbitrary plugin action and remaining count without a role catalogue', () => {
   expect(dayAbilitySchema.parse({role: 'unlisted-researcher', epoch: 'new-instance', remaining: 9}))
     .toEqual({role: 'unlisted-researcher', epoch: 'new-instance', remaining: 9});

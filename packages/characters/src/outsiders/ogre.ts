@@ -1,10 +1,11 @@
 import { defineCharacter } from '../define-character.js';
-import { playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { firstInformationHooks } from '../ability/experimental-information.js';
 import type { NightContext } from '@ticktale/core';
 async function chooseFriend(ctx: NightContext): Promise<void> {
   await ctx.action.run('friend', async () => {
     const target = await ctx.choose.player({ prompt: '食人魔：选择另一名玩家，你变成其阵营且通常不会获知结果', candidates: ctx.players.filter(p => p.seat !== ctx.self.seat).map(playerRef) });
+    await confirmAction(ctx, { action: 'friend', targets: [target.seat], impaired: impaired(ctx) });
     const registered = await ctx.registration.identity(target, 'alignment', 'selectedRole');
     const alignment = await ctx.interactions.alignmentDecision({ target, alignment: registered.alignment });
     // The exception is drunkenness/poison, never simulated abilities.

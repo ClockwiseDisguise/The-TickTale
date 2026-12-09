@@ -1,6 +1,6 @@
 import type {NightContext,PluginContext} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
-import {playerRef} from '../ability/ability.js';
+import {confirmAction,playerRef} from '../ability/ability.js';
 
 async function care(ctx:NightContext):Promise<void> {
   if(ctx.ability.mode!=='actual'||typeof ctx.gameFlags.get('lil-monsta.permanentHolder')==='number'||ctx.gameFlags.get('lil-monsta.careNight')===ctx.nightNumber) return;
@@ -9,8 +9,9 @@ async function care(ctx:NightContext):Promise<void> {
   const candidates=ctx.interactions.playerChoiceCandidates({candidates:ctx.players.map(playerRef),count:1});
   await ctx.action.run('caretaking',async()=>{
     let seat:number|undefined;
+    let storytellerSelected=false;
     if(ctx.interactions.informationPrerequisite('lil-monsta.magician')===true) {
-      const picked=await ctx.storyteller.decide({type:'choosePlayer',prompt:'小怪宝与魔术师：说书人指定照看的爪牙',candidates:minions.filter(player=>candidates.some(candidate=>candidate.seat===player.seat)).map(playerRef),count:{min:1,max:1}});seat=picked[0]?.seat;
+      const picked=await ctx.storyteller.decide({type:'choosePlayer',prompt:'小怪宝与魔术师：说书人指定照看的爪牙',candidates:minions.filter(player=>candidates.some(candidate=>candidate.seat===player.seat)).map(playerRef),count:{min:1,max:1}});seat=picked[0]?.seat;storytellerSelected=true;
     } else if(ctx.interactions.informationPrerequisite('lil-monsta.poppy-grower')===true) {
       for(const minion of minions.filter(player=>candidates.some(candidate=>candidate.seat===player.seat))) {
         const choices=await ctx.collectChoices({seats:[minion.seat],mode:'sequential',visibility:'sealed',prompt:'小怪宝：你是否愿意照看？',questionFor:()=>({type:'option',options:[{id:'yes',label:'照看'},{id:'no',label:'不照看'}]})});
@@ -21,7 +22,9 @@ async function care(ctx:NightContext):Promise<void> {
       const values=[...choices.values()];
       if(typeof values[0]==='number'&&values.every(value=>value===values[0])) seat=values[0];
     }
-    if(seat===undefined) {const picked=await ctx.storyteller.decide({type:'choosePlayer',prompt:'小怪宝：意见未能一致，由说书人指定照看者',candidates,count:{min:1,max:1}});seat=picked[0]?.seat;}
+    if(seat===undefined) {const picked=await ctx.storyteller.decide({type:'choosePlayer',prompt:'小怪宝：意见未能一致，由说书人指定照看者',candidates,count:{min:1,max:1}});seat=picked[0]?.seat;storytellerSelected=true;}
+    if(seat!==undefined&&!storytellerSelected) await confirmAction(ctx,{action:'caretaking',targets:[seat]});
+    if(!ctx.ability.active||typeof ctx.gameFlags.get('lil-monsta.permanentHolder')==='number') return;
     if(seat!==undefined) {ctx.setDemonHolder(seat);await ctx.update(draft=>{draft.state.lilMonstaInitialized=true;});await ctx.interactions.emit({type:'reconcile'});}
   });
 }
@@ -34,7 +37,7 @@ async function kill(ctx:NightContext):Promise<void> {
   });
 }
 async function succession(ctx:PluginContext):Promise<void> {await ctx.interactions.emit({type:'reconcile'});}
-export const lilMonsta=defineCharacter('lil-monsta','小怪宝',{team:'demon',firstNightOrder:3,order:173,setup:{virtual:true,noStartingDemon:true,minionDelta:1,deferDemonNeighbor:true},recognition:{project:()=>undefined},hooks:{
+export const lilMonsta=defineCharacter('lil-monsta','小怪宝',{team:'demon',firstNightOrder:3,order:173,setup:{virtual:true,noStartingDemon:true,minionDelta:1,deferDemonNeighbor:true},recognition:{project:(_ctx,plan)=>plan.audience==='minions'?{...plan,demons:[]}:undefined},hooks:{
   planRoleMutation:async(source,mutation,before)=>{
     const chooseMinion=source.interactions.informationPrerequisite('lil-monsta.chooseMinion')===true;
     const role=chooseMinion?await source.chooseFor(before).role({prompt:'帽匠与小怪宝：选择自己变成的爪牙角色',candidates:source.scriptRoles.filter(role=>role.team==='minion'&&!source.players.some(player=>player.seat!==before.seat&&player.role===role.id)).map(role=>({...role,name:role.id}))}):undefined;

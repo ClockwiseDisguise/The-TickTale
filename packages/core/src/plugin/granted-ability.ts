@@ -29,6 +29,7 @@ export interface GrantedAbility {
   /** Ability that created this grant. Older saved grants may omit this field. */
   readonly sourceRole?: RoleId;
   readonly firstNightCompleted?: boolean;
+  /** Requires host approval or a fresh player choice; never authorizes host substitution. */
   readonly allowStorytellerOverrideChoice?: boolean;
   readonly id: AbilityInstanceId;
   /** Carrier seat (>= 1 for a real player, 0 for storyteller). */

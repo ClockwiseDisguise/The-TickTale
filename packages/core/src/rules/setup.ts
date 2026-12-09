@@ -1,6 +1,7 @@
 import type { Team } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { SetupCandidateView } from '../plugin/character-plugin.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { validateSetupKernel } from './game-setup.js';
 import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
@@ -34,8 +35,10 @@ export interface SetupSeatWithOutsiderAdjustment extends SetupSeat {
   readonly choices?: Readonly<Record<string, RoleId>>;
 }
 
-export function outsiderAdjustmentAlternatives(role: RoleId, registry: CharacterRegistry): readonly number[] | undefined {
-  const delta = registry.get(role)?.setup?.outsiderDelta;
+export function outsiderAdjustmentAlternatives(role: RoleId, registry: CharacterRegistry,
+  view?: SetupCandidateView, choices: Readonly<Record<string, RoleId>> = {}): readonly number[] | undefined {
+  const setup = registry.get(role)?.setup;
+  const delta = (view ? setup?.dynamic?.(view, choices).outsiderDelta : undefined) ?? setup?.outsiderDelta;
   return Array.isArray(delta) ? delta : undefined;
 }
 

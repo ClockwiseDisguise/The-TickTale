@@ -15,7 +15,7 @@ import { nominateForTest, nominateInRoomForTest } from './day-test-helpers.js';
 const ST = { kind: 'storyteller' } as const;
 const HOST = 'host' as AccountId;
 const ROLES = ['washerwoman', 'librarian', 'investigator', 'monk', 'slayer', 'harpy', 'imp'] as const;
-const ruling = (id = 'madness', target = 2) => ({ type: 'judgeMadness', target, evidence: '公开否认被要求的疯狂', intentId: id } as const);
+const ruling = (id = 'madness', target = 2) => ({ type: 'judgeMadness', target, evidence: '', intentId: id } as const);
 const registry = () => { const value = createTestRegistry(); value.register(harpy); return value; };
 
 async function answerSession(game: GameSession, kind: string, answer: unknown, work: Promise<unknown>) {
@@ -31,8 +31,7 @@ async function session(marks = [2, 3]) {
   await game.start({ gameId: game.gameId, script: { roles: [...ROLES], minPlayers: 7, maxPlayers: 7 },
     seats: ROLES.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
   const night = game.dispatch({ type: 'enterNight' }, ST);
-  await answerSession(game, 'choose', [marks[0]], night);
-  await answerSession(game, 'choose', [marks[1]], night);
+  await answerSession(game, 'choose', marks, night);
   await answerSession(game, 'storyteller', { confirmed: true }, night);
   await night; await game.dispatch({ type: 'enterDay' }, ST);
   return game;
@@ -121,7 +120,7 @@ async function managerRoom(marks = [2, 3], extra: readonly CharacterPlugin[] = [
   await startTestGame(manager, room.id, HOST).completed;
   const night = manager.dispatch(room.id, HOST, { type: 'enterNight' });
   await night.accepted;
-  for (const [kind, answer] of [['choose', [marks[0]]], ['choose', [marks[1]]], ['storyteller', { confirmed: true }]] as const) {
+  for (const [kind, answer] of [['choose', marks], ['storyteller', { confirmed: true }]] as const) {
     await expect.poll(async () => (await manager.pendingDecisions(room.id, HOST)).some(value => value.kind === kind)).toBe(true);
     const question = (await manager.pendingDecisions(room.id, HOST)).find(value => value.kind === kind)!;
     await manager.answerDecision(room.id, kind === 'choose' ? 'p6' as AccountId : HOST, question.id, answer);

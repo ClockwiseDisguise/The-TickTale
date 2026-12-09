@@ -115,7 +115,8 @@ function projectRecognition(form: RecognitionForm): Record<string, unknown> {
   return {
     type: 'recognition',
     audience: form.audience,
-    demon: projectPlayer(form.demon),
+    ...(form.demon ? { demon: projectPlayer(form.demon) } : {}),
+    ...(form.demons ? { demons: form.demons.map(projectPlayer) } : {}),
     minions: form.minions.map(projectPlayer),
   };
 }

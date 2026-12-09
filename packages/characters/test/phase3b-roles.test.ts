@@ -133,14 +133,14 @@ it('a Politician can register evil to a Vizier through the ordinary registration
 });
 
 it('a Philosopher acquiring Banshee receives actual and public repeatable dead rights after a Demon death', async () => {
-  const h = fixture('philosopher', ['banshee'], [philosopher]); h.state.phase = 'night';
+  const h = fixture('philosopher', ['banshee', { confirmed: true }], [philosopher]); h.state.phase = 'night';
   await philosopher.hooks.onFirstNight!(Object.assign(h.ctx(), { nightNumber: 1 }) as NightContext);
   await h.kill(1, true);
   expect(h.policies.actual(1)).toMatchObject({ allowWhileDead: true, maxVotesPerNomination: 2 });
   expect(h.policies.public(1)).toMatchObject({ allowWhileDead: true, maxVotesPerNomination: 2 });
 });
 it('a Philosopher acquiring Golem cannot nominate again after its one accepted nomination', async () => {
-  const h = fixture('philosopher', ['golem'], [philosopher]); h.state.phase = 'night';
+  const h = fixture('philosopher', ['golem', { confirmed: true }], [philosopher]); h.state.phase = 'night';
   await philosopher.hooks.onFirstNight!(Object.assign(h.ctx(), { nightNumber: 1 }) as NightContext);
   h.state.phase = 'day'; await h.nominate(2);
   expect(h.state.players[1]!.alive).toBe(false);
@@ -166,7 +166,7 @@ it('a simulated granted Vizier does not publicly announce a true role', async ()
   expect(h.state.journal.entries.some(entry => entry.event.type === 'ability.announced')).toBe(false);
 });
 it('an ineffective Philosopher Golem never acquires an actual nomination limit', async () => {
-  const h = fixture('philosopher', ['golem'], [philosopher]); h.state.phase = 'night'; await h.poison();
+  const h = fixture('philosopher', ['golem', { confirmed: true }], [philosopher]); h.state.phase = 'night'; await h.poison();
   await philosopher.hooks.onFirstNight!(Object.assign(h.ctx(), {nightNumber: 1}) as NightContext);
   h.state.phase = 'day'; await h.nominate(2);
   expect(h.state.players[1]!.alive).toBe(true);

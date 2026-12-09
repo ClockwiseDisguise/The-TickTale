@@ -65,7 +65,7 @@ describe('King', () => {
     const h = harness([], [{}, {}, {}, { alive: true }]);
     await king.hooks.onNight!(h.night());
     expect(h.received(1)).toEqual([]);
-    expect(h.questions).toEqual([]);
+    expect(h.questions).toMatchObject([{type:'freeform',form:{type:'confirmation'},reference:{action:'revealKing',targets:[2]}}]);
   });
 
   it('rejects a character that is only dead while healthy', async () => {

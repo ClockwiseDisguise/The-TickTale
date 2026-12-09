@@ -52,6 +52,16 @@ async function pending(game: GameSession) {
   return game.pending[0]!;
 }
 
+async function firstNight(game: GameSession) {
+  const work = game.dispatch({type:'enterNight'},host);
+  void work.catch(()=>{});
+  const confirmation=await pending(game);
+  expect(confirmation).toMatchObject({kind:'storyteller',question:{roleId:'king',form:{type:'confirmation'}}});
+  expect(receipts(game,demonViewer,'kingKnown')).toEqual([]);
+  game.answer(confirmation.id,{confirmed:true},true);
+  await work;
+}
+
 async function chooseImpTarget(game: GameSession, target: number) {
   const choice = await pending(game);
   expect(choice).toMatchObject({ kind: 'choose', ownerSeat: 5, question: { roleId: 'imp', type: 'choosePlayer' } });
@@ -66,7 +76,7 @@ async function chooseImpTarget(game: GameSession, target: number) {
 it('真实房间仅恶魔与说书人收到国王身份，国王、其他玩家与观众均不可见', async () => {
   const { game } = await room();
   try {
-    await game.dispatch({ type: 'enterNight' }, host);
+    await firstNight(game);
     const expected = { audience: { kind: 'seat', seat: 5 }, event: {
       type: 'information.received', recipientSeat: 5, channel: 'ability',
       actualMessage: { type: 'kingKnown', player: { seat: 1 } },
@@ -89,7 +99,7 @@ it('真实恶魔杀死国王后在238夜序告知唱诗男孩，回执仅本人�
   const { game, boundaries } = await room();
   let night: Promise<unknown> | undefined;
   try {
-    await game.dispatch({ type: 'enterNight' }, host);
+    await firstNight(game);
     await game.dispatch({ type: 'enterDay' }, host);
     night = game.dispatch({ type: 'enterNight' }, host);
     void night.catch(() => {});
@@ -97,7 +107,7 @@ it('真实恶魔杀死国王后在238夜序告知唱诗男孩，回执仅本人�
     const information = await pending(game);
     expect(information).toMatchObject({ kind: 'storyteller', question: {
       actorSeat: 2, roleId: 'choirboy', form: {
-        type: 'information', value: { type: 'choirboyDemon', player: { seat: 5 } },
+        type: 'informationPlan', plan: {options:[{message:{type:'choirboyDemon',player:{seat:5}}}]},
       },
     } });
     expect(boundaries.get(237)).toEqual([]);
@@ -105,7 +115,8 @@ it('真实恶魔杀死国王后在238夜序告知唱诗男孩，回执仅本人�
       expect(receipts(game, viewer, 'choirboyDemon')).toEqual([]);
       expect(JSON.stringify(game.snapshot(viewer))).not.toContain('choirboyDemon');
     }
-    game.answer(information.id, { type: 'choirboyDemon', player: { seat: 5 } }, true);
+    const form=(information.question as {form:import('@ticktale/core').InformationPlanForm}).form;
+    game.answer(information.id, {planId:form.plan.id,revision:form.plan.revision,optionId:form.plan.options[0]!.id}, true);
     await night;
     const expected = { audience: { kind: 'seat', seat: 2 }, event: {
       type: 'information.received', recipientSeat: 2, channel: 'ability', displayRole: 'choirboy',
@@ -133,7 +144,7 @@ it('真实房间由说书人杀死国王不会给唱诗男孩恶魔信息', asyn
   const { game, boundaries } = await room();
   let night: Promise<unknown> | undefined;
   try {
-    await game.dispatch({ type: 'enterNight' }, host);
+    await firstNight(game);
     await game.dispatch({ type: 'enterDay' }, host);
     await game.dispatch({ type: 'storytellerKill', target: 1 }, host);
     night = game.dispatch({ type: 'enterNight' }, host);

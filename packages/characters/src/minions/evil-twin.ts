@@ -1,6 +1,6 @@
 import type { PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 interface TwinRecord {
     seat: number;
     executed?: boolean;
@@ -24,13 +24,17 @@ async function pair(ctx: PluginContext): Promise<void> {
     const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '镜像双子：选择一名对立阵营玩家成为对立双子', candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
     await ctx.update(d => { d.state.evilTwin = { seat: target!.seat, ...(previous?.started || ctx.state.evilTwinStarted===true ? {started:true}: {}) } satisfies TwinRecord; });
 }
-async function recognize(ctx: PluginContext): Promise<void> {
+async function recognize(ctx: PluginContext, review = false): Promise<void> {
     await pair(ctx);
     const r = record(ctx);
     if (!r || !ctx.ability.active || impaired(ctx))
         return;
-    const buddy = ctx.players.find(p => p.seat === r.seat)!;
+    let buddy = ctx.players.find(p => p.seat === r.seat)!;
     if(r.announced && r.partnerRole===buddy.role)return;
+    if (review) await confirmAction(ctx, { action: 'twinRecognition', targets: [ctx.self.seat, buddy.seat] });
+    if (!ctx.ability.active || impaired(ctx) || record(ctx)?.seat !== buddy.seat) return;
+    buddy = ctx.players.find(p => p.seat === r.seat)!;
+    if (record(ctx)?.announced && record(ctx)?.partnerRole === buddy.role) return;
     ctx.awakenSelf();
     await ctx.informPlayer(playerRef(ctx.self), { type: 'playerRole', player: { seat: buddy.seat }, role: buddy.role });
     await ctx.informPlayer(playerRef(buddy), { type: 'playerRole', player: { seat: ctx.self.seat }, role: ctx.self.role });
@@ -39,7 +43,7 @@ async function recognize(ctx: PluginContext): Promise<void> {
 export const evilTwin = defineCharacter('eviltwin', '镜像双子', {
     team: 'minion', firstNightOrder: 98,
     hooks: {
-        onSetup: pair, onFirstNight: async ctx=>{await ctx.update(d=>{d.state.evilTwinStarted=true;});await pair(ctx);if(record(ctx))await ctx.update(d=>{(d.state.evilTwin as TwinRecord).started=true;});await recognize(ctx);},
+        onSetup: pair, onFirstNight: async ctx=>{const previous=record(ctx);await ctx.update(d=>{d.state.evilTwinStarted=true;});await pair(ctx);if(record(ctx))await ctx.update(d=>{(d.state.evilTwin as TwinRecord).started=true;});await recognize(ctx,!!previous&&previous.seat===record(ctx)?.seat);},
         onDeath: async (ctx, event) => { if (event.tags.includes('execution') && ctx.self.alignment === 'good' && !impaired(ctx) && record(ctx))
             await ctx.update(d => { (d.state.evilTwin as TwinRecord).executed = true; }); },
         onStatusChanged: async (ctx) => { if (!impaired(ctx)){await pair(ctx);if(record(ctx)?.started)await recognize(ctx);} },

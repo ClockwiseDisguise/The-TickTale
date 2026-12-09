@@ -1,6 +1,6 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired } from '../ability/ability.js';
+import { confirmAction, impaired } from '../ability/ability.js';
 
 interface MezephelesRecord { word: string; phraseKey: string; pendingConvertSeat?: number; spent: boolean; }
 const record = (ctx: PluginContext) => ctx.state.mezepheles as MezephelesRecord | undefined;
@@ -20,6 +20,8 @@ async function convert(ctx: NightContext): Promise<void> {
   const current = record(ctx)!;
   if (current.spent || current.pendingConvertSeat === undefined || !ctx.self.alive || !ctx.ability.active) return;
   await ctx.action.run('conversion', async () => {
+    await confirmAction(ctx, { action: 'convert', targets: [current.pendingConvertSeat!], impaired: impaired(ctx) });
+    if (!ctx.self.alive || !ctx.ability.active || record(ctx)?.pendingConvertSeat !== current.pendingConvertSeat || record(ctx)?.spent) return;
     await ctx.update(d => { (d.state.mezepheles as MezephelesRecord).spent = true; });
     const target = ctx.players.find(p => p.seat === current.pendingConvertSeat);
     if (impaired(ctx) || !target) { ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: current.pendingConvertSeat }); return; }

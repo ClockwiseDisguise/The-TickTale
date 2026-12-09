@@ -1,14 +1,17 @@
 import type { AbilityInstanceId, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import { confirmAction } from '../ability/ability.js';
 import { boffinGoodCandidates, boffinMayKnowGift } from '../interactions/boffin/ability-policy.js';
 
 interface Gift { id: AbilityInstanceId; seat: number; role: string; informed?: boolean }
 const record = (ctx: PluginContext) => ctx.state.boffin as Gift | undefined;
 
-async function informGift(ctx: PluginContext): Promise<void> {
+async function informGift(ctx: PluginContext, review = false): Promise<void> {
   const gift = record(ctx);
   if (!gift || gift.informed) return;
+  if (review) await confirmAction(ctx, { action: 'grantAbility', targets: [gift.seat], role: gift.role });
+  if (!ctx.ability.active || !ctx.self.alive || record(ctx)?.id !== gift.id || record(ctx)?.informed) return;
   if (boffinMayKnowGift(ctx)) await ctx.inform({ type: 'abilityGrant', role: gift.role, direction: 'given' });
   const demon = ctx.players.find(p => p.seat === gift.seat);
   if (demon) await ctx.informPlayer(demon, { type: 'abilityGrant', role: gift.role, direction: 'received' });
@@ -37,7 +40,7 @@ export const boffin = defineCharacter('boffin', '科学怪人', {
   team: 'minion', firstNightOrder: 6,
   hooks: {
     onSetup: ctx => synchronize(ctx, false),
-    onFirstNight: async ctx => { await synchronize(ctx, false); await informGift(ctx); },
+    onFirstNight: async ctx => { const previous = record(ctx); await synchronize(ctx, false); await informGift(ctx, !!previous && previous.id === record(ctx)?.id); },
     onRoleChanged: ctx => synchronize(ctx, true),
     onOtherDeath: ctx => synchronize(ctx, true),
     onAbilityLost: async ctx => { await ctx.update(d => { delete d.state.boffin; }); },

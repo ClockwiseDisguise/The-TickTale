@@ -48,7 +48,7 @@ it('lets the storyteller review granted choices before final target reactions', 
     { id: 'target', team: 'townsfolk', hooks: { onChosen: async ctx => { seen.push(ctx.self.seat); } } },
   ]);
   const state = testState('night', 0, ['source', 'target', 'target'].map((role, index) => testPlayer(index + 1, { role })));
-  const gateway = createStubDecisionGateway([[2], [3]]);
+  const gateway = createStubDecisionGateway([[2], { confirmed: false }, [3], { confirmed: true }]);
   const host = createTestHost(state, registry, gateway);
   const grant = await host.factory.buildContext(state.players[0]!).grantAbility!({ role: 'extra', allowStorytellerOverrideChoice: true });
   const chosen = await host.factory.buildGrantedContext!(grant).choose.player({ prompt: 'choose', candidates: state.players });

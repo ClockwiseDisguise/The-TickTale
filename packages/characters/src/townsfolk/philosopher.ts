@@ -1,6 +1,6 @@
 import type { AbilityInstanceId, CharacterHooks, CharacterPlugin, EffectId, NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
 
@@ -72,6 +72,8 @@ async function act(ctx: NightContext): Promise<void> {
       ctx.action.resolve({ outcome: 'passed' });
       return;
     }
+    await confirmAction(ctx, { action: 'gainAbility', role: selected.id, impaired: impaired(ctx) });
+    if (!ctx.ability.active || !ctx.self.alive) return;
     const effective = !impaired(ctx) && ctx.ability.active;
     await ctx.update(d => {
       d.state.usesRemaining = { ...d.state.usesRemaining, philosopher: 0 };

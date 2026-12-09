@@ -19,6 +19,11 @@ function nightState() {
 }
 
 describe('command surface', () => {
+  it('allows a storyteller madness judgment without a written reason', () => {
+    expect(() => assertCommand(dayState(), { type: 'judgeMadness', actor: storyteller, target: 2,
+      evidence: '', intentId: 'madness-no-reason' })).not.toThrow();
+  });
+
   it('accepts every storyteller command while the game is running', () => {
     const day = dayState();
     expect(() => assertCommand(day, { type: 'endDay', actor: storyteller })).not.toThrow();

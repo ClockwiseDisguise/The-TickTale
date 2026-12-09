@@ -1,6 +1,6 @@
 import type {NightContext,PluginContext,IdentityRegistrationEvent,RegisteredIdentity} from '@ticktale/core';
 import {defineCharacter,characterName} from '../define-character.js';
-import {impaired,playerRef} from '../ability/ability.js';
+import {confirmAction,impaired,playerRef} from '../ability/ability.js';
 import {comesFromGrantedRole} from '../interactions/granted-source.js';
 
 async function bluffs(ctx:NightContext):Promise<void> {
@@ -25,6 +25,8 @@ async function summon(ctx:NightContext):Promise<void> {
     const target=noPlayer?(await ctx.storyteller.decide({type:'choosePlayer',prompt:'召唤师：由说书人决定成为恶魔的玩家',candidates,count:{min:1,max:1}}))[0]!:await ctx.choose.player({prompt:'召唤师：选择将成为邪恶恶魔的玩家',candidates});
     const roleChoices=choices.filter(role=>ctx.interactions.allowsRoleChange(target,role.id));
     selected??=ctx.self.seat===0?await ctx.storyteller.decide({type:'chooseRole',prompt:'说书人召唤师：选择恶魔角色',candidates:roleChoices}):await ctx.choose.role({prompt:'召唤师：选择恶魔角色',candidates:roleChoices});
+    if(ctx.self.seat>0) await confirmAction(ctx,{action:'summon',targets:[target.seat],role:selected.id,impaired:impaired(ctx)});
+    if(!ctx.ability.active||(!ctx.self.alive&&ctx.self.seat!==0)) return;
     await ctx.update(draft=>{draft.state.summonerAttempted=true;});
     if(impaired(ctx)||!ctx.ability.active||(!ctx.self.alive&&ctx.self.seat!==0)) return;
     await ctx.update(draft=>{draft.state.summonerCreated=true;});

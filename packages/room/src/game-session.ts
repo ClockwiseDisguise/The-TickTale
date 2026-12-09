@@ -611,7 +611,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           ...(metadata.timeoutMs !== undefined ? { deadlineAt: startedAt + metadata.timeoutMs } : {}), drafts: new Map(), decisions: new Set() }; choiceGroups.set(metadata.id, group); }
         group.decisions.add(decision.id);
       }
-      if (!decision.group && !deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
+      if (!decision.group && !(decision.question as { playerOnly?: boolean }).playerOnly && !deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
         choiceDeadlines.set(decision.id, now() + times.night * 1000);
       }
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {

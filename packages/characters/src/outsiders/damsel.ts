@@ -1,10 +1,13 @@
 import type { EffectId, NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { maintainDamselPoison } from '../interactions/damsel/poison.js';
 
 async function introduce(ctx: NightContext): Promise<void> {
   await maintainDamselPoison(ctx);
+  if (!ctx.self.alive || !ctx.ability.active || ctx.state.damselIntroduced) return;
+  const minions = ctx.players.filter(p => p.team === 'minion');
+  if (minions.length) await confirmAction(ctx, { action: 'introduceDamsel', targets: minions.map(player => player.seat), impaired: impaired(ctx) });
   if (!ctx.self.alive || !ctx.ability.active || ctx.state.damselIntroduced) return;
   await ctx.update(d => { d.state.damselIntroduced = true; });
   if (impaired(ctx)) return;

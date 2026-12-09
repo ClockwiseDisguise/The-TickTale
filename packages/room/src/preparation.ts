@@ -120,6 +120,7 @@ export function evaluateRequirementCandidates(
 }
 
 function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingChoice[] {
+  const view = setupCandidateView(room, registry);
   return sortedPresets(room).flatMap((preset) => {
     const pending = requirementsOf(preset.role, registry)
       .filter((requirement) => !requirement.optional && preset.choices?.[requirement.id] === undefined)
@@ -128,7 +129,7 @@ function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingCho
         requirementId: requirement.id,
         prompt: requirement.prompt,
       }));
-    if (preset.outsiderAdjustment === undefined && outsiderAdjustmentAlternatives(preset.role, registry)) {
+    if (preset.outsiderAdjustment === undefined && outsiderAdjustmentAlternatives(preset.role, registry, view, preset.choices)) {
       pending.push({ seat: preset.seat, requirementId: 'outsider-adjustment', prompt: '调整外来者数量' });
     }
     return pending;
@@ -165,12 +166,12 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
   const allSeatsPreset = seats.every((seat) => presets.has(seat));
   const complete = script !== null && seatCountInRange && allSeatsPreset;
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
-  // 公开的 `assignmentValid` 只描述座位表本身；准备期选择是否齐全不进这个
-  // 布尔值（选项候选会点名角色），但它必须参与 `canStart`，否则界面会
-  // 允许一个 `startSeats` 必然拒绝的开局。
+  // 已选设置参与配比校验；尚未填写的必选项只阻止开局，不使座位表失效。
   const assignmentValid = script !== null && complete && validateSetup({
     script: toSetupScript(script),
     seats: assignment,
+    setupChoices: setupChoices(room),
+    outsiderChoices: outsiderChoicesFromPresets(room.rolePresets),
   }, { registry }).issues.every(issue => issue.code === 'setup-choice-required');
   const pending = pendingChoices(room, registry);
   const choicesSettled = script !== null && assignmentValid && pending.length === 0
@@ -205,7 +206,7 @@ export function roomSetupView(room: Room, registry: CharacterRegistry): RoomSetu
 export function roomConfigurationView(room: Room, registry: CharacterRegistry): RoomConfigurationView {
   const view = setupCandidateView(room, registry);
   const rolePresets: RoomRolePresetView[] = sortedPresets(room).map((preset) => {
-    const options = outsiderAdjustmentAlternatives(preset.role, registry);
+    const options = outsiderAdjustmentAlternatives(preset.role, registry, view, preset.choices);
     return {
       seat: preset.seat,
       role: preset.role,

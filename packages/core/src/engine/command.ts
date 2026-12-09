@@ -260,7 +260,7 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
       return;
     case 'judgeMadness':
       assertSeat(state, command.target, 'target');
-      if (typeof command.evidence !== 'string' || !command.evidence.trim() || command.evidence.length > 4096 || typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('madness requires evidence and a stable intentId');
+      if (typeof command.evidence !== 'string' || command.evidence.length > 4096 || typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('invalid madness judgment');
       return;
     case 'nominate':
       assertSeat(state, command.nominee, 'nominee');

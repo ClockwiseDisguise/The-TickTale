@@ -1,18 +1,23 @@
 import type { GameInformation, NightContext, PluginContext, RegistrationPlanChoice } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
+import { confirmAction, forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
 import { deliverInformationPlan, type InformationOutcome } from '../ability/information-plan.js';
 
 /** The penalty is real third-party information, never a simulated King's output. */
-async function notifyDemons(ctx: PluginContext): Promise<void> {
+async function notifyDemons(ctx: PluginContext, review = false): Promise<void> {
   if (ctx.clock.phase !== 'night' || !ctx.self.alive || !ctx.ability.active || impaired(ctx)) return;
   for (const demon of ctx.demons().filter(player => (player.actualAlive ?? player.alive))) {
     const key = `${demon.seat}:${ctx.abilityInstanceIdFor(demon)}`;
     const known = (ctx.state.kingKnownDemons as readonly string[] | undefined) ?? [];
     if (known.includes(key)) continue;
     await ctx.action.run('revealKing', async () => {
+      if (review) await confirmAction(ctx, { action: 'revealKing', targets: [demon.seat] });
+      const currentDemon = ctx.demons().find(player => player.seat === demon.seat && (player.actualAlive ?? player.alive));
+      if (!ctx.self.alive || !ctx.ability.active || impaired(ctx) || !currentDemon
+        || key !== `${currentDemon.seat}:${ctx.abilityInstanceIdFor(currentDemon)}`
+        || (ctx.state.kingKnownDemons as readonly string[] | undefined)?.includes(key)) return;
       await ctx.informAbilityPlayer(playerRef(demon), { type: 'kingKnown', player: informationRef(ctx.self) });
-      await ctx.update(draft => { draft.state.kingKnownDemons = [...known, key]; });
+      await ctx.update(draft => { draft.state.kingKnownDemons = [...((draft.state.kingKnownDemons as readonly string[] | undefined) ?? []), key]; });
       ctx.action.resolve({ outcome: 'effective', targetSeat: demon.seat });
     });
   }
@@ -54,7 +59,7 @@ async function learnAliveRole(ctx: NightContext): Promise<void> {
 }
 
 async function act(ctx: NightContext): Promise<void> {
-  await notifyDemons(ctx);
+  await notifyDemons(ctx, true);
   await learnAliveRole(ctx);
 }
 
@@ -65,13 +70,13 @@ async function clear(ctx: PluginContext): Promise<void> {
 export const king = defineCharacter('king', '国王', {
   team: 'townsfolk', firstNightOrder: 32, order: 286,
   hooks: {
-    onFirstNight: notifyDemons,
+    onFirstNight: ctx => notifyDemons(ctx, true),
     onNight: act,
     // The first-night slot only reveals the King to the Demon. Learning still happens late.
     onNightSchedule: view => view.nightNumber === 1 ? [{ order: 286, action: learnAliveRole }]
-      : [{order:32,action:notifyDemons}],
-    onRoleChanged: notifyDemons,
-    onStatusChanged: notifyDemons,
+      : [{order:32,action:ctx => notifyDemons(ctx, true)}],
+    onRoleChanged: ctx => notifyDemons(ctx),
+    onStatusChanged: ctx => notifyDemons(ctx),
     onAbilityLost: clear,
     onRevived: async ctx => { await clear(ctx); await notifyDemons(ctx); },
   },

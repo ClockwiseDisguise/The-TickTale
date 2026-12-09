@@ -1,4 +1,5 @@
 import { createHumanRoom } from './test-kit.js';
+import { alchemist } from '../../characters/src/townsfolk/alchemist.js';
 import type {
   AccountId, CharacterPlugin, CharacterRegistry, RandomSource, RoleId, RoomId,
 } from '@ticktale/core';
@@ -135,6 +136,18 @@ function isAdjacent(left: number, right: number, count: number) {
 }
 
 describe('final setup configuration', () => {
+  it('exposes the prepared Alchemist Godfather adjustment and accepts its resolved composition', () => {
+    const registry = choiceRegistry();
+    registry.register(alchemist);
+    registry.register({ id: 'godfather', team: 'minion', hooks: {}, setup: { outsiderDelta: [-1, 1] } });
+    const room = craftRoom({ seat: 1, role: 'alchemist', choices: { ability: 'godfather' } });
+    room.script = { ...CHOICE_SCRIPT, roles: [...CHOICE_SCRIPT.roles, 'alchemist', 'godfather'] };
+    const pending = roomConfigurationView(room, registry);
+    expect(pending.rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1] });
+    expect(pending.pendingChoices).toContainEqual(expect.objectContaining({ seat: 1, requirementId: 'outsider-adjustment' }));
+    room.rolePresets[0] = { ...room.rolePresets[0]!, outsiderAdjustment: -1 };
+    expect(roomConfigurationView(room, registry).readiness.canStart).toBe(true);
+  });
   it('shows a pending outsider adjustment and the resolved zero adjustment in private configuration', () => {
     const registry = choiceRegistry();
     registry.register({ id: 'variable', team: 'townsfolk', hooks: {}, setup: { outsiderDelta: [0, 1] } });

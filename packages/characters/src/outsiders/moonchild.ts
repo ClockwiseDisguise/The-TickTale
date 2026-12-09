@@ -1,5 +1,5 @@
 import type { DeathEvent, NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
-import { impaired } from '../ability/ability.js';
+import { confirmAction, impaired } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { deathDeclarationStages } from '../ability/day-knowledge.js';
 
@@ -106,9 +106,11 @@ async function killPending(ctx: NightContext): Promise<void> {
   const record = moonchildRecord(ctx);
   if (!record?.resolved) return;
   const targetSeat = record.targetSeat;
-  await writeRecord(ctx, undefined);
-  if (targetSeat === undefined) return;
+  if (targetSeat === undefined || !ctx.players.some(player => player.seat === targetSeat && player.alive)) { await writeRecord(ctx, undefined); return; }
   return ctx.action.run('deathKill', async () => {
+    await confirmAction(ctx, {action: 'kill', targets: [targetSeat], ...await ctx.preview.death({seat:targetSeat,alive:true})});
+    if (moonchildRecord(ctx)?.targetSeat !== targetSeat) return;
+    await writeRecord(ctx, undefined);
     await deathKill(ctx, targetSeat);
   });
 }

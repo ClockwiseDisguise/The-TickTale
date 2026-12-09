@@ -23,11 +23,11 @@ async function harness(selected: readonly number[], marks = [2, 3], extra: reado
     testPlayer(4, { role: 'imp', alignment: 'evil' }),
     testPlayer(5, { role: 'villager' }), testPlayer(6, { role: 'villager' }),
   ]);
-  const gateway = createStubDecisionGateway([[marks[0]], [marks[1]], [...selected]], { autoConfirm: true });
+  const gateway = createStubDecisionGateway([[...marks], [...selected]], { autoConfirm: true });
   const host = createTestHost(state, registry, gateway);
   const loop = createGameLoop({ state, registry, gateway, deathResolver: host.deathResolver, contexts: host.factory });
   await loop.start(); await loop.enterDay();
-  const judge = (id = 'ruling') => loop.judgeMadness(marks[0]!, '公开否认被要求的疯狂', id);
+  const judge = (id = 'ruling') => loop.judgeMadness(marks[0]!, '', id);
   const deaths = () => state.journal.entries.flatMap(entry => entry.event.type === 'life.changed' && !entry.event.alive ? [entry.event.seat] : []);
   const announced = () => state.journal.entries.flatMap(entry => entry.audience.kind === 'public' && entry.event.type === 'life.announced' && !entry.event.alive ? [entry.event.seat] : []);
   return { ...host, state, registry, loop, judge, deaths, announced };

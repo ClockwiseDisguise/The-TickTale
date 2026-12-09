@@ -168,8 +168,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
       }),
     ).values()].sort((a, b) => a.seat - b.seat)
     : [];
-  const defaultOptionId = options.defaultOnlyWhenUnique ? planOptions.length === 1 ? planOptions[0]!.id : undefined
-    : !forced ? planOptions.find(option => informationEqual(option.message, options.actual))?.id : planOptions.length === 1 ? planOptions[0]!.id : undefined;
+  const defaultOptionId = planOptions.length === 1 ? planOptions[0]!.id : undefined;
   const plan: InformationPlan = { id, revision: registration.revision, actionId: ctx.action.id!, options: planOptions, defaultVariantByOption,
     ...(defaultOptionId ? { defaultOptionId } : {}) };
   const form: InformationPlanForm = { type: 'informationPlan', plan,

@@ -732,10 +732,28 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       if (!awakened.includes(self.seat)) awakened.push(self.seat);
     };
 
+    let approvedChoice: { actionId: string; targets?: readonly number[]; role?: string; playerApproved?: true } | undefined;
     function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
     function decideFor<TQuestion extends StorytellerQuestion>(question: TQuestion): Promise<StorytellerAnswer<TQuestion>>;
     async function decideFor(question: StorytellerQuestion): Promise<unknown> {
       const presentation = nextPresentation();
+      if (question.type === 'freeform' && question.form?.type === 'confirmation'
+        && approvedChoice?.playerApproved && approvedChoice.actionId === presentation.actionId) {
+        const approved = approvedChoice;
+        const preview = question.reference && typeof question.reference === 'object' && !Array.isArray(question.reference)
+          ? question.reference as Record<string, unknown> : {};
+        const targets = Array.isArray(preview.targets) ? preview.targets : undefined;
+        const role = typeof preview.role === 'string' ? preview.role : undefined;
+        const soberPass = preview.action === 'selfDrunk' && preview.drunk === false && approved.targets?.length === 0
+          && targets?.length === 1 && targets[0] === self.seat;
+        if (preview.action !== 'reviewChoice' && (targets !== undefined || role !== undefined || approved.targets?.length === 0)
+          && (soberPass || (targets ? targets.length === approved.targets?.length && targets.every((seat, i) => seat === approved.targets![i])
+            : !approved.targets?.length))
+          && role === approved.role) {
+          approvedChoice = undefined;
+          return question.schema.parse({ confirmed: true });
+        }
+      }
       const { actorSeat: _requestedActor, ...content } = question;
       const attributed = { ...content, presentation, ...(isStoryteller ? {} : { actorSeat: self.seat }), roleId: ability.role };
       if (question.type === 'freeform' && question.form?.type === 'grimoire') {
@@ -761,7 +779,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         });
       }
       const answer = await decide(attributed);
-      const recorded = question.type === 'freeform' && question.form?.type === 'madness' ? (answer as {execute:boolean}).execute : question.type === 'freeform' && question.form?.type === 'confirmation' ? true : question.type === 'choosePlayer'
+      if (granted?.allowStorytellerOverrideChoice && question.type === 'choosePlayer') approvedChoice = {
+        ...(approvedChoice?.actionId === presentation.actionId ? approvedChoice : {}),
+        actionId: presentation.actionId, targets: (answer as readonly PlayerRef[]).map(player => player.seat),
+      };
+      const choiceReview = question.type === 'freeform' && question.reference && typeof question.reference === 'object'
+        && 'action' in question.reference && question.reference.action === 'reviewChoice';
+      const recorded = question.type === 'freeform' && question.form?.type === 'madness' ? (answer as {execute:boolean}).execute : question.type === 'freeform' && question.form?.type === 'confirmation' ? choiceReview ? (answer as {confirmed:boolean}).confirmed : true : question.type === 'choosePlayer'
         ? (answer as readonly PlayerRef[]).map(player => player.seat)
         : question.type === 'chooseRole' ? (answer as Role).id : answer;
       emitTruth(journalEventSchema.parse({
@@ -908,6 +932,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       if (channel === 'ability' && recipientSeat === self.seat) markWake();
       recordGameEvent(state, {
         audience: {kind: 'seat', seat: recipientSeat},
+        ...(recipientSeat === self.seat ? {actorSeat: self.seat} : {}),
         ...(actionId ? {actionId} : {}),
         presentation: nextPresentation(),
         event: {
@@ -986,22 +1011,30 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             });
           },
           targets => notifyChosen(targets),
-          {}, nextPresentation,
+          granted?.allowStorytellerOverrideChoice ? { playerOnly: true } : {}, nextPresentation,
           granted?.allowStorytellerOverrideChoice ? async (question, selected) => {
             if (!ability.active) throw new EngineContextError('choice ability is no longer active');
-            if (question.type === 'choosePlayer') {
-              const picked = selected as readonly PlayerRef[];
-              if (!picked.length) return picked;
-              const seats = new Set(picked.map(player => player.seat));
-              return decideFor({ ...question, roleId: ability.role,
-                prompt: `玩家选择了 ${[...seats].join('、')} 号，请确认或要求改选。${question.prompt}`,
-                candidates: [...question.candidates.filter(player => seats.has(player.seat)), ...question.candidates.filter(player => !seats.has(player.seat))] });
-            }
-            if (!selected) return selected;
-            const picked = selected as Role;
-            return decideFor({ ...question, roleId: ability.role,
-              prompt: `玩家选择了 ${picked.name}，请确认或要求改选。${question.prompt}`,
-              candidates: [picked, ...question.candidates.filter(candidate => candidate.id !== picked.id)] });
+            const targets = question.type === 'choosePlayer' ? (selected as readonly PlayerRef[]).map(player => player.seat) : undefined;
+            const role = question.type === 'chooseRole' ? (selected as Role | undefined)?.id : undefined;
+            const previous = approvedChoice?.actionId === question.presentation?.actionId ? approvedChoice : undefined;
+            const displayTargets = question.type === 'choosePlayer' ? targets : previous?.targets;
+            const displayRole = question.type === 'chooseRole' ? role : previous?.role;
+            const answer = await decideFor({ type: 'freeform', form: { type: 'confirmation' },
+              prompt: '请确认玩家的选择，或让玩家重新进行选择。',
+              reference: { action: 'reviewChoice', ...(displayTargets ? { targets: displayTargets } : {}), ...(displayRole ? { role: displayRole } : {}),
+                ...(question.presentation ? { choice: { actionId: question.presentation.actionId, stepIndex: question.presentation.stepIndex } } : {}) },
+              schema: { parse(value: unknown) {
+                if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1
+                  || typeof (value as { confirmed?: unknown }).confirmed !== 'boolean') throw new EngineContextError('choice review requires { confirmed: boolean }');
+                return { confirmed: (value as { confirmed: boolean }).confirmed };
+              } },
+            });
+            if (!ability.active) throw new EngineContextError('choice ability is no longer active');
+            if (answer.confirmed && question.presentation) approvedChoice = {
+              ...previous, actionId: question.presentation.actionId, playerApproved: true,
+              ...(question.type === 'choosePlayer' ? { targets } : { role }),
+            };
+            return answer.confirmed;
          } : undefined,
           (candidates, count) => context.interactions.playerChoiceCandidates({ candidates, count }),
           granted?.hiddenFromOwner === true,
@@ -1490,7 +1523,7 @@ function createChooseContext(
   selected: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
   origin: PlayerChoiceOrigin = {},
   nextPresentation?: () => ActionPresentationRef,
-  review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<unknown>,
+  review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<boolean>,
   filterPlayers?: (candidates: readonly PlayerRef[], count: number) => readonly PlayerRef[],
   concealSource = false,
   validatePlayers?: (targets: readonly PlayerRef[]) => boolean,
@@ -1501,32 +1534,36 @@ function createChooseContext(
   ): Promise<readonly PlayerRef[]> {
     const candidates = filterPlayers ? filterPlayers(options.candidates, count.max) : options.candidates;
     const prompt = concealSource ? count.max === 1 ? '请选择一名玩家' : `请选择 ${count.max} 名玩家` : options.prompt;
-    const question: ChoosePlayerQuestion = {
-      ...(nextPresentation ? { presentation: nextPresentation() } : {}),
-      ...origin,
-      ...choicePresentationFor(options),
-      actorSeat: self.seat, roleId: self.role,
-      type: 'choosePlayer',
-      prompt,
-      candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
-      count: structuredClone(count),
-    };
-    let picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
-      kind: 'choose',
-      ownerSeat: self.seat,
-      id: nextDecisionId(),
-      question,
-      parse: (answer) => {
-        const targets = parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count);
-        if (validatePlayers?.(targets) === false) throw new EngineContextError('choice violates an active constraint');
-        return targets;
-      },
-    });
-    if (review) picked = parsePlayerChoices(await review(question, picked), candidates, count);
-    if (validatePlayers?.(picked) === false) throw new EngineContextError('reviewed choice violates an active constraint');
-    record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
-    await observePlayerChoice(options, picked, selected);
-    return picked;
+    let reselect = false;
+    for (;;) {
+      const question: ChoosePlayerQuestion = {
+        ...(nextPresentation ? { presentation: nextPresentation() } : {}),
+        ...origin,
+        ...choicePresentationFor(options),
+        actorSeat: self.seat, roleId: self.role,
+        type: 'choosePlayer',
+        prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
+        ...(reselect ? { reselect: true } : {}),
+        candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
+        count: structuredClone(count),
+      };
+      const picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
+        kind: 'choose',
+        ownerSeat: self.seat,
+        id: nextDecisionId(),
+        question,
+        parse: (answer) => {
+          const targets = parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count);
+          if (validatePlayers?.(targets) === false) throw new EngineContextError('choice violates an active constraint');
+          return targets;
+        },
+      });
+      if (review && !await review(question, picked)) { reselect = true; continue; }
+      if (validatePlayers?.(picked) === false) throw new EngineContextError('reviewed choice violates an active constraint');
+      record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
+      await observePlayerChoice(options, picked, selected);
+      return picked;
+    }
   }
 
   function choosePlayer(
@@ -1566,34 +1603,39 @@ function createChooseContext(
   async function chooseRole(
     options: ChooseRoleOptions & { readonly optional?: boolean },
   ): Promise<Role | undefined> {
-    const question: ChooseRoleQuestion = {
-      ...(nextPresentation ? { presentation: nextPresentation() } : {}),
-      ...origin,
-      ...choicePresentationFor(options),
-      actorSeat: self.seat, roleId: self.role,
-      type: 'chooseRole',
-      optional: options.optional === true,
-      prompt: concealSource ? '请选择一个角色' : options.prompt,
-      candidates: options.candidates,
-    };
-    let picked = await gateway.open<ChooseRoleQuestion, Role | undefined>({
-      kind: 'choose',
-      ownerSeat: self.seat,
-      id: nextDecisionId(),
-      question,
-      parse: (answer) => {
-        if (answer === null || answer === undefined) {
-          if (options.optional) {
-            return undefined;
+    let reselect = false;
+    for (;;) {
+      const prompt = concealSource ? '请选择一个角色' : options.prompt;
+      const question: ChooseRoleQuestion = {
+        ...(nextPresentation ? { presentation: nextPresentation() } : {}),
+        ...origin,
+        ...choicePresentationFor(options),
+        actorSeat: self.seat, roleId: self.role,
+        type: 'chooseRole',
+        optional: options.optional === true,
+        prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
+        ...(reselect ? { reselect: true } : {}),
+        candidates: options.candidates,
+      };
+      const picked = await gateway.open<ChooseRoleQuestion, Role | undefined>({
+        kind: 'choose',
+        ownerSeat: self.seat,
+        id: nextDecisionId(),
+        question,
+        parse: (answer) => {
+          if (answer === null || answer === undefined) {
+            if (options.optional) {
+              return undefined;
+            }
+            throw new EngineContextError('role choice requires an answer');
           }
-          throw new EngineContextError('role choice requires an answer');
-        }
-        return canonicalRole(answer, options.candidates);
-      },
-    });
-    if (review && picked) picked = canonicalRole(await review(question, picked), options.candidates);
-    record('role',picked ? {role:picked.id}:undefined,question.presentation,choicePresentationFor(question));
-    return picked;
+          return canonicalRole(answer, options.candidates);
+        },
+      });
+      if (review && !await review(question, picked)) { reselect = true; continue; }
+      record('role',picked ? {role:picked.id}:undefined,question.presentation,choicePresentationFor(question));
+      return picked;
+    }
   }
 
   return { player: choosePlayer, players: choosePlayers, role: chooseRole };

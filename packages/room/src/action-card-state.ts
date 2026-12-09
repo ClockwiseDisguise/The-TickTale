@@ -127,6 +127,22 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     }
     if (decision.kind === 'storyteller') {
       const raw = answer !== null && typeof answer === 'object' && !Array.isArray(answer) ? answer as Record<string, unknown> : undefined;
+      const reference = question.reference && typeof question.reference === 'object' && !Array.isArray(question.reference)
+        ? question.reference as Record<string, unknown> : {};
+      if (reference.action === 'reviewChoice' && raw?.confirmed === false) {
+        const choice = reference.choice as { actionId?: unknown; stepIndex?: unknown } | undefined;
+        if (typeof choice?.actionId === 'string' && typeof choice.stepIndex === 'number') {
+          const key = keyOf({ actionId: choice.actionId, groupId: choice.actionId, stepIndex: choice.stepIndex });
+          const original = truth.get(key);
+          if (original) {
+            update(original, original.content, 'skipped');
+            for (const records of seats.values()) {
+              const own = records.get(key);
+              if (own) update(own, original.content, 'skipped');
+            }
+          }
+        }
+      }
       const form = question.form;
       let actual: unknown = raw && 'message' in raw ? raw.message : answer;
       if (form?.type === 'informationPlan' && form.plan && raw?.planId === form.plan.id && raw.revision === form.plan.revision)
@@ -163,7 +179,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const action = actions.get(entry.actionId ?? '');
     const eventActor = 'sourceSeat' in event && typeof event.sourceSeat === 'number' ? event.sourceSeat
       : 'ownerSeat' in event && typeof event.ownerSeat === 'number' ? event.ownerSeat : undefined;
-    const eventRole = 'role' in event && typeof event.role === 'string' ? event.role : undefined;
+    const eventRole = 'role' in event && typeof event.role === 'string' ? event.role
+      : event.type === 'information.received' ? event.displayRole : undefined;
     const source: Source = { actorSeat: entry.actorSeat ?? action?.actor ?? eventActor, roleId: action?.system ? undefined : action?.role ?? eventRole };
     if (event.type === 'choice.made' || event.type === 'choice.passed') {
       const content: CardContent = { type: 'selection', seats: event.type === 'choice.made' && 'seats' in event.selection ? [...event.selection.seats] : [],
@@ -223,7 +240,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
         card.revision++;
       }
     } else if (event.type === 'action.resolved' && entry.actionId) {
-      const matching = [...truth.values()].filter(card => card.actionId === entry.actionId && card.stage !== 'delivered');
+      const matching = [...truth.values()].filter(card => card.actionId === entry.actionId && !['delivered', 'skipped'].includes(card.stage));
       if (!matching.length) matching.push(build(key, ref, clock, { type: 'status', key: 'history.settled' }, source));
       for (const card of matching) {
         update(card, card.content, event.outcome === 'passed' ? 'skipped' : 'settled');

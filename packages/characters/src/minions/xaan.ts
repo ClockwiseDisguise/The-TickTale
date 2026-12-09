@@ -1,5 +1,5 @@
 import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
-import { impaired } from '../ability/ability.js';
+import { confirmAction, impaired } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { characterSetupModifiers } from '../setup-modifiers.js';
 
@@ -39,6 +39,8 @@ async function refresh(ctx: PluginContext): Promise<void> {
 async function poison(ctx: NightContext): Promise<void> {
   if (ctx.setup.initialOutsiderCount !== ctx.nightNumber || !ctx.ability.active || ctx.ability.mode === 'simulated') return;
   await ctx.action.run('poison-townsfolk', async () => {
+    await confirmAction(ctx, { action: 'poison', targets: ctx.players.filter(player => player.team === 'townsfolk').map(player => player.seat), impaired: impaired(ctx) });
+    if (!ctx.ability.active) return;
     await ctx.update(draft => { draft.state.xaan ??= { night: ctx.nightNumber, targets: [] } satisfies XaanRecord; });
     await refresh(ctx);
     ctx.action.resolve({ outcome: impaired(ctx) ? 'ineffective' : 'effective' });

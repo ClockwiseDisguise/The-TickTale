@@ -155,6 +155,7 @@ describe('数学家的集中相克证据', () => {
     await lunatic.hooks.onSetup!(h.context(1));
     await lunatic.hooks.onNight!(h.night(1));
     await mathematician.hooks.onNight!(h.night());
+    expect(h.questions.find(question => question.type === 'freeform' && question.form?.type === 'subjectiveInformation')).not.toHaveProperty('form.defaultReference');
     expect(h.reference().truth.count).toBe(0);
     expect(h.reference().uncertainty).toContainEqual(expect.objectContaining({ seat: 1, certainty: 'assisted' }));
   });

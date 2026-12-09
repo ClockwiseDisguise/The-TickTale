@@ -54,6 +54,8 @@ it.each([
   expect(h.received()).toEqual([message]);
   expect(h.state.journal.entries.some(entry => entry.event.type === 'registration.resolved')).toBe(true);
   const plan = h.form().plan;
+  expect(plan.options.length).toBeGreaterThan(1);
+  expect(plan.defaultOptionId).toBeUndefined();
   expect(() => resolveInformationPlanAnswer(plan, { planId: plan.id, revision: plan.revision + 1, optionId: plan.options[0]!.id })).toThrow('stale');
   expect(() => resolveInformationPlanAnswer(plan, { planId: plan.id, revision: plan.revision, optionId: plan.options[0]!.id, registrationVariantId: 'foreign' })).toThrow();
 });

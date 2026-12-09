@@ -1,14 +1,23 @@
-import type { PluginContext } from '@ticktale/core';
+import type { PluginContext, SetupCandidateView } from '@ticktale/core';
 
 export const ALCHEMIST_GUESS_ROLES = ['spy', 'widow', 'wraith'];
 export const alchemistForcedChoiceKey = 'interaction.alchemist.forcedDemonChoice';
 
+function allowedAbility(role: string, inPlay: ReadonlySet<string>, granterRole?: string): boolean {
+  return (!['spy', 'widow', 'wraith', 'marionette', 'organgrinder'].includes(role) || inPlay.has(role))
+    && (role !== 'mastermind' || !inPlay.has(role)) && role !== granterRole;
+}
+
+export function alchemistSetupCandidates(view: SetupCandidateView) {
+  const inPlay = new Set(view.seats.map(seat => seat.role));
+  return view.scriptRoles.filter(role => view.registry.get(role)?.team === 'minion' && allowedAbility(role, inPlay));
+}
+
 export function alchemistCandidates(ctx: PluginContext) {
   const own = ctx.grantedAbilities?.find(g => g.id === ctx.ability.instanceId);
+  const inPlay = new Set(ctx.players.map(player => player.role));
   return ctx.scriptRoles.filter(r => r.team === 'minion'
-    && (!['spy', 'widow', 'wraith', 'marionette', 'organgrinder'].includes(r.id) || ctx.players.some(p => p.role === r.id))
-    && (r.id !== 'mastermind' || !ctx.players.some(p => p.role === 'mastermind'))
-    && r.id !== own?.granter?.role);
+    && allowedAbility(r.id, inPlay, own?.granter?.role));
 }
 
 export function alchemistHasNoBorrowedAbility(role: string): boolean {

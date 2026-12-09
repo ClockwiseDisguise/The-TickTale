@@ -1,6 +1,6 @@
 import type {InteractionRule, PluginContext} from '@ticktale/core';
 import {getInteractionDescription} from '@ticktale/content/interaction-rules';
-import {impaired, playerRef} from '../../ability/ability.js';
+import {confirmAction, impaired, playerRef} from '../../ability/ability.js';
 import {inScriptOrPlay} from './common.js';
 interface Memory {night: number; seen: number[]}
 function memory(ctx: PluginContext, role: string): Memory | undefined {return (ctx.state.leviathanInteractions as Record<string, Memory> | undefined)?.[role];}
@@ -24,6 +24,10 @@ export function leviathanNightBenefit(id: string, role: string, anyAlignment = f
               return eligible;
             },
           });
+          await confirmAction(ctx,{action:'nightBenefit',targets:[target.seat],role,impaired:impaired(ctx)});
+          if(!relevant(ctx,role)||memory(ctx,role)?.night===ctx.clock.nightNumber) return;
+          const current=ctx.players.find(player=>player.seat===target.seat);
+          eligible=eligible&&current?.alive===true&&(anyAlignment||(await ctx.registration.identity(target,'alignment','selectedRole')).alignment==='good');
           await ctx.update(draft => {draft.state.leviathanInteractions = {...(ctx.state.leviathanInteractions as Record<string, Memory> | undefined), [role]: {night: ctx.clock.nightNumber, seen: [...seen, target.seat]}};});
           if (impaired(ctx) || !ctx.ability.active) {ctx.action.resolve({outcome: 'ineffective', reason: 'impaired'}); return;}
           if (!eligible) {ctx.action.resolve({outcome: 'ineffective', reason: 'targetIneligible'}); return;}

@@ -19,6 +19,14 @@ const receiptEvent: Extract<JournalEntry['event'], { type: 'information.received
     actualMessage: { type: 'playerRole', player: { seat: 2 }, role: 'empath' } };
 const receipt = delivery(2, receiptEvent);
 
+it('retains the disclosed source on a standalone Alchemist information receipt', () => {
+  const cards = createActionCardState(() => 'alchemist');
+  cards.observe(delivery(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'alchemist',
+    actualMessage: { type: 'roleInPlay', role: 'witch' } }, { actionId: undefined, actorSeat: 1 }));
+  expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({ displayRoleId: 'alchemist', actorSeat: 1,
+    storytellerDetails: { sourceRoleId: 'alchemist', sourceSeat: 1, recipientSeat: 1 } });
+});
+
 it('preserves a known acquired choice role and the owner identity when the card was created', () => {
   let identity = 'philosopher';
   const cards = createActionCardState(() => identity);

@@ -20,10 +20,9 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
   const displayPlayer = (seat: number) => ({ seat, alive: ctx.players.find(player => player.seat === seat)?.alive ?? false });
   const demons = ctx.random.shuffle(projected.demons).map(displayPlayer);
   const displayedMinions = ctx.random.shuffle(projected.minions).map(displayPlayer);
-  if (!demons.length) return;
   await ctx.storyteller.decide({
     type: 'freeform', prompt: audience === 'minions' ? '向爪牙展示恶魔候选与其他爪牙' : '向恶魔展示爪牙候选',
-    form: { type: 'recognition', audience, demon: demons[0]!, demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
+    form: { type: 'recognition', audience, ...(demons[0] ? { demon: demons[0] } : {}), demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
     schema: { parse(value: unknown) {
       if (value !== true) throw new Error('confirm recognition before sending');
       return true;
@@ -68,7 +67,7 @@ export const evilInformation: SystemAbility = {
     const plans: SystemNightPlan[] = [];
     // One shared Minion Info step, followed by independent Demon Info and bluffs.
     const trigger = requests.length ? requests.map(request => request.id).join('|') : 'initial';
-    if (demons.length && minions.length) {
+    if (minions.length) {
       plans.push({
         key: `recognition:${trigger}`, deliveryKey: 'recognition:minions', actorSeat: minions[0]!.seat, order: 14,
         setup: { kind: 'minionRecognition', recipientSeats: minions.map(player => player.seat) },

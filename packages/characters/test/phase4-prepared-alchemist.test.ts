@@ -5,6 +5,9 @@ import {officialInteractions} from '../src/interactions/index.js';
 import {makeRegistry} from '../../core/test/night-test-kit.js';
 import {alchemist} from '../src/townsfolk/alchemist.js';
 import {summoner} from '../src/minions/summoner.js';
+import {baron} from '../src/minions/baron.js';
+import {godfather} from '../src/minions/godfather.js';
+import {xaan} from '../src/minions/xaan.js';
 const roles: CharacterPlugin[] = [alchemist, summoner, {id: 'demon', team: 'demon', hooks: {}}, {id: 'minion', team: 'minion', hooks: {}},
   ...Array.from({length: 3}, (_, i) => ({id: `town-${i}`, team: 'townsfolk' as const, hooks: {}}))];
 const registry = makeRegistry(roles);
@@ -19,6 +22,38 @@ it('ordinary Alchemist setup keeps its previous composition without requiring a 
     seats: ['alchemist', 'town-0', 'town-1', 'minion', 'demon'].map((role, i) => ({seat: i + 1, role})), setupChoices: new Map()}, {registry});
   expect(result.issues).toEqual([]);
 });
+it('Alchemist setup candidates obey the same special-role presence limits as runtime grants', () => {
+  const restricted = ['spy', 'widow', 'wraith', 'marionette', 'organgrinder', 'mastermind'];
+  const registry = makeRegistry([...roles, ...restricted.map(id => ({ id, team: 'minion' as const, hooks: {} }))]);
+  const candidates = alchemist.setup!.requirements![0]!.candidates;
+  const view = { registry, scriptRoles: [...roles.map(role => role.id), ...restricted], seats: [{ seat: 1, role: 'alchemist' }] };
+  const absent = candidates(view);
+  expect(restricted.filter(role => absent.includes(role))).toEqual(['mastermind']);
+  const present = candidates({ ...view, seats: restricted.map((role, i) => ({ seat: i + 2, role })) });
+  expect(restricted.filter(role => present.includes(role))).toEqual(restricted.slice(0, -1));
+});
+it('a prepared Alchemist Baron adds two Outsiders to the initial bag', () => {
+  const pool = [...roles, baron, { id: 'outsider-a', team: 'outsider' as const, hooks: {} },
+    { id: 'outsider-b', team: 'outsider' as const, hooks: {} }];
+  const registry = makeRegistry(pool);
+  const request = { script: { roles: pool.map(role => role.id), minPlayers: 5, maxPlayers: 5 },
+    seats: ['alchemist', 'outsider-a', 'outsider-b', 'minion', 'demon'].map((role, i) => ({ seat: i + 1, role })),
+    setupChoices: new Map([[1, { ability: 'baron' }]]) };
+  expect(validateSetup(request, { registry }).issues).toEqual([]);
+  expect(validateSetup({ ...request, seats: ['alchemist', 'town-0', 'town-1', 'minion', 'demon']
+    .map((role, i) => ({ seat: i + 1, role })) }, { registry }).issues.length).toBeGreaterThan(0);
+});
+it.each([['godfather', -1, 0], ['godfather', 1, 2], ['xaan', undefined, 2]] as const)(
+  'prepared Alchemist %s applies outsider modifier %s', (ability, adjustment, outsiders) => {
+    const pool = [...roles, godfather, xaan, { id: 'outsider-a', team: 'outsider' as const, hooks: {} },
+      { id: 'outsider-b', team: 'outsider' as const, hooks: {} }];
+    const bag = ['alchemist', ...Array.from({ length: 3 - outsiders }, (_, i) => `town-${i}`),
+      ...['outsider-a', 'outsider-b'].slice(0, outsiders), 'minion', 'demon'];
+    expect(validateSetup({ script: { roles: pool.map(role => role.id), minPlayers: 6, maxPlayers: 6 },
+      seats: bag.map((role, i) => ({ seat: i + 1, role })), setupChoices: new Map([[1, { ability }]]),
+      outsiderChoices: adjustment === undefined ? new Map() : new Map([[1, adjustment]]) },
+    { registry: makeRegistry(pool) }).issues).toEqual([]);
+  });
 it('the engine initializes a prepared Alchemist Summoner without a Demon or Summoner bluffs', async () => {
   Object.assign(registry, {interactions: officialInteractions});
   const engine = createGameEngine({registry, gateway: createStubDecisionGateway([], {autoConfirm: true}),

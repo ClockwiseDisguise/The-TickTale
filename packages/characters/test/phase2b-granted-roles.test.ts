@@ -97,6 +97,8 @@ describe('Alchemist real Minion ability', () => {
     expect(h.engine.state.grantedAbilities).toContainEqual(expect.objectContaining({ seat: 1, role: 'poisoner', allowStorytellerOverrideChoice: true }));
     expect(h.engine.state.players[0]).toMatchObject({ role: 'alchemist', alignment: 'good' });
     expect(h.messages(1)).toContainEqual({ type: 'roleInPlay', role: 'poisoner' });
+    expect(h.engine.state.journal.entries.find(entry => entry.event.type === 'information.received'
+      && entry.event.actualMessage.type === 'roleInPlay' && entry.event.displayRole === 'alchemist')?.actorSeat).toBe(1);
     expect(h.messages(1).some(m => m.type === 'teamRecognition')).toBe(false);
   });
 

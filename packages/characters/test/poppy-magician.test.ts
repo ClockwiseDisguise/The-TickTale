@@ -64,3 +64,18 @@ it('delayed recognition identifies the living successor instead of a dead former
     && entry.event.actualMessage.type === 'teamRecognition');
   expect(receipt?.event).toMatchObject({ recipientSeat: 3, actualMessage: { demons: [{ seat: 4 }] } });
 });
+
+it.each(['summoner', 'lil-monsta'])('sends Minion recognition without a seated Demon in a %s game', async role => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 0, [role === 'summoner' ? 'summoner' : 'poisoner', 'baron', 'monk', 'chef', 'soldier', 'mayor', 'saint']
+    .map((role, index) => testPlayer(index + 1, { role })));
+  const host = createTestHost(state, registry, createStubDecisionGateway([true]));
+  const system = registry.systemAbilities!.find(value => value.id === 'system-evil-information')!;
+  const plans = system.plan(host.factory.systemView());
+  expect(plans).toHaveLength(1);
+  expect(plans[0]?.setup).toEqual({ kind: 'minionRecognition', recipientSeats: [1, 2] });
+  await host.factory.runSystemAction(system.id, plans[0]!, 'minions-without-demon');
+  const receipts = state.journal.entries.flatMap(entry => entry.event.type === 'information.received' ? [entry.event] : []);
+  expect(receipts).toEqual([1, 2].map(recipientSeat => expect.objectContaining({ recipientSeat,
+    actualMessage: { type: 'teamRecognition', audience: 'minions', demons: [], minions: [{ seat: 1 }, { seat: 2 }] } })));
+});

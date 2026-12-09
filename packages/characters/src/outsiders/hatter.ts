@@ -1,6 +1,6 @@
 import {RoleChangeError, type NightContext} from '@ticktale/core';
 import {defineCharacter, characterName} from '../define-character.js';
-import {impaired} from '../ability/ability.js';
+import {confirmAction,impaired} from '../ability/ability.js';
 import {informChangedRoles} from '../ability/role-mutation.js';
 import {finishDemonTokenReplacement} from '../ability/demon-token.js';
 
@@ -17,6 +17,8 @@ async function exchange(ctx: NightContext): Promise<void> {
         if (role) mutations.push({seat: player.seat, nextRole: role.id});
       }
       try {
+        if (mutations.length) await confirmAction(ctx, {action: 'changeCharacters', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
+        if (ctx.state.hatterDueNight !== ctx.nightNumber) return;
         const previousHolder=ctx.demonHolder()?.seat;
         const known = await ctx.changeRoles(mutations, {enforceRoleLimits: true});
         await finishDemonTokenReplacement(ctx,previousHolder,mutations);

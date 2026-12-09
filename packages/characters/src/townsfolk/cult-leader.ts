@@ -1,6 +1,6 @@
 import type {PluginContext, PublicClaim} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
-import {impaired} from '../ability/ability.js';
+import {confirmAction,impaired} from '../ability/ability.js';
 import {livingNeighbors} from './empath.js';
 
 async function align(ctx: PluginContext): Promise<void> {
@@ -12,6 +12,11 @@ async function align(ctx: PluginContext): Promise<void> {
   const alignment = options.size === 1 ? [...options][0] : await ctx.storyteller.decide({type: 'chooseAlignment', prompt: '异教领袖：选择其中一名存活邻居的阵营'});
   if (alignment !== 'good' && alignment !== 'evil' || !options.has(alignment) || alignment === ctx.self.alignment) return;
   if (!ctx.interactions.allowsAlignmentChange(ctx.self, alignment)) return;
+  if (options.size === 1) await confirmAction(ctx, {action: 'changeAlignment', targets: [ctx.self.seat], alignment});
+  if (!ctx.self.alive || !ctx.ability.active || impaired(ctx)) return;
+  const currentOptions = new Set<string>();
+  for (const neighbor of livingNeighbors(ctx.players, ctx.self.seat)) currentOptions.add((await ctx.registration.identity(neighbor, 'alignment', 'evilNeighborCount')).alignment);
+  if (!currentOptions.has(alignment)) return;
   await ctx.changeAlignment(ctx.self, alignment);
   ctx.awakenSelf();
   await ctx.informPlayer(ctx.self, {type: 'alignment', alignment});
