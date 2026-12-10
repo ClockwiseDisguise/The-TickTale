@@ -11,5 +11,6 @@
 | 11 月 19 日，座位认知与 Wiki | [认知与策略性披露设计](AI-Gameplay-Architecture.md) · [Wiki 资料接入设计](AIWikiKnowledgeDesign.md) | [资料接入验收](../validation/role-knowledge/AIWikiKnowledgeImplementationReview.md) · [当前角色资料包](../../../packages/characters/src/knowledge/README.md) |
 | 11 月 20–21 日，普通房间 AI 重构 | [最初的分阶段实施计划](AISystemImplementationPlan.md) | [重构执行手册](AISystemRefactorRunbook.md) · [普通房间集成验收](../validation/ai-players/ai-refactor-integration-20261121.md) |
 | 12 月 4 日，自定义剧本库 | [账号级保存与分享计划](2026-12-04-custom-scripts.md) | 规划中，实现后补验收记录 |
+| 12 月 10 日，注册准入插件 | [注册准入插件与完整学号验证计划](2026-12-10-registration-verification-plugins.md) | 规划中，实现后补验收记录 |
 
 按日期追溯引擎、账号、房间和界面的日常变更，见[逐日开发记录](../development/README.md)。
