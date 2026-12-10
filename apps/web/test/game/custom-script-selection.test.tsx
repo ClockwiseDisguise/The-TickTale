@@ -7,6 +7,7 @@ import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { hostSnapshot, playerSnapshot, roles, room } from '../fixtures/snapshots';
 import { ROLES } from '../../src/shared/roles/catalog';
+import { clearToasts, getToasts } from '../../src/shared/ui/useToast';
 
 const script = (over: Partial<CustomScriptDto> = {}): CustomScriptDto => ({
   id: 'script-9', name: '鸦影镇', roles: ['imp', 'poisoner', 'washerwoman', 'librarian', 'empath'],
@@ -19,7 +20,7 @@ const hostPanel = (snapshot = hostSnapshot({ phase: 'setup' }), send = vi.fn(() 
   return send;
 };
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 it('offers held library scripts beside the built-in ones and selects the whole script', async () => {
   library([script()]);
@@ -39,13 +40,16 @@ it('marks the selected library script from the room snapshot', async () => {
   expect(screen.getByRole('button', { name: /暗流涌动/ }).getAttribute('aria-pressed')).toBe('false');
 });
 
-it('disables a library script whose roles are unregistered or disabled in this build', async () => {
+it('explains why a library script whose roles are unregistered or disabled cannot be chosen', async () => {
   library([script({ roles: ['imp', 'ghost-role'] }), script({ id: 'script-8', name: '旧镇', roles: ['imp', 'poisoner'] })]);
-  hostPanel(hostSnapshot({ phase: 'setup', roles: roles.map(role => role.id === 'poisoner' ? { ...role, enabled: false } : role) }));
+  const send = hostPanel(hostSnapshot({ phase: 'setup', roles: roles.map(role => role.id === 'poisoner' ? { ...role, enabled: false } : role) }));
   const unregistered = await screen.findByRole('button', { name: /鸦影镇/ }) as HTMLButtonElement;
   const disabled = screen.getByRole('button', { name: /旧镇/ }) as HTMLButtonElement;
-  expect([unregistered.disabled, disabled.disabled]).toEqual([true, true]);
-  expect(unregistered.textContent).toContain('暂不可用');
+  expect([unregistered.disabled, disabled.disabled]).toEqual([false, false]);
+  expect([unregistered.getAttribute('aria-disabled'), disabled.getAttribute('aria-disabled')]).toEqual(['true', 'true']);
+  fireEvent.click(unregistered);
+  expect(send).not.toHaveBeenCalled();
+  expect(getToasts().map(entry => entry.message)).toContain('《鸦影镇》包含当前版本未注册或已禁用的角色，无法选择。');
 });
 
 it('selects a library script for an AI host as well', async () => {

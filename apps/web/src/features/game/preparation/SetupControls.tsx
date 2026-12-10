@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { TIME_FIELDS, type CustomScriptDto, type ScriptDto } from '@ticktale/protocol';
-import { AlertTriangle, BookOpen, Bot, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BookOpen, Bot, Check, RefreshCw } from 'lucide-react';
 import { CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById } from '../../../shared/roles/catalog';
 import { Field } from '../../../shared/ui/Field';
 import { scriptsApi } from '../../scripts/transport';
+import { notify } from '../../../shared/ui/useToast';
 import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
@@ -89,15 +90,16 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
   const { scripts: library, error } = useLibraryScripts(canChoose);
   const selectedScriptId = snapshot.script ? scriptById(snapshot.script.id)?.id ?? snapshot.script.id : undefined;
   const badge = locked ? '本局已锁定' : mode === 'ai' && !snapshot.isRoomHost ? '仅房主可调整' : undefined;
-  const choice = (key: string, name: string, icon: string, available: boolean, script: ScriptDto) => {
+  const choice = (key: string, name: string, icon: string, unavailable: string, script: ScriptDto) => {
     const selected = selectedScriptId === key;
     return <button key={key} type="button" className={`script-choice ${selected ? 'is-selected' : ''}`}
       aria-pressed={selected}
-      disabled={locked || disabled || !available}
-      onClick={() => onSelect(script)}>
+      disabled={locked || disabled}
+      aria-disabled={unavailable ? true : undefined}
+      onClick={() => unavailable ? notify(unavailable, 'info') : onSelect(script)}>
       <img src={icon} alt="" />
       <strong>{name}</strong>
-      <small>{selected ? '当前剧本' : available ? '选择剧本' : '暂不可用'}</small>
+      {selected && <Check size={16} className="script-choice__check" aria-hidden="true" />}
     </button>;
   };
   return <section className="game-section">
@@ -108,13 +110,13 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
     <div className="script-choices">
       {SCRIPTS.map(script => {
         const roles = snapshot.roles.filter(role => role.enabled && script.roles.includes(role.icon)).map(role => role.id);
-        const available = mode === 'ai'
-          ? script.roles.every(role => snapshot.network.enabledRoleIds.includes(role))
-          : roles.length > 0;
-        return choice(script.id, script.name, script.icon, available, { id: script.id, name: script.name, roles, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers });
+        const unavailable = mode === 'ai'
+          ? script.roles.every(role => snapshot.network.enabledRoleIds.includes(role)) ? '' : `《${script.name}》包含已禁用的角色，无法选择。`
+          : roles.length > 0 ? '' : `《${script.name}》的角色全部被禁用，无法选择。`;
+        return choice(script.id, script.name, script.icon, unavailable, { id: script.id, name: script.name, roles, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers });
       })}
       {library?.map(script => choice(script.id, script.name, CUSTOM_SCRIPT_ICON,
-        script.roles.every(id => snapshot.roles.some(role => role.id === id && role.enabled)),
+        script.roles.every(id => snapshot.roles.some(role => role.id === id && role.enabled)) ? '' : `《${script.name}》包含当前版本未注册或已禁用的角色，无法选择。`,
         { id: script.id, name: script.name, roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers }))}
     </div>
     {canChoose && !library && !error && <p className="muted">正在读取剧本库…</p>}

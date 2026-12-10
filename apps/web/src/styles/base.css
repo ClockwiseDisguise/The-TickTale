@@ -25,6 +25,11 @@
   --success: #a5ebc6;
   --warning: #ffd27d;
   --blue: #a6ddff;
+  /* Faction colours stay fixed so the room's phase sky cannot drift from the script workshop. */
+  --faction-townsfolk: #a6ddff;
+  --faction-outsider: #8fd8cf;
+  --faction-minion: #ffb397;
+  --faction-demon: #f28b7d;
   --paper: #fff1d7;
   --paper-soft: #efdab0;
   --ink: #0d2c3f;

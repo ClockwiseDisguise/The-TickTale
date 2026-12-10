@@ -86,6 +86,6 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
         {gaps.map(gap => <li key={`${gap.role}:${gap.requirement}`}>{gap.prompt}</li>)}
       </ul>}
     </>}
-    <p className="script-hints__note">提示不影响保存；能否开局仍由房间准备阶段校验。</p>
+    <p className="script-hints__note">提示不影响保存，能否开局只由房间准备阶段校验。</p>
   </section>;
 }

@@ -95,10 +95,10 @@
 .script-role__identity small { font-size:0.75rem; }
 .script-role__text { line-height:1.8; }
 .script-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.script-choice { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:12px 6px; min-width:0; }
-.script-choice img { width:46px; height:46px; object-fit:contain; }
+.script-choice { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:8px 6px; min-width:0; }
+.script-choice img { width:58px; height:58px; object-fit:contain; }
+.script-choice__check { position:absolute; top:6px; right:6px; pointer-events:none; }
 .script-choice strong { font-size:0.9375rem; white-space:nowrap; }
-.script-choice small { font-size:0.75rem; }
 .chat-panel { display:flex; min-height:620px; }
 .chat-channels { display:flex; flex-direction:column; gap:4px; width:clamp(108px, 25%, 160px); flex-shrink:0; padding:18px 8px; }
 .chat-channels button { display:flex; align-items:center; gap:7px; text-align:left; overflow-wrap:anywhere; font-size:0.8125rem; padding:12px 7px; line-height:1.7; }
@@ -137,9 +137,9 @@
   .script-role__identity strong { font-size:0.9375rem; }
   .script-role__text { font-size:0.9375rem; }
   .script-choices { gap:6px; }
-  .script-choice { padding:13px 5px; }
+  .script-choice { padding:9px 5px; }
   .script-choice strong { font-size:0.875rem; }
-  .script-choice img { width:45px; height:45px; }
+  .script-choice img { width:57px; height:57px; }
 }
 .game-app { position: relative; isolation: isolate; }
 .game-app h2, .game-app h3, .game-app h4, .room-heading h1, .room-entry-copy h1, .room-entry-form__header h2 { letter-spacing: .025em; }

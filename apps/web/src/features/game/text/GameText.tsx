@@ -12,6 +12,12 @@ export function RoleName({ id, fallback = '身份未知' }: { id?: string; fallb
   return <span className={tone ? `game-text game-text--${tone}` : undefined}>{role?.name ?? fallback}</span>;
 }
 
+/** Same name, coloured by the role's own team instead of the good/evil pair. */
+export function FactionRoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
+  const role = roleById(id);
+  return <span className={`game-text game-text--${role?.category ?? 'unknown'}`}>{role?.name ?? fallback}</span>;
+}
+
 const words = new Map<string, Tone>([
   ['善良阵营', 'good'], ['邪恶阵营', 'evil'], ['善良', 'good'], ['邪恶', 'evil'],
   ['镇民', 'good'], ['外来者', 'good'], ['恶魔', 'evil'], ['爪牙', 'evil'],

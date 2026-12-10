@@ -138,9 +138,9 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     </div>
 
     {source && <p className="script-editor__source" role="status">
-      {source.state === 'loading' ? '正在确认副本来源…' : source.state === 'deleted' ? '原剧本已被删除' : source.state === 'found' ? `副本来源：${source.name}` : `副本来源：${script?.derivedFromId}`}
+      {source.state === 'loading' ? '正在确认副本来源…' : source.state === 'deleted' ? '原剧本已被删除' : source.state === 'found' ? `副本来源：${source.name}` : '副本来源'}（来源 id {script?.derivedFromId}）
     </p>}
-    {script && script.refCount > 1 && <p className="script-editor__shared">该剧本被 {script.refCount} 人引用，保存时会复制出一份新剧本，并把原剧本的引用量 -1。</p>}
+    {script && script.refCount > 1 && <p className="script-editor__shared">该剧本被 {script.refCount} 人引用，保存时会复制出一份新剧本，新剧本具有不同的 id。</p>}
 
     <div className="script-editor__mobile-tabs" role="tablist" aria-label="编辑器视图切换">
       <button type="button" role="tab" aria-selected={mobilePane === 'pick'} onClick={() => setMobilePane('pick')}>

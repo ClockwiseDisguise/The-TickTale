@@ -7,6 +7,10 @@
 }
 .game-text--good{color:var(--game-good-text,var(--blue))}
 .game-text--evil{color:var(--game-evil-text,var(--danger))}
+.game-text--townsfolk{color:var(--faction-townsfolk)}
+.game-text--outsider{color:var(--faction-outsider)}
+.game-text--minion{color:var(--faction-minion)}
+.game-text--demon{color:var(--faction-demon)}
 .game-text--seat,.game-text--quantity{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
 .game-text--warning{color:var(--warning)}
 .game-text--poisoned{color:var(--game-evil-text,var(--danger))}
@@ -326,11 +330,17 @@
 .seat-role{
   color:var(--blue)
 }
-.seat-role--outsider{
-  color:var(--muted)
+.seat-role--townsfolk{
+  color:var(--faction-townsfolk)
 }
-.seat-role--minion,.seat-role--demon{
-  color:var(--danger)
+.seat-role--outsider{
+  color:var(--faction-outsider)
+}
+.seat-role--minion{
+  color:var(--faction-minion)
+}
+.seat-role--demon{
+  color:var(--faction-demon)
 }
 .seat-disconnected{
   background:#313a49;
@@ -439,8 +449,17 @@
   font-family:var(--font-body);
   font-size:1.3em
 }
-.role-icon--minion,.role-icon--demon{
-  color:var(--danger)
+.role-icon--townsfolk{
+  color:var(--faction-townsfolk)
+}
+.role-icon--outsider{
+  color:var(--faction-outsider)
+}
+.role-icon--minion{
+  color:var(--faction-minion)
+}
+.role-icon--demon{
+  color:var(--faction-demon)
 }
 .role-icon--unknown{
   color:var(--gold);
@@ -470,6 +489,12 @@
   border:0;
   color:var(--gold);
   font-family:var(--font-body)
+}
+.role-group__title[data-tone='good']{
+  color:var(--game-good-text,var(--blue))
+}
+.role-group__title[data-tone='evil']{
+  color:var(--game-evil-text,var(--danger))
 }
 .role-group__title small{
   font-family:var(--font-body);
@@ -557,6 +582,18 @@
 .script-night-order__name--evil{
   color:var(--danger)
 }
+.script-night-order__name--townsfolk{
+  color:var(--faction-townsfolk)
+}
+.script-night-order__name--outsider{
+  color:var(--faction-outsider)
+}
+.script-night-order__name--minion{
+  color:var(--faction-minion)
+}
+.script-night-order__name--demon{
+  color:var(--faction-demon)
+}
 @media (max-width:540px){
   .script-night-order__list{gap:8px 4px}
   .script-night-order__item{flex:0 0 54px;width:54px;gap:3px}
@@ -639,21 +676,17 @@
   font-family:var(--font-body);
   font-weight:400
 }
-.script-choice small{
-  color:var(--muted)
-}
 .script-choice.is-selected{
   border-color:#c7a56a;
   background:#c7a56a08;
   color:var(--gold)
 }
-.script-choice.is-selected small{
-  color:var(--gold)
-}
-.script-choice:disabled{
+.script-choice:disabled,
+.script-choice[aria-disabled='true']{
   cursor:default
 }
-.script-choice:disabled:not(.is-selected){
+.script-choice:disabled:not(.is-selected),
+.script-choice[aria-disabled='true']:not(.is-selected){
   opacity:.45
 }
 .allocation-counts{
@@ -684,11 +717,9 @@
   color:var(--muted)
 }
 .allocation-counts .is-valid{
-  color:var(--success);
   border-color:#839d7944
 }
 .allocation-counts .is-invalid{
-  color:var(--danger);
   border-color:#9d3f5066
 }
 .time-fields{
@@ -754,6 +785,9 @@
   margin-bottom:0;
   text-align:center
 }
+.setup-readiness .game-callout+.button{
+  margin-top:12px
+}
 .my-role-summary{
   margin-bottom:18px
 }
@@ -803,13 +837,21 @@
   color:var(--muted);
   background:color-mix(in srgb, var(--surface-soft) 72%, transparent)
 }
-.role-category-label--townsfolk,.role-category-label--outsider{
-  border-color:#49608066;
-  color:var(--blue)
+.role-category-label--townsfolk{
+  border-color:color-mix(in srgb, var(--faction-townsfolk) 36%, transparent);
+  color:var(--faction-townsfolk)
 }
-.role-category-label--minion,.role-category-label--demon{
-  border-color:#98515e55;
-  color:var(--danger)
+.role-category-label--outsider{
+  border-color:color-mix(in srgb, var(--faction-outsider) 36%, transparent);
+  color:var(--faction-outsider)
+}
+.role-category-label--minion{
+  border-color:color-mix(in srgb, var(--faction-minion) 38%, transparent);
+  color:var(--faction-minion)
+}
+.role-category-label--demon{
+  border-color:color-mix(in srgb, var(--faction-demon) 40%, transparent);
+  color:var(--faction-demon)
 }
 .remaining-uses-inline{
   border:1px solid var(--line);
