@@ -1,6 +1,9 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account } from '../src/account.js';
 import { createAccountService } from '../src/account-service.js';
+import { createInvitationCodeAdmissionPlugin } from '../src/admission/plugins/invitation-code.js';
+import { createOpenAdmissionPlugin } from '../src/admission/plugins/open.js';
+import { createAdmissionRegistry } from '../src/admission/registry.js';
 import { createAvatarFrameService } from '../src/avatar-frames.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
@@ -256,6 +259,10 @@ export function createAccountTestKit() {
       return Array.from({ length: 10 }, (_, index) => alphabet[(sequence * 7 + index * 3) % alphabet.length]).join('');
     },
   });
+  const admissions = createAdmissionRegistry([
+    createInvitationCodeAdmissionPlugin({ invitationCodes }),
+    createOpenAdmissionPlugin(),
+  ]);
   const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
   const sessions = createSessionService(sessionDeps);
   const frameRows = new Map<string, AvatarFrameRecord>();
@@ -286,7 +293,7 @@ export function createAccountTestKit() {
     repository,
     passwords,
     sessions,
-    invitationCodes,
+    admissions,
     frames: avatarFrames,
     themes: bubbleThemes,
     cardBacks,
@@ -297,6 +304,7 @@ export function createAccountTestKit() {
 
   return {
     accounts, sessions, repository, store, passwords, tokens, clock,
+    admissions,
     invitationCodes, invitationRepository, invitationRows,
     avatarFrames, avatarFrameRepository, frameRows,
     bubbleThemes, bubbleThemeRepository, themeRows,

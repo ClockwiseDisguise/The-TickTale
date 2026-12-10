@@ -1,6 +1,10 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import {
+  createInvitationCodeAdmissionPlugin, createInvitationCodeService, createOpenAdmissionPlugin,
+  type AdmissionPlugin,
+} from '@ticktale/accounts';
+import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
@@ -47,18 +51,25 @@ afterEach(async () => {
 async function startServer(
   overrides: Partial<HttpConfig> = {},
   captchaOptions: CaptchaServiceOptions = {},
+  admissionPluginIds: readonly string[] = ['open'],
 ): Promise<TestServer> {
+  const invitationCodeRepository = createInMemoryInvitationCodeRepository();
+  // 插件与 AccountServices 共用同一邀请码服务实例，否则消耗/回滚会落在不同实例上。
+  const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now: Date.now });
+  const assembled: readonly AdmissionPlugin[] = [
+    createInvitationCodeAdmissionPlugin({ invitationCodes }),
+    createOpenAdmissionPlugin(),
+  ];
   const services = createAccountServices(
     createInMemoryAccountRepository(),
     createInMemoryFriendRepository(),
     createMemoryRecordRepositories(),
-    createInMemoryInvitationCodeRepository(),
+    invitationCodeRepository,
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository() },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, admissionPlugins: assembled.filter((plugin) => admissionPluginIds.includes(plugin.descriptor.id)), invitationCodes, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({
-    registrationMode: 'open',
     storage: 'memory',
     cookieName: 'ticktale_session',
     secureCookies: false,
@@ -66,6 +77,7 @@ async function startServer(
     bodyLimitBytes: 16 * 1024,
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
+    admissionRateLimit: { max: 1_000, windowMs: 60_000 },
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     adminRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
@@ -132,7 +144,8 @@ function submitLogin(server: TestServer, username: string, password: string): Pr
 
 function register(server: TestServer, username = 'alice', email = `${username}@gmail.com`): Promise<Response> {
   return post(server.base, '/api/auth/register', {
-    username, email, displayName: '爱丽丝', password: PASSWORD, ...solvedCaptcha(server),
+    username, email, displayName: '爱丽丝', password: PASSWORD,
+    admission: { pluginId: 'open', credentials: {} }, ...solvedCaptcha(server),
   });
 }
 
@@ -255,6 +268,7 @@ describe('account HTTP API', () => {
 
     const expired = await post(server.base, '/api/auth/register', {
       username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+      admission: { pluginId: 'open', credentials: {} },
       captchaId: challenge.id, captcha: challenge.code,
     });
     expect(expired.status).toBe(400);
@@ -303,10 +317,11 @@ describe('account HTTP API', () => {
       [{ username: '1alice' }, 'invalid-username'],
       [{ email: 'alice@example.com' }, 'invalid-email'],
     ] as const) {
-      const response = await post(server.base, '/api/auth/register', {
+      const body = {
         username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
-        ...patch, ...solvedCaptcha(server),
-      });
+        admission: { pluginId: 'open', credentials: {} },
+      };
+      const response = await post(server.base, '/api/auth/register', { ...body, ...patch, ...solvedCaptcha(server) });
       expect(response.status).toBe(400);
       expect((await read<ErrorBody>(response)).error.code).toBe(code);
     }
@@ -867,55 +882,70 @@ describe('account HTTP API cross-origin access', () => {
 });
 
 it('requires and consumes an invitation code when registration is invite-only', async () => {
-  const server = await startServer({ registrationMode: 'invite' });
-  const admin = await server.services.accounts.register({
-    username: 'admin', email: 'admin@gmail.com', displayName: '管理员', password: PASSWORD,
-  });
+  const server = await startServer({}, {}, ['invitation-code']);
   const invitation = await server.services.invitationCodes.create(
     { kind: 'usage', maxUses: 1 },
-    admin.id as AccountId,
+    'admin-1' as AccountId,
   );
 
-  expect(await (await fetch(`${server.base}/api/config`)).json())
-    .toEqual({ registrationMode: 'invite' });
+  expect(await (await fetch(`${server.base}/api/config`)).json()).toEqual({
+    admissionPlugins: [{
+      id: 'invitation-code', title: '邀请码',
+      fields: [{ name: 'code', label: '邀请码', hint: '本站仅限管理员邀请注册', required: true, maxLength: 64 }],
+      linkParam: { param: 'code', field: 'code' },
+    }],
+  });
 
   const missing = await post(server.base, '/api/auth/register', {
     username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
     ...solvedCaptcha(server),
   });
   expect(missing.status).toBe(400);
-  expect((await read<ErrorBody>(missing)).error.code).toBe('invitation-required');
+  expect((await read<ErrorBody>(missing)).error.code).toBe('invalid-request');
 
   const invalid = await post(server.base, '/api/auth/register', {
     username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
-    invitationCode: 'ZZZZZZZZZZ', ...solvedCaptcha(server),
+    admission: { pluginId: 'invitation-code', credentials: { code: 'ZZZZZZZZZZ' } }, ...solvedCaptcha(server),
   });
   expect(invalid.status).toBe(400);
   expect((await read<ErrorBody>(invalid)).error.code).toBe('invitation-invalid');
 
   const accepted = await post(server.base, '/api/auth/register', {
     username: 'carol', email: 'carol@gmail.com', displayName: '卡罗尔', password: PASSWORD,
-    invitationCode: invitation.code.toLowerCase(), ...solvedCaptcha(server),
+    admission: { pluginId: 'invitation-code', credentials: { code: invitation.code.toLowerCase() } }, ...solvedCaptcha(server),
   });
   expect(accepted.status).toBe(201);
   expect((await read<AccountBody>(accepted)).username).toBe('carol');
 
   const exhausted = await post(server.base, '/api/auth/register', {
     username: 'dave', email: 'dave@gmail.com', displayName: '戴夫', password: PASSWORD,
-    invitationCode: invitation.code, ...solvedCaptcha(server),
+    admission: { pluginId: 'invitation-code', credentials: { code: invitation.code } }, ...solvedCaptcha(server),
   });
   expect(exhausted.status).toBe(400);
   expect((await read<ErrorBody>(exhausted)).error.code).toBe('invitation-invalid');
   expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
 });
 
+it('rejects an unknown admission plugin before consuming the challenge', async () => {
+  const server = await startServer({}, {}, ['open']);
+  const challenge = server.captcha.issue();
+  const response = await post(server.base, '/api/auth/register', {
+    username: 'eve', email: 'eve@gmail.com', displayName: '伊芙', password: PASSWORD,
+    admission: { pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } },
+    captchaId: challenge.id, captcha: challenge.code,
+  });
+  expect(response.status).toBe(400);
+  expect((await read<ErrorBody>(response)).error.code).toBe('admission-plugin-not-found');
+  expect(() => server.captcha.consume(challenge.id, challenge.code)).not.toThrow();
+});
+
 it('disables public registration before parsing or consuming a challenge', async () => {
-  const server = await startServer({ registrationMode: 'disabled' });
+  const server = await startServer({}, {}, []);
   const challenge = server.captcha.issue();
   const response = await post(server.base, '/api/auth/register', {});
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({ error: { code: 'registration-disabled' } });
   expect(() => server.captcha.consume(challenge.id, challenge.code)).not.toThrow();
   expect(await (await fetch(server.base + '/api/config')).json())
-    .toEqual({ registrationMode: 'disabled' });
+    .toEqual({ admissionPlugins: [] });
 });

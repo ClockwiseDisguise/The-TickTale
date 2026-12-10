@@ -1,13 +1,18 @@
 import { expect, it } from 'vitest';
 import { invitationCodeSchema, registerRequestSchema, serverResponseSchema, PROTOCOL_VERSION } from '../src/index.js';
 
-const registration = { username: 'guest', email: 'guest@qq.com', displayName: '受邀玩家', password: 'password-123', captchaId: 'challenge', captcha: 'ABCD' };
+const registration = {
+  username: 'guest', email: 'guest@qq.com', displayName: '受邀玩家', password: 'password-123',
+  captchaId: 'challenge', captcha: 'ABCD', admission: { pluginId: 'open', credentials: {} },
+};
 const invitation = { id: 'invite-1', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 1, usedCount: 0, createdBy: 'admin-1', createdAt: 1000, expiresAt: 604801000, revokedAt: null };
 
-it('rejects token credentials and accepts code-based and ordinary registration', () => {
+it('requires an explicit admission plugin and rejects obsolete invitation fields', () => {
   expect(registerRequestSchema.safeParse(registration).success).toBe(true);
-  expect(registerRequestSchema.safeParse({ ...registration, invitationCode: 'ABCDEFGHJK' }).success).toBe(true);
-  for (const input of [{ invitationToken: 'A'.repeat(43) }, { invitationToken: 'A'.repeat(43), invitationCode: 'ABCDEFGHJK' }, { role: 'admin' }]) {
+  expect(registerRequestSchema.safeParse({ ...registration, admission: { pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } } }).success)
+    .toBe(true);
+  for (const input of [{ admission: undefined }, { invitationCode: 'ABCDEFGHJK' },
+    { invitationToken: 'A'.repeat(43) }, { invitationToken: 'A'.repeat(43), invitationCode: 'ABCDEFGHJK' }, { role: 'admin' }]) {
     expect(registerRequestSchema.safeParse({ ...registration, ...input }).success).toBe(false);
   }
 });

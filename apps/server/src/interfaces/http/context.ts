@@ -52,10 +52,11 @@ export function guardRateLimit(limiter: RateLimiter, req: IncomingMessage, path:
   guardRateLimitKey(limiter, `${ip}:${path}`);
 }
 
-export function guardRateLimitKey(limiter: RateLimiter, key: string): void {
+/** 默认抛通用的 rate-limited；准入限流等专用额度由调用方指定自己的错误码。 */
+export function guardRateLimitKey(limiter: RateLimiter, key: string, code: ApiErrorCode = 'rate-limited'): void {
   const result = limiter.consume(key);
   if (!result.allowed) {
-    throw new HttpError(429, 'rate-limited', 'too many requests', result.retryAfterMs);
+    throw new HttpError(429, code, 'too many requests', result.retryAfterMs);
   }
 }
 

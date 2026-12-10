@@ -15,7 +15,7 @@ describe('server configuration', () => {
       llmTraceRetentionDays: 7,
       storage: 'pglite',
       dataDir: fileURLToPath(new URL('../../../../.data/ticktale', import.meta.url)),
-      registrationMode: 'disabled',
+      registrationPlugins: [],
       host: '127.0.0.1',
       port: 8787,
       sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
@@ -24,6 +24,7 @@ describe('server configuration', () => {
       secureCookies: false,
       corsOrigins: [],
       authRateLimit: { max: 20, windowMs: 60_000 },
+      admissionRateLimit: { max: 10, windowMs: 60_000 },
       friendsRateLimit: { max: 30, windowMs: 60_000 },
       adminRateLimit: { max: 60, windowMs: 60_000 },
       aiSettingsRateLimit: { max: 20, windowMs: 60_000 },
@@ -35,10 +36,13 @@ describe('server configuration', () => {
     });
   });
 
-  it('reads each registration mode explicitly', () => {
-    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'invite' }).registrationMode).toBe('invite');
-    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'open' }).registrationMode).toBe('open');
-    expect(readServerConfig({ TICKTALE_REGISTRATION_MODE: 'disabled' }).registrationMode).toBe('disabled');
+  it('parses, trims and deduplicates the admission plugin whitelist', () => {
+    expect(readServerConfig({ TICKTALE_REGISTRATION_PLUGINS: 'open,invitation-code' }).registrationPlugins)
+      .toEqual(['open', 'invitation-code']);
+    expect(readServerConfig({ TICKTALE_REGISTRATION_PLUGINS: ' open , invitation-code ,open ' }).registrationPlugins)
+      .toEqual(['open', 'invitation-code']);
+    expect(readServerConfig({ TICKTALE_REGISTRATION_PLUGINS: '   ' }).registrationPlugins).toEqual([]);
+    expect(readServerConfig({}).registrationPlugins).toEqual([]);
   });
 
   it('selects database storage only with both connection URLs', () => {
@@ -91,11 +95,13 @@ describe('server configuration', () => {
   });
 
   it.each([
-    { TICKTALE_REGISTRATION_MODE: 'yes' }, { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
+    { TICKTALE_REGISTRATION_PLUGINS: 'Open' }, { TICKTALE_REGISTRATION_PLUGINS: 'a' },
+    { TICKTALE_REGISTRATION_PLUGINS: 'open,!' }, { TICKTALE_STORAGE: 'sqlite' }, { PORT: '0' }, { PORT: 'abc' },
     { TICKTALE_SECURE_COOKIES: 'yes' }, { TICKTALE_COOKIE_NAME: 'bad name' },
     { TICKTALE_SESSION_TTL_MS: '0' }, { TICKTALE_BODY_LIMIT_BYTES: '999' },
     { TICKTALE_AVATAR_BODY_LIMIT_BYTES: '1024' },
     { TICKTALE_AUTH_RATE_LIMIT: '0' }, { TICKTALE_AUTH_RATE_WINDOW_MS: '10' },
+    { TICKTALE_ADMISSION_RATE_LIMIT: '0' }, { TICKTALE_ADMISSION_RATE_WINDOW_MS: '10' },
     { TICKTALE_FRIENDS_RATE_LIMIT: '0' }, { TICKTALE_FRIENDS_RATE_WINDOW_MS: '10' },
     { TICKTALE_ADMIN_RATE_LIMIT: '0' }, { TICKTALE_ADMIN_RATE_WINDOW_MS: '10' },
     { TICKTALE_AI_SETTINGS_RATE_LIMIT: '0' }, { TICKTALE_AI_SETTINGS_RATE_WINDOW_MS: '10' },

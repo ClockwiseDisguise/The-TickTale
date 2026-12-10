@@ -9,6 +9,7 @@ export { createAccountService } from './account-service.js';
 export type {
   AccountService,
   AccountServiceDeps,
+  AccountServiceLogger,
   LoginInput,
   RegistrationInput,
 } from './account-service.js';
@@ -21,6 +22,15 @@ export { createInvitationCodeService } from './invitations/invitation-code-servi
 export type {
   CreateInvitationCodeInput, InvitationCodeListInput, InvitationCodeService, InvitationCodeServiceDeps,
 } from './invitations/invitation-code-service.js';
+export { ADMISSION_PLUGIN_ID_PATTERN, createAdmissionRegistry } from './admission/registry.js';
+export type { AdmissionRegistry } from './admission/registry.js';
+export type {
+  AdmissionContext, AdmissionField, AdmissionGrant, AdmissionOutcome, AdmissionPlugin,
+  AdmissionPluginDescriptor, AdmissionRejectionCode, AdmissionRequest, RegistrationSubjectRepository,
+  SubjectDigest,
+} from './admission/ports.js';
+export { createInvitationCodeAdmissionPlugin } from './admission/plugins/invitation-code.js';
+export { createOpenAdmissionPlugin } from './admission/plugins/open.js';
 export { createAccountAdministrationService } from './administration.js';
 export type {
   AccountAdministrationDeps, AccountAdministrationService, AccountListInput, AdminAccountListPage,

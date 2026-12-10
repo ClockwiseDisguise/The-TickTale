@@ -67,10 +67,10 @@ describe('account HTTP API with the in-process PGlite database', () => {
   }, 30_000);
   it('uses the injected clock for durable account services and session expiration', async () => {
     let now = 1_000;
-    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_SESSION_TTL_MS: '1000' }), dataDir: undefined };
+    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_SESSION_TTL_MS: '1000', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger, { now: () => now });
     try {
-      const profile = await container.accounts.register({ username: 'clock', email: 'clock@qq.com', displayName: 'Clock', password: PASSWORD });
+      const profile = await container.accounts.register({ username: 'clock', email: 'clock@qq.com', displayName: 'Clock', password: PASSWORD, admission: { pluginId: 'open', credentials: {} } });
       expect(profile.createdAt).toBe(1_000);
       const grant = await container.accounts.login({ username: 'clock', password: PASSWORD });
       expect(grant.expiresAt).toBe(2_000);
@@ -80,7 +80,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
     } finally { await container.close(); }
   }, 30_000);
   it('stores bubble themes through real SQL within the int4 bound', async () => {
-    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite' }), dataDir: undefined };
+    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger);
     try {
       const input = {
@@ -90,7 +90,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const theme = await container.bubbleThemes.create(input);
       expect(theme).toMatchObject({ width: 325, height: 150, scaleBp: 2_147_483_647 });
       expect((await container.bubbleThemes.list())[0]).toMatchObject({ id: theme.id, scaleBp: 2_147_483_647 });
-      const profile = await container.accounts.register({ username: 'bubble', email: 'bubble@qq.com', displayName: 'Bubble', password: PASSWORD });
+      const profile = await container.accounts.register({ username: 'bubble', email: 'bubble@qq.com', displayName: 'Bubble', password: PASSWORD, admission: { pluginId: 'open', credentials: {} } });
       expect((await container.accounts.updateBubbleTheme(profile.id, theme.id)).bubbleThemeId).toBe(theme.id);
       await expect(container.bubbleThemes.create({ ...input, scaleBp: 2_147_483_648 }))
         .rejects.toMatchObject({ code: 'invalid-bubble-theme' });
@@ -99,11 +99,10 @@ describe('account HTTP API with the in-process PGlite database', () => {
     } finally { await container.close(); }
   }, 30_000);
   it('registers and logs in through real SQL without external services', async () => {
-    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000' }), dataDir: undefined };
+    const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_AUTH_RATE_LIMIT: '1000', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger);
     const captcha = createCaptchaService();
     const server = createServer(createHttpHandler({
-      registrationMode: 'open',
     storage: container.storage,
       cookieName: config.cookieName,
       secureCookies: config.secureCookies,
@@ -111,6 +110,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       bodyLimitBytes: config.bodyLimitBytes,
       avatarBodyLimitBytes: config.avatarBodyLimitBytes,
       authRateLimit: config.authRateLimit,
+      admissionRateLimit: config.admissionRateLimit,
       friendsRateLimit: config.friendsRateLimit,
       adminRateLimit: config.adminRateLimit,
       aiSettingsRateLimit: config.aiSettingsRateLimit,
@@ -123,6 +123,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       gameStats: container.gameStats, gameArchive: container.gameArchive, llmRequests: container.llmRequests,
       administration: container.administration,
       invitationCodes: container.invitationCodes,
+      admissions: container.admissions,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,
       avatarFrames: container.avatarFrames,
@@ -158,6 +159,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: PASSWORD,
+        admission: { pluginId: 'open', credentials: {} },
         captchaId: registrationCaptcha.id, captcha: registrationCaptcha.code,
       }),
     });

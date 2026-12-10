@@ -1,6 +1,7 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
+import { createOpenAdmissionPlugin } from '@ticktale/accounts';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository,
@@ -29,6 +30,7 @@ export function createAccountHttpTestKit() {
       repository, createInMemoryFriendRepository(), createMemoryRecordRepositories(),
       createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
         sessionTtlMs: 30 * 86_400_000,
+        admissionPlugins: [createOpenAdmissionPlugin()],
         aiSettingsRepository: createInMemoryAiSettingsRepository(),
         aiPresetRepository: createInMemoryAiPresetRepository(),
         avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
@@ -38,10 +40,11 @@ export function createAccountHttpTestKit() {
     );
     const captcha = createCaptchaService({ now });
     const server = createServer(createHttpHandler({
-      registrationMode: 'disabled', storage: 'memory', cookieName: 'ticktale_session',
+      storage: 'memory', cookieName: 'ticktale_session',
       secureCookies: false, corsOrigins: [], bodyLimitBytes: 16 * 1024,
       avatarBodyLimitBytes: 3 * 1024 * 1024,
       authRateLimit: { max: 1_000, windowMs: 60_000 },
+      admissionRateLimit: { max: 1_000, windowMs: 60_000 },
       friendsRateLimit: { max: 1_000, windowMs: 60_000 },
       adminRateLimit: { max: 1_000, windowMs: 60_000 },
       aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },

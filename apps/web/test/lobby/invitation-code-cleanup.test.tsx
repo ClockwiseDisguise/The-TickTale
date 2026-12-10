@@ -10,13 +10,14 @@ it('ignores obsolete token links without inspection or token registration', asyn
   history.replaceState({}, '', '#register?invite=' + 'A'.repeat(43));
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return Response.json({ error: { code: 'unauthenticated', message: '请登录' } }, { status: 401 });
-    if (path === '/api/config') return Response.json({ registrationMode: 'disabled' });
+    if (path === '/api/config') return Response.json({ admissionPlugins: [] });
     if (path === '/api/auth/captcha') return Response.json({ id: 'captcha', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: Date.now() + 10000 });
     throw new Error('Unexpected request: ' + path);
   });
   vi.stubGlobal('fetch', fetcher);
   render(<AccountLobby onEnterRoom={() => {}} />);
-  expect(await screen.findByLabelText('邀请码')).toHaveProperty('value', '');
+  expect(await screen.findByText('注册暂未开放，请联系管理员。')).toBeTruthy();
+  expect(screen.queryByLabelText('邀请码')).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => path.includes('registration-invitations'))).toBe(false);
   expect((screen.getByRole('button', { name: '创建账号' }) as HTMLButtonElement).disabled).toBe(true);
 });

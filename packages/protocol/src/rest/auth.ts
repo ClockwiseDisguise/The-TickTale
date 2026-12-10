@@ -12,9 +12,42 @@ const displayNameInput = z.string().min(1).max(256);
 const captchaIdInput = z.string().min(1).max(64);
 const captchaAnswerInput = z.string().min(1).max(16);
 
+/**
+ * 字段名会直接渲染成 `<input name>` 并当作凭据键使用，因此限成标识符形状：
+ * 挡住 `__proto__`、控制符、空白与超长键；与 linkParam.param 同一字符集。
+ * `constructor` 之类仍合法，但 accounts 侧只用 `Object.keys` / `Object.hasOwn` 读取，不会原型混淆。
+ */
+const admissionKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+/** 凭据键数量与 descriptor 的 fields 上限对齐，避免只靠请求体体积兜底。 */
+const MAX_ADMISSION_CREDENTIALS = 8;
+
+export const admissionFieldSchema = z.strictObject({
+  name: admissionKey,
+  label: z.string().min(1).max(64),
+  hint: z.string().min(1).max(256).optional(),
+  required: z.boolean(),
+  maxLength: z.number().int().min(1).max(256),
+  inputMode: z.enum(['text', 'numeric']).optional(),
+});
+export const admissionPluginDescriptorSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/),
+  title: z.string().min(1).max(64),
+  fields: z.array(admissionFieldSchema).max(8),
+  linkParam: z.strictObject({
+    param: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/),
+    field: admissionKey,
+  }).optional(),
+});
+export const admissionRequestSchema = z.strictObject({
+  pluginId: z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/),
+  // 值不设 min(1)：必填与否由 accounts 按 descriptor 的 required 裁定，空串可能是合法的可选字段取值。
+  credentials: z.record(admissionKey, z.string().max(256))
+    .refine((credentials) => Object.keys(credentials).length <= MAX_ADMISSION_CREDENTIALS, `credentials must contain at most ${MAX_ADMISSION_CREDENTIALS} keys`),
+});
+
 export const registerRequestSchema = z.strictObject({
   username: usernameInput, email: emailInput, displayName: displayNameInput, password: passwordInput,
-  invitationCode: z.string().min(1).max(64).optional(),
+  admission: admissionRequestSchema,
   captchaId: captchaIdInput, captcha: captchaAnswerInput,
 });
 export const loginRequestSchema = z.strictObject({
@@ -109,10 +142,12 @@ export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSche
 export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;
 export type AiSettingsTestResponse = z.infer<typeof aiSettingsTestResponseSchema>;
 export type AiSettingsTestFailure = z.infer<typeof aiSettingsTestFailureSchema>;
+export type AdmissionFieldDto = z.infer<typeof admissionFieldSchema>;
+export type AdmissionPluginDescriptorDto = z.infer<typeof admissionPluginDescriptorSchema>;
+export type AdmissionRequestDto = z.infer<typeof admissionRequestSchema>;
 
-export const registrationModeSchema = z.enum(['disabled', 'invite', 'open']);
 export const publicConfigSchema = z.strictObject({
-  registrationMode: registrationModeSchema,
+  /** 只含当前生效的插件；不含版本与配置。 */
+  admissionPlugins: z.array(admissionPluginDescriptorSchema),
 });
 export type PublicConfigDto = z.infer<typeof publicConfigSchema>;
-export type RegistrationMode = z.infer<typeof registrationModeSchema>;

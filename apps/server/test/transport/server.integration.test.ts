@@ -270,7 +270,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect((await me(otherBrowser)).status).toBe(200);
   });
   it('closes public registration and permits only provisioned accounts', async () => {
-    const server = await createTestServer();
+    const server = await createTestServer({}, { env: { TICKTALE_REGISTRATION_PLUGINS: '' } });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     cleanup.push(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
@@ -836,7 +836,7 @@ it('limits each account to one active room and reports it through /api/rooms/min
 
 it('enforces room keys, reconnects members without a key, and notifies removed members', async () => {
   const { server, origin, peers, host, roomId, cookies } = await preparedRoom();
-  await server.services.accounts.register({ username: 'outsider', email: 'outsider@qq.com', displayName: 'Outsider', password: PASSWORD });
+  await server.services.accounts.register({ username: 'outsider', email: 'outsider@qq.com', displayName: 'Outsider', password: PASSWORD, admission: { pluginId: 'open', credentials: {} } });
   const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'outsider', password: PASSWORD, ...captchaInput(server) }) });
   const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
   const join = (body: unknown, session = cookie) => fetch(origin + '/api/rooms/' + roomId + '/join', { method: 'POST', headers: { Cookie: session, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -897,7 +897,7 @@ it('lets the host rotate the room key in the lobby only', async () => {
   });
   expect(reconnect.status).toBe(200);
 
-  await server.services.accounts.register({ username: 'latecomer', email: 'latecomer@qq.com', displayName: 'Latecomer', password: PASSWORD });
+  await server.services.accounts.register({ username: 'latecomer', email: 'latecomer@qq.com', displayName: 'Latecomer', password: PASSWORD, admission: { pluginId: 'open', credentials: {} } });
   const login = await fetch(origin + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'latecomer', password: PASSWORD, ...captchaInput(server) }),

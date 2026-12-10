@@ -21,8 +21,9 @@ function gameRequest(command: unknown) { return { kind: 'request', version: VERS
 describe('account contracts', () => {
   it('accepts bounded raw input while leaving business normalization to accounts', () => {
     const captcha = { captchaId: 'captcha-1', captcha: 'aB23c' };
+    const admission = { pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } };
     const input = {
-      username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ', ...captcha,
+      username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password: '  a long passphrase  ', admission, ...captcha,
     };
     expect(protocol.registerRequestSchema.parse(input)).toEqual(input);
     expect(protocol.loginRequestSchema.parse({ username: 'alice', password: 'legacy', ...captcha }))
@@ -34,19 +35,26 @@ describe('account contracts', () => {
     expect(protocol.accountProfileSchema.parse({ ...profile, avatar: avatarUrl })).toEqual({ ...profile, avatar: avatarUrl });
     const challenge = { id: 'captcha-1', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: 6000 };
     expect(protocol.captchaChallengeSchema.parse(challenge)).toEqual(challenge);
-    expect(protocol.registerRequestSchema.parse({ ...input, invitationCode: 'ABCDEFGHJK' }))
-      .toEqual({ ...input, invitationCode: 'ABCDEFGHJK' });
-    expect(protocol.publicConfigSchema.parse({ registrationMode: 'invite' }))
-      .toEqual({ registrationMode: 'invite' });
+    const descriptor = {
+      id: 'invitation-code', title: '邀请码',
+      fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 64 }],
+      linkParam: { param: 'code', field: 'code' },
+    };
+    expect(protocol.publicConfigSchema.parse({ admissionPlugins: [descriptor] }))
+      .toEqual({ admissionPlugins: [descriptor] });
     expect(protocol.publicConfigSchema.safeParse({}).success).toBe(false);
   });
 
   it('rejects forged identity fields and unbounded credentials', () => {
     const captcha = { captchaId: 'captcha-1', captcha: 'aB23c' };
-    expect(protocol.registerRequestSchema.safeParse({
-      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password', ...captcha, id: 'admin',
-    }).success).toBe(false);
-    expect(protocol.registerRequestSchema.safeParse({ username: 'alice', displayName: '爱丽丝', password: 'password', ...captcha }).success).toBe(false);
+    const admission = { pluginId: 'open', credentials: {} };
+    const registration = { username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password', admission, ...captcha };
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, id: 'admin' }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, invitationCode: 'ABCDEFGHJK' }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, admission: undefined }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, admission: { ...admission, pluginId: 'Open' } }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, admission: { ...admission, extra: true } }).success).toBe(false);
+    expect(protocol.registerRequestSchema.safeParse({ ...registration, admission: { pluginId: 'open', credentials: { code: 'x'.repeat(257) } } }).success).toBe(false);
     expect(protocol.registerRequestSchema.safeParse({
       username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password: 'password',
     }).success).toBe(false);

@@ -5,8 +5,9 @@ import { avatarImage, avatarVersion } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import type { BubbleThemeService } from './bubble-themes.js';
 import type { CardBackService } from './card-backs.js';
+import type { AdmissionField, AdmissionGrant, AdmissionRequest } from './admission/ports.js';
+import type { AdmissionRegistry } from './admission/registry.js';
 import { AccountError } from './errors.js';
-import type { InvitationCodeService } from './invitations/invitation-code-service.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeAvatar } from './policies/avatar.js';
 import { normalizeDisplayName } from './policies/display-name.js';
@@ -23,8 +24,8 @@ export interface RegistrationInput {
   readonly email: string;
   readonly displayName: string;
   readonly password: string;
-  /** 填写邀请码时校验并消耗；未填写时由宿主决定是否允许注册。 */
-  readonly invitationCode?: string;
+  /** 一次注册只走一个准入插件；凭据语义由插件裁定。 */
+  readonly admission: AdmissionRequest;
 }
 
 export interface LoginInput {
@@ -34,17 +35,23 @@ export interface LoginInput {
   readonly browserId?: string;
 }
 
+/** 宿主日志端口；accounts 不直接写进程日志，confirm 失败这类必须留痕的事件交给宿主。 */
+export interface AccountServiceLogger {
+  error(message: string, error?: unknown): void;
+}
+
 export interface AccountServiceDeps {
   readonly repository: AccountRepository;
   readonly passwords: PasswordHasher;
   readonly sessions: SessionService;
-  readonly invitationCodes: InvitationCodeService;
+  readonly admissions: AdmissionRegistry;
   readonly frames: AvatarFrameService;
   readonly themes: BubbleThemeService;
   readonly cardBacks: CardBackService;
   readonly now: () => number;
   /** 账号 id 在 accounts 边界诞生；宿主可接 randomUUID，不走 core 的游戏 id 端口。 */
   readonly accountId: () => AccountId;
+  readonly logger?: AccountServiceLogger;
 }
 
 export interface AccountService {
@@ -101,12 +108,27 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const displayName = normalizeDisplayName(input.displayName);
       validatePassword(input.password);
       const passwordHash = await deps.passwords.hash(input.password);
-      // 先完成请求校验与密码散列，再消耗邀请码，避免无效请求白白占掉次数。
-      const invitation = input.invitationCode === undefined
-        ? undefined
-        : await deps.invitationCodes.consume(input.invitationCode);
+      // 先完成请求校验与密码散列，再触碰准入资源，避免无效请求消耗邀请码或占用学号。
+      // 形状校验必须早于注册表查询：CLI 与未来宿主没有 zod 兜底，缺失或非对象会在此处变成 TypeError。
+      const admission: unknown = input.admission;
+      if (!isRecord(admission) || !isRecord(admission.credentials)) throw invalidAdmissionCredentials();
+      const plugin = deps.admissions.get(input.admission.pluginId);
+      if (!plugin) throw new AccountError('admission-plugin-not-found', 'admission plugin is not available');
+      validateAdmissionCredentials(plugin.descriptor.fields, input.admission.credentials);
+      const outcome = await plugin.admit(input.admission, { now: deps.now });
+      if (outcome.status === 'rejected') {
+        throw new AccountError(outcome.code, 'admission was rejected');
+      }
+      const grant = outcome.grant;
+      const accountId = deps.accountId();
+      try {
+        await grant.bind(accountId);
+      } catch (error) {
+        await releaseGrantQuietly(grant);
+        throw error;
+      }
       const account: Account = {
-        id: deps.accountId(),
+        id: accountId,
         username,
         email,
         displayName,
@@ -128,16 +150,17 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       try {
         inserted = await deps.repository.insert(account);
       } catch (error) {
-        await releaseQuietly(deps.invitationCodes, invitation?.code);
+        await releaseGrantQuietly(grant);
         throw error;
       }
       if (inserted === 'username-taken' || inserted === 'email-taken') {
-        await releaseQuietly(deps.invitationCodes, invitation?.code);
+        await releaseGrantQuietly(grant);
         throw new AccountError(
           inserted,
           inserted === 'username-taken' ? 'username is already taken' : 'email is already registered',
         );
       }
+      await confirmGrantQuietly(grant, deps.logger);
       return accountProfile(account);
     },
 
@@ -272,12 +295,50 @@ function invalidCredentials(): AccountError {
   return new AccountError('invalid-credentials', 'invalid credentials');
 }
 
-/** 注册失败时尽量退回已占次数；回滚失败不能让原本的重名/存储错误变成新错误。 */
-async function releaseQuietly(invitations: InvitationCodeService, code: string | undefined): Promise<void> {
-  if (!code) return;
+/** 注册失败时尽量退回已占资源；回滚失败不能让原本的重名/存储错误变成新错误。 */
+async function releaseGrantQuietly(grant: AdmissionGrant): Promise<void> {
   try {
-    await invitations.release(code);
+    await grant.release();
   } catch {}
+}
+
+/** 账号已写入；confirm 失败只能记日志，不能再回滚，占位窗口过期后可被接管。 */
+async function confirmGrantQuietly(grant: AdmissionGrant, logger: AccountServiceLogger | undefined): Promise<void> {
+  try {
+    await grant.confirm();
+  } catch (error) {
+    // 占位窗口过期后同一身份可被再次注册，宿主必须能据此告警；缺失端口时退到进程日志。
+    (logger ?? console).error('admission grant confirmation failed', error);
+  }
+}
+
+/** 凭据字段集合由 descriptor 裁定；插件的语义校验发生在 admit。 */
+function validateAdmissionCredentials(fields: readonly AdmissionField[], credentials: unknown): void {
+  if (!isRecord(credentials)) throw invalidAdmissionCredentials();
+  const declared = new Map(fields.map((field) => [field.name, field]));
+  for (const name of Object.keys(credentials)) {
+    if (!declared.has(name)) throw invalidAdmissionCredentials();
+  }
+  for (const field of fields) {
+    if (!Object.hasOwn(credentials, field.name)) {
+      if (field.required) throw invalidAdmissionCredentials();
+      continue;
+    }
+    const value = credentials[field.name];
+    // 非字符串（例如 undefined）不能落到 .length 上变成 TypeError；可选字段仍允许空串。
+    if (typeof value !== 'string') throw invalidAdmissionCredentials();
+    if (value.length > field.maxLength) throw invalidAdmissionCredentials();
+    // 必填项 trim 后为空等同缺失；空白串穿透到 admit 只会让插件各自兜底。
+    if (field.required && value.trim().length === 0) throw invalidAdmissionCredentials();
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function invalidAdmissionCredentials(): AccountError {
+  return new AccountError('invalid-request', 'invalid admission credentials');
 }
 
 function publicProfileView(account: Account | undefined): PublicProfileView | undefined {

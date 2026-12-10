@@ -3,7 +3,7 @@ import { createAccountService } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
-const registration = { username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password };
+const registration = { username: ' Alice ', email: ' Alice@Gmail.com ', displayName: ' 爱丽丝 ', password, admission: { pluginId: 'open', credentials: {} } };
 
 describe('account service', () => {
   it('registers a normalized identity while keeping credentials out of the profile', async () => {

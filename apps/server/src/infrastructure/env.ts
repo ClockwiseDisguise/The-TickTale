@@ -1,7 +1,5 @@
 import { fileURLToPath } from 'node:url';
 export type StorageKind = 'memory' | 'pglite' | 'database';
-/** disabled 关闭普通注册（有效管理员邀请仍可使用）；invite 接受邀请码/链接；open 允许无邀请注册。 */
-export type RegistrationMode = 'disabled' | 'invite' | 'open';
 
 export interface LlmTimeoutConfig {
   readonly playerTimeoutMs?: number;
@@ -17,7 +15,8 @@ export interface LlmTimeoutConfig {
 }
 
 interface BaseServerConfig {
-  readonly registrationMode: RegistrationMode;
+  /** 准入插件白名单；为空表示禁止注册。后台只能在白名单内启停。 */
+  readonly registrationPlugins: readonly string[];
   readonly host: string;
   readonly port: number;
   readonly llmTraceRetentionDays: number;
@@ -27,6 +26,8 @@ interface BaseServerConfig {
   readonly secureCookies: boolean;
   readonly corsOrigins: readonly string[];
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
+  /** 按 ${ip}:${pluginId} 计数的准入限流，专门压制失败尝试与枚举。 */
+  readonly admissionRateLimit: { readonly max: number; readonly windowMs: number };
   readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
   readonly adminRateLimit: { readonly max: number; readonly windowMs: number };
   readonly aiSettingsRateLimit: { readonly max: number; readonly windowMs: number };
@@ -77,7 +78,7 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
   const aiCredentialKey = readAiCredentialKey(env);
   const llmTimeouts = readLlmTimeouts(env);
   const base: BaseServerConfig = {
-    registrationMode: readRegistrationMode(env),
+    registrationPlugins: readPluginIds(env, 'TICKTALE_REGISTRATION_PLUGINS'),
     llmTraceRetentionDays: readInteger(env, 'TICKTALE_LLM_TRACE_RETENTION_DAYS', 7, 1, Math.floor(Number.MAX_SAFE_INTEGER / 86_400_000)),
     ...(readText(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS') && {
       inputCapacityChars: readInteger(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS', 1, 1, Number.MAX_SAFE_INTEGER),
@@ -93,6 +94,10 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
     authRateLimit: {
       max: readInteger(env, 'TICKTALE_AUTH_RATE_LIMIT', 20, 1, 10_000),
       windowMs: readInteger(env, 'TICKTALE_AUTH_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
+    },
+    admissionRateLimit: {
+      max: readInteger(env, 'TICKTALE_ADMISSION_RATE_LIMIT', 10, 1, 10_000),
+      windowMs: readInteger(env, 'TICKTALE_ADMISSION_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     friendsRateLimit: {
       max: readInteger(env, 'TICKTALE_FRIENDS_RATE_LIMIT', 30, 1, 10_000),
@@ -147,12 +152,18 @@ function readStorage(env: Env): StorageKind {
   return value;
 }
 
-function readRegistrationMode(env: Env): RegistrationMode {
-  const value = readText(env, 'TICKTALE_REGISTRATION_MODE') ?? 'disabled';
-  if (value !== 'disabled' && value !== 'invite' && value !== 'open') {
-    throw new ConfigurationError('TICKTALE_REGISTRATION_MODE must be "disabled", "invite" or "open"');
+const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
+function readPluginIds(env: Env, name: string): readonly string[] {
+  const raw = readText(env, name);
+  if (raw === undefined) return [];
+  const ids = raw.split(',').map((entry) => entry.trim()).filter(Boolean);
+  for (const id of ids) {
+    if (!PLUGIN_ID_PATTERN.test(id)) {
+      throw new ConfigurationError(`${name} entries must match ${PLUGIN_ID_PATTERN.source}`);
+    }
   }
-  return value;
+  return [...new Set(ids)];
 }
 
 function readText(env: Env, name: string): string | undefined {

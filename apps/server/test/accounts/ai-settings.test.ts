@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createCredentialCipher } from '@ticktale/accounts';
+import { createCredentialCipher, createOpenAdmissionPlugin } from '@ticktale/accounts';
 import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import {
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
@@ -94,6 +94,7 @@ function httpServices(options: {
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     {
       sessionTtlMs: 60_000,
+      admissionPlugins: [createOpenAdmissionPlugin()],
       aiSettingsRepository: options.aiSettingsRepository ?? createInMemoryAiSettingsRepository(),
       aiPresetRepository: options.aiPresetRepository ?? createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
@@ -106,7 +107,6 @@ function httpServices(options: {
 function createHttpTestServer(services: AccountServices, logger: Logger = silentLogger) {
   const captcha = createCaptchaService();
   return createServer(createHttpHandler({
-    registrationMode: 'disabled',
     storage: 'memory',
     cookieName: 'ticktale_session',
     secureCookies: false,
@@ -114,6 +114,7 @@ function createHttpTestServer(services: AccountServices, logger: Logger = silent
     bodyLimitBytes: 16 * 1024,
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1000, windowMs: 60_000 },
+    admissionRateLimit: { max: 1000, windowMs: 60_000 },
     friendsRateLimit: { max: 1000, windowMs: 60_000 },
     adminRateLimit: { max: 1000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1000, windowMs: 60_000 },
@@ -306,6 +307,7 @@ describe('account AI settings HTTP API', () => {
     const services = httpServices({});
     await services.accounts.register({
       username: 'nokey', email: 'nokey@qq.com', displayName: 'NoKey', password: PASSWORD,
+      admission: { pluginId: 'open', credentials: {} },
     });
     const grant = await services.accounts.login({ username: 'nokey', password: PASSWORD });
     const server = createHttpTestServer(services, logger);
@@ -337,6 +339,7 @@ describe('account AI settings HTTP API', () => {
     });
     await services.accounts.register({
       username: 'stale', email: 'stale@qq.com', displayName: 'Stale', password: PASSWORD,
+      admission: { pluginId: 'open', credentials: {} },
     });
     const grant = await services.accounts.login({ username: 'stale', password: PASSWORD });
     const accountId = grant.profile.id as AccountId;

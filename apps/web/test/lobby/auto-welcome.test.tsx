@@ -60,7 +60,7 @@ it('enters the guide after the first login instead of the lobby', async () => {
   let authenticated = false;
   let marked = false;
   const fetcher = vi.fn(async (path: string) => {
-    if (path === '/api/config') return new Response(JSON.stringify({ registrationMode: 'disabled' }));
+    if (path === '/api/config') return new Response(JSON.stringify({ admissionPlugins: [] }));
     if (path === '/api/auth/captcha') return new Response(JSON.stringify({ id: 'captcha', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: Date.now() + 60000 }));
     if (path === '/api/auth/login') { authenticated = true; return new Response(JSON.stringify({ profile: unseen, expiresAt: Date.now() + 60000 })); }
     if (path === '/api/auth/me') return authenticated ? new Response(JSON.stringify(marked ? { ...unseen, tutorialSeen: true } : unseen)) : new Response(JSON.stringify({ error: { code: 'unauthenticated', message: '请登录' } }), { status: 401 });

@@ -1,8 +1,8 @@
 import {
   accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
   avatarFrameListResponseSchema, bubbleThemeListResponseSchema, cardBackListResponseSchema,
-  deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema,
-  type PublicAccountProfileDto, type RegistrationMode, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
+  deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema, publicConfigSchema,
+  type AdmissionRequestDto, type PublicAccountProfileDto, type PublicConfigDto, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
 } from '@ticktale/protocol';
 import type { ProfilePatch, PublicPlayerProfile, PublicUserProfile, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
@@ -74,11 +74,11 @@ export async function remoteLogin(username: string, password: string, captchaId:
   }));
   return remoteProfile(grant.profile);
 }
-export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; captchaId: string; captcha: string; invitationCode?: string }): Promise<UserProfile> {
+export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; admission: AdmissionRequestDto; captchaId: string; captcha: string }): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/register', input)));
 }
 export async function remoteLogout(): Promise<void> { await http('/auth/logout', {}); }
 
 export interface Captcha { id: string; image: string; expiresAt: number }
 export const getCaptcha = () => http<Captcha>('/auth/captcha');
-export const getCapabilities = () => http<{ registrationMode: RegistrationMode }>('/config');
+export const getCapabilities = async (): Promise<PublicConfigDto> => publicConfigSchema.parse(await http('/config'));
