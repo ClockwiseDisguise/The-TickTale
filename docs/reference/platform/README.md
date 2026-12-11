@@ -12,6 +12,7 @@
 | 阶段推进、角色能力与规则裁决 | [核心引擎](../../../packages/core/src/engine/) · [角色注册表](../../../packages/characters/src/registry.ts) · [可信插件契约](TrustedPluginArchitecture.md) |
 | 哪些事实入日志、谁能看到 | [日志模型](Logging.md) · [事件契约](../../../packages/core/src/journal/) · [服务端视图映射](../../../apps/server/src/application/rooms/view-mapper.ts) |
 | 账号、持久存储与重连 | [账号包](../../../packages/accounts/src/) · [存储适配](../../../packages/persistence/src/) · [生命周期与迁移边界](../../guides/operations/Runtime.md#生命周期与迁移边界) |
+| 谁能注册、准入插件契约与后台启停 | [注册准入插件契约与启停接口](RegistrationAdmission.md) · [操作指南](../../guides/operations/RegistrationAdmission.md) |
 | AI 玩家、AI 说书人与模型请求 | [按调用职责查源码](../ai/README.md) |
 
 ## 设计背景

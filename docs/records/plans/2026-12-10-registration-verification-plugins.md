@@ -1,7 +1,7 @@
 # 注册准入插件与完整学号验证实现计划
 
 **日期：** 2026-12-10
-**状态：** M1（契约与破坏性改造）、M2（后台启停）、M3（USTC 插件与 subject 占用）已实现；M4（文档与验收）待办
+**状态：** M1（契约与破坏性改造）、M2（后台启停）、M3（USTC 插件与 subject 占用）、M4（文档与验收）已实现
 
 **目标：** 把「谁能注册」整体做成可插拔的准入插件：邀请码、公开注册、USTC 学号验证各自是一个插件，由环境变量白名单装配；**不启用任何插件即禁止注册**。其中 USTC 插件让用户凭 QQ 号证明站的证明码、通过「完整学号」验证后注册。管理员可在后台对白名单内已装配的插件单独启用或禁用，状态落库、重启后保留（memory 存储除外）。
 
@@ -448,8 +448,8 @@ export function createAdmissionSettings(deps: {
 
 ### M4 文档与验收
 
-- [ ] `docs/guides/operations/` 补「启用注册准入插件」操作说明（白名单、密钥、关闭方式、破坏性变更的 env 迁移）；写清后台启停的范围（只能操作白名单内插件）、持久化差异（memory 模式重启恢复）与「全部停用 = 关闭注册」。`docs/reference/` 补插件契约与启停接口出处。
-- [ ] 补验收记录到 `docs/records/validation/`。
+- [x] `docs/guides/operations/` 补「启用注册准入插件」操作说明（白名单、密钥、关闭方式、破坏性变更的 env 迁移）；写清后台启停的范围（只能操作白名单内插件）、持久化差异（memory 模式重启恢复）与「全部停用 = 关闭注册」。`docs/reference/` 补插件契约与启停接口出处。
+- [x] 补验收记录到 `docs/records/validation/`。
 
 ## 十、验收
 
@@ -510,3 +510,4 @@ export function createAdmissionSettings(deps: {
 - 2026-12-11：M3 实现完成。持久层：迁移 `0032_dazzling_leper_queen.sql`（`registration_subjects`，唯一键 `(plugin_id, subject_digest)` 不含版本，`account_id` 唯一且**无外键**，state/account_id 互斥 CHECK，另加 `plugin_id` 与 `subject_digest` 格式 CHECK 与内存实现等价），内存 / PostgreSQL 仓库（pglite 复用）；`claim` 用单条 upsert + 过期窗口 WHERE 条件实现原子占用与接管，无返回行即 `admission-already-used`；`bind` 对「已绑到别的账号」同样抛 `admission-already-used`，`confirm` 只清 `bound` 行的窗口（避免把 pending 行锁成永久占用），内存 `bind` 额外校验 `account_id` 唯一。插件：`apps/server/src/infrastructure/admission/ustc-qq-proof.ts` 与 `subject-digest.ts`，顺序为「缺摘要 503 → 10 位码格式 → 出站节流 → 请求 → 解析 → 完整学号 → 一致性 → `claim` 最后」；`302` 仅 `location: /` 判 `admission-invalid`，上游 `429` 判 `admission-rate-limited`，解析到的证明码须与请求一致、页面 QQ 须为 5–12 位数字，否则一律 `admission-unavailable`。装配：`assembled` 始终包含 USTC 插件（白名单拼错仍启动失败），三条存储分支各注入对应 subject 仓库；env 新增 `TICKTALE_VERIFICATION_SUBJECT_KEY` 与 `TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS`（下限 1000），`.env.example` 写明密钥不可轮换。实现取舍：出站节流用 `Date.now()`（夹具时钟无法推进），等待位 1 个且按实际出站时刻推算下一个可用时刻；页面取值只做长度与控制字符校验，掩码与教工号留给完整学号判定，避免教工号被误判成不可用；`claim` 之后仅剩的日志包 try/catch，宿主 logger 抛错不会留下占位行。测试：持久层 44 项（内存 + pglite 双跑）、插件单元 40 项、HTTP 11 项、env 40 项全过，typecheck 通过。
 - 2026-12-11：M3 遗留项。①「完整学号是否必然 10 位码」无法在无科大账号的情况下实测，按产品决策只接受 10 位；若日后实测发现 6 位码也能展示完整学号，需按 6.3 的例外分支补 6 位接受与失败加罚。②多实例部署下出站节流与准入限流各自计数，需在 M4 运维文档写明。③`apps/server/test/transport/server.integration.test.ts` 现有 14 项失败（`payload.script.roles` 超过协议 `max(100)`），在不含 M3 改动的基线上同样复现，与本次改动无关。
 - 2026-12-11：M3 审查修复。①`createSubjectDigest` 先 `Buffer.from(key, 'base64')` 解码再作 HMAC 密钥（此前直接拿 base64 文本，带/不带填充的同一密钥会算出不同摘要，等同静默轮换），补 golden 向量锚定解码与分隔符。②`invalid-configuration` 加入协议 `apiErrorCodeSchema` 并映射 500（此前被 `publicError` 降级成 `internal-error`，丢失原因），仍按 error 记日志。③`registration_subjects_state_account` CHECK 收紧为「pending 必须带 `expires_at`」（schema / 迁移 SQL / snapshot 三处同步），杜绝无法被接管的僵尸行。④`bind` 的 SQLSTATE 23505 只在约束名为 `registration_subjects_account_id_unique` 时转 `admission-already-used`，其他唯一冲突原样抛出。⑤`claim` 要求 `ttlMs` 为正整数。⑥账号注册把 `accountId()` 与账号构造（含时钟读取）纳入 release 守卫，异常不再留下整段 TTL 的孤儿占位。⑦测试补齐：各拒绝路径断言 `claim` 未被调用、出站用例断言 `redirect: 'manual'` 等方法参数、已绑窗口内绑到别的账号 / `ttl` 非法 / `release` 已绑未确认行等持久层用例。
+- 2026-12-11：M4 实现完成。新增 `docs/guides/operations/RegistrationAdmission.md`（白名单与生效集合、快速启用、旧 `TICKTALE_REGISTRATION_MODE` 迁移表、三个内置插件、密钥与限流变量、三种关闭方式、启停持久化差异、多实例与排障）与 `docs/reference/platform/RegistrationAdmission.md`（契约端口、注册流程、HTTP / 后台协议、错误码、两张表、内置插件与装配出处）；同步更新 `Runtime.md`、`CommunicationAndStorytellerDevelopment.md`、`apps/web/README.md` 与三处文档索引。验收记录 `docs/records/validation/accounts/registration-admission-20261211.md`：typecheck 通过，账号包 218 项、服务端准入相关 145 项（1 跳过）、持久层 253 项（1 跳过）、前端准入相关 18 项全过。已记录与本次无关的基线失败：llm 2 项规则知识断言、服务端 fast 13 项 AI / 说书人 / 房间用例、Web fast 43 项游戏 / 大厅 / 剧本 / 好友用例；并修正 `registration-information-regression.test.ts` 中字符串冒充 `RegistrationOption` 的既有类型错误。
