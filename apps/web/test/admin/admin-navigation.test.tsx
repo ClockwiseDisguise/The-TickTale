@@ -13,9 +13,10 @@ function Navigation() {
 
 it('selects management tabs by click and keyboard', () => {
   render(<Navigation />);
-  fireEvent.click(screen.getByRole('tab', { name: '邀请注册' }));
-  expect(screen.getByRole('tab', { name: '邀请注册' }).getAttribute('aria-selected')).toBe('true');
-  fireEvent.keyDown(screen.getByRole('tab', { name: '邀请注册' }), { key: 'ArrowDown' });
+  expect(screen.queryByRole('tab', { name: '邀请注册' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '账号管理' }));
+  expect(screen.getByRole('tab', { name: '账号管理' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(screen.getByRole('tab', { name: '账号管理' }), { key: 'ArrowDown' });
   const admission = screen.getByRole('tab', { name: '注册准入' });
   expect(admission.getAttribute('aria-selected')).toBe('true');
   expect(document.activeElement).toBe(admission);

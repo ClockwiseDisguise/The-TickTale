@@ -18,6 +18,7 @@
 | 注册 HTTP 路由与准入限流 | `apps/server/src/interfaces/http/routes/auth.ts` |
 | `/api/config` | `apps/server/src/interfaces/http/routes/system.ts` |
 | 后台启停接口 | `apps/server/src/interfaces/http/routes/admin.ts` |
+| 后台注册准入面板（列表、管理入口与插件管理页） | `apps/web/src/features/admin/AdmissionPanel.tsx` · `AdmissionPlugins.tsx` · `InvitationCodes.tsx` |
 | 协议 | `packages/protocol/src/rest/auth.ts` · `rest/admin.ts` |
 | 启停状态与 subject 的 Drizzle schema | `packages/persistence/src/postgres/schema/admission-plugin-states.ts` · `registration-subjects.ts` |
 | 内存 / PostgreSQL 仓库（pglite 复用 PostgreSQL） | `packages/persistence/src/memory/` · `packages/persistence/src/postgres/repositories/` |
@@ -136,6 +137,7 @@ export interface SubjectDigest {
 - 默认启用：没有状态行即启用。后台只能操作白名单内插件，不能安装新插件。
 - 重新启用 `open` 会再次打公开注册 warning。
 - 前端在「后台管理 → 注册准入」标签页（`apps/web/src/features/admin/AdmissionPlugins.tsx`）调用上述接口。
+- 插件管理页不开独立页面：`AdmissionPanel.tsx` 在同一个 `admin-body panel` 内切换插件列表与插件自己的管理组件，登记表决定哪些插件行给出「管理」入口；目前只登记了 `invitation-code`（`InvitationCodes.tsx`）。
 
 ## 错误码
 

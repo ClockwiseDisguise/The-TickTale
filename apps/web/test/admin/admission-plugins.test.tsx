@@ -62,6 +62,25 @@ it('lists plugin identity, status, audit trail and read-only fields', async () =
   expect(within(disabled).getByRole('button', { name: '启用' })).toBeTruthy();
 });
 
+it('opens a plugin management page inside the panel and returns to the plugin list', async () => {
+  const request = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/admission-plugins')) return Response.json({ plugins: [plugin, openPlugin] });
+    if (path.startsWith('/api/admin/invitations')) return Response.json({ invitations: [], total: 0 });
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  await open(request);
+  const table = await screen.findByRole('table', { name: '准入插件列表' });
+  // 没登记管理页的插件不给入口。
+  expect(within(within(table).getByRole('row', { name: /公开注册/ })).queryByRole('button', { name: '管理' })).toBeNull();
+  fireEvent.click(within(within(table).getByRole('row', { name: /邀请码注册/ })).getByRole('button', { name: '管理' }));
+  const heading = await screen.findByRole('heading', { name: '邀请码管理' });
+  expect(document.querySelector('.admin-body.panel')?.contains(heading)).toBe(true);
+  expect(screen.queryByRole('table', { name: '准入插件列表' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '返回注册准入' }));
+  expect(await screen.findByRole('table', { name: '准入插件列表' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '邀请码管理' })).toBeNull();
+});
+
 it('confirms before disabling a plugin and refreshes the list', async () => {
   // 另一个插件仍启用，因此这次停用不会关闭注册，确认框只讲通用后果。
   const other: AdmissionPluginStatus = { ...openPlugin, enabled: true };

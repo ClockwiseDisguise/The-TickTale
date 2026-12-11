@@ -23,6 +23,11 @@ function stubFetch() {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 65 });
     if (path.startsWith('/api/admin/rooms')) return Response.json({ rooms: [], total: 65 });
     if (path.startsWith('/api/admin/invitations')) return Response.json({ invitations: [], total: 65 });
+    if (path.startsWith('/api/admin/admission-plugins')) return Response.json({ plugins: [{
+      id: 'invitation-code', title: '邀请码注册', version: '1.0.0',
+      fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 16 }],
+      enabled: true, updatedAt: null, updatedBy: null,
+    }] });
     if (path.endsWith('/ai-usage')) return Response.json({ requestCount: 0, succeededCount: 0, failedCount: 0, pendingCount: 0,
       cancelledCount: 0, usageReportedCount: 0, inputTokens: 0, outputTokens: 0, cacheReportedCount: 0, cachedInputTokens: 0, cacheEligibleInputTokens: 0, models: [] });
     if (path.startsWith('/api/admin/games/g1/events')) return Response.json({ scope: 'full', ...page([]) });
@@ -122,18 +127,24 @@ it('honors repeated explicit game and AI links over previously cached navigation
 });
 
 it('restores invitation pagination and isolates the cached state between accounts', async () => {
-  history.replaceState({}, '', '#admin/invitations');
+  // 邀请码管理在「注册准入」面板内打开：每次挂载都要重新点「管理」，分页位置按 admin:<账号> 恢复。
+  history.replaceState({}, '', '#admin/admission');
   const fetcher = stubFetch();
+  const manage = async () => { fireEvent.click(await screen.findByRole('button', { name: '管理' })); };
   let view = render(<AdminPage profile={admin} onHome={vi.fn()} />);
+  await manage();
   await waitFor(() => expect((screen.getByRole('button', { name: '下一页' }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: '下一页' }));
   await waitFor(() => expect(fetcher.mock.calls.some(([path]) => path === '/api/admin/invitations?offset=20&limit=20')).toBe(true));
   view.unmount(); fetcher.mockClear();
   view = render(<AdminPage profile={admin} onHome={vi.fn()} />);
-  await waitFor(() => expect(fetcher.mock.calls[0]?.[0]).toBe('/api/admin/invitations?offset=20&limit=20'));
+  await manage();
+  await waitFor(() => expect(fetcher.mock.calls.some(([path]) => path === '/api/admin/invitations?offset=20&limit=20')).toBe(true));
   view.unmount(); fetcher.mockClear();
   render(<AdminPage profile={{ ...admin, id: 'another-admin' }} onHome={vi.fn()} />);
-  await waitFor(() => expect(fetcher.mock.calls[0]?.[0]).toBe('/api/admin/invitations?offset=0&limit=20'));
+  await manage();
+  await waitFor(() => expect(fetcher.mock.calls.some(([path]) => path === '/api/admin/invitations?offset=0&limit=20')).toBe(true));
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/admin/invitations?offset=20&limit=20')).toBe(false);
 });
 
 it('falls back to a usable page when cached navigation data is malformed or storage is unavailable', async () => {

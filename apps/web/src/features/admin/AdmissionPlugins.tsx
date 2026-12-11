@@ -34,7 +34,8 @@ function linkSummary(plugin: AdmissionPluginStatus) {
   return `注册链接参数 ${link.param} → 预填「${target}」`;
 }
 
-export function AdmissionPlugins() {
+/** manage 决定哪些插件行给出管理入口；只有登记了管理页的插件才出现在 ids 里。 */
+export function AdmissionPlugins({ manage }: { manage?: { ids: readonly string[]; onOpen(pluginId: string): void } } = {}) {
   const [plugins, setPlugins] = useState<AdmissionPluginStatus[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -127,6 +128,7 @@ export function AdmissionPlugins() {
                 : <div><Timestamp value={plugin.updatedAt} />{plugin.updatedBy && <div className="admin-table__muted">操作人 {plugin.updatedBy}</div>}</div>}</td>
               <td className="admin-table__fields"><div>{fieldSummary(plugin)}</div>{link && <div className="admin-table__muted">{link}</div>}</td>
               <td className="admin-table__actions"><div className="admin-table__row-actions">
+                {manage?.ids.includes(plugin.id) && <button type="button" className="button button--ghost" onClick={() => manage.onOpen(plugin.id)}>管理</button>}
                 {plugin.enabled
                   ? <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => setPending(plugin)}>停用</button>
                   : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => setPending(plugin)}>启用</button>}
