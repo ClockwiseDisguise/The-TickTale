@@ -1,22 +1,38 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
-import { createOpenAdmissionPlugin } from '@ticktale/accounts';
 import {
-  createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
-  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository,
+  createInvitationCodeService, createOpenAdmissionPlugin,
+  type AdmissionPlugin, type AdmissionPluginStateRepository, type InvitationCodeService,
+} from '@ticktale/accounts';
+import {
+  createInMemoryAccountRepository, createInMemoryAdmissionPluginStateRepository, createInMemoryAiPresetRepository,
+  createInMemoryAiSettingsRepository,
+  createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
+  createInMemoryFriendRepository,
   createInMemoryCustomScriptRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore,
 } from '@ticktale/persistence';
 import { createCaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
+import type { CaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createHttpHandler } from '../../src/interfaces/http/handler.js';
 import type { HttpConfig } from '../../src/interfaces/http/dependencies.js';
 
+export interface AccountHttpTestKitOptions {
+  /**
+   * 覆盖默认白名单（仅 open）。回调拿到与 AccountServices 共用的邀请码服务实例，
+   * 邀请码插件的消耗与回滚才会落在同一份仓库视图上。
+   */
+  readonly admissionPlugins?: (deps: { invitationCodes: InvitationCodeService }) => readonly AdmissionPlugin[];
+  /** 注入会抛错的状态仓库，用来验证「读失败按 500 处理且不回退为全部启用」。 */
+  readonly admissionPluginStateRepository?: AdmissionPluginStateRepository;
+}
+
 export function createAccountHttpTestKit() {
   const running: { close(): Promise<void> }[] = [];
 
-  async function startServer(overrides: Partial<HttpConfig> = {}) {
+  async function startServer(overrides: Partial<HttpConfig> = {}, options: AccountHttpTestKitOptions = {}) {
     const now = () => 1_000_000;
     const repository = createInMemoryAccountRepository();
     for (const role of ['admin', 'user'] as const) {
@@ -26,11 +42,16 @@ export function createAccountHttpTestKit() {
         passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
       });
     }
+    const invitationCodeRepository = createInMemoryInvitationCodeRepository();
+    const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now });
+    const admissionPlugins = (options.admissionPlugins ?? (() => [createOpenAdmissionPlugin()]))({ invitationCodes });
     const services = createAccountServices(
       repository, createInMemoryFriendRepository(), createMemoryRecordRepositories(),
-      createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
+      invitationCodeRepository, createInMemorySessionStore(), {
         sessionTtlMs: 30 * 86_400_000,
-        admissionPlugins: [createOpenAdmissionPlugin()],
+        admissionPlugins,
+        admissionPluginStateRepository: options.admissionPluginStateRepository ?? createInMemoryAdmissionPluginStateRepository(),
+        invitationCodes,
         aiSettingsRepository: createInMemoryAiSettingsRepository(),
         aiPresetRepository: createInMemoryAiPresetRepository(),
         avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
@@ -61,7 +82,7 @@ export function createAccountHttpTestKit() {
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
     const instance = {
-      base: `http://127.0.0.1:${address.port}`, services,
+      base: `http://127.0.0.1:${address.port}`, services, captcha,
       adminCookie: `ticktale_session=${(await services.sessions.create('admin-1' as AccountId)).token}`,
       userCookie: `ticktale_session=${(await services.sessions.create('user-1' as AccountId)).token}`,
       async close() {
@@ -92,4 +113,10 @@ export function createAccountHttpTestKit() {
   }
 
   return { startServer, request, closeServers };
+}
+
+/** 注册路由的验证码答案只在服务端可见；用例统一从这里签发，便于验证「挑战未被消耗」。 */
+export function solvedCaptcha(captcha: CaptchaService): { captchaId: string; captcha: string } {
+  const issued = captcha.issue();
+  return { captchaId: issued.id, captcha: issued.code };
 }

@@ -24,10 +24,12 @@ export type {
 } from './invitations/invitation-code-service.js';
 export { ADMISSION_PLUGIN_ID_PATTERN, createAdmissionRegistry } from './admission/registry.js';
 export type { AdmissionRegistry } from './admission/registry.js';
+export { createAdmissionSettings } from './admission/settings.js';
+export type { AdmissionPluginStatus, AdmissionSettings } from './admission/settings.js';
 export type {
   AdmissionContext, AdmissionField, AdmissionGrant, AdmissionOutcome, AdmissionPlugin,
-  AdmissionPluginDescriptor, AdmissionRejectionCode, AdmissionRequest, RegistrationSubjectRepository,
-  SubjectDigest,
+  AdmissionPluginDescriptor, AdmissionPluginState, AdmissionPluginStateRepository, AdmissionRejectionCode,
+  AdmissionRequest, RegistrationSubjectRepository, SubjectDigest,
 } from './admission/ports.js';
 export { createInvitationCodeAdmissionPlugin } from './admission/plugins/invitation-code.js';
 export { createOpenAdmissionPlugin } from './admission/plugins/open.js';

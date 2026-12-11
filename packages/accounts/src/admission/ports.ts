@@ -81,3 +81,16 @@ export interface SubjectDigest {
   /** 稳定摘要：HMAC-SHA256(key, pluginId + '\0' + subject)，不含插件版本。 */
   compute(pluginId: string, subject: string): string;
 }
+
+export interface AdmissionPluginState {
+  readonly pluginId: string;
+  readonly disabledAt: number | null;
+  readonly updatedAt: number;
+  readonly updatedBy: AccountId | null;
+}
+
+export interface AdmissionPluginStateRepository {
+  list(): Promise<readonly AdmissionPluginState[]>;
+  /** 按 plugin_id upsert；enabled = true 时写 disabled_at = NULL。 */
+  set(pluginId: string, enabled: boolean, updatedBy: AccountId, now: number): Promise<AdmissionPluginState>;
+}

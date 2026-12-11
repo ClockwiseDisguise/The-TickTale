@@ -7,7 +7,7 @@ export async function handleSystemRoutes(
   deps: HttpDependencies,
 ): Promise<boolean> {
   if (method === 'GET' && path === '/api/config') {
-    const admissionPlugins = deps.admissions.list().map(({ descriptor }) => ({
+    const admissionPlugins = (await deps.admissions.effective()).map(({ descriptor }) => ({
       id: descriptor.id,
       title: descriptor.title,
       fields: descriptor.fields,

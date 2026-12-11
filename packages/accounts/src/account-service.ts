@@ -6,7 +6,7 @@ import type { AvatarImage } from './avatar-url.js';
 import type { BubbleThemeService } from './bubble-themes.js';
 import type { CardBackService } from './card-backs.js';
 import type { AdmissionField, AdmissionGrant, AdmissionRequest } from './admission/ports.js';
-import type { AdmissionRegistry } from './admission/registry.js';
+import type { AdmissionSettings } from './admission/settings.js';
 import { AccountError } from './errors.js';
 import type { AccountRepository, PasswordHasher } from './ports.js';
 import { normalizeAvatar } from './policies/avatar.js';
@@ -44,7 +44,7 @@ export interface AccountServiceDeps {
   readonly repository: AccountRepository;
   readonly passwords: PasswordHasher;
   readonly sessions: SessionService;
-  readonly admissions: AdmissionRegistry;
+  readonly admissions: AdmissionSettings;
   readonly frames: AvatarFrameService;
   readonly themes: BubbleThemeService;
   readonly cardBacks: CardBackService;
@@ -109,10 +109,11 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       validatePassword(input.password);
       const passwordHash = await deps.passwords.hash(input.password);
       // 先完成请求校验与密码散列，再触碰准入资源，避免无效请求消耗邀请码或占用学号。
-      // 形状校验必须早于注册表查询：CLI 与未来宿主没有 zod 兜底，缺失或非对象会在此处变成 TypeError。
+      // 形状校验必须早于插件解析：CLI 与未来宿主没有 zod 兜底，缺失或非对象会在此处变成 TypeError。
       const admission: unknown = input.admission;
       if (!isRecord(admission) || !isRecord(admission.credentials)) throw invalidAdmissionCredentials();
-      const plugin = deps.admissions.get(input.admission.pluginId);
+      // 白名单外与后台已禁用都视同不存在；两种情况都不能发出站请求或占用 subject。
+      const plugin = await deps.admissions.resolve(input.admission.pluginId);
       if (!plugin) throw new AccountError('admission-plugin-not-found', 'admission plugin is not available');
       validateAdmissionCredentials(plugin.descriptor.fields, input.admission.credentials);
       const outcome = await plugin.admit(input.admission, { now: deps.now });

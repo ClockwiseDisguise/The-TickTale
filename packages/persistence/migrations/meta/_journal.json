@@ -218,6 +218,13 @@
       "when": 1796823704972,
       "tag": "0030_absent_diamondback",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796913171130,
+      "tag": "0031_heavy_longshot",
+      "breakpoints": true
     }
   ]
 }

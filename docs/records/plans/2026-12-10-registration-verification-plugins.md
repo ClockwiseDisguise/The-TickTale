@@ -1,7 +1,7 @@
 # 注册准入插件与完整学号验证实现计划
 
 **日期：** 2026-12-10
-**状态：** 规划中，尚未实现任何代码
+**状态：** M1（契约与破坏性改造）、M2（后台启停）已实现；M3（USTC 插件与 subject 占用）、M4（文档与验收）待办
 
 **目标：** 把「谁能注册」整体做成可插拔的准入插件：邀请码、公开注册、USTC 学号验证各自是一个插件，由环境变量白名单装配；**不启用任何插件即禁止注册**。其中 USTC 插件让用户凭 QQ 号证明站的证明码、通过「完整学号」验证后注册。管理员可在后台对白名单内已装配的插件单独启用或禁用，状态落库、重启后保留（memory 存储除外）。
 
@@ -321,7 +321,7 @@ export function createAdmissionRegistry(plugins: readonly AdmissionPlugin[]): Ad
 - **生效集合 = 白名单 ∩ 已启用**。注册与 `GET /api/config` 都只看生效集合：
   - 生效集合为空（白名单为空或全部被禁用）→ 403 `registration-disabled`，验证码不被消耗。
   - 单个插件被禁用 → 视同不存在，注册返回 400 `admission-plugin-not-found`，不发出站请求、不占用 subject。
-- **即时生效、不加缓存**。database / pglite 模式下状态存数据库，`auth.ts` 与 `system.ts` 每次请求读取；多实例读同一份状态，天然一致。memory 模式为进程内状态，重启丢失。
+- **即时生效、请求期只读内存**。database / pglite 模式下状态行落库，但 `auth.ts` 与 `system.ts` 读的是进程内快照（`createCachedAdmissionPluginStateRepository`：首次读取加载一次，之后读内存，`setEnabled` 先写库再更新内存）；数据库只负责重启后恢复状态。首次加载失败按 500 处理且不缓存失败结果，下一次请求重试，不回退为全部启用。代价是多实例部署时各实例快照互不可见，切换需要网关或共享缓存层再协调。memory 模式为进程内状态，重启丢失。
 - **只影响准入，不影响存量数据**。启停不改插件版本、不释放已确认的 subject 占用、不影响已注册账号；禁用插件已有的 `registration_subjects` 行原样保留。禁用 `invitation-code` 也不撤销已发出的邀请码，重新启用后继续可用。
 - `open` 插件被重新启用时照旧打公开注册 warning；停用最后一个插件属于合法操作（等于临时关闭注册），前端二次确认但不拦截。
 
@@ -422,21 +422,21 @@ export function createAdmissionSettings(deps: {
 
 ### M1 契约、注册表、内置插件与破坏性改造
 
-- [ ] `packages/accounts/src/admission/`：`ports.ts`（契约 + subject 端口）、`registry.ts`、`plugins/invitation-code.ts`、`plugins/open.ts`；在 `packages/accounts/src/index.ts` 导出（server 只从包入口消费）。
-- [ ] `RegistrationInput` / `AccountServiceDeps` / `register` 改造；descriptor 凭据校验；`releaseGrantQuietly` / `confirmQuietly`；`auth.ts` 去掉 `registrationMode` 分支。
-- [ ] 协议与错误码四处同步；`/api/config` 改为 `admissionPlugins`。
-- [ ] `env.ts` 移除 `TICKTALE_REGISTRATION_MODE`、新增插件白名单与限流配置；`HttpConfig` 去掉 `registrationMode`；`account-http-test-kit.ts` 夹具改为白名单。
-- [ ] `createAccountServices`（`apps/server/src/application/accounts/services.ts:58`）新增插件列表参数并在 `AccountServices` 暴露 `admissions`（M2 再把类型换成 `AdmissionSettings`），同步 `account-container.ts` 的三处调用（`:44`、`:83`、`:132`）。
-- [ ] 前端注册页按插件描述重写；清理 `invitation-required` 残留引用。
-- [ ] 测试：判定矩阵（无插件 403 / 未知插件 400 / 凭据字段不符 `invalid-request` / 邀请码成功与回滚 / open 直接通过 / 重名回滚邀请码）、绑定先于写入的顺序、`usedCount` 行为不变。
+- [x] `packages/accounts/src/admission/`：`ports.ts`（契约 + subject 端口）、`registry.ts`、`plugins/invitation-code.ts`、`plugins/open.ts`；在 `packages/accounts/src/index.ts` 导出（server 只从包入口消费）。
+- [x] `RegistrationInput` / `AccountServiceDeps` / `register` 改造；descriptor 凭据校验；`releaseGrantQuietly` / `confirmQuietly`；`auth.ts` 去掉 `registrationMode` 分支。
+- [x] 协议与错误码四处同步；`/api/config` 改为 `admissionPlugins`。
+- [x] `env.ts` 移除 `TICKTALE_REGISTRATION_MODE`、新增插件白名单与限流配置；`HttpConfig` 去掉 `registrationMode`；`account-http-test-kit.ts` 夹具改为白名单。
+- [x] `createAccountServices`（`apps/server/src/application/accounts/services.ts:58`）新增插件列表参数并在 `AccountServices` 暴露 `admissions`（M2 再把类型换成 `AdmissionSettings`），同步 `account-container.ts` 的三处调用（`:44`、`:83`、`:132`）。
+- [x] 前端注册页按插件描述重写；清理 `invitation-required` 残留引用。
+- [x] 测试：判定矩阵（无插件 403 / 未知插件 400 / 凭据字段不符 `invalid-request` / 邀请码成功与回滚 / open 直接通过 / 重名回滚邀请码）、绑定先于写入的顺序、`usedCount` 行为不变。
 
 ### M2 后台启停
 
-- [ ] 迁移 `0031_admission_plugin_states` + Drizzle schema；`AdmissionPluginStateRepository` 端口与内存 / PostgreSQL 适配器（pglite 复用），接入 `account-container.ts` 三条分支。
-- [ ] `settings.ts` 的 `AdmissionSettings`；`AccountServices.admissions` 改为它，`register` / `auth.ts` / `system.ts` 改走 `resolve` / `effective`，`/api/config` handler 改异步。
-- [ ] `admin.ts` 两条路由、`packages/protocol/src/rest/admin.ts` 协议、`logAction` 审计。
-- [ ] 后台「注册准入」标签页、`AdmissionPlugins.tsx` 与 `remoteTransport.ts` 封装。
-- [ ] 测试见 8.6；迁移与 HTTP 路由用例进慢层。
+- [x] 迁移 `0031_admission_plugin_states` + Drizzle schema；`AdmissionPluginStateRepository` 端口与内存 / PostgreSQL 适配器（pglite 复用），接入 `account-container.ts` 三条分支。
+- [x] `settings.ts` 的 `AdmissionSettings`；`AccountServices.admissions` 改为它，`register` / `auth.ts` / `system.ts` 改走 `resolve` / `effective`，`/api/config` handler 改异步。
+- [x] `admin.ts` 两条路由、`packages/protocol/src/rest/admin.ts` 协议、`logAction` 审计。
+- [x] 后台「注册准入」标签页、`AdmissionPlugins.tsx` 与 `remoteTransport.ts` 封装。
+- [x] 测试见 8.6；迁移与 HTTP 路由用例进慢层。
 
 ### M3 USTC 插件与 subject 占用
 
@@ -474,7 +474,7 @@ export function createAdmissionSettings(deps: {
 - **`open` 插件等于公开注册**，保护只剩图形验证码与注册限流。误配 `TICKTALE_REGISTRATION_PLUGINS=open` 会让全站开放注册，因此白名单解析必须严格（未知 id 直接启动失败），装配 `open` 时必须告警。
 - **后台启停不是热加载**。后台只能在已装配的白名单内切换开关，改 `TICKTALE_REGISTRATION_PLUGINS` 仍需重启；不要在文案里暗示可以在线上新装插件。
 - **禁用视同不存在**。只要还有其他启用插件，被禁用插件的请求返回 400 `admission-plugin-not-found` 而不是 403；只有生效集合为空才返回 `registration-disabled`。
-- **启停状态依赖数据库**。database / pglite 模式下每次注册与 `/api/config` 都会读状态表；读失败按 500 处理，不回退为全部启用，避免把注册误开。memory 模式的状态只在进程内、重启丢失、多实例不一致。
+- **启停状态依赖数据库持久化**。database / pglite 模式下状态行落库、请求期读进程内快照；快照加载失败按 500 处理，不回退为全部启用，避免把注册误开。memory 模式的状态只在进程内、重启丢失。两种模式都是单进程视图，多实例部署需要网关或共享缓存层再协调。
 - **白名单变更与状态残留**。被移出白名单的状态行保留不清理；重新加回会继承旧禁用状态（fail-closed），需要管理员手动启用。
 - **关闭最后一个插件等于关闭注册**。这是允许的操作，但必须在确认框里讲清楚，避免误以为只是「暂停某个通道」。
 - **证明码可被盗用，这是站点的固有属性**。站点不验证 QQ，证明页又同时展示学号与 QQ，要求用户复述任一项都只是「证明看过页面」，不能防转发。本方案的缓解手段是：只接受完整学号、一学号一账号、三项凭据全部复述、保留审计线索（插件 id、结果、时间、subject 摘要）、可用白名单随时关闭整条通道。**不要在对外文案里把它描述成强身份验证。**
@@ -505,3 +505,5 @@ export function createAdmissionSettings(deps: {
 - 2026-12-10：复核后修订。`registration_subjects` 去掉外键（非延迟外键与「绑定先于写入」冲突），`grant` 增加 `confirm()`，占位窗口对未确认的 `bound` 行同样有效，避免崩溃后永久锁死学号；凭据字段按 descriptor 在调用插件前统一校验；USTC 插件改为证明码、QQ 号、学号三项必填，只接受 10 位证明码，`302` 只在 `location: /` 时判为无效，明确不支持教工号；补全 `registrationMode` / `invitationCode` 的受影响清单与行号。
 - 2026-12-10：审查后修订。版本号移出摘要与唯一键，`plugin_version` 仅作审计；`claim` 明确接管时复位 `state` / `account_id` 并定义 `release`；补充 `AccountServices` 暴露注册表、准入限流分层、密钥缺失统一为 503 装配行为；补 `disabled` + 邀请链接的迁移；修正行号与措辞。
 - 2026-12-10：补充后台启停。`TICKTALE_REGISTRATION_PLUGINS` 仍是装配上界，管理员只可在后台对白名单内插件启用/禁用；新增 `admission_plugin_states` 表（默认启用、禁用即移出生效集合）、`AdmissionSettings` 包装静态注册表、两条 `/api/admin/admission-plugins` 接口与后台「注册准入」标签页。启停不加载新插件、不改插件版本、不释放 subject 占用；状态读失败不回退为全部启用。M2 改为后台启停，USTC 顺延为 M3，文档为 M4。
+- 2026-12-10：M2 实现完成。`admission_plugin_states` 表与迁移（drizzle 生成名 `0031_heavy_longshot.sql`）、内存 / PostgreSQL 状态仓库（pglite 复用）、`AdmissionSettings`（`list` / `effective` / `resolve` / `setEnabled`，读失败不降级）、两条 `/api/admin/admission-plugins` 接口与后台「注册准入」标签页落地。`AccountServiceDeps.admissions` 与 `AccountServices.admissions` 统一为 `AdmissionSettings`，`register` / `auth.ts` / `system.ts` 改走 `resolve` / `effective`。实现取舍：`setEnabled` 始终 upsert（重复设置只刷新审计列，不短路写入）；后台重新启用 `open` 的告警按「PATCH 写 `enabled: true` 且 id 为 `open`」触发，幂等重复启用会再告警一次。
+- 2026-12-11：审查后修订。状态读取改为「请求期只读内存、数据库只负责重启后恢复」：`createCachedAdmissionPluginStateRepository` 装饰 PostgreSQL / pglite 仓库，首次读取加载一次、之后读进程内快照，`setEnabled` 先落库再更新内存，写失败时内存不领先于数据库；加载失败不缓存、下次请求重试，不回退为全部启用。多实例快照互不可见的代价写进风险清单。注册路由改为只读一次状态表（在 `effective()` 结果里按 id 查找），registry 补 version 长度与插件数量上界以对齐协议，内存仓库补齐与 CHECK 等价的入参校验，后台「启用」也走确认弹窗并对 `open` 额外提示公开注册。

@@ -4,6 +4,7 @@ export { createPostgresDatabase } from './postgres/client.js';
 export type { PostgresDatabase } from './postgres/client.js';
 export { migratePostgresDatabase } from './postgres/migrate.js';
 export { createPostgresAccountRepository } from './postgres/repositories/account-repository.js';
+export { createPostgresAdmissionPluginStateRepository } from './postgres/repositories/admission-plugin-state-repository.js';
 export { createPostgresAiPresetRepository } from './postgres/repositories/ai-preset-repository.js';
 export { createPostgresAiSettingsRepository } from './postgres/repositories/ai-settings-repository.js';
 export { createPostgresAvatarFrameRepository } from './postgres/repositories/avatar-frame-repository.js';
@@ -16,6 +17,8 @@ export { createPostgresGameStatsRepository } from './postgres/repositories/game-
 export { createPostgresInvitationCodeRepository } from './postgres/repositories/invitation-code-repository.js';
 export { createPostgresLlmRequestRepository } from './postgres/repositories/llm-request-repository.js';
 export { createInMemoryAccountRepository } from './memory/account-repository.js';
+export { createCachedAdmissionPluginStateRepository } from './memory/admission-plugin-state-cache.js';
+export { createInMemoryAdmissionPluginStateRepository } from './memory/admission-plugin-state-repository.js';
 export { createInMemoryAiPresetRepository } from './memory/ai-preset-repository.js';
 export { createInMemoryAiSettingsRepository } from './memory/ai-settings-repository.js';
 export { createInMemoryAvatarFrameRepository } from './memory/avatar-frame-repository.js';

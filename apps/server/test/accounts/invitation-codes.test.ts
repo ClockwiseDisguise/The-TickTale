@@ -6,7 +6,7 @@ import {
   type AdmissionPlugin,
 } from '@ticktale/accounts';
 import type { InvitationCodeListResponse } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAdmissionPluginStateRepository, createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -47,6 +47,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}, admissionPluginI
     invitationCodeRepository, createInMemorySessionStore(), {
       sessionTtlMs: 30 * 86_400_000,
       admissionPlugins: assembled.filter((plugin) => admissionPluginIds.includes(plugin.descriptor.id)),
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
       invitationCodes,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),

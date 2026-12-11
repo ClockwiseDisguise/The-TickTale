@@ -3,12 +3,15 @@ import {
   type AdmissionPlugin, type CredentialCipher, type InvitationCodeRepository, type InvitationCodeService,
 } from '@ticktale/accounts';
 import {
+  createCachedAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository,
   createInMemoryInvitationCodeRepository, createInMemorySessionStore,
-  createPostgresAccountRepository, createPostgresAiPresetRepository, createPostgresAiSettingsRepository,
+  createPostgresAccountRepository, createPostgresAdmissionPluginStateRepository, createPostgresAiPresetRepository,
+  createPostgresAiSettingsRepository,
   createPostgresAvatarFrameRepository, createPostgresBubbleThemeRepository, createPostgresCardBackRepository,
   createPostgresCustomScriptRepository,
   createPostgresDatabase,
@@ -99,6 +102,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         {
           sessionTtlMs: config.sessionTtlMs,
           admissionPlugins,
+          admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
           invitationCodes,
           logger,
           aiSettingsRepository: createInMemoryAiSettingsRepository(),
@@ -138,6 +142,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           {
             sessionTtlMs: config.sessionTtlMs,
             admissionPlugins,
+            admissionPluginStateRepository: createCachedAdmissionPluginStateRepository(createPostgresAdmissionPluginStateRepository(db)),
             invitationCodes,
             logger,
             aiSettingsRepository: createPostgresAiSettingsRepository(db),
@@ -186,6 +191,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         {
           sessionTtlMs: config.sessionTtlMs,
           admissionPlugins,
+          admissionPluginStateRepository: createCachedAdmissionPluginStateRepository(createPostgresAdmissionPluginStateRepository(database)),
           invitationCodes,
           logger,
           aiSettingsRepository: createPostgresAiSettingsRepository(database),

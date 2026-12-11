@@ -6,7 +6,7 @@ import {
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
-  createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAccountRepository, createInMemoryAdmissionPluginStateRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -49,6 +49,7 @@ export async function createTestServer(
     {
       sessionTtlMs: config.sessionTtlMs,
       admissionPlugins: assembled.filter((plugin) => config.registrationPlugins.includes(plugin.descriptor.id)),
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
       invitationCodes,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),

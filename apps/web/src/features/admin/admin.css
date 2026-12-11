@@ -72,6 +72,8 @@
 .admin-table__preset-name { min-width: 112px; max-width: 180px; overflow-wrap: anywhere; }
 .admin-table__contact { min-width: 180px; max-width: 280px; color: var(--blue); overflow-wrap: anywhere; }
 .admin-table__capabilities { min-width: 220px; max-width: 320px; line-height: 1.7; }
+.admin-table__plugin-id { max-width: 180px; overflow-wrap: anywhere; }
+.admin-table__fields { min-width: 200px; max-width: 320px; line-height: 1.7; }
 .admin-table__row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .admin-table__link { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--gold); font-size: .75rem; cursor: pointer; white-space: nowrap; }
 .admin-table__link:hover, .admin-table__link:focus-visible { border-color: var(--gold-soft); color: var(--gold-bright); background: color-mix(in srgb, var(--gold) 10%, transparent); }

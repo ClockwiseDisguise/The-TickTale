@@ -3,12 +3,12 @@ import {
   createAccountAdministrationService, createAccountService, createAiPresetService, createAiSettingsService,
   createAvatarFrameService, createBubbleThemeService, createCardBackService, createCustomScriptService,
   createFriendsService, createGameStatsService,
-  createAdmissionRegistry,
+  createAdmissionRegistry, createAdmissionSettings,
   createInvitationCodeService, createPasswordHasher, createSessionService, createSessionTokens,
 } from '@ticktale/accounts';
 import type {
   AccountAdministrationService, AccountRepository, AccountService, AccountServiceLogger, AdmissionPlugin,
-  AdmissionRegistry,
+  AdmissionPluginStateRepository, AdmissionSettings,
   AiPresetRepository, AiPresetService,
   AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
   BubbleThemeService, CardBackRepository, CardBackService, CredentialCipher, CustomScriptRepository,
@@ -27,7 +27,7 @@ export interface AccountServices {
   readonly llmRequests: LlmRequestRepository;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
-  readonly admissions: AdmissionRegistry;
+  readonly admissions: AdmissionSettings;
   readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
   readonly avatarFrames: AvatarFrameService;
@@ -40,6 +40,8 @@ export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
   /** 组合根已装配并按白名单筛选的准入插件；注册表直接由它构造，这里不再校验 id。 */
   readonly admissionPlugins?: readonly AdmissionPlugin[];
+  /** 启停状态必须由宿主显式给出：缺省成内存实现会让忘记接线的组合根悄悄退回「全部启用」。 */
+  readonly admissionPluginStateRepository: AdmissionPluginStateRepository;
   /** 组合根已构造的邀请码服务（装配邀请码插件时需要）；缺省时按仓库在内部构造。 */
   readonly invitationCodes?: InvitationCodeService;
   /** 宿主日志端口：账号写入成功后 grant.confirm() 失败必须留痕告警。 */
@@ -88,7 +90,11 @@ export function createAccountServices(
     ...(options.invitationId ? { invitationId: options.invitationId } : {}),
     ...(options.invitationCode ? { generateCode: options.invitationCode } : {}),
   });
-  const admissions = createAdmissionRegistry(options.admissionPlugins ?? []);
+  const admissions = createAdmissionSettings({
+    registry: createAdmissionRegistry(options.admissionPlugins ?? []),
+    states: options.admissionPluginStateRepository,
+    now,
+  });
   const avatarFrames = createAvatarFrameService({
     repository: options.avatarFrameRepository,
     accounts: repository,

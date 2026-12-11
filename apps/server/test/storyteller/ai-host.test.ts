@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createCredentialCipher } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
@@ -23,7 +24,7 @@ it('connects an AI room to the saved model through the LLM package while the own
     createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
     createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     {
-      sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
+      sessionTtlMs: 60_000, admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(), aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 7)),
     },
   );

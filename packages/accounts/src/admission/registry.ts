@@ -13,10 +13,12 @@ export const ADMISSION_PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const FIELD_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const LINK_PARAM_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const MAX_TITLE_LENGTH = 64;
+const MAX_VERSION_LENGTH = 64;
 const MAX_FIELDS = 8;
 const MAX_FIELD_TEXT_LENGTH = 64;
 const MAX_HINT_LENGTH = 256;
 const MAX_FIELD_VALUE_LENGTH = 256;
+const MAX_PLUGINS = 64;
 
 function invalidConfiguration(message: string): AccountError {
   return new AccountError('invalid-configuration', message);
@@ -29,10 +31,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * 静态注册表：宿主只按接口消费。构造时把 id 格式/唯一性、版本、字段名与
  * linkParam 的跨字段问题一并暴露在组合根，而不是等到第一次注册请求。
- * 描述边界与 protocol 的 admissionPluginDescriptorSchema 逐条对齐：任一插件越界都会让
- * `/api/config` 在 publicConfigSchema.parse 处抛 500，必须在装配期就失败。
+ * 描述边界与 protocol 的 admissionPluginDescriptorSchema 逐条对齐，版本长度与插件数量对齐后台列表的
+ * admissionPluginStatusSchema 与 adminAdmissionPluginListResponseSchema：任一越界都会让对应接口在
+ * schema.parse 处抛 500，必须在装配期就失败。
  */
 export function createAdmissionRegistry(plugins: readonly AdmissionPlugin[]): AdmissionRegistry {
+  if (plugins.length > MAX_PLUGINS) {
+    throw invalidConfiguration(`at most ${MAX_PLUGINS} admission plugins can be registered`);
+  }
   const byId = new Map<string, AdmissionPlugin>();
   for (const plugin of plugins) {
     const descriptor: unknown = plugin.descriptor;
@@ -46,6 +52,9 @@ export function createAdmissionRegistry(plugins: readonly AdmissionPlugin[]): Ad
     }
     if (typeof version !== 'string' || version.trim().length === 0) {
       throw invalidConfiguration(`admission plugin ${id} requires a non-empty version`);
+    }
+    if (version.length > MAX_VERSION_LENGTH) {
+      throw invalidConfiguration(`admission plugin ${id} version must be at most ${MAX_VERSION_LENGTH} characters`);
     }
     if (typeof title !== 'string' || title.length < 1 || title.length > MAX_TITLE_LENGTH) {
       throw invalidConfiguration(`admission plugin ${id} title must be 1-${MAX_TITLE_LENGTH} characters`);

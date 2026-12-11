@@ -11,6 +11,7 @@ import {
   memberLimitSchema, roomStateSchema, seatSchema, spectatorVisibilitySchema,
 } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { admissionPluginDescriptorSchema } from './auth.js';
 
 /** 管理端账号投影：自资料加状态；密码摘要不在任何协议 schema 内。 */
 export const adminAccountSchema = accountProfileSchema.extend({
@@ -331,6 +332,28 @@ export const adminServerStatusResponseSchema = z.strictObject({
   status: adminServerStatusSchema,
 });
 
+/**
+ * 后台准入插件投影：在只读描述（`fields` / `linkParam` 仅供展示）之上补版本与启停状态。
+ * 白名单是后台的上界，因此 id 不接受任意字符串；未知字段仍被拒绝——strictObject 的 catchall 在 extend 后保留。
+ */
+export const admissionPluginStatusSchema = admissionPluginDescriptorSchema.extend({
+  /** 插件实现版本，仅审计：身份语义变化应发布新插件 id，递增版本不会重置既有 subject 占用。 */
+  version: z.string().min(1).max(64),
+  /** false 表示被管理员禁用；禁用视同不存在，不参与注册与 /api/config。 */
+  enabled: z.boolean(),
+  /** 没有状态行即视为启用（默认启用），此时没有可展示的操作时间与操作人。 */
+  updatedAt: timestampSchema.nullable(),
+  updatedBy: identifierSchema.nullable(),
+});
+
+export const adminAdmissionPluginListResponseSchema = z.strictObject({
+  plugins: z.array(admissionPluginStatusSchema).max(64),
+});
+
+export const updateAdmissionPluginRequestSchema = z.strictObject({ enabled: z.boolean() });
+
+export const adminAdmissionPluginResponseSchema = z.strictObject({ plugin: admissionPluginStatusSchema });
+
 export type AdminAccountDto = z.infer<typeof adminAccountSchema>;
 export type AdminAccountListRequest = z.infer<typeof adminAccountListRequestSchema>;
 export type AdminAccountListResponse = z.infer<typeof adminAccountListResponseSchema>;
@@ -370,3 +393,7 @@ export type CreateCardBackRequest = z.infer<typeof createCardBackRequestSchema>;
 export type UpdateCardBackRequest = z.infer<typeof updateCardBackRequestSchema>;
 export type ReplaceCardBackImageRequest = z.infer<typeof replaceCardBackImageRequestSchema>;
 export type CardBackResponse = z.infer<typeof cardBackResponseSchema>;
+export type AdmissionPluginStatus = z.infer<typeof admissionPluginStatusSchema>;
+export type AdminAdmissionPluginListResponse = z.infer<typeof adminAdmissionPluginListResponseSchema>;
+export type UpdateAdmissionPluginRequest = z.infer<typeof updateAdmissionPluginRequestSchema>;
+export type AdminAdmissionPluginResponse = z.infer<typeof adminAdmissionPluginResponseSchema>;

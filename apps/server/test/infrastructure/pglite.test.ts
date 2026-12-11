@@ -79,6 +79,26 @@ describe('account HTTP API with the in-process PGlite database', () => {
       expect(await container.sessions.resolve(grant.token)).toBeUndefined();
     } finally { await container.close(); }
   }, 30_000);
+  it('keeps admission plugin toggles after reopening durable storage', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ticktale-admission-'));
+    const cfg = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: dir };
+    try {
+      const first = await createAccountContainer(cfg, silentLogger);
+      try {
+        await first.admissions.setEnabled('open', false, 'admin-1' as AccountId);
+        expect(await first.admissions.effective()).toEqual([]);
+      } finally { await first.close(); }
+      const next = await createAccountContainer(cfg, silentLogger);
+      try {
+        // 白名单没变，重建后仍是禁用：状态行在库里，而不是随进程消失。
+        expect((await next.admissions.list()).map((status) => [status.descriptor.id, status.enabled, status.updatedBy]))
+          .toEqual([['open', false, 'admin-1']]);
+        expect(await next.admissions.resolve('open')).toBeUndefined();
+        await next.admissions.setEnabled('open', true, 'admin-2' as AccountId);
+        expect((await next.admissions.effective()).map((plugin) => plugin.descriptor.id)).toEqual(['open']);
+      } finally { await next.close(); }
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }, 30_000);
   it('stores bubble themes through real SQL within the int4 bound', async () => {
     const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
     const container = await createAccountContainer(config, silentLogger);

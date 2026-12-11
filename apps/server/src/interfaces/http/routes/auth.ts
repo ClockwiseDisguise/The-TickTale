@@ -30,13 +30,16 @@ export async function handleAuthRoutes(
   if (method === 'POST' && path === '/api/auth/register') {
     guardRateLimit(limiter, req, path);
     const body = await readJsonBody(req, deps.bodyLimitBytes);
+    // 一次请求只读一次状态表：生效集合已是「白名单 ∩ 启用」，按 id 查找即可判定插件是否可用。
+    // 状态仓库读失败会让这里抛出并按 500 处理，不能退化成「全部启用」。
+    const effective = await deps.admissions.effective();
     // 生效集合为空时仍拒绝未知字段，且不消耗验证码或准入资源。
-    if (deps.admissions.list().length === 0) {
+    if (effective.length === 0) {
       parseBody(registerRequestSchema.partial(), body);
       throw new HttpError(403, 'registration-disabled', 'registration is disabled');
     }
     const input = parseBody<RegisterRequest>(registerRequestSchema, body);
-    if (!deps.admissions.get(input.admission.pluginId)) {
+    if (!effective.some((plugin) => plugin.descriptor.id === input.admission.pluginId)) {
       throw new HttpError(400, 'admission-plugin-not-found', 'admission plugin is not available');
     }
     const ip = req.socket.remoteAddress ?? 'unknown';

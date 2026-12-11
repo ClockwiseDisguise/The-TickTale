@@ -5,6 +5,7 @@ import {
   type AdmissionPlugin,
 } from '@ticktale/accounts';
 import {
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
@@ -66,7 +67,7 @@ async function startServer(
     createMemoryRecordRepositories(),
     invitationCodeRepository,
     createInMemorySessionStore(),
-    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, admissionPlugins: assembled.filter((plugin) => admissionPluginIds.includes(plugin.descriptor.id)), invitationCodes, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository() },
+    { sessionTtlMs: 7 * 24 * 60 * 60 * 1000, admissionPlugins: assembled.filter((plugin) => admissionPluginIds.includes(plugin.descriptor.id)), admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(), invitationCodes, aiSettingsRepository: createInMemoryAiSettingsRepository(), aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository() },
   );
   const captcha = createCaptchaService(captchaOptions);
   const server = createServer(createHttpHandler({

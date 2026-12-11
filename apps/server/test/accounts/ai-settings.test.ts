@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { createCredentialCipher, createOpenAdmissionPlugin } from '@ticktale/accounts';
 import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import {
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
@@ -95,6 +96,7 @@ function httpServices(options: {
     {
       sessionTtlMs: 60_000,
       admissionPlugins: [createOpenAdmissionPlugin()],
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
       aiSettingsRepository: options.aiSettingsRepository ?? createInMemoryAiSettingsRepository(),
       aiPresetRepository: options.aiPresetRepository ?? createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),

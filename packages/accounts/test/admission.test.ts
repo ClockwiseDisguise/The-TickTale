@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/account-service.js';
-import type { AdmissionField, AdmissionGrant, AdmissionPlugin } from '../src/admission/ports.js';
+import type {
+  AdmissionField, AdmissionGrant, AdmissionPlugin, AdmissionPluginStateRepository,
+} from '../src/admission/ports.js';
 import { createAdmissionRegistry } from '../src/admission/registry.js';
-import { createAccountTestKit, password } from './account-test-kit.js';
+import { createAdmissionSettings } from '../src/admission/settings.js';
+import { accountId, createAccountTestKit, password } from './account-test-kit.js';
 
 const base = { username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password };
 const silentGrant: AdmissionGrant = { async bind() {}, async confirm() {}, async release() {} };
@@ -31,11 +34,45 @@ describe('registration admission', () => {
     expect(kit.accountRows.get(profile.id)?.username).toBe('alice');
   });
 
+  it('rejects a plugin the admin disabled as if it were absent', async () => {
+    const kit = createAccountTestKit();
+    const admit = vi.fn(async () => ({ status: 'admitted' as const, grant: silentGrant }));
+    const plugin = probePlugin(admit);
+    const admissions = kit.admissionSettings([plugin]);
+    await admissions.setEnabled('probe', false, accountId);
+    const accounts = createAccountService({ ...kit.accountDeps, admissions });
+    await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } }))
+      .rejects.toMatchObject({ code: 'admission-plugin-not-found' });
+    expect(admit).not.toHaveBeenCalled();
+    expect(kit.accountRows.size).toBe(0);
+  });
+
+  it('fails closed when the state store cannot be read instead of admitting', async () => {
+    const kit = createAccountTestKit();
+    const failure = new Error('state store unavailable');
+    const admit = vi.fn(async () => ({ status: 'admitted' as const, grant: silentGrant }));
+    const states: AdmissionPluginStateRepository = {
+      async list() { throw failure; },
+      async set() { throw failure; },
+    };
+    const admissions = createAdmissionSettings({
+      registry: createAdmissionRegistry([probePlugin(admit)]),
+      states,
+      now: () => kit.clock.time,
+    });
+    const insert = vi.spyOn(kit.repository, 'insert');
+    const accounts = createAccountService({ ...kit.accountDeps, admissions });
+    await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } })).rejects.toBe(failure);
+    expect(admit).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+    expect(kit.accountRows.size).toBe(0);
+  });
+
   it('rejects credential fields the descriptor does not declare', async () => {
     const kit = createAccountTestKit();
     const admit = vi.fn(async () => ({ status: 'admitted' as const, grant: silentGrant }));
     const plugin = probePlugin(admit, [{ name: 'code', label: 'Code', required: true, maxLength: 8 }]);
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: { token: 'x' } } }))
       .rejects.toMatchObject({ code: 'invalid-request' });
     expect(admit).not.toHaveBeenCalled();
@@ -46,7 +83,7 @@ describe('registration admission', () => {
     const kit = createAccountTestKit();
     const admit = vi.fn(async () => ({ status: 'admitted' as const, grant: silentGrant }));
     const plugin = probePlugin(admit, [{ name: 'code', label: 'Code', required: true, maxLength: 4 }]);
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } }))
       .rejects.toMatchObject({ code: 'invalid-request' });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: { code: '12345' } } }))
@@ -62,7 +99,7 @@ describe('registration admission', () => {
       [{ name: 'code', label: 'Code', required: true, maxLength: 4 },
         { name: 'note', label: 'Note', required: false, maxLength: 4 }],
     );
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     const profile = await accounts.register({ ...base, admission: { pluginId: 'probe', credentials: { code: '1234', note: 'ok' } } });
     expect(kit.accountRows.get(profile.id)?.username).toBe('alice');
   });
@@ -71,7 +108,7 @@ describe('registration admission', () => {
     const kit = createAccountTestKit();
     const insert = vi.spyOn(kit.repository, 'insert');
     const plugin = probePlugin(async () => ({ status: 'rejected', code: 'admission-unavailable' }));
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } }))
       .rejects.toMatchObject({ code: 'admission-unavailable' });
     expect(insert).not.toHaveBeenCalled();
@@ -91,7 +128,7 @@ describe('registration admission', () => {
       async release() { events.push('release'); },
     };
     const plugin = probePlugin(async () => ({ status: 'admitted', grant }));
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     const profile = await accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } });
     expect(events).toEqual([`bind:${profile.id}`, 'insert', 'confirm']);
   });
@@ -107,7 +144,7 @@ describe('registration admission', () => {
     };
     const plugin = probePlugin(async () => ({ status: 'admitted', grant }));
     const insert = vi.spyOn(kit.repository, 'insert');
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } })).rejects.toBe(failure);
     expect(released).toBe(1);
     expect(insert).not.toHaveBeenCalled();
@@ -124,7 +161,7 @@ describe('registration admission', () => {
       async release() { events.push('release'); },
     };
     const plugin = probePlugin(async () => ({ status: 'admitted', grant }));
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } })).rejects.toBe(failure);
     expect(events).toEqual(['bind', 'release']);
   });
@@ -139,7 +176,7 @@ describe('registration admission', () => {
       async release() { events.push('release'); },
     };
     const plugin = probePlugin(async () => ({ status: 'admitted', grant }));
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     await expect(accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } }))
       .rejects.toMatchObject({ code: 'username-taken' });
     expect(events).toEqual(['bind', 'release']);
@@ -156,7 +193,7 @@ describe('registration admission', () => {
       async release() { events.push('release'); },
     };
     const plugin = probePlugin(async () => ({ status: 'admitted', grant }));
-    const accounts = createAccountService({ ...kit.accountDeps, admissions: createAdmissionRegistry([plugin]) });
+    const accounts = createAccountService({ ...kit.accountDeps, admissions: kit.admissionSettings([plugin]) });
     const profile = await accounts.register({ ...base, admission: { pluginId: 'probe', credentials: {} } });
     expect(events).toEqual(['bind', 'confirm']);
     expect(kit.accountRows.get(profile.id)?.username).toBe('alice');
