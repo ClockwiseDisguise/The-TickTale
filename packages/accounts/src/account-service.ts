@@ -121,31 +121,34 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         throw new AccountError(outcome.code, 'admission was rejected');
       }
       const grant = outcome.grant;
-      const accountId = deps.accountId();
+      // accountId 与账号构造（含时钟读取）都必须在释放守卫内：任一步抛错都要退回占位。
+      let accountId: AccountId;
+      let account: Account;
       try {
+        accountId = deps.accountId();
         await grant.bind(accountId);
+        account = {
+          id: accountId,
+          username,
+          email,
+          displayName,
+          avatar: null,
+          avatarVersion: null,
+          avatarFrameId: null,
+          bubbleThemeId: null,
+          cardBackId: null,
+          recordsVisibility: 'public',
+          tutorialSeen: false,
+          passwordHash,
+          status: 'active',
+          role: 'user',
+          createdAt: readTime(deps.now),
+          lastActiveAt: null,
+        };
       } catch (error) {
         await releaseGrantQuietly(grant);
         throw error;
       }
-      const account: Account = {
-        id: accountId,
-        username,
-        email,
-        displayName,
-        avatar: null,
-        avatarVersion: null,
-        avatarFrameId: null,
-        bubbleThemeId: null,
-        cardBackId: null,
-        recordsVisibility: 'public',
-        tutorialSeen: false,
-        passwordHash,
-        status: 'active',
-        role: 'user',
-        createdAt: readTime(deps.now),
-        lastActiveAt: null,
-      };
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
       let inserted: Awaited<ReturnType<AccountRepository['insert']>>;
       try {

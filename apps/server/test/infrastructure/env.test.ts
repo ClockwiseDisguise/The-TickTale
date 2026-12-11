@@ -30,6 +30,7 @@ describe('server configuration', () => {
       aiSettingsRateLimit: { max: 20, windowMs: 60_000 },
       recordsRateLimit: { max: 60, windowMs: 60_000 },
       scriptsRateLimit: { max: 60, windowMs: 60_000 },
+      verificationOutboundIntervalMs: 1_000,
       bodyLimitBytes: 16 * 1024,
       avatarBodyLimitBytes: 3 * 1024 * 1024,
       aiSettingsBodyLimitBytes: 32 * 1024,
@@ -43,6 +44,73 @@ describe('server configuration', () => {
       .toEqual(['open', 'invitation-code']);
     expect(readServerConfig({ TICKTALE_REGISTRATION_PLUGINS: '   ' }).registrationPlugins).toEqual([]);
     expect(readServerConfig({}).registrationPlugins).toEqual([]);
+  });
+
+  it('requires a base64-encoded 32-byte verification subject key when one is set', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    // 缺失与留空都保持「插件照常装配、admit 一律 503」的既有语义，不能改成启动失败。
+    expect(readServerConfig({}).verificationSubjectKey).toBeUndefined();
+    expect(readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: '' }).verificationSubjectKey).toBeUndefined();
+    expect(readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: '  ' }).verificationSubjectKey).toBeUndefined();
+    // 合法密钥按原样（去首尾空白）交给装配层；与 AI 主密钥一致，32 字节的无填充 base64 也接受。
+    expect(readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: ` ${key} ` }).verificationSubjectKey).toBe(key);
+    expect(readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: Buffer.alloc(32, 9).toString('base64').replace(/=$/, '') })
+      .verificationSubjectKey).toBe(Buffer.alloc(32, 9).toString('base64').replace(/=$/, ''));
+
+    // 学号空间只有「≤4 字母前缀 + 6–12 位数字」：弱密钥等于把摘要做成可离线枚举的字典。
+    const rejected = [
+      'changeme',
+      'x',
+      // 旧的 .env.example 生成方式（hex）不再是合法输入。
+      'a'.repeat(64),
+      // url-safe base64 与非 32 字节的 base64 都要拒绝。
+      Buffer.alloc(32, 250).toString('base64url'),
+      Buffer.alloc(16, 1).toString('base64'),
+      Buffer.alloc(31, 1).toString('base64'),
+      Buffer.alloc(33, 1).toString('base64'),
+      `${key}extra`,
+      'not a key',
+    ];
+    for (const value of rejected) {
+      expect(() => readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: value }))
+        .toThrow(/TICKTALE_VERIFICATION_SUBJECT_KEY/);
+    }
+  });
+
+  it('never echoes the verification subject key in the configuration error', () => {
+    const secret = 'hunter2-but-long-enough-to-look-plausible-1234567890';
+    try {
+      readServerConfig({ TICKTALE_VERIFICATION_SUBJECT_KEY: secret });
+      throw new Error('expected a ConfigurationError');
+    } catch (error) {
+      expect((error as Error).name).toBe('ConfigurationError');
+      expect((error as Error).message).toContain('TICKTALE_VERIFICATION_SUBJECT_KEY');
+      expect((error as Error).message).not.toContain(secret);
+    }
+  });
+
+  it('pins the outbound interval boundaries', () => {
+    const read = (value?: string) => readServerConfig(
+      value === undefined ? {} : { TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS: value },
+    ).verificationOutboundIntervalMs;
+
+    // 未设置时默认 1000；上下限恰好命中都合法。
+    expect(read()).toBe(1_000);
+    expect(read('2500')).toBe(2_500);
+    expect(read('1000')).toBe(1_000);
+    expect(read('3600000')).toBe(3_600_000);
+
+    // 站点要求每个请求间隔至少 1 秒：低于下限必须启动失败，而不是把出站压得更密。
+    for (const value of ['999', '0', '3600001', '99999999999999999999']) {
+      expect(() => read(value)).toThrow(/TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS/);
+    }
+    // 非整数、非数字一律拒绝。
+    for (const value of ['-1', '-1000', 'abc', '1.5', '1e3', '1000ms', ' 1000 x ']) {
+      expect(() => read(value)).toThrow(/TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS must be an integer/);
+    }
+    // 现有行为：空串与全空白被 readText 当成「未设置」，静默回落默认值而不是报错。
+    expect(read('')).toBe(1_000);
+    expect(read('   ')).toBe(1_000);
   });
 
   it('selects database storage only with both connection URLs', () => {

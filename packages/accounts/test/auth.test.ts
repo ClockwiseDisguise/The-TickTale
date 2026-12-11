@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAccountService } from '@ticktale/accounts';
+import { AccountError, createAccountService } from '@ticktale/accounts';
+import type { AdmissionPlugin } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
@@ -205,6 +206,31 @@ describe('account service', () => {
     const failure = new Error('hashing unavailable');
     kit.passwords.hash = async () => { throw failure; };
     await expect(kit.accounts.register(registration)).rejects.toBe(failure);
+    expect(kit.accountRows.size).toBe(0);
+  });
+
+  it('releases the admission grant when the account id provider fails', async () => {
+    const kit = createAccountTestKit();
+    const release = vi.fn();
+    const insert = vi.spyOn(kit.repository, 'insert');
+    const plugin: AdmissionPlugin = {
+      descriptor: { id: 'open', title: '公开注册', version: '1.0.0', fields: [] },
+      async admit() {
+        return {
+          status: 'admitted',
+          grant: { async bind() {}, async confirm() {}, async release() { release(); } },
+        };
+      },
+    };
+    const accounts = createAccountService({
+      ...kit.accountDeps,
+      admissions: kit.admissionSettings([plugin]),
+      accountId: () => { throw new AccountError('invalid-configuration', 'clock is unavailable'); },
+    });
+    await expect(accounts.register(registration)).rejects.toMatchObject({ code: 'invalid-configuration' });
+    // 占位已发放但账号还没写入：必须 release，且不能走到 insert。
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(insert).not.toHaveBeenCalled();
     expect(kit.accountRows.size).toBe(0);
   });
 

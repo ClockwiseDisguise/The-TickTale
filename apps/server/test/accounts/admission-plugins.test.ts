@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AccountError,
   createInvitationCodeAdmissionPlugin, createOpenAdmissionPlugin,
   type AdmissionContext, type AdmissionPlugin, type AdmissionPluginStateRepository, type AdmissionRequest,
   type InvitationCodeService,
@@ -262,6 +263,20 @@ describe('admin admission plugin HTTP API', () => {
     const patched = await setEnabled(server, 'open', false);
     expect(patched.status).toBe(500);
     expect(await errorCode(patched)).toBe('internal-error');
+  });
+
+  it('preserves invalid-configuration as a 500 code instead of internal-error', async () => {
+    const server = await startServer({}, {
+      admissionPlugins: () => [{
+        descriptor: createOpenAdmissionPlugin().descriptor,
+        async admit() { throw new AccountError('invalid-configuration', 'unsafe clock configuration'); },
+      }],
+    });
+    const response = await request(server, '/api/auth/register', {
+      method: 'POST', body: registration(server, { pluginId: 'open', credentials: {} }),
+    });
+    expect(response.status).toBe(500);
+    expect(await errorCode(response)).toBe('invalid-configuration');
   });
 
   it('rejects a body that is not exactly { enabled: boolean }', async () => {

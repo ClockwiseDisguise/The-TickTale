@@ -1,6 +1,7 @@
 import {
   createCredentialCipher, createInvitationCodeAdmissionPlugin, createInvitationCodeService, createOpenAdmissionPlugin,
   type AdmissionPlugin, type CredentialCipher, type InvitationCodeRepository, type InvitationCodeService,
+  type RegistrationSubjectRepository,
 } from '@ticktale/accounts';
 import {
   createCachedAdmissionPluginStateRepository,
@@ -9,17 +10,20 @@ import {
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository,
-  createInMemoryInvitationCodeRepository, createInMemorySessionStore,
+  createInMemoryInvitationCodeRepository, createInMemoryRegistrationSubjectRepository, createInMemorySessionStore,
   createPostgresAccountRepository, createPostgresAdmissionPluginStateRepository, createPostgresAiPresetRepository,
   createPostgresAiSettingsRepository,
   createPostgresAvatarFrameRepository, createPostgresBubbleThemeRepository, createPostgresCardBackRepository,
   createPostgresCustomScriptRepository,
   createPostgresDatabase,
   createPostgresFriendRepository, createPostgresInvitationCodeRepository,
+  createPostgresRegistrationSubjectRepository,
   createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from './env.js';
 import { ConfigurationError } from './env.js';
+import { createSubjectDigest } from './admission/subject-digest.js';
+import { createUstcQqProofAdmissionPlugin } from './admission/ustc-qq-proof.js';
 import { createDatabaseRecordRepositories, createMemoryRecordRepositories } from './record-repositories.js';
 import type { Logger } from './logger.js';
 import { createAccountServices } from '../application/accounts/services.js';
@@ -46,10 +50,12 @@ interface AdmissionComposition {
 /**
  * 插件列表只有这一处真相：按当前构建实际装配的插件校验白名单，未知 id 在启动时抛
  * ConfigurationError（避免拼错后静默关闭注册），再按白名单筛选交给 createAccountServices。
+ * USTC 插件始终在 assembled 里：白名单拼错必须在启动时就失败，与摘要密钥是否配置无关。
  */
 function composeAdmissions(
   config: ServerConfig,
   invitationCodeRepository: InvitationCodeRepository,
+  subjects: RegistrationSubjectRepository,
   now: () => number,
   logger: Logger,
   warnOnOpen: boolean,
@@ -58,6 +64,13 @@ function composeAdmissions(
   const assembled: readonly AdmissionPlugin[] = [
     createInvitationCodeAdmissionPlugin({ invitationCodes }),
     createOpenAdmissionPlugin(),
+    createUstcQqProofAdmissionPlugin({
+      subjects,
+      outboundIntervalMs: config.verificationOutboundIntervalMs,
+      // 缺密钥只让 admit 一律 503：降级成明文或无盐摘要会让「一学号一账号」失效。
+      ...(config.verificationSubjectKey ? { digest: createSubjectDigest(config.verificationSubjectKey) } : {}),
+      logger,
+    }),
   ];
   const available = new Set(assembled.map((plugin) => plugin.descriptor.id));
   for (const id of config.registrationPlugins) {
@@ -68,6 +81,12 @@ function composeAdmissions(
   const admissionPlugins = assembled.filter((plugin) => config.registrationPlugins.includes(plugin.descriptor.id));
   if (warnOnOpen && admissionPlugins.some((plugin) => plugin.descriptor.id === 'open')) {
     logger.warn('admission plugin "open" is enabled: public registration is available');
+  }
+  // 启用了 USTC 却忘配密钥时，HTTP handler 对 admission-unavailable 跳过 error 日志，插件自己也只留一行 info，
+  // 部署会静默 503。白名单没列它就不必告警：这条通道根本没开。
+  // 不受 skipAdmissionWarning 影响：CLI 建号只是不该触发「公开注册」告警，缺密钥仍是配置错误。
+  if (config.registrationPlugins.includes('ustc-qq-proof') && !config.verificationSubjectKey) {
+    logger.warn('TICKTALE_VERIFICATION_SUBJECT_KEY is not set: the "ustc-qq-proof" admission plugin is assembled but every admission through it is rejected with 503 admission-unavailable');
   }
   return { invitationCodes, admissionPlugins };
 }
@@ -91,7 +110,9 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
     const records = createMemoryRecordRepositories();
     const invitationCodeRepository = createInMemoryInvitationCodeRepository();
-    const { invitationCodes, admissionPlugins } = composeAdmissions(config, invitationCodeRepository, now, logger, warnOnOpen);
+    const { invitationCodes, admissionPlugins } = composeAdmissions(
+      config, invitationCodeRepository, createInMemoryRegistrationSubjectRepository(), now, logger, warnOnOpen,
+    );
     return {
       ...createAccountServices(
         createInMemoryAccountRepository(),
@@ -126,7 +147,9 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
     try {
       const records = createDatabaseRecordRepositories(db);
       const invitationCodeRepository = createPostgresInvitationCodeRepository(db);
-      const { invitationCodes, admissionPlugins } = composeAdmissions(config, invitationCodeRepository, now, logger, warnOnOpen);
+      const { invitationCodes, admissionPlugins } = composeAdmissions(
+        config, invitationCodeRepository, createPostgresRegistrationSubjectRepository(db), now, logger, warnOnOpen,
+      );
       await migratePgliteDatabase(db);
       logger.warn(config.dataDir
         ? `TICKTALE_STORAGE=pglite: local database at ${config.dataDir}; sessions are kept in memory`
@@ -176,7 +199,9 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   const redis = createRedisClient({ url: config.redisUrl });
   redis.on('error', (error) => logger.error('redis client error', error));
   try {
-    const { invitationCodes, admissionPlugins } = composeAdmissions(config, invitationCodeRepository, now, logger, warnOnOpen);
+    const { invitationCodes, admissionPlugins } = composeAdmissions(
+      config, invitationCodeRepository, createPostgresRegistrationSubjectRepository(database), now, logger, warnOnOpen,
+    );
     if (config.migrateOnStart) await migratePostgresDatabase(database);
     await redis.connect();
 

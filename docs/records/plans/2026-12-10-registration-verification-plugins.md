@@ -1,7 +1,7 @@
 # 注册准入插件与完整学号验证实现计划
 
 **日期：** 2026-12-10
-**状态：** M1（契约与破坏性改造）、M2（后台启停）已实现；M3（USTC 插件与 subject 占用）、M4（文档与验收）待办
+**状态：** M1（契约与破坏性改造）、M2（后台启停）、M3（USTC 插件与 subject 占用）已实现；M4（文档与验收）待办
 
 **目标：** 把「谁能注册」整体做成可插拔的准入插件：邀请码、公开注册、USTC 学号验证各自是一个插件，由环境变量白名单装配；**不启用任何插件即禁止注册**。其中 USTC 插件让用户凭 QQ 号证明站的证明码、通过「完整学号」验证后注册。管理员可在后台对白名单内已装配的插件单独启用或禁用，状态落库、重启后保留（memory 存储除外）。
 
@@ -9,9 +9,9 @@
 
 以下为 `curl https://qq.ustc.life/p/{证明码}/` 的实测结果，作为 USTC 插件实现的依据：
 
-- **有效证明码**：返回 `HTTP 200` 与 `text/html`，页面固定包含三行——`证明码：`、`学号（或教工号）：`、`QQ 号：`。
-- **学号可能被掩码**：实测样本为 `PB2515173*`，末尾用 `*` 遮盖。站点说明「选择展示几位学号」，展示位数少时生成 6 位证明码，展示更详细时生成 10 位证明码。
-- **不存在或已过期的证明码**：返回 `HTTP 302`，`location: /`，并通过 `set-cookie: messages=...` 带回 flash 文案「证明码不存在或已过期」。**不是 404**，判定有效性必须看状态码是 200 还是 302。
+- **有效证明码**：返回 `HTTP 200` 与 `text/html`，页面固定包含三行——`证明码：`、`学号（或教工号）：`、`QQ 号：`。2026-12-11 复测确认三行位于 `<div style="font-size: 1.5em">` 内的三个 `<p>`，标签用全角冒号，取值紧跟标签、到 `</p>` 结束。
+- **学号可能被掩码**：实测样本为 `PB2515173*`，末尾用 `*` 遮盖。站点说明「选择展示几位学号」，展示位数少时生成 6 位证明码，展示更详细时生成 10 位证明码。站点 FAQ 原文为「6 位数字或 10 位数字（为了保护隐私，选择展示较详细的学号信息会生成 10 位的证明码）」，未明说「展示完整学号一定 10 位」；**该点无法在无科大账号的情况下实测**，按产品决策只接受 10 位码（见 M3）。
+- **不存在或已过期的证明码**：返回 `HTTP 302`，`location: /`，并通过 `set-cookie: messages=...` 带回 flash 文案「证明码不存在或已过期」。**不是 404**，判定有效性必须看状态码是 200 还是 302。2026-12-11 复测形态一致。
 - **站点自述的约束**：只验证学号/教工号，**不验证用户填写的 QQ 号**；证明码有效期 7 天，到期后信息删除；允许脚本批量检查，但要求**每个请求间隔至少 1 秒**；检查他人身份时务必核对 QQ 号，否则证明码可被盗用。
 
 由此得出两条硬约束：
@@ -440,11 +440,11 @@ export function createAdmissionSettings(deps: {
 
 ### M3 USTC 插件与 subject 占用
 
-- [ ] 迁移 `0032_registration_subjects` + Drizzle schema + 内存/PostgreSQL/PGlite 三套适配器与 `claim` / `bind` / `confirm` / `release`（含过期占位接管；**不建外键**）。
-- [ ] `ustc-qq-proof.ts`：请求、解析、完整学号判定、QQ/学号一致性、subject 占用、出站节流。
-- [ ] `admissionRateLimit` 装配；摘要密钥读取与缺失时的 503 行为。
-- [ ] 实测确认「展示完整学号」是否一定生成 10 位证明码；若不是，改为接受 6 位并对失败证明码计数加罚。
-- [ ] 测试：fixture HTML（**脱敏后的真实页面样本**）+ stub fetch，**不写真实外网调用**；覆盖 200/302（`location: /` 与其他 `location`）/超时/超限/掩码/教工号/不一致/节流/重复学号 409/并发只有一个成功/过期 `bound` 行可被接管。
+- [x] 迁移 `0032_registration_subjects` + Drizzle schema + 内存/PostgreSQL/PGlite 三套适配器与 `claim` / `bind` / `confirm` / `release`（含过期占位接管；**不建外键**）。
+- [x] `ustc-qq-proof.ts`：请求、解析、完整学号判定、QQ/学号一致性、subject 占用、出站节流。
+- [x] `admissionRateLimit` 装配；摘要密钥读取与缺失时的 503 行为。
+- [x] 实测确认「展示完整学号」是否一定生成 10 位证明码；若不是，改为接受 6 位并对失败证明码计数加罚。**结论：站点 FAQ 只说「展示较详细 → 10 位」，无法在无科大账号的情况下实测完整学号是否必然 10 位；按产品决策只接受 10 位码，不实现 6 位回退分支。**
+- [x] 测试：fixture HTML（**脱敏后的真实页面样本**）+ stub fetch，**不写真实外网调用**；覆盖 200/302（`location: /` 与其他 `location`）/超时/超限/掩码/教工号/不一致/节流/重复学号 409/并发只有一个成功/过期 `bound` 行可被接管。
 
 ### M4 文档与验收
 
@@ -507,3 +507,6 @@ export function createAdmissionSettings(deps: {
 - 2026-12-10：补充后台启停。`TICKTALE_REGISTRATION_PLUGINS` 仍是装配上界，管理员只可在后台对白名单内插件启用/禁用；新增 `admission_plugin_states` 表（默认启用、禁用即移出生效集合）、`AdmissionSettings` 包装静态注册表、两条 `/api/admin/admission-plugins` 接口与后台「注册准入」标签页。启停不加载新插件、不改插件版本、不释放 subject 占用；状态读失败不回退为全部启用。M2 改为后台启停，USTC 顺延为 M3，文档为 M4。
 - 2026-12-10：M2 实现完成。`admission_plugin_states` 表与迁移（drizzle 生成名 `0031_heavy_longshot.sql`）、内存 / PostgreSQL 状态仓库（pglite 复用）、`AdmissionSettings`（`list` / `effective` / `resolve` / `setEnabled`，读失败不降级）、两条 `/api/admin/admission-plugins` 接口与后台「注册准入」标签页落地。`AccountServiceDeps.admissions` 与 `AccountServices.admissions` 统一为 `AdmissionSettings`，`register` / `auth.ts` / `system.ts` 改走 `resolve` / `effective`。实现取舍：`setEnabled` 始终 upsert（重复设置只刷新审计列，不短路写入）；后台重新启用 `open` 的告警按「PATCH 写 `enabled: true` 且 id 为 `open`」触发，幂等重复启用会再告警一次。
 - 2026-12-11：审查后修订。状态读取改为「请求期只读内存、数据库只负责重启后恢复」：`createCachedAdmissionPluginStateRepository` 装饰 PostgreSQL / pglite 仓库，首次读取加载一次、之后读进程内快照，`setEnabled` 先落库再更新内存，写失败时内存不领先于数据库；加载失败不缓存、下次请求重试，不回退为全部启用。多实例快照互不可见的代价写进风险清单。注册路由改为只读一次状态表（在 `effective()` 结果里按 id 查找），registry 补 version 长度与插件数量上界以对齐协议，内存仓库补齐与 CHECK 等价的入参校验，后台「启用」也走确认弹窗并对 `open` 额外提示公开注册。
+- 2026-12-11：M3 实现完成。持久层：迁移 `0032_dazzling_leper_queen.sql`（`registration_subjects`，唯一键 `(plugin_id, subject_digest)` 不含版本，`account_id` 唯一且**无外键**，state/account_id 互斥 CHECK，另加 `plugin_id` 与 `subject_digest` 格式 CHECK 与内存实现等价），内存 / PostgreSQL 仓库（pglite 复用）；`claim` 用单条 upsert + 过期窗口 WHERE 条件实现原子占用与接管，无返回行即 `admission-already-used`；`bind` 对「已绑到别的账号」同样抛 `admission-already-used`，`confirm` 只清 `bound` 行的窗口（避免把 pending 行锁成永久占用），内存 `bind` 额外校验 `account_id` 唯一。插件：`apps/server/src/infrastructure/admission/ustc-qq-proof.ts` 与 `subject-digest.ts`，顺序为「缺摘要 503 → 10 位码格式 → 出站节流 → 请求 → 解析 → 完整学号 → 一致性 → `claim` 最后」；`302` 仅 `location: /` 判 `admission-invalid`，上游 `429` 判 `admission-rate-limited`，解析到的证明码须与请求一致、页面 QQ 须为 5–12 位数字，否则一律 `admission-unavailable`。装配：`assembled` 始终包含 USTC 插件（白名单拼错仍启动失败），三条存储分支各注入对应 subject 仓库；env 新增 `TICKTALE_VERIFICATION_SUBJECT_KEY` 与 `TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS`（下限 1000），`.env.example` 写明密钥不可轮换。实现取舍：出站节流用 `Date.now()`（夹具时钟无法推进），等待位 1 个且按实际出站时刻推算下一个可用时刻；页面取值只做长度与控制字符校验，掩码与教工号留给完整学号判定，避免教工号被误判成不可用；`claim` 之后仅剩的日志包 try/catch，宿主 logger 抛错不会留下占位行。测试：持久层 44 项（内存 + pglite 双跑）、插件单元 40 项、HTTP 11 项、env 40 项全过，typecheck 通过。
+- 2026-12-11：M3 遗留项。①「完整学号是否必然 10 位码」无法在无科大账号的情况下实测，按产品决策只接受 10 位；若日后实测发现 6 位码也能展示完整学号，需按 6.3 的例外分支补 6 位接受与失败加罚。②多实例部署下出站节流与准入限流各自计数，需在 M4 运维文档写明。③`apps/server/test/transport/server.integration.test.ts` 现有 14 项失败（`payload.script.roles` 超过协议 `max(100)`），在不含 M3 改动的基线上同样复现，与本次改动无关。
+- 2026-12-11：M3 审查修复。①`createSubjectDigest` 先 `Buffer.from(key, 'base64')` 解码再作 HMAC 密钥（此前直接拿 base64 文本，带/不带填充的同一密钥会算出不同摘要，等同静默轮换），补 golden 向量锚定解码与分隔符。②`invalid-configuration` 加入协议 `apiErrorCodeSchema` 并映射 500（此前被 `publicError` 降级成 `internal-error`，丢失原因），仍按 error 记日志。③`registration_subjects_state_account` CHECK 收紧为「pending 必须带 `expires_at`」（schema / 迁移 SQL / snapshot 三处同步），杜绝无法被接管的僵尸行。④`bind` 的 SQLSTATE 23505 只在约束名为 `registration_subjects_account_id_unique` 时转 `admission-already-used`，其他唯一冲突原样抛出。⑤`claim` 要求 `ttlMs` 为正整数。⑥账号注册把 `accountId()` 与账号构造（含时钟读取）纳入 release 守卫，异常不再留下整段 TTL 的孤儿占位。⑦测试补齐：各拒绝路径断言 `claim` 未被调用、出站用例断言 `redirect: 'manual'` 等方法参数、已绑窗口内绑到别的账号 / `ttl` 非法 / `release` 已绑未确认行等持久层用例。

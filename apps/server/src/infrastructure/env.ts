@@ -35,6 +35,14 @@ interface BaseServerConfig {
   readonly scriptsRateLimit: { readonly max: number; readonly windowMs: number };
   /** 32 字节主密钥的 base64；缺失时 AI 模型配置接口不可用。 */
   readonly aiCredentialKey?: string;
+  /**
+   * subject 摘要密钥，32 字节的 base64；缺失时 USTC 插件照常装配但 admit 一律 503。
+   * 学号空间很小，弱密钥下能读日志或库的人可离线枚举还原明文学号，因此存在时必须够强。
+   * 轮换会让全部已注册学号的占用失效，部署时必须纳入密钥备份。
+   */
+  readonly verificationSubjectKey?: string;
+  /** 出站最小间隔；上游站点要求相邻请求间隔 ≥ 1 秒。 */
+  readonly verificationOutboundIntervalMs: number;
   readonly inputCapacityChars?: number;
   readonly llmTimeouts?: LlmTimeoutConfig;
   readonly bodyLimitBytes: number;
@@ -76,6 +84,7 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
   const aiCredentialKey = readAiCredentialKey(env);
+  const verificationSubjectKey = readVerificationSubjectKey(env);
   const llmTimeouts = readLlmTimeouts(env);
   const base: BaseServerConfig = {
     registrationPlugins: readPluginIds(env, 'TICKTALE_REGISTRATION_PLUGINS'),
@@ -120,6 +129,9 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
       windowMs: readInteger(env, 'TICKTALE_SCRIPTS_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     ...(aiCredentialKey ? { aiCredentialKey } : {}),
+    ...(verificationSubjectKey ? { verificationSubjectKey } : {}),
+    // 下限 1000：上游站点明确要求每个请求间隔至少 1 秒，配置不能把它压得更密。
+    verificationOutboundIntervalMs: readInteger(env, 'TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS', 1_000, 1_000, 3_600_000),
     bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
     avatarBodyLimitBytes: readInteger(
       env, 'TICKTALE_AVATAR_BODY_LIMIT_BYTES', 3 * 1024 * 1024, 64 * 1024, 8 * 1024 * 1024,
@@ -242,6 +254,21 @@ function readAiCredentialKey(env: Env): string | undefined {
   if (value === undefined) return undefined;
   if (!/^[A-Za-z0-9+/]{43}=?$/.test(value) || Buffer.from(value, 'base64').length !== 32) {
     throw new ConfigurationError('TICKTALE_AI_CREDENTIAL_KEY must be a base64-encoded 32-byte key');
+  }
+  return value;
+}
+
+/**
+ * subject 摘要密钥与 AI 主密钥同一套强度要求：学号只有「≤4 字母前缀 + 6–12 位数字」的空间，
+ * 弱密钥（可猜的口令、单字符）等于把摘要做成可离线枚举的字典，读日志或库的人能还原明文学号，
+ * 也能对任意学号做「是否已注册」判定。缺失仍然合法：插件照常装配，admit 一律 503。
+ * 错误信息只提变量名与格式要求，绝不回显密钥内容。
+ */
+function readVerificationSubjectKey(env: Env): string | undefined {
+  const value = readText(env, 'TICKTALE_VERIFICATION_SUBJECT_KEY');
+  if (value === undefined) return undefined;
+  if (!/^[A-Za-z0-9+/]{43}=?$/.test(value) || Buffer.from(value, 'base64').length !== 32) {
+    throw new ConfigurationError('TICKTALE_VERIFICATION_SUBJECT_KEY must be a base64-encoded 32-byte key');
   }
   return value;
 }

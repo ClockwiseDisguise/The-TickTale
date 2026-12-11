@@ -86,7 +86,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
       'friend-request-limit-reached', 'no-active-room', 'invitation-limit-reached',
       'invitation-not-available', 'favorite-limit-reached', 'ai-preset-limit-reached', 'avatar-frame-disabled', 'bubble-theme-disabled', 'card-back-disabled', 'script-limit-reached',
       'admission-already-used'].includes(safe.code) ? 409
-    : safe.code === 'internal-error' ? 500 : 400;
+    : safe.code === 'internal-error' || safe.code === 'invalid-configuration' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   // 主密钥缺失与准入依赖不可用都是部署/上游状态，启动时已告警；按请求重复记 error 会淹没真实故障。
   if (status >= 500 && safe.code !== 'ai-settings-unavailable' && safe.code !== 'admission-unavailable') logger.error('request failed', error);

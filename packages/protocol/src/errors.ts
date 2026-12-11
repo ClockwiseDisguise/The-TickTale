@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const apiErrorCodeSchema = z.enum([
   'ai-model-unavailable',
   'registration-disabled', 'game-busy', 'invalid-game', 'invalid-decision', 'stale-vote',
-  'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
+  'invalid-request', 'invalid-configuration', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
   'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',
   'invalid-invitation-config', 'invitation-invalid',
   'admission-invalid', 'admission-incomplete', 'admission-mismatch', 'admission-plugin-not-found',

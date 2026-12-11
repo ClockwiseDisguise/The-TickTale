@@ -13,3 +13,4 @@ export {
   gameParticipants, gameRecords,
 } from './game-results.js';
 export { llmRequestRecords } from './llm-request-records.js';
+export { registrationSubjects } from './registration-subjects.js';
