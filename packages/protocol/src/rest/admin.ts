@@ -344,6 +344,8 @@ export const admissionPluginStatusSchema = admissionPluginDescriptorSchema.exten
   /** 没有状态行即视为启用（默认启用），此时没有可展示的操作时间与操作人。 */
   updatedAt: timestampSchema.nullable(),
   updatedBy: identifierSchema.nullable(),
+  /** 操作人的展示信息；账号已不可用时为 null。 */
+  updatedByProfile: invitationAccountSchema.nullable().optional(),
 });
 
 export const adminAdmissionPluginListResponseSchema = z.strictObject({

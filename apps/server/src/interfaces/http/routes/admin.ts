@@ -473,7 +473,9 @@ export async function handleAdminRoutes(
   if (method === 'GET' && path === '/api/admin/admission-plugins') {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const plugins = (await deps.admissions.list()).map(admissionPluginStatus);
+    const statuses = await deps.admissions.list();
+    const profiles = await accountProfiles(statuses.flatMap(status => status.updatedBy ? [status.updatedBy] : []), deps.administration);
+    const plugins = statuses.map(status => admissionPluginStatus(status, status.updatedBy ? profiles.get(status.updatedBy) ?? null : undefined));
     sendJson(res, 200, adminAdmissionPluginListResponseSchema.parse({ plugins }));
     return true;
   }
@@ -498,7 +500,9 @@ export async function handleAdminRoutes(
     if (input.enabled && pluginId === 'open') {
       (deps.logger ?? consoleLogger).warn('admission plugin "open" is enabled: public registration is available');
     }
-    sendJson(res, 200, adminAdmissionPluginResponseSchema.parse({ plugin: admissionPluginStatus(status) }));
+    sendJson(res, 200, adminAdmissionPluginResponseSchema.parse({
+      plugin: admissionPluginStatus(status, { username: actor.username, displayName: actor.displayName }),
+    }));
     return true;
   }
 
@@ -506,7 +510,10 @@ export async function handleAdminRoutes(
 }
 
 /** 后台投影把只读描述与启停状态拍平成协议形状；descriptor 的 version 单独取出，公开配置里不出现。 */
-function admissionPluginStatus(status: AdmissionPluginStatus) {
+function admissionPluginStatus(
+  status: AdmissionPluginStatus,
+  updatedByProfile?: { username: string; displayName: string } | null,
+) {
   const { descriptor } = status;
   return {
     id: descriptor.id,
@@ -517,6 +524,7 @@ function admissionPluginStatus(status: AdmissionPluginStatus) {
     enabled: status.enabled,
     updatedAt: status.updatedAt,
     updatedBy: status.updatedBy,
+    ...(status.updatedBy ? { updatedByProfile: updatedByProfile ?? null } : {}),
   };
 }
 
@@ -533,11 +541,18 @@ function logAction(logger: Logger | undefined, actorId: AccountId, action: strin
   (logger ?? consoleLogger).info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
 }
 
+/** 审计列只存账号 id，后台展示前统一解析成昵称；账号不可用的 id 不出现在结果里。 */
+async function accountProfiles(
+  ids: readonly AccountId[], administration: AccountAdministrationService,
+) {
+  return new Map((await administration.findMany(ids)).map(account => [account.id, { username: account.username, displayName: account.displayName }]));
+}
+
 async function invitationProfiles<T extends { createdBy: AccountId; usedBy?: AccountId | null }>(
   invitations: readonly T[], administration: AccountAdministrationService,
 ) {
   const ids = invitations.flatMap(row => row.usedBy ? [row.createdBy, row.usedBy] : [row.createdBy]);
-  const profiles = new Map((await administration.findMany(ids)).map(account => [account.id, { username: account.username, displayName: account.displayName }]));
+  const profiles = await accountProfiles(ids, administration);
   return invitations.map(row => ({ ...row, createdByProfile: profiles.get(row.createdBy) ?? null,
     ...('usedBy' in row ? { usedByProfile: row.usedBy ? profiles.get(row.usedBy) ?? null : null } : {}),
   }));

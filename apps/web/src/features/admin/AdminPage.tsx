@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, Search, Shield } from 'lucide-react';
+import { RefreshCw, Search, Shield, ShieldClose } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
@@ -46,7 +46,7 @@ const validRoomFilters = (value: unknown): value is typeof roomFilters => isReco
   && isString(value.status) && ['', 'lobby', 'playing', 'finished', 'closed'].includes(value.status) && isOffset(value.offset);
 
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
+  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<ShieldClose size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
   const scope = location.hash.slice(1).split(/[/?]/)[0] === 'admin' ? `admin:${profile.id}` : undefined;
   return <ViewStateProvider key={profile.id} scope={scope}><AdminWorkspace profile={profile} onHome={onHome} /></ViewStateProvider>;
 }

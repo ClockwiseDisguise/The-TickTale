@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Check, Copy, LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import type { CreateInvitationCodeRequest, InvitationCodeDto, InvitationCodeListResponse } from '@ticktale/protocol';
@@ -22,7 +22,7 @@ function status(row: InvitationCodeDto) {
 function message(error: unknown, fallback: string) {
   return error instanceof HttpFailure && error.status === 403 ? '管理权限已失效，请重新登录管理员账号。' : fallback;
 }
-export function InvitationCodes() {
+export function InvitationCodes({ actions }: { actions?: ReactNode }) {
   const limitId = useId();
   const limitHintId = useId();
   const [kind, setKind] = useState<InvitationCodeDto['kind']>('usage');
@@ -132,7 +132,7 @@ export function InvitationCodes() {
     return 'admin-badge admin-badge--muted';
   }
   return <>
-    <div className="invitation-toolbar"><div><h2>邀请码管理</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div></div>
+    <div className="invitation-toolbar"><div><h2>邀请码管理</h2><p className="muted">选择邀请方式，生成邀请码并分享给受邀者。三类邀请都可随时撤销。</p></div>{actions && <div className="admin-row-actions">{actions}</div>}</div>
     <form className="invitation-create-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
       <div className="invitation-create-row">
         <fieldset className="invitation-kinds invitation-kinds--segmented" disabled={busy}>

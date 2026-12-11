@@ -129,7 +129,7 @@ export interface SubjectDigest {
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/admin/admission-plugins` | 白名单内全部插件与启停状态：descriptor + `version`、`enabled`、`updatedAt`、`updatedBy`。 |
+| `GET` | `/api/admin/admission-plugins` | 白名单内全部插件与启停状态：descriptor + `version`、`enabled`、`updatedAt`、`updatedBy`，以及解析后的 `updatedByProfile`（昵称展示用）。 |
 | `PATCH` | `/api/admin/admission-plugins/:id` | 请求体 `{ "enabled": boolean }`，返回更新后的单条状态；重复设置幂等返回 200。 |
 
 - 两者都要求管理员；按 `admin:${actor.id}` 限流，并写审计动作 `admission-plugin.enable` / `admission-plugin.disable`。

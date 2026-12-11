@@ -114,7 +114,7 @@ describe('ustc-qq-proof registration over HTTP', () => {
     expect(await config.json()).toEqual({
       admissionPlugins: [{
         id: PLUGIN_ID,
-        title: '中国科学技术大学学号验证',
+        title: 'USTC 学号验证',
         fields: [
           {
             name: 'proofCode', label: '证明码', required: true, maxLength: 10, inputMode: 'numeric',

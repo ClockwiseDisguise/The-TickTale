@@ -9,9 +9,6 @@ const managementPages = { 'invitation-code': InvitationCodes };
 export function AdmissionPanel() {
   const [opened, setOpened] = useState<string | null>(null);
   const Management = opened ? managementPages[opened as keyof typeof managementPages] : undefined;
-  if (Management) return <>
-    <div className="admin-row-actions"><button type="button" className="button button--ghost" onClick={() => setOpened(null)}>返回注册准入</button></div>
-    <Management />
-  </>;
+  if (Management) return <Management actions={<button type="button" className="button button--ghost" onClick={() => setOpened(null)}>返回注册准入</button>} />;
   return <AdmissionPlugins manage={{ ids: Object.keys(managementPages), onOpen: setOpened }} />;
 }

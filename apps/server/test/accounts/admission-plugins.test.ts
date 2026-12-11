@@ -27,6 +27,7 @@ interface PluginRow {
   enabled: boolean;
   updatedAt: number | null;
   updatedBy: string | null;
+  updatedByProfile?: { username: string; displayName: string } | null;
 }
 interface PluginPage { plugins: PluginRow[] }
 interface ErrorBody { error: { code: string } }
@@ -169,6 +170,7 @@ describe('admin admission plugin HTTP API', () => {
       fields: [{ name: 'code', label: '邀请码', hint: '本站仅限管理员邀请注册', required: true, maxLength: 64 }],
       linkParam: { param: 'code', field: 'code' },
       version: '1.0.0', enabled: false, updatedAt: NOW, updatedBy: 'admin-1',
+      updatedByProfile: { username: 'admin', displayName: 'admin' },
     });
 
     // 公开配置只剩生效集合；版本与启停状态不会泄露到注册页。
@@ -231,6 +233,7 @@ describe('admin admission plugin HTTP API', () => {
     expect(listed).toHaveLength(2);
     expect(listed.find((plugin) => plugin.id === 'open')).toMatchObject({
       enabled: false, updatedAt: NOW, updatedBy: 'admin-1',
+      updatedByProfile: { username: 'admin', displayName: 'admin' },
     });
     expect(listed.find((plugin) => plugin.id === 'invitation-code')).toMatchObject({
       enabled: true, updatedAt: null, updatedBy: null,

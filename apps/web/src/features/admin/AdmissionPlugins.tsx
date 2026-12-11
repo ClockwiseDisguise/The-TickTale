@@ -7,7 +7,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { listAdmissionPlugins, updateAdmissionPlugin } from './remoteTransport';
-import { InvitationTimestamp as Timestamp } from './InvitationDetails';
+import { InvitationTimestamp as Timestamp, invitationPerson } from './InvitationDetails';
 
 function loadErrorMessage(error: unknown) {
   return error instanceof HttpFailure && error.status === 403
@@ -104,7 +104,7 @@ export function AdmissionPlugins({ manage }: { manage?: { ids: readonly string[]
   const closesRegistration = pending !== null && pending.enabled && (plugins ?? []).filter(plugin => plugin.enabled).length <= 1;
   return <>
     <div className="invitation-toolbar">
-      <div><h2>注册准入</h2><p className="muted">在白名单 TICKTALE_REGISTRATION_PLUGINS 之内启停准入插件；停用的通道立即从注册页消失，全部停用等于关闭注册。</p></div>
+      <div><h2>注册准入</h2><p className="muted">只能在白名单之内启停准入插件，修改环境变量以管理白名单</p></div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </div>
@@ -125,7 +125,7 @@ export function AdmissionPlugins({ manage }: { manage?: { ids: readonly string[]
               <td className="admin-table__nowrap"><span className={`admin-badge ${plugin.enabled ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{plugin.enabled ? '启用' : '停用'}</span></td>
               <td>{plugin.updatedAt === null
                 ? <span className="admin-table__muted">未修改</span>
-                : <div><Timestamp value={plugin.updatedAt} />{plugin.updatedBy && <div className="admin-table__muted">操作人 {plugin.updatedBy}</div>}</div>}</td>
+                : <div><Timestamp value={plugin.updatedAt} />{plugin.updatedBy && <div className="admin-table__muted">操作人 {invitationPerson(plugin.updatedByProfile)}</div>}</div>}</td>
               <td className="admin-table__fields"><div>{fieldSummary(plugin)}</div>{link && <div className="admin-table__muted">{link}</div>}</td>
               <td className="admin-table__actions"><div className="admin-table__row-actions">
                 {manage?.ids.includes(plugin.id) && <button type="button" className="button button--ghost" onClick={() => manage.onOpen(plugin.id)}>管理</button>}

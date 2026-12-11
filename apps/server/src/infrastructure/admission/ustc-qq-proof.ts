@@ -43,7 +43,7 @@ const QQ_LINE = /QQ[ \t]*号[ \t]*：[ \t]*([^<\r\n]*)[ \t\r\n]*<\/p>/;
 const DESCRIPTOR: AdmissionPluginDescriptor = {
   id: PLUGIN_ID,
   version: VERSION,
-  title: '中国科学技术大学学号验证',
+  title: 'USTC 学号验证',
   fields: [
     {
       name: 'proofCode', label: '证明码', required: true, maxLength: 10, inputMode: 'numeric',

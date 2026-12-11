@@ -16,6 +16,7 @@ const openPlugin: AdmissionPluginStatus = {
   id: 'open', title: '公开注册', version: '2',
   fields: [],
   enabled: false, updatedAt: 2000, updatedBy: 'admin-1',
+  updatedByProfile: { username: 'admin', displayName: '管理员' },
 };
 
 beforeEach(() => {
@@ -58,7 +59,7 @@ it('lists plugin identity, status, audit trail and read-only fields', async () =
   expect(within(disabled).getByText('2')).toBeTruthy();
   expect(within(disabled).getByText('停用')).toBeTruthy();
   expect(within(disabled).getByText('无需填写凭据')).toBeTruthy();
-  expect(within(disabled).getByText(/操作人 admin-1/)).toBeTruthy();
+  expect(within(disabled).getByText(/操作人 管理员（@admin）/)).toBeTruthy();
   expect(within(disabled).getByRole('button', { name: '启用' })).toBeTruthy();
 });
 
@@ -87,7 +88,7 @@ it('confirms before disabling a plugin and refreshes the list', async () => {
   let rows = [plugin, other];
   const request = fetcher(async (_path, init) => {
     if (init?.method === 'PATCH') {
-      rows = [{ ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1' }, other];
+      rows = [{ ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1', updatedByProfile: { username: 'admin', displayName: '管理员' } }, other];
       return Response.json({ plugin: rows[0] });
     }
     return Response.json({ plugins: rows });
@@ -107,14 +108,14 @@ it('confirms before disabling a plugin and refreshes the list', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
   await waitFor(() => expect(request.mock.calls.filter(([path]) => path === '/api/admin/admission-plugins')).toHaveLength(2));
   await waitFor(() => expect(within(rowOf(/邀请码注册/)).getByRole('button', { name: '启用' })).toBeTruthy());
-  expect(within(rowOf(/邀请码注册/)).getByText(/操作人 admin-1/)).toBeTruthy();
+  expect(within(rowOf(/邀请码注册/)).getByText(/操作人 管理员（@admin）/)).toBeTruthy();
 });
 
 it('still confirms without blocking when the last enabled plugin is disabled', async () => {
   let rows = [plugin];
   const request = fetcher(async (_path, init) => {
     if (init?.method === 'PATCH') {
-      rows = [{ ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1' }];
+      rows = [{ ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1', updatedByProfile: { username: 'admin', displayName: '管理员' } }];
       return Response.json({ plugin: rows[0] });
     }
     return Response.json({ plugins: rows });
@@ -185,7 +186,7 @@ it('sends a single request when the confirmation is clicked repeatedly', async (
     confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(request.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1);
-  await act(async () => { release(Response.json({ plugin: { ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1' } })); });
+  await act(async () => { release(Response.json({ plugin: { ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1', updatedByProfile: { username: 'admin', displayName: '管理员' } } })); });
   expect(await screen.findByText('准入插件「邀请码注册」已停用，注册页不再提供该通道。')).toBeTruthy();
   expect(request.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1);
 });
@@ -193,7 +194,7 @@ it('sends a single request when the confirmation is clicked repeatedly', async (
 it('keeps the toggled row in its new state when the follow-up refresh fails', async () => {
   let reads = 0;
   const request = fetcher(async (_path, init) => init?.method === 'PATCH'
-    ? Response.json({ plugin: { ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1' } })
+    ? Response.json({ plugin: { ...plugin, enabled: false, updatedAt: 3000, updatedBy: 'admin-1', updatedByProfile: { username: 'admin', displayName: '管理员' } } })
     : ++reads === 1 ? Response.json({ plugins: [plugin] }) : Response.json({}, { status: 503 }));
   await open(request);
   fireEvent.click(await screen.findByRole('button', { name: '停用' }));
@@ -201,7 +202,7 @@ it('keeps the toggled row in its new state when the follow-up refresh fails', as
   expect(await screen.findByText('准入插件「邀请码注册」已停用，注册页不再提供该通道。')).toBeTruthy();
   await screen.findByRole('button', { name: '重新加载' });
   expect(within(rowOf(/邀请码注册/)).getByRole('button', { name: '启用' })).toBeTruthy();
-  expect(within(rowOf(/邀请码注册/)).getByText(/操作人 admin-1/)).toBeTruthy();
+  expect(within(rowOf(/邀请码注册/)).getByText(/操作人 管理员（@admin）/)).toBeTruthy();
 });
 
 it('clears the list and closes the dialog when admin permission is revoked mid-toggle', async () => {
