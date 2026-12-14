@@ -22,6 +22,7 @@ export interface PublicClaimRequest {
 }
 
 export interface PublicClaimDeps {
+  readonly statementTruth?: boolean;
   readonly bus: DayBus;
   readonly registry?: CharacterRegistry;
 }
@@ -49,6 +50,7 @@ export async function submitPublicClaim(
     type: 'publicClaim',
     player: { seat: player.seat, alive: player.alive },
     claim: request.claim,
+    ...(deps.statementTruth !== undefined ? { statementTruth: deps.statementTruth } : {}),
   });
 }
 

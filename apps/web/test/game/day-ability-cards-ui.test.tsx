@@ -39,14 +39,14 @@ it('renders Goblin claim card during own debate and Cultleader ceremony card dur
     nomination: { actorId: base.seats[1]!.id, targetId: selfId, order: [], cursor: 0, votes: {} },
   };
   render(<MyRolePanel room={playerRoom} snapshot={goblinSnap} send={send} begin={() => {}} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '公开宣称自己是哥布林' }));
+  fireEvent.click(screen.getByRole('button', { name: '公开宣称' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'customClaim', key: 'goblin' }));
 
   cleanup();
   send.mockClear();
   const cultSnap = { ...base, dayStage: 'chat' as const, myRole: { roleId: 'Cultleader', faction: 'good' as const } };
   render(<MyRolePanel room={playerRoom} snapshot={cultSnap} send={send} begin={() => {}} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: '发起邪教加入仪式' }));
+  fireEvent.click(screen.getByRole('button', { name: '发起邀请' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'customClaim', key: 'cultleader' }));
 });
 
@@ -61,7 +61,7 @@ it('renders Alsaahir teamGuess card, Psychopath chat kill card, and Minion Damse
   fireEvent.click(screen.getByRole('button', { name: /选择邪恶玩家/ }));
   fireEvent.click(screen.getByRole('radio', { name: '恶魔' }));
   fireEvent.click(screen.getByRole('button', { name: '加入' }));
-  fireEvent.click(screen.getByRole('button', { name: /公开指出邪恶/ }));
+  fireEvent.click(screen.getByRole('button', { name: /公开指认/ }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'alsaahirClaim',
     teamGuesses: [{ id: s2, team: 'demon' }],
@@ -72,7 +72,7 @@ it('renders Alsaahir teamGuess card, Psychopath chat kill card, and Minion Damse
   const psychoSnap = { ...base, myRole: { roleId: 'Psychopath', faction: 'evil' as const } };
   render(<MyRolePanel room={playerRoom} snapshot={psychoSnap} send={send} begin={begin} now={0} />);
   fireEvent.click(screen.getByRole('button', { name: /选择击杀目标/ }));
-  fireEvent.click(screen.getByRole('button', { name: '发动精神病患者击杀' }));
+  fireEvent.click(screen.getByRole('button', { name: '公开杀害' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'customClaim', key: 'psychopath', text: s2 }));
 
   cleanup();
@@ -84,7 +84,7 @@ it('renders Alsaahir teamGuess card, Psychopath chat kill card, and Minion Damse
   };
   render(<MyRolePanel room={playerRoom} snapshot={minionSnap} send={send} begin={begin} now={0} />);
   fireEvent.click(screen.getByRole('button', { name: /选择猜测的落难少女/ }));
-  fireEvent.click(screen.getByRole('button', { name: '公开猜测落难少女' }));
+  fireEvent.click(screen.getByRole('button', { name: '公开猜测' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'damselGuess', id: s2 }));
 });
 
@@ -100,4 +100,19 @@ it('keeps Philosopher header and adds inline lead-in when using gained Artist pr
   fireEvent.change(screen.getByRole('textbox', { name: '提问内容' }), { target: { value: '1号是恶魔吗？' } });
   fireEvent.click(screen.getByRole('button', { name: '向说书人提问' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'privateVisit', key: 'artist', text: '1号是恶魔吗？' }));
+});
+
+it('offers the Juggler on the first day of a new ability and caps each batch at the remaining guesses', () => {
+  const base = playerSnapshot({ phase: 'day', dayStage: 'chat', round: 3, myRole: { roleId: 'Juggler', faction: 'good' },
+    dayAbilities: [{ role: 'juggler', epoch: 'new-role', firstDay: 3, remaining: 1 }] });
+  const send = vi.fn(() => true);
+  const begin: BeginSelection = request => request.complete([request.eligible[0]!]);
+  render(<MyRolePanel room={playerRoom} snapshot={base} send={send} begin={begin} now={0} />);
+  expect(screen.getByText(/还可以猜测 1 次/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '选择玩家' }));
+  fireEvent.click(screen.getByRole('button', { name: '猜测角色' }));
+  fireEvent.click(screen.getByRole('button', { name: '添加' }));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '添加' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '公开猜测（1/1）' }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'jugglerClaim', ids: [base.seats[0]!.id] }));
 });

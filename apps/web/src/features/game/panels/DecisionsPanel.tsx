@@ -8,10 +8,11 @@ import type { AskConfirm, PanelProps } from './types';
 import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { ActionIcon } from '../night/ActionIcon';
-import { formatActionCopy } from '../actions/actionCopy';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../actions/storytellerTimeline';
 import type { DeckCursor, DeckGroup } from '../actions/useActionDeck';
-import { DeclarationReviewCard, declarationClaimRoleId } from '../day/DeclarationReviewCard';
+import { DeclarationReviewCard } from '../day/DeclarationReviewCard';
+import { CLAIM_META, declarationRole } from '../day/declarations';
+import { journalRoleName } from '../journal/journalRendering';
 import { MezephelesToolCard, YaggababbleToolCard } from '../day/PhraseToolsCard';
 import {
   MadnessEnforcerCard,
@@ -118,13 +119,12 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     }
     if (item.kind === 'dawn') {
       return <ActionCardShell viewer="storyteller"
-        header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>黎明结算</h3><span className="action-shell__source">第 {snapshot.round} 夜结束</span></div></div>}
+        header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>黎明结算 · 第 {snapshot.round} 夜</h3></div></div>}
         prompt={dawnReady ? '今夜行动已全部完成，核对变化后即可进入白天：' : '等待今夜剩余行动完成…'}
         choice={dawnReady
-          ? <div className="dawn-review__list"><JournalList entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /></div>
+          ? <div className="dawn-review__list"><JournalList showPhase={false} entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /></div>
           : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p>等待今夜剩余行动完成…</p></div>}
-        hasEffects={false}
-        effects={<p>{formatActionCopy('host.no.effects')}</p>}
+        effects={null}
         footer={dawnReady
           ? <button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button>
           : <p role="status" className="action-shell__status--muted">等待夜间行动完成</p>} />;
@@ -176,19 +176,19 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const declarationCardId = `decl:${declarationReview?.id ?? snapshot.declarationReviewDetails?.id ?? 'active'}`;
 
   if (hasDeclarationCard) {
+    const role = declarationRole(declarationReview?.claim, snapshot.declarationReviewDetails?.ability);
+    const roleId = role ?? declarationProcessingAction?.roleId;
     dayDynamicGroups.push({
       id: declarationCardId,
-      label: '公开声明',
-      title: '处理玩家公开声明',
-      roleId: declarationClaimRoleId(declarationReview?.claim),
+      label: role ? CLAIM_META[role].title : roleId ? journalRoleName(roleId) : '白天行动',
+      roleId,
       badge: true,
       cards: [{ id: declarationCardId, kind: 'declarationReview' }],
     });
   } else if (legacyDeclarationAction) {
     dayDynamicGroups.push({
       id: legacyDeclarationAction.id,
-      label: '公开声明',
-      title: '处理玩家公开声明',
+      label: journalRoleName(legacyDeclarationAction.roleId),
       roleId: legacyDeclarationAction.roleId,
       badge: true,
       cards: [{ id: legacyDeclarationAction.id, kind: 'action', action: legacyDeclarationAction }],

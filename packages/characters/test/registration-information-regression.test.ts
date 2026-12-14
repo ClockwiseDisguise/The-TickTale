@@ -103,6 +103,7 @@ it('Juggler evaluates each spoken guess with its own registration scope, includi
   expect(h.form().plan.options.map(option => option.message)).toEqual([{ type: 'jugglerCount', count: 2 }]);
   const registrations = h.state.journal.entries.flatMap(entry => entry.event.type === 'registration.resolved' ? [entry.event] : []);
   expect(registrations).toHaveLength(2);
+  expect(registrations.map(event => event.query?.comparedRole)).toEqual(['monk', 'chef']);
   expect(registrations[0]!.query?.queryId).not.toBe(registrations[1]!.query?.queryId);
 });
 

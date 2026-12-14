@@ -114,7 +114,7 @@ export interface GameEngine {
   getPublicDayPolicy(seat: number): import('../day/policy.js').ResolvedDayPolicy;
   prepareDeclarationReview(request: PublicClaimRequest): Promise<import('../registration/registration-context.js').RegistrationPlan> | undefined;
   cancelDeclarationReview(request: PublicClaimRequest): void;
-  approveDeclaration(request: PublicClaimRequest, answer?: import('../day/ability-types.js').DeclarationRegistrationAnswer): void;
+  approveDeclaration(request: PublicClaimRequest, answer?: import('../day/ability-types.js').DeclarationRegistrationAnswer, statementTruth?: boolean): void;
   getDayDeclarationStatus(seat: number, claim: PublicClaim): DayAbilityActualStatus | undefined;
   getDayDeclaration(claim: PublicClaim): DayDeclarationDefinition;
   canInterruptDeclaration(claim: PublicClaim, stage: DayAbilityStage): boolean;
@@ -398,7 +398,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     getPublicDayPolicy: seat => requireStarted().loop.getPublicDayPolicy(seat),
     prepareDeclarationReview: request => requireRunning().loop.prepareDeclarationReview(request),
     cancelDeclarationReview: request => requireRunning().loop.cancelDeclarationReview(request),
-    approveDeclaration: (request, answer) => requireRunning().loop.approveDeclaration(request, answer),
+    approveDeclaration: (request, answer, statementTruth) => requireRunning().loop.approveDeclaration(request, answer, statementTruth),
     getDayDeclarationStatus: (seat, claim) => {
       const started = requireStarted();
       const actionId = resolveDayDeclaration(registry, claim).id;

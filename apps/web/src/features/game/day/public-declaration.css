@@ -12,23 +12,26 @@
   margin-block: 10px;
 }
 
-.public-declaration__role {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
-
 .public-declaration__text {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   text-align: start;
 }
 
 .public-declaration__picker {
   min-width: 0;
 }
-.public-declaration__registration { display: grid; gap: 16px; min-width: 0; }
-.public-declaration .public-declaration__eligibility { display: grid; gap: 8px; }
-.public-declaration__eligibility > p { margin: 0; }
+.declaration-review .action-shell__footer-actions .button {
+  min-width: 0;
+  padding-inline: 4px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+@container action-card (max-width: 320px) {
+  .declaration-review .action-shell__footer-actions { gap: 6px; }
+  .declaration-review .action-shell__footer-actions .button { font-size: .8125rem; }
+}
 
 .public-declaration__picker .seat-ring-viewport {
   min-height: min(440px, 58dvh);

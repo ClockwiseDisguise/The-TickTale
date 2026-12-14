@@ -46,7 +46,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const [selection, setSelection] = useState<string | number | boolean>();
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
-  const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手公开声明'
+  const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手'
     : decision.type === 'confirmation' && reference.action === 'accept-nomination' ? '确认提名' : nightActionName(action);
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked;
@@ -72,7 +72,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const reviewOwner = reference.action === 'reviewChoice' ? roleById(resolveAbilityOwnership(action, snapshot).headerRoleId)?.name ?? '玩家' : undefined;
   const footer = decision.type === 'confirmation' ? <div className="action-shell__footer-actions">
     {reviewOwner && <button className="button button--secondary button--wide" disabled={blocked} onClick={() => submit({ confirmed: false })}>让{reviewOwner}重新选择</button>}
-    <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认公布结果' : '确认行动'}</button>
+    <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认射击' : '确认行动'}</button>
     </div>
     : form ? <button className="button button--primary button--wide" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
       onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" />确认发送</button> : undefined;
@@ -175,9 +175,9 @@ function confirmationEffects(action: NightAction, snapshot: RoomSnapshot): strin
     notes.push(`被提名者是贞洁者（${preview.alive ? '存活' : '已死亡'}${typeof preview.remaining === 'number' ? `，剩余 ${preview.remaining} 次` : ''}，${preview.drunk || preview.poisoned ? '受醉毒影响' : '状态正常'}）。`);
   }
   if (preview.ability === 'slayer') {
-    notes.push(preview.role === 'slayer'
-      ? `声明者是猎手（${preview.alive ? '存活' : '已死亡'}，剩余 ${String(preview.remaining)} 次，${preview.drunk || preview.poisoned ? '受醉毒影响' : '状态正常'}）。`
-      : '声明者并非猎手，本次声明不会触发击杀。');
+    if (preview.role && preview.role !== 'slayer') notes.push('该玩家不具备猎手能力，本次射击不会生效。');
+    else if (preview.alive === false || preview.remaining === 0) notes.push('猎手当前无法使用能力，本次射击不会生效。');
+    else if (preview.drunk || preview.poisoned) notes.push(`猎手已${preview.poisoned ? '中毒' : '醉酒'}，本次射击不会生效。`);
   }
   if (preview.action === 'mayor-victory') {
     notes.push(`场上仅剩 3 名非旅行者存活且今日无人处决，确认后${preview.winner === 'evil' ? '邪恶' : '善良'}阵营获胜。`);

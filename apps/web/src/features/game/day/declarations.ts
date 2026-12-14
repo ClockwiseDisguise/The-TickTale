@@ -1,0 +1,118 @@
+import type { RoomSnapshot } from '../model';
+
+export const PUBLIC_CLAIM_ROLE_IDS = [
+  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel',
+] as const;
+export type PublicClaimRoleId = typeof PUBLIC_CLAIM_ROLE_IDS[number];
+export type DeclarationClaim = NonNullable<RoomSnapshot['pendingDeclarationReview']>['claim'];
+
+export const CLAIM_META = {
+  Slayer: {
+    title: '猎手', timing: '每局一次', prompt: '请选择一名你要射杀的玩家：', submitLabel: '公开射击',
+    review: '猎手选择射杀：', confirm: '确认射击',
+  },
+  Gossip: {
+    title: '造谣者', timing: '每个白天一次', prompt: '请输入你今天要公开发表的声明：', submitLabel: '公开造谣',
+    review: '造谣者发表了以下声明：', confirm: '确认声明',
+  },
+  Juggler: {
+    title: '杂耍艺人', timing: '你的第一个白天', prompt: '请选择玩家并猜测其角色，你还可以猜测 {n} 次：', submitLabel: '公开猜测',
+    review: '杂耍艺人猜测了以下玩家的角色：', confirm: '确认猜测',
+  },
+  Moonchild: {
+    title: '月之子', timing: '得知自己死亡时', prompt: '请选择一名存活的玩家：', submitLabel: '公开选择',
+    review: '月之子选择了：', confirm: '确认选择',
+  },
+  Klutz: {
+    title: '呆瓜', timing: '得知自己死亡时', prompt: '请选择一名你认为是善良阵营的存活玩家：', submitLabel: '公开选择',
+    review: '呆瓜选择了：', confirm: '确认选择',
+  },
+  Goblin: {
+    title: '哥布林', timing: '被提名后的辩论阶段', prompt: '你要公开宣称自己是哥布林吗？', submitLabel: '公开宣称',
+    review: '这名玩家公开宣称自己是：', confirm: '确认声明',
+  },
+  Alsaahir: {
+    title: '戏法师', timing: '每个白天一次', prompt: '请指出你认为是爪牙和恶魔的所有玩家：', submitLabel: '公开指认',
+    review: '戏法师指认了以下爪牙和恶魔：', confirm: '确认指认',
+  },
+  Psychopath: {
+    title: '精神病患者', timing: '每天提名开始前', prompt: '请选择一名你要杀害的玩家：', submitLabel: '公开杀害',
+    review: '精神病患者选择杀害：', confirm: '确认杀害',
+  },
+  Cultleader: {
+    title: '异教领袖', timing: '每个白天一次', prompt: '你要邀请所有玩家加入你的教派吗？', submitLabel: '发起邀请',
+    review: '异教领袖邀请所有玩家加入教派：', confirm: '确认邀请',
+  },
+  Damsel: {
+    title: '落难少女', timing: '所有爪牙每局共一次', prompt: '请选择一名你认为是落难少女的玩家：', submitLabel: '公开猜测',
+    review: '{actor}猜测以下玩家是落难少女：', confirm: '确认猜测',
+  },
+} satisfies Record<PublicClaimRoleId, { title: string; timing: string; prompt: string; submitLabel: string; review: string; confirm: string }>;
+
+export function declarationRole(claim?: DeclarationClaim, ability?: string) {
+  const key = claim?.type === 'roleGuess' ? claim.ability ?? 'juggler'
+    : claim?.type === 'teamGuess' ? 'alsaahir'
+    : claim?.type === 'statement' ? 'gossip'
+    : claim?.type === 'custom' ? claim.tag : claim?.type ?? ability;
+  return PUBLIC_CLAIM_ROLE_IDS.find(role => role.toLowerCase() === key?.toLowerCase());
+}
+
+export function jugglerRemaining(snapshot: RoomSnapshot) {
+  const meta = snapshot.dayAbilities?.find(ability => ability.role === 'juggler');
+  if (meta) return meta.remaining;
+  const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
+  const used = snapshot.journal.reduce((count, entry) => entry.day === snapshot.round && entry.event.type === 'public.claim'
+    && entry.event.seat === self && entry.event.claim.type === 'roleGuess'
+    && (entry.event.claim.ability === undefined || entry.event.claim.ability === 'juggler')
+    ? count + entry.event.claim.guesses.length : count, 0);
+  return Math.max(0, 5 - used);
+}
+
+export function usedToday(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
+  if (roleId === 'Juggler') return jugglerRemaining(snapshot) <= 0;
+  if (roleId === 'Goblin') return false;
+  const key = roleId === 'Klutz' ? 'custom' : roleId === 'Alsaahir' ? 'teamGuess'
+    : roleId === 'Damsel' ? 'damselGuess' : roleId.toLowerCase();
+  const used = snapshot.usedDeclarationsToday ?? [];
+  if (used.includes(key) || (roleId === 'Gossip' && used.includes('statement'))) return true;
+  return snapshot.dayAbilities?.some(ability => ability.role === roleId.toLowerCase() && ability.remaining <= 0
+    && (roleId !== 'Klutz' || ability.publiclyDead)) ?? false;
+}
+
+export function diedToday(snapshot: RoomSnapshot) {
+  const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
+  if (!self || self.alive) return false;
+  return (snapshot.dawn?.day === snapshot.round && snapshot.dawn.deathIds.some(id => id === self.id || id === String(self.number)))
+    || snapshot.journal.some(entry => entry.day === snapshot.round && entry.event.type === 'life.announced'
+      && entry.event.seat === self.number && !entry.event.alive);
+}
+
+export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
+  const stage = snapshot.dayStage;
+  const alive = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive;
+  if (roleId === 'Moonchild' || roleId === 'Klutz') {
+    const publiclyDead = roleId === 'Klutz' && snapshot.dayAbilities?.find(ability => ability.role === 'klutz')?.publiclyDead;
+    if (alive || !(publiclyDead || diedToday(snapshot))) return '得知自己死亡后才能选择玩家。';
+    if (['accepting', 'debate', 'vote'].includes(stage)) return '请等这轮提名结束后再选择。';
+  } else if (!alive && !['Slayer', 'Goblin', 'Damsel'].includes(roleId)) {
+    return '你已死亡，无法发起这项声明。';
+  }
+  if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return '你已经用过这局唯一的射击机会了。';
+  if (usedToday(snapshot, roleId)) return roleId === 'Juggler' ? '你今天的猜测次数已用完。' : '你今天已经发起过这项声明了。';
+  switch (roleId) {
+    case 'Slayer':
+    case 'Damsel':
+      return ['chat', 'nominations', 'debate', 'vote'].includes(stage) ? undefined : '请在公聊、提名或投票时发起声明。';
+    case 'Gossip':
+    case 'Juggler':
+      return ['chat', 'nominations'].includes(stage) ? undefined : '请在公聊或等待提名时发起声明。';
+    case 'Goblin':
+      return stage === 'debate' && snapshot.nomination?.targetId === snapshot.selfSeatId
+        ? undefined : '请在你被提名后的辩论阶段宣称身份。';
+    case 'Alsaahir':
+    case 'Cultleader':
+      return ['chat', 'nominations', 'debate'].includes(stage) ? undefined : '请在公聊、等待提名或辩论时发起声明。';
+    case 'Psychopath':
+      return stage === 'chat' ? undefined : '请在提名开始前的公聊阶段选择玩家。';
+  }
+}

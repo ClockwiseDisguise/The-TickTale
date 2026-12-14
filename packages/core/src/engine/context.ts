@@ -807,7 +807,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       cacheRevision: () => effects.revision,
     });
 
-    const readIdentity = async (target: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose, queryOptions?: { readonly queryId: string }) => {
+    const readIdentity = async (target: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose, queryOptions?: { readonly queryId: string; readonly comparedRole?: string }) => {
       if (!activeAction && !implicitAction) nextPresentation();
       const originatingAction = activeAction ?? implicitAction!;
       const query: RegistrationQuery = Object.freeze({
@@ -815,6 +815,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         abilityMode: ability.mode, targetSeat: target.seat, reading,
         actionId: originatingAction.id, actionKey: originatingAction.key,
         ...(queryOptions ? { queryId: queryOptions.queryId } : {}),
+        ...(queryOptions?.comparedRole ? { comparedRole: queryOptions.comparedRole } : {}),
         ...(purpose ? {purpose} : {}),
       });
       const selected = await reservation?.consume(query);

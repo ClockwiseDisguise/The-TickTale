@@ -3,7 +3,7 @@ import {defineCharacter} from '../define-character.js';
 import {impaired,playerRef} from '../ability/ability.js';
 
 function options(ctx:PluginContext,event:IdentityRegistrationEvent): readonly RegisteredIdentity[] {
-  if (event.reading==='alignment' || impaired(ctx)) return [event.truth];
+  if (event.reading==='alignment' || event.query?.comparedRole || impaired(ctx)) return [event.truth];
   if (event.query?.abilityRole==='preacher' && ctx.interactions.informationPrerequisite('legion.preacher')===true) return [event.truth];
   return [event.truth,{...event.truth,team:'minion'}];
 }
@@ -55,7 +55,7 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
   onIdentityRegistrationOptions:options,
   onIdentityRegistration:async(ctx,event)=>{
     const allowed=options(ctx,event); if(allowed.length===1) return allowed[0]!;
-    const answer=await ctx.storyteller.decide({type:'registerPlayer',prompt:'军团：本次登记为恶魔或爪牙',player:ctx.self,allowed:allowed.map(identity=>({team:identity.team}))});
+    const answer=await ctx.storyteller.decide({type:'registerPlayer',...(event.query ? {registrationQuery:event.query} : {}),prompt:'军团：本次登记为恶魔或爪牙',player:ctx.self,allowed:allowed.map(identity=>({team:identity.team}))});
     return {...event.truth,team:answer.team??event.truth.team};
   },
   onChosen:async(ctx,event)=>{

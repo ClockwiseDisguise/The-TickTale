@@ -44,7 +44,7 @@ export interface DeclarationReview { readonly id: string; readonly actor: number
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
   readonly declarationPresentation?: DeclarationPresentation;
-  readonly declarationReviewDetails?: { readonly actualRole: string; readonly alive: boolean;
+  readonly declarationReviewDetails?: { readonly ability: string; readonly actualRole: string; readonly alive: boolean;
     readonly id: string; readonly actor: number; readonly day: number; readonly stage: 'preparing' | 'review' | 'settling';
     readonly drunk: boolean; readonly poisoned: boolean; readonly eligible?: boolean; readonly remaining?: number; readonly registrationPlan?: RegistrationPlan };
   readonly actionCards?: readonly ActionCard[];
@@ -1205,8 +1205,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (command.type === 'reviewDeclaration') {
         if (command.allow && declarationReviewStage === 'preparing') throw new RoomError('invalid-game', '声明登记候选仍在准备');
         if (!command.allow && command.registration !== undefined) throw new RoomError('invalid-game', '驳回声明不能提交登记答案');
+        if (command.statementTruth !== undefined && (!command.allow || !engine.getDayDeclarationStatus(command.actor, pendingDeclarationReview!.claim)?.eligible)) {
+          throw new RoomError('invalid-game', '本次声明无需裁定真假');
+        }
         if (command.allow) engine.approveDeclaration({player: pendingDeclarationReview!.actor,
-          claim: pendingDeclarationReview!.claim, intentId:pendingDeclarationReview!.id}, command.registration);
+          claim: pendingDeclarationReview!.claim, intentId:pendingDeclarationReview!.id}, command.registration, command.statementTruth);
         const resolve = settleDeclarationReview!;
         settleDeclarationReview = undefined;
         resolve(command.allow);
@@ -1436,6 +1439,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           const actor = engine.state.players.find(player => player.seat === review.actor)!;
           const actual = engine.getDayDeclarationStatus(actor.seat, review.claim);
           return { id:review.id, actor:review.actor, day:review.day, stage:declarationReviewStage,
+            ability: engine.getDayDeclaration(review.claim).id,
             actualRole: actor.role, ...statusOf(actor), eligible: actual?.eligible ?? false,
             ...(declarationRegistrationPlan ? {registrationPlan:structuredClone(declarationRegistrationPlan)} : {}),
             ...(actual ? { remaining: actual.remaining } : {}) };

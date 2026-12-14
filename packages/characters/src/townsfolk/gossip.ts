@@ -31,8 +31,8 @@ function firstStatement(ctx: PluginContext): string | undefined {
   return found ? statementText(found.claim) : undefined;
 }
 
-async function adjudicate(ctx: PluginContext, text: string): Promise<GossipRecord> {
-  const correct = await ctx.storyteller.decide({
+async function adjudicate(ctx: PluginContext, text: string, statementTruth?: boolean): Promise<GossipRecord> {
+  const correct = statementTruth ?? await ctx.storyteller.decide({
     type: 'freeform', prompt: `造谣者：请裁定这条正式公开声明是否正确：${text}`,
     schema: truthSchema, form: { type: 'booleanRuling', yesLabel: '正确', noLabel: '错误' }, reference: { statement: text },
   });
@@ -48,7 +48,8 @@ async function acceptStatement(ctx: PluginContext, event: PublicClaimEvent): Pro
   if (!text) return;
   if (record(ctx)) return;
   await ctx.action.run('statement', async () => {
-    await adjudicate(ctx, firstStatement(ctx) ?? text);
+    const statement = firstStatement(ctx) ?? text;
+    await adjudicate(ctx, statement, statement === text ? event.statementTruth : undefined);
   });
 }
 
@@ -77,7 +78,7 @@ async function resolveStatement(ctx: NightContext): Promise<void> {
 export const gossip = defineCharacter('gossip', '造谣者', {
   team: 'townsfolk', order: 214,
   dayAbilities: {
-    declarations: [{ id: 'gossip', matches: claim => claim.type === 'statement' || claim.type === 'custom' && claim.tag === 'gossip',
+    declarations: [{ id: 'gossip', statementRuling: true, matches: claim => claim.type === 'statement' || claim.type === 'custom' && claim.tag === 'gossip',
       stages: publicDeclarationStages, quota: { key: 'gossip', limit: 1 } }],
     actual: (ctx, id) => id === 'gossip' ? actualDayUse(ctx, firstStatement(ctx) ? 0 : 1) : undefined,
   },

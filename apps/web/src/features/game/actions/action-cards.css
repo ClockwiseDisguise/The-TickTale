@@ -7,6 +7,7 @@
 .action-shell__prompt { height: var(--action-prompt-height); min-height: 0; display: flex; align-items: safe center; overflow: auto; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
 .action-shell__prompt > div { width: 100%; max-height: 100%; }
 .action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { height: var(--action-choice-height); min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 12px; padding: 14px 16px; overflow: auto; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface)); }
+.action-shell__choice--merged { grid-row: span 2; --action-choice-height: auto; }
 .action-shell__choice > * { flex-shrink: 0; }
 .action-shell__choice > p { margin: 0; }
 .action-shell__waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 12px; }
@@ -67,7 +68,8 @@
 .action-shell__footer-actions { display: flex; align-items: center; gap: 10px; width: 100%; }
 .action-shell__footer-actions .button { flex: 1 1 0; }
 .remaining-uses-inline { color: var(--gold-bright); }
-.dawn-review__list { width: 100%; text-align: left; }
+.dawn-review__list { width: 100%; margin-bottom: auto; text-align: left; }
+.dawn-review__list .game-timeline { margin: 0; }
 .role-icon--dawn { color: var(--gold-bright); }
 .panel-subheading, .settings-panel h3, .decisions-panel .game-section > h3, .decisions-panel .disclosure > summary { color: var(--gold); font-size: 1.125rem; font-weight: 600; }
 .decisions-panel__section { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--line) 32%, transparent); }

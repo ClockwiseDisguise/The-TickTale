@@ -117,7 +117,7 @@ export const decisionSchema = z.strictObject({
   informationPlan: informationPlanFormSchema.optional(),
   informationPlanFilter: informationPlanFilterFormSchema.optional(),
   grimoire: grimoireFormSchema.optional(),
-  registration: z.strictObject({ player: seatSchema, allowed: z.array(registrationOptionSchema).max(50) }).optional(),
+  registration: z.strictObject({ player: seatSchema, abilityRole: identifierSchema.optional(), comparedRole: identifierSchema.optional(), allowed: z.array(registrationOptionSchema).max(50) }).optional(),
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
@@ -200,7 +200,7 @@ export const declarationRegistrationPlanSchema = z.strictObject({id:informationP
 export const declarationRegistrationAnswerSchema = z.strictObject({planId:informationPlanId,revision:z.number().int().positive().safe(),authorityRevision:informationPlanId,
   choices:z.array(z.strictObject({queryId:informationPlanId,identity:declarationRegisteredIdentitySchema})).min(1).max(20)});
 export const declarationReviewDetailsSchema = z.strictObject({ id:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),actor:seatSchema,day:z.number().int().positive(),
-  stage:z.enum(['preparing','review','settling']), actualRole:identifierSchema,alive:z.boolean(),drunk:z.boolean(),poisoned:z.boolean(),eligible:z.boolean().optional(),
+  stage:z.enum(['preparing','review','settling']), ability:identifierSchema.optional(), actualRole:identifierSchema,alive:z.boolean(),drunk:z.boolean(),poisoned:z.boolean(),eligible:z.boolean().optional(),
   remaining:z.number().int().nonnegative().safe().optional(),registrationPlan:declarationRegistrationPlanSchema.optional() });
 export const dayAbilitySchema = z.strictObject({ role:identifierSchema, epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
 export const gameSchema = z.strictObject({
@@ -281,7 +281,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('endDay') }),
   z.strictObject({ type: z.literal('publicClaim'), claim: publicClaimCommandSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional() }),
-  z.strictObject({ type: z.literal('reviewDeclaration'), id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), allow: z.boolean(),registration:declarationRegistrationAnswerSchema.optional() })
+  z.strictObject({ type: z.literal('reviewDeclaration'), id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), actor: seatSchema, day: z.number().int().positive(), allow: z.boolean(), statementTruth: z.boolean().optional(), registration:declarationRegistrationAnswerSchema.optional() })
     .refine(command => command.allow || !command.registration, 'rejected declaration cannot carry registration answers'),
   z.strictObject({ type: z.literal('storytellerKill'), target: seatSchema }),
   z.strictObject({ type: z.literal('enterNight') }),

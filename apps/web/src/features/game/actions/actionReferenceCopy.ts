@@ -85,7 +85,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'accept-nomination': prompt = '请确认本次提名：'; break;
     case 'mayor-victory': prompt = '镇长获胜条件已达成，请确认宣布获胜：'; break;
   }
-  if (reference.ability === 'slayer') prompt = '猎手发动了技能，请确认并公布结果：';
+  if (reference.ability === 'slayer') prompt = '猎手选择射杀：';
   const actual = record(action.cardActualResult);
   const executionDecision = actual.type === 'ruling.made' && typeof actual.answer === 'boolean' ? actual.answer
     : actual.type === 'action.resolved' && actual.outcome === 'scheduled' ? true

@@ -9,6 +9,7 @@ export type RegistrationPurpose = 'demonKillerInformation' | 'demonAmongTwo' | '
   | 'balloonistPrevious' | 'balloonistCandidate' | 'teamGuess';
 export interface RegistrationQuery {
   readonly queryId?: string;
+  readonly comparedRole?: RoleId;
   readonly authorityRevision?: string;
   readonly eventRecordId?: string;
   readonly askerSeat: number | null;
@@ -27,7 +28,7 @@ export interface RegistrationOption { readonly role?: RoleId; readonly team?: Te
 export interface RegistrationContext {
   prepare(reads: readonly RegistrationRead[], options?: { readonly queryId?: string; readonly eventRecordId?: string }): Promise<RegistrationPlan>;
   commit(plan: RegistrationPlan, choices: readonly RegistrationPlanChoice[]): Promise<void>;
-  identity(player: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose, options?: { readonly queryId: string }): Promise<RegisteredIdentity>;
+  identity(player: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose, options?: { readonly queryId: string; readonly comparedRole?: RoleId }): Promise<RegisteredIdentity>;
   status(player: PlayerRef): Promise<PlayerStatus>;
   candidates(filter?: CandidateFilter): Promise<readonly PlayerRef[]>;
 }

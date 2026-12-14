@@ -16,7 +16,7 @@ it('preserves public declaration review priority when a standing role has a pend
   snapshot.secretSeats[0]!.trueRole = 'Mutant';
   const declarationReview = { id: 'review', actor: 2, day: 1, claim: { type: 'statement' as const, text: '我认为三号是恶魔。' } };
   render(<DecisionsPanel room={room} snapshot={snapshot} declarationReview={declarationReview} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
-  expect(screen.getByRole('tab', { name: '公开声明' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: '造谣者' }).getAttribute('aria-selected')).toBe('true');
 });
 
 it('tells the affected player whom to accuse and the risk to both players', () => {

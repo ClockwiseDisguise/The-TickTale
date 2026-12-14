@@ -343,7 +343,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!ids.length || ids.length > 5 || ids.length !== roleIds.length) throw new Error('请完成一到五次角色猜测');
         return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'roleGuess', guesses: ids.map((id, index) => ({ target: numberSeat(id), role: backendRole(roleIds[index]!) })) } });
       }
-      case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true, ...(command.yes && command.registration ? {registration:command.registration} : {}) });
+      case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true,
+        ...(command.yes && command.statementTruth !== undefined ? { statementTruth: command.statementTruth } : {}),
+        ...(command.yes && command.registration ? {registration:command.registration} : {}) });
       case 'storytellerKill': requireStoryteller(); return gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
       case 'sit': return send({ type: 'room.sit', payload: { roomId: room.id, seat: numberSeat(command.id) } });
       case 'stand': return send({ type: 'room.stand', payload: { roomId: room.id } });

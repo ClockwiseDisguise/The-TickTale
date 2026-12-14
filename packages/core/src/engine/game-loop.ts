@@ -141,7 +141,7 @@ export interface GameLoop {
   /** Trusted host approval consumes only this declaration's original confirmation. */
   prepareDeclarationReview(request: PublicClaimRequest): Promise<RegistrationPlan> | undefined;
   cancelDeclarationReview(request: PublicClaimRequest): void;
-  approveDeclaration(request: PublicClaimRequest, answer?: DeclarationRegistrationAnswer): void;
+  approveDeclaration(request: PublicClaimRequest, answer?: DeclarationRegistrationAnswer, statementTruth?: boolean): void;
   /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
   readonly canInterruptDay: boolean;
   interruptPublicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
@@ -465,7 +465,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result();
   };
 
-  const declarationApprovals = new Map<string, {signature: string; registration?: DeclarationRegistration}>();
+  const declarationApprovals = new Map<string, {signature: string; statementTruth?: boolean; registration?: DeclarationRegistration}>();
   const declarationReviews = new Map<string, {claim: string; registration: DeclarationRegistration}>();
   const declarationPreparations = new Map<string, object>();
   const approvalKey = (request: PublicClaimRequest) => `${state.dayNumber}:${request.player}:${request.intentId ?? ''}`;
@@ -496,17 +496,20 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const cancelDeclarationReview = (request: PublicClaimRequest): void => {
     declarationReviews.delete(approvalKey(request)); declarationPreparations.delete(approvalKey(request));
   };
-  const approveDeclaration = (request: PublicClaimRequest, answer?: DeclarationRegistrationAnswer): void => {
+  const approveDeclaration = (request: PublicClaimRequest, answer?: DeclarationRegistrationAnswer, statementTruth?: boolean): void => {
     assertRunningDay('publicClaim');
     validatePublicClaim(state, request, registry);
     if (!request.intentId) throw new GameLoopError('approval requires declaration intentId');
+    if (statementTruth !== undefined && (typeof statementTruth !== 'boolean' || !resolveDayDeclaration(registry, request.claim).statementRuling)) {
+      throw new GameLoopError('unexpected declaration ruling');
+    }
     const prepared = declarationReviews.get(approvalKey(request));
     if (prepared && prepared.claim !== JSON.stringify(request.claim)) throw new GameLoopError('declaration review does not match the approved claim');
     const registration = prepared?.registration;
     if (!!registration !== !!answer) throw new GameLoopError('declaration registration answer required only for the prepared review');
     if (registration && answer) registration.approve(answer);
     declarationReviews.delete(approvalKey(request));
-    declarationApprovals.set(approvalKey(request), {signature: approvalSignature(request), ...(registration ? {registration} : {})});
+    declarationApprovals.set(approvalKey(request), {signature: approvalSignature(request), statementTruth, ...(registration ? {registration} : {})});
   };
   const publicClaim = async (request: PublicClaimRequest): Promise<GameLoopResult> => {
     assertRunningDay('publicClaim');
@@ -531,7 +534,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const wasAlive = target ? isAliveForRules(target) : false;
     if (approval?.registration) declarationContext = {seat: request.player,
       context: contexts.buildContext(findPlayer(state, request.player)!, {declarationRegistration:approval.registration})};
-    try { await submitPublicClaim(state, request, { bus, registry }); }
+    try { await submitPublicClaim(state, request, { bus, registry, statementTruth: approval?.statementTruth }); }
     finally { declarationContext = undefined; }
     await definition.perform?.(ctx, claim);
     if (definition.logResolution && presentation) {

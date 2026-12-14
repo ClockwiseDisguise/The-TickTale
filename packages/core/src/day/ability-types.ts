@@ -79,6 +79,7 @@ export interface DayDeclarationDefinition {
   readonly confirm?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => Promise<void>;
   /** Public procedure runs for every lawful declaration, including a bluff and an approved request. */
   readonly perform?: (ctx: PluginContext, claim: PublicClaim) => Promise<void>;
+  readonly statementRuling?: boolean;
   readonly registrationReview?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => DeclarationRegistrationReview | undefined;
   readonly presentation?: (claim: PublicClaim) => DayDeclarationPresentation | undefined;
   readonly resultText?: (claim: PublicClaim, died: boolean) => string;

@@ -132,7 +132,7 @@ it('renders a day storyteller confirmation while the public ceremony pauses voti
   const snapshot = hostSnapshot({ phase: 'day', dayStage: 'vote', paused: true, queue: [action] });
   const send = vi.fn(() => true);
   render(<DecisionsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => action()} />);
-  fireEvent.click(screen.getByRole('button', { name: '确认公布结果' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认射击' }));
   expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: action.id, answer: { confirmed: true } });
 });
 

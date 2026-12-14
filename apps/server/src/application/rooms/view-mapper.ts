@@ -112,6 +112,7 @@ function roles(value: unknown): string[] { return array(value).map(item => typeo
 function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean, deadline?: number, delegated?: boolean): DecisionDto {
   const question = record(decision.question);
   const storyteller = decision.kind === 'storyteller';
+  const registration = record(question.registrationQuery);
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
   const type = form.type === 'roleListInformation' ? 'roleListInformation' : form.type === 'informationPlanFilter' ? 'informationPlanFilter' : form.type === 'informationPlan' ? 'informationPlan' : form.type === 'subjectiveInformation' ? 'subjectiveInformation' : form.type === 'fishermanAdvice' ? 'fishermanAdvice' : form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
@@ -153,7 +154,9 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(type === 'madness' ? { madness: form } : {}),
     ...(type === 'booleanRuling' ? { booleanRuling: form } : {}),
     ...(type === 'grimoire' ? { grimoire: form } : {}),
-    ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed } } : {}),
+    ...(type === 'registerPlayer' ? { registration: { player: record(question.player).seat, allowed: question.allowed,
+      ...(storyteller && registration.abilityRole ? { abilityRole: registration.abilityRole } : {}),
+      ...(storyteller && registration.comparedRole ? { comparedRole: registration.comparedRole } : {}) } } : {}),
     allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
     ...(type === 'recognition' ? { reference: { audience: form.audience, ...(form.demon ? { demon: form.demon } : {}), ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), minions: form.minions } } : {}),

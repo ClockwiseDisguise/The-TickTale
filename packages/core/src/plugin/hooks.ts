@@ -161,6 +161,7 @@ export type PublicClaim =
   | { readonly type: 'custom'; readonly tag: string; readonly text?: string }; // 自定义 tag，比如哥布林在自己的 onPublicClaim 中设定当天被处决时直接胜利
 
 export interface PublicClaimEvent {
+  readonly statementTruth?: boolean;
   readonly player: PlayerRef;
   readonly claim: PublicClaim;
 }

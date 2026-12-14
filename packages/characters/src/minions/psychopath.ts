@@ -1,12 +1,15 @@
 import {defineCharacter} from '../define-character.js';
 import {impaired} from '../ability/ability.js';
+import {actualDayUse} from '../ability/day-knowledge.js';
 
 export const psychopath = defineCharacter('psychopath', '精神病患者', {
   team: 'minion',
   dayAbilities: {declarations: [{id: 'psychopath', matches: claim => claim.type === 'custom' && claim.tag === 'psychopath',
     stages: ['chat'], quota: {key: 'psychopath', limit: 1}, validate: (claim, exists) => {
       if (claim.type !== 'custom' || !/^\d+$/.test(claim.text ?? '') || !exists(Number(claim.text))) throw new Error('精神病患者：必须选择一名玩家');
-    }}]},
+    }}],
+    actual: (ctx, id) => id === 'psychopath' ? actualDayUse(ctx, ctx.state.psychopathUsedDay === ctx.clock.dayNumber ? 0 : 1) : undefined,
+  },
   hooks: {
     onPublicClaim: async (ctx, event) => {
       if (event.player.seat !== ctx.self.seat || event.claim.type !== 'custom' || event.claim.tag !== 'psychopath'

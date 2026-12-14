@@ -72,14 +72,14 @@ describe('PublicClaimModal & SeatRing entry', () => {
 
     // 1. Slayer (default)
     fireEvent.click(within(dialog).getByRole('radio', { name: /2号/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '发动猎手射击' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '公开射击' }));
     expect(commands.at(-1)).toMatchObject({ type: 'slayerClaim', id: 's2' });
     expect(onClose).toHaveBeenCalledTimes(1);
 
     // 2. Gossip
     fireEvent.click(within(dialog).getByRole('tab', { name: /造谣者/ }));
     fireEvent.change(within(dialog).getByLabelText('公开声明内容'), { target: { value: '2号是恶魔' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: '发表公开造谣' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '公开造谣' }));
     expect(commands.at(-1)).toMatchObject({ type: 'publicClaim', text: '2号是恶魔' });
 
     // 3. Alsaahir
@@ -87,24 +87,24 @@ describe('PublicClaimModal & SeatRing entry', () => {
     fireEvent.change(within(dialog).getByLabelText('选择邪恶玩家'), { target: { value: 's2' } });
     fireEvent.click(within(dialog).getByRole('radio', { name: '恶魔' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: /公开指出邪恶/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /公开指认/ }));
     expect(commands.at(-1)).toMatchObject({ type: 'alsaahirClaim', teamGuesses: [{ id: 's2', team: 'demon' }] });
 
     // 4. Psychopath
     fireEvent.click(within(dialog).getByRole('tab', { name: /精神病患者/ }));
     fireEvent.click(within(dialog).getByRole('radio', { name: /3号/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '发动公开击杀' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '公开杀害' }));
     expect(commands.at(-1)).toMatchObject({ type: 'customClaim', key: 'psychopath', text: 's3' });
 
     // 5. Cultleader
     fireEvent.click(within(dialog).getByRole('tab', { name: /异教领袖/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '发起教派仪式' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '发起邀请' }));
     expect(commands.at(-1)).toMatchObject({ type: 'customClaim', key: 'cultleader' });
 
     // 6. Damsel
     fireEvent.click(within(dialog).getByRole('tab', { name: /落难少女/ }));
     fireEvent.click(within(dialog).getByRole('radio', { name: /4号/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '公开猜测落难少女' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '公开猜测' }));
     expect(commands.at(-1)).toMatchObject({ type: 'damselGuess', id: 's4' });
 
     unmount();
@@ -120,7 +120,7 @@ describe('PublicClaimModal & SeatRing entry', () => {
     render(<PublicClaimModal snapshot={snapshot} send={send} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog', { name: '发表公开声明' });
     fireEvent.click(within(dialog).getByRole('tab', { name: /哥布林/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '公开宣称哥布林' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '公开宣称' }));
     expect(commands.at(-1)).toMatchObject({ type: 'customClaim', key: 'goblin' });
   });
 });

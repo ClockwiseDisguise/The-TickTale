@@ -312,6 +312,9 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
         case 'custom': {
           const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
           if (klutzSeat !== undefined) return `${actor}以呆瓜身份公开选择${name(klutzSeat)}。`;
+          if (claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) return `${actor}以精神病患者身份公开选择杀害${name(Number(claim.text))}。`;
+          if (claim.tag === 'cultleader') return `${actor}以异教领袖身份邀请所有玩家加入教派。`;
+          if (claim.tag === 'goblin') return `${actor}公开宣称自己是哥布林。`;
           if (claim.tag === 'gossip' && claim.text) return `${actor}公开造谣「${claim.text}」。`;
           return `${actor}声明「${claim.tag}」${claim.text === undefined ? '' : `并称「${claim.text}」`}。`;
         }

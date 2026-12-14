@@ -18,7 +18,7 @@ async function guess(ctx: PluginContext, event: PublicClaimEvent): Promise<void>
   let correct = current.correct;
   // Guesses are evaluated when spoken. Daytime drunkenness does not erase the eventual truthful count.
   for (const [index, guess] of guesses.entries()) {
-    if ((await ctx.registration.identity(guess.target, 'role', 'selectedRole', { queryId: `juggler:${current.firstDay}:${current.guesses + index}` })).role === guess.role) correct++;
+    if ((await ctx.registration.identity(guess.target, 'role', 'selectedRole', { comparedRole: guess.role, queryId: `juggler:${current.firstDay}:${current.guesses + index}` })).role === guess.role) correct++;
   }
   await ctx.update(draft => { draft.state.juggler = { ...current, guesses: current.guesses + guesses.length, correct } satisfies JugglerRecord; });
 }
@@ -40,7 +40,8 @@ export const juggler = defineCharacter('juggler', '杂耍艺人', { team: 'towns
   actual: (ctx, id) => { if (id !== 'juggler') return; const current = record(ctx); return actualDayUse(ctx,
     current && (current.firstDay !== ctx.clock.dayNumber || current.learned) ? 0 : Math.max(0, 5 - (current?.guesses ?? 0))); },
   project: view => { const { origin, since, epoch } = knowledgeWindow(view); const firstDay = origin ? origin.day + (origin.phase === 'night' ? 1 : 0) : 1;
-    const used = since.reduce((count, entry) => entry.day === firstDay && entry.event.type === 'public.claim' && entry.event.seat === view.seat && entry.event.claim.type === 'roleGuess' ? count + entry.event.claim.guesses.length : count, 0);
+    const used = since.reduce((count, entry) => entry.day === firstDay && entry.event.type === 'public.claim' && entry.event.seat === view.seat && entry.event.claim.type === 'roleGuess'
+      && (entry.event.claim.ability === undefined || entry.event.claim.ability === 'juggler') ? count + entry.event.claim.guesses.length : count, 0);
     const remaining = view.day === firstDay ? Math.max(0, 5 - used) : 0;
     return { abilities: [{ role: 'juggler', epoch, firstDay, remaining }], declarationRemaining: { juggler: remaining } }; },
 }, hooks: {

@@ -3,7 +3,7 @@ import { type GameId, type RoomId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
-import { slayer, klutz, moonchild, spy, recluse } from '../../characters/src/index.js';
+import { slayer, klutz, moonchild, spy, recluse, gossip } from '../../characters/src/index.js';
 
 async function registrationDay(role: 'slayer' | 'klutz' | 'moonchild') {
   let now = 1000;
@@ -51,6 +51,44 @@ async function review(game: ReturnType<typeof createGameSession>, allow = true, 
     clocks.get(game)!(2250); game.tick();
   }
 }
+
+it.each([true, false])('keeps the Gossip ruling private and applies it with approval (truth=%s)', async statementTruth => {
+  const registry = createTestRegistry();
+  registry.register(gossip);
+  let now = 1000;
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'gossip-review' as GameId,
+    registry, random: createTestRandom(), now: () => now });
+  try {
+    const roles = ['gossip', 'librarian', 'investigator', 'poisoner', 'imp'];
+    await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
+      seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const statement = { type: 'statement' as const, text: '两号是图书管理员。' };
+    const work = game.dispatch({ type: 'publicClaim', intentId: 'spoken', claim: statement }, actor);
+    expect(game.snapshot(host).declarationReviewDetails).toMatchObject({ ability: 'gossip', eligible: true });
+    const verdict = { type: 'reviewDeclaration' as const, id: 'spoken', actor: 1, day: 1, allow: true, statementTruth };
+    await expect(game.dispatch(verdict, actor)).rejects.toThrow();
+    await expect(game.dispatch({ ...verdict, allow: false }, host)).rejects.toThrow();
+    await game.dispatch(verdict, host);
+    await expect.poll(() => game.snapshot(host).declarationPresentation?.stage).toBe('revealing');
+    expect(game.pending).toHaveLength(0);
+    expect(game.snapshot(actor).declarationReviewDetails).toBeUndefined();
+    expect(game.snapshot(actor).declarationPresentation?.claim).toEqual(statement);
+    const published = game.state.journal.entries.find(entry => entry.event.type === 'public.claim');
+    expect(published?.event).toEqual({ type: 'public.claim', seat: 1, claim: statement });
+    now += 2250;
+    game.tick();
+    await work;
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    if (statementTruth) {
+      await expect.poll(() => (game.pending[0]?.question as { type?: string } | undefined)?.type).toBe('choosePlayer');
+      game.answer(game.pending[0]!.id, [2], true);
+    }
+    await night;
+    expect(game.state.players[1]?.alive).toBe(!statementTruth);
+  } finally { game.close(); }
+});
 
 it.each(['slayer', 'klutz', 'moonchild'] as const)('preselects %s registration privately and consumes it only at its reserved execution query', async role => {
   const {game, command} = await registrationDay(role);
@@ -131,7 +169,8 @@ it('reopens only a private registration ruling when an unrelated transaction inv
     expect(game.snapshot({kind:'spectator'}).declarationPresentation).toBeUndefined();
     expect(game.snapshot({kind:'player',seat:3}).decisions).toEqual([]);
     expect(game.state.journal.entries.filter(entry => entry.event.type === 'registration.resolved')).toEqual([]);
-    game.answer(game.pending[0]!.id, {role:'recluse',team:'outsider'}, true);
+    expect(game.pending[0]!.question).toMatchObject({ allowed: expect.arrayContaining([{ team: 'outsider' }]) });
+    game.answer(game.pending[0]!.id, { team: 'outsider' }, true);
     await expect.poll(() => game.snapshot(host).declarationPresentation?.stage).toBe('revealing');
     expect(game.state.players[1]!.alive).toBe(true);
     clocks.get(game)!(2250); game.tick(); await work;

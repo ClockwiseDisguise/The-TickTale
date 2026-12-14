@@ -162,7 +162,7 @@ it('restores the selected identity and jumps to the task panel', async () => {
 it('keeps the simulation player free to open the storyteller task and see the public result', async () => {
   sessionStorage.setItem('ticktale.single-player.actor:real-owner:simulation-one', 'p1');
   const claim = { actor: 1, target: 2, ability: 'slayer' as const, intentId: 'sim-shot' };
-  const confirmLabel = '确认公布结果';
+  const confirmLabel = '确认射击';
   const decision: DecisionDto = { id: 'shot-question', kind: 'storyteller', type: 'confirmation', canAnswer: true, prompt: '猎手发动了技能，请确认并公布结果：',
     actorSeat: 1, roleId: 'slayer', reference: { ability: 'slayer', actor: 1, target: 2 }, candidates: [], roles: [], min: 1, max: 1, pairs: [], allowNone: false };
   const game: GameDto = { id: 'sim-game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1, pendingDeclaration: claim,
@@ -225,7 +225,7 @@ it('lets the simulation storyteller review from the task list without jump promp
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   expect(screen.queryByRole('button', { name: '前往决策卡' })).toBeNull();
   fireEvent.click(decisions);
-  const allow = await screen.findByRole('button', { name: '公开并公布结果' });
+  const allow = await screen.findByRole('button', { name: '确认声明' });
   await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(allow);
   await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request', request: expect.objectContaining({

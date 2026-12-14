@@ -5,124 +5,9 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
-import { declarationOwner } from './useDeclarationReview';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
-export const PUBLIC_CLAIM_ROLE_IDS = [
-  'Slayer',
-  'Gossip',
-  'Juggler',
-  'Moonchild',
-  'Klutz',
-  'Goblin',
-  'Alsaahir',
-  'Psychopath',
-  'Cultleader',
-  'Damsel',
-] as const;
-
-export type PublicClaimRoleId = (typeof PUBLIC_CLAIM_ROLE_IDS)[number];
-
-interface ClaimMeta {
-  title: string;
-  timing: string;
-  description: string;
-  submitLabel: string;
-}
-
-const CLAIM_META: Record<PublicClaimRoleId, ClaimMeta> = {
-  Slayer: {
-    title: '猎手',
-    timing: '每局限一次',
-    description: '白天公开选择一名玩家；若其为恶魔，该玩家死亡。',
-    submitLabel: '发动猎手射击',
-  },
-  Gossip: {
-    title: '造谣者',
-    timing: '公聊 / 提名阶段',
-    description: '每个白天可公开发表一句声明；若该声明为真，当夜会有一名玩家死亡。',
-    submitLabel: '发表公开造谣',
-  },
-  Juggler: {
-    title: '杂耍艺人',
-    timing: '首日 · 公聊 / 提名阶段',
-    description: '在你的第一个白天，公开猜测最多 5 名玩家的角色。',
-    submitLabel: '提交公开猜测',
-  },
-  Moonchild: {
-    title: '月之子',
-    timing: '死亡当日',
-    description: '当你得知自己死亡时，公开选择一名存活玩家；若其为善良，他将在当晚死亡。',
-    submitLabel: '确认月之子指认',
-  },
-  Klutz: {
-    title: '呆瓜',
-    timing: '死亡当日',
-    description: '当你得知自己死亡时，公开选择一名存活玩家；若其为邪恶，你的阵营落败。',
-    submitLabel: '确认呆瓜选择',
-  },
-  Goblin: {
-    title: '哥布林',
-    timing: '被提名辩论阶段',
-    description: '在自己被提名后的辩论阶段公开宣称是哥布林；若今天被处决，你的阵营获胜。',
-    submitLabel: '公开宣称哥布林',
-  },
-  Alsaahir: {
-    title: '戏法师',
-    timing: '每个白天限一次',
-    description: '公开指出场上所有爪牙与恶魔；若全部准确，善良阵营获胜。',
-    submitLabel: '公开指出邪恶',
-  },
-  Psychopath: {
-    title: '精神病患者',
-    timing: '提名开始前（公聊阶段）',
-    description: '提名开始前公开选择一名玩家，令其立即死亡。',
-    submitLabel: '发动公开击杀',
-  },
-  Cultleader: {
-    title: '异教领袖',
-    timing: '每个白天',
-    description: '公开邀请所有玩家加入教派；若所有善良玩家同意，你的阵营获胜。',
-    submitLabel: '发起教派仪式',
-  },
-  Damsel: {
-    title: '落难少女',
-    timing: '爪牙整局共一次',
-    description: '公开猜测场上哪名玩家是落难少女；猜中则邪恶阵营获胜。',
-    submitLabel: '公开猜测落难少女',
-  },
-};
-
-function jugglerRemaining(snapshot: RoomSnapshot): number {
-  const meta = snapshot.dayAbilities?.find(ability => ability.role === 'juggler');
-  if (meta) return meta.remaining;
-  const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
-  const used = snapshot.journal.reduce(
-    (count, entry) => entry.day === snapshot.round && entry.event.type === 'public.claim'
-      && entry.event.seat === self && entry.event.claim.type === 'roleGuess'
-      ? count + entry.event.claim.guesses.length
-      : count,
-    0,
-  );
-  return Math.max(0, 5 - used);
-}
-
-function usedToday(snapshot: RoomSnapshot, roleId: PublicClaimRoleId): boolean {
-  if (roleId === 'Juggler') return jugglerRemaining(snapshot) <= 0;
-  const meta = snapshot.dayAbilities?.find(ability => ability.role.toLowerCase() === roleId.toLowerCase());
-  if (meta) return meta.remaining <= 0;
-  const key = roleId === 'Gossip' ? 'statement' : roleId === 'Klutz' ? 'custom' : roleId.toLowerCase();
-  return (snapshot.usedDeclarationsToday ?? []).includes(key)
-    || [snapshot.pendingDeclarationReview, snapshot.declarationReviewResult]
-      .some(item => item && item.day === snapshot.round && declarationOwner(snapshot, item.actor) && 'claim' in item && item.claim.type === key);
-}
-
-function diedToday(snapshot: RoomSnapshot, seatNumber: number): boolean {
-  const dawnDeath = snapshot.dawn?.day === snapshot.round && snapshot.dawn.deathIds.includes(String(seatNumber));
-  return dawnDeath || snapshot.journal.some(entry => entry.day === snapshot.round
-    && entry.event.type === 'life.announced'
-    && entry.event.seat === seatNumber
-    && !entry.event.alive);
-}
+export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
 
 export function scriptPublicClaimRoles(snapshot: RoomSnapshot): PublicClaimRoleId[] {
   const scriptRoles = snapshot.script?.roles ?? [];
@@ -134,50 +19,6 @@ export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
     && snapshot.phase === 'day'
     && !!snapshot.selfSeatId
     && scriptPublicClaimRoles(snapshot).length > 0;
-}
-
-function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId): string | undefined {
-  if (snapshot.paused) return '对局已暂停，恢复后可发表公开声明。';
-  if (remoteWriteBlocked(snapshot)) return '当前连接尚未就绪，暂不可提交声明。';
-  if (snapshot.pendingDeclaration || snapshot.pendingDeclarationReview) return '当前已有公开声明正在处理，请稍候。';
-  if (usedToday(snapshot, roleId)) return '今日该项公开声明机会已用完。';
-
-  const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
-  const stage = snapshot.dayStage;
-  const alive = selfSeat?.alive === true;
-  const deadToday = !!selfSeat && !selfSeat.alive && diedToday(snapshot, selfSeat.number);
-
-  switch (roleId) {
-    case 'Slayer':
-      return ['accepting', 'execution', 'complete'].includes(stage) ? '当前阶段不可发动猎手声明。' : undefined;
-    case 'Gossip':
-      if (!alive) return '仅存活玩家可发表造谣声明。';
-      return !['chat', 'nominations'].includes(stage) ? '仅可在公聊或提名等待阶段发表造谣。' : undefined;
-    case 'Juggler':
-      if (!alive) return '仅存活玩家可发表杂耍艺人猜测。';
-      return !['chat', 'nominations'].includes(stage) ? '仅可在公聊或提名等待阶段提交猜测。' : undefined;
-    case 'Moonchild':
-      if (!deadToday) return '仅在自己死亡的当天可发动月之子指认。';
-      return ['accepting', 'debate', 'vote'].includes(stage) ? '当前提名或投票阶段暂不可发动。' : undefined;
-    case 'Klutz': {
-      const meta = snapshot.dayAbilities?.find(ability => ability.role === 'klutz');
-      const ok = meta ? selfSeat?.alive === false && meta.publiclyDead === true && meta.remaining > 0 : deadToday;
-      if (!ok) return '仅在自己死亡的当天可发动呆瓜选择。';
-      return ['accepting', 'debate', 'vote'].includes(stage) ? '当前提名或投票阶段暂不可发动。' : undefined;
-    }
-    case 'Goblin':
-      return stage === 'debate' && snapshot.nomination?.targetId === snapshot.selfSeatId
-        ? undefined
-        : '仅在自己被提名后的辩论阶段可公开宣称哥布林。';
-    case 'Alsaahir':
-      return !['chat', 'nominations', 'debate'].includes(stage) ? '当前阶段不可发起戏法师猜测。' : undefined;
-    case 'Psychopath':
-      return stage !== 'chat' ? '仅可在提名开始前的公聊阶段发动。' : undefined;
-    case 'Cultleader':
-      return !['chat', 'nominations', 'debate'].includes(stage) ? '当前阶段不可发起教派仪式。' : undefined;
-    case 'Damsel':
-      return !['chat', 'nominations', 'debate'].includes(stage) ? '当前阶段不可发起落难少女猜测。' : undefined;
-  }
 }
 
 export function PublicClaimModal({ snapshot, send, onClose }: {
@@ -217,7 +58,10 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
 
   const roleCatalog = roleById(selectedRole);
   const meta = CLAIM_META[selectedRole];
-  const reason = unavailableReason(snapshot, selectedRole);
+  const reason = snapshot.paused ? '对局暂停中，请稍等。'
+    : remoteWriteBlocked(snapshot) ? '请等连接恢复后再试。'
+    : snapshot.pendingDeclaration || snapshot.pendingDeclarationReview ? '请等上一条声明结束。'
+    : unavailableReason(snapshot, selectedRole);
   const jugglerLimit = jugglerRemaining(snapshot);
   const scriptRoleOptions = useMemo(
     () => (snapshot.script?.roles ?? [])
@@ -286,7 +130,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
         accepted = send({ type: 'customClaim', key: 'psychopath', text: target, intentId });
         break;
       case 'Cultleader':
-        accepted = send({ type: 'customClaim', key: 'cultleader', text: '邀请加入邪教', intentId });
+        accepted = send({ type: 'customClaim', key: 'cultleader', text: '请加入我的教派。', intentId });
         break;
       case 'Damsel':
         accepted = send({ type: 'damselGuess', id: target, intentId });
@@ -333,7 +177,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
               <h3>{roleCatalog?.name ?? meta.title}</h3>
               <span className="public-claim-card__timing">{meta.timing}</span>
             </div>
-            <p className="public-claim-card__desc">{meta.description}</p>
+            <p className="public-claim-card__desc">{meta.prompt.replace('{n}', String(jugglerLimit))}</p>
           </div>
         </header>
 
@@ -342,9 +186,6 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
 
           {(selectedRole === 'Slayer' || selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Psychopath' || selectedRole === 'Damsel') && (
             <div className="public-claim-section">
-              <p className="public-claim-section__label">
-                {livingOnly ? '选择一名存活玩家' : '选择目标玩家'}
-              </p>
               <div className="public-claim-seats" role="radiogroup" aria-label="选择目标玩家">
                 {seats.map(seat => {
                   const disabled = !!reason || !eligibleSeatIds.has(seat.id);
@@ -366,15 +207,15 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
           {selectedRole === 'Gossip' && (
             <label className="game-field public-claim-section">
               <span>公开声明内容</span>
-              <textarea rows={3} maxLength={1000} value={statement} disabled={!!reason}
+              <textarea rows={3} maxLength={512} value={statement} disabled={!!reason}
                 onChange={e => setStatement(e.target.value)}
-                placeholder="输入你要向全场公开发表的声明内容…" />
+                placeholder="例如：今天有两名玩家中毒。" />
             </label>
           )}
 
           {selectedRole === 'Juggler' && (
             <div className="public-claim-section">
-              <p className="public-claim-section__label">添加猜测（今日剩余额度：{jugglerLimit}）</p>
+              <p className="public-claim-section__label">添加猜测</p>
               <div className="public-claim-builder">
                 <select aria-label="选择被猜测玩家" value={jugglerSeat} disabled={!!reason || jugglerGuesses.length >= jugglerLimit}
                   onChange={e => setJugglerSeat(e.target.value)}>
@@ -413,7 +254,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
 
           {selectedRole === 'Alsaahir' && (
             <div className="public-claim-section">
-              <p className="public-claim-section__label">添加指认的邪恶玩家</p>
+              <p className="public-claim-section__label">添加爪牙或恶魔</p>
               <div className="public-claim-builder">
                 <select aria-label="选择邪恶玩家" value={alsaahirSeat} disabled={!!reason}
                   onChange={e => setAlsaahirSeat(e.target.value)}>
@@ -454,13 +295,8 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
             </div>
           )}
 
-          {selectedRole === 'Goblin' && !reason && (
-            <p className="public-claim-callout">点击下方按钮后，将向全场公开宣称自己是哥布林。</p>
-          )}
-
-          {selectedRole === 'Cultleader' && !reason && (
-            <p className="public-claim-callout">发起后，所有玩家将立即收到「加入 / 不加入」的公开表决卡。</p>
-          )}
+          {selectedRole === 'Goblin' && !reason && <p className="public-claim-callout">我是哥布林。</p>}
+          {selectedRole === 'Cultleader' && !reason && <p className="public-claim-callout">请加入我的教派。</p>}
         </div>
       </section>
     </div>

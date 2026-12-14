@@ -116,6 +116,8 @@ async function registerCharacter(ctx: PluginContext, event: IdentityRegistration
       role, team
     }))),
   ];
+  const compared = event.query?.comparedRole;
+  if (compared && !allowed.some(option => option.role === compared)) return truth;
   const chosen = await ctx.storyteller.decide({
     type: 'registerPlayer',
     ...(event.query ? {registrationQuery: event.query} : {}),

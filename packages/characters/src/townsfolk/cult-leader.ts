@@ -1,6 +1,7 @@
 import type {PluginContext, PublicClaim} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
 import {confirmAction,impaired} from '../ability/ability.js';
+import {actualDayUse} from '../ability/day-knowledge.js';
 import {livingNeighbors} from './empath.js';
 
 async function align(ctx: PluginContext): Promise<void> {
@@ -33,7 +34,9 @@ async function ceremony(ctx: PluginContext, _claim: PublicClaim): Promise<void> 
 export const cultLeader = defineCharacter('cultleader', '异教领袖', {
   team: 'townsfolk', firstNightOrder: 360, order: 360,
   dayAbilities: {declarations: [{id: 'cultleader', matches: claim => claim.type === 'custom' && claim.tag === 'cultleader',
-    stages: ['chat', 'nominations', 'debate'], quota: {key: 'cultleader', limit: 1}, perform: ceremony}]},
+    stages: ['chat', 'nominations', 'debate'], quota: {key: 'cultleader', limit: 1}, perform: ceremony}],
+    actual: (ctx, id) => id === 'cultleader' ? actualDayUse(ctx, 1) : undefined,
+  },
   hooks: {
     onFirstNight: align, onNight: align,
     onAbilityTriggered: async (ctx, event) => {

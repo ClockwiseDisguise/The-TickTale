@@ -39,6 +39,7 @@ it('Slayer and Virgin consume known uses from public performance or nomination w
 
 it('Juggler exposes five first-day units and a zero known quota on later days', () => {
   const entries = [entry(1, identity('juggler'), 1, 'night'), entry(2, { type: 'public.claim', seat: 1, claim: { type: 'roleGuess', guesses: [{ target: { seat: 2 }, role: 'imp' }, { target: { seat: 3 }, role: 'sage' }] } }, 2)];
+  entries.push(entry(3, { type: 'public.claim', seat: 1, claim: { type: 'roleGuess', ability: 'damsel', guesses: [{ target: { seat: 3 }, role: 'damsel' }] } }, 2));
   expect(project('juggler', entries, 2)).toMatchObject({ abilities: [{ firstDay: 2, remaining: 3 }], declarationRemaining: { juggler: 3 } });
   expect(project('juggler', entries, 3).declarationRemaining).toEqual({ juggler: 0 });
 });

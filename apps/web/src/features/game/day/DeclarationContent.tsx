@@ -1,0 +1,42 @@
+import { playerName } from '../text/playerName';
+import { journalRoleId } from '../journal/journalRendering';
+import type { RoomSnapshot } from '../model';
+import { ChoiceResultCard, InformationCard } from '../night/NightInformation';
+import { PlayerToken } from '../selection/SelectionTokens';
+import { SeatLabels } from '../seats/SeatLabels';
+import { CLAIM_META, declarationRole, type DeclarationClaim } from './declarations';
+
+export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; claim: DeclarationClaim; snapshot: RoomSnapshot }) {
+  const role = declarationRole(claim);
+  const name = playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name);
+  const prompt = role === 'Damsel' ? CLAIM_META.Damsel.review.replace('{actor}', () => name)
+    : role === 'Goblin' ? `${name}宣称自己是：`
+    : `${name}的${role ? CLAIM_META[role].title : '公开'}声明：`;
+  return <div className="public-declaration__summary">
+    <p>{prompt}</p>
+    <DeclarationContent claim={claim} seats={snapshot.seats} />
+  </div>;
+}
+
+export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; seats: RoomSnapshot['seats'] }) {
+  const role = declarationRole(claim);
+  const target = 'target' in claim ? claim.target
+    : claim.type === 'roleGuess' && role === 'Damsel' ? claim.guesses[0]?.target
+    : claim.type === 'custom' && (role === 'Klutz' || role === 'Psychopath') ? Number(claim.text) : undefined;
+  if (typeof target === 'number' && Number.isSafeInteger(target) && target > 0) {
+    return <ChoiceResultCard label="选择的玩家" playerIds={[String(target)]} roleIds={[]} seats={seats} />;
+  }
+  if (claim.type === 'roleGuess') return <>{claim.guesses.map((guess, index) =>
+    <ChoiceResultCard key={index} label={`第 ${index + 1} 组猜测`} playerIds={[String(guess.target)]}
+      roleIds={[journalRoleId(guess.role)]} seats={seats} />)}</>;
+  if (claim.type === 'teamGuess') return <InformationCard label="指认的玩家">{claim.guesses.map(guess => {
+    const seat = seats.find(item => item.number === guess.target);
+    return <div className="information-card__item" role="listitem" key={String(guess.target)}>
+      <PlayerToken seat={seat} showRevealedRole={false} />
+      {seat && <SeatLabels seat={seat} roleLabel={guess.team === 'demon' ? '恶魔' : '爪牙'} />}
+    </div>;
+  })}</InformationCard>;
+  if (role === 'Goblin') return <ChoiceResultCard label="宣称的角色" playerIds={[]} roleIds={['Goblin']} seats={seats} />;
+  if (role === 'Cultleader') return <p className="public-declaration__text">请加入我的教派。</p>;
+  return <p className="public-declaration__text">{'text' in claim && claim.text}</p>;
+}

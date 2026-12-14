@@ -25,7 +25,7 @@ export type RoomGameCommand =
   | { readonly type: 'nominate'; readonly nominee: number }
   | { readonly type: 'endNominations' }
   | { readonly type: 'publicClaim'; readonly claim: RoomPublicClaim; readonly intentId?: string }
-  | { readonly type: 'reviewDeclaration'; readonly id: string; readonly actor: number; readonly day: number; readonly allow: boolean; readonly registration?: DeclarationRegistrationAnswer }
+  | { readonly type: 'reviewDeclaration'; readonly id: string; readonly actor: number; readonly day: number; readonly allow: boolean; readonly statementTruth?: boolean; readonly registration?: DeclarationRegistrationAnswer }
   | { readonly type: 'storytellerKill'; readonly target: number }
   | { readonly type: 'forceEnd'; readonly winner: Alignment; readonly reason: string };
 

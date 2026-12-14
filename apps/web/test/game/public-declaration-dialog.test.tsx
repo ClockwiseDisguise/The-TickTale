@@ -15,7 +15,7 @@ describe('declaration review and publication', () => {
   const second = { actor: 4, target: 5, ability: 'slayer' as const, intentId: 'second-claim' };
   const resolved = { ...first, text: '没有发生任何事' };
   const publicTitle = '公开声明';
-  const adjudicate = '确认公布结果';
+  const adjudicate = '确认射击';
   const day = playerSnapshot({ phase: 'day', gameId: 'declaration-game' });
 
   beforeEach(() => {
@@ -63,12 +63,13 @@ describe('declaration review and publication', () => {
     const snapshot = hostSnapshot({phase:'day',pendingDeclarationReview:review,declarationReviewDetails:{id:'review',actor:2,day:1,stage:'review',actualRole:'slayer',alive:true,drunk:false,poisoned:false,remaining:1,eligible:true,registrationPlan:plan}});
     const send=vi.fn(()=>true);
     const view=render(<DeclarationReviewDialog snapshot={snapshot} review={review} send={send} onContinue={()=>{}} />);
-    fireEvent.click(screen.getByRole('radio',{name:/小恶魔/}));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByRole('button', { name: '射杀失败' })).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button',{name:'公开并公布结果'}));
+    fireEvent.click(screen.getByRole('button',{name:'射杀成功'}));
     expect(send).toHaveBeenCalledExactlyOnceWith({type:'reviewDeclaration',id:'review',actorId:'2',value:1,yes:true,registration:{planId:'review-plan',revision:2,authorityRevision:'authority',choices:[{queryId:'query',identity:demon}]}});
     view.rerender(<DeclarationReviewDialog snapshot={{...snapshot,declarationReviewDetails:{...snapshot.declarationReviewDetails!,stage:'settling'}}} send={send} onContinue={()=>{}} />);
-    expect(screen.queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'射杀成功'})).toBeNull();
     expect(screen.getByText('正在结算本次声明。')).toBeTruthy();
   });
 
@@ -76,10 +77,10 @@ describe('declaration review and publication', () => {
     const review={id:'author-review',actor:1,day:1,claim:{type:'slayer' as const,target:3,intentId:'author-review'}};
     const snapshot=playerSnapshot({phase:'day',pendingDeclarationReview:review,declarationReviewDetails:{id:'author-review',actor:1,day:1,stage:'review',actualRole:'imp',alive:true,drunk:false,poisoned:true,eligible:false}});
     render(<DeclarationReviewDialog snapshot={snapshot} review={review} send={()=>true} onContinue={()=>{}} />);
-    expect(screen.getByText('声明已提交，等待处理。')).toBeTruthy();
+    expect(screen.getByText('请等说书人确认你的声明。')).toBeTruthy();
     expect(screen.queryByText(/真实角色|中毒|登记依据|当前不符合/)).toBeNull();
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'射杀成功'})).toBeNull();
   });
 
   it('handles downstream role choices privately in the daytime decision card', () => {
@@ -88,9 +89,9 @@ describe('declaration review and publication', () => {
       decision:{...base.decision!,id:'private-ruling',kind:'storyteller' as const,type:'chooseRole' as const,actorSeat:2,ownerSeat:undefined,min:1,max:1,roles:['imp','poisoner'],candidates:[]}};
     const state=hostSnapshot({phase:'day',paused:true,queue:[action],declarationReviewDetails:{id:'private-declaration',actor:2,day:1,stage:'settling',actualRole:'slayer',alive:true,drunk:false,poisoned:false}});
     const game=openRoom(state);
-    expect(screen.queryByRole('dialog',{name:'处理公开声明'})).toBeNull();
+    expect(screen.queryByRole('dialog',{name:'白天决策'})).toBeNull();
     const deck=openDecisionDeck();
-    expect(within(deck).queryByRole('button',{name:'公开并公布结果'})).toBeNull();
+    expect(within(deck).queryByRole('button',{name:'射杀成功'})).toBeNull();
     fireEvent.click(within(deck).getByRole('button',{name:'选择 1 个角色'}));
     fireEvent.click(screen.getByRole('button',{name:/^小恶魔：/}));
     fireEvent.click(within(deck).getByRole('button',{name:'确认行动'}));

@@ -32,6 +32,7 @@ async function resolve(ctx: PluginContext, execution: number): Promise<void> {
 export const goblin = defineCharacter('goblin', '哥布林', {
   team: 'minion',
   dayAbilities: {
+    actual: (ctx, id) => id === 'goblin' ? { eligible: !!record(ctx)?.nominated, remaining: 1 } : undefined,
     declarations: [{
       id: 'goblin', matches: claim => claim.type === 'custom' && claim.tag === 'goblin',
       stages: ['debate'], interrupts: ['debate'], nomination: 'nominee', allowDead: true,
