@@ -135,8 +135,8 @@
 @keyframes clock-login-turn {
   0% { transform: rotate(0deg); animation-timing-function: ease-out; }
   8% { transform: rotate(-2.5deg); animation-timing-function: cubic-bezier(.35,0,.28,1); }
-  86% { transform: rotate(721.5deg); animation-timing-function: ease-in-out; }
-  94% { transform: rotate(719.6deg); animation-timing-function: ease-out; }
+  83% { transform: rotate(725deg); animation-timing-function: cubic-bezier(.35,0,.3,1); }
+  93% { transform: rotate(719deg); animation-timing-function: ease-in-out; }
   100% { transform: rotate(720deg); }
 }
 .clock-dial__enamel { position: absolute; inset: 1%; border-radius: 50%; background: radial-gradient(ellipse at 28% 46%, #24343a, #152731 62%, #10212b); box-shadow: inset 6px 1px 12px #07131a70; }
