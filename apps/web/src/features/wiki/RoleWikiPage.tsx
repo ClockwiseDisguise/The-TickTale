@@ -74,6 +74,9 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
           </div>
 
           <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} />
+          {role.id === 'Moonchild' && item.id === 'overview' && (
+            <p className="wiki-article__note">本站对局中，若月之子在白天结束前未完成公开选择，由说书人代选一名存活玩家。</p>
+          )}
         </section>)}
       </div>
     </div>
