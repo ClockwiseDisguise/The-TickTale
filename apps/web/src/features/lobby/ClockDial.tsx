@@ -56,25 +56,26 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     <svg className="clock-dial__bezel" viewBox="-1000 -1000 2000 2000" focusable="false">
       <defs>
         <linearGradient id={metalId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#9a733f" />
-          <stop offset=".25" stopColor="#fff1bd" />
-          <stop offset=".45" stopColor="#d5ab61" />
-          <stop offset=".7" stopColor="#695235" />
-          <stop offset="1" stopColor="#efd69d" />
+          <stop offset="0" stopColor="#ad834a" />
+          <stop offset=".25" stopColor="#ffe5a7" />
+          <stop offset=".45" stopColor="#ddb774" />
+          <stop offset=".7" stopColor="#a37b44" />
+          <stop offset="1" stopColor="#efd193" />
         </linearGradient>
       </defs>
-      <circle r="977" fill="none" stroke={`url(#${metalId})`} strokeWidth="22" />
-      <circle r="989" fill="none" stroke="#fff2c9" strokeOpacity=".65" strokeWidth="1.5" />
+      <circle r="981" fill="none" stroke={`url(#${metalId})`} strokeWidth="34" />
+      <circle r="998" fill="none" stroke="#ffe6ae" strokeWidth="2" />
+      <circle r="967" fill="none" stroke="#78512b" strokeWidth="3" />
       <circle r="964" fill="none" stroke="#0b171c" strokeWidth="4" />
       <circle r="961" fill="none" stroke="#d0b078" strokeOpacity=".55" strokeWidth="1" />
-      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15})`}>
-        <path d="M -9 -977 H -5 M 5 -977 H 9" stroke="#fff3cf" strokeOpacity=".5" />
-        <circle cy="-977" r="3.5" fill="var(--clock-copper)" stroke="#55432c" strokeWidth="1.2" />
-        <path d="M -1.5 -978.5 L 1.5 -975.5" stroke="#59452d" strokeWidth=".9" />
+      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15}) translate(0 -981)`}>
+        <path d="M -12 0 H -7 M 7 0 H 12" stroke="#fff3cf" strokeOpacity=".65" />
+        <circle r="5" fill="var(--clock-copper)" stroke="#55432c" strokeWidth="1.5" />
+        <path d="M -2 -2 L 2 2" stroke="#59452d" strokeWidth="1.2" />
       </g>)}
     </svg>
-    <ClockOuterRing />
     </div>
+    <div className="clock-dial__rim clock-dial__rim--folded"><ClockOuterRing /></div>
     <ClockTextureRing />
     <div className="clock-dial__inner clock-dial__inner--engine">
     <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">

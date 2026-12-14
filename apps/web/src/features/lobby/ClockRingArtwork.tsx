@@ -18,10 +18,11 @@ function foldedRing(radius: number, apexRadius: number, knots: readonly number[]
     return `A ${radius} ${radius} 0 0 1 ${point(radius, angle - halfSpan)} L ${point(apexRadius, angle)} L ${next ? point(radius, angle + halfSpan) : start}`;
   }).join(' ')} Z`;
 }
-const RIM_OFFSET = 60;
-const RIM_STROKE = 6;
-// Include the outer stroke when reserving space beside the cards.
-export const CLOCK_RIM_EXTENT = (993 + RIM_OFFSET + RIM_STROKE / 2) / 1000;
+// Grow the stroke inward so the folds meet the bezel without moving the dial.
+const RIM_EDGE = 1056;
+const RIM_STROKE = 10;
+const RIM_OFFSET = RIM_EDGE - 993 - RIM_STROKE / 2;
+export const CLOCK_RIM_EXTENT = RIM_EDGE / 1000;
 const RIM_PATHS = [foldedRing(993 + RIM_OFFSET, 961 + RIM_OFFSET, SECTORS, 2), foldedRing(977 + RIM_OFFSET, 945 + RIM_OFFSET, SECTORS, 2)];
 const RADIAL_PATH = foldedRing(966, 986, RADIAL_KNOTS, 1.1);
 const RADIAL_INNER_PATH = foldedRing(950, 946, RADIAL_KNOTS, 1.1);

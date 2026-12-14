@@ -144,6 +144,7 @@
 .clock-dial__outer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--clock-metal); }
 .clock-dial__rim, .clock-dial__inner { position: absolute; inset: 0; }
 .clock-dial__rim, .clock-dial__texture, .clock-dial__inner { transform-origin: 50% 50%; animation: clock-outer-orbit var(--orbit-duration, 240s) linear infinite var(--orbit-direction, normal); animation-play-state: var(--clock-ambient-play-state, paused); }
+.clock-dial__rim--folded { --orbit-duration: 120s; }
 .clock-dial__inner--engine { --orbit-duration: 480s; }
 .clock-dial__inner--chapter { --orbit-duration: 420s; --orbit-direction: reverse; }
 @keyframes clock-outer-orbit { to { transform: rotate(360deg); } }
