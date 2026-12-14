@@ -20,6 +20,11 @@
 .auth-mode > button { margin-left: auto; font-size: 0.8125rem; padding: 3px 0 3px 8px; }
 .auth-form { gap: 1rem; }
 .auth-form .field__label { font-size: 0.9375rem; }
+/* 注册方式切换器：一行等分的标签按钮，选中态用金色描边与底色区分。 */
+.auth-admission-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.auth-admission-tabs > .button { flex: 1 1 auto; min-height: 38px; padding: .4rem .9rem; font-size: 0.875rem; font-weight: 500; }
+.auth-admission-tabs > .button.button--ghost.is-active { background: var(--surface-raised); border-color: var(--gold-bright); color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold-bright); }
+.auth-admission-tabs > .button.button--ghost:hover:not(.is-active):not(:disabled) { background: var(--surface-raised); color: var(--text); }
 .auth-form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .captcha-row { display: flex; gap: .7rem; }
 .captcha-row > input { flex: 1; width: 0 !important; }

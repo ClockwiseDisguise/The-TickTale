@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
+import type { AdmissionPluginStatus } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
 import { profile } from '../fixtures/snapshots';
@@ -9,19 +10,27 @@ import { profile } from '../fixtures/snapshots';
 const creator = { username: 'keeper', displayName: '钟楼管理员' };
 const invitation = { id: 'long-invitation-id', createdBy: 'long-creator-id', createdAt: 1000, code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 0, expiresAt: null, revokedAt: null, createdByProfile: creator };
 const audited = { ...invitation, id: 'long-audited-id', code: 'BCDEFGHJKM', maxUses: 1, expiresAt: Date.now() + 86400000, usedAt: null, usedBy: null, usedByProfile: null };
+const plugin: AdmissionPluginStatus = {
+  id: 'invitation-code', title: '邀请码注册', version: '1.0.0',
+  fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 16 }],
+  linkParam: { param: 'code', field: 'code' },
+  enabled: true, updatedAt: null, updatedBy: null,
+};
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); localStorage.clear(); history.replaceState({}, '', '/'); });
+// 邀请码管理没有独立标签页：进「注册准入」标签，再从插件行点「管理」在同一个面板内打开。
 async function open(fetcher: ReturnType<typeof vi.fn>) {
+  history.replaceState({}, '', '#admin/admission');
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={() => {}} />);
-  fireEvent.click(screen.getByRole('tab', { name: '邀请注册' }));
+  fireEvent.click(await screen.findByRole('button', { name: '管理' }));
 }
 function fetcher(mutate?: (path: string, init: RequestInit) => Promise<Response>) {
   return vi.fn(async (path: string, init?: RequestInit) => {
-    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.startsWith('/api/admin/admission-plugins')) return Response.json({ plugins: [plugin] });
     if (init?.method === 'POST') return mutate ? mutate(path, init) : Response.json({ invitation });
     return Response.json({ invitations: [invitation], total: 21 });
   });
@@ -75,7 +84,7 @@ it('shows a changed invitation state as information after revocation', async () 
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('shows a retry button when the record list fails', async () => {
-  await open(vi.fn(async path => path.startsWith('/api/admin/accounts') ? Response.json({ accounts: [], total: 0 }) : Response.json({}, { status: 503 })));
+  await open(vi.fn(async path => path.startsWith('/api/admin/admission-plugins') ? Response.json({ plugins: [plugin] }) : Response.json({}, { status: 503 })));
   expect(await screen.findByRole('button', { name: '重新加载' })).toBeTruthy();
 });
 it.each(['success', 'failure'] as const)('does not let a stale clipboard %s mark a newer link copied', async outcome => {

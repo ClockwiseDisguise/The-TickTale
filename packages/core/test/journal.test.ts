@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { journalEntrySchema, gameInformationSchema, journalCategory, recordGameEvent, journalEntriesFor, revealJournal } from '../src/journal/index.js';
+import { journalEntrySchema, gameInformationSchema, journalCategory, recordGameEvent, journalEntriesFor, revealJournal, type GameInformation } from '../src/journal/index.js';
 import { testState } from './night-test-kit.js';
 
 const state = () => ({ gameId: 'test', dayNumber: 1, phase: 'night' as const, journal: { entries: [], revealed: false } });
@@ -39,9 +39,9 @@ describe('canonical journal', () => {
     expect(gameInformationSchema.safeParse({ type: 'playerRole', player: { seat: 1, role: 'imp' }, role: 'chef' }).success).toBe(false);
   });
   it.each([
-    { message: { type: 'kingRole', role: 'chef' }, secret: { player: { seat: 2 } } },
-    { message: { type: 'alignmentPlayers', alignment: 'good', players: [{ seat: 1 }, { seat: 3 }] }, secret: { role: 'secret-source' } },
-  ] as const)('accepts a private $message.type receipt but rejects hidden identity fields before appending', ({ message, secret }) => {
+    { message: { type: 'kingRole', role: 'chef' } as GameInformation, secret: { player: { seat: 2 } } },
+    { message: { type: 'alignmentPlayers', alignment: 'good', players: [{ seat: 1 }, { seat: 3 }] } as GameInformation, secret: { role: 'secret-source' } },
+  ])('accepts a private $message.type receipt but rejects hidden identity fields before appending', ({ message, secret }) => {
     const game = state();
     const receipt = { audience: { kind: 'seat' as const, seat: 1 }, event: {
       type: 'information.received' as const, recipientSeat: 1, channel: 'ability' as const, actualMessage: message,

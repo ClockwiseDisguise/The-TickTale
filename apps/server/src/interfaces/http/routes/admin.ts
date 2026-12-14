@@ -1,11 +1,13 @@
+import { ADMISSION_PLUGIN_ID_PATTERN } from '@ticktale/accounts';
 import type {
-  AccountAdministrationService, AccountService, AiPresetService, AvatarFrameService, BubbleThemeService,
-  CardBackService, InvitationCodeService,
+  AccountAdministrationService, AccountService, AdmissionPluginStatus, AdmissionSettings, AiPresetService,
+  AvatarFrameService, BubbleThemeService, CardBackService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
+  adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
   adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
@@ -20,6 +22,7 @@ import {
   invitationCodeResponseSchema, replaceAvatarFrameImageRequestSchema, replaceBubbleThemeImageRequestSchema,
   replaceCardBackImageRequestSchema,
   resetAccountPasswordRequestSchema, updateAccountEmailRequestSchema, updateAccountStatusRequestSchema,
+  updateAdmissionPluginRequestSchema,
   updateAiPresetRequestSchema, updateAvatarFrameRequestSchema, updateBubbleThemeRequestSchema,
   updateCardBackRequestSchema,
 } from '@ticktale/protocol';
@@ -28,6 +31,7 @@ import type {
   CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, InvitationCodeListRequest,
   ReplaceAvatarFrameImageRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest,
   ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  UpdateAdmissionPluginRequest,
   UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest, UpdateCardBackRequest,
 } from '@ticktale/protocol';
 import { consoleLogger, type Logger } from '../../../infrastructure/logger.js';
@@ -43,6 +47,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly accounts: AccountService;
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
+  readonly admissions: AdmissionSettings;
   readonly aiPresets: AiPresetService;
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
@@ -68,6 +73,7 @@ const BUBBLE_THEME_IMAGE = /^\/api\/admin\/bubble-themes\/([^/]+)\/image$/;
 const BUBBLE_THEME_ACTION = /^\/api\/admin\/bubble-themes\/([^/]+)$/;
 const CARD_BACK_IMAGE = /^\/api\/admin\/card-backs\/([^/]+)\/image$/;
 const CARD_BACK_ACTION = /^\/api\/admin\/card-backs\/([^/]+)$/;
+const ADMISSION_PLUGIN_ACTION = /^\/api\/admin\/admission-plugins\/([^/]+)$/;
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(
@@ -464,7 +470,62 @@ export async function handleAdminRoutes(
     return true;
   }
 
+  if (method === 'GET' && path === '/api/admin/admission-plugins') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const statuses = await deps.admissions.list();
+    const profiles = await accountProfiles(statuses.flatMap(status => status.updatedBy ? [status.updatedBy] : []), deps.administration);
+    const plugins = statuses.map(status => admissionPluginStatus(status, status.updatedBy ? profiles.get(status.updatedBy) ?? null : undefined));
+    sendJson(res, 200, adminAdmissionPluginListResponseSchema.parse({ plugins }));
+    return true;
+  }
+
+  const admissionPluginMatch = ADMISSION_PLUGIN_ACTION.exec(path);
+  if (admissionPluginMatch && method === 'PATCH') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const pluginId = pathIdentifier(admissionPluginMatch[1]!);
+    // 通用路径 id 比插件 id 规则宽松；格式非法要先拦下，否则会被 settings 报成「插件不存在」。
+    if (!ADMISSION_PLUGIN_ID_PATTERN.test(pluginId)) {
+      throw new HttpError(400, 'invalid-request', 'invalid admission plugin id');
+    }
+    const input = parseBody<UpdateAdmissionPluginRequest>(
+      updateAdmissionPluginRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    // 白名单是上界：id 不在装配列表里由 settings 抛 admission-plugin-not-found，这里不另立错误码。
+    const status = await deps.admissions.setEnabled(pluginId, input.enabled, actor.id);
+    logAction(deps.logger, actor.id, input.enabled ? 'admission-plugin.enable' : 'admission-plugin.disable', pluginId);
+    // 后台随时可能把注册重新打开，公开注册的告警不能只留在启动装配那一次。
+    if (input.enabled && pluginId === 'open') {
+      (deps.logger ?? consoleLogger).warn('admission plugin "open" is enabled: public registration is available');
+    }
+    sendJson(res, 200, adminAdmissionPluginResponseSchema.parse({
+      plugin: admissionPluginStatus(status, { username: actor.username, displayName: actor.displayName }),
+    }));
+    return true;
+  }
+
   return false;
+}
+
+/** 后台投影把只读描述与启停状态拍平成协议形状；descriptor 的 version 单独取出，公开配置里不出现。 */
+function admissionPluginStatus(
+  status: AdmissionPluginStatus,
+  updatedByProfile?: { username: string; displayName: string } | null,
+) {
+  const { descriptor } = status;
+  return {
+    id: descriptor.id,
+    title: descriptor.title,
+    fields: descriptor.fields,
+    ...(descriptor.linkParam ? { linkParam: descriptor.linkParam } : {}),
+    version: descriptor.version,
+    enabled: status.enabled,
+    updatedAt: status.updatedAt,
+    updatedBy: status.updatedBy,
+    ...(status.updatedBy ? { updatedByProfile: updatedByProfile ?? null } : {}),
+  };
 }
 
 /** 只把分页字段转成数字；query/status 保持字符串，避免数字用户名被误转。 */
@@ -480,11 +541,18 @@ function logAction(logger: Logger | undefined, actorId: AccountId, action: strin
   (logger ?? consoleLogger).info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
 }
 
+/** 审计列只存账号 id，后台展示前统一解析成昵称；账号不可用的 id 不出现在结果里。 */
+async function accountProfiles(
+  ids: readonly AccountId[], administration: AccountAdministrationService,
+) {
+  return new Map((await administration.findMany(ids)).map(account => [account.id, { username: account.username, displayName: account.displayName }]));
+}
+
 async function invitationProfiles<T extends { createdBy: AccountId; usedBy?: AccountId | null }>(
   invitations: readonly T[], administration: AccountAdministrationService,
 ) {
   const ids = invitations.flatMap(row => row.usedBy ? [row.createdBy, row.usedBy] : [row.createdBy]);
-  const profiles = new Map((await administration.findMany(ids)).map(account => [account.id, { username: account.username, displayName: account.displayName }]));
+  const profiles = await accountProfiles(ids, administration);
   return invitations.map(row => ({ ...row, createdByProfile: profiles.get(row.createdBy) ?? null,
     ...('usedBy' in row ? { usedByProfile: row.usedBy ? profiles.get(row.usedBy) ?? null : null } : {}),
   }));

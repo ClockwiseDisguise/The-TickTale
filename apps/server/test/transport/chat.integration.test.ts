@@ -88,7 +88,7 @@ const CONFIGURATION = {
 async function boot({ start = true, seatCount = 5 } = {}) {
   const server = await createTestServer();
   if (seatCount === 7) for (const username of ['player6', 'player7']) {
-    await server.services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username });
+    await server.services.accounts.register({ username, password: PASSWORD, email: `${username}@qq.com`, displayName: username, admission: { pluginId: 'open', credentials: {} } });
   }
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

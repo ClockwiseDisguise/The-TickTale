@@ -4,6 +4,7 @@ import { createMemoryRecordRepositories } from '../src/infrastructure/record-rep
 
 import { PROTOCOL_VERSION, clientRequestSchema, type AccountProfileDto, type RoomViewDto } from '@ticktale/protocol';
 import {
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryFriendRepository,
   createInMemoryCustomScriptRepository,
@@ -150,6 +151,7 @@ describe('card back HTTP API', () => {
       createInMemoryAccountRepository(), createInMemoryFriendRepository(), createMemoryRecordRepositories(),
       createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
         sessionTtlMs: 60_000,
+        admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
         aiSettingsRepository: createInMemoryAiSettingsRepository(),
         aiPresetRepository: createInMemoryAiPresetRepository(),
         avatarFrameRepository: createInMemoryAvatarFrameRepository(),

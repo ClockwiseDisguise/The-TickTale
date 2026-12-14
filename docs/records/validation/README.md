@@ -4,6 +4,8 @@
 
 | 日期（2026 年） | 验证对象与方法 | 报告与数据 |
 | --- | --- | --- |
+| 12 月 11 日 | 注册准入面板内的插件管理页：后台 `admin-body panel` 内的「管理」入口、后台移除「邀请注册」标签 | [验收记录](accounts/registration-admission-panel-20261211.md) |
+| 12 月 11 日 | 注册准入插件化：白名单、后台启停、邀请码/公开注册/中国科大学号验证与 subject 占用 | [验收记录](accounts/registration-admission-20261211.md) |
 | 12 月 4 日 | 基础剧本外角色可行性、官网相克核对、内核与角色测试、规则差异复现 | [扩展角色与相克规则评估](role-knowledge/role-expansion-and-jinx-assessment-20261204.md) |
 | 11 月 21 日 | 普通房间 AI 重构，涵盖席位矩阵、权限、请求与退役入口 | [集成验收](ai-players/ai-refactor-integration-20261121.md) · [冻结基线](ai-players/ai-refactor-baseline-20261121.json) · [配对提示统计](ai-players/ai-refactor-paired-20261121.json) · [真实请求采样](ai-players/ai-refactor-deepseek-20261121.json) |
 | 11 月 21 日 | 五人局，旧版和新版各跑一局真实模型 | [对局走向、开销与复跑方式](ai-players/ai-five-seat-deepseek-20261121.md) · [逐次请求](ai-players/ai-five-seat-deepseek-20261121.json) |

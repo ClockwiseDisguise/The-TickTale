@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
 import { unavailableRoles, workshopRole } from '../../src/features/scripts/roles';
+import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
 import { clearToasts } from '../../src/shared/ui/useToast';
 
 const script = (over: Partial<CustomScriptDto> = {}): CustomScriptDto => ({
@@ -56,7 +57,7 @@ beforeEach(() => {
     throw new Error(`Unexpected request: ${method} ${path}`);
   }));
 });
-afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.unstubAllGlobals(); });
 const open = () => render(<ScriptWorkshopPage onHome={() => {}} />);
 const cards = () => document.querySelectorAll('.script-card');
 
@@ -80,6 +81,15 @@ it('lists held scripts and imports by id without duplicating an existing referen
   fireEvent.click(screen.getByRole('button', { name: '导入' }));
   await waitFor(() => expect(calls.filter(call => call.path.endsWith('/import'))).toHaveLength(2));
   expect(cards()).toHaveLength(2);
+});
+
+it('shows the friend remark in place of the creator display name', async () => {
+  setRemarkInStore('me', 'p1', '老B');
+  scripts = [script(), script({ id: 'script-2', name: '外来剧本', creatorId: 'p2', creatorDisplayName: '外乡人' })];
+  open();
+  await screen.findByText('鸦影镇');
+  expect(screen.getByText(/创建者 老B/)).toBeDefined();
+  expect(screen.getByText(/创建者 外乡人/)).toBeDefined();
 });
 
 it('rejects a malformed import id before sending a request', async () => {
@@ -137,7 +147,7 @@ it('reports a deleted source script for a derived copy', async () => {
   open();
   await screen.findByText('鸦影镇');
   fireEvent.click(screen.getByRole('button', { name: '编辑' }));
-  expect(await screen.findByText('原剧本已被删除')).toBeDefined();
+  expect(await screen.findByText(/原剧本已被删除（来源 id script-gone）/)).toBeDefined();
 });
 
 it('explains unreachable counts and missing role requirements without blocking saving', async () => {

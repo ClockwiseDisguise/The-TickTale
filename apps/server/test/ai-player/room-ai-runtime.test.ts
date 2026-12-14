@@ -15,7 +15,7 @@ import { createRoomAiRuntime, seatPersona, type RoomPlayerBinding } from '../../
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import type { AccountId } from '@ticktale/core';
 
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+import { createInMemoryAdmissionPluginStateRepository, createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
@@ -54,7 +54,7 @@ it('pins a seat to its stored persona and falls back to a random one for unknown
 it('drives only explicitly bound ordinary room seats with the starting host, and closes each room once', async () => {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
-    { sessionTtlMs: 60000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
+    { sessionTtlMs: 60000, admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(), aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(),
       bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 2)) });
   const preset = await services.aiPresets.create({ name: 'fixture', baseUrl: 'https://unused.invalid' });

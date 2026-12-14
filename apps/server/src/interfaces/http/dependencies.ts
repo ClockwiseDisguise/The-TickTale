@@ -9,9 +9,9 @@ import type { ReleaseGate } from '../../infrastructure/release-gate.js';
 import type { Logger } from '../../infrastructure/logger.js';
 
 export type HttpConfig = Pick<ServerConfig,
-  | 'registrationMode' | 'storage' | 'cookieName' | 'secureCookies' | 'corsOrigins'
+  | 'storage' | 'cookieName' | 'secureCookies' | 'corsOrigins'
   | 'bodyLimitBytes' | 'avatarBodyLimitBytes' | 'aiSettingsBodyLimitBytes'
-  | 'authRateLimit' | 'friendsRateLimit' | 'adminRateLimit' | 'aiSettingsRateLimit' | 'recordsRateLimit'
+  | 'authRateLimit' | 'admissionRateLimit' | 'friendsRateLimit' | 'adminRateLimit' | 'aiSettingsRateLimit' | 'recordsRateLimit'
   | 'scriptsRateLimit'
 >;
 

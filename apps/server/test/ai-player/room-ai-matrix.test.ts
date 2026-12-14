@@ -6,6 +6,7 @@ import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/chara
 import { createCredentialCipher } from '@ticktale/accounts';
 import { createLlmPlayer, type PlayerContext, type PlayerTask } from '@ticktale/llm';
 import {
+  createInMemoryAdmissionPluginStateRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
@@ -43,6 +44,7 @@ async function createServices(withOwnerModel = true) {
   const services = createAccountServices(createInMemoryAccountRepository(), createInMemoryFriendRepository(),
     createMemoryRecordRepositories(), createInMemoryInvitationCodeRepository(), createInMemorySessionStore(),
     { sessionTtlMs: 60_000, aiSettingsRepository: createInMemoryAiSettingsRepository(),
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(), avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(), customScriptRepository: createInMemoryCustomScriptRepository(), aiSettingsCipher: createCredentialCipher(Buffer.alloc(32, 8)) });
   if (withOwnerModel) await attachModel(services, owner, 'matrix');
   return services;

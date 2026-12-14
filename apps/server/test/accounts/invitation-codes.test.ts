@@ -1,8 +1,12 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { createServer } from 'node:http';
 import type { AccountId } from '@ticktale/core';
+import {
+  createInvitationCodeAdmissionPlugin, createInvitationCodeService, createOpenAdmissionPlugin,
+  type AdmissionPlugin,
+} from '@ticktale/accounts';
 import type { InvitationCodeListResponse } from '@ticktale/protocol';
-import { createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
+import { createInMemoryAdmissionPluginStateRepository, createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository, createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository, createInMemorySessionStore } from '@ticktale/persistence';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCaptchaService } from '../../src/application/accounts/captcha/captcha-service.js';
 import { createAccountServices } from '../../src/application/accounts/services.js';
@@ -20,7 +24,7 @@ afterEach(async () => {
   await Promise.all(running.splice(0).map((server) => server.close()));
 });
 
-async function startServer(overrides: Partial<HttpConfig> = {}) {
+async function startServer(overrides: Partial<HttpConfig> = {}, admissionPluginIds: readonly string[] = ['invitation-code']) {
   let time = 1_000_000;
   const now = () => time;
   const repository = createInMemoryAccountRepository();
@@ -31,10 +35,20 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
       passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
     });
   }
+  const invitationCodeRepository = createInMemoryInvitationCodeRepository();
+  // 插件与 AccountServices 共用同一邀请码服务实例，否则消耗/回滚会落在不同实例上。
+  const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now });
+  const assembled: readonly AdmissionPlugin[] = [
+    createInvitationCodeAdmissionPlugin({ invitationCodes }),
+    createOpenAdmissionPlugin(),
+  ];
   const services = createAccountServices(
     repository, createInMemoryFriendRepository(), createMemoryRecordRepositories(),
-    createInMemoryInvitationCodeRepository(), createInMemorySessionStore(), {
+    invitationCodeRepository, createInMemorySessionStore(), {
       sessionTtlMs: 30 * 86_400_000,
+      admissionPlugins: assembled.filter((plugin) => admissionPluginIds.includes(plugin.descriptor.id)),
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
+      invitationCodes,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),
@@ -45,10 +59,11 @@ async function startServer(overrides: Partial<HttpConfig> = {}) {
   const captcha = createCaptchaService({ now });
   const logs: string[] = [];
   const server = createServer(createHttpHandler({
-    registrationMode: 'disabled', storage: 'memory', cookieName: 'ticktale_session',
+    storage: 'memory', cookieName: 'ticktale_session',
     secureCookies: false, corsOrigins: [], bodyLimitBytes: 16 * 1024,
     avatarBodyLimitBytes: 3 * 1024 * 1024,
     authRateLimit: { max: 1_000, windowMs: 60_000 },
+    admissionRateLimit: { max: 1_000, windowMs: 60_000 },
     friendsRateLimit: { max: 1_000, windowMs: 60_000 },
     adminRateLimit: { max: 1_000, windowMs: 60_000 },
     aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
@@ -109,8 +124,8 @@ describe('invitation code HTTP API', () => {
     }
   });
 
-  it.each(['open', 'invite', 'disabled'] as const)('rejects obsolete token payloads in %s mode without consuming captcha or codes', async registrationMode => {
-    const server = await startServer({ registrationMode });
+  it.each(['open', 'invitation-code', ''] as const)('rejects obsolete token payloads under plugin whitelist %j without consuming captcha or codes', async pluginId => {
+    const server = await startServer({}, pluginId ? [pluginId] : []);
     const code = await server.services.invitationCodes.create({ kind: 'usage', maxUses: 1 }, 'admin-1' as AccountId);
     for (const input of [{ invitationToken: 'A'.repeat(43) }, { invitationToken: 'A'.repeat(43), invitationCode: code.code }]) {
       const body = { ...registrationBody(server, 'tokenuser'), ...input };
@@ -128,7 +143,10 @@ describe('invitation code HTTP API', () => {
     const input = kind === 'usage' ? { kind, maxUses: 2 } : kind === 'time' ? { kind, expiresAt: 2_000_000 } : { kind };
     const invitation = await server.services.invitationCodes.create(input, 'admin-1' as AccountId);
     expect(invitation.code).toMatch(/^[A-HJ-NP-Z2-9]{10}$/);
-    const response = await request(server, '/api/auth/register', { method: 'POST', body: { ...registrationBody(server, 'codeguest'), invitationCode: invitation.code } });
+    const response = await request(server, '/api/auth/register', { method: 'POST', body: {
+      ...registrationBody(server, 'codeguest'),
+      admission: { pluginId: 'invitation-code', credentials: { code: invitation.code } },
+    } });
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ username: 'codeguest', role: 'user' });
     expect((await server.services.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
@@ -145,7 +163,7 @@ describe('invitation code HTTP API', () => {
   });
 
   it('preserves closed registration and leaves the captcha available without a code', async () => {
-    const server = await startServer();
+    const server = await startServer({}, []);
     const body = registrationBody(server, 'uninvited');
     const response = await request(server, '/api/auth/register', { method: 'POST', body });
     expect(response.status).toBe(403);

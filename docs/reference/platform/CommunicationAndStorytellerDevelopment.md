@@ -25,17 +25,17 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 邀请注册接口
 
-注册邀请与好友邀请入房独立。后台主要创建三类邀请码（契约见 `rest/admin.ts`）：`usage` 请求 `{ kind, maxUses }`、`time` 请求 `{ kind, expiresAt }`、`permanent` 只请求 `{ kind }`。`POST /api/admin/invitations` 创建，`GET /api/admin/invitations?offset&limit` 分页，`POST /api/admin/invitations/:id/revoke` 撤销。分享链接为 `#register?code=…`，注册请求使用 `invitationCode`；有效码可在普通注册关闭时使用。
+注册邀请与好友邀请入房独立。后台主要创建三类邀请码（契约见 `rest/admin.ts`）：`usage` 请求 `{ kind, maxUses }`、`time` 请求 `{ kind, expiresAt }`、`permanent` 只请求 `{ kind }`。`POST /api/admin/invitations` 创建，`GET /api/admin/invitations?offset&limit` 分页，`POST /api/admin/invitations/:id/revoke` 撤销。分享链接为 `#register?code=…`，注册请求通过 `admission: { pluginId: 'invitation-code', credentials: { code } }` 提交；该通道需在 `TICKTALE_REGISTRATION_PLUGINS` 白名单中装配并启用。
 
 统一管理接口返回 `createdByProfile: { username, displayName } | null`，并可携带 `usedAt`、`usedBy` 和 `usedByProfile` 审计字段。所有记录都有 10 位非空邀请码；此前的单次邀请保留原截止时间、使用次数、使用人及撤销时间，转换为普通 `usage` 码。参与者通过批量查询投影，包含仍存在的停用账号；无法找到时为 `null`，界面不使用账号 ID 作为名称。
 
-仅支持邀请码注册；旧令牌管理和检查路由已移除，旧令牌链接不能再用于注册。注册请求只接受可选 `invitationCode`，未知凭据字段返回 `400 invalid-request`。公开注册关闭且未携带邀请码时返回 `403 registration-disabled`；无效、用完、撤销或过期的邀请码返回 `400 invitation-invalid`，撤销未知 ID 返回 `404 invitation-not-found`。显式提供无效邀请码时，即使公开注册已开启，也不会忽略邀请码。
+旧令牌管理和检查路由已移除，旧令牌链接不能再用于注册。注册准入由插件决定，邀请码是其中一个插件（`invitation-code`），契约与启停接口见[注册准入插件契约](RegistrationAdmission.md)。白名单为空或生效集合为空时注册返回 `403 registration-disabled`；插件不在白名单或已被后台禁用返回 `400 admission-plugin-not-found`；未知请求字段或凭据字段不符合插件描述返回 `400 invalid-request`；无效、用完、撤销或过期的邀请码返回 `400 invitation-invalid`，撤销未知 ID 返回 `404 invitation-not-found`。一次注册只走一个插件，不存在同时提交邀请码与证明码的组合。
 
 所有邀请码均由管理员生成，不能授予管理员权限。成功注册消耗一次；账号校验失败、用户名或邮箱冲突会保留或归还次数。注册成功只返回账号资料，不自动登录。HTTP 保留同源校验、验证码、限流和管理员鉴权。
 
 ## 通道与完成语义
 
-账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供注册策略（`disabled` / `invite` / `open`）。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
+账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
 
 WS `/ws` 请求形状：
 

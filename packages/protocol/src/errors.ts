@@ -4,9 +4,11 @@ import { z } from 'zod';
 export const apiErrorCodeSchema = z.enum([
   'ai-model-unavailable',
   'registration-disabled', 'game-busy', 'invalid-game', 'invalid-decision', 'stale-vote',
-  'invalid-request', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
+  'invalid-request', 'invalid-configuration', 'unauthenticated', 'forbidden', 'rate-limited', 'internal-error',
   'invalid-username', 'invalid-email', 'invalid-display-name', 'invalid-password', 'invalid-avatar', 'username-taken', 'email-taken',
-  'invalid-invitation-config', 'invitation-required', 'invitation-invalid',
+  'invalid-invitation-config', 'invitation-invalid',
+  'admission-invalid', 'admission-incomplete', 'admission-mismatch', 'admission-plugin-not-found',
+  'admission-already-used', 'admission-rate-limited', 'admission-unavailable',
   'invalid-credentials', 'account-unavailable', 'session-replaced', 'captcha-invalid', 'captcha-expired',
   'invalid-room', 'room-not-found', 'room-closed', 'room-started', 'wrong-room-key', 'join-cooldown',
   'not-member', 'room-full', 'banned', 'active-room',

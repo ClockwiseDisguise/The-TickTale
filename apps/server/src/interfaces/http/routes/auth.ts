@@ -5,7 +5,7 @@ import {
 import { renderCaptchaImage } from '../../../application/accounts/captcha/captcha-image.js';
 import { readJsonBody } from '../body.js';
 import { clearedSessionCookie, readCookie, sessionCookie } from '../cookies.js';
-import { authenticate, guardRateLimit, parseBody, sendJson, type RouteRequest } from '../context.js';
+import { authenticate, guardRateLimit, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -14,6 +14,7 @@ export async function handleAuthRoutes(
   { req, res, method, path }: RouteRequest,
   deps: HttpDependencies,
   limiter: RateLimiter,
+  admissionLimiter: RateLimiter,
 ): Promise<boolean> {
   if (method === 'GET' && path === '/api/auth/captcha') {
     guardRateLimit(limiter, req, path);
@@ -29,16 +30,20 @@ export async function handleAuthRoutes(
   if (method === 'POST' && path === '/api/auth/register') {
     guardRateLimit(limiter, req, path);
     const body = await readJsonBody(req, deps.bodyLimitBytes);
-    // 关闭注册时仍拒绝未知字段；无邀请码的请求不消耗验证码。
-    const hasInvitation = !!body && typeof body === 'object' && !Array.isArray(body) && 'invitationCode' in body;
-    if (deps.registrationMode === 'disabled' && !hasInvitation) {
+    // 一次请求只读一次状态表：生效集合已是「白名单 ∩ 启用」，按 id 查找即可判定插件是否可用。
+    // 状态仓库读失败会让这里抛出并按 500 处理，不能退化成「全部启用」。
+    const effective = await deps.admissions.effective();
+    // 生效集合为空时仍拒绝未知字段，且不消耗验证码或准入资源。
+    if (effective.length === 0) {
       parseBody(registerRequestSchema.partial(), body);
       throw new HttpError(403, 'registration-disabled', 'registration is disabled');
     }
     const input = parseBody<RegisterRequest>(registerRequestSchema, body);
-    if (deps.registrationMode === 'invite' && input.invitationCode === undefined) {
-      throw new HttpError(400, 'invitation-required', 'an invitation code is required');
+    if (!effective.some((plugin) => plugin.descriptor.id === input.admission.pluginId)) {
+      throw new HttpError(400, 'admission-plugin-not-found', 'admission plugin is not available');
     }
+    const ip = req.socket.remoteAddress ?? 'unknown';
+    guardRateLimitKey(admissionLimiter, `${ip}:${input.admission.pluginId}`, 'admission-rate-limited');
     deps.captcha.consume(input.captchaId, input.captcha);
     const profile = await deps.accounts.register(input);
     sendJson(res, 201, registerResponseSchema.parse(profile));

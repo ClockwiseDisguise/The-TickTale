@@ -15,7 +15,11 @@ function renderInvitation(register?: (input: RequestInit) => Promise<Response>) 
   vi.stubGlobal('scrollTo', vi.fn());
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/auth/me') return Response.json({ error: { code: 'unauthenticated', message: '请登录' } }, { status: 401 });
-    if (path === '/api/config') return Response.json({ registrationMode: 'disabled' });
+    if (path === '/api/config') return Response.json({ admissionPlugins: [{
+      id: 'invitation-code', title: '邀请码',
+      fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 64 }],
+      linkParam: { param: 'code', field: 'code' },
+    }] });
     if (path === '/api/auth/captcha') return Response.json(captcha);
     if (path === '/api/auth/register' && register) return register(init!);
     throw new Error(`Unexpected request: ${path}`);
@@ -41,7 +45,7 @@ it('prefills a three-kind invitation code from a shared link while ordinary regi
   fillRegistration();
   fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
-  expect(submitted?.invitationCode).toBe('ABCDEFGHJK');
+  expect(submitted?.admission).toEqual({ pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } });
   expect(submitted).not.toHaveProperty('invitationToken');
 });
 
@@ -55,7 +59,7 @@ it('keeps the code and field values after a captcha rejection', async () => {
   await screen.findByText('验证码错误，请重试', { selector: '.inline-error' });
   await waitFor(() => expect((screen.getByLabelText('验证码') as HTMLInputElement).value).toBe(''));
   expect((screen.getByPlaceholderText('输入用户名') as HTMLInputElement).value).toBe('traveler');
-  expect(submitted?.invitationCode).toBe('ABCDEFGHJK');
+  expect(submitted?.admission).toEqual({ pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } });
   expect(location.hash).toBe('#register?code=ABCDEFGHJK');
 });
 

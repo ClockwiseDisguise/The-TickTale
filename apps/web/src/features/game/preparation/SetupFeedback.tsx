@@ -24,10 +24,9 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
   return <div className="allocation-counts" aria-label="角色配比">{(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
     const current = counts[category];
     const target = targetMap?.[category];
-    const tone = category === 'minion' || category === 'demon' ? 'evil' : 'good';
     const state = hasScript && target === current ? 'is-valid' : hasScript && target !== undefined && current > target ? 'is-invalid' : '';
-    return <span key={category} className={`allocation-counts__item--${tone}${state ? ` ${state}` : ''}`}>
-      <span className={`game-text game-text--${tone}`}>{CATEGORY_NAMES[category]}</span>
+    return <span key={category} className={`allocation-counts__item--${category}${state ? ` ${state}` : ''}`}>
+      <span className={`game-text game-text--${category}`}>{CATEGORY_NAMES[category]}</span>
       {hasScript
         ? <><strong>{current}{target !== undefined && <small> / {target}</small>}</strong>{target !== undefined && current === target && <Check size={12} />}</>
         : <strong>-<small> / -</small></strong>}

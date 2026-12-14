@@ -1,14 +1,14 @@
 .scripts-page {
-  --script-good: var(--blue);
+  --script-good: var(--faction-townsfolk);
   --script-good-soft: rgba(166, 221, 255, 0.11);
   --script-good-line: rgba(166, 221, 255, 0.36);
-  --script-outsider: #8fd8cf;
+  --script-outsider: var(--faction-outsider);
   --script-outsider-soft: rgba(143, 216, 207, 0.11);
   --script-outsider-line: rgba(143, 216, 207, 0.36);
-  --script-evil: var(--danger);
+  --script-evil: var(--faction-minion);
   --script-evil-soft: rgba(255, 179, 151, 0.11);
   --script-evil-line: rgba(255, 179, 151, 0.38);
-  --script-demon: #f28b7d;
+  --script-demon: var(--faction-demon);
   --script-demon-soft: rgba(242, 139, 125, 0.12);
   --script-demon-line: rgba(242, 139, 125, 0.4);
   --script-tone: var(--gold-bright);
@@ -117,7 +117,6 @@
 .script-card__shared { flex-shrink: 0; font-size: .8rem; color: var(--subtle); opacity: .82; }
 .script-card__meta { font-size: .875rem; color: var(--muted); }
 .script-card__warning { font-size: .875rem; color: var(--warning); }
-.script-card > .muted { font-size: .8125rem; overflow-wrap: anywhere; }
 .script-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .script-card__actions .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; }
 

@@ -94,7 +94,7 @@ it.each(['clockmaker', 'knight', 'fortuneteller', 'balloonist', 'king'].flatMap(
 it('Juggler evaluates each spoken guess with its own registration scope, including repeated targets', async () => {
   const h = harness('juggler');
   h.state.phase = 'day';
-  h.registrationAnswers.push('monk', 'chef');
+  h.registrationAnswers.push({ role: 'monk' }, { role: 'chef' });
   const plugin = officialCharacters.find(plugin => plugin.id === 'juggler')!;
   await plugin.hooks.onPublicClaim!(h.host.factory.buildContext(h.state.players[0]!), { player: { seat: 1, alive: true },
     claim: { type: 'roleGuess', guesses: [{ target: { seat: 2, alive: true }, role: 'monk' }, { target: { seat: 2, alive: true }, role: 'chef' }] } });

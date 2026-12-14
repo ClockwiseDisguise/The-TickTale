@@ -1,7 +1,5 @@
 import { fileURLToPath } from 'node:url';
 export type StorageKind = 'memory' | 'pglite' | 'database';
-/** disabled 关闭普通注册（有效管理员邀请仍可使用）；invite 接受邀请码/链接；open 允许无邀请注册。 */
-export type RegistrationMode = 'disabled' | 'invite' | 'open';
 
 export interface LlmTimeoutConfig {
   readonly playerTimeoutMs?: number;
@@ -17,7 +15,8 @@ export interface LlmTimeoutConfig {
 }
 
 interface BaseServerConfig {
-  readonly registrationMode: RegistrationMode;
+  /** 准入插件白名单；为空表示禁止注册。后台只能在白名单内启停。 */
+  readonly registrationPlugins: readonly string[];
   readonly host: string;
   readonly port: number;
   readonly llmTraceRetentionDays: number;
@@ -27,6 +26,8 @@ interface BaseServerConfig {
   readonly secureCookies: boolean;
   readonly corsOrigins: readonly string[];
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
+  /** 按 ${ip}:${pluginId} 计数的准入限流，专门压制失败尝试与枚举。 */
+  readonly admissionRateLimit: { readonly max: number; readonly windowMs: number };
   readonly friendsRateLimit: { readonly max: number; readonly windowMs: number };
   readonly adminRateLimit: { readonly max: number; readonly windowMs: number };
   readonly aiSettingsRateLimit: { readonly max: number; readonly windowMs: number };
@@ -34,6 +35,14 @@ interface BaseServerConfig {
   readonly scriptsRateLimit: { readonly max: number; readonly windowMs: number };
   /** 32 字节主密钥的 base64；缺失时 AI 模型配置接口不可用。 */
   readonly aiCredentialKey?: string;
+  /**
+   * subject 摘要密钥，32 字节的 base64；缺失时 USTC 插件照常装配但 admit 一律 503。
+   * 学号空间很小，弱密钥下能读日志或库的人可离线枚举还原明文学号，因此存在时必须够强。
+   * 轮换会让全部已注册学号的占用失效，部署时必须纳入密钥备份。
+   */
+  readonly verificationSubjectKey?: string;
+  /** 出站最小间隔；上游站点要求相邻请求间隔 ≥ 1 秒。 */
+  readonly verificationOutboundIntervalMs: number;
   readonly inputCapacityChars?: number;
   readonly llmTimeouts?: LlmTimeoutConfig;
   readonly bodyLimitBytes: number;
@@ -75,9 +84,10 @@ const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export function readServerConfig(env: Env = process.env): ServerConfig {
   const storage = readStorage(env);
   const aiCredentialKey = readAiCredentialKey(env);
+  const verificationSubjectKey = readVerificationSubjectKey(env);
   const llmTimeouts = readLlmTimeouts(env);
   const base: BaseServerConfig = {
-    registrationMode: readRegistrationMode(env),
+    registrationPlugins: readPluginIds(env, 'TICKTALE_REGISTRATION_PLUGINS'),
     llmTraceRetentionDays: readInteger(env, 'TICKTALE_LLM_TRACE_RETENTION_DAYS', 7, 1, Math.floor(Number.MAX_SAFE_INTEGER / 86_400_000)),
     ...(readText(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS') && {
       inputCapacityChars: readInteger(env, 'TICKTALE_PLAYER_INPUT_CAPACITY_CHARS', 1, 1, Number.MAX_SAFE_INTEGER),
@@ -93,6 +103,10 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
     authRateLimit: {
       max: readInteger(env, 'TICKTALE_AUTH_RATE_LIMIT', 20, 1, 10_000),
       windowMs: readInteger(env, 'TICKTALE_AUTH_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
+    },
+    admissionRateLimit: {
+      max: readInteger(env, 'TICKTALE_ADMISSION_RATE_LIMIT', 10, 1, 10_000),
+      windowMs: readInteger(env, 'TICKTALE_ADMISSION_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     friendsRateLimit: {
       max: readInteger(env, 'TICKTALE_FRIENDS_RATE_LIMIT', 30, 1, 10_000),
@@ -115,6 +129,9 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
       windowMs: readInteger(env, 'TICKTALE_SCRIPTS_RATE_WINDOW_MS', 60_000, 1_000, 3_600_000),
     },
     ...(aiCredentialKey ? { aiCredentialKey } : {}),
+    ...(verificationSubjectKey ? { verificationSubjectKey } : {}),
+    // 下限 1000：上游站点明确要求每个请求间隔至少 1 秒，配置不能把它压得更密。
+    verificationOutboundIntervalMs: readInteger(env, 'TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS', 1_000, 1_000, 3_600_000),
     bodyLimitBytes: readInteger(env, 'TICKTALE_BODY_LIMIT_BYTES', 16 * 1024, 1_024, 1024 * 1024),
     avatarBodyLimitBytes: readInteger(
       env, 'TICKTALE_AVATAR_BODY_LIMIT_BYTES', 3 * 1024 * 1024, 64 * 1024, 8 * 1024 * 1024,
@@ -147,12 +164,18 @@ function readStorage(env: Env): StorageKind {
   return value;
 }
 
-function readRegistrationMode(env: Env): RegistrationMode {
-  const value = readText(env, 'TICKTALE_REGISTRATION_MODE') ?? 'disabled';
-  if (value !== 'disabled' && value !== 'invite' && value !== 'open') {
-    throw new ConfigurationError('TICKTALE_REGISTRATION_MODE must be "disabled", "invite" or "open"');
+const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
+function readPluginIds(env: Env, name: string): readonly string[] {
+  const raw = readText(env, name);
+  if (raw === undefined) return [];
+  const ids = raw.split(',').map((entry) => entry.trim()).filter(Boolean);
+  for (const id of ids) {
+    if (!PLUGIN_ID_PATTERN.test(id)) {
+      throw new ConfigurationError(`${name} entries must match ${PLUGIN_ID_PATTERN.source}`);
+    }
   }
-  return value;
+  return [...new Set(ids)];
 }
 
 function readText(env: Env, name: string): string | undefined {
@@ -231,6 +254,21 @@ function readAiCredentialKey(env: Env): string | undefined {
   if (value === undefined) return undefined;
   if (!/^[A-Za-z0-9+/]{43}=?$/.test(value) || Buffer.from(value, 'base64').length !== 32) {
     throw new ConfigurationError('TICKTALE_AI_CREDENTIAL_KEY must be a base64-encoded 32-byte key');
+  }
+  return value;
+}
+
+/**
+ * subject 摘要密钥与 AI 主密钥同一套强度要求：学号只有「≤4 字母前缀 + 6–12 位数字」的空间，
+ * 弱密钥（可猜的口令、单字符）等于把摘要做成可离线枚举的字典，读日志或库的人能还原明文学号，
+ * 也能对任意学号做「是否已注册」判定。缺失仍然合法：插件照常装配，admit 一律 503。
+ * 错误信息只提变量名与格式要求，绝不回显密钥内容。
+ */
+function readVerificationSubjectKey(env: Env): string | undefined {
+  const value = readText(env, 'TICKTALE_VERIFICATION_SUBJECT_KEY');
+  if (value === undefined) return undefined;
+  if (!/^[A-Za-z0-9+/]{43}=?$/.test(value) || Buffer.from(value, 'base64').length !== 32) {
+    throw new ConfigurationError('TICKTALE_VERIFICATION_SUBJECT_KEY must be a base64-encoded 32-byte key');
   }
   return value;
 }

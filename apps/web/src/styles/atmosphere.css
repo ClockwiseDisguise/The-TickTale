@@ -16,7 +16,7 @@ h1, h2, h3, .profile-heading h1, .profile-avatar-card h2, .profile-details h2, .
 }
 button, input, textarea, select, small { font-family: var(--font-body); }
 button, strong, b, .field__label, .script-role__identity strong { font-weight: 500; }
-.entry-card p, .identity-card > p, .script-choice small, .selection-slot small, .seat-role { font-weight: 500; }
+.entry-card p, .identity-card > p, .selection-slot small, .seat-role { font-weight: 500; }
 .ability-description, .modal__body { font-size: 1rem; }
 .script-role__text { font-weight: 400; }
 .game-app h3, .game-app h4 { font-family: var(--font-body); font-weight: 500; }
@@ -255,9 +255,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .seat-name > span { color: var(--text); }
 .seat-name .seat-name__number { color: var(--muted); }
 .seat-name em { color: var(--blue); }
-.seat-role { color: var(--blue); }
-.seat-role--outsider { color: #a0efd0; }
-.seat-role--minion, .seat-role--demon { color: var(--danger); }
 .table-config__popover { background: var(--surface); border-color: #9db6ba; }
 .legend-dot { background: #c4d6cd; }
 .legend-dot--dead { background: #799396; }
@@ -273,7 +270,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .ability-description, .remaining-uses,
 .game-timeline p, .dawn-review > p, .special-decision > p,
 .checkbox-row, .settlement-heading p, .game-result p { color: var(--muted); }
-.script-choice small, .allocation-counts small,
+.allocation-counts small,
 .setup-readiness li, .selection-slot small, .game-waiting,
 .log-meta, .empty-log, .log-filters button, .queue-item small, .queue-item em,
 .state-control-list small, .declaration-role small, .nomination-stats, .vote-progress > span,
@@ -308,12 +305,11 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .script-role--selected > svg { color: var(--gold-bright); }
 .script-role__text { color: var(--text); }
 .script-role__identity small { color: var(--subtle); }
-.role-group__title { color: var(--gold-bright); }
+.role-group__title:not([data-tone]) { color: var(--gold-bright); }
 .role-group__title small { color: var(--muted); }
 .script-choice { background: var(--surface-soft); border-color: var(--line); border-radius: 5px; }
 .script-choice.is-active, .script-choice.is-selected { background: #17465d; border-color: var(--gold-bright); color: var(--gold-bright); }
 .script-choice.is-selected:disabled { opacity: 1; }
-.script-choice.is-selected small { color: var(--gold-bright); }
 .action-card { background: #103f58; border: 1px solid #d6aa58; border-radius: 6px; }
 .action-card .section-heading h3 { color: #ffe4a5; }
 .action-card--delegated { border-color: #d49569; }

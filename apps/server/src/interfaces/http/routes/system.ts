@@ -2,14 +2,18 @@ import { publicConfigSchema } from '@ticktale/protocol';
 import { sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
 
-export function handleSystemRoutes(
+export async function handleSystemRoutes(
   { res, method, path, url }: RouteRequest,
   deps: HttpDependencies,
-): boolean {
+): Promise<boolean> {
   if (method === 'GET' && path === '/api/config') {
-    sendJson(res, 200, publicConfigSchema.parse({
-      registrationMode: deps.registrationMode,
+    const admissionPlugins = (await deps.admissions.effective()).map(({ descriptor }) => ({
+      id: descriptor.id,
+      title: descriptor.title,
+      fields: descriptor.fields,
+      ...(descriptor.linkParam ? { linkParam: descriptor.linkParam } : {}),
     }));
+    sendJson(res, 200, publicConfigSchema.parse({ admissionPlugins }));
     return true;
   }
 

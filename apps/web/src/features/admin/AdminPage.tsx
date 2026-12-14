@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, Search, Shield } from 'lucide-react';
+import { RefreshCw, Search, Shield, ShieldClose } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
@@ -14,7 +14,7 @@ import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { PlayerProfileModal } from '../account/PlayerProfileModal';
 import { closeRoom, listAccounts, listRooms, resetAccountPassword, updateAccountEmail, updateAccountStatus } from './remoteTransport';
-import { InvitationCodes } from './InvitationCodes';
+import { AdmissionPanel } from './AdmissionPanel';
 import { AiPresets } from './AiPresets';
 import { AvatarFrames } from './AvatarFrames';
 import { BubbleThemes } from './BubbleThemes';
@@ -46,7 +46,7 @@ const validRoomFilters = (value: unknown): value is typeof roomFilters => isReco
   && isString(value.status) && ['', 'lobby', 'playing', 'finished', 'closed'].includes(value.status) && isOffset(value.offset);
 
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
-  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<Shield size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
+  if (profile.role !== 'admin') return <main className="account-main"><EmptyState icon={<ShieldClose size={30} />} title="没有后台管理权限" description="请使用管理员账号登录。" /><button className="button button--secondary" onClick={onHome}>返回上一页</button></main>;
   const scope = location.hash.slice(1).split(/[/?]/)[0] === 'admin' ? `admin:${profile.id}` : undefined;
   return <ViewStateProvider key={profile.id} scope={scope}><AdminWorkspace profile={profile} onHome={onHome} /></ViewStateProvider>;
 }
@@ -187,7 +187,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
-        : tab === 'invitations' ? <InvitationCodes /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
+        : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'status' ? <ServerStatus /> : <>
       <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '查看房间状态与成员，可按需解散房间。'}</p></div>
       <form className="admin-filters" onSubmit={event => {
         event.preventDefault();

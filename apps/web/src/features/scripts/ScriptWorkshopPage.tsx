@@ -7,6 +7,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
+import { useRemarkName } from '../friends/remarkStore';
 import { ScriptEditor } from './ScriptEditor';
 import { unavailableRoles } from './roles';
 import { scriptsApi } from './transport';
@@ -15,6 +16,11 @@ import './scripts.css';
 const SCRIPT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : '操作未完成，请稍后重试。');
 const sharedLabel = (script: CustomScriptDto) => (script.refCount > 1 ? `被 ${script.refCount} 人引用` : '仅你持有');
+
+/** 单独成组件，列表长度变化时不能在 map 里直接调 hook。 */
+function CreatorName({ script }: { script: CustomScriptDto }) {
+  return <>{useRemarkName(script.creatorId, script.creatorDisplayName ?? '已注销账号')}</>;
+}
 
 export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
   const importFieldId = useId();
@@ -141,9 +147,8 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
             <h3 title={script.name}>{script.name}</h3>
             <span className="script-card__shared">{sharedLabel(script)}</span>
           </header>
-          <p className="script-card__meta">{script.roles.length} 名角色 · {script.minPlayers}–{script.maxPlayers} 人 · 创建者 {script.creatorDisplayName ?? '已注销账号'}</p>
+          <p className="script-card__meta">{script.roles.length} 名角色 · {script.minPlayers}–{script.maxPlayers} 人 · 创建者 <CreatorName script={script} /></p>
           {unavailable.length > 0 && <p className="script-card__warning">含当前不可用角色：{unavailable.map(role => role.name).join('、')}</p>}
-          {script.derivedFromId && <p className="muted">副本，来源 id {script.derivedFromId}</p>}
           <div className="script-card__actions">
             <button type="button" className="button button--primary" onClick={() => setEditing({ script })}><PencilLine size={16} />编辑</button>
             <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>

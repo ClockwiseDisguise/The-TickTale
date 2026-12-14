@@ -5,7 +5,7 @@ import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, ROLES, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionIcon } from '../night/ActionIcon';
-import { RoleName, roleTone } from '../text/GameText';
+import { FactionRoleName, roleTone } from '../text/GameText';
 import type { Category, RoomSnapshot } from '../model';
 import { canPick, type Selection } from '../selection/types';
 
@@ -13,6 +13,7 @@ interface NightOrderNode {
   id: string;
   label: string;
   order: number;
+  category?: Category;
   tone?: 'good' | 'evil';
 }
 
@@ -39,12 +40,11 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     for (const plugin of officialCharacters) {
       const role = byKey.get(normalizeRoleId(plugin.id));
       if (!role) continue;
-      const tone = roleTone(role.category);
       if (plugin.firstNightOrder !== undefined && plugin.firstNightOrder > 0 && plugin.hooks.onFirstNight) {
-        firstNight.push({ id: role.id, label: role.name, order: plugin.firstNightOrder, tone });
+        firstNight.push({ id: role.id, label: role.name, order: plugin.firstNightOrder, category: role.category });
       }
       if (plugin.order !== undefined) {
-        otherNights.push({ id: role.id, label: role.name, order: plugin.order, tone });
+        otherNights.push({ id: role.id, label: role.name, order: plugin.order, category: role.category });
       }
     }
     firstNight.sort((a, b) => a.order - b.order);
@@ -69,7 +69,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
   const card = (role: Role) => {
     const selecting = selection?.kind === 'roles'; const eligible = !selecting || canPick(selection, role.id); const selected = selection?.selected.includes(role.id);
     return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => selecting && choose(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>
-      <RoleIcon role={role} /><span className="script-role__identity"><strong><RoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
+      <RoleIcon role={role} /><span className="script-role__identity"><strong><FactionRoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
   const renderOrderRow = (label: string, items: NightOrderNode[]) => (
@@ -79,7 +79,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
         {items.map(item => (
           <li key={item.id} className="script-night-order__item" title={item.label}>
             <span className="script-night-order__icon"><ActionIcon roleId={item.id} size={32} /></span>
-            <span className={`script-night-order__name${item.tone ? ` script-night-order__name--${item.tone}` : ''}`}>{item.label}</span>
+            <span className={`script-night-order__name${item.category ? ` script-night-order__name--${item.category}` : item.tone ? ` script-night-order__name--${item.tone}` : ''}`}>{item.label}</span>
           </li>
         ))}
       </ol>
@@ -93,7 +93,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;
       return <section className="role-group" key={category}>
-        <button className="role-group__title" id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => toggleCategory(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
+        <button className="role-group__title" data-tone={roleTone(category)} id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => toggleCategory(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
         <div id={contentId} className={`role-group__content${closed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${contentId}-title`} aria-hidden={closed} inert={closed}>
           <div className="role-group__clip"><div className="role-group__roles">{roles.filter(role => role.category === category).map(card)}</div></div>
         </div>
@@ -111,7 +111,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
                     <span key={rule.participantIds[index]} className="script-jinxes__role">
                       {index > 0 && <span className="script-jinxes__sep" aria-hidden="true">×</span>}
                       {role && <RoleIcon role={role} size={22} />}
-                      <strong>{role ? <RoleName id={role.id} /> : rule.participantIds[index]}</strong>
+                      <strong>{role ? <FactionRoleName id={role.id} /> : rule.participantIds[index]}</strong>
                     </span>
                   ))}
                 </div>

@@ -74,7 +74,6 @@
 .game-app[data-sky] .game-clock--urgent > strong { color: var(--danger); }
 .game-app[data-sky] .seat-name { color: var(--text); }
 .game-app[data-sky] .seat-name em { color: var(--muted); }
-.game-app[data-sky] .seat-role--outsider { color: var(--success); }
 .game-app[data-sky] .queue-item .queue-target { color: var(--success); }
 .game-app[data-sky] :is(.queue-item--active, .script-choice.is-selected) { background: var(--surface-raised); color: var(--gold-bright); border-color: var(--gold); }
 .game-app[data-sky] .queue-number { background: var(--surface-soft); color: var(--gold-bright); }
@@ -83,7 +82,7 @@
 .game-app[data-sky] .modal__heading h2 { color: var(--text); }
 .game-app[data-sky] :is(.button--secondary, .button--ghost, .selection-slot, .room-code) { border-color: var(--line); }
 .game-app[data-sky] .game-tabs > button.is-active { color: var(--gold-bright); }
-.game-app[data-sky] :is(.faction-label--good, .seat-role--townsfolk) { color: var(--blue); }
+.game-app[data-sky] .faction-label--good { color: var(--blue); }
 .game-app[data-sky] .faction-label--evil { color: var(--danger); }
 .game-app[data-sky] :is(.room-code, .table-config__popover, .game-box__content) { scrollbar-color: var(--line) var(--surface-soft); }
 

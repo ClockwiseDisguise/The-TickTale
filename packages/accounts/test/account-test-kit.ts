@@ -1,6 +1,14 @@
 import type { AccountId } from '@ticktale/core';
 import type { Account } from '../src/account.js';
 import { createAccountService } from '../src/account-service.js';
+import type {
+  AdmissionPlugin, AdmissionPluginState, AdmissionPluginStateRepository,
+} from '../src/admission/ports.js';
+import { createInvitationCodeAdmissionPlugin } from '../src/admission/plugins/invitation-code.js';
+import { createOpenAdmissionPlugin } from '../src/admission/plugins/open.js';
+import { createAdmissionRegistry } from '../src/admission/registry.js';
+import { createAdmissionSettings } from '../src/admission/settings.js';
+import type { AdmissionSettings } from '../src/admission/settings.js';
 import { createAvatarFrameService } from '../src/avatar-frames.js';
 import { createPasswordHasher } from '../src/auth/password.js';
 import { createSessionTokens } from '../src/auth/token.js';
@@ -43,6 +51,23 @@ function createCatalogTestRepository<T extends { readonly id: string; readonly d
     },
     async delete(id: string) {
       rows.delete(id);
+    },
+  };
+}
+
+/** 状态仓库替身只放测试侧：按 plugin_id upsert 并复制读写值，遵守真实适配器的端口契约。 */
+export function createMemoryAdmissionPluginStateRepository(): AdmissionPluginStateRepository {
+  const rows = new Map<string, AdmissionPluginState>();
+  return {
+    async list() {
+      return [...rows.values()]
+        .sort((left, right) => left.pluginId.localeCompare(right.pluginId))
+        .map((row) => ({ ...row }));
+    },
+    async set(pluginId, enabled, updatedBy, now) {
+      const state: AdmissionPluginState = { pluginId, disabledAt: enabled ? null : now, updatedAt: now, updatedBy };
+      rows.set(pluginId, state);
+      return { ...state };
     },
   };
 }
@@ -256,6 +281,15 @@ export function createAccountTestKit() {
       return Array.from({ length: 10 }, (_, index) => alphabet[(sequence * 7 + index * 3) % alphabet.length]).join('');
     },
   });
+  const admissionStates = createMemoryAdmissionPluginStateRepository();
+  const admissions = createAdmissionSettings({
+    registry: createAdmissionRegistry([
+      createInvitationCodeAdmissionPlugin({ invitationCodes }),
+      createOpenAdmissionPlugin(),
+    ]),
+    states: admissionStates,
+    now: () => clock.time,
+  });
   const sessionDeps = { accounts: repository, store, tokens, now: () => clock.time, lifetimeMs: 5000 };
   const sessions = createSessionService(sessionDeps);
   const frameRows = new Map<string, AvatarFrameRecord>();
@@ -286,7 +320,7 @@ export function createAccountTestKit() {
     repository,
     passwords,
     sessions,
-    invitationCodes,
+    admissions,
     frames: avatarFrames,
     themes: bubbleThemes,
     cardBacks,
@@ -297,6 +331,15 @@ export function createAccountTestKit() {
 
   return {
     accounts, sessions, repository, store, passwords, tokens, clock,
+    admissions, admissionStates,
+    /** 任意插件列表的启停设置；与 kit 共用同一份状态行，等价于同一张状态表。 */
+    admissionSettings(plugins: readonly AdmissionPlugin[]): AdmissionSettings {
+      return createAdmissionSettings({
+        registry: createAdmissionRegistry(plugins),
+        states: admissionStates,
+        now: () => clock.time,
+      });
+    },
     invitationCodes, invitationRepository, invitationRows,
     avatarFrames, avatarFrameRepository, frameRows,
     bubbleThemes, bubbleThemeRepository, themeRows,

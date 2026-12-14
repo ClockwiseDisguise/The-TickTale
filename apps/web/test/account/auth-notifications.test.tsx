@@ -14,7 +14,7 @@ beforeEach(() => {
   loginFailure = new TypeError('网络断开');
   captchaFailure = undefined;
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
-    if (path === '/api/config') return Response.json({ registrationMode: 'open' });
+    if (path === '/api/config') return Response.json({ admissionPlugins: [{ id: 'open', title: '公开注册', fields: [] }] });
     if (path === '/api/auth/captcha') {
       if (captchaFailure) throw captchaFailure;
       return Response.json(captcha);

@@ -9,11 +9,20 @@ function requirePersistentStorage(config: ServerConfig, operation: 'creation' | 
   }
 }
 
-export async function createAdministrator(config: ServerConfig, input: RegistrationInput, logger: Logger = consoleLogger): Promise<AccountProfile> {
+/** 运维命令是受信入口：不经过注册准入，强制装配 open 插件只为完成建号。 */
+export async function createAdministrator(config: ServerConfig, input: Omit<RegistrationInput, 'admission'>, logger: Logger = consoleLogger): Promise<AccountProfile> {
   requirePersistentStorage(config, 'creation');
-  const container = await createAccountContainer(config, logger);
-  try { return await container.accounts.register(input); }
-  finally { await container.close(); }
+  const provisioningConfig: ServerConfig = {
+    ...config,
+    registrationPlugins: [...new Set([...config.registrationPlugins, 'open'])],
+  };
+  const container = await createAccountContainer(provisioningConfig, logger, { skipAdmissionWarning: true });
+  try {
+    return await container.accounts.register({
+      ...input,
+      admission: { pluginId: 'open', credentials: {} },
+    });
+  } finally { await container.close(); }
 }
 
 /** 停用只走运维命令或管理员路由；重复执行会把遗留的待处理申请一并清掉。 */

@@ -6,7 +6,7 @@ const slowFiles = [
   "test/transport/**",
   "test/simulator/**",
   "test/{avatar-frames,bubble-themes,card-backs}.test.ts",
-  "test/infrastructure/{pglite,release-drain,release-bundle}.test.*",
+  "test/infrastructure/{pglite,release-drain,release-bundle,account-container}.test.*",
   "test/ai-player/{room-ai-matrix,quality-full-game,five-seat-sampling,saint-counterclaim}.test.ts",
   "test/rooms/game-archive.test.ts",
   "test/storyteller/ai-host.test.ts"

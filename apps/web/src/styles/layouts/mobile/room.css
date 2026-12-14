@@ -359,8 +359,9 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .role-group__roles .script-role__text { grid-column: 1 / -1; font-size: .875rem; line-height: 1.65; }
 .role-group__roles .script-role > svg { position: absolute; top: 14px; right: 14px; }
 .script-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
-.script-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 12px 6px; }
-.script-choice img { width: 65px; height: 65px; object-fit: contain; }
+.script-choice { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 8px 6px; }
+.script-choice img { width: 77px; height: 77px; object-fit: contain; }
+.script-choice__check { position: absolute; top: 6px; right: 6px; pointer-events: none; }
 .script-choice strong { overflow-wrap: anywhere; }
 .game-app[data-sky='night'] .game-sky__cutout { transform: scale(1); }
 .game-app[data-sky='night'] .game-sky__orb { transform: translateY(18px) rotate(0); }
@@ -406,10 +407,9 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app .time-fields { gap: 8px 10px; }
   .game-empty { min-height: 180px; padding: 24px 16px; }
   .script-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .script-choice { padding: 8px 4px; gap: 3px; }
-  .script-choice img { width: 38px; height: 38px; }
+  .script-choice { padding: 6px 4px; gap: 2px; }
+  .script-choice img { width: 44px; height: 44px; }
   .script-choice strong { font-size: .875rem; }
-  .script-choice small { font-size: .75rem; }
   .script-info__heading { gap: 10px; margin-bottom: 10px; }
   .script-info__heading > img, .script-info__icon { width: 44px; height: 44px; flex-shrink: 0; }
   .script-info__heading h2 { font-size: 1.125rem; }

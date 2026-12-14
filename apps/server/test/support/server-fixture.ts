@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
-import { createCredentialCipher, createPasswordHasher, type GameStatsRepository } from '@ticktale/accounts';
+import {
+  createCredentialCipher, createInvitationCodeAdmissionPlugin, createInvitationCodeService, createOpenAdmissionPlugin,
+  createPasswordHasher, type AdmissionPlugin, type GameStatsRepository,
+} from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import {
-  createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
+  createInMemoryAccountRepository, createInMemoryAdmissionPluginStateRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository, createInMemoryCustomScriptRepository, createInMemoryFriendRepository, createInMemoryInvitationCodeRepository,
   createInMemorySessionStore,
 } from '@ticktale/persistence';
@@ -26,17 +29,28 @@ export async function createTestServer(
   const config = readServerConfig({
     TICKTALE_STORAGE: 'memory', TICKTALE_AUTH_RATE_LIMIT: '1000',
     TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64'),
+    TICKTALE_REGISTRATION_PLUGINS: 'open',
     ...overrides.env,
   });
   const records = createMemoryRecordRepositories();
   const accountRepository = createInMemoryAccountRepository();
+  const invitationCodeRepository = createInMemoryInvitationCodeRepository();
+  // 插件与 AccountServices 必须共用同一邀请码服务实例，否则消耗与回滚会串到另一份仓库视图。
+  const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now: Date.now });
+  const assembled: readonly AdmissionPlugin[] = [
+    createInvitationCodeAdmissionPlugin({ invitationCodes }),
+    createOpenAdmissionPlugin(),
+  ];
   const services = createAccountServices(
     accountRepository, createInMemoryFriendRepository(),
     { ...records, stats: overrides.gameStatsRepository ?? records.stats },
-    createInMemoryInvitationCodeRepository(),
+    invitationCodeRepository,
     createInMemorySessionStore(),
     {
       sessionTtlMs: config.sessionTtlMs,
+      admissionPlugins: assembled.filter((plugin) => config.registrationPlugins.includes(plugin.descriptor.id)),
+      admissionPluginStateRepository: createInMemoryAdmissionPluginStateRepository(),
+      invitationCodes,
       aiSettingsRepository: createInMemoryAiSettingsRepository(),
       aiPresetRepository: createInMemoryAiPresetRepository(),
       avatarFrameRepository: createInMemoryAvatarFrameRepository(), bubbleThemeRepository: createInMemoryBubbleThemeRepository(), cardBackRepository: createInMemoryCardBackRepository(),

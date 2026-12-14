@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createAccountTestKit, password } from './account-test-kit.js';
 
 const admin = 'admin-account' as AccountId;
+const invitationAdmission = (code: string) => ({ pluginId: 'invitation-code', credentials: { code } });
 
 describe('registration invitation codes', () => {
   it('limits usage codes and releases a use when registration fails', async () => {
@@ -10,24 +11,24 @@ describe('registration invitation codes', () => {
     const invitation = await kit.invitationCodes.create({ kind: 'usage', maxUses: 1 }, admin);
 
     await kit.accounts.register({
-      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password, invitationCode: invitation.code,
+      username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', password, admission: invitationAdmission(invitation.code),
     });
     expect((await kit.invitationCodes.list()).invitations[0]?.usedCount).toBe(1);
 
     await expect(kit.accounts.register({
       username: 'alice', email: 'other@gmail.com', displayName: '另一个爱丽丝', password,
-      invitationCode: invitation.code,
+      admission: invitationAdmission(invitation.code),
     })).rejects.toMatchObject({ code: 'invitation-invalid' });
 
     const second = await kit.invitationCodes.create({ kind: 'usage', maxUses: 1 }, admin);
     await expect(kit.accounts.register({
       username: 'alice', email: 'other@gmail.com', displayName: '重复用户名', password,
-      invitationCode: second.code,
+      admission: invitationAdmission(second.code),
     })).rejects.toMatchObject({ code: 'username-taken' });
     expect((await kit.invitationCodes.list()).invitations.find((row) => row.id === second.id)?.usedCount).toBe(0);
 
     await kit.accounts.register({
-      username: 'bob', email: 'bob@gmail.com', displayName: '鲍勃', password, invitationCode: second.code,
+      username: 'bob', email: 'bob@gmail.com', displayName: '鲍勃', password, admission: invitationAdmission(second.code),
     });
     expect((await kit.invitationCodes.list()).invitations.find((row) => row.id === second.id)?.usedCount).toBe(1);
   });
