@@ -1,6 +1,6 @@
 """Build local, unicode-ranged WOFF2 fonts from official ChillJinshuSong OTFs.
 
-Usage: python scripts/assets/subset-display-font.py path/to/font.otf [--weight 400|500|900]
+Usage: python scripts/assets/subset-display-font.py path/to/font.otf [--weight 300|400|500|900]
 Requires fonttools[woff]. Original source and license: public/fonts/README.md.
 """
 from pathlib import Path
@@ -13,12 +13,12 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
-parser.add_argument('--weight', type=int, choices=(400, 500, 900), default=900)
+parser.add_argument('--weight', type=int, choices=(300, 400, 500, 900), default=900)
 args = parser.parse_args()
 source = args.source
 body = args.weight != 900
 family = 'TickTale Text' if body else 'TickTale Display'
-style = {400: 'Regular', 500: 'Medium', 900: 'Heavy'}[args.weight]
+style = {300: 'Light', 400: 'Regular', 500: 'Medium', 900: 'Heavy'}[args.weight]
 postscript = f'{family.replace(" ", "")}-{style}'
 prefix = f'ticktale-text-{args.weight}' if body else 'ticktale-display'
 css_name = f'fonts-text-{args.weight}.css' if body else 'fonts.css'

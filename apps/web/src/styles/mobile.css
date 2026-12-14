@@ -26,10 +26,8 @@
 @media (max-width: 600px) {
   :root {
     -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
-    /* The display face stays on the clock and story artwork. Use native
-       regular Chinese glyphs for small text and long reading sessions. */
-    --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
-    font-weight: 400;
+    /* Use the standard-width Light face for reading, Regular for controls. */
+    font-weight: 300;
     --phone-gutter: clamp(12px, 4.1vw, 16px);
     --phone-reading-line: 1.55;
   }
@@ -41,7 +39,11 @@
   .game-app, .account-main, .modal, .single-player-app {
     --font-display: var(--font-body);
   }
-  button, .button, .field__label, .game-tabs > button, .game-app .chat-contact, .game-app .journal-summary .game-text {
+  .game-app .script-role__text, .game-app .journal-summary .game-text,
+  .game-app .chat-contact, .clock-lobby :is(.clock-lobby__intro, .clock-story__copy > p) {
+    font-weight: 300;
+  }
+  button, .button, .field__label, .game-tabs > button, input, textarea, select {
     font-weight: 400;
   }
   .button--primary, .button--danger, .game-tabs > button[aria-selected='true'] { font-weight: 500; }

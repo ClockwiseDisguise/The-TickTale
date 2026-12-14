@@ -145,7 +145,7 @@
     padding-bottom: 6px; border-color: var(--phone-rule);
   }
   .archive-workspace :is(.journal-summary, .archive-chat p) {
-    font-size: .875rem; font-weight: 400; line-height: var(--phone-reading-line); color: var(--phone-copy);
+    font-size: .875rem; font-weight: 300; line-height: var(--phone-reading-line); color: var(--phone-copy);
   }
   .archive-workspace .archive-chat { padding-block: 8px; border-color: var(--phone-rule); }
   .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
