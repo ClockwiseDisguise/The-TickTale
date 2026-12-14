@@ -74,10 +74,10 @@ export function welcomeSnapshot(profile: UserProfile): GameSnapshot {
       votes: { [seatId(1)]: true, [seatId(2)]: true },
       hands: { [seatId(3)]: { raised: true, useDeadVote: false }, [seatId(5)]: { raised: false, useDeadVote: false } },
     },
-    voteResults: [{ actorId: seatId(2), targetId: seatId(7), votes: 2, ballots: { [seatId(1)]: true, [seatId(2)]: true } }],
-    nominated: [seatId(7)],
-    nominators: [seatId(2)],
-    candidateId: seatId(7),
+    voteResults: [],
+    nominated: [],
+    nominators: [],
+    candidateId: null,
     voteThreshold: 4,
   };
 }

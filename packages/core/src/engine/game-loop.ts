@@ -379,9 +379,12 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
           if (reference) break;
         }
       }
-      reference ??= { action: 'accept-nomination', targets: [request.nominator, request.nominee], nomineeRole: nominee.role, alive: nominee.alive,
-        drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned };
-      await confirmDayAction(ctx, '确认受理本次提名', reference);
+      // A role may add details (e.g. uses remaining) without replacing the nomination itself.
+      const confirmation = reference == null || (typeof reference === 'object' && !Array.isArray(reference) && !('action' in reference))
+        ? { ...reference, action: 'accept-nomination', targets: [request.nominator, request.nominee],
+            nomineeRole: nominee.role, alive: nominee.alive, drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned }
+        : reference;
+      await confirmDayAction(ctx, '确认受理本次提名', confirmation);
     }
     return (await resolveAcceptance(request)).result;
   };

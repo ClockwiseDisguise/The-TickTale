@@ -236,7 +236,7 @@ it('lets the backend determine execution without exposing a manual no-death over
   const send = vi.fn(() => true);
   render(<VotingPanel room={room} snapshot={{ ...hostSnapshot(), phase: 'day', dayStage: 'execution' }} send={send} begin={vi.fn()} now={1} />);
   expect(screen.queryByRole('button', { name: '处决，但未死亡' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '结算处决' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认处决' }));
   expect(send).toHaveBeenCalledWith({ type: 'execute' });
 });
 

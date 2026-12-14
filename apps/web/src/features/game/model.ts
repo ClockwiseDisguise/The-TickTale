@@ -28,7 +28,7 @@ export interface NightAction {
   effects?: string[]; information?: NightInformation; grantedByOther?: boolean;
   content?: CardContentDto;
 }
-export interface VoteResult { actorId?: string; targetId: string; votes?: number; tallyConcealed?: true; ballots?: Record<string, boolean> }
+export interface VoteResult { actorId?: string; targetId: string; votes?: number; result?: 'passed' | 'rejected'; tallyConcealed?: true; ballots?: Record<string, boolean> }
 export interface SelfRole { roleId: string; abilityRoleId?: string; abilityRoleIds?: string[]; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {

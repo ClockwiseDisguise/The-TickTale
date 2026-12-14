@@ -6,7 +6,7 @@ import { createTestRandom, createTestRegistry } from './test-kit.js';
 it('runs nomination hooks during uniform acceptance before debate and never repeats them at ballot start', async () => {
   const registry = createTestRegistry();
   let hooks = 0;
-  registry.register({ id: 'librarian', team: 'townsfolk', hooks: { onNomination: async ctx => {
+  registry.register({ id: 'librarian', team: 'townsfolk', dayAbilities: { nominationReference: () => ({ remaining: 1 }) }, hooks: { onNomination: async ctx => {
     hooks++;
     await ctx.storyteller.decide({ type: 'freeform', prompt: 'accept', schema: { parse: value => value } });
   } } });
@@ -21,6 +21,9 @@ it('runs nomination hooks during uniform acceptance before debate and never repe
   expect(game.snapshot({ kind: 'player', seat: 3 }).dayStage).toBe('accepting');
   await expect.poll(() => gateway.pending().length).toBe(1);
   expect((gateway.pending()[0]!.question as { prompt: string }).prompt).toBe('确认受理本次提名');
+  expect(gateway.pending()[0]!.question).toMatchObject({
+    reference: { action: 'accept-nomination', targets: [1, 2], nomineeRole: 'librarian', remaining: 1 },
+  });
   expect(hooks).toBe(0);
   game.answer(gateway.pending()[0]!.id, { confirmed: true }, true);
   await expect.poll(() => (gateway.pending()[0]?.question as { prompt?: string })?.prompt).toBe('accept');

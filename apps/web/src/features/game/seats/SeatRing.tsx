@@ -64,7 +64,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         <button type="button" aria-pressed={mobileList} onClick={() => onSeatViewChange('list')}>列表</button>
       </div>}
     </div>
-    {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)}提名 {name(nomination.targetId)}{votingId ? ` · 当前轮到 ${name(votingId)}投票` : ''}</p>}
+    {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)} 提名 {name(nomination.targetId)}{votingId ? ` · 正在为 ${name(votingId)} 计票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />

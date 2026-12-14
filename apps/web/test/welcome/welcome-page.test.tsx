@@ -93,7 +93,7 @@ it('switches the read-only live preview to the panel targeted by each spotlight 
   for (const [index, target] of ['seats', 'tabs', 'role', 'vote', 'chat', 'logs'].entries()) {
     expect(stage.querySelector(`[data-tour="${target}"]`), target).not.toBeNull();
     expect(screen.getByText(`步骤 ${index + 1} / 6`)).toBeTruthy();
-    if (target === 'vote') expect(stage.querySelector('[data-tour="vote"]')?.textContent).toContain('待处决最低票数');
+    if (target === 'vote') expect(stage.querySelector('[data-tour="vote"]')?.textContent).toContain('处决门槛');
     spotlightNext(1);
   }
   expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();

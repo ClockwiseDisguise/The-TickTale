@@ -14,8 +14,8 @@ import { Avatar } from '../../../shared/ui/Avatar';
 import { GameText, RoleName } from '../text/GameText';
 
 /** Shared ownership, timing and feedback for role interaction cards. */
-export function ActionFrame({ action, snapshot, now, title, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
-  action: NightAction; snapshot: RoomSnapshot; now?: number; title?: string; description?: string;
+export function ActionFrame({ action, snapshot, now, title, eventTitle, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
+  action: NightAction; snapshot: RoomSnapshot; now?: number; title?: string; eventTitle?: string; description?: string;
   submitted?: boolean; waiting?: string; className?: string; children: ReactNode; footer?: ReactNode; contentMode?: 'standard' | 'editor';
   specialEffects?: ReactNode; allowHostInspect?: boolean;
 }) {
@@ -44,9 +44,9 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const headerRoleId = abilityOwnership.headerRoleId;
   const evilSetup = ['__recognition', '__minions', '__demon', '__bluffs'].includes(headerRoleId);
-  const headerTitle = roleById(headerRoleId) ? <RoleName id={headerRoleId} />
+  const headerTitle = eventTitle ?? (roleById(headerRoleId) ? <RoleName id={headerRoleId} />
     : evilSetup ? <span className="game-text game-text--evil">{title ?? nightActionName(action)}</span>
-    : title ?? nightActionName(action);
+    : title ?? nightActionName(action));
   const header = <><div className="action-shell__role">{snapshot.viewer === 'storyteller' && actor && <Avatar profile={{ displayName: actor.name ?? actorName, avatar: actor.avatar }} size={56} />}{headerRoleId && <ActionIcon roleId={headerRoleId} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && <span className="action-shell__source" title={actorName}>{actorName}</span>}</div></div>{action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" compact />}</>;
   const frozenPrompt = snapshot.viewer === 'player' && !storyteller && (pending || accepted) ? roleSubmittedPrompt(action) : undefined;
   const waitingPrompt = !allowed && !pending && !accepted && snapshot.viewer === 'storyteller' && !storyteller ? roleWaitingText(action, copyViewer, chooserName) : undefined;
@@ -55,7 +55,7 @@ export function ActionFrame({ action, snapshot, now, title, description, submitt
     : undefined;
   const rawPromptText = frozenPrompt ?? waitingPrompt ?? description ?? grantedPlayerPrompt ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
   const promptText = stripRolePrefix(rawPromptText);
-  const abilityLead = abilityOwnership.usingAbilityRoleId
+  const abilityLead = !eventTitle && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
   const reselect = snapshot.viewer === 'player' && action.decision?.reselect && !pending && !accepted;

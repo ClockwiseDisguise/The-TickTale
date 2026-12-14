@@ -46,8 +46,8 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const [selection, setSelection] = useState<string | number | boolean>();
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
-  const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手'
-    : decision.type === 'confirmation' && reference.action === 'accept-nomination' ? '确认提名' : nightActionName(action);
+  const nomination = decision.type === 'confirmation' && reference.action === 'accept-nomination';
+  const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手' : nightActionName(action);
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked;
   const submit = (answer: Command['answer']) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
@@ -72,11 +72,14 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const reviewOwner = reference.action === 'reviewChoice' ? roleById(resolveAbilityOwnership(action, snapshot).headerRoleId)?.name ?? '玩家' : undefined;
   const footer = decision.type === 'confirmation' ? <div className="action-shell__footer-actions">
     {reviewOwner && <button className="button button--secondary button--wide" disabled={blocked} onClick={() => submit({ confirmed: false })}>让{reviewOwner}重新选择</button>}
-    <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认射击' : '确认行动'}</button>
+    <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{nomination ? '确认提名' : reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认射击' : '确认行动'}</button>
     </div>
     : form ? <button className="button button--primary button--wide" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
       onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" />确认发送</button> : undefined;
   const confirmation = decision.type === 'confirmation' ? confirmationPresentation(action, snapshot.seats.find(seat => seat.id === action.actorId)?.number) : undefined;
+  const [nominator, nominee] = confirmation?.targetSeats ?? [];
+  const prompt = nomination && nominator && nominee
+    ? `${seatName(snapshot, nominator)} 提名 ${seatName(snapshot, nominee)}` : confirmation?.prompt;
   const falseInformation = reference.reason === 'vortox' || reference.policy === 'false' || reference.truthPolicy === 'false';
   const malady = reference.reason === 'malady' || reference.drunk === true || reference.poisoned === true;
   const confirmationNotes = decision.type === 'confirmation' ? confirmationEffects(action, snapshot) : [];
@@ -87,8 +90,8 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const specialEffects = decision.type === 'confirmation'
     ? confirmationNotes.length ? <ul className="action-shell__effect-list">{confirmationNotes.map((note, index) => <li key={index}>{note}</li>)}</ul> : undefined
     : infoDeviation ? <ul className="action-shell__effect-list"><li>{infoDeviation}</li></ul> : undefined;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} title={title} description={confirmation?.prompt} submitted={submission.submitted} className="typed-decision-action" footer={footer} specialEffects={specialEffects}>
-    {decision.type === 'confirmation' ? <Confirmation action={action} snapshot={snapshot} />
+  return <ActionFrame action={action} snapshot={snapshot} now={now} title={title} eventTitle={nomination ? '确认提名' : undefined} description={prompt} submitted={submission.submitted} className="typed-decision-action" footer={footer} specialEffects={specialEffects}>
+    {confirmation ? <Confirmation presentation={confirmation} snapshot={snapshot} selfNomination={nomination && nominator === nominee} />
       : decision.type === 'registerPlayer' && decision.registration ? <>
         <p>本次查询：{seatName(snapshot, decision.registration.player)}</p>
       </> : form ? <>
@@ -185,9 +188,11 @@ function confirmationEffects(action: NightAction, snapshot: RoomSnapshot): strin
   return notes;
 }
 
-function Confirmation({ action, snapshot }: { action: NightAction; snapshot: RoomSnapshot }) {
-  const presentation = confirmationPresentation(action, snapshot.seats.find(seat => seat.id === action.actorId)?.number);
+function Confirmation({ presentation, snapshot, selfNomination }: {
+  presentation: ReturnType<typeof confirmationPresentation>; snapshot: RoomSnapshot; selfNomination: boolean;
+}) {
+  const seats = selfNomination ? presentation.targetSeats.slice(0, 1) : presentation.targetSeats;
   return <><ChoiceResultCard label="行动目标" seats={snapshot.seats} roleIds={presentation.roleIds.map(journalRoleId)}
-    playerIds={presentation.targetSeats.map(number => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number))} />
+    playerIds={seats.map(number => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number))} />
     {presentation.emptyChoiceText && <p>{presentation.emptyChoiceText}</p>}</>;
 }

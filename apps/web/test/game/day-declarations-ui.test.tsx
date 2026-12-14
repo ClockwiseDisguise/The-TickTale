@@ -120,10 +120,10 @@ it('shows acceptance without a ballot and distinguishes an actual execution from
   const snapshot = { ...voteSnapshot(), dayStage: 'accepting' as const };
   const props = { snapshot, room, send: () => true, begin() {}, now: 0 };
   const view = render(<VotingPanel {...props} />);
-  expect(screen.getByText('正在确认提名')).toBeTruthy();
+  expect(screen.getByText('确认提名')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '举手' })).toBeNull();
   view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, dayStage: 'complete', executedToday: true }} />);
-  expect(screen.getByText('今日已发生处决，等待说书人进入夜晚')).toBeTruthy();
+  expect(screen.getByText('今天已有人被处决。')).toBeTruthy();
 });
 
 it('renders a day storyteller confirmation while the public ceremony pauses voting', () => {

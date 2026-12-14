@@ -4,23 +4,22 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { voteSnapshot, room } from '../fixtures/snapshots';
 afterEach(cleanup);
-it('keeps simulation ballots editable past the configured deadline and explains manual settlement', () => {
+it('keeps simulation ballots editable past the configured deadline without host instructions', () => {
  const send = vi.fn(() => true);
  render(<VotingPanel snapshot={{ ...state(), manualProgression: true }} room={room} send={send} begin={() => {}} now={20000} />);
  expect(screen.queryByText('00:00')).toBeNull();
- expect(screen.getByText(/待办.*确认.*计票/)).toBeTruthy();
+ expect(screen.queryByText(/待办/)).toBeNull();
+ expect(screen.getByText(/计票前，你可以随时举手或放下/)).toBeTruthy();
  fireEvent.click(screen.getByRole('button', { name: '举手' }));
  expect(send).toHaveBeenCalledWith({ type: 'vote', yes: true, useDeadVote: false });
 });
 function state(){return {...voteSnapshot(),viewer:'player' as const,selfSeatId:'s1'};}
-it.each(['chat', 'nominations', 'accepting', 'debate', 'execution', 'complete'] as const)('keeps ballot buttons disabled during %s', stage => {
+it.each(['chat', 'nominations', 'accepting', 'debate', 'execution', 'complete'] as const)('hides ballot buttons during %s', stage => {
  const snapshot = { ...state(), dayStage: stage, nomination: undefined };
  const send = vi.fn(() => true);
  render(<VotingPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={9000} />);
  for (const name of ['举手', '放下']) {
-  const button = screen.getByRole('button', { name }) as HTMLButtonElement;
-  expect(button.disabled).toBe(true);
-  fireEvent.click(button);
+  expect(screen.queryByRole('button', { name })).toBeNull();
  }
  expect(send).not.toHaveBeenCalled();
 });
@@ -50,16 +49,16 @@ it('uses the private Butler latch for raise controls and keeps lowering availabl
  const view=render(<VotingPanel {...props} snapshot={snapshot}/>);
  expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(true);
  expect((screen.getByRole('button',{name:'放下'}) as HTMLButtonElement).disabled).toBe(false);
- expect(screen.getByText(/等待主人.*2号.*首次举手/)).toBeTruthy();
+ expect(screen.getByText(/主人.*2号.*举手后，你才能举手/)).toBeTruthy();
  // The master's visible hand stays down; reconnect still restores the server latch.
  view.rerender(<VotingPanel {...props} snapshot={{...snapshot,butlerVote:{master:'s2',unlocked:true}}}/>);
  expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(false);
- expect(screen.getByText(/主人已举手，本轮已解锁/)).toBeTruthy();
+ expect(screen.queryByText(/主人/)).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'举手'}));
  expect(props.send).toHaveBeenLastCalledWith({type:'vote',yes:true,useDeadVote:false});
  view.rerender(<VotingPanel {...props} snapshot={{...snapshot,nomination:{...snapshot.nomination!,votes:{s1:false},cursor:1},butlerVote:{master:'s2',unlocked:true}}}/>);
  expect((screen.getByRole('button',{name:'举手'}) as HTMLButtonElement).disabled).toBe(true);
- expect(screen.getByText(/本轮投票已确认/)).toBeTruthy();
+ expect(screen.getByText('本轮你未投票。')).toBeTruthy();
 });
 
 it('explains a missing Butler choice and lets a dead Butler follow ordinary ghost consent',()=>{

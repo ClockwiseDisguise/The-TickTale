@@ -65,7 +65,7 @@ it('returns to voting when a compact nomination picker loses its source form', (
   const initial = playerSnapshot({ phase: 'day', dayStage: 'nominations' });
   const store = mountCompact(initial);
   fireEvent.click(store.nav.getByRole('button', { name: '投票' }));
-  const source = screen.getByRole('button', { name: '选择要提名的玩家' });
+  const source = screen.getByRole('button', { name: '你想提名谁？' });
   fireEvent.click(source);
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
   expect(screen.getByRole('button', { name: '完成返回' })).toBeTruthy();
@@ -84,7 +84,7 @@ it('focuses the desktop storyteller on voting when dawn opens public chat', () =
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   act(() => store.replace({ ...initial, phase: 'day', dayStage: 'chat' }));
   expect(screen.getByRole('tab', { name: '提名投票' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: '进入提名' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '开放提名' })).toBeTruthy();
 });
 
 it('requires an explicit pick for the sole required player and keeps that draft synchronized', () => {

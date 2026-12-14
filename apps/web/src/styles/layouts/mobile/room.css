@@ -510,34 +510,27 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .dawn-review > h3 { margin-top: 8px; }
   .evil-knowledge { margin-block: 16px; padding: 12px; }
 
-  /* The optional blind-vote notice must not shift later items into fixed grid tracks. */
+  /* Nomination and voting */
   .game-app .voting-panel { gap: 14px; }
   .game-app .voting-panel .voting-heading h2 { font-size: 1.0625rem; }
   .game-app .voting-heading .game-clock > strong { font-size: 1rem; }
-  .game-app .voting-session { grid-template-rows: none; gap: 10px; }
+  .game-app .voting-session { gap: 10px; }
   .game-app .voting-metrics { align-items: center; border-color: var(--phone-rule); padding-block: 8px; }
   .game-app .voting-metrics > div { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
   .game-app .voting-metrics > div:last-child { align-items: baseline; justify-content: flex-end; }
   .game-app .voting-metrics :is(strong, output) { font-size: 1.125rem; }
-  .game-app .voting-nomination-counts :is(strong, output) { font-size: .875rem; }
   .game-app .voting-pair strong { font-size: .9375rem; }
   .game-app :is(.voting-pair strong, .voting-candidate strong, .voting-history-name) { white-space: normal; overflow-wrap: anywhere; }
-  .game-app .voting-notice { gap: 4px; padding: 4px 0 0; border: 0; background: transparent; }
-  .game-app .voting-notice > span { font-size: .8125rem; }
-  .game-app .voting-actions { border: 0; padding: 0; gap: 10px; }
   .game-app .voting-action-controls .button { height: auto; min-height: 44px; font-size: .875rem; }
   .game-app .voting-candidate { height: auto; padding: 4px 0; background: transparent; }
   .game-app .voting-action-controls .information-card.selection-choice { padding: 10px; }
   .game-app .voting-history { padding-top: 14px; border-top: 1px solid var(--phone-rule); }
-  .game-app .voting-history-scroll { height: auto; overflow: visible; scrollbar-gutter: auto; border: none; }
+  .game-app .voting-history-scroll { max-height: none; overflow: visible; scrollbar-gutter: auto; border: none; }
   .game-app .voting-history-scroll li {
     grid-template-columns: minmax(0, 1fr) auto minmax(4.5em, 28%); align-items: center;
     gap: 8px; min-height: 44px; padding: 8px 0; font-size: .875rem; border-color: var(--phone-rule);
   }
   .game-app .voting-history-scroll small { grid-column: auto; text-align: end; overflow-wrap: anywhere; }
-  .game-app .voting-rules { border-top: 1px solid var(--phone-rule); }
-  .game-app .voting-rules .game-disclosure__heading { font-size: .8125rem; color: var(--muted); }
-  .game-app .voting-history-empty { min-height: 64px; }
 
   .logs-heading {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;

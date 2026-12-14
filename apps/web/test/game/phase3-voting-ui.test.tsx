@@ -30,9 +30,10 @@ it('hides vote counts and other seats hands during Organ Grinder blind voting fo
   };
 
   render(<VotingPanel room={playerRoom} snapshot={blindPlayer} send={() => true} begin={() => {}} now={0} />);
-  expect(screen.getByText(/街头风琴手盲投进行中/)).toBeTruthy();
-  expect(screen.getByLabelText('本轮票数').textContent).toBe('盲投隐藏');
-  expect(screen.getByLabelText('当前处决候选').textContent).toContain('盲投阶段隐藏候选');
+  expect(screen.getAllByText(/盲投/)).toHaveLength(1);
+  expect(screen.queryByLabelText('本轮票数')).toBeNull();
+  expect(screen.queryByLabelText('当前处决候选')).toBeNull();
+  expect(screen.queryByLabelText('投票记录列表')).toBeNull();
 
   cleanup();
   const { container } = render(
@@ -54,6 +55,29 @@ it('hides vote counts and other seats hands during Organ Grinder blind voting fo
   };
   render(<VotingPanel room={stRoom} snapshot={stBlind} send={() => true} begin={() => {}} now={0} />);
   expect(screen.getByLabelText('本轮票数').textContent).toBe('2 票');
+});
+
+it('allows the Butler to vote blind without implying that the master raised a hand', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'vote', selfSeatId: 's1',
+    butlerVote: { master: 's2', unlocked: true }, tallyConcealed: true,
+    nomination: { actorId: 's1', targetId: 's3', order: ['s1','s2'], cursor: 0, visibility: 'blind', votes: {} } });
+  render(<VotingPanel room={playerRoom} snapshot={snapshot} send={() => true} begin={() => {}} now={0} />);
+  expect(screen.queryByText(/主人/)).toBeNull();
+  expect(screen.getByRole('button', {name:'举手'})).toHaveProperty('disabled', false);
+});
+
+it('counts remaining Banshee nominations even after death without offering a regular ballot', () => {
+  const base = playerSnapshot({ phase: 'day', dayStage: 'nominations', selfSeatId: 's1', nominators: ['s1'], nominated: ['s2'],
+    dayPolicy: { allowWhileDead: true, consumeDeadVote: false, maxNominationsPerDay: 2, maxVotesPerNomination: 2 } });
+  base.seats[0]!.alive = false;
+  const props = {room:playerRoom,send:()=>true,begin(){},now:0};
+  const view = render(<VotingPanel {...props} snapshot={base} />);
+  expect(screen.getByText('今天还可提名 1 次，每轮最多投 2 票。')).toBeTruthy();
+  expect(screen.getByRole('button',{name:'你想提名谁？'})).toHaveProperty('disabled',false);
+  expect(screen.queryByRole('button',{name:'投 2 票'})).toBeNull();
+  view.rerender(<VotingPanel {...props} snapshot={{...base, nominators:['s1','s1'], nominated:['s2','s3']}} />);
+  expect(screen.getByText(/今天的提名机会已用完/)).toBeTruthy();
+  expect(screen.queryByRole('button',{name:'发起提名'})).toBeNull();
 });
 
 it('supports Banshee 0/1/2 double voting while dead without consuming dead vote and shows public Banshee/Vizier icons', () => {
@@ -100,7 +124,7 @@ it('displays Golem single-nomination guidance before and after using nomination'
     dayPolicy: { allowWhileDead: false, consumeDeadVote: true, maxNominationsPerDay: 1, maxVotesPerNomination: 1 },
   };
   const { rerender } = render(<VotingPanel room={playerRoom} snapshot={before} send={() => true} begin={() => {}} now={0} />);
-  expect(screen.getByText(/魔像：整局仅可发起一次提名/)).toBeTruthy();
+  expect(screen.getByText(/你整局只能提名一次.*不是恶魔.*立即死亡/)).toBeTruthy();
 
   const after = {
     ...before,
@@ -108,6 +132,6 @@ it('displays Golem single-nomination guidance before and after using nomination'
     nominationCandidates: [],
   };
   rerender(<VotingPanel room={playerRoom} snapshot={after} send={() => true} begin={() => {}} now={0} />);
-  expect(screen.getByText(/魔像每局限提名一次/)).toBeTruthy();
-  expect(within(screen.getByLabelText('提名投票进程')).getByRole('button', { name: '发起提名' })).toHaveProperty('disabled', true);
+  expect(screen.getByText(/你已经用过本局唯一的提名机会/)).toBeTruthy();
+  expect(within(screen.getByLabelText('提名投票进程')).queryByRole('button', { name: '发起提名' })).toBeNull();
 });

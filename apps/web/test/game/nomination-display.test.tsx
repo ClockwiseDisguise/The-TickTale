@@ -5,6 +5,7 @@ import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { NominationDisplay } from '../../src/features/game/day/NominationDisplay';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { hostSnapshot, playerSnapshot, voteSnapshot, room } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 beforeEach(()=>vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
@@ -16,30 +17,38 @@ it('allows a fourth eligible nomination with five living players after three com
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={value=>{selection=value;}} send={send}/>);
  const nominate=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
  expect(nominate.disabled).toBe(true);
- fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
+ fireEvent.click(screen.getByRole('button',{name:'你想提名谁？'}));
  expect(selection).toMatchObject({kind:'players',eligible:['s4','s5']});
  act(()=>selection!.complete(['s4']));
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(nominate);
  expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});
- expect(screen.getByLabelText('当前提名次数').textContent).toBe('第 3 次');
- expect(screen.getByLabelText('总提名次数').textContent).toBe('5 次');
+ expect(screen.getByLabelText('当前提名次数').textContent).toBe('第 3 次提名');
+ expect(screen.queryByLabelText('总提名次数')).toBeNull();
  expect(screen.queryByText(/今日提名次数已用完/)).toBeNull();
- expect(screen.getByText('待处决最低票数').parentElement?.textContent).toBe('待处决最低票数3 票');
+ expect(screen.getByText('处决门槛').parentElement?.textContent).toBe('处决门槛3 票');
  const history=screen.getByRole('region',{name:'今日投票记录'});
- expect(history.querySelectorAll('small')[0]?.textContent).toBe('非唯一最高票');
- expect(history.querySelectorAll('small')[2]?.textContent).toBe('票数不足');
+ expect(history.querySelectorAll('small')[0]?.textContent).toBe('最高票持平');
+ expect(history.querySelectorAll('small')[2]?.textContent).toBe('未达门槛');
 });
 it.each([
- { name: 'an active nomination', snapshot: voteSnapshot(), current: 1, total: 7 },
- { name: 'an active nomination already present in the history', snapshot: voteSnapshot({ nominators: ['s2'], nominated: ['s7'] }), current: 1, total: 7 },
- { name: 'a dead player who already nominated', snapshot: playerSnapshot({ phase: 'day', dayStage: 'nominations', nominators: ['s1'], nominated: ['s2'], seats: playerSnapshot().seats.map(seat => ({ ...seat, alive: seat.id !== 's1' })) }), current: 1, total: 7 },
- { name: 'a dead player with an unused nomination', snapshot: playerSnapshot({ phase: 'day', dayStage: 'nominations', nominators: ['s1'], nominated: ['s2'], seats: playerSnapshot().seats.map(seat => ({ ...seat, alive: seat.id !== 's3' })) }), current: 1, total: 6 },
- { name: 'a new day', snapshot: playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2 }), current: 0, total: 7 },
-])('shows the daily total rather than remaining rounds for $name', ({ snapshot, current, total }) => {
+ { name: 'an active nomination', snapshot: voteSnapshot(), current: 1 },
+ { name: 'an active nomination already present in the history', snapshot: voteSnapshot({ nominators: ['s2'], nominated: ['s7'] }), current: 1 },
+ { name: 'a second nomination by the same player', snapshot: voteSnapshot({ nominators: ['s2'], nominated: ['s4'] }), current: 2 },
+ { name: 'a new day', snapshot: playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2 }), current: 0 },
+])('counts actual nominations for $name', ({ snapshot, current }) => {
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={() => {}} send={() => true} />);
- expect(screen.getByLabelText('当前提名次数').textContent).toBe(`第 ${current} 次`);
- expect(screen.getByLabelText('总提名次数').textContent).toBe(`${total} 次`);
+ expect(screen.queryByLabelText('当前提名次数')?.textContent).toBe(current ? `第 ${current} 次提名` : undefined);
+ expect(screen.queryByLabelText('今日投票记录')).toBeNull();
+});
+it('uses the original threshold and distinguishes a lower vote from a tie after the living count changes', () => {
+ const snapshot=voteSnapshot({dayStage:'execution', voteThreshold:2, candidateId:'s1',
+  voteResults:[{targetId:'s1',votes:5,result:'passed'},{targetId:'s2',votes:4,result:'rejected'},{targetId:'s3',votes:3,result:'rejected'}],
+  journal:[journalEntry(1,{type:'vote.settled',nominator:4,nominee:3,threshold:4,votes:3,result:'rejected',tied:false,invalidated:false},{day:1,phase:'day'})]});
+ render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={() => {}} send={() => true} />);
+ expect(screen.getByLabelText('当前处决候选').textContent).toContain('5 票');
+ expect(screen.queryByLabelText('上轮票数')).toBeNull();
+ expect([...screen.getByLabelText('投票记录列表').querySelectorAll('small')].map(row=>row.textContent)).toEqual(['未达门槛','未超过最高票','待处决']);
 });
 it.each(['already nominated','dead','paused','disconnected'] as const)('keeps the nomination guard for %s',reason=>{
  const snapshot=playerSnapshot({phase:'day',dayStage:'nominations'});
@@ -48,14 +57,15 @@ it.each(['already nominated','dead','paused','disconnected'] as const)('keeps th
  if(reason==='paused') snapshot.paused=true;
  if(reason==='disconnected') snapshot.network.connection='disconnected';
  render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={()=>{}} send={()=>true}/>);
- expect((screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement).disabled).toBe(true);
+ if(reason==='already nominated' || reason==='dead') expect(screen.queryByRole('button',{name:'发起提名'})).toBeNull();
+ else expect((screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement).disabled).toBe(true);
 });
 it('discards a nomination draft if the player was nominated while reviewing the choice', () => {
  const snapshot=playerSnapshot({phase:'day',dayStage:'nominations'});
  let selection!:Parameters<BeginSelection>[0]; const send=vi.fn(()=>true);
  const props={room,now:0,begin:(value:typeof selection)=>{selection=value;},send};
  const view=render(<VotingPanel {...props} snapshot={snapshot}/>);
- fireEvent.click(screen.getByRole('button',{name:'选择要提名的玩家'}));
+ fireEvent.click(screen.getByRole('button',{name:'你想提名谁？'}));
  act(()=>selection.complete(['s2']));
  view.rerender(<VotingPanel {...props} snapshot={{...snapshot,nominated:['s2']}}/>);
  const submit=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
@@ -72,8 +82,8 @@ it.each(['player','storyteller'] as const)('keeps public details in the sidebar 
 });
 it('rotates clockwise across seat one and clears at night',()=>{const initial=voteSnapshot();const view=render(<SeatRing {...ringProps} snapshot={initial}/>);const hand=view.container.querySelector<SVGElement>('.nomination-hand--target')!;const angle=parseFloat(hand.style.transform.slice(7));view.rerender(<SeatRing {...ringProps} snapshot={{...initial,nomination:{...initial.nomination!,cursor:1,votes:{s1:false}}}}/>);expect(parseFloat(hand.style.transform.slice(7))).toBeGreaterThan(angle);view.rerender(<SeatRing {...ringProps} snapshot={{...initial,phase:'night'}}/>);expect(view.container.querySelector('.nomination-display')).toBeNull();});
 it('retains final tally and resets for an explicitly supplied new nomination',()=>{const final=voteSnapshot({dayStage:'nominations',nomination:undefined,voteResults:[{actorId:'s2',targetId:'s7',votes:4}],candidateId:'s7'});const props={room,now:1000,begin(){},send:()=>true};const view=render(<VotingPanel {...props} snapshot={final}/>);expect(screen.getByLabelText('上轮票数').textContent).toBe('4 票');view.rerender(<VotingPanel {...props} snapshot={voteSnapshot()}/>);expect(screen.getByLabelText('本轮票数').textContent).toBe('0 票');});
-it('preserves confirmation before requesting backend execution and does not mutate seats',()=>{const snapshot=voteSnapshot({dayStage:'execution',nomination:undefined,candidateId:'s7'});let approve:(()=>void)|undefined;const send=vi.fn(()=>true);render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={()=>{}} send={send} confirm={(_t,_b,fn)=>{approve=fn;}}/>);fireEvent.click(screen.getByRole('button',{name:'结算处决'}));expect(send).not.toHaveBeenCalled();approve!();expect(send).toHaveBeenCalledWith({type:'execute'});expect(snapshot.seats[6]!.alive).toBe(true);});
-it('gives the storyteller phase controls without a player ballot',()=>{const send=vi.fn(()=>true);render(<VotingPanel snapshot={hostSnapshot({phase:'day',dayStage:'debate'})} room={room} now={1000} begin={()=>{}} send={send}/>);expect(screen.queryByRole('button',{name:'举手'})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'结束对话，进入投票'}));expect(send).toHaveBeenCalledWith({type:'startVote'});});
+it('preserves confirmation before requesting backend execution and does not mutate seats',()=>{const snapshot=voteSnapshot({dayStage:'execution',nomination:undefined,candidateId:'s7'});let approve:(()=>void)|undefined;const send=vi.fn(()=>true);render(<VotingPanel snapshot={snapshot} room={room} now={1000} begin={()=>{}} send={send} confirm={(_t,_b,fn)=>{approve=fn;}}/>);fireEvent.click(screen.getByRole('button',{name:'确认处决'}));expect(send).not.toHaveBeenCalled();approve!();expect(send).toHaveBeenCalledWith({type:'execute'});expect(snapshot.seats[6]!.alive).toBe(true);});
+it('gives the storyteller phase controls without a player ballot',()=>{const send=vi.fn(()=>true);render(<VotingPanel snapshot={hostSnapshot({phase:'day',dayStage:'debate'})} room={room} now={1000} begin={()=>{}} send={send}/>);expect(screen.queryByRole('button',{name:'举手'})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'开始投票'}));expect(send).toHaveBeenCalledWith({type:'startVote'});});
 it.each([
   { radius: 100, seatSize: 60, tipY: -76 },
   { radius: 70, seatSize: 24, tipY: -60.4 },

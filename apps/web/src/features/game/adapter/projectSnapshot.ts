@@ -299,7 +299,7 @@ export function projectSnapshot({
     ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
     voteResults: game?.nominations.flatMap<VoteResult>(item =>
       typeof item.votes === 'number'
-        ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
+        ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes, result: item.result, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
         : [],
     ) ?? [],
     nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],

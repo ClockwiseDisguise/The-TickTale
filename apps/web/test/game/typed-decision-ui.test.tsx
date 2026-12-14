@@ -342,12 +342,20 @@ it('does not present the generic preview remaining field as a Virgin ability for
 it.each([
  { title: '猎手公开声明', reference: { ability: 'slayer', role: 'mayor', alive: false, remaining: 0, target: 2 } },
  { title: '确认提名', reference: { action: 'accept-nomination', nomineeRole: 'mayor', alive: true, targets: [1, 2] } },
-] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ reference }) => {
+] as { title: string; reference: NonNullable<DecisionDto['reference']> }[])('keeps unrelated Mayor details out of $title', ({ reference, title }) => {
  const item = targetAction('Mayor');
  item.decision = { ...item.decision!, kind: 'storyteller', ownerSeat: undefined, roleId: 'mayor', type: 'confirmation', reference };
  render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
- expect(screen.getByRole('heading', { name: '镇长' })).toBeTruthy();
+ expect(screen.getByRole('heading', { name: title === '确认提名' ? '确认提名' : '镇长' })).toBeTruthy();
  expect(screen.getByRole('complementary', { name: '特殊提示' }).textContent).not.toMatch(/镇长|mayor|Mayor/);
+});
+
+it('names the nominator and nominee and confirms the original nomination', () => {
+ const {send,item}=open({type:'confirmation',reference:{action:'accept-nomination',targets:[1,2],nomineeRole:'mayor'}});
+ expect(document.querySelector('.action-shell__prompt')?.textContent).toBe('1号 玩家1 提名 2号 玩家2');
+ expect(screen.getByRole('complementary',{name:'特殊提示'}).textContent).toContain('当前行动不受任何特殊效果影响');
+ fireEvent.click(screen.getByRole('button',{name:'确认提名'}));
+ expect(send).toHaveBeenCalledWith({type:'answer', actionId:item.id,answer:{confirmed:true}});
 });
 
 it('confirms and announces a triggered Mayor victory', () => {

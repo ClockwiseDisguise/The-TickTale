@@ -65,7 +65,7 @@ it.each([false,true])('requires explicit ghost consent after real Slayer death a
 it('distinguishes connected pause, disconnected stale time and resumed countdown on both day clocks', () => {
  const snapshot=hostSnapshot({phase:'day',dayStage:'chat',paused:true,deadline:10000,pendingDeclaration:{actor:1,ability:'slayer',target:2,intentId:'fake-claim'}});
  const view=(s: typeof snapshot)=><><SeatRing snapshot={s} selection={null} onChoose={()=>{}} onSeat={()=>{}} onManage={()=>{}} now={0}/><VotingPanel snapshot={s} room={room} send={()=>true} begin={()=>{}} now={0}/></>;
- const ui=render(view(snapshot));expect(screen.getAllByText('已暂停，等待声明裁定')).toHaveLength(2);
- ui.rerender(view({...snapshot,network:{...snapshot.network,connection:'disconnected'}}));expect(screen.getAllByText('连接中断，等待同步')).toHaveLength(2);
+ const ui=render(view(snapshot));expect(screen.getByText('已暂停，等待声明裁定')).toBeTruthy();expect(screen.getByText('对局暂停 · 等待声明裁定')).toBeTruthy();
+ ui.rerender(view({...snapshot,network:{...snapshot.network,connection:'disconnected'}}));expect(screen.getByText('连接中断，等待同步')).toBeTruthy();expect(screen.getByText('连接中断，正在重连。')).toBeTruthy();
  ui.rerender(view({...snapshot,paused:false}));expect(screen.getAllByText('00:10')).toHaveLength(2);
 });
