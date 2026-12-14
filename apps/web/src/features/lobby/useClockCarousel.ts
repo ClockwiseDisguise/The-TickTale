@@ -27,10 +27,12 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     position.current = value;
     const element = root.current;
     if (!element) return;
-    element.dataset.position = String(value);
+    // The signed-out dial rests at zero. Keep the carousel ready on Play (slot 1).
+    const dialPosition = enabled ? value : 0;
+    element.dataset.position = String(dialPosition);
     // Keep animation writes on the moving elements, outside the inherited SVG styles.
     const direction = dialDirection.current;
-    if (rotor.current) rotor.current.style.transform = `rotate(${direction * value * 30}deg)`;
+    if (rotor.current) rotor.current.style.transform = `rotate(${direction * dialPosition * 30}deg)`;
     if (needle.current) needle.current.style.transform = `rotate(calc(var(--hand-bearing) + ${direction * hand.current.angle}deg))`;
     cards.current.forEach((card, index) => {
       const offset = wrappedOffset(index - value, count);
@@ -50,7 +52,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     }
     const next = modulo(Math.round(value), count);
     if (next !== selectedRef.current) { selectedRef.current = next; setSelected(next); }
-  }, [count, root]);
+  }, [count, enabled, root]);
 
   const finishEntrance = useCallback(() => {
     if (root.current) root.current.dataset.contentEntered = 'true';

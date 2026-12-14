@@ -96,7 +96,10 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     select(next);
     tabRefs.current[next]?.focus({ preventScroll: true });
   }
-  const dialStyle = { width: geometry.radius * 2, height: geometry.radius * 2, left: geometry.x - geometry.radius, top: geometry.y - geometry.radius };
+  const dialStyle = {
+    width: geometry.radius * 2, height: geometry.radius * 2, left: geometry.x - geometry.radius, top: geometry.y - geometry.radius,
+    '--clock-axis-y': `${geometry.y}px`,
+  };
   // Reserve space for the entire carousel, including its clipped side previews.
   const contentWidth = Math.min(900, Math.max(0, geometry.x - geometry.radius * CLOCK_RIM_EXTENT - 28));
   const deckStyle = geometry.compact ? undefined : { '--card-width': `${Math.min(490, contentWidth * .7)}px` } as CSSProperties;
@@ -177,7 +180,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     </div> : authForm}
 
     <div ref={stage} className="clock-stage" data-clock-gesture={signedIn ? 'dial' : undefined}>
-      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} entryNumbers={entries.map(item => item.dialNumber).join('')} /></div>
+      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} atZero={!signedIn} entryNumbers={entries.map(item => item.dialNumber).join('')} /></div>
       {signedIn && <div className="clock-focus" style={focusStyle} aria-hidden="true">
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
         <img src="/clock-lobby/divider-right.png" alt="" />

@@ -20,8 +20,8 @@ function foldedRing(radius: number, apexRadius: number, knots: readonly number[]
 }
 // Keep the outer edge fixed. The gap is measured between the gold arcs.
 const RIM_EDGE = 1064;
-const RIM_STROKE = 15;
-const RIM_GAP = 14;
+const RIM_STROKE = 11.5;
+const RIM_GAP = 15;
 const OUTER_RADIUS = RIM_EDGE - RIM_STROKE / 2;
 const INNER_RADIUS = OUTER_RADIUS - RIM_STROKE - RIM_GAP;
 export const CLOCK_RIM_EXTENT = RIM_EDGE / 1000;
@@ -52,9 +52,11 @@ export function ClockTextureRing() {
 export function ClockRadialRing() {
   return <svg className="clock-dial__radial" viewBox="-1000 -1000 2000 2000" fill="none" stroke="currentColor" strokeLinejoin="miter" strokeMiterlimit="6" focusable="false">
     <path d={RADIAL_PATH} strokeWidth="4.2" /><path d={RADIAL_INNER_PATH} strokeWidth="2" />
-    <circle r="882" strokeWidth="2.2" /><circle r="775" strokeWidth="2.2" />
+    {/* Break the rail and its spokes around each numeral, including the open centre of 0. */}
+    <circle r="882" strokeWidth="3.2" pathLength="360" strokeDasharray="18 12" strokeDashoffset="-6" />
+    <circle r="775" strokeWidth="3.2" />
     {SPOKES.map((angle, index) => <g key={angle} transform={`rotate(${angle})`}>
-      <path d="M 0 -532 V -948" strokeWidth="2" strokeDasharray={index % 2 ? '1 7' : '24 8 3 8'} strokeOpacity=".65" />
+      <path d={index % 2 ? 'M 0 -532 V -948' : 'M 0 -532 V -792'} strokeWidth="2" strokeDasharray={index % 2 ? '1 7' : '24 8 3 8'} strokeOpacity=".65" />
       {index % 2 ? <path d={`M ${point(966, -1.1)} L 0 -946 L ${point(966, 1.1)} M 0 -976 L 8 -966 L 0 -956 L -8 -966 Z`} strokeWidth="4.2" />
         : <path d="M 0 -991 Q 2 -967 15 -966 Q 2 -965 0 -949 Q -2 -965 -15 -966 Q -2 -967 0 -991 Z" fill="currentColor" stroke="none" />}
     </g>)}

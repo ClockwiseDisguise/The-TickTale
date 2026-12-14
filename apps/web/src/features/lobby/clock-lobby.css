@@ -129,7 +129,17 @@
     animation: clock-login-turn 1680ms linear both;
     animation-play-state: var(--clock-ambient-play-state, paused);
   }
+  .clock-dial[data-login-turn] .clock-dial__rotor {
+    animation: clock-login-index 680ms cubic-bezier(.35,0,.2,1) backwards;
+    animation-play-state: var(--clock-ambient-play-state, paused);
+  }
+  /* Restore IV only after the needle has left the zero mark. */
+  .clock-dial[data-login-turn] .clock-dial__departing-zero { display: inline; animation: clock-index-reveal 140ms 140ms reverse both; animation-play-state: var(--clock-ambient-play-state, paused); }
+  .clock-dial[data-login-turn] .clock-dial__departing-zero + .clock-dial__numeral { animation: clock-index-reveal 160ms 280ms backwards; animation-play-state: var(--clock-ambient-play-state, paused); }
 }
+@keyframes clock-index-reveal { from { opacity: 0; } to { opacity: 1; } }
+/* Offset the carousel's first step until the hand starts to move. */
+@keyframes clock-login-index { from { rotate: calc(-1 * var(--clock-turn)); } to { rotate: 0deg; } }
 /* Turn the hand's square carrier about the dial axis. The hand itself keeps its
    desktop or mobile bearing and the carousel can take over immediately. */
 @keyframes clock-login-turn {
@@ -151,19 +161,23 @@
 .clock-dial__texture { --orbit-duration: 360s; --orbit-direction: reverse; position: absolute; inset: 12%; color: var(--clock-metal); opacity: .5; }
 .clock-dial__texture > svg { display: block; width: 100%; height: 100%; }
 .clock-dial__engraving { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--clock-metal); pointer-events: none; }
-.clock-dial__engine-work { fill: none; stroke: currentColor; stroke-width: 1; opacity: .28; }
-.clock-dial__chapter-ring { fill: none; stroke: currentColor; opacity: .65; }
-.clock-dial__subdial { opacity: .72; }
-.clock-dial__subdial text { fill: #a6c9d7; font-family: Georgia, serif; font-size: 19px; letter-spacing: .12em; }
-.clock-dial__subdial .clock-dial__maker { font-size: 14px; letter-spacing: .25em; }
+.clock-dial__engine-work { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .46; }
+.clock-dial__chapter-ring { fill: none; stroke: currentColor; opacity: .85; }
+/* Leave room above the hand for the seconds dial and inscription on short screens. */
+.clock-dial__subdial { position: absolute; left: 29%; top: 50%; width: min(13%, calc(var(--clock-axis-y) * 2 / 3)); transform: translate(-50%, -140%); overflow: visible; color: var(--clock-metal); }
+.clock-dial__subdial > g { opacity: .72; }
+.clock-dial__seconds { font-size: 25px; font-variant-numeric: lining-nums tabular-nums; fill: var(--clock-muted); }
+.clock-dial__maker { font-family: Georgia, 'Times New Roman', serif; font-size: 14px; fill: currentColor; letter-spacing: .22em; }
 .clock-dial__subdial-hand { transform-box: view-box; transform-origin: 50% 50%; animation: clock-subdial-sweep 60s linear infinite; animation-play-state: var(--clock-ambient-play-state, paused); }
 @keyframes clock-subdial-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .clock-dial__rotor { position: absolute; inset: 0; transform: rotate(var(--clock-turn)); }
 .clock-dial__rotor > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.clock-dial__rotor > .clock-dial__radial { inset: 2%; width: 96%; height: 96%; color: var(--clock-metal); opacity: .68; }
-.clock-dial__numeral { font-family: Georgia, 'Times New Roman', serif; font-size: 128px; font-weight: 400; fill: var(--clock-numeral); stroke: #fff9ed; stroke-width: .35; }
+.clock-dial__rotor > .clock-dial__radial { inset: 2%; width: 96%; height: 96%; color: var(--clock-metal); opacity: .78; }
+.clock-dial__departing-zero { display: none; }
+.clock-dial__numeral, .clock-dial__departing-zero, .clock-dial__seconds { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; }
+.clock-dial__numeral, .clock-dial__departing-zero { font-size: 128px; font-variant-numeric: lining-nums; fill: var(--clock-numeral); stroke: #fff9ed; stroke-width: .35; }
 .clock-dial__hand { position: absolute; width: 6.02%; height: 40%; max-width: none; left: 46.99%; top: 12%; transform-origin: 50% 95%; transform: rotate(calc(var(--hand-bearing) + var(--hand-deflection))); color: var(--clock-paper); }
-.clock-focus { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 320px; color: var(--clock-accent); pointer-events: none; }
+.clock-focus { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 320px; color: var(--clock-accent); pointer-events: none; text-shadow: 0 1px 3px var(--clock-bg); }
 .clock-focus > svg { margin-bottom: 4px; }
 .clock-focus__english { font-family: Georgia, serif; font-size: .6875rem; letter-spacing: .26em; }
 .clock-focus > strong { color: var(--clock-paper); font-family: var(--font-display); font-size: clamp(1.8rem, 2.5vw, 2.6rem); letter-spacing: .12em; line-height: 1.3; }
@@ -174,6 +188,8 @@
 .clock-lobby__footer { position: relative; z-index: 3; display: flex; justify-content: flex-end; align-items: center; padding: 34px clamp(40px, 6.2vw, 100px) 22px; pointer-events: none; }
 .clock-lobby__footer > button { pointer-events: auto; min-height: 44px; padding: 8px 0 8px 16px; color: #cbbfa8; background: transparent; border: 0; font-size: .8125rem; }
 @media (min-width: 901px) {
+  .clock-focus { isolation: isolate; }
+  .clock-focus::before { content: ''; position: absolute; z-index: -1; inset: -8% 6% -12% -16%; background: radial-gradient(ellipse at 40% 50%, #192b34e6 12%, #192b3480 43%, transparent 68%); }
   /* Reserve breathing room from the viewport height, including browser chrome/zoom. */
   .clock-lobby { --clock-gutter: clamp(16px, calc((100dvh - 720px) / 4), 48px); display: grid; align-content: center; padding-block: var(--clock-gutter); overflow-x: clip; overflow-y: visible; }
   .clock-lobby__content { display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 60px - 2 * var(--clock-gutter)); }
@@ -246,7 +262,9 @@
   .clock-navigation > div { gap: 22px; }
   .clock-resume { margin-inline: 32px; }
   .clock-stage { position: relative; inset: auto; order: 2; flex: none; height: max(320px, calc(50vw + 20px)); margin-top: 12px; }
-  .clock-stage { --hand-bearing: 0deg; --clock-enter-x: 0px; --clock-enter-y: 24px; }
+  .clock-stage { --clock-turn: -30deg; --hand-bearing: 0deg; --clock-enter-x: 0px; --clock-enter-y: 24px; }
+  .clock-dial__subdial { left: 33%; top: 34%; transform: translate(-50%, -50%); }
+  .clock-dial__seconds { font-size: 30px; }
   .clock-focus { width: clamp(124px, calc(50vw - 48px), 220px); gap: 7px; }
   .clock-focus > svg { display: none; }
   .clock-focus > strong { font-size: 1.7rem; }
@@ -298,9 +316,8 @@
 @media (prefers-reduced-motion: reduce) {
   .clock-deck__arrival, .clock-lobby__welcome > p, .clock-lobby__welcome h1 > span { animation: none; }
   .clock-dial__face-arrival, .clock-dial__hand-arrival { animation: none; }
-  .clock-dial__rim, .clock-dial__texture, .clock-dial__inner { animation: none; }
+  .clock-dial__rim, .clock-dial__texture, .clock-dial__inner, .clock-dial__subdial-hand { animation: none; }
   .clock-dial__hand { transform: rotate(var(--hand-bearing)); }
-  .clock-dial__subdial-hand { animation-timing-function: steps(60, end); }
   .clock-story__bottom button { transition: none; }
   .clock-story { will-change: auto; }
   .clock-dial__rotor { will-change: auto; }

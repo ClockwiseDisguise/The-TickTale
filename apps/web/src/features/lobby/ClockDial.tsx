@@ -8,11 +8,42 @@ const ENGINE_LINES = Array.from({ length: 7 }, (_, band) => Array.from({ length:
   const radius = 680 + Math.sin(angle * 36 + band * .5) * 7 + band * 4;
   return `${point ? 'L' : 'M'} ${(Math.cos(angle) * radius).toFixed(2)} ${(Math.sin(angle) * radius).toFixed(2)}`;
 }).join(' ') + ' Z');
+
+const SECOND_MARKS = Array.from({ length: 12 }, (_, index) =>
+  <path key={index} transform={`rotate(${index * 30})`} stroke="currentColor"
+    d={index % 3 === 0 ? 'M 0 -121 V -134' : 'M 0 -127 V -134'} strokeWidth={index % 3 === 0 ? 2.8 : 2} />);
+
+function SecondsDial() {
+  return <svg className="clock-dial__subdial" viewBox="0 0 300 300" focusable="false">
+    <circle cx="150" cy="150" r="146" fill="#1e3038" fillOpacity=".92" />
+    <g transform="translate(150 150)">
+      <circle r="146" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle r="139" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      {SECOND_MARKS}
+      <g className="clock-dial__seconds" textAnchor="middle" dominantBaseline="central">
+        <text y="-100" dy="-2 4">60</text><text x="100" dy="-2 4">15</text>
+        <text y="100" dy="-2 4">30</text><text x="-100" dy="-2 4">45</text>
+      </g>
+      <text className="clock-dial__maker" y="180" textAnchor="middle">THE TICKTALE</text>
+      <path d="M -52 197 H -8 M 8 197 H 52 M 0 193 L 4 197 L 0 201 L -4 197 Z" fill="none" stroke="currentColor" />
+    </g>
+    <g className="clock-dial__subdial-hand">
+      <g transform="translate(150 150)">
+        <path d="M 0 -79 L 5 -66 L 0 -58 L -5 -66 Z M 0 -58 V 16 M 0 16 L 4 23 L 0 30 L -4 23 Z"
+          fill="none" stroke="var(--clock-numeral)" strokeWidth="2.4" />
+        <circle r="7" fill="var(--clock-metal)" /><circle r="3.5" fill="#172c37" />
+      </g>
+    </g>
+  </svg>;
+}
+
 /** Every ring and the vector hand are registered to the same off-screen center.
  * Rotate full-size HTML wrappers: SVG view-box origins can be displaced when
  * the viewBox begins at negative coordinates, as this dial's does.
  */
-export const ClockDial = memo(function ClockDial({ vertical = false, entryNumbers = '312' }: { vertical?: boolean; entryNumbers?: string }) {
+export const ClockDial = memo(function ClockDial({ vertical = false, atZero = false, entryNumbers = '312' }: {
+  vertical?: boolean; atZero?: boolean; entryNumbers?: string;
+}) {
   const dial = useRef<HTMLDivElement>(null);
   const metalId = useId();
   useEffect(() => {
@@ -57,17 +88,17 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
       <defs>
         <linearGradient id={metalId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ad834a" />
-          <stop offset=".25" stopColor="#ffe5a7" />
+          <stop offset=".25" stopColor="#f1d397" />
           <stop offset=".45" stopColor="#ddb774" />
           <stop offset=".7" stopColor="#a37b44" />
           <stop offset="1" stopColor="#efd193" />
         </linearGradient>
       </defs>
-      <circle r="986" fill="none" stroke={`url(#${metalId})`} strokeWidth="44" />
-      <circle r="968" fill="none" stroke="#78512b" strokeWidth="4" />
-      <circle r="964" fill="none" stroke="#0b171c" strokeWidth="4" />
-      <circle r="961" fill="none" stroke="#d0b078" strokeOpacity=".55" strokeWidth="1" />
-      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15}) translate(0 -986)`}>
+      <circle r="993" fill="none" stroke={`url(#${metalId})`} strokeWidth="30" />
+      <circle r="981" fill="none" stroke="#78512b" strokeWidth="3" />
+      <circle r="978" fill="none" stroke="#0b171c" strokeWidth="3" />
+      <circle r="974" fill="none" stroke="#d0b078" strokeWidth="2" />
+      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15}) translate(0 -993)`}>
         <path d="M -12 0 H -7 M 7 0 H 12" stroke="#fff3cf" strokeOpacity=".65" />
         <circle r="5" fill="var(--clock-copper)" stroke="#55432c" strokeWidth="1.5" />
         <path d="M -2 -2 L 2 2" stroke="#59452d" strokeWidth="1.2" />
@@ -84,57 +115,40 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     <div className="clock-dial__inner clock-dial__inner--chapter">
     <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">
       <g className="clock-dial__chapter-ring">
-        <circle r="726" strokeWidth="2.4" /><circle r="716" strokeWidth="1.4" /><circle r="657" strokeWidth="1.8" />
+        <circle r="726" strokeWidth="4.5" /><circle r="716" strokeWidth="2" /><circle r="657" strokeWidth="3.5" />
         {Array.from({ length: 72 }, (_, index) => <g key={index} transform={`rotate(${index * 5})`}>
-          <path d={index % 6 === 0 ? 'M 0 -716 L 0 -729 M -3 -733 L 0 -737 L 3 -733' : 'M 0 -719 L 0 -725'} strokeWidth={index % 6 === 0 ? 2.5 : 1.4} />
+          <path d={index % 6 === 0 ? 'M 0 -716 L 0 -729 M -3 -733 L 0 -737 L 3 -733' : 'M 0 -719 L 0 -725'} strokeWidth={index % 6 === 0 ? 3 : 2} />
         </g>)}
       </g>
     </svg>
     </div>
-    <svg className="clock-dial__engraving" viewBox="-1000 -1000 2000 2000" focusable="false">
-      <g className="clock-dial__subdial" transform="translate(-375 -310)">
-        <circle r="145" fill="#112731" fillOpacity=".55" stroke="currentColor" strokeWidth="2.2" />
-        <circle r="138" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <circle r="100" fill="none" stroke="currentColor" strokeWidth="1.2" />
-        {Array.from({ length: 60 }, (_, index) => <path key={index} d={`M 0 -${index % 5 === 0 ? 117 : 127} L 0 -135`} transform={`rotate(${index * 6})`} stroke="currentColor" strokeWidth={index % 5 === 0 ? 2.5 : 1.4} />)}
-        <text y="-72" textAnchor="middle">60</text><text x="78" y="7" textAnchor="middle">15</text><text y="85" textAnchor="middle">30</text><text x="-78" y="7" textAnchor="middle">45</text>
-        <svg x="-145" y="-145" width="290" height="290" viewBox="0 0 290 290">
-          <g className="clock-dial__subdial-hand">
-            <g transform="translate(145 145)">
-              <path d="M 0 24 L 0 -94 M -4 -86 L 0 -101 L 4 -86" fill="none" stroke="var(--clock-accent)" strokeWidth="2" />
-            </g>
-          </g>
-        </svg>
-        <circle r="7" fill="var(--clock-copper)" /><circle r="3" fill="#172c37" />
-        <text className="clock-dial__maker" y="182" textAnchor="middle">THE TICKTALE</text>
-        <path d="M -52 199 H -8 M 8 199 H 52 M 0 195 L 4 199 L 0 203 L -4 199 Z" fill="none" stroke="currentColor" />
-      </g>
-    </svg>
     <div className="clock-dial__rotor">
       <ClockRadialRing />
       <svg viewBox="-1000 -1000 2000 2000" focusable="false">
-        <circle r="952" fill="none" stroke="var(--clock-metal)" strokeWidth="2" />
+        <circle r="952" fill="none" stroke="var(--clock-metal)" strokeWidth="3.5" />
         <circle r="938" fill="none" stroke="var(--clock-metal)" strokeOpacity=".3" />
         <circle r="748" fill="none" stroke="var(--clock-metal)" strokeOpacity=".35" />
         {Array.from({ length: 120 }, (_, index) => {
           const angle = index * Math.PI / 60;
           const major = index % 10 === 0;
-          const inner = major ? 899 : index % 5 === 0 ? 915 : 925;
+          const inner = major ? 893 : index % 5 === 0 ? 906 : 918;
           return <line key={index} x1={-Math.cos(angle) * inner} y1={Math.sin(angle) * inner}
             x2={-Math.cos(angle) * 946} y2={Math.sin(angle) * 946}
-            stroke={major ? '#fff0bf' : '#bda675'} strokeWidth={major ? 4 : 1.8} />;
+            stroke={major ? '#fff0bf' : 'var(--clock-metal)'} strokeWidth={major ? 6 : index % 5 === 0 ? 4 : 2.6} />;
         })}
         {Array.from({ length: 12 }, (_, index) => {
-          const label = ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
+          const label = atZero && index === 0 ? '0' : ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
           // Place each numeral opposite the turn that brings it upright under the hand.
           const rotation = index * (vertical ? 30 : -30);
           return <g key={index} transform={`rotate(${rotation}) translate(${vertical ? '0 -837' : '-837 0'})`}>
+            {index === 0 && !atZero && <text textAnchor="middle" dominantBaseline="central" className="clock-dial__departing-zero">0</text>}
             <text textAnchor="middle" dominantBaseline="central" className="clock-dial__numeral">{label}</text>
             <path d="M -5 77 L 0 70 L 5 77 L 0 84 Z" fill="var(--clock-copper)" />
           </g>;
         })}
       </svg>
     </div>
+    <SecondsDial />
     </div>
     <div className="clock-dial__hand-arrival">
     <svg className="clock-dial__hand" viewBox="0 0 67 445" preserveAspectRatio="none" focusable="false" aria-hidden="true">
