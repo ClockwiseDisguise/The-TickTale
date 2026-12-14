@@ -9,11 +9,12 @@ import { hostSnapshot, pairAction, playerSnapshot, room, targetAction } from '..
 
 afterEach(cleanup);
 
-it.each([['Tinker', '发动能力'], ['Pacifist', '使其免死']])('submits the explicit %s ruling through the existing player-choice payload', (roleId, label) => {
+it.each([['Tinker', '让其死亡'], ['Pacifist', '使其免死']])('submits the explicit %s ruling through the existing player-choice payload', (roleId, label) => {
   const original = targetAction(roleId);
   const action: NightAction = { ...original, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...original.decision!, kind: 'storyteller', type: 'choosePlayer', min: 0, max: 1, candidates: [2] } };
   const send = vi.fn(() => true);
   render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={send} now={0} />);
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('2号 玩家2');
   expect(screen.queryByRole('button', { name: '选择 1 名玩家' })).toBeNull();
   expect((screen.getByRole('button', { name: '确认行动' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: label }));

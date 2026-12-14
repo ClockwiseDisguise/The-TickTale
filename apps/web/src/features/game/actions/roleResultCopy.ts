@@ -48,7 +48,7 @@ export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapsh
   if (id === 'mayor' && key === 'redirect') return `镇长能力触发，由${target}替死。`;
   if (id === 'zombuul') return key === 'pass' ? '今天白天有人死亡，僵怖今晚无法行动。' : key === 'surviveFirstDeath' ? '僵怖首次死亡后仍存活，但对外显示为死亡：' : key === 'kill' ? '僵怖选择杀害：' : undefined;
   if (id === 'shabaloth') return key === 'regurgitate' ? event.outcome === 'passed' ? '沙巴洛斯今晚未复活任何玩家。' : '沙巴洛斯吐出并复活了以下玩家：' : key === 'kill' ? '沙巴洛斯选择杀害：' : undefined;
-  if (id === 'pukka') return key === 'settlePoison' ? '普卡昨晚下毒的目标今晚死亡并解除旧毒：' : key === 'poison' ? '普卡选择下毒：' : undefined;
+  if (id === 'pukka') return key === 'settlePoison' ? '普卡昨晚下毒的目标是：' : key === 'poison' ? '普卡选择下毒：' : undefined;
   if (id === 'xaan' && key === 'poison-townsfolk') return '限的能力触发，所有镇民中毒：';
   if (id === 'witch' && key === 'curse-death') return '被女巫诅咒的玩家发起提名，立即死亡：';
   if (id === 'goon' && key === 'chosen') return `莽夫被${target}今晚首次选中，能力已触发：`;

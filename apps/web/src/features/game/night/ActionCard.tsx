@@ -1,5 +1,6 @@
 import { useActionSubmission } from './useActionDraft';
 import { TypedDecisionAction } from './TypedDecisionAction';
+import { TextInputAction } from './TextInputAction';
 import { RoundOptions } from './RoundOptions';
 import { useState, type ReactNode } from 'react';
 import { BookOpen, Moon } from 'lucide-react';
@@ -7,7 +8,7 @@ import { PairInformationAction } from './PairInformationAction';
 import { DirectTargetAction } from './DirectTargetAction';
 import { FortuneTellerAction } from './FortuneTellerAction';
 import { nightActionName } from './actionNames';
-import { ChoiceResultCard, DemonBluffsCard, InformationContent } from './NightInformation';
+import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, InformationContent } from './NightInformation';
 import type { Command, NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../selection/types';
@@ -25,7 +26,7 @@ import { Avatar } from '../../../shared/ui/Avatar';
 import { RoleListInformationAction } from '../actions/RoleListInformationAction';
 import { roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
-import { storytellerInformationState } from '../actions/actionReferenceCopy';
+import { confirmationPresentation, storytellerInformationState } from '../actions/actionReferenceCopy';
 import { ActionIcon } from './ActionIcon';
 import { GameText, RoleName } from '../text/GameText';
 
@@ -52,6 +53,7 @@ export function ActionCard(props: Props) {
   if (props.action.stage === 'complete') return <ReadOnlyAction {...props} />;
   const decision = props.action.decision;
   if (decision && (decision.type === 'chooseOption' || decision.group)) return <GroupChoiceAction key={decision.id} {...props} />;
+  if (decision?.type === 'textInput') return <TextInputAction key={decision.id} {...props} />;
   if (decision?.type === 'roleListInformation' && decision.roleListInformation) return <RoleListInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'subjectiveInformation' || decision?.type === 'fishermanAdvice') return <SubjectiveInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'informationPlan' || decision?.type === 'informationPlanFilter') return <InformationPlanAction key={`${decision.id}:${decision.informationPlan?.plan.revision ?? decision.informationPlanFilter?.revision}`} {...props} />;
@@ -116,15 +118,19 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
       footer: grimoireFooter,
     };
     return isHost
-      ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : <p>{formatActionCopy('host.no.effects')}</p>} />
+      ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : undefined} />
       : <ActionCardShell {...common} viewer="player" />;
   }
   const contentReceipt = roleUsesContentReceipt(action);
   const delivery = snapshot.viewer === 'storyteller' ? storytellerInformationState(action) : undefined;
   const hasOwnChoice = content?.type === 'selection' || content?.type === 'statement' || action.targets.length > 0 || action.roleTargets.length > 0;
+  if (copyViewer === 'player' && !info && !hasOwnChoice && content?.type !== 'grimoireReceipt') {
+    return <ActionCardShell viewer="player" header={header} prompt={null}
+      choice={<div className="action-shell__waiting"><p role="status">{roleEmptyChoiceText(action, 'player')}</p></div>} footer={null} />;
+  }
   const nightCompleted = action.phaseKey?.startsWith('N') && (action.cardStage === 'completed' || snapshot.phaseCompletions?.some(completion => completion.phaseKey === action.phaseKey));
   const playerFooter = info ? formatActionCopy('player.information.delivered') : content?.type === 'grimoireReceipt' ? content.completed ? '已查看' : '查看中'
-    : !hasOwnChoice ? formatActionCopy('player.idle') : formatActionCopy(nightCompleted ? 'player.night.complete' : contentReceipt ? 'player.content.accepted' : 'player.accepted');
+    : formatActionCopy(nightCompleted ? 'player.night.complete' : contentReceipt ? 'player.content.accepted' : 'player.accepted');
   const footer = snapshot.viewer === 'player' ? playerFooter
     : content?.type === 'grimoireReceipt' ? (content.completed ? '已展示' : '展示中')
     : delivery?.footer ?? action.result ?? formatActionCopy(action.cardStage === 'delivered' ? 'history.sent' : action.cardStage === 'skipped' ? 'history.skipped' : action.cardStage === 'failed' ? 'history.failed' : action.cardStage === 'waitingPlayer' ? 'host.wait.submit' : 'history.settled');
@@ -132,20 +138,26 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
+  const confirmation = copyViewer === 'storyteller' && action.decisionType === 'confirmation' && action.cardReference
+    ? confirmationPresentation(action, source?.number) : undefined;
+  const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer');
   const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!info!.sourceRoleId && !(info!.messageType === 'alignment' && info!.alignment))} />
     : content?.type === 'statement' ? <p>{content.text}</p>
     : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '你已完成今晚的魔典查看' : '你正在查看今晚的魔典')} seats={snapshot.seats} /></p></div>
+    : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)
+      ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
-    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p><GameText text={action.cardStage === 'waitingPlayer' && snapshot.viewer === 'storyteller' ? `等待 ${source ? playerName(source.number, source.name) : '玩家'} 完成选择` : action.status === 'waiting' ? '等待轮到本项行动…' : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
+    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot) : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';
   const actorLabel = storytellerActor ? '说书人' : source ? playerName(source.number, source.name) : '该玩家';
   const abilityLead = !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorLabel}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
   const promptNode = <>{abilityLead}<GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} /></>;
-  const common = { header, prompt: promptNode, choice, footer: <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>{footer}</p> };
-  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : <p>{action.status === 'waiting' ? '尚未轮到本项行动' : formatActionCopy('host.no.effects')}</p>} /> : <ActionCardShell {...common} viewer="player" />;
+  const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
+  const common = { header, prompt: waiting || choiceIsPrompt ? null : promptNode, choice, footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>{footer}</p> };
+  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : undefined} /> : <ActionCardShell {...common} viewer="player" />;
 }

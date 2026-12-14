@@ -1,6 +1,7 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { impaired } from '../ability/ability.js';
+import { secretTextQuestion } from '../ability/storyteller-questions.js';
 
 interface YaggababbleRecord { phrase: string; phraseKey: string; allowanceDay: number; deathAllowance: number; }
 const record = (ctx: PluginContext) => ctx.state.yaggababble as YaggababbleRecord | undefined;
@@ -8,8 +9,9 @@ async function initialize(ctx: NightContext): Promise<void> {
   if (record(ctx) || !ctx.self.alive || !ctx.ability.active) return;
   const phraseKey = `yaggababble.phrase:${ctx.ability.instanceId}`;
   await ctx.action.run('secretPhrase', async () => {
-    const phrase = await ctx.storyteller.decide({ type:'freeform', prompt:'牙噶巴卜：设定一个可以自然说出的秘密短语', reference:{phraseKey},
-      schema:{parse(value:unknown):string {if(typeof value!=='string'||!value.trim()||value.length>1000)throw new Error('秘密短语必须为1至1000字的非空文字');return value.trim();}} });
+    const phrase = await ctx.storyteller.decide(secretTextQuestion('给牙噶巴卜一句能自然说出口的短语。', phraseKey, {
+      label: '秘密短语', maxLength: 1000, multiline: true, submitLabel: '告知牙噶巴卜',
+    }));
     await ctx.update(d=>{d.state.yaggababble={phrase,phraseKey,allowanceDay:ctx.clock.dayNumber,deathAllowance:0} satisfies YaggababbleRecord;});
     await ctx.inform({type:'secretPhrase',phrase}); ctx.action.resolve({outcome:'effective'});
   });

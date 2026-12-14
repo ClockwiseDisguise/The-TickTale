@@ -1,5 +1,6 @@
 import type { NightAction } from '../model';
 import type { NightInformation } from '../night/types';
+import { organGrinderChoice } from './roleCopy';
 
 export type PlayerTimelineItem = {
   id: string;
@@ -18,7 +19,7 @@ const choiceResults: Readonly<Record<string, NightInformation['messageType']>> =
   Dreamer: 'dreamerRoles',
   Seamstress: 'sameAlignment',
 };
-const targetThenRole = new Set(['Gambler', 'Cerenovus', 'Pithag']);
+const targetThenRole = new Set(['Gambler', 'Cerenovus', 'Pithag', 'Summoner']);
 
 /** Compose authorized records for display; retain raw card IDs for commands and audit. */
 export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): PlayerTimelineItem[] {
@@ -27,11 +28,20 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
   const consumed = new Set<string>();
   for (const item of items) {
     const action = item.action;
-    if (!action?.actionId || !targetThenRole.has(action.roleId) || action.information
+    // The self target encodes an answer. Keep the original card and its targets, but show the intended choice.
+    if (action?.roleId === 'Organgrinder' && action.stage === 'complete' && !action.grantedByOther && !action.information
+      && action.content?.type === 'selection' && (action.cardStage === 'accepted' || action.cardStage === 'completed')) {
+      const text = action.targets.length ? organGrinderChoice.on : organGrinderChoice.off;
+      merged.set(item.id, { ...item, action: { ...action, content: { type: 'statement', text } } });
+      continue;
+    }
+    if (!action?.actionId || !targetThenRole.has(action.roleId) || action.information || action.grantedByOther || action.status === 'skipped'
+      || (action.roleId === 'Summoner' && item.phaseKey !== 'N3')
       || !(action.decision?.type === 'chooseRole' || action.stage === 'complete' && action.roleTargets.length > 0)) continue;
     const selections = items.filter(previous => previous.phaseKey === item.phaseKey && previous.action
       && previous.action.actionId === action.actionId && previous.action.actorId === action.actorId
       && previous.action.roleId === action.roleId && previous.action.stage === 'complete'
+      && !previous.action.grantedByOther && previous.action.status !== 'skipped'
       && previous.action.targets.length > 0 && !previous.action.roleTargets.length && !previous.action.information);
     if (selections.length !== 1 || merged.has(selections[0]!.id)) continue;
     const previous = selections[0]!;

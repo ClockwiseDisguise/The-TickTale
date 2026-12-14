@@ -38,9 +38,6 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const ownership = storyteller ? `由说书人处理${actor ? ` · 对应玩家：${actorName}` : ''}`
     : delegated ? '行动已超时，当前由说书人托管选择。'
     : `由${snapshot.selfSeatId === chooser?.id ? '你' : chooserName}选择`;
-  const waitingText = pending ? submittedText : delegated ? '行动已超时，由说书人托管选择'
-    : snapshot.viewer === 'storyteller' && !storyteller ? `等待 ${chooserName} 完成选择`
-    : waiting ?? (snapshot.viewer === 'player' ? '等待夜晚推进…' : roleWaitingText(action, copyViewer, chooserName));
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const headerRoleId = abilityOwnership.headerRoleId;
   const evilSetup = ['__recognition', '__minions', '__demon', '__bluffs'].includes(headerRoleId);
@@ -60,8 +57,11 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     : null;
   const reselect = snapshot.viewer === 'player' && action.decision?.reselect && !pending && !accepted;
   const prompt = <>{reselect && '请重新进行选择。'}{abilityLead}<GameText text={reselect ? promptText.replace(/^请重新进行选择。/, '') : promptText} seats={snapshot.seats} /></>;
-  const choice = allowed || pending || accepted || allowHostInspect ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText ?? ''} seats={snapshot.seats} /></p></div>;
-  const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : allowed || allowHostInspect ? footer ?? <span className="action-card__ownership">{ownership}</span> : <p role="status" className="action-shell__status--muted">{snapshot.viewer === 'storyteller' ? formatActionCopy('host.wait.submit') : formatActionCopy('player.idle')}</p>;
-  const common = { header, prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
-  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={<>{specialEffects}{action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : !specialEffects && <p>{formatActionCopy('host.no.effects')}</p>}</>} /> : <ActionCardShell {...common} viewer="player" />;
+  const waitingOnly = !allowed && !pending && !accepted && !allowHostInspect;
+  const waitingText = delegated ? '已由说书人代选。'
+    : waitingPrompt ?? waiting ?? (copyViewer === 'player' ? '请等待说书人。' : roleWaitingText(action, copyViewer, chooserName));
+  const choice = !waitingOnly ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText} seats={snapshot.seats} /></p></div>;
+  const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : waitingOnly ? null : footer ?? <span className="action-card__ownership">{ownership}</span>;
+  const common = { header, prompt: waitingOnly ? null : prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
+  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={specialEffects ?? (action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : undefined)} /> : <ActionCardShell {...common} viewer="player" />;
 }

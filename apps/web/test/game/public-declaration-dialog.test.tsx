@@ -70,7 +70,7 @@ describe('declaration review and publication', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith({type:'reviewDeclaration',id:'review',actorId:'2',value:1,yes:true,registration:{planId:'review-plan',revision:2,authorityRevision:'authority',choices:[{queryId:'query',identity:demon}]}});
     view.rerender(<DeclarationReviewDialog snapshot={{...snapshot,declarationReviewDetails:{...snapshot.declarationReviewDetails!,stage:'settling'}}} send={send} onContinue={()=>{}} />);
     expect(screen.queryByRole('button',{name:'射杀成功'})).toBeNull();
-    expect(screen.getByText('正在结算本次声明。')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('等待声明结果');
   });
 
   it('keeps true state and registration plans out of the author review UI', () => {

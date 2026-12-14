@@ -13,7 +13,6 @@ import { GameText, RoleName } from '../text/GameText';
 import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import type { DeckGroup } from '../actions/useActionDeck';
-import { formatActionCopy } from '../actions/actionCopy';
 import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
 import { DayAbilityCard, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
@@ -25,6 +24,13 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const phone = useViewportMatch(phoneViewportQuery);
   const role = roleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
+  // Kazali can be asked to assign minions before the first identity is delivered.
+  const setupChoice = snapshot.myAction;
+  if (!role && snapshot.phase === 'setup' && snapshot.viewer === 'player' && snapshot.selfSeatId
+    && setupChoice?.actorId === snapshot.selfSeatId && setupChoice.decision?.kind === 'choose'
+    && setupChoice.canAnswer && setupChoice.decision.canAnswer) {
+    return <div className="game-panel-body"><ActionCard action={setupChoice} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /></div>;
+  }
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
@@ -52,11 +58,14 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     const event = entry.event;
     if (nativeEventIds.has(entry.id) || (event.type !== 'choice.made' && event.type !== 'choice.passed')) continue;
     const phaseKey: TimelineItem['phaseKey'] = `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`;
+    const seats = event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats : [];
+    const roles = event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [];
     timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, eventId: entry.id, actionId: visibleActionId(entry.actionId), actorId: String(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
       cardStage: snapshot.phaseCompletions?.some(completion => completion.phaseKey === phaseKey) ? 'completed' : 'accepted',
       grantedByOther: event.grantedByOther,
       choiceOperation: event.choiceOperation, choiceIndex: event.choiceIndex, choiceTotal: event.choiceTotal,
-      targets: event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(String) : [], roleTargets: event.type === 'choice.made' && 'role' in event.selection ? [journalRoleId(event.selection.role)] : [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
+      content: { type: 'selection', seats, roles }, targets: seats.map(String), roleTargets: roles.map(journalRoleId),
+      targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
   }
   if (action) timeline.push({ id: action.id, phaseKey: action.phaseKey ?? currentPhase, action });
   if (snapshot.grimoire?.id && !timeline.some(item => item.phaseKey === currentPhase && item.action?.content?.type === 'grimoireReceipt')) {
@@ -82,13 +91,14 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     return { id, label, title: label, disabled: index > phaseIndex(currentPhase), cards: phaseCards };
   });
   const currentItem = cards.find(item => action && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
-  const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。' : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive)
-    : snapshot.phase === 'finished' ? '本局已结束。' : '夜晚技能将在轮到你的行动时开启。';
   const faction = snapshot.myRole?.faction ?? 'good';
   const extraAbilities = [...new Set([
     ...(snapshot.myRole?.abilityRoleIds ?? []),
     ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : []),
   ])].filter(id => id !== role.id).map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item);
+  const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。'
+    : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive, extraAbilities.map(item => item.id), snapshot.myRole?.remaining)
+    : snapshot.phase === 'finished' ? '本局已结束。' : '当前无需操作。';
   return <div className="game-panel-body"><div className="my-role-summary">
     <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><div className="my-role-meta"><span className={`faction-label faction-label--${faction}`}><GameText text={faction === 'good' ? '善良阵营' : '邪恶阵营'} /></span><span className={`role-category-label role-category-label--${role.category}`}>{CATEGORY_NAMES[role.category]}</span>{snapshot.myRole?.remaining !== undefined && <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span>}</div></div></div>
     <p className="ability-description">{role.text}</p>
@@ -118,11 +128,10 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
           targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], information: info,
         }} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const isCurrent = item.phaseKey === currentPhase;
-        const isDayOrDone = snapshot.phase === 'day' || snapshot.phase === 'finished';
+        const message = isCurrent ? idle : snapshot.journalStatus?.loadingEarlier ? '正在加载本阶段记录…' : '本阶段无行动或信息。';
         return <ActionCardShell viewer="player" header={<div className="action-shell__role"><RoleIcon role={role} size={56} /><div className="action-shell__identity"><h3><RoleName id={role.id} /></h3></div></div>}
-          prompt={isCurrent ? idle : '本阶段记录：'}
-          choice={<div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true">{isCurrent && isDayOrDone ? <Sun size={22} /> : <Moon size={22} />}</span><p>{isCurrent ? (snapshot.phase === 'night' ? (snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明' : '等待夜晚推进…') : snapshot.phase === 'finished' ? '本局已结束' : '已进入白天') : snapshot.journalStatus?.loadingEarlier ? '正在加载本阶段记录…' : '本阶段无行动或信息'}</p></div>}
-          footer={<p role="status" className="action-shell__status--muted">{formatActionCopy('player.idle')}</p>} />;
+          prompt={null} footer={null}
+          choice={<div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true">{item.phaseKey.startsWith('D') ? <Sun size={22} /> : <Moon size={22} />}</span><p role="status">{message}</p></div>} />;
       }} />
     </section>
     {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步当前行动。</p>}

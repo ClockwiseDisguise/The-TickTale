@@ -6,7 +6,7 @@ type Clock = { phase: 'night' | 'day'; day: number };
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 type Card = Mutable<ActionCard>;
 type Source = ChoicePresentation & { actorSeat?: number; roleId?: string; presentation?: ActionPresentationRef;
-  type?: string; systemId?: string;
+  type?: string; systemId?: string; textInput?: unknown;
   prompt?: string; grantedByOther?: true; reference?: StorytellerCardDetails['reference'];
   form?: { type?: string;
     plan?: { id: string; revision: number; options: readonly { id: string; message: unknown }[] } } };
@@ -87,10 +87,10 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const host = truth.get(key) ?? build(key, ref, clock, selection, source.systemId ? {...source,roleId:undefined} : source);
     Object.assign(host, choicePresentationFor(source));
     if (source.grantedByOther) host.grantedByOther = true;
+    const form = source.form?.type ?? (decision.kind === 'storyteller' && source.type === 'freeform' && source.textInput ? 'textInput' : undefined);
     if (host.viewer === 'storyteller') host.storytellerDetails = { ...host.storytellerDetails,
-      ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: source.form?.type ?? source.type };
-    const form = source.form?.type;
-    const family: CardFamily = form === 'grimoire' || form === 'savantInformation' || form === 'fishermanAdvice' ? 'editor'
+      ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: form ?? source.type };
+    const family: CardFamily = form === 'grimoire' || form === 'savantInformation' || form === 'fishermanAdvice' || form === 'textInput' ? 'editor'
       : form === 'confirmation' || form === 'informationPlanFilter' ? 'review'
       : form?.includes('Information') || form === 'information' || form === 'informationPlan' ? 'value' : 'target';
     host.family = family; host.stage = decision.kind === 'choose' ? 'waitingPlayer' : 'editing';

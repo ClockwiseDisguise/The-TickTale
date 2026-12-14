@@ -1,6 +1,7 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired } from '../ability/ability.js';
+import { secretTextQuestion } from '../ability/storyteller-questions.js';
 
 interface MezephelesRecord { word: string; phraseKey: string; pendingConvertSeat?: number; spent: boolean; }
 const record = (ctx: PluginContext) => ctx.state.mezepheles as MezephelesRecord | undefined;
@@ -8,8 +9,9 @@ async function initialize(ctx: NightContext): Promise<void> {
   if (record(ctx) || !ctx.self.alive || !ctx.ability.active) return;
   const phraseKey = `mezepheles.word:${ctx.ability.instanceId}`;
   await ctx.action.run('secretWord', async () => {
-    const word = await ctx.storyteller.decide({ type: 'freeform', prompt: '灵言师：设定一个不容易被偶然说出的秘密词', reference: { phraseKey },
-      schema: { parse(value: unknown): string { if (typeof value !== 'string' || !value.trim() || value.length > 200) throw new Error('秘密词必须为1至200字的非空文字'); return value.trim(); } } });
+    const word = await ctx.storyteller.decide(secretTextQuestion('给灵言师选一个不容易被无意说出的词。', phraseKey, {
+      label: '秘密词', maxLength: 200, multiline: false, submitLabel: '告知灵言师',
+    }));
     await ctx.update(d => { d.state.mezepheles = { word, phraseKey, spent: false } satisfies MezephelesRecord; });
     await ctx.inform({ type: 'secretWord', word });
     ctx.action.resolve({ outcome: 'effective' });

@@ -321,7 +321,7 @@ it.each(['information','registration'] as const)('holds the typed %s role answer
  const store=snapshotStore(hostSnapshot({queue:[action]}));vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
  render(<GameRoom room={room} onLeave={()=>{}} onProfile={()=>{}}/>);
  fireEvent.click(screen.getByRole('tab',{name:'能力决策'}));
- const trigger=screen.getByRole('button',{name:kind==='information'?/选择告知角色/:/选择登记角色/});trigger.focus();fireEvent.click(trigger);
+ const trigger=screen.getByRole('button',{name:kind==='information'?/选择告知角色/:/选择视作的角色/});trigger.focus();fireEvent.click(trigger);
  expect(screen.getByRole('tab',{name:'剧本信息'}).getAttribute('aria-selected')).toBe('true');
  expect((screen.getByRole('button',{name:/^图书管理员：/}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:/^小恶魔：/}));

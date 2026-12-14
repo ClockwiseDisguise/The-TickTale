@@ -28,6 +28,9 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const dreamer = decision.dreamerInformation;
   const goodRoles = dreamer?.goodRoles.filter(role => dreamer.pairs.some(pair => pair.goodRole === role)) ?? [];
   const savant = decision.savantInformation;
+  const savantEffect = savant?.truthPolicy === 'bothFalse' ? '涡流在场，两条信息都必须为假。'
+    : savant?.truthPolicy === 'unrestricted' ? '博学者醉酒或中毒，两条信息的真假不限。' : undefined;
+  const savantPrompt = savant && (savant.truthPolicy === 'oneTrue' ? '请给博学者写两条信息，一条真，一条假。' : '请给博学者写两条信息。');
   const artist = decision.artistInformation;
   const madness = decision.madness;
   const madRoleId = madness?.role && (ROLES.find(role => role.id.toLowerCase() === madness.role!.toLowerCase())?.id ?? madness.role);
@@ -51,6 +54,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}>确认发送</button>
     : ruling ? <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认行动</button> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
+    description={savantPrompt} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
     title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? rulingLabel : '告知信息'} footer={footer}>
     {dreamer && <>
       <p>目标：{dreamer.targetSeat}号</p>
@@ -62,7 +66,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     </>}
     {savant && <>
       {[first, second].map((text, index) => <div className="savant-information__field" key={index}>
-        <div className="savant-information__heading"><label htmlFor={`${fieldId}-${index}`}>{index === 0 ? '第一条信息' : '第二条信息'}</label><label className="savant-information__truth"><input type="checkbox" aria-label={index === 0 ? '第一条真实' : '第二条真实'} checked={savant.truthPolicy === 'bothFalse' ? false : truths[index]} disabled={blocked || savant.truthPolicy === 'bothFalse'} onChange={event => setTruths(current => index === 0 ? [event.target.checked, current[1]] : [current[0], event.target.checked])} />为真</label></div>
+        <div className="savant-information__heading"><label htmlFor={`${fieldId}-${index}`}>{index === 0 ? '第一条信息' : '第二条信息'}</label>{savant.truthPolicy !== 'bothFalse' && <label className="savant-information__truth"><input type="checkbox" aria-label={index === 0 ? '第一条真实' : '第二条真实'} checked={truths[index]} disabled={blocked} onChange={event => setTruths(current => index === 0 ? [event.target.checked, current[1]] : [current[0], event.target.checked])} />为真</label>}</div>
         <textarea id={`${fieldId}-${index}`} rows={2} maxLength={4096} disabled={blocked} value={text} onChange={event => index === 0 ? setFirst(event.target.value) : setSecond(event.target.value)} />
       </div>)}
     </>}

@@ -10,9 +10,10 @@ import { ChoiceResultCard } from '../night/NightInformation';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, diedToday, jugglerRemaining, unavailableReason, type PublicClaimRoleId } from './declarations';
 import { RoleName } from '../text/GameText';
 import { playerName } from '../text/playerName';
+import { isPrivateVisit, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
 
 export type DayAbilityKind =
-  | 'Artist' | 'Savant' | 'Fisherman' | 'Puzzlemaster'
+  | PrivateVisitKind
   | 'Slayer' | 'Moonchild' | 'Klutz' | 'Gossip' | 'Juggler'
   | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess';
 
@@ -53,11 +54,13 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   return kinds;
 }
 
-function abilityRemaining(snapshot: RoomSnapshot, backendId: string): number | undefined {
-  return snapshot.dayAbilities?.find(item => item.role.toLowerCase() === backendId.toLowerCase())?.remaining;
+type DayCardProps = Pick<PanelProps, 'snapshot' | 'begin' | 'send'>;
+
+export function DayAbilityCard({ kind, ...props }: DayCardProps & { kind: DayAbilityKind }) {
+  return isPrivateVisit(kind) ? <PrivateVisit {...props} kind={kind} /> : <DeclarationAbilityCard {...props} kind={kind} />;
 }
 
-export function DayAbilityCard({ kind, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { kind: DayAbilityKind }) {
+function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & { kind: Exclude<DayAbilityKind, PrivateVisitKind> }) {
   const [target, setTarget] = useState('');
   const [text, setText] = useState('');
   const [jugglerGuesses, setJugglerGuesses] = useState<{ id: string; roleId: string }[]>([]);
@@ -88,53 +91,19 @@ export function DayAbilityCard({ kind, snapshot, begin, send }: Pick<PanelProps,
   const blocked = snapshot.paused || remoteWriteBlocked(snapshot) || !!(declaration && (snapshot.pendingDeclaration || snapshot.pendingDeclarationReview));
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
   const living = snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => seat.id);
-  const stage = snapshot.dayStage;
   const seatLabel = (id: string) => {
     const seat = snapshot.seats.find(item => item.id === id);
     return seat ? playerName(seat.number, seat.name) : `${id}号`;
   };
 
-  const visitStageOk = stage === 'chat' || stage === 'nominations';
-
-  let promptText = meta?.prompt.replace('{n}', String(limit)) ?? '';
+  const promptText = meta?.prompt.replace('{n}', String(limit)) ?? '';
   let choice: ReactNode = null;
   let submitLabel = meta?.submitLabel ?? '发动能力';
   let canSubmit = false;
-  let disabledReason = declaration && unavailableReason(snapshot, declaration);
+  const disabledReason = declaration && unavailableReason(snapshot, declaration);
   let onSubmit = () => {};
 
-  const rem = abilityRemaining(snapshot, kind === 'DamselGuess' ? 'damsel' : kind.toLowerCase());
-  const exhausted = rem !== undefined && rem <= 0;
-
-  if (kind === 'Artist') {
-    promptText = '私访说书人，提出一个可以用「是 / 否 / 我不知道」回答的问题（每局限一次）：';
-    submitLabel = '向说书人提问';
-    choice = <label className="game-field"><span>提问内容</span><textarea rows={2} maxLength={4096} value={text} disabled={blocked || exhausted || submitted} onChange={e => setText(e.target.value)} placeholder="输入你想向说书人提出的是非问题…" /></label>;
-    disabledReason = exhausted ? '本局艺术家能力已使用。' : !visitStageOk ? '仅可在公聊或提名阶段私访说书人。' : undefined;
-    canSubmit = !disabledReason && !!text.trim();
-    onSubmit = () => { if (send({ type: 'privateVisit', key: 'artist', text: text.trim(), intentId: crypto.randomUUID() })) { setSubmitted(true); setText(''); } };
-  } else if (kind === 'Savant') {
-    promptText = '每天可私访说书人一次，获取两条信息（其中一条为真，一条为假）：';
-    submitLabel = '私访说书人';
-    choice = <p className="muted">点击下方按钮发起今日博学者私访，说书人将私密回复两条陈述。</p>;
-    disabledReason = exhausted ? '今日已私访过说书人。' : !visitStageOk ? '仅可在公聊或提名阶段私访说书人。' : undefined;
-    canSubmit = !disabledReason;
-    onSubmit = () => { if (send({ type: 'privateVisit', key: 'savant', intentId: crypto.randomUUID() })) setSubmitted(true); };
-  } else if (kind === 'Fisherman') {
-    promptText = '每局可私访说书人一次，获取一条帮助善良阵营获胜的行动建议：';
-    submitLabel = '请求行动建议';
-    choice = <p className="muted">点击下方按钮私访说书人，说书人将私密回复一条建议。</p>;
-    disabledReason = exhausted ? '本局渔夫能力已使用。' : !visitStageOk ? '仅可在公聊或提名阶段私访说书人。' : undefined;
-    canSubmit = !disabledReason;
-    onSubmit = () => { if (send({ type: 'privateVisit', key: 'fisherman', intentId: crypto.randomUUID() })) setSubmitted(true); };
-  } else if (kind === 'Puzzlemaster') {
-    promptText = '每局可私访说书人一次，猜测哪名玩家因你而醉酒；猜中将得知恶魔是谁：';
-    submitLabel = '提交醉酒猜测';
-    choice = <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []} label="选择猜测的醉酒玩家" disabled={blocked || exhausted || submitted} onChange={([id]) => setTarget(id ?? '')} />;
-    disabledReason = exhausted ? '本局解谜大师能力已使用。' : !visitStageOk ? '仅可在公聊或提名阶段私访说书人。' : undefined;
-    canSubmit = !disabledReason && !!target;
-    onSubmit = () => { if (send({ type: 'privateVisit', key: 'puzzlemaster', id: target, intentId: crypto.randomUUID() })) { setSubmitted(true); setTarget(''); } };
-  } else if (kind === 'Gossip') {
+  if (kind === 'Gossip') {
     choice = <label className="game-field"><span>造谣声明</span><textarea rows={2} maxLength={512} value={text} disabled={blocked || !!disabledReason || submitted} onChange={event => setText(event.target.value)} placeholder="例如：今天有两名玩家中毒。" /></label>;
     canSubmit = !!text.trim();
     onSubmit = () => { if (send({ type: 'publicClaim', text: text.trim(), intentId: crypto.randomUUID() })) setSubmitted(true); };
@@ -219,8 +188,7 @@ export function DayAbilityCard({ kind, snapshot, begin, send }: Pick<PanelProps,
     {promptText}
   </>;
 
-  const receipt = !declaration ? '已提交，等待结算'
-    : kind === 'Gossip' || kind === 'Goblin' || kind === 'Cultleader' ? '内容已提交' : '选择已提交';
+  const receipt = kind === 'Gossip' || kind === 'Goblin' || kind === 'Cultleader' ? '内容已提交' : '选择已提交';
   const footer = submitted
     ? <p role="status" className="action-shell__status--muted">{receipt}</p>
     : disabledReason

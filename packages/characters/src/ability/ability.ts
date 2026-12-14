@@ -1,4 +1,4 @@
-import type { FreeformQuestion, InformationForm, JsonValue, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
+import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
 /** Trusted characters read real status; simulated abilities never produce effects. */
@@ -174,13 +174,16 @@ async function learnFalseInformation(ctx: PluginContext, truth: GameInformation,
 }
 
 /** Shared acknowledgment for night effects and later day ceremonies. */
-export async function confirmAction(ctx: PluginContext, preview: JsonValue,
+export async function confirmAction(ctx: PluginContext, preview: JsonObject,
   options: string | { readonly prompt?: string } = {},
 ): Promise<void> {
-  const { prompt = '请确认本次行动；执行时将重新检查状态与保护' } = typeof options === 'string' ? { prompt: options } : options;
+  const { prompt = '请确认这次选择。' } = typeof options === 'string' ? { prompt: options } : options;
+  const impairment = preview.impaired === true
+    ? ctx.ability.mode === 'simulated' ? 'simulated' : ctx.self.status.poisoned ? 'poisoned' : ctx.self.status.drunk ? 'drunk' : undefined
+    : undefined;
   await ctx.storyteller.decide({
     type: 'freeform', prompt,
-    form: { type: 'confirmation' }, reference: preview,
+    form: { type: 'confirmation' }, reference: impairment ? { ...preview, impairment } : preview,
     schema: { parse(value: unknown) {
       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1 || (value as { confirmed?: unknown }).confirmed !== true) throw new Error('confirmation requires { confirmed: true }');
       return { confirmed: true as const };

@@ -66,7 +66,12 @@
 .action-shell__footer { height: var(--action-footer-height); min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; }
 .action-shell__footer .button { width: 100%; height: var(--action-footer-height); min-height: 0; }
 .action-shell__footer-actions { display: flex; align-items: center; gap: 10px; width: 100%; }
-.action-shell__footer-actions .button { flex: 1 1 0; }
+.action-shell__footer-actions .button { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: normal; line-height: 1.2; }
+@media (min-width: 601px) {
+  .action-shell--no-prompt > .action-shell__choice { --action-choice-height: auto; grid-row: 2 / 4; }
+  .action-shell--player.action-shell--no-footer > .action-shell__choice { grid-row-end: 5; }
+  .action-shell--storyteller.action-shell--no-footer > .action-shell__effects { grid-row: 4 / 6; height: auto; }
+}
 .remaining-uses-inline { color: var(--gold-bright); }
 .dawn-review__list { width: 100%; margin-bottom: auto; text-align: left; }
 .dawn-review__list .game-timeline { margin: 0; }
@@ -211,6 +216,7 @@
   }
   .game-app .action-shell__choice--merged { grid-row: auto; }
   .game-app .action-shell > .action-shell__choice.game-stack {
+    max-height: max(224px, 48dvh);
     padding: 12px 8px; gap: 10px; border: 0; border-radius: 6px;
     background: color-mix(in srgb, var(--surface-soft) 50%, transparent);
   }

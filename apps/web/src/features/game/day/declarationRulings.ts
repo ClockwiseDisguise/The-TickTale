@@ -63,7 +63,7 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
   if (!plan) return { note, options: [{ label }] };
   const query = plan.queries[0]!;
   if (!note && plan.queries.length === 1) {
-    const target = journalRoleName(query.actual.role);
+    const target = `${query.targetSeat} 号（${journalRoleName(query.actual.role)}）`;
     const shot = role === 'Slayer' && claim.type === 'slayer' && claim.target === query.targetSeat;
     const alignment = (role === 'Moonchild' || role === 'Klutz') && query.reading === 'alignment';
     if (shot || alignment) {
@@ -71,8 +71,9 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
       const yes = preferred(query, positive);
       const no = preferred(query, identity => !positive(identity));
       if (yes && no) return {
-        note: shot ? `${target}可以被视为恶魔，请决定本次射击是否命中。`
-          : `${target}可以被视为${query.actual.alignment === 'good' ? '邪恶' : '善良'}，请选择本次视作的阵营。`,
+        note: shot ? `${target}视为恶魔时，猎手的射击会命中。`
+          : role === 'Klutz' ? `${target}视为邪恶时，呆瓜所在的阵营会落败。`
+          : `${target}视为善良时，才会成为月之子今晚的死亡目标。`,
         options: [
           { label: shot ? '射杀成功' : '视为善良', registration: registration(plan, [yes]) },
           { label: shot ? '射杀失败' : '视为邪恶', registration: registration(plan, [no]) },

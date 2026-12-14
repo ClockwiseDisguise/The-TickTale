@@ -1,0 +1,132 @@
+import { gameInformationSchema, journalEventSchema, type GameInformation, type InformationOption, type InformationPlanForm } from '@ticktale/core';
+import type { ActionCardDto } from '@ticktale/protocol';
+
+type HostCard = Extract<ActionCardDto, { viewer: 'storyteller' }>;
+type Change = InformationPlanForm['registrationVariants'][number]['changes'][number];
+type Name = (seat: number) => string;
+type RoleName = (id: string) => string;
+const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+export const teamName = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
+
+/** The policy determines the constraint. A status alone never does. */
+export function informationConstraint(policy: unknown, message: GameInformation | undefined, role: string,
+  impairment?: unknown, alignment?: unknown): string | undefined {
+  const team = alignment === 'good' ? '善良阵营' : alignment === 'evil' ? '邪恶阵营' : '渔夫所在的阵营';
+  if (policy === 'unhelpful') return `涡流在场，这条建议不能帮助${team}获胜。`;
+  const numeric = message && 'count' in message;
+  const subjective = message?.type === 'artistAnswer' || message?.type === 'generalAdvantage' || message?.type === 'highPriestessPlayer';
+  if (policy === 'false' || policy === 'vortox') {
+    if (subjective) return '涡流在场，这次必须给出与判断不同的答案。';
+    return `涡流在场，这次必须给出错误的${numeric ? '数字' : '信息'}。`;
+  }
+  if (policy !== 'unrestricted' && policy !== 'malady') return;
+  const cause = impairment === 'poisoned' ? `${role}中毒，` : impairment === 'drunk' ? `${role}醉酒，`
+    : impairment === 'simulated' ? '该玩家并未真正拥有这项能力，' : '';
+  if (message?.type === 'fishermanAdvice' || alignment) return `${cause}这条建议不必有助于${team}获胜。`;
+  if (subjective) return `${cause}这次告知的答案可以与判断相同或不同。`;
+  return `${cause}这次可以给出任意可选${numeric ? '数字' : '信息'}。`;
+}
+
+function resultLabel(message: GameInformation): string | undefined {
+  if ('count' in message) return String(message.count);
+  if (message.type === 'sameAlignment') return message.yes ? '相同' : '不同';
+  if (message.type === 'demonAmongTwo') return message.yes ? '有' : '无';
+  if (message.type === 'villageIdiotAlignment') return message.alignment === 'good' ? '善良' : '邪恶';
+  if (message.type === 'shugenjaDirection') return message.direction === 'clockwise' ? '顺时针' : '逆时针';
+}
+
+function registrationText(change: Change, message: GameInformation, roleName: RoleName, name: Name): string {
+  const byTeam = change.reading === 'team' || ['demonAmongTwo', 'demonMinionDistance', 'balloonistPlayer', 'knightPlayers'].includes(message.type);
+  const as = change.reading === 'alignment' ? change.alignment === 'good' ? '善良' : '邪恶'
+    : byTeam ? teamName[change.team]
+    : roleName(change.role);
+  return `${name(change.targetSeat)}被视为${as}`;
+}
+
+/** Use the selected variant or the committed readings, never the union of alternatives. */
+function planEffects(reference: Record<string, unknown>, policy: unknown, role: string, example: GameInformation | undefined,
+  selected: GameInformation | undefined, changes: readonly Change[], roleName: RoleName, name: Name): string[] {
+  const constraint = informationConstraint(policy, example, role, reference.impairment);
+  const result = constraint ? [constraint] : [];
+  if (!selected || policy === 'malady') return result;
+  const herring = reference.decisiveRedHerring;
+  if (typeof herring === 'number' && selected.type === 'demonAmongTwo' && selected.yes
+    && selected.players.some(player => player.seat === herring) && !changes.some(change => change.team === 'demon')) {
+    result.push(`${name(herring)}是干扰项，这次结果由“无”变为“有”。`);
+  }
+  if (!changes.length) return result;
+  const truth = gameInformationSchema.safeParse(reference.truth);
+  const from = truth.success && truth.data.type === selected.type ? resultLabel(truth.data) : undefined;
+  const to = resultLabel(selected);
+  // An older plan may prove a changed single-valued result, but its first
+  // example cannot establish that a player or a combination was unavailable.
+  const key = JSON.stringify(gameInformationSchema.parse(selected));
+  const changed = Array.isArray(reference.registrationResults) ? reference.registrationResults.some(value => {
+    const parsed = gameInformationSchema.safeParse(value);
+    return parsed.success && JSON.stringify(parsed.data) === key;
+  }) : policy === 'information' && selected.type !== 'shugenjaDirection' && from && to && from !== to;
+  if (!changed) return result;
+  const readings = [...new Set(changes.map(change => registrationText(change, selected, roleName, name)))].join('、');
+  if (policy === 'vortox') result.push(`${readings}，这条信息因此为假。`);
+  else if (from && to && from !== to) result.push(`${readings}，这次结果由“${from}”变为“${to}”。`);
+  else result.push(`${readings}，因此可以告知这条信息。`);
+  return result;
+}
+
+export function informationPlanEffects(form: InformationPlanForm, raw: unknown, option: InformationOption | undefined, variantId: string | undefined,
+  role: string, roleName: RoleName, name: Name): string[] {
+  const reference = record(raw);
+  const variant = variantId && option?.registrationVariantIds.includes(variantId)
+    ? form.registrationVariants.find(value => value.id === variantId)
+    : option?.registrationVariantIds.length === 0 && form.registrationVariants.length === 1 ? form.registrationVariants[0] : undefined;
+  const exempt = Array.isArray(reference.exemptVariants) && (!variant || reference.exemptVariants.some(item => record(item).id === variant.id));
+  return planEffects(reference, exempt ? undefined : reference.reason, role, option?.message ?? form.plan.options[0]?.message,
+    option?.message, variant?.changes ?? [], roleName, name);
+}
+
+/** Return undefined for unrelated cards. The active editors supply their own effects. */
+export function informationHistoryEffects(card: HostCard, roleName: RoleName, name: Name): string[] | undefined {
+  const details = card.storytellerDetails;
+  const type = details.questionType;
+  if (type === 'informationPlanFilter') return [];
+  if (type === 'choosePlayer') {
+    // The room copies the final resolution onto every earlier choice in the
+    // action. A restriction on the answer did not invalidate the target pick.
+    const actual = journalEventSchema.safeParse(details.actualResult);
+    if (actual.success && actual.data.type === 'action.resolved' && actual.data.referenceMessage) return [];
+    return;
+  }
+  if (type !== 'informationPlan' && type !== 'subjectiveInformation' && type !== 'fishermanAdvice') return;
+  if (card.content.type !== 'information') return [];
+  const message = card.content.message;
+  const reference = record(details.reference);
+  const role = roleName(details.sourceRoleId ?? card.displayRoleId ?? '');
+  const actual = journalEventSchema.safeParse(details.actualResult);
+  const resolved = actual.success && actual.data.type === 'action.resolved' ? actual.data : undefined;
+  if (type !== 'informationPlan') {
+    const hint = details.specialHints?.find(value => value.startsWith('本次信息政策：'))?.slice('本次信息政策：'.length);
+    const policy = hint ?? reference.truthPolicy ?? (resolved?.reason === 'vortox' ? type === 'fishermanAdvice' ? 'unhelpful' : 'false'
+      : resolved?.reason === 'impaired' ? 'unrestricted' : undefined);
+    const note = informationConstraint(policy, message, role, reference.impairment, reference.alignment);
+    return note ? [note] : [];
+  }
+  const registrations = Array.isArray(details.registration) ? details.registration : [details.registration];
+  const changes = registrations.flatMap((value): Change[] => {
+    const event = journalEventSchema.safeParse(value);
+    if (!event.success || event.data.type !== 'registration.resolved') return [];
+    const { reading, seat, after, before, query } = event.data;
+    if (reading === 'status' || !('role' in after) || !('role' in before)) return [];
+    if (before[reading] === after[reading] && (reading !== 'role' || before.team === after.team)) return [];
+    return [{ targetSeat: seat, reading, purpose: query?.purpose, ...after }];
+  });
+  const exempt = Array.isArray(reference.exemptVariants) && reference.exemptVariants.some(item => {
+    const expected = record(item).changes;
+    return Array.isArray(expected) && expected.length === changes.length && expected.every(value => {
+      const match = record(value);
+      return changes.some(change => change.targetSeat === match.targetSeat && change.reading === match.reading && change.purpose === match.purpose
+        && change.role === match.role && change.team === match.team && change.alignment === match.alignment);
+    });
+  });
+  const policy = exempt ? undefined : reference.reason;
+  return planEffects(reference, policy, role, message, message, changes, roleName, name);
+}

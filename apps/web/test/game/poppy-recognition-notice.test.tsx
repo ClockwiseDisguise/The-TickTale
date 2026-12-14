@@ -13,7 +13,8 @@ it('shows the Poppy suppression notice and lets the storyteller confirm it', () 
     reference: { action: 'recognition-blocked', sourceRole: 'poppygrower', manualConfirmation: true } } };
   const send = vi.fn(() => true);
   render(<ActionCard action={action} snapshot={hostSnapshot()} send={send} host begin={() => {}} now={0} />);
-  expect(document.querySelector('.action-shell__prompt')?.textContent).toBe('收到罂粟种植者影响，邪恶势力在本夜不会相认');
+  expect(screen.getByLabelText('特殊提示').textContent).toContain('罂粟种植者在场，今晚恶魔和爪牙无法相认');
+  expect(screen.getByText('今晚不相认')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: action.id, answer: { confirmed: true } });
 });
@@ -32,5 +33,5 @@ it('retains the suppression explanation after confirmation', () => {
     decision: undefined, content: { type: 'selection' as const, seats: [], roles: [] },
     cardReference: { action: 'recognition-blocked', sourceRole: 'poppygrower', manualConfirmation: true } };
   render(<ActionCard action={action} snapshot={hostSnapshot()} send={() => true} host begin={() => {}} now={0} />);
-  expect(document.querySelector('.action-shell__prompt')?.textContent).toBe('收到罂粟种植者影响，邪恶势力在本夜不会相认');
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toBe('今晚恶魔与爪牙未相认。');
 });

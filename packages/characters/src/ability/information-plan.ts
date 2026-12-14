@@ -8,6 +8,8 @@ import { informationEqual } from '../validation/fake-info.js';
 export interface InformationOutcome {
   readonly reference: GameInformation;
   readonly truthful?: readonly GameInformation[];
+  /** A filter or mandatory registration can remove the unmodified reading from the draft. */
+  readonly unmodified?: { readonly truthful: readonly GameInformation[]; readonly arbitrary?: boolean };
   /** A role-specific solver may bind evidence to only the assertions it solved. */
   readonly messages?: readonly GameInformation[];
   readonly arbitrary?: boolean;
@@ -66,14 +68,20 @@ export async function registrationOutcomesByQuery(ctx: PluginContext, plan: Regi
     await current();
     candidates.set(query.id, [values[answer.candidateIndex]!]);
   }
+  const read = (identities: ReadonlyMap<string, RegisteredIdentity>) => {
+    const result = evaluate(identities);
+    const truthful = Array.isArray(result) ? result as readonly GameInformation[] : 'truthful' in result ? result.truthful : [result as GameInformation];
+    return { truthful, ...('arbitrary' in result ? { arbitrary: result.arbitrary } : {}) };
+  };
+  const unmodified = plan.queries.some(query => !candidates.get(query.id)!.some(value => identityKey(value) === identityKey(query.actual)))
+    ? read(new Map(plan.queries.map(query => [query.id, query.actual]))) : undefined;
   const results: InformationOutcome[] = [];
   const visit = (index: number, choices: RegistrationPlanChoice[], identities: Map<string, RegisteredIdentity>) => {
     const query = plan.queries[index];
     if (!query) {
-      const result = evaluate(identities);
-      const truthful = Array.isArray(result) ? result as readonly GameInformation[] : 'truthful' in result ? result.truthful : [result as GameInformation];
-      const reference = truthful[0] ?? fallback;
-      if (reference) results.push({ reference, truthful, choices, ...(!truthful.length ? { referenceKnown: false as const } : {}), ...(!Array.isArray(result) && 'arbitrary' in result ? { arbitrary: result.arbitrary } : {}) });
+      const result = read(identities);
+      const reference = result.truthful[0] ?? fallback;
+      if (reference) results.push({ reference, ...result, choices, ...(unmodified ? { unmodified } : {}), ...(!result.truthful.length ? { referenceKnown: false as const } : {}) });
       return;
     }
     for (const identity of candidates.get(query.id)!) {
@@ -125,6 +133,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const hasRuling = registration.queries.some(query => query.candidates.length > 1);
   const variants = new Map<string, { id: string; choices: readonly RegistrationPlanChoice[]; changes: InformationPlanForm['registrationVariants'][number]['changes'] }>();
   const rows: { message: GameInformation; variants: string[] }[] = [];
+  const exemptVariants = new Set<string>();
   for (const outcome of options.outcomes) {
     const truthful = outcome.truthful ?? [outcome.reference];
     const domain = outcome.messages ?? options.messages;
@@ -141,6 +150,9 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
       });
       variant = { id: `${registration.id}:v${variants.size}`, choices: outcome.choices, changes }; variants.set(key, variant);
     }
+    if (outcome.arbitrary || (malady && !forced && domain.every(value => truthful.some(message => informationEqual(value, message))))) {
+      exemptVariants.add(variant.id);
+    }
     for (const message of messages) {
       let row = rows.find(row => informationEqual(row.message, message));
       if (!row) { row = { message, variants: [] }; rows.push(row); }
@@ -155,34 +167,35 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const planOptions: InformationOption[] = rows.map((row, index) => ({ id: `${id}:o${index}`, message: row.message,
     registrationVariantIds: hasRuling ? [...row.variants].sort(rank) : [] }));
   const defaultVariantByOption = Object.fromEntries(planOptions.flatMap(option => option.registrationVariantIds[0] ? [[option.id, option.registrationVariantIds[0]]] : []));
-  const interferenceSources = hasRuling && planOptions.length > 1
-    ? [...new Map(
-      planOptions.flatMap(option => {
-        const defaultId = defaultVariantByOption[option.id];
-        const changes = defaultId ? byId.get(defaultId)?.changes ?? [] : [];
-        return changes.flatMap(change => {
-          const query = registration.queries.find(candidate => candidate.id === change.queryId);
-          const roleId = query?.actual.role ?? ctx.players.find(player => player.seat === change.targetSeat)?.role;
-          return roleId ? [[change.targetSeat, { seat: change.targetSeat, roleId }] as const] : [];
-        });
-      }),
-    ).values()].sort((a, b) => a.seat - b.seat)
-    : [];
+  // History retains the delivered message, not the option ID. Only mark messages
+  // that were unavailable under the same policy without registration changes.
+  // A single example in "actual" is not the full truth set for e.g. Steward.
+  const unmodified = options.outcomes[0]?.unmodified;
+  const registrationResults = (malady && !forced) || unmodified?.arbitrary ? [] : rows.filter(row => {
+    if (row.variants.some(id => !byId.get(id)!.changes.length)) return false;
+    if (!unmodified) return true;
+    const trueWithoutChanges = unmodified.truthful.some(message => informationEqual(message, row.message));
+    return forced ? trueWithoutChanges : !trueWithoutChanges;
+  }).map(row => row.message);
   const defaultOptionId = planOptions.length === 1 ? planOptions[0]!.id : undefined;
   const plan: InformationPlan = { id, revision: registration.revision, actionId: ctx.action.id!, options: planOptions, defaultVariantByOption,
     ...(defaultOptionId ? { defaultOptionId } : {}) };
   const form: InformationPlanForm = { type: 'informationPlan', plan,
-    registrationVariants: hasRuling ? [...variants.values()].map(({ id, changes }) => ({ id, changes })) : [] };
+    registrationVariants: hasRuling || registrationResults.length ? [...variants.values()].map(({ id, changes }) => ({ id, changes })) : [] };
   const schema = { parse(value: unknown): InformationPlanAnswer {
     resolveInformationPlanAnswer(plan, value);
     const answer = value as InformationPlanAnswer;
     return { planId: answer.planId, revision: answer.revision, optionId: answer.optionId,
       ...(answer.registrationVariantId === undefined ? {} : { registrationVariantId: answer.registrationVariantId }) };
   } };
-  const forcedReference = forced && options.outcomes.some(outcome => !outcome.arbitrary);
+  const constrained = (forced || malady) && rows.some(row => row.variants.some(id => !exemptVariants.has(id)));
+  const reason = !constrained ? 'information' : forced ? 'vortox' : malady ? 'malady' : 'information';
+  const impairment = ctx.ability.mode === 'simulated' ? 'simulated' : ctx.self.status.poisoned ? 'poisoned' : ctx.self.status.drunk ? 'drunk' : undefined;
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
-    reference: { reason: forcedReference ? 'vortox' : malady ? 'malady' : 'information', ...(options.actual ? { truth: options.actual } : {}),
-      ...(interferenceSources.length ? { interferenceSources } : {}), ...(options.referenceDetails ?? {}) } });
+    reference: { reason, ...(options.actual ? { truth: options.actual } : {}),
+      ...(reason === 'malady' && impairment ? { impairment } : {}),
+      ...(constrained && exemptVariants.size ? { exemptVariants: form.registrationVariants.filter(variant => exemptVariants.has(variant.id)) } : {}),
+      ...(registrationResults.length ? { registrationResults } : {}), ...(options.referenceDetails ?? {}) } });
   const selected = resolveInformationPlanAnswer(plan, answer);
   const row = rows[planOptions.findIndex(option => option.id === selected.id)]!;
   const variant = byId.get(answer.registrationVariantId ?? defaultVariantByOption[selected.id] ?? row.variants[0]!)!;

@@ -23,16 +23,17 @@ export const assassin = defineCharacter('assassin', '刺客', {
         // 莽夫被刺客选择时仍转变阵营并醉倒刺客，但无法挡住这一次穿透刺杀。
         const goonDrunkenness = !impairedBeforeChoice && ctx.self.status.drunk
           && ctx.players.find(player => player.seat === target.seat)?.role === 'goon';
+        const blocked = () => impairedBeforeChoice || ctx.ability.mode === 'simulated' || ctx.self.status.poisoned
+          || (ctx.self.status.drunk && !goonDrunkenness) || !ctx.ability.active;
         await confirmAction(ctx, {
-          action: 'assassinate', targets: [target.seat], impaired: impaired(ctx),
+          action: 'assassinate', targets: [target.seat], impaired: blocked(),
           ...await ctx.preview.death(target, { tags: ['pierce'] }),
         });
         await ctx.update(draft => {
           draft.state.usesRemaining = { ...draft.state.usesRemaining, assassin: 0 };
         });
         ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
-        if (impairedBeforeChoice || ctx.ability.mode === 'simulated' || ctx.self.status.poisoned
-          || (ctx.self.status.drunk && !goonDrunkenness) || !ctx.ability.active) {
+        if (blocked()) {
           ctx.action.resolve({ outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', targetSeat: target.seat });
           return;
         }

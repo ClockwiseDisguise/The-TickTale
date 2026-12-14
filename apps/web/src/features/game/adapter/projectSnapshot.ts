@@ -133,7 +133,7 @@ export function projectSnapshot({
       decision, draftNotice: drafts.notices[decision.id], trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
       ...(recognition ? { recognition: { recipientIds: recipients, playerIds: [...demons, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
-      stage: bluffs ? selectedBluffs?.length === decision.max ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'informationPlan', 'informationPlanFilter', 'roleListInformation'].includes(decision.type) ? 'decision' : 'choose',
+      stage: bluffs ? selectedBluffs?.length === decision.max ? 'decision' : 'choose' : ['pairInformation', 'information', 'confirmation', 'registerPlayer', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'textInput', 'subjectiveInformation', 'fishermanAdvice', 'informationPlan', 'informationPlanFilter', 'roleListInformation'].includes(decision.type) ? 'decision' : 'choose',
       status: decision.delegated ? 'delegated' : 'active', deadline: decision.deadline, canAnswer: decision.canAnswer && !submitted.has(decision.id),
       cardStage: accepted.has(decision.id) ? 'accepted' : submitted.has(decision.id) ? 'submitting' : undefined,
       grantedByOther: decision.grantedByOther,

@@ -55,7 +55,9 @@ it.each(['Harpy', 'Cerenovus', 'Mutant', 'Pixie', 'Yaggababble'])('%s keeps foll
   expect(screen.getByRole('tab', { name: label }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('2 / 2');
   const panel = screen.getByRole('tabpanel');
-  expect(panel.querySelector('.action-shell__prompt')?.textContent).toBe('请选择2号 玩家2和3号 玩家3中零至两名存活玩家死亡，将按顺序结算死亡。');
+  expect(panel.querySelector('.action-shell__prompt')?.textContent).toBe(roleId === 'Harpy'
+    ? '2号 玩家2和3号 玩家3中，谁要因此死亡？请按死亡顺序选择仍存活的玩家，也可以不选。'
+    : followUp.decision!.prompt);
   fireEvent.click(screen.getByRole('button', { name: '上一步' }));
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('1 / 2');
 });

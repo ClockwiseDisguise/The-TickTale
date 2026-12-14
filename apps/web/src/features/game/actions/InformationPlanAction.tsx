@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import type { GameInformation } from '@ticktale/core';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
-import { informationContent, renderInformation } from '../journal/journalRendering';
+import { informationContent, journalRoleName, renderInformation } from '../journal/journalRendering';
 import { ActionFrame } from '../night/ActionFrame';
 import { InformationContent } from '../night/NightInformation';
 import { useActionSubmission } from '../night/useActionDraft';
@@ -10,6 +11,38 @@ import { GameText } from '../text/GameText';
 import { roleById } from '../../../shared/roles/catalog';
 import type { BeginSelection } from '../selection/types';
 import { hasCompactPlanChoices, hasTokenPlanChoices, InformationPlanChoice } from './InformationPlanChoice';
+import { informationPlanEffects, teamName } from './informationEffects';
+
+/** Ask what to send, without requiring the storyteller to select a true statement. */
+function constrainedPrompt(message: GameInformation, role: string, name: (seat: number) => string): string {
+  switch (message.type) {
+    case 'stewardPlayer': case 'bountyHunterPlayer': case 'balloonistPlayer':
+    case 'choirboyDemon': case 'puzzlemasterDemon': return `请选择一名要告诉${role}的玩家。`;
+    case 'noblePlayers': return `请选择要告诉${role}的三名玩家。`;
+    case 'knightPlayers': case 'demonKillerAmongTwo': return `请选择要告诉${role}的两名玩家。`;
+    case 'twoPlayersOneRole': return `要告诉${role}哪两名玩家和哪个角色？`;
+    case 'noTownsfolk': case 'noMinions': case 'noOutsiders': return `这次要告诉${role}什么？`;
+    case 'kingRole': case 'roleInPlay': return `请选择要告诉${role}的角色。`;
+    case 'playerRole': return `关于${name(message.player.seat)}的身份，要告诉${role}哪个角色？`;
+    case 'villageIdiotAlignment': return `关于${name(message.player.seat)}的阵营，要怎样回答${role}？`;
+    case 'dreamerRoles': return `请为${name(message.player.seat)}选一善一恶两个角色，告诉${role}。`;
+    case 'executedRole': case 'noExecutionToday': return `关于今天的处决，要告诉${role}什么？`;
+    case 'demonAmongTwo': case 'sameAlignment': {
+      const subject = message.players.map(player => name(player.seat)).join('和');
+      return message.type === 'demonAmongTwo' ? `关于${subject}中有无恶魔，要怎样回答${role}？`
+        : `关于${subject}的阵营是否相同，要怎样回答${role}？`;
+    }
+    case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
+    case 'demonVoted': return `关于今天有无恶魔投票，要怎样回答${role}？`;
+    case 'minionNominated': return `关于今天有无爪牙提名，要怎样回答${role}？`;
+    case 'evilNeighborPairs': return `要告诉${role}相邻的邪恶玩家有几对？`;
+    case 'evilNeighborCount': return `要告诉${role}存活邻座中有几名邪恶玩家？`;
+    case 'demonMinionDistance': return `要告诉${role}恶魔与最近爪牙的距离是多少？`;
+    case 'deadEvilCount': return `要告诉${role}死亡玩家中有几名邪恶玩家？`;
+    case 'jugglerCount': return `要告诉${role}昨天猜对了几次？`;
+    default: return `这次要告诉${role}什么？`;
+  }
+}
 
 /** Each message and registration variant is selected from the same server-owned plan. */
 export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: number; begin: BeginSelection }) {
@@ -28,10 +61,13 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const page = Math.min(requestedPage,pageCount - 1);
   const visible = paginate ? filtered.slice(page * 20,(page + 1) * 20) : filtered;
   const submission = useActionSubmission(action, snapshot);
+  if (snapshot.viewer !== 'storyteller') return null;
+  const name = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
+  const roleName = (id: string) => snapshot.roles.find(role => role.id === id)?.name ?? roleById(id)?.name ?? journalRoleName(id);
   if (filter) return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted}
+    description={`这次把${name(filter.targetSeat)}视为什么${filter.reading === 'alignment' ? '阵营' : '身份'}？`}
     footer={<button className="button button--primary" disabled={submission.blocked || candidateIndex === undefined} onClick={() => candidateIndex !== undefined && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: filter.planId, revision: filter.revision, queryId: filter.queryId, candidateIndex } }))}>确认行动</button>}>
-    <p>确认本次登记后，继续选择要告知的信息。</p>
-    <fieldset className="action-radio-list"><legend>本次登记范围</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{snapshot.roles.find(role => role.id === candidate.role)?.name ?? candidate.role} · {candidate.alignment === 'good' ? '善良' : '邪恶'}</span></label>)}</fieldset>
+    <fieldset className="action-radio-list"><legend>本次判断</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{filter.reading === 'alignment' ? candidate.alignment === 'good' ? '视为善良' : '视为邪恶' : filter.reading === 'team' ? teamName[candidate.team] : `${roleName(candidate.role)} · ${teamName[candidate.team]}`}</span></label>)}</fieldset>
   </ActionFrame>;
   if (!form) return null;
   const option = form.plan.options.find(option => option.id === optionId);
@@ -40,24 +76,14 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const valid = !!option && (!variants.length || !!chosenVariant);
   const tokenChoice = hasTokenPlanChoices(form.plan.options);
   const slotChoice = tokenChoice && !hasCompactPlanChoices(form.plan.options);
-  const name = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
-  const roleName = (id: string) => snapshot.roles.find(role => role.id === id)?.name ?? roleById(id)?.name ?? id;
-  const refObj = (action.decision?.reference && typeof action.decision.reference === 'object' && !Array.isArray(action.decision.reference)
-    ? action.decision.reference : action.cardReference && typeof action.cardReference === 'object' && !Array.isArray(action.cardReference) ? action.cardReference : {}) as Record<string, unknown>;
-  const existingEffects = new Set(action.effects ?? []);
-  const redHerringHint = typeof refObj.redHerringSeat === 'number'
-    ? refObj.redHerringSelected ? `${name(refObj.redHerringSeat)}是占卜师的干扰项，本次会被视为恶魔` : `占卜师的干扰项是${name(refObj.redHerringSeat)}`
-    : undefined;
-  const interferenceHints = Array.isArray(refObj.interferenceSources)
-    ? refObj.interferenceSources.flatMap(source => {
-      const item = source && typeof source === 'object' && !Array.isArray(source) ? source as Record<string, unknown> : {};
-      return typeof item.seat === 'number' && typeof item.roleId === 'string'
-        ? [`${name(item.seat)}（${roleName(item.roleId)}）可能干扰本次结果`] : [];
-    })
-    : [];
   const receipt = option && informationContent(option.message, { id: action.id, channel: 'ability', messageType: option.message.type, sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: renderInformation(option.message, name) });
-  const planEffects = [...interferenceHints, redHerringHint].filter((item): item is string => !!item && !existingEffects.has(item));
+  const reference = action.decision?.reference ?? action.cardReference;
+  const role = roleName(action.roleId);
+  const planEffects = informationPlanEffects(form, reference, option, chosenVariant, role, roleName, name);
+  const example = form.plan.options[0]?.message;
+  const constrained = reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
+    description={constrained && example ? constrainedPrompt(example, role, name) : undefined}
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}>确认发送</button>}>
     <div className="action-plan-choice">

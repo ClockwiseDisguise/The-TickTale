@@ -59,7 +59,13 @@ export const virgin = defineCharacter('virgin', '贞洁者', {
   team: 'townsfolk',
   dayAbilities: {
     actual: (ctx, id) => id === ABILITY ? actualDayUse(ctx, ctx.state.usesRemaining?.[ABILITY] ?? 1) : undefined,
-    nominationReference: ctx => ({ remaining: ctx.state.usesRemaining?.[ABILITY] ?? 1 }),
+    nominationReference: (ctx, event) => {
+      const remaining = ctx.state.usesRemaining?.[ABILITY] ?? 1;
+      const nominator = ctx.players.find(player => player.seat === event.nominator.seat);
+      // Preview only a lost execution. Never query or commit a registration while accepting a nomination.
+      const blockedExecution = remaining > 0 && ctx.self.alive && impaired(ctx) && nominator?.team === 'townsfolk';
+      return { remaining, blockedExecution };
+    },
     project: view => { const { since, entries } = knowledgeWindow(view); const used = since.some(entry => entry.event.type === 'nomination.made'
       && entry.event.nominee === view.seat && publiclyAliveAt(entries, view.seat, entry)); return { abilities: [], remaining: used ? 0 : 1 }; },
   },

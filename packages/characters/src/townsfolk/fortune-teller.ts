@@ -2,7 +2,6 @@ import { playerRef, informationRef } from '../ability/ability.js';
 import { deliverInformationPlan, registrationOutcomes } from '../ability/information-plan.js';
 import type { GameInformation, NightContext, PlayerRef, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-/** 占卜师选定干扰项时写给说书人的行动记录。 */
 /** 占卜师看到的信息：所选的两人中是否有恶魔。 */
 export type DemonAmongTwoInfo = Extract<GameInformation, {
   type: 'demonAmongTwo';
@@ -78,9 +77,15 @@ async function divine(ctx: NightContext): Promise<void> {
     const message = (yes: boolean): GameInformation => ({ type: 'demonAmongTwo', players: [informationRef(first), informationRef(second)], yes });
     const evaluate = (identities: ReadonlyMap<number, { team: string }>): GameInformation => message([first, second]
       .some(player => player.seat === redHerringSeat || identities.get(player.seat)?.team === 'demon'));
+    // The marked seat may itself have become a Demon since setup. Keep it out
+    // of registration as before, and only expose it if it changes the reading.
+    const decisive = redHerringSeat !== undefined && picked.some(player => player.seat === redHerringSeat)
+      && ctx.players.find(player => player.seat === redHerringSeat)?.team !== 'demon'
+      && ctx.demonHolder?.()?.seat !== redHerringSeat
+      && !registration.queries.some(query => query.actual.team === 'demon');
     await deliverInformationPlan(ctx, registration, { prompt: '请告知占卜师选择的两名玩家中有无恶魔：', outcomes: await registrationOutcomes(ctx, registration, evaluate, identity => identity.team === 'demon' ? 'demon' : 'other'),
       messages: [message(false), message(true)], actual: evaluate(new Map(registration.queries.map(query => [query.targetSeat, query.actual]))), consideredSeats: [first.seat, second.seat],
-      ...(redHerringSeat !== undefined ? { referenceDetails: { redHerringSeat, redHerringSelected: first.seat === redHerringSeat || second.seat === redHerringSeat } } : {}) });
+      ...(decisive ? { referenceDetails: { decisiveRedHerring: redHerringSeat } } : {}) });
   });
 }
 /** 占卜师：每夜选两名玩家，得知他们之中是否有恶魔；始终有一名善良干扰项。 */

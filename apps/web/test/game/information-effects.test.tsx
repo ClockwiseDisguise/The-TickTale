@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { ActionCardDto } from '@ticktale/protocol';
+import { informationHistoryEffects } from '../../src/features/game/actions/informationEffects';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
+
+afterEach(cleanup);
+const effects = () => screen.getByLabelText('特殊提示').textContent;
+const none = '当前行动不受任何特殊效果影响';
+const count = (count: number) => ({ type: 'evilNeighborCount' as const, count });
+const change = (seat: number) => ({ targetSeat: seat, reading: 'alignment' as const, role: 'custom', team: 'townsfolk' as const, alignment: 'evil' as const });
+
+it('explains only the variant that will be submitted, clearing the explanation on reselect', () => {
+  const action = targetAction('Empath');
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
+    reference: { reason: 'information', truth: count(0), registrationResults: [count(1)], interferenceSources: [{ seat: 7, roleId: 'imp' }] },
+    informationPlan: { type: 'informationPlan', plan: { id: 'plan', revision: 2, actionId: action.id,
+      options: [{ id: 'one', message: count(1), registrationVariantIds: ['a', 'b'] },
+        { id: 'zero', message: count(0), registrationVariantIds: ['normal'] }],
+      defaultVariantByOption: { one: 'b', zero: 'normal' } },
+      registrationVariants: [{ id: 'a', changes: [change(2)] }, { id: 'b', changes: [change(3)] }, { id: 'normal', changes: [] }] } };
+  const send = vi.fn(() => true);
+  render(<ActionCard action={action} host snapshot={hostSnapshot()} send={send} begin={() => {}} now={0} />);
+  expect(effects()).toBe(none);
+  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  expect(effects()).toBe('3号 玩家3被视为邪恶，这次结果由“0”变为“1”。');
+  fireEvent.click(screen.getByRole('button', { name: '0' }));
+  expect(effects()).toBe(none);
+  fireEvent.click(screen.getByRole('button', { name: '1' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: action.id,
+    answer: { planId: 'plan', revision: 2, optionId: 'one', registrationVariantId: 'b' } });
+});
+
+it('checks the delivered result on replay and does not copy the information penalty to the choice', () => {
+  const card: Extract<ActionCardDto, { viewer: 'storyteller' }> = {
+    viewer: 'storyteller', actorSeat: 1, displayRoleId: 'empath', cardId: 'card', actionId: 'a', groupId: 'g', stepIndex: 1,
+    phaseKey: 'N1', family: 'value', stage: 'settled', revision: 2, canSubmit: false, content: { type: 'information', message: count(1) },
+    storytellerDetails: { questionType: 'informationPlan', reference: { reason: 'information', truth: count(0), registrationResults: [count(1)] },
+      registration: [{ type: 'registration.resolved', seat: 2, askerSeat: 1, reading: 'alignment',
+        before: { role: 'custom', team: 'townsfolk', alignment: 'good' }, after: { role: 'custom', team: 'townsfolk', alignment: 'evil' } }] },
+  };
+  const read = () => informationHistoryEffects(card, id => id, seat => `${seat}号`);
+  expect(read()).toEqual(['2号被视为邪恶，这次结果由“0”变为“1”。']);
+  card.content = { type: 'information', message: count(0) };
+  expect(read()).toEqual([]);
+  card.storytellerDetails = { questionType: 'choosePlayer', actualResult: { type: 'action.resolved', role: 'fortuneteller',
+    abilityKey: 'divination', reason: 'impaired', outcome: 'ineffective', referenceMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } } };
+  card.content = { type: 'selection', seats: [2, 3], roles: [] };
+  expect(read()).toEqual([]);
+});
+
+it('keeps the Steward prompt neutral when Vortox requires false information', () => {
+  const action = targetAction('Steward');
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
+    reference: { reason: 'vortox' }, informationPlan: { type: 'informationPlan', registrationVariants: [],
+      plan: { id: 'plan', actionId: action.id, revision: 1, defaultVariantByOption: {},
+        options: [2, 3].map(seat => ({ id: String(seat), message: { type: 'stewardPlayer', player: { seat } }, registrationVariantIds: [] })) } } };
+  const { container } = render(<ActionCard action={action} host snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={0} />);
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('请选择一名要告诉事务官的玩家。');
+  expect(effects()).toContain('涡流在场');
+});
+
+it('keeps Mathematician evidence beside the single ruling and out of player views', () => {
+  const action = targetAction('Mathematician');
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'subjectiveInformation',
+    reference: { candidates: [2], evidence: [{ seat: 3, reason: '需核对保护效果。', certainty: 'assisted' }] },
+    subjectiveInformation: { type: 'subjectiveInformation', references: [0, 1, 2].map(count => ({ type: 'abilityMalfunctionCount', count })), policy: 'truthful' } };
+  const props = { action, send: () => true, begin: () => {}, now: 0 };
+  const view = render(<ActionCard {...props} host snapshot={hostSnapshot()} />);
+  expect(effects()).toBe(none);
+  expect(screen.getByLabelText('计数依据').textContent).toMatch(/玩家2.*玩家3.*待裁定.*需核对保护效果/);
+  fireEvent.click(screen.getByRole('radio', { name: '1 人' }));
+  expect(screen.getAllByText('1 人')).toHaveLength(1);
+  view.rerender(<ActionCard {...props} host={false} snapshot={playerSnapshot()} />);
+  expect(view.container.textContent).toBe('');
+});

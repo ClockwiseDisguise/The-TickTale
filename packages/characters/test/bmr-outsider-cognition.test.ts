@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createContextFactory, createDeathResolver, journalEntriesFor, runNight, statusOf,
   type CharacterPlugin, type ContextFactory, type EffectId, type Player, type PluginState,
@@ -55,7 +55,7 @@ function harness(role: string, answers: readonly unknown[] = [], disguise = 'imp
   const info = (seat: number) => journalEntriesFor(state.journal, { kind: 'player', seat })
     .flatMap(entry => entry.event.type === 'information.received' ? [entry.event.actualMessage] : []);
   const setup = () => lunatic.hooks.onSetup!(ctx());
-  return { state, player, ctx, night, afflict, end, choose, attack, info, setup, contexts, registry };
+  return { state, player, ctx, night, afflict, end, choose, attack, info, setup, contexts, registry, gateway };
 }
 
 describe('莽夫的真实能力选择观察', () => {
@@ -158,7 +158,11 @@ describe('莽夫的真实能力选择观察', () => {
       testPlayer(1, { role: 'goon' }), testPlayer(2, { role: 'picker' }), testPlayer(3, { role: 'assassin', alignment: 'evil' }),
       testPlayer(4, { role: 'imp', alignment: 'evil' }), testPlayer(5, { role: 'controller' }),
     ]);
+    const questions = vi.spyOn(h.gateway, 'open');
     await assassin.hooks.onNight!(h.night(3));
+    expect(questions).toHaveBeenCalledWith(expect.objectContaining({
+      question: expect.objectContaining({ reference: expect.objectContaining({ action: 'assassinate', impaired: false }) }),
+    }));
     expect(h.player(1).alive).toBe(false);
     expect(h.player(1).alignment).toBe('evil');
     expect(h.info(1)).toContainEqual({ type: 'identity', role: 'goon', alignment: 'evil' });
@@ -170,7 +174,11 @@ describe('莽夫的真实能力选择观察', () => {
       testPlayer(4, { role: 'imp', alignment: 'evil' }), testPlayer(5, { role: 'controller' }),
     ]);
     await h.afflict(3, kind);
+    const questions = vi.spyOn(h.gateway, 'open');
     await assassin.hooks.onNight!(h.night(3));
+    expect(questions).toHaveBeenCalledWith(expect.objectContaining({
+      question: expect.objectContaining({ reference: expect.objectContaining({ action: 'assassinate', impaired: true, impairment: kind }) }),
+    }));
     expect(h.player(1).alive).toBe(true);
     expect(h.player(1).alignment).toBe('evil');
   });

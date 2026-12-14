@@ -34,21 +34,23 @@ function show(roleId: string, entries: JournalEntry[], round = 1) {
 }
 
 it.each([
-  ['washerwoman', 'Washerwoman', '等待说书人发送信息…'],
-  ['librarian', 'Librarian', '等待说书人发送信息…'],
-  ['investigator', 'Investigator', '等待说书人发送信息…'],
-  ['chef', 'Chef', '等待说书人发送信息…'],
-  ['empath', 'Empath', '等待说书人发送信息…'],
-  ['fortuneteller', 'Fortuneteller', '等待轮到你的行动…'],
-  ['undertaker', 'Undertaker', '等待说书人发送信息…'],
-  ['ravenkeeper', 'Ravenkeeper', '本夜暂无需操作。'],
+  ['washerwoman', 'Washerwoman', '今晚无需行动。'],
+  ['librarian', 'Librarian', '今晚无需行动。'],
+  ['investigator', 'Investigator', '今晚无需行动。'],
+  ['chef', 'Chef', '今晚无需行动。'],
+  ['empath', 'Empath', '今晚无需行动。'],
+  ['fortuneteller', 'Fortuneteller', '轮到你时会提醒你。'],
+  ['undertaker', 'Undertaker', '今晚无需行动。'],
+  ['ravenkeeper', 'Ravenkeeper', '今晚无需行动。'],
+  ['monk', 'Monk', '今晚无需行动。'],
 ])('%s keeps setup identity in history without marking the night ability delivered', (role, roleId, waiting) => {
   const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, displayRole: role,
     channel: 'setup', actualMessage: { type: 'identity', role, alignment: 'good' },
   }, { phase: 'day' });
   const operation = show(roleId!, [entry]);
   expect(operation.textContent).not.toContain('本夜信息已送达');
-  expect(operation.textContent).toContain(waiting);
+  expect(within(operation).getByRole('status').textContent).toBe(waiting);
+  expect(operation.textContent).not.toMatch(/等待夜晚推进|当前无需操作|等待说书人发送信息/);
   expect(screen.queryByRole('region', { name: '收到的信息' })).toBeNull();
   expect(document.querySelector('.game-timeline')?.textContent).toContain('你的角色是');
 });

@@ -11,13 +11,34 @@ it('艺术家私访提交问题并在重连后保留同一重试intent', () => {
   const send = vi.fn(() => true);
   const props = { snapshot, room, send, begin() {}, now: 0 };
   const view = render(<DeclarationPanel {...props} />);
-  fireEvent.change(screen.getByRole('textbox', { name: '艺术家的问题' }), { target: { value: '2号是恶魔吗？' } });
-  fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '提问内容' }), { target: { value: '2号是恶魔吗？' } });
+  fireEvent.click(screen.getByRole('button', { name: '向说书人提问' }));
   expect(send).toHaveBeenCalledWith({ type: 'privateVisit', key: 'artist', text: '2号是恶魔吗？', intentId: expect.any(String) });
   const command = send.mock.calls[0];
+  expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, busy: true } }} />);
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, resolving: true }} />);
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, commandFailure: 1 } }} />);
   view.unmount(); render(<DeclarationPanel {...props} />);
+  expect(screen.getByText('2号是恶魔吗？')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
   expect(send.mock.calls.at(-1)).toEqual(command);
+  expect(screen.getByText('等说书人回复')).toBeTruthy();
+});
+
+it('旧版私访回执只恢复同一能力的问题，收到答复后不再重试', () => {
+  const snapshot = playerSnapshot({ phase: 'day', myRole: { roleId: 'Artist', faction: 'good' },
+    dayAbilities: [{ role: 'artist', epoch: 'visit-1', remaining: 1 }] });
+  const key = 'private-visit:1:s1:1:visit-1';
+  sessionStorage.setItem(key, JSON.stringify({ type: 'privateVisit', key: 'artist', text: '2号是善良的吗？', intentId: 'old-visit' }));
+  const props = { snapshot, room, send: vi.fn(() => true), begin() {}, now: 0 };
+  const view = render(<DeclarationPanel {...props} />);
+  expect(screen.getByText('2号是善良的吗？')).toBeTruthy();
+  expect(screen.getByText('等说书人回复')).toBeTruthy();
+  view.rerender(<DeclarationPanel {...props} snapshot={{ ...snapshot, dayAbilities: [{ role: 'artist', epoch: 'visit-1', remaining: 0 }] }} />);
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(screen.queryByText('等说书人回复')).toBeNull();
+  expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
 });
 it('说书人可以通过施加者专属疯狂卡针对被洗脑玩家发起疯狂裁定', () => {
   const base = hostSnapshot({ phase: 'day', dayStage: 'chat', round: 1 });
@@ -33,7 +54,7 @@ it('说书人可以通过施加者专属疯狂卡针对被洗脑玩家发起疯�
   render(<DecisionsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => action()} />);
   expect(screen.getByRole('tab', { name: /洗脑师/ })).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: '疯狂行为证据' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '判定洗脑师疯狂效果' }));
+  fireEvent.click(screen.getByRole('button', { name: '裁定是否处决' }));
   expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's2', intentId: expect.any(String) });
 });
 
@@ -50,5 +71,6 @@ it('公开得知死亡的呆瓜可选择存活目标并用稳定intent提交',()
 it('哲学家获取的私访能力使用本席元数据和新能力epoch',()=>{
   const snapshot=playerSnapshot({phase:'day',myRole:{roleId:'Philosopher',abilityRoleId:'Savant',faction:'good'},dayAbilities:[{role:'savant',epoch:'chosen-savant',remaining:1,usedToday:false}]});
   const send=vi.fn(()=>true);render(<DeclarationPanel snapshot={snapshot} room={room} send={send} begin={()=>{}} now={0}/>);
-  fireEvent.click(screen.getByRole('button',{name:'确认选择'}));expect(send).toHaveBeenCalledWith({type:'privateVisit',key:'savant',intentId:expect.any(String)});
+  fireEvent.click(screen.getByRole('button',{name:'私访说书人'}));expect(send).toHaveBeenCalledWith({type:'privateVisit',key:'savant',intentId:expect.any(String)});
+  expect(screen.getByText('等说书人回复')).toBeTruthy();
 });

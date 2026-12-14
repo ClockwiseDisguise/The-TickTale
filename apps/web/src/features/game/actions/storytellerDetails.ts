@@ -1,6 +1,6 @@
 import { journalEventSchema } from '@ticktale/core';
 import type { ActionCardDto } from '@ticktale/protocol';
-import { registrationClause } from '../journal/summaryText';
+import { informationHistoryEffects } from './informationEffects';
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const deviationPolicyText: Readonly<Record<string, string>> = {
@@ -10,45 +10,63 @@ const deviationPolicyText: Readonly<Record<string, string>> = {
   unhelpful: '该玩家当前受异常影响，建议须无助于获胜',
 };
 
+/** A confirmation describes this specific action, never every status on its actor or target. */
+export function confirmationEffect(preview: Record<string, unknown>, name: (seat: number) => string, role: (id: string) => string): string | undefined {
+  if (preview.outcome === 'passed') return;
+  const operation = preview.action;
+  const malady = preview.poisoned ? '中毒' : preview.drunk ? '醉酒' : undefined;
+  if (operation === 'recognition-blocked' && preview.sourceRole === 'poppygrower') return '罂粟种植者在场，今晚恶魔和爪牙无法相认。';
+  if (operation === 'accept-nomination') {
+    if (preview.nomineeRole !== 'virgin' || !malady || preview.alive === false || preview.remaining === 0 || preview.blockedExecution === false) return;
+    return `贞洁者${malady}，这次提名不会让提名者被立即处决。`;
+  }
+  if (preview.ability === 'slayer') {
+    if (preview.role && preview.role !== 'slayer') return '该玩家不具备猎手能力，本次射击不会生效。';
+    if (preview.alive === false || preview.remaining === 0) return '猎手当前无法使用能力，本次射击不会生效。';
+    if (malady) return `猎手已${malady}，本次射击不会生效。`;
+    return;
+  }
+  // For selfDrunk, "drunk" is the player's choice. Only the independent impairment can block it.
+  if (preview.impaired === true) {
+    if (preview.impairment === 'simulated') return '该玩家并未真正拥有这项能力，这次选择不会生效。';
+    const cause = preview.impairment === 'poisoned' ? '中毒' : preview.impairment === 'drunk' ? '醉酒' : undefined;
+    return cause ? `该玩家${cause}，这次${operation === 'assassinate' ? '刺杀' : '行动'}不会生效。` : '该玩家受醉酒、中毒或伪装影响，本次行动无效。';
+  }
+  const protectedTarget = preview.state === 'knownProtected' || (preview.state === undefined && preview.protected === true);
+  if (operation === 'poison') return protectedTarget ? '目标不受这次下毒影响，不会中毒。' : undefined;
+  if (operation === 'inebriate') return protectedTarget ? '目标不受这次能力影响，不会醉酒。' : undefined;
+  if (operation !== 'kill' && operation !== 'kill-character' && operation !== 'settle-poison' && operation !== 'assassinate') return;
+  if (!protectedTarget) return;
+  const sources = Array.isArray(preview.reasons) ? preview.reasons.flatMap(reason => {
+    const source = record(reason);
+    return typeof source.sourceSeat === 'number' && typeof source.roleId === 'string'
+      ? [`${name(source.sourceSeat)}（${role(source.roleId)}）`] : [];
+  }) : [];
+  return sources.length ? `目标受到${sources.join('、')}保护，本次不会死亡。` : '目标当前受到保护，本次不会死亡。';
+}
+
 /** Only report factors that cause or caused this action to deviate from its normal outcome. */
 export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'storyteller' }>, roleName: (id: string) => string, name: (seat: number) => string): string[] {
+  const information = informationHistoryEffects(card, roleName, name);
+  if (information) return information;
   const details = card.storytellerDetails;
   const result: string[] = [];
   const reference = record(details.reference);
 
-  if (reference.drunk === true) result.push('该玩家当前醉酒，本次行动无效');
-  else if (reference.poisoned === true) result.push('该玩家当前中毒，本次行动无效');
-  else if (reference.impaired === true) result.push('该玩家受醉酒、中毒或伪装影响，本次行动无效');
-  if (typeof reference.redHerringSeat === 'number') {
-    result.push(reference.redHerringSelected
-      ? `${name(reference.redHerringSeat)}是占卜师的干扰项，本次会被视为恶魔`
-      : `占卜师的干扰项是${name(reference.redHerringSeat)}`);
-  }
-
   const actual = journalEventSchema.safeParse(details.actualResult);
-  if (!actual.success && Array.isArray(reference.interferenceSources)) {
-    for (const source of reference.interferenceSources) {
-      const item = record(source);
-      if (typeof item.seat === 'number' && typeof item.roleId === 'string') {
-        result.push(`${name(item.seat)}（${roleName(item.roleId)}）可能干扰本次结果`);
-      }
-    }
+  // A recorded outcome takes precedence over a prediction made before the choice.
+  if (details.questionType === 'confirmation' && (!actual.success || actual.data.type === 'ruling.made')) {
+    const effect = confirmationEffect(reference, name, roleName);
+    if (effect) result.push(effect);
   }
-
-  const registrations = Array.isArray(details.registration) ? details.registration : details.registration ? [details.registration] : [];
-  for (const value of registrations) {
-    const parsed = journalEventSchema.safeParse(value);
-    if (parsed.success && parsed.data.type === 'registration.resolved'
-      && JSON.stringify(parsed.data.before) !== JSON.stringify(parsed.data.after)) {
-      result.push(registrationClause(parsed.data, { storyteller: true }, true));
-    }
-  }
-
   if (actual.success) {
     const event = actual.data;
     if (event.type === 'action.resolved') {
-      if (event.reason === 'impaired') result.push('该玩家受醉酒或中毒影响，本次行动无效');
-      else if (event.reason === 'vortox') result.push('涡流在场，本次必须告知错误信息');
+      if (event.reason === 'impaired' && event.outcome === 'ineffective' && card.content.type !== 'information') {
+        result.push(confirmationEffect(reference, name, roleName) ?? '该玩家受醉酒或中毒影响，本次行动无效。');
+      } else if (event.reason === 'vortox' && !details.specialHints?.some(hint => hint.startsWith('本次信息政策：'))) {
+        result.push('涡流在场，本次必须告知错误信息');
+      }
     } else if (event.type === 'death.resolved') {
       if (event.outcome === 'prevented') {
         for (const source of event.preventedBy ?? []) result.push(`${source.seat === null ? '说书人' : name(source.seat)}（${roleName(source.role)}）的保护阻止了${name(event.seat)}死亡`);
@@ -60,14 +78,11 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
   }
 
   for (const hint of details.specialHints ?? []) {
-    if (actual.success && actual.data.type === 'death.resolved' && /能力阻止了/.test(hint)) continue;
     const policyMatch = /^本次信息政策：(\w+)$/.exec(hint);
     if (policyMatch) {
       const mapped = deviationPolicyText[policyMatch[1]!];
       if (mapped) result.push(mapped);
-      continue;
     }
-    result.push(hint);
   }
 
   return [...new Set(result)];

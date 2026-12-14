@@ -37,7 +37,7 @@ it('shows Mezepheles daytime tool card and dispatches recordPhraseTrigger', () =
 
   fireEvent.click(screen.getByRole('button', { name: /选择说出秘密词的玩家/ }));
   fireEvent.click(screen.getByRole('radio', { name: '私聊场合' }));
-  fireEvent.click(screen.getByRole('button', { name: '记录秘密词触发' }));
+  fireEvent.click(screen.getByRole('button', { name: '记录发言' }));
 
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'recordPhraseTrigger',
@@ -69,7 +69,10 @@ it('shows Yaggababble daytime tool card, records public phrase, and triggers kil
   fireEvent.click(screen.getByRole('tab', { name: '牙噶巴卜' }));
   expect(screen.getByText(/短语「今天天气真好」/)).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: '记录公开说短语' }));
+  const record = screen.getByRole('button', { name: '记录次数' });
+  const actions = record.closest('.action-shell__footer-actions');
+  expect(actions?.querySelectorAll('button')).toHaveLength(2);
+  fireEvent.click(record);
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'recordPhraseTrigger',
     id: 's5',

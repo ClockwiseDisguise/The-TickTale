@@ -4,6 +4,7 @@ import { roleById } from '../../../shared/roles/catalog';
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const actionLabels: Readonly<Record<string, string>> = {
   'accept-nomination': '确认提名', 'mayor-victory': '镇长胜利', 'virgin-execution': '贞洁者立即处决提名者',
+  host: '确认宿主', preach: '确认传教', rescue: '确认寻找', reconfigure: '确认换角', assignMinions: '确认爪牙', information: '确认选择',
   kill: '死亡结算', poison: '施加中毒', protect: '施加保护', master: '设定主人',
   'settle-poison': '结算旧毒', assassinate: '刺杀', 'protect-execution': '保护免于处决',
   curse: '施加诅咒', madness: '疯狂要求', transform: '变更角色', fear: '恐惧目标', charge: '蓄力',
@@ -20,6 +21,9 @@ export type ConfirmationPresentation = {
   targetSeats: number[];
   roleIds: string[];
   emptyChoiceText?: string;
+  playerLabels?: string[];
+  pairedRoles?: boolean;
+  buttonLabel?: string;
   deathPreview: boolean;
 };
 
@@ -29,20 +33,37 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const operation = typeof reference.action === 'string' ? reference.action : '';
   const madnessRuling = operation === 'madness' && (action.decision?.type ?? action.decisionType) === 'madness';
   const name = roleById(action.roleId)?.name ?? '本次行动';
-  const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target] : [];
+  const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target]
+    : operation === 'host' && typeof reference.targetSeat === 'number' ? [reference.targetSeat] : [];
   const targetSeats = values.filter((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
   // A Slayer's reference.role is private actual identity, not a role selected by
   // the actor. Only these explicit operations carry a chosen role parameter.
   const selectedRole = operation === 'kill-character' ? reference.chosenRole : operation === 'guess-role' ? reference.guessedRole
     : ['madness', 'transform', 'inebriate', 'gainAbility', 'summon', 'learnAbility', 'grantAbility', 'nightBenefit', 'reviewChoice'].includes(operation) ? reference.role : undefined;
-  const roleIds = operation === 'changeCharacters' && Array.isArray(reference.roles) ? reference.roles.filter((role): role is string => typeof role === 'string') : typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
+  const assignment = ['changeCharacters', 'assignMinions', 'reconfigure'].includes(operation);
+  const roleIds = assignment && Array.isArray(reference.roles) ? reference.roles.filter((role): role is string => typeof role === 'string') : typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
+  if (reference.outcome === 'passed') {
+    const choice = operation === 'exchange' ? '恶魔选择不交换角色。'
+      : operation === 'changeCharacters' ? '没有人选择更换角色。'
+      : operation === 'liveOrDie' ? '哈迪寂亚今晚不行动。'
+      : operation === 'assassinate' ? '刺客今晚不刺杀，保留机会。'
+      : `${name}今晚保留能力。`;
+    return { actionLabel: actionLabels[operation] ?? '确认选择', targetSeats: [], roleIds: [], deathPreview: false,
+      prompt: '请确认今晚的选择。', emptyChoiceText: choice, historyPrompt: choice, buttonLabel: '确认选择' };
+  }
+  const accusation = operation === 'madness' && !madnessRuling && targetSeats.length === 2 && !roleIds.length;
   let prompt: string | undefined;
   switch (operation) {
-    case 'recognition-blocked': if (reference.sourceRole === 'poppygrower') prompt = '收到罂粟种植者影响，邪恶势力在本夜不会相认'; break;
+    case 'recognition-blocked': if (reference.sourceRole === 'poppygrower') prompt = '请确认今晚的邪恶阵营相认安排。'; break;
     case 'reviewChoice': prompt = targetSeats.length || roleIds.length ? '请确认玩家的选择，或让玩家重新进行选择：' : '玩家选择本次不使用能力，请确认或让玩家重新进行选择：'; break;
+    case 'host': prompt = '痢蛭选择的宿主是：'; break;
+    case 'preach': prompt = '传教士向这名玩家传教：'; break;
+    case 'rescue': prompt = '巡山人选择寻找这名玩家：'; break;
+    case 'reconfigure': prompt = '请确认工程师安排的新角色。'; break;
+    case 'assignMinions': prompt = '请确认卡扎力选中的爪牙和各自的角色。'; break;
     case 'friend': prompt = `${name}选择了以下朋友：`; break;
     case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;
-    case 'selfDrunk': prompt = reference.drunk ? `${name}选择醉酒至黄昏：` : `${name}选择保持清醒：`; break;
+    case 'selfDrunk': prompt = '街头风琴手今晚的选择是：'; break;
     case 'reveal': prompt = `${name}选择向该玩家展示守夜人身份：`; break;
     case 'summon': prompt = `${name}选择将该玩家变为以下恶魔角色：`; break;
     case 'liveOrDie': prompt = `${name}依次选择了以下三名玩家：`; break;
@@ -66,13 +87,15 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'protect': prompt = `${name}选择保护：`; break;
     case 'protect-execution': prompt = `${name}选择保护其明天免于处决死亡：`; break;
     case 'master': prompt = `${name}选择的主人是：`; break;
-    case 'settle-poison': prompt = `${name}昨晚下毒的目标即将死亡并解除旧毒：`; break;
+    case 'settle-poison': prompt = `请确认${name}昨晚下毒的目标：`; break;
     case 'assassinate': prompt = `${name}选择刺杀：`; break;
     case 'curse': prompt = `${name}选择诅咒：`; break;
-    case 'madness': prompt = madnessRuling ? '请裁定该玩家是否遵守疯狂要求，并决定是否处决：' : `${name}选择让该玩家明天疯狂扮演：`; break;
+    case 'madness': prompt = madnessRuling ? '请判断这名玩家是否遵守了疯狂要求，并决定是否处决。'
+      : accusation ? `${targetSeats[0]}号明天要努力让大家相信${targetSeats[1]}号是邪恶的。`
+      : `${name}让这名玩家明天疯狂扮演以下角色：`; break;
     case 'transform': prompt = `${name}选择变更角色：`; break;
     case 'fear': prompt = `${name}选择了恐惧目标：`; break;
-    case 'charge': prompt = `${name}今晚选择了蓄力。`; break;
+    case 'charge': prompt = `${name}今晚的选择是：`; break;
     case 'kill-character': prompt = `${name}选择袭击角色：`; break;
     case 'observe': prompt = `${name}选择观察：`; break;
     case 'exorcise': prompt = `${name}选择驱魔：`; break;
@@ -83,7 +106,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'charm': prompt = '舞蛇人选择了以下玩家：'; break;
     case 'virgin-execution': prompt = '贞洁者首次被镇民提名，立即处决提名者：'; break;
     case 'accept-nomination': prompt = '请确认本次提名：'; break;
-    case 'mayor-victory': prompt = '镇长获胜条件已达成，请确认宣布获胜：'; break;
+    case 'mayor-victory': prompt = `镇长的获胜条件已达成，请确认宣布${reference.winner === 'evil' ? '邪恶' : '善良'}阵营获胜。`; break;
   }
   if (reference.ability === 'slayer') prompt = '猎手选择射杀：';
   const actual = record(action.cardActualResult);
@@ -93,12 +116,20 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const historyPrompt = madnessRuling ? actual.type === 'execution.resolved' ? '疯狂裁定触发处决：'
     : executionDecision === true ? '疯狂裁定决定处决：'
     : executionDecision === false ? '疯狂裁定决定不处决：' : '疯狂裁定已结算：'
-    : operation === 'settle-poison' ? `${name}昨晚下毒的目标已结算死亡并解除旧毒：`
+    : operation === 'recognition-blocked' ? '今晚恶魔与爪牙未相认。'
+    : operation === 'selfDrunk' ? '街头风琴手当晚的选择是：'
+    : operation === 'settle-poison' ? `${name}昨晚下毒的目标是：`
     : operation === 'mayor-victory' ? '镇长获胜已确认：' : operation === 'accept-nomination' ? '已确认本次提名：'
     : operation === 'charm' ? '舞蛇人选择了：' : operation === 'virgin-execution' ? '贞洁者能力触发，处决提名者：'
     : reference.ability === 'slayer' ? '猎手发动技能，已公布结果：' : prompt;
   return { prompt, historyPrompt, actionLabel: reference.ability === 'slayer' ? '猎手发动技能' : madnessRuling ? '疯狂处决裁定' : actionLabels[operation] ?? '能力结算',
-    targetSeats, roleIds, ...(operation === 'charge' ? { emptyChoiceText: '蓄力' } : {}),
+    targetSeats: operation === 'accept-nomination' && targetSeats[0] === targetSeats[1] ? targetSeats.slice(0, 1) : targetSeats, roleIds,
+    ...(assignment && targetSeats.length > 0 && roleIds.length === targetSeats.length ? { pairedRoles: true } : {}),
+    ...(accusation ? { playerLabels: ['指认者', '被指认者'] } : {}),
+    ...(operation === 'charge' ? { emptyChoiceText: '蓄力' } : {}),
+    ...(operation === 'recognition-blocked' ? { emptyChoiceText: '今晚不相认' } : {}),
+    ...(operation === 'selfDrunk' ? { emptyChoiceText: reference.drunk ? '醉酒至黄昏' : '保持清醒' } : {}),
+    ...(['host', 'preach', 'rescue', 'assignMinions', 'reconfigure'].includes(operation) ? { buttonLabel: actionLabels[operation] } : {}),
     deathPreview: ['kill', 'settle-poison', 'assassinate', 'kill-character'].includes(operation),
   };
 }

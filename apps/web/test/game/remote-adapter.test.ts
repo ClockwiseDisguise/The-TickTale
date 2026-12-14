@@ -156,7 +156,7 @@ it.each([false, true])('keeps the preplanned first-night queue without setup rec
   expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['邪恶互认', '小恶魔', '洗衣妇', '黎明结算']);
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('1 / 2');
   fireEvent.click(screen.getByRole('tab', { name: '洗衣妇' }));
-  expect(within(screen.getByRole('tabpanel')).getByText('等待轮到本项行动…')).toBeTruthy();
+  expect(screen.getByRole('tabpanel').querySelector('.action-shell__waiting')?.textContent).toBe('洗衣妇尚未开始。');
   expect(within(screen.getByRole('tabpanel')).queryByRole('button', { name: '确认发送' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
   fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: '确认发送' }));
@@ -182,6 +182,42 @@ it.each([false, true])('keeps the preplanned first-night queue without setup rec
   expect(screen.getByRole('heading', { name: '角色已分发' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '进入首夜' })).toBeTruthy();
   expect(screen.queryByRole('tab')).toBeNull();
+  adapter.dispose?.();
+});
+
+it.each([
+  { roleId: 'mezepheles', label: '秘密词', maxLength: 200, multiline: false, submitLabel: '告知灵言师' },
+  { roleId: 'yaggababble', label: '秘密短语', maxLength: 1000, multiline: true, submitLabel: '告知牙噶巴卜' },
+])('sends the bounded $roleId text as a plain string and keeps the draft after rejection', async ({ roleId, ...textInput }) => {
+  const adapter = start();
+  const data = live([{ type: 'textInput', textInput, roleId, prompt: '请设置秘密内容。', candidates: [], pairs: [], roles: [] }]);
+  data.game!.actionCards = [{ viewer: 'storyteller', cardId: 'edit-text', actionId: 'a1', groupId: 'a1', stepIndex: 1,
+    phaseKey: 'N1', displayRoleId: roleId, actorSeat: 1, revision: 0, canSubmit: true, decisionId: 'd1',
+    family: 'editor', stage: 'editing', content: { type: 'selection', seats: [], roles: [] }, storytellerDetails: {} }];
+  transport.receive(data);
+  let pending: ReturnType<typeof adapter.dispatch>;
+  const panel = () => createElement(DecisionsPanel, { room, snapshot: adapter.getSnapshot(), begin: () => {}, now: 0,
+    confirm: () => {}, send: command => { pending = adapter.dispatch(command); return true; } });
+  const view = render(panel());
+  const field = screen.getByRole<HTMLInputElement | HTMLTextAreaElement>('textbox', { name: textInput.label });
+  const button = () => screen.getByRole<HTMLButtonElement>('button', { name: textInput.submitLabel });
+  expect(field.tagName).toBe(textInput.multiline ? 'TEXTAREA' : 'INPUT');
+  expect(field.maxLength).toBe(textInput.maxLength);
+  for (const value of ['  ', '字'.repeat(textInput.maxLength + 1)]) {
+    fireEvent.change(field, { target: { value } });
+    expect(button().disabled).toBe(true);
+  }
+  const value = '字'.repeat(textInput.maxLength - 2);
+  fireEvent.change(field, { target: { value: ` ${value} ` } });
+  transport.request.mockRejectedValueOnce(new Error('请重试'));
+  fireEvent.click(button());
+  await expect(pending!).rejects.toThrow('请重试');
+  view.rerender(panel());
+  expect(field.value).toBe(` ${value} `);
+  fireEvent.click(button());
+  await pending!;
+  expect(transport.request).toHaveBeenCalledTimes(2);
+  expect(transport.request).toHaveBeenLastCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'd1', answer: value } });
   adapter.dispose?.();
 });
 

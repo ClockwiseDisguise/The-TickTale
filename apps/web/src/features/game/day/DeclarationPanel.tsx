@@ -75,7 +75,8 @@ function readRetry(key: string, day: number): Retry | null {
 export function DeclarationPanel(props: PanelProps) {
   const { snapshot } = props;
   const key = `declaration:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.selfSeatId}`;
-  return <><DeclarationForm key={`${key}:${snapshot.round}`} {...props} storageKey={key} /><PrivateVisit key={`private:${key}:${snapshot.round}:${snapshot.myRole?.roleId}:${snapshot.dayAbilities?.[0]?.epoch}`} snapshot={snapshot} send={props.send} /></>;
+  return <><DeclarationForm key={`${key}:${snapshot.round}`} {...props} storageKey={key} />
+    <PrivateVisit snapshot={snapshot} send={props.send} begin={props.begin} /></>;
 }
 
 function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps & { storageKey: string }) {

@@ -15,11 +15,11 @@ async function assign(ctx: PluginContext): Promise<void> {
     for (const [index, target] of targets.entries()) {
       const candidates = kazaliFeasibleMinionChoices(ctx, targets.slice(index), ctx.scriptRoles.filter(role => role.team === 'minion' && !mutations.some(change => change.nextRole === role.id)));
       if (!candidates.length) {incomplete = true; break;}
-      const chosen = await ctx.choose.role({prompt: '卡扎力：为所选玩家指定不重复的爪牙角色', candidates: candidates.map(role => ({...role, name: characterName(role.id) ?? role.id}))});
+      const chosen = await ctx.choose.role({prompt: `卡扎力：你想让${target.seat}号成为哪位爪牙？`, candidates: candidates.map(role => ({...role, name: characterName(role.id) ?? role.id}))});
       mutations.push({seat: target.seat, nextRole: chosen.id, alignment: 'evil'});
     }
     if (incomplete) continue;
-    await confirmAction(ctx, {action: 'assignMinions', targets: targets.map(target => target.seat)});
+    await confirmAction(ctx, {action: 'assignMinions', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
     const initial = ctx.players.map(player => ({seat: player.seat, role: player.role, instance: ctx.abilityInstanceIdFor(player)}));
     try {await ctx.changeRoles(mutations, {enforceRoleLimits: true});}
     catch (error) {if (error instanceof RoleChangeError) continue; throw error;}

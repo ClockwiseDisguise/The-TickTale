@@ -1,29 +1,22 @@
+import { publicRoleDescription } from '@ticktale/content/roles';
 import { presentationForRole } from '../actions/rolePresentation';
 
-/** Describe an authorized empty state, without claiming a hidden trigger or delivery. */
-export function roleIdle(role: string, night: number, alive = true): string {
-  if (!alive) {
-    return role === 'Moonchild' || role === 'Klutz'
-      ? '公开声明开放后，可以提交你的选择。'
-      : '你已死亡，本夜无需操作。';
+const laterNights = new Set(['Monk', 'Innkeeper', 'Exorcist', 'Gambler', 'Professor', 'Acrobat', 'Lycanthrope', 'Pithag', 'Assassin']);
+
+/** Only predictable choices of the displayed role warrant a reminder. A conditional trigger supplies its own card. */
+function expectsChoice(id: string, night: number): boolean {
+  const role = publicRoleDescription(id);
+  if (!role || presentationForRole(id)?.path !== 'active') return false;
+  switch (role.id) {
+    case 'Ravenkeeper': case 'Godfather': case 'Zombuul': case 'Legion': return false;
+    case 'Ogre': case 'Widow': return night === 1;
+    case 'Summoner': return night === 3;
+    case 'Lleech': case 'Pukka': return true;
+    default: return night > 1 || (role.category !== 'demon' && !laterNights.has(role.id));
   }
-  const daytime: Record<string, string> = {
-    Artist: '本夜无需操作，白天可私下向说书人提问。',
-    Savant: '本夜无需操作，白天可私下向说书人获取两条信息。',
-    Fisherman: '本夜无需操作，白天可向说书人请求建议。',
-    Juggler: '本夜无需操作，白天可通过「公开声明」猜测角色。',
-    Gossip: '本夜无需操作，白天可通过「公开声明」发表言论。',
-    Slayer: '本夜无需操作，白天可通过「公开声明」发动技能。',
-    Klutz: '本夜无需操作。',
-    Moonchild: '本夜无需操作。',
-    Goblin: '本夜无需操作，被提名后可公开声明你是哥布林。',
-  };
-  if (daytime[role]) return daytime[role];
-  const firstOnly = new Set(['Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Clockmaker', 'Noble', 'Steward', 'Knight', 'Grandmother']);
-  if (firstOnly.has(role)) return night === 1 ? '等待说书人发送信息…' : '本夜无需操作。';
-  if (role === 'Sage' || role === 'Ravenkeeper') return '本夜暂无需操作。';
-  const presentation = presentationForRole(role);
-  if (presentation?.path === 'passive' || presentation?.path === 'setup') return '本夜无需操作。';
-  if (presentation?.path === 'information') return '等待说书人发送信息…';
-  return '等待轮到你的行动…';
+}
+
+export function roleIdle(role: string, night: number, alive = true, extraRoles: string[] = [], remaining?: number): string {
+  const ownChoice = remaining !== 0 && !(role === 'Philosopher' && extraRoles.length) && expectsChoice(role, night);
+  return alive && (ownChoice || extraRoles.some(id => expectsChoice(id, night))) ? '轮到你时会提醒你。' : '今晚无需行动。';
 }

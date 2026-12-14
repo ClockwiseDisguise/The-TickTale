@@ -14,8 +14,13 @@ function open(reference: {state?:string; protected?:boolean; reasons?:{sourceSea
   return { action, send };
 }
 
+it('asks for the pending ruling without claiming a protection before it is decided', () => {
+  open({state:'needsRuling', protected:false});
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('随后再判断这名玩家能否免死');
+  expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
+});
+
 it.each([
-  { name:'a ruling is still required', reference:{state:'needsRuling', protected:false}, message:/保护状态需裁定/, absent:/当前行动不受任何特殊效果影响|目标当前受到保护/ },
   { name:'known protection is authoritative without the compatibility flag', reference:{state:'knownProtected'}, message:/目标当前受到保护/, absent:/需裁定|当前行动不受任何特殊效果影响/ },
   { name:'known absence overrides an obsolete compatibility flag', reference:{state:'knownUnprotected', protected:true}, message:/当前行动不受任何特殊效果影响/, absent:/目标当前受到保护|需裁定/ },
   { name:'legacy protected confirmations remain readable', reference:{protected:true}, message:/目标当前受到保护/, absent:/需裁定|当前行动不受任何特殊效果影响/ },

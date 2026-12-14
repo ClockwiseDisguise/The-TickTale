@@ -1,6 +1,7 @@
 import type { NightAction, RoomSnapshot } from '../model';
+import { allowsPlayerCount } from '@ticktale/core';
 import { ROLES } from '../../../shared/roles/catalog';
-import { rolePresentation, type RolePresentation } from './roleCopy';
+import { organGrinderChoice, rolePresentation, type RolePresentation } from './roleCopy';
 import { receiptCopy } from './roleReceiptCopy';
 import { playerName } from '../text/playerName';
 import { confirmationPresentation, storytellerInformationState } from './actionReferenceCopy';
@@ -28,7 +29,6 @@ export function presentationForRole(id: string): RolePresentation | undefined {
 }
 type Viewer = 'player' | 'storyteller';
 const informationTypes = new Set(['information', 'pairInformation', 'dreamerInformation', 'savantInformation', 'artistInformation', 'subjectiveInformation', 'fishermanAdvice', 'informationPlan', 'informationPlanFilter', 'roleListInformation']);
-const ownChoiceInformation = new Set(['fortuneteller', 'chambermaid', 'ravenkeeper', 'dreamer', 'seamstress']);
 const acceptedStages = new Set(['accepted', 'completed']);
 const contentRoles = new Set(['artist', 'gossip', 'juggler', 'klutz', 'moonchild', 'goblin']);
 export function roleUsesContentReceipt(action: NightAction): boolean {
@@ -38,55 +38,137 @@ function hasEmptySubmission(action: NightAction): boolean {
   return action.content?.type === 'selection' && !action.targets.length && !action.roleTargets.length && action.status !== 'skipped'
     && (acceptedStages.has(action.cardStage ?? '') || !action.cardStage && action.status === 'done');
 }
+export function canPassSelection(decision: NightAction['decision']): boolean {
+  return !!decision && allowsPlayerCount(decision, 0) && (decision.type !== 'chooseRole' || decision.allowNone);
+}
+
+type SelectionCopy = Partial<Pick<RolePresentation, 'waitingPrompt' | 'submittedPrompt' | 'passLabel' | 'emptyChoiceText'>> & {
+  prompt?: string;
+  toggle?: { on: string; off: string };
+};
+
+/** Describe the current question, including when the storyteller takes over a player's turn. */
+export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot): SelectionCopy {
+  const decision = action.decision;
+  const optional = canPassSelection(decision);
+  const roleChoice = (decision?.type ?? action.decisionType) === 'chooseRole' || action.roleTargets.length > 0;
+  if (action.choiceOperation === 'exchange') return {
+    prompt: optional ? '请选择两名玩家交换角色，或不交换。' : '请选择两名玩家交换角色。',
+    waitingPrompt: '等待{actor}决定是否交换角色…', submittedPrompt: '你选择了交换角色：',
+    passLabel: '不交换角色', emptyChoiceText: '你选择了不交换角色。',
+  };
+  if (action.grantedByOther) {
+    // A granted choice uses the chooser's visible identity, never its usual action or the hidden source.
+    if (roleChoice && optional) return {
+      prompt: '请选择一个同类型的新角色，或保留原角色。', waitingPrompt: '等待{actor}决定是否更换角色…',
+      submittedPrompt: '你选择更换为：', passLabel: '保留原角色', emptyChoiceText: '你选择了保留原角色。',
+    };
+    return { prompt: roleChoice ? '请选择本次行动的角色。' : '请选择本次行动的玩家。',
+      waitingPrompt: roleChoice ? '等待{actor}选择角色…' : '等待{actor}完成选择…',
+      submittedPrompt: '你本次提交的选择是：', passLabel: '本次不使用', emptyChoiceText: '你本次选择了不使用。' };
+  }
+  const id = normalize(action.roleId);
+  const base = presentationForRole(id);
+  const copy: SelectionCopy = {
+    prompt: roleChoice ? base?.rolePrompt : base?.targetPrompt,
+    waitingPrompt: base?.waitingPrompt, submittedPrompt: base?.submittedPrompt,
+    passLabel: base?.passLabel, emptyChoiceText: base?.emptyChoiceText,
+  };
+  const night = action.round ?? (action.phaseKey?.startsWith('N') ? Number(action.phaseKey.slice(1)) : snapshot?.round);
+  const question = decision?.prompt ?? action.trigger ?? '';
+  const count = decision?.max ?? (action.targetCount || action.targets.length);
+  if (action.choiceOperation === 'kill' && action.choiceIndex && (action.choiceTotal ?? 1) > 1) {
+    const index = action.choiceIndex;
+    return { prompt: `请选择第 ${index} 名杀害目标${index > 1 ? '，不能与此前重复' : ''}。`,
+      waitingPrompt: `等待{actor}选择第 ${index} 名杀害目标…`, submittedPrompt: `你今晚第 ${index} 次选择了杀害：` };
+  }
+  if (id === 'organgrinder' && optional && decision?.type === 'choosePlayer' && count === 1) {
+    return { ...copy, toggle: organGrinderChoice };
+  }
+  if (id === 'engineer' && roleChoice && decision && !optional) {
+    return { ...copy, prompt: '请再选一个不同的爪牙角色。', waitingPrompt: '等待{actor}补选一个不同的爪牙角色…' };
+  }
+  if (id === 'lleech' || id === 'kazali') {
+    // A newly acquired Lleech can still need a host on a later night. Prefer the actual step.
+    const attack = action.choiceOperation === 'kill' || /死亡|杀害/.test(question);
+    if (id === 'lleech' && !attack && (question.includes('宿主') || night === 1)) {
+      return { prompt: '请选择一名玩家作为宿主。', waitingPrompt: '等待{actor}选择宿主…', submittedPrompt: '你选择的宿主是：' };
+    }
+    if (id === 'kazali' && roleChoice) {
+      const instruction = stripRolePrefix(decision?.prompt ?? '');
+      const target = /^(?:你想让)?(\d+号)成为哪位爪牙？$/.exec(instruction)?.[1];
+      return { prompt: target ? instruction : base?.rolePrompt,
+        waitingPrompt: `等待{actor}为${target ?? '所选玩家'}指定爪牙角色…`,
+        submittedPrompt: `你为${target ?? '所选玩家'}指定的爪牙角色是：` };
+    }
+    if (id === 'kazali' && !attack && (question.includes('爪牙') || count > 1 || night === 1 || snapshot?.phase === 'setup')) {
+      const players = count ? ` ${count} 名将成为爪牙的玩家` : '将成为爪牙的玩家';
+      return { prompt: `请选择${players}。`, waitingPrompt: `等待{actor}选择${players}…`,
+        submittedPrompt: '你选择成为爪牙的玩家是：' };
+    }
+  }
+  if (id === 'summoner') {
+    if (roleChoice && optional && action.eligibleRoles.length === 1 && normalize(action.eligibleRoles[0]!) === 'pukka') {
+      return { ...copy, prompt: '今晚就召唤普卡吗？', waitingPrompt: '等待{actor}决定是否提前召唤普卡…',
+        toggle: { on: '提前召唤', off: '等到明晚' }, submittedPrompt: '你今晚的选择是：' };
+    }
+    if (!roleChoice) return night === 2
+      ? { prompt: '请选择一名将成为普卡的玩家。', waitingPrompt: '等待{actor}选择将成为普卡的玩家…', submittedPrompt: '你选择让这名玩家成为普卡：' }
+      : { ...copy, submittedPrompt: '你选择成为恶魔的玩家是：' };
+    copy.waitingPrompt = '等待{actor}选择要召唤的恶魔角色…';
+  }
+  if (id === 'alhadikhia' && optional) copy.prompt = '请依次选择三名玩家，让他们各自决定生死，或今晚不行动。';
+  if (id === 'po' && decision) {
+    if (optional) copy.waitingPrompt = '等待{actor}选择杀害目标或蓄力…';
+    else copy.prompt = '请选择一名与此前不同的杀害目标。';
+  }
+  if (id === 'gambler' && !roleChoice) {
+    return { ...copy, waitingPrompt: '等待{actor}选择要猜测角色的玩家…', submittedPrompt: '你今晚选择猜测这名玩家的角色：' };
+  }
+  if (roleChoice && ['gambler', 'cerenovus', 'pithag', 'summoner'].includes(id)) {
+    const target = snapshot?.seats.find(seat => action.targets.includes(seat.id) || action.targets.includes(String(seat.number)));
+    const name = target ? playerName(target.number, target.name) : '所选玩家';
+    if (id === 'gambler') return { ...copy, prompt: `请猜测${name}的角色：`, waitingPrompt: '等待{actor}猜测所选玩家的角色…' };
+    if (id === 'cerenovus') return { ...copy, prompt: `请选择${name}明天需要疯狂扮演的角色：`, waitingPrompt: '等待{actor}选择明天要扮演的角色…' };
+    if (id === 'pithag') return { ...copy, prompt: `请选择希望${name}变成的角色：`, waitingPrompt: '等待{actor}选择新角色…' };
+    if (target) copy.prompt = `你想让${name}成为哪位恶魔？`;
+  }
+  return copy;
+}
+
 export function roleSubmittedPrompt(action: NightAction): string | undefined {
-  if (action.choiceOperation === 'exchange') return hasEmptySubmission(action) ? '你选择了不交换角色。' : '你选择了交换角色：';
-  if (action.grantedByOther) return '你本次提交的选择是：';
-  const presentation = presentationForRole(action.roleId);
-  if (hasEmptySubmission(action)) return presentation?.emptyChoiceText;
-  if (normalize(action.roleId) === 'gambler') return action.roleTargets.length || action.decision?.type === 'chooseRole' ? '你今晚猜测了这名玩家的角色：' : '你今晚选择猜测这名玩家的角色：';
-  if (action.choiceOperation === 'kill' && typeof action.choiceIndex === 'number' && (action.choiceTotal ?? 1) > 1) return `你今晚第 ${action.choiceIndex} 次选择了杀害：`;
-  return presentation?.submittedPrompt;
+  // During submission the draft, including an explicit pass, is still local to the picker.
+  if (hasEmptySubmission(action) || action.stage !== 'complete' && canPassSelection(action.decision)) return '你今晚的选择是：';
+  if (!action.grantedByOther && normalize(action.roleId) === 'organgrinder' && action.targets.length && action.content?.type !== 'statement') return '你选择了醉至黄昏。';
+  return playerSelectionCopy(action).submittedPrompt;
 }
 export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player', snapshot?: RoomSnapshot): string | undefined {
-  // Preserve the authorized operation without repeating a source-bearing plugin prefix.
-  if (action.grantedByOther) {
-    if (viewer === 'storyteller') {
-      const raw = action.decision?.prompt ?? action.trigger;
-      return raw ? stripRolePrefix(raw) : undefined;
-    }
-    if (action.decision?.type === 'choosePlayer') return action.choiceOperation === 'exchange'
-      ? '请选择两名玩家交换角色，或本次不使用：' : '请选择本次行动的玩家：';
-    return action.decision?.type === 'chooseRole' ? '请选择本次行动的角色：' : '请完成本次选择：';
-  }
   const decision = action.decision;
+  if (decision?.kind === 'choose' && (decision.type === 'choosePlayer' || decision.type === 'chooseRole')) {
+    return playerSelectionCopy(action, snapshot).prompt;
+  }
+  if (viewer === 'player' && (decision?.kind === 'storyteller' || decision?.type === 'bluffs')) return '当前无需操作';
+  if (action.grantedByOther) return viewer === 'player' ? '请完成本次选择。' : stripRolePrefix(decision?.prompt ?? action.trigger ?? '');
   if (viewer === 'storyteller') {
     if (decision?.type === 'recognition') return decision.prompt;
-    if (decision?.type === 'bluffs') return '请选择 3 个不在场的善良角色作为恶魔伪装：';
+    if (decision?.type === 'bluffs') {
+      const source = normalize(decision.roleId ?? action.roleId);
+      if (source === 'lunatic' || decision.prompt.startsWith('疯子')) return `请为疯子选择 ${decision.max} 个不同的善良角色作为伪装，可以选择在场角色。`;
+      if (source === 'summoner' || decision.prompt.startsWith('召唤师')) return `请为召唤师选择 ${decision.max} 个不在场的善良角色作为伪装。`;
+      return decision.prompt;
+    }
     if (decision?.type === 'grimoire') return decision.grimoire?.editable ? '请调整并确认向该玩家展示的魔典：' : '请确认向该玩家展示当前魔典：';
   }
   const presentation = presentationForRole(action.roleId);
   if (!presentation) return undefined;
-  if (viewer === 'player') {
-    if (decision?.kind === 'storyteller') return presentation.information ? '等待说书人发送信息…' : '当前无需操作';
-    if (decision?.type === 'choosePlayer') {
-      if (action.choiceOperation === 'kill' && typeof action.choiceIndex === 'number' && (action.choiceTotal ?? 1) > 1) return `请选择第 ${action.choiceIndex} 名不同的杀害目标：`;
-      if (normalize(action.roleId) === 'po' && decision.min > 0) return '请选择一名要杀害的玩家（不能与此前重复）：';
-      return presentation.targetPrompt;
-    }
-    if (decision?.type === 'chooseRole' && ['gambler', 'cerenovus', 'pithag'].includes(normalize(action.roleId))) {
-      const target = snapshot?.seats.find(seat => action.targets.includes(seat.id) || action.targets.includes(String(seat.number)));
-      const targetName = target ? playerName(target.number, target.name) : '所选玩家';
-      return normalize(action.roleId) === 'gambler' ? `请猜测${targetName}的角色：` : normalize(action.roleId) === 'cerenovus' ? `请选择${targetName}明天需要疯狂扮演的角色：` : `请选择希望${targetName}变成的角色：`;
-    }
-    return decision?.type === 'chooseRole' ? presentation.rolePrompt : presentation.playerPrompt;
-  }
+  if (viewer === 'player') return presentation.playerPrompt;
   if (decision?.type === 'registerPlayer' || decision?.type === 'chooseAlignment') return undefined;
   if (decision?.type === 'informationPlanFilter') {
     const seat = snapshot?.seats.find(seat => seat.number === decision.informationPlanFilter?.targetSeat);
-    return `请裁定${seat ? playerName(seat.number, seat.name) : `${decision.informationPlanFilter?.targetSeat ?? ''}号`}在本次查询中的登记结果：`;
+    return `这次把${seat ? playerName(seat.number, seat.name) : `${decision.informationPlanFilter?.targetSeat ?? ''}号`}视为什么${decision.informationPlanFilter?.reading === 'alignment' ? '阵营' : '身份'}？`;
   }
   if (decision && informationTypes.has(decision.type)) return presentation.information?.prompt;
-  if (decision?.kind !== 'storyteller') return ownChoiceInformation.has(normalize(action.roleId)) ? presentation.information?.prompt : presentation.hostPrompt;
+  if (decision?.kind !== 'storyteller') return presentation.hostPrompt;
   // A role may have several storyteller branches with different candidate rules.
   // Keep that question's authorized instruction (for example intoxicated Grandmother).
   if (decision?.type === 'choosePlayer') {
@@ -94,9 +176,14 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
     if (normalize(action.roleId) === 'harpy' && reference?.action === 'madness-death' && Array.isArray(reference.targets)) {
       const names = reference.targets.filter((seat): seat is number => typeof seat === 'number')
         .map(number => playerName(number, snapshot?.seats.find(seat => seat.number === number)?.name));
-      if (names.length === 2) return `请选择${names.join('和')}中零至两名存活玩家死亡，将按顺序结算死亡。`;
+      if (names.length === 2) return `${names.join('和')}中，谁要因此死亡？请按死亡顺序选择仍存活的玩家，也可以不选。`;
     }
-    return normalize(action.roleId) === 'fortuneteller' ? '请选择占卜师的善良干扰项：' : stripRolePrefix(decision.prompt);
+    switch (normalize(action.roleId)) {
+      case 'fortuneteller': return '请选择占卜师的善良干扰项：';
+      case 'lycanthrope': return presentation.hostTargetPrompt;
+      case 'eviltwin': return '请选择一名与邪恶双子阵营相反的玩家，成为另一名双子。';
+      default: return stripRolePrefix(decision.prompt);
+    }
   }
   if (decision?.type === 'chooseRole') return stripRolePrefix(decision.prompt);
   // Confirmation/reference sub-actions retain their backend description and private details.
@@ -104,13 +191,17 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
 }
 
 export function roleWaitingText(action: NightAction, viewer: Viewer, actor = '玩家'): string {
-  const presentation = action.grantedByOther ? undefined : presentationForRole(action.roleId);
-  if (viewer === 'storyteller') return presentation?.submittedPrompt ? presentation.waitingPrompt.replaceAll('{actor}', actor) : `等待${actor}完成选择…`;
-  if (action.grantedByOther) return '等待处理中…';
-  if (action.decision?.kind === 'storyteller' && presentation?.information) return '等待说书人发送信息…';
-  return presentation?.waitingPrompt.replaceAll('{actor}', actor) ?? '当前无需操作';
+  if (viewer === 'player') return '轮到你时会提醒你。';
+  if (action.decision?.kind === 'storyteller' || action.decisionKind === 'storyteller') return '等待说书人完成选择…';
+  if ((action.decision?.type ?? action.decisionType) === 'chooseOption' || action.decision?.group) return `等待${actor}完成选择…`;
+  const waiting = playerSelectionCopy(action).waitingPrompt;
+  return waiting?.includes('{actor}') ? waiting.replaceAll('{actor}', () => actor) : `等待${actor}完成选择…`;
 }
 export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot?: RoomSnapshot): string {
+  if (action.cardStage === 'waitingPlayer') {
+    const seat = snapshot?.seats.find(item => item.id === action.actorId || String(item.number) === action.actorId);
+    return roleWaitingText(action, viewer, seat ? playerName(seat.number, seat.name) : undefined);
+  }
   if (viewer === 'storyteller' && action.status === 'waiting') return ({ __minions: '等待向爪牙告知恶魔与其他爪牙。', __demon: '等待向恶魔告知爪牙。', __bluffs: '等待选择并向恶魔发送伪装角色。' } as Record<string, string>)[action.roleId] ?? `${presentationForRole(action.roleId)?.name ?? '本项行动'}尚未开始。`;
   if (viewer === 'storyteller' && !action.cardId && !action.content && !action.decision && action.actionId === action.id)
     return action.status === 'skipped' ? '本项行动已跳过。' : action.status === 'active' ? '本项行动进行中。' : '本项能力未触发。';
@@ -121,7 +212,6 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     if (delivery && !delivery.delivered) return delivery.fallbackPrompt;
     return receiptCopy(action, viewer, snapshot) ?? (viewer === 'storyteller' ? '本次已发送的信息：' : '你本次收到的信息是：');
   }
-  if (action.cardStage === 'waitingPlayer') return viewer === 'storyteller' ? ownChoiceInformation.has(normalize(action.roleId)) ? presentation?.information?.prompt ?? '等待玩家提交本次选择：' : presentation?.hostPrompt ?? '等待玩家提交本次选择：' : roleWaitingText(action, viewer);
   if (viewer === 'storyteller') {
     if (action.choiceOperation === 'exchange') return hasEmptySubmission(action) ? '恶魔选择不交换角色。' : '恶魔选择交换角色：';
     if (action.choiceOperation === 'kill' && typeof action.choiceIndex === 'number' && (action.choiceTotal ?? 1) > 1) return `${presentation?.name ?? '本次行动'}第 ${action.choiceIndex} 次选择的杀害目标：`;
@@ -148,6 +238,5 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
 export function roleEmptyChoiceText(action: NightAction, viewer: Viewer): string {
   if (action.cardStage === 'waitingPlayer') return roleWaitingText(action, viewer);
   if (viewer === 'storyteller') return action.result ?? '已结算';
-  if (action.grantedByOther) return hasEmptySubmission(action) ? action.choiceOperation === 'exchange' ? '你选择了不交换角色。' : '你本次选择了不使用。' : '当前无需操作';
-  return hasEmptySubmission(action) ? presentationForRole(action.roleId)?.emptyChoiceText ?? '你本次未选择目标。' : '当前无需操作';
+  return hasEmptySubmission(action) ? playerSelectionCopy(action).emptyChoiceText ?? '你本次未选择目标。' : '当前无需操作';
 }

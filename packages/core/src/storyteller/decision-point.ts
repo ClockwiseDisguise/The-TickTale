@@ -222,6 +222,13 @@ export interface FreeformQuestion<TResult> extends QuestionSource { // 自己出
   readonly prompt: string;
   readonly schema: QuestionSchema<TResult>;
   readonly form?: QuestionForm;
+  /** Human editor for a plain string answer. The freeform schema still validates every provider. */
+  readonly textInput?: {
+    readonly label: string;
+    readonly maxLength: number;
+    readonly multiline: boolean;
+    readonly submitLabel: string;
+  };
   /** 说书人参考信息；只能随说书人投影下发。 */
   readonly reference?: JsonValue;
 }

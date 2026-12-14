@@ -202,7 +202,7 @@ it('updates Klutz living targets while its public-claim picker remains open', ()
   expect(within(dialog).getByRole<HTMLButtonElement>('radio', { name: /2号/ }).disabled).toBe(true);
   expect(within(dialog).getByRole<HTMLButtonElement>('radio', { name: /3号/ }).disabled).toBe(false);
   fireEvent.click(within(dialog).getByRole('radio', { name: /3号/ }));
-  fireEvent.click(within(dialog).getByRole('button', { name: '确认呆瓜选择' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: '公开选择' }));
   expect(store.commands).toEqual([{ type: 'klutzClaim', id: 's3', intentId: expect.any(String) }]);
 });
 

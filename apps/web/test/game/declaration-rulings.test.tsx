@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Command, RoomSnapshot } from '../../src/features/game/model';
 import { DeclarationReviewCard } from '../../src/features/game/day/DeclarationReviewCard';
 import { hostSnapshot, targetAction } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
 
 afterEach(cleanup);
 
@@ -81,6 +82,51 @@ it.each([
   const send = vi.fn(() => true);
   render(<DeclarationReviewCard snapshot={snapshot} processingAction={action} send={send} begin={() => {}} now={0} />);
   expect(screen.queryByRole('button', { name: '驳回' })).toBeNull();
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('2 号');
+  if (ability !== 'juggler') expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
   fireEvent.click(screen.getByRole('button', { name: label }));
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: action.id, answer: allowed[1] });
+});
+
+it.each([
+  { target: 2, teams: ['outsider', 'demon'], effect: '指认 2 号是恶魔' },
+  { target: 3, teams: ['outsider', 'demon'], effect: '没有指认 2 号' },
+  { target: 2, teams: ['outsider', 'minion'], effect: '当前行动不受任何特殊效果影响' },
+] as const)('compares the authorized team options with the original Alsaahir claim ($effect)', ({ target, teams, effect }) => {
+  const pending = { ...review, claim: { type: 'teamGuess' as const, guesses: [{ target, team: 'demon' as const }] } };
+  const state = hostSnapshot({ phase: 'day', declarationReviewDetails: { ...details, ability: 'alsaahir', actualRole: 'alsaahir' } });
+  const props = { send: vi.fn(() => true), begin() {}, now: 0 };
+  const view = render(<DeclarationReviewCard snapshot={state} review={pending} {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '确认指认' }));
+  const settling = { ...state, declarationReviewDetails: { ...state.declarationReviewDetails!, stage: 'settling' as const } };
+  view.rerender(<DeclarationReviewCard snapshot={settling} {...props} />);
+  expect(screen.getByRole('status').textContent).toBe('等待声明结果');
+  expect(screen.getByRole('region', { name: '指认的玩家' }).textContent).toContain(`${target}号`);
+  const base = targetAction('Recluse');
+  const action = { ...base, decision: { ...base.decision!, kind: 'storyteller' as const, type: 'registerPlayer' as const,
+    registration: { abilityRole: 'alsaahir', player: 2, allowed: teams.map(team => ({ team })) } } };
+  view.rerender(<DeclarationReviewCard snapshot={settling} processingAction={action} {...props} />);
+  expect(screen.getByLabelText('特殊提示').textContent).toContain(effect);
+});
+
+it('only explains a Cultleader refusal for this invitation and preserves the original identity answer', () => {
+  const pending = { ...review, claim: { type: 'custom' as const, tag: 'cultleader', text: '请加入我的教派。' } };
+  const decline = (seq: number) => journalEntry(seq, { type: 'group-choice.resolved', visibility: 'public',
+    groupId: `group-${seq}`, seat: 2, value: 'decline' }, { day: 1, phase: 'day' });
+  const state = hostSnapshot({ phase: 'day', journal: [decline(1)],
+    declarationReviewDetails: { ...details, ability: 'cultleader', actualRole: 'cultleader' } });
+  const props = { send: vi.fn(() => true), begin() {}, now: 0 };
+  const view = render(<DeclarationReviewCard snapshot={state} review={pending} {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: '确认邀请' }));
+  const settling = { ...state, declarationReviewDetails: { ...state.declarationReviewDetails!, stage: 'settling' as const } };
+  const base = targetAction('Recluse');
+  const allowed = [actual, { ...actual, alignment: 'evil' as const }];
+  const action = { ...base, decision: { ...base.decision!, kind: 'storyteller' as const, type: 'registerPlayer' as const,
+    registration: { abilityRole: 'cultleader', player: 2, allowed } } };
+  view.rerender(<DeclarationReviewCard snapshot={settling} processingAction={action} {...props} />);
+  expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
+  view.rerender(<DeclarationReviewCard snapshot={{ ...settling, journal: [decline(1), decline(2)] }} processingAction={action} {...props} />);
+  expect(screen.getByLabelText('特殊提示').textContent).toContain('2 号没有入教');
+  fireEvent.click(screen.getByRole('button', { name: '视为邪恶' }));
+  expect(props.send).toHaveBeenLastCalledWith({ type: 'answer', actionId: action.id, answer: allowed[1] });
 });

@@ -15,26 +15,26 @@ it('freezes the Artist question beside its accepted content status and preserves
   const snapshot = playerSnapshot({phase:'day', myRole:{roleId:'Artist', faction:'good'}, dayAbilities:[{role:'artist', epoch:'artist-1', remaining:1}]});
   const send = vi.fn(() => true);
   render(<PrivateVisit snapshot={snapshot} send={send} />);
-  expect(screen.getByText('请输入一个要私下询问说书人的是非问题：')).toBeTruthy();
-  fireEvent.change(screen.getByRole('textbox', {name:'艺术家的问题'}), {target:{value:'  2号是恶魔吗？  '}});
-  fireEvent.click(screen.getByRole('button', {name:'确认选择'}));
+  expect(screen.getByText(/是非问题/)).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox', {name:'提问内容'}), {target:{value:'  2号是恶魔吗？  '}});
+  fireEvent.click(screen.getByRole('button', {name:'向说书人提问'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'privateVisit', key:'artist', text:'2号是恶魔吗？', intentId:expect.any(String)});
   expect(screen.getByText('2号是恶魔吗？')).toBeTruthy();
-  expect(screen.getByText('你本次提交的问题是：')).toBeTruthy();
-  expect(screen.getByText('内容已提交')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('等说书人回复');
 });
 
 it('requests Fisherman advice without targets and reads remaining uses only from authorized metadata', () => {
-  const snapshot = playerSnapshot({phase:'day', myRole:{roleId:'Fisherman', faction:'good'}, dayAbilities:[{role:'fisherman', epoch:'fisherman-1', remaining:1}]});
+  const snapshot = playerSnapshot({phase:'day', myRole:{roleId:'Fisherman', faction:'evil'}, dayAbilities:[{role:'fisherman', epoch:'fisherman-1', remaining:1}]});
   const send = vi.fn(() => true);
   const view = render(<PrivateVisit snapshot={snapshot} send={send} />);
-  expect(screen.getByText('你可以请求一条有助本阵营获胜的建议：')).toBeTruthy();
+  expect(screen.getByText(/帮助你所在阵营获胜/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name:'请求建议'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'privateVisit', key:'fisherman', intentId:expect.any(String)});
-  expect(screen.getByText('建议请求已提交')).toBeTruthy();
-  expect(screen.getByText('内容已提交')).toBeTruthy();
+  expect(screen.getByRole('status').textContent).toBe('等说书人回复');
+  expect(screen.queryByRole('button')).toBeNull();
   view.rerender(<PrivateVisit snapshot={{...snapshot, dayAbilities:[{role:'fisherman', epoch:'fisherman-1', remaining:0}]}} send={send} />);
-  expect(screen.getByText('本局可用次数：0')).toBeTruthy();
+  expect(screen.getByRole('status').textContent).toBe('本局已使用这项能力');
   expect(screen.queryByRole('button', {name:'请求建议'})).toBeNull();
 });
 
@@ -50,12 +50,12 @@ it('labels Mathematician judgment separately and submits the selected reference 
   const reference = {type:'abilityMalfunctionCount' as const, count:1};
   const message = {type:'abilityMalfunctionCount' as const, count:0};
   const {action, send} = open('Mathematician', {type:'subjectiveInformation', references:[reference, message], messages:[reference, message], defaultReference:reference, policy:'false'});
-  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('请核定因其他角色能力而产生异常的不同玩家人数');
-  const referenceGroup = screen.getByRole('group', {name:'核定人数（仅说书人可见）'});
-  expect(screen.queryByRole('group', {name:'实际告知'})).toBeNull();
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toContain('有几名其他玩家的能力因其他角色而未正常生效');
+  const referenceGroup = screen.getByRole('group', {name:'你认为的异常人数'});
+  expect(screen.queryByRole('group', {name:'告诉数学家的人数'})).toBeNull();
   expect((screen.getByRole('button', {name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(within(referenceGroup).getByRole('radio', {name:'1 人'}));
-  fireEvent.click(within(screen.getByRole('group', {name:'实际告知'})).getByRole('radio'));
+  fireEvent.click(within(screen.getByRole('group', {name:'告诉数学家的人数'})).getByRole('radio'));
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer', actionId:action.id, answer:{reference, message}});
 });
@@ -65,9 +65,9 @@ it('shows the fixed Artist question and keeps unknown available only as an autho
   const yes = {...reference, answer:'yes' as const}, no = {...reference, answer:'no' as const};
   const {action, send} = open('Artist', {type:'subjectiveInformation', references:[yes, no, reference], messages:[yes, no], policy:'false'});
   expect(screen.getByText('2号是恶魔吗？')).toBeTruthy();
-  const truth = screen.getByRole('group', {name:'真实答案（仅说书人可见）'});
+  const truth = screen.getByRole('group', {name:'你认为的答案'});
   fireEvent.click(within(truth).getByRole('radio', {name:'我不知道'}));
-  const actual = screen.getByRole('group', {name:'实际告知'});
+  const actual = screen.getByRole('group', {name:'告诉艺术家的答案'});
   expect(within(actual).queryByRole('radio', {name:'我不知道'})).toBeNull();
   fireEvent.click(within(actual).getByRole('radio', {name:'否'}));
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
@@ -135,7 +135,8 @@ it('labels General judgment and locks truthful delivery to the selected fresh re
   const good = {type:'generalAdvantage' as const, advantage:'good' as const};
   const evil = {...good, advantage:'evil' as const};
   const {action, send} = open('General', {type:'subjectiveInformation', references:[good, evil], policy:'truthful'});
-  fireEvent.click(within(screen.getByRole('group', {name:'本夜判断参考（仅说书人可见）'})).getByRole('radio', {name:'邪恶阵营更占优势'}));
+  fireEvent.click(within(screen.getByRole('group', {name:'当前局势'})).getByRole('radio', {name:'邪恶阵营更占优势'}));
+  expect(screen.getAllByText('邪恶阵营更占优势')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer', actionId:action.id, answer:{reference:evil, message:evil}});
 });
@@ -149,10 +150,10 @@ it('uses both authorized High Priestess player slots without excluding herself o
   let selection: Parameters<BeginSelection>[0] | undefined;
   const send = vi.fn(() => true);
   render(<ActionCard action={action} snapshot={snapshot} host begin={value => {selection=value;}} send={send} now={0} />);
-  fireEvent.click(screen.getByRole('button', {name:'选择参考玩家'}));
+  fireEvent.click(screen.getByRole('button', {name:'选择你建议交谈的玩家'}));
   expect(selection!.eligible).toEqual(['s1','s2']);
   act(() => selection!.complete(['s1']));
-  fireEvent.click(screen.getByRole('button', {name:'选择实际告知玩家'}));
+  fireEvent.click(screen.getByRole('button', {name:'选择告诉女祭司的玩家'}));
   expect(selection!.eligible).toEqual(['s2']);
   act(() => selection!.complete(['s2']));
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));

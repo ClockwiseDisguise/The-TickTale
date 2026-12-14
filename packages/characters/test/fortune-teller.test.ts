@@ -265,16 +265,13 @@ describe('共情者与占卜师经引擎跑通首夜', () => {
     const engine = createGameEngine({
       registry: createCharacterRegistry([...officialCharacters]),
       gateway: createStubDecisionGateway([
-        true, true, // 爪牙、恶魔互认
-        ['chef', 'librarian', 'investigator'], // 小恶魔首夜伪装
+        // 五人局不互认，只有一个选项的信息计划由 autoConfirm 回答。
         [5], // 投毒者毒小恶魔
         {
           type: 'twoPlayersOneRole', players: [infoRef(1), infoRef(5)], role: 'empath'
         },
-        { type: 'evilNeighborCount', count: 1 },
         [1], // 占卜师行动前选干扰项
         [1, 5], // 占卜师选座位 1 与 5
-        { type: 'demonAmongTwo', players: [infoRef(1), infoRef(5)], yes: true },
       ], { autoConfirm: true }),
       random,
     });

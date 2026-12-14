@@ -29,11 +29,11 @@ async function act(ctx: NightContext): Promise<void> {
       const targets = first.team === 'minion' ? [...minions] : [...demons];
       const mutations: {seat: number; nextRole: string}[] = [];
       for (const role of roles) {
-        const [target] = await ctx.storyteller.decide({type: 'choosePlayer', prompt: '工程师：由说书人安排所选角色对应的座位', candidates: targets.map(playerRef), count: {min: 1, max: 1}});
+        const [target] = await ctx.storyteller.decide({type: 'choosePlayer', prompt: `工程师：谁将变成${characterName(role.id) ?? role.name}？`, candidates: targets.map(playerRef), count: {min: 1, max: 1}});
         if (!target) throw new Error('工程师：缺少换角座位');
         mutations.push({seat: target.seat, nextRole: role.id}); targets.splice(targets.findIndex(player => player.seat === target.seat), 1);
       }
-      await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat)});
+      await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
       try {
         const previousHolder=ctx.demonHolder()?.seat;
         const known = await ctx.changeRoles(mutations, {enforceRoleLimits: true});

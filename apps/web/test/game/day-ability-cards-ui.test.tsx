@@ -20,12 +20,22 @@ it('renders Puzzlemaster private visit as a daytime ActionCard in MyRolePanel', 
   const begin: BeginSelection = (request) => request.complete([targetId]);
   const snapshot = { ...base, myRole: { roleId: 'Puzzlemaster', faction: 'good' as const } };
 
-  render(<MyRolePanel room={playerRoom} snapshot={snapshot} send={send} begin={begin} now={0} />);
+  const props = { room: playerRoom, snapshot, send, begin, now: 0 };
+  const view = render(<MyRolePanel {...props} />);
   fireEvent.click(screen.getByRole('button', { name: /选择猜测的醉酒玩家/ }));
   fireEvent.click(screen.getByRole('button', { name: '提交醉酒猜测' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'privateVisit', key: 'puzzlemaster', id: targetId, intentId: expect.any(String),
   }));
+  view.unmount();
+  const reopened = render(<MyRolePanel {...props} />);
+  expect(screen.getByRole('region', { name: '猜测的醉酒玩家' }).textContent).toContain('2号 玩家2');
+  expect(screen.getByText('等说书人回复')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '提交醉酒猜测' })).toBeNull();
+  reopened.rerender(<MyRolePanel {...props} snapshot={{ ...snapshot,
+    dayAbilities: [{ role: 'puzzlemaster', epoch: 'new-ability', remaining: 1 }] }} />);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '提交醉酒猜测' }).disabled).toBe(true);
+  expect(screen.queryByText('等说书人回复')).toBeNull();
 });
 
 it('renders Goblin claim card during own debate and Cultleader ceremony card during day', () => {
@@ -100,6 +110,8 @@ it('keeps Philosopher header and adds inline lead-in when using gained Artist pr
   fireEvent.change(screen.getByRole('textbox', { name: '提问内容' }), { target: { value: '1号是恶魔吗？' } });
   fireEvent.click(screen.getByRole('button', { name: '向说书人提问' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'privateVisit', key: 'artist', text: '1号是恶魔吗？' }));
+  expect(screen.getByText('1号是恶魔吗？')).toBeTruthy();
+  expect(screen.getByText('等说书人回复')).toBeTruthy();
 });
 
 it('offers the Juggler on the first day of a new ability and caps each batch at the remaining guesses', () => {

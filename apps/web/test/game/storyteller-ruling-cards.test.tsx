@@ -105,6 +105,8 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     expect(screen.getByRole('tab', { name: /小精灵/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: /洗脑师/ }));
+    expect(screen.getByText('4 号今天有没有努力让大家相信自己是共情者？')).toBeTruthy();
+    expect(screen.getByRole('tabpanel').querySelector('.action-shell__effects')?.textContent).toBe('当前行动不受任何特殊效果影响');
     const cerenovusTargets = screen.getByRole('region', { name: '能力选择的对象' });
     expect(cerenovusTargets.querySelectorAll('.information-card__item')).toHaveLength(2);
     expect(cerenovusTargets.textContent).toContain('玩家4');
@@ -119,7 +121,8 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     expect(targets.querySelectorAll('.information-card__item')).toHaveLength(2);
     expect(targets.textContent).toContain('玩家4');
     expect(targets.textContent).toContain('玩家1');
-    fireEvent.click(screen.getByRole('button', { name: '判定鹰身女妖疯狂效果' }));
+    expect(within(targets).getAllByRole('listitem').map(item => item.textContent)).toEqual(['4号 玩家4指认者', '1号 玩家1被指认者']);
+    fireEvent.click(screen.getByRole('button', { name: '裁定是否有人死亡' }));
     expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's4', intentId: expect.any(String) });
 
     // Switch to Pixie card and verify roleInPlay is displayed
@@ -133,15 +136,24 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     const send = vi.fn(() => true);
     const props = { room, snapshot, send, begin: () => {}, now: 0, confirm: () => {} };
     const view = render(<DecisionsPanel {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: '判定畸形秀演员疯狂效果' }));
+    fireEvent.click(screen.getByRole('button', { name: '裁定是否处决' }));
     const original = send.mock.calls[0];
+    expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
+    view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, commandFailure: 1 } }} />);
     view.unmount();
-    render(<DecisionsPanel {...props} />);
+    const reopened = render(<DecisionsPanel {...props} />);
+    expect(screen.getByRole('region', { name: '能力选择的对象' }).querySelector('button')).toBeNull();
+    expect(screen.getByRole('button', { name: '重新提交' }).closest('.action-shell__footer-actions')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
     expect(send.mock.calls.at(-1)).toEqual(original);
+    expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '再次判定' }));
-    fireEvent.click(screen.getByRole('button', { name: '判定畸形秀演员疯狂效果' }));
+    expect(send).toHaveBeenCalledTimes(3);
     expect(send.mock.calls.at(-1)).not.toEqual(original);
+    reopened.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, busy: true } }} />);
+    reopened.rerender(<DecisionsPanel {...props} />);
+    reopened.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, network: { ...snapshot.network, commandFailure: 1 } }} />);
+    expect(screen.queryByRole('button', { name: '重新提交' })).toBeNull();
   });
 
   it('retries a pre-update submission with its original payload without requesting another reason', () => {
@@ -150,6 +162,7 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     sessionStorage.setItem('madness-ruling:1:day:1:__madness:mutant:s1', JSON.stringify({
       id: 's1', text: '更新前已提交的原因', intentId: 'original-intent',
     }));
+    snapshot.network.commandFailure = 1;
     const send = vi.fn(() => true);
     render(<DecisionsPanel room={room} snapshot={snapshot} send={send} begin={() => {}} now={0} confirm={() => {}} />);
     expect(screen.queryByRole('textbox')).toBeNull();

@@ -1,11 +1,12 @@
-import { useState } from 'react';
 import { ROLES, roleById } from '../../../shared/roles/catalog';
 import { ActionCardShell } from '../actions/ActionCardShell';
+import { formatActionCopy } from '../actions/actionCopy';
 import { remoteWriteBlocked, type Seat, type StorytellerSnapshot } from '../model';
 import { ActionIcon } from '../night/ActionIcon';
 import { ChoiceResultCard } from '../night/NightInformation';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
+import { useDaySubmission } from './useDaySubmission';
 
 export type MadnessEnforcerRoleId = 'Cerenovus' | 'Harpy' | 'Mutant' | 'Pixie';
 
@@ -20,7 +21,6 @@ export interface StorytellerMadnessCardSpec {
   label: string;
   title: string;
   prompt: string;
-  effectNote: string;
   submitLabel: string;
 }
 
@@ -76,9 +76,8 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
       executionLimited: true,
       label: '洗脑师',
       title: `洗脑师 · ${playerName(targetSeat.number, targetSeat.name)}`,
-      prompt: '该玩家须疯狂地扮演指定角色；若未遵守，可触发处决裁定：',
-      effectNote: '若今日已处决或白天已结束，洗脑师处决惩罚将不再触发。',
-      submitLabel: '判定洗脑师疯狂效果',
+      prompt: `${targetSeat.number} 号今天有没有努力让大家相信自己是${roleById(record.roleId)?.name ?? '指定的角色'}？`,
+      submitLabel: '裁定是否处决',
     });
   }
 
@@ -90,7 +89,8 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
     );
     if (latestHarpy && latestHarpy.event.type === 'information.received' && latestHarpy.event.actualMessage.type === 'madnessAlignment') {
       const targetSeat = seatByNumber(seats, latestHarpy.event.recipientSeat);
-      const accusedSeat = seatByNumber(seats, latestHarpy.event.actualMessage.player.seat);
+      const accused = latestHarpy.event.actualMessage.player.seat;
+      const accusedSeat = seatByNumber(seats, accused);
       if (targetSeat && (targetSeat.alive || accusedSeat?.alive)) {
         cards.push({
           id: `__madness:harpy:${targetSeat.id}`,
@@ -101,9 +101,8 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
           executionLimited: false,
           label: '鹰身女妖',
           title: `鹰身女妖 · ${playerName(targetSeat.number, targetSeat.name)}`,
-          prompt: '第一名玩家须疯狂指认第二名玩家为邪恶；若未遵守，可进入死亡裁定：',
-          effectNote: '提交后将在本页签打开死亡裁定卡，可选择零至两名存活目标死亡，并按选择顺序结算。',
-          submitLabel: '判定鹰身女妖疯狂效果',
+          prompt: `${targetSeat.number} 号今天有没有努力让大家相信 ${accused} 号是邪恶的？`,
+          submitLabel: '裁定是否有人死亡',
         });
       }
     }
@@ -120,9 +119,8 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
       executionLimited: true,
       label: '畸形秀演员',
       title: `畸形秀演员 · ${playerName(mutantSeat.number, mutantSeat.name)}`,
-      prompt: '若畸形秀演员疯狂地证明自己是外来者，可触发处决裁定：',
-      effectNote: '若今日已处决或白天已结束，畸形秀演员处决惩罚将不再触发。',
-      submitLabel: '判定畸形秀演员疯狂效果',
+      prompt: `${mutantSeat.number} 号今天有没有努力让大家相信自己是外来者？`,
+      submitLabel: '裁定是否处决',
     });
   }
 
@@ -146,9 +144,8 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
       executionLimited: false,
       label: '小精灵',
       title: `小精灵 · ${playerName(pixieSeat.number, pixieSeat.name)}`,
-      prompt: '裁定小精灵是否足够疯狂地表现为得知的镇民：',
-      effectNote: '裁定结果将记录下来；当对应镇民死亡时，小精灵将据此获得其能力。',
-      submitLabel: '判定小精灵疯狂效果',
+      prompt: `${pixieSeat.number} 号有没有努力让大家相信自己是${roleById(madRoleId)?.name ?? '得知的那名镇民'}？`,
+      submitLabel: '判定小精灵的表现',
     });
   }
 
@@ -163,63 +160,59 @@ export function deriveLivingTinkerSeats(snapshot: StorytellerSnapshot): Seat[] {
     .filter((seat): seat is Seat => !!seat && seat.alive);
 }
 
-export function MadnessEnforcerCard({ spec, snapshot, send }: Pick<PanelProps, 'send'> & {
+type MadnessProps = Pick<PanelProps, 'send'> & {
   spec: StorytellerMadnessCardSpec;
   snapshot: StorytellerSnapshot;
-}) {
+};
+
+export function MadnessEnforcerCard(props: MadnessProps) {
+  const { spec, snapshot } = props;
   const key = `madness-ruling:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.phase}:${snapshot.round}:${spec.id}`;
-  const [retry, setRetry] = useState<{ id: string; intentId: string; text?: string } | undefined>(() => {
-    try {
-      const value = JSON.parse(sessionStorage.getItem(key) ?? 'null');
-      return typeof value?.id === 'string' && typeof value?.intentId === 'string'
-        ? { id: value.id, intentId: value.intentId,
-          // Preserve the payload of a pre-update submission for idempotent retry.
-          ...(typeof value.text === 'string' ? { text: value.text } : {}) } : undefined;
-    } catch {
-      return undefined;
-    }
+  return <MadnessRuling key={key} storageKey={key} {...props} />;
+}
+
+function MadnessRuling({ spec, snapshot, send, storageKey }: MadnessProps & { storageKey: string }) {
+  const submission = useDaySubmission(storageKey, snapshot, value => {
+    if (!value || typeof value !== 'object' || !('id' in value) || value.id !== spec.targetSeat.id
+      || !('intentId' in value) || typeof value.intentId !== 'string') return;
+    return { id: value.id, intentId: value.intentId,
+      ...('text' in value && typeof value.text === 'string' ? { text: value.text } : {}) };
   });
 
   const enforcerRole = roleById(spec.enforcerRoleId);
   const dayExecutionClosed = spec.executionLimited && snapshot.phase === 'day' && (snapshot.executedToday === true || snapshot.dayStage === 'complete');
   const blocked = remoteWriteBlocked(snapshot) || dayExecutionClosed;
 
-  const submit = () => {
+  const submit = (retry = false) => {
     if (blocked) return;
-    const value = retry ?? { id: spec.targetSeat.id, intentId: crypto.randomUUID() };
-    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Retain in-memory retry. */ }
-    setRetry(value);
-    send({ type: 'judgeMadness', ...value });
+    const value = retry && submission.payload ? submission.payload : { id: spec.targetSeat.id, intentId: crypto.randomUUID() };
+    submission.submit(value, () => send({ type: 'judgeMadness', ...value }));
   };
 
   const sourceLine = spec.enforcerSeat
     ? `${playerName(spec.enforcerSeat.number, spec.enforcerSeat.name)} · 第 ${snapshot.round} ${snapshot.phase === 'night' ? '夜' : '天'}`
     : `第 ${snapshot.round} ${snapshot.phase === 'night' ? '夜' : '天'}`;
 
-  const choice = <div className="game-stack">
-    <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
-      playerIds={[...new Set([spec.targetSeat.id, ...(spec.accusedSeat ? [spec.accusedSeat.id] : [])])]}
-      roleIds={spec.madRoleId ? [spec.madRoleId] : []} />
+  const choice = <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
+    playerIds={spec.accusedSeat ? [spec.targetSeat.id, spec.accusedSeat.id] : [spec.targetSeat.id]}
+    playerLabels={spec.accusedSeat ? ['指认者', '被指认者'] : undefined}
+    roleIds={spec.madRoleId ? [spec.madRoleId] : []} />;
 
-    {retry ? <>
-      <p role="status">已提交 {playerName(spec.targetSeat.number, spec.targetSeat.name)} 的疯狂判定。如未触发裁定可重新提交，或再次判定。</p>
-      <div className="button-row">
-        <button type="button" className="button button--secondary" disabled={blocked} onClick={submit}>重新提交</button>
-        <button type="button" className="button button--ghost" disabled={blocked} onClick={() => {
-          setRetry(undefined);
-          try { sessionStorage.removeItem(key); } catch { /* Already cleared in state. */ }
-        }}>再次判定</button>
-      </div>
-    </> : null}
-  </div>;
+  const source = snapshot.secretSeats.find(seat => seat.id === spec.enforcerSeat?.id);
+  const state = source?.poisoned ? '中毒' : source?.drunk ? '醉酒' : undefined;
+  const effect = state && !dayExecutionClosed && spec.enforcerRoleId !== 'Pixie'
+    ? spec.executionLimited ? `${spec.label}${state}，${spec.targetSeat.number} 号不会因此被处决。`
+      : `鹰身女妖${state}，这次指认不会导致玩家死亡。`
+    : undefined;
 
   const footer = dayExecutionClosed
-    ? <p role="status" className="action-shell__status--muted">今日已处决或白天已结束，不再触发处决裁定</p>
-    : retry
-      ? <p role="status" className="action-shell__status--muted">已提交疯狂判定</p>
-      : <button type="button" className="button button--primary button--wide" disabled={blocked} onClick={submit}>
-          {spec.submitLabel}
-        </button>;
+    ? <p role="status" className="action-shell__status--muted">{snapshot.executedToday ? '今天已经处决过玩家' : '今天的处决已结束'}</p>
+    : <div className="action-shell__footer-actions">
+        {submission.failed && <button type="button" className="button button--secondary" disabled={blocked} onClick={() => submit(true)}>重新提交</button>}
+        <button type="button" className="button button--primary" disabled={blocked} onClick={() => submit()}>
+          {submission.payload ? '再次判定' : spec.submitLabel}
+        </button>
+      </div>;
 
   return <ActionCardShell viewer="storyteller"
     header={<div className="action-shell__role">
@@ -231,8 +224,8 @@ export function MadnessEnforcerCard({ spec, snapshot, send }: Pick<PanelProps, '
     </div>}
     prompt={spec.prompt}
     choice={choice}
-    hasEffects={false}
-    effects={<p className="muted">{spec.effectNote}</p>}
+    hasEffects={!!effect}
+    effects={<p>{effect ?? formatActionCopy('host.no.effects')}</p>}
     footer={footer} />;
 }
 
@@ -246,7 +239,7 @@ export function TinkerRulingCard({ seat, snapshot, send, confirm }: Pick<PanelPr
 
   function ruleDeath() {
     if (blocked) return;
-    confirm('裁定修补匠死亡', `确认让修补匠（${label}）立即死亡？死亡及其引发的角色效果将按规则自动结算。`, () => {
+    confirm('裁定修补匠死亡', `确认让修补匠（${label}）立即死亡？`, () => {
       send({ type: 'storytellerKill', id: seat.id });
     });
   }
@@ -256,21 +249,12 @@ export function TinkerRulingCard({ seat, snapshot, send, confirm }: Pick<PanelPr
       <ActionIcon roleId="Tinker" size={56} />
       <div className="action-shell__identity">
         <h3>修补匠</h3>
-        <span className="action-shell__source">{label} · 随时可能死亡</span>
+        <span className="action-shell__source">{label} · 第 {snapshot.round} 天</span>
       </div>
     </div>}
-    prompt="你可以随时裁定修补匠死亡；死亡及其引发的角色效果将按规则自动结算："
-    choice={<div className="ruling-target-card">
-      <div className="ruling-target-card__row">
-        <span className="ruling-target-card__label">目标玩家</span>
-        <strong className="ruling-target-card__value">{label}</strong>
-      </div>
-      <div className="ruling-target-card__row">
-        <span className="ruling-target-card__label">当前状态</span>
-        <strong className="ruling-target-card__value">{seat.alive ? '存活 · 可随时裁定死亡' : '已死亡'}</strong>
-      </div>
-    </div>}
+    prompt={`现在要让 ${seat.number} 号死亡吗？`}
+    choice={<ChoiceResultCard label="修补匠" seats={snapshot.seats} playerIds={[seat.id]} roleIds={[]} />}
     hasEffects={false}
-    effects={<p className="muted">修补匠死亡后，此常驻卡片将自动移除。</p>}
+    effects={<p>{formatActionCopy('host.no.effects')}</p>}
     footer={<button type="button" className="button button--danger button--wide" disabled={blocked} onClick={ruleDeath}>裁定修补匠死亡</button>} />;
 }

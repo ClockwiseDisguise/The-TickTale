@@ -33,6 +33,10 @@ export const savantInformationFormSchema = z.strictObject({ type: z.literal('sav
 export const artistInformationFormSchema = z.strictObject({ type: z.literal('artistInformation'), question: z.string().min(1).max(4096), answers: z.array(z.enum(['yes', 'no', 'unknown'])).min(1).max(3) });
 export const madnessFormSchema = z.strictObject({ type: z.literal('madness'), player: z.strictObject({ seat: seatSchema, alive: z.boolean() }), role: identifierSchema.optional(), evidence: z.string().max(4096) });
 export const booleanRulingFormSchema = z.strictObject({ type: z.literal('booleanRuling'), yesLabel: z.string().min(1).max(100), noLabel: z.string().min(1).max(100) });
+export const textInputSchema = z.strictObject({
+  label: z.string().min(1).max(100), submitLabel: z.string().min(1).max(100),
+  maxLength: z.number().int().min(1).max(1000), multiline: z.boolean(),
+});
 export const subjectiveInformationFormSchema = z.strictObject({ type: z.literal('subjectiveInformation'), references: z.array(gameInformationSchema).min(1).max(2000), messages: z.array(gameInformationSchema).min(1).max(2000).optional(), policy: z.enum(['truthful', 'unrestricted', 'false']), defaultReference: gameInformationSchema.optional() });
 export const fishermanFormSchema = z.strictObject({ type: z.literal('fishermanAdvice'), alignment: z.enum(['good', 'evil']), truthPolicy: z.enum(['helpful', 'unhelpful', 'unrestricted']), maxLength: z.literal(4096) });
 export const roleListInformationFormSchema = z.strictObject({
@@ -94,7 +98,7 @@ export const groupChoiceViewSchema = z.strictObject({
 export const decisionSchema = z.strictObject({
   ...choicePresentationSchema.shape,
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['chooseOption', 'choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
+  type: z.enum(['chooseOption', 'choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'textInput', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
   prompt: z.string().max(8000), ownerSeat: z.number().int().min(0).max(20).optional(), canAnswer: z.boolean(),
   group: groupChoiceViewSchema.optional(),
   options: z.array(z.strictObject({ id: z.string().min(1).max(200), label: z.string().min(1).max(2000) })).max(200).optional(),
@@ -112,6 +116,7 @@ export const decisionSchema = z.strictObject({
   artistInformation: artistInformationFormSchema.optional(),
   madness: madnessFormSchema.optional(),
   booleanRuling: booleanRulingFormSchema.optional(),
+  textInput: textInputSchema.optional(),
   subjectiveInformation: subjectiveInformationFormSchema.optional(), fishermanAdvice: fishermanFormSchema.optional(),
   roleListInformation: roleListInformationFormSchema.optional(),
   informationPlan: informationPlanFormSchema.optional(),
@@ -131,6 +136,8 @@ export const decisionSchema = z.strictObject({
     || (decision.type === 'dreamerInformation') !== !!decision.dreamerInformation || (decision.type === 'savantInformation') !== !!decision.savantInformation
     || (decision.type === 'artistInformation') !== !!decision.artistInformation || (decision.type === 'madness') !== !!decision.madness
     || (decision.type === 'booleanRuling') !== !!decision.booleanRuling
+    || (decision.type === 'textInput') !== !!decision.textInput
+    || (decision.textInput && decision.kind !== 'storyteller')
     || (decision.type === 'subjectiveInformation') !== !!decision.subjectiveInformation
     || (decision.type === 'fishermanAdvice') !== !!decision.fishermanAdvice
     || (decision.type === 'roleListInformation') !== !!decision.roleListInformation

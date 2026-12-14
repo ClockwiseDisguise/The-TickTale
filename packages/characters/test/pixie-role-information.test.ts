@@ -36,13 +36,15 @@ async function fixture(options: { role?: string; malady?: 'drunk' | 'poisoned'; 
       night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} } });
   }
   if (options.vortox) ctx = { ...ctx, informationPolicy: { falseTownsfolk: true } };
-  await ctx.action.run('firstNight', () => pixie.hooks.onFirstNight!(ctx));
+  await pixie.hooks.onFirstNight!(ctx);
   return { state, host, ctx, questions, form: () => form, effect };
 }
 
 describe('Pixie role-only first-night information', () => {
   it('offers only other in-play Townsfolk roles in one decision and sends no player identity', async () => {
     const h = await fixture({ role: 'monk' });
+    expect(h.form().plan.actionId).toEqual(expect.any(String));
+    expect(h.form().plan.actionId).toBe(h.questions[0]!.presentation?.actionId);
     expect(h.questions.map(question => question.type === 'freeform' ? question.form?.type : question.type)).toEqual(['informationPlan']);
     expect(h.form().plan.options.map(option => option.message)).toEqual([
       { type: 'roleInPlay', role: 'chef' }, { type: 'roleInPlay', role: 'monk' },
@@ -56,6 +58,7 @@ describe('Pixie role-only first-night information', () => {
     await h.ctx.action.run('death', () => pixie.hooks.onOtherDeath!(h.ctx, { player: { seat: 3, alive: false }, sourceSeat: 6, phase: 'night', tags: [] }));
     expect(h.state.grantedAbilities ?? []).toEqual([]);
     await h.ctx.action.run('death', () => pixie.hooks.onOtherDeath!(h.ctx, { player: { seat: 2, alive: false }, sourceSeat: 6, phase: 'night', tags: [] }));
+    expect(h.questions.at(-1)).toMatchObject({ form: { type: 'booleanRuling', yesLabel: '符合', noLabel: '不符合' } });
     expect(h.state.grantedAbilities).toContainEqual(expect.objectContaining({ seat: 1, role: 'chef', hiddenFromOwner: true }));
   });
 

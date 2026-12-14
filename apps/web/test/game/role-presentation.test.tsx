@@ -44,6 +44,7 @@ it('only calls an explicit accepted empty Po choice charging, without inferring 
   expect(roleEmptyChoiceText({ ...action, cardStage: 'skipped', status: 'skipped', content: { type: 'status', key: 'history.skipped' } }, 'player')).toBe('当前无需操作');
   const view = render(<ActionCard action={{ ...action, cardStage: 'skipped', status: 'skipped', content: { type: 'status', key: 'history.skipped' }, result: '因能力失效跳过' }} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
   expect(screen.getByRole('status').textContent).toBe('当前无需操作');
+  expect(screen.getAllByText('当前无需操作')).toHaveLength(1);
   expect(view.container.textContent).not.toMatch(/蓄力|能力失效|选择已提交/);
 });
 

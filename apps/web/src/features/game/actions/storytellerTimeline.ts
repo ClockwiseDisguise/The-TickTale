@@ -87,7 +87,8 @@ function matchesReceipt(previous: NightAction, receipt: NightAction): boolean {
 
 function referenceTargets(action: NightAction, seats: readonly Pick<Seat, 'id' | 'number'>[]): string[] | undefined {
   const reference = record(action.decision?.reference ?? action.cardReference);
-  const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target] : undefined;
+  const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target]
+    : reference.action === 'host' && typeof reference.targetSeat === 'number' ? [reference.targetSeat] : undefined;
   return values?.every(value => typeof value === 'number')
     ? values.map(value => seats.find(seat => seat.number === value)?.id ?? String(value)) : undefined;
 }
@@ -102,7 +103,7 @@ function join(previous: Interaction, next: NightAction): void {
     roleTargets: action.roleTargets.length ? action.roleTargets : next.roleTargets,
     cardReference: next.cardReference ?? action.cardReference,
     ...(information ? { information } : {}),
-    effects: [...new Set([...(action.effects ?? []), ...(next.effects ?? [])])],
+    effects: next.decision || questionType(next) === 'confirmation' ? next.effects : [...new Set([...(action.effects ?? []), ...(next.effects ?? [])])],
   };
 }
 
@@ -146,7 +147,9 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
         const role = reference.role ?? reference.chosenRole ?? reference.guessedRole;
         const roleMatches = current?.action.roleTargets.length === 1 && typeof role === 'string'
           && roleKey(current.action.roleTargets[0]!) === roleKey(role);
-        const subjectMatches = current?.choice === 'chooseRole' && !current.action.targets.length
+        const emptyChoice = current && !current.action.targets.length && !current.action.roleTargets.length;
+        const subjectMatches = reference.outcome === 'passed' ? emptyChoice
+          : current?.choice === 'chooseRole' && !current.action.targets.length
           ? roleMatches : targets && current && sameTargets(current.action.targets, targets)
             && (!current.action.roleTargets.length || roleMatches);
         if (current?.choice && current.action.stage === 'complete' && !current.confirmed && !current.informationQuestion

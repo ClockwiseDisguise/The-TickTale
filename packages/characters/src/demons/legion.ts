@@ -1,6 +1,7 @@
 import type {IdentityRegistrationEvent,NightContext,PluginContext,RegisteredIdentity} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
 import {impaired,playerRef} from '../ability/ability.js';
+import { booleanRuling } from '../ability/storyteller-questions.js';
 
 function options(ctx:PluginContext,event:IdentityRegistrationEvent): readonly RegisteredIdentity[] {
   if (event.reading==='alignment' || event.query?.comparedRole || impaired(ctx)) return [event.truth];
@@ -48,7 +49,8 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
     if(!event.tags.includes('execution')||ctx.interactions.informationPrerequisite('legion.minstrel')!==true)return;
     await ctx.gameFlags.set('legion.minstrelUntil',ctx.clock.dayNumber+1);
     for(const minstrel of ctx.abilityProviders('minstrel').filter(player=>player.alive)) {
-      const reveal=await ctx.storyteller.decide({type:'freeform',prompt:'军团与吟游诗人：是否让吟游诗人得知死者是军团？',schema:{parse(value:unknown){if(typeof value!=='boolean')throw new Error('需要是非裁定');return value;}}});
+      const reveal=await ctx.storyteller.decide(booleanRuling(
+        `要告诉${minstrel.seat}号吟游诗人，被处决的${ctx.self.seat}号是军团吗？`, '告知', '不告知'));
       if(reveal)await ctx.informAbilityPlayer(minstrel,{type:'roleInPlay',role:'legion'});
     }
   },
@@ -60,7 +62,8 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
   },
   onChosen:async(ctx,event)=>{
     if(event.role!=='preacher'||event.mode!=='actual'||!event.targets.some(target=>target.seat===ctx.self.seat)||ctx.interactions.informationPrerequisite('legion.preacher')!==true) return;
-    const reveal=await ctx.storyteller.decide({type:'freeform',prompt:'军团与传教士：是否让传教士得知所选玩家是军团？',schema:{parse(value:unknown){if(typeof value!=='boolean')throw new Error('需要是非裁定');return value;}}});
+    const reveal=await ctx.storyteller.decide(booleanRuling(
+      `要告诉${event.chooser.seat}号传教士，所选的${ctx.self.seat}号是军团吗？`, '告知', '不告知'));
     if(reveal) await ctx.informAbilityPlayer(event.chooser,{type:'roleInPlay',role:'legion'});
   },
   passive:{

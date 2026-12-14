@@ -1,53 +1,130 @@
 import { useEffect, useState } from 'react';
-import { remoteWriteBlocked, type Command } from '../model';
+import { Check } from 'lucide-react';
+import { roleById } from '../../../shared/roles/catalog';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { ActionCardShell } from '../actions/ActionCardShell';
+import { remoteWriteBlocked } from '../model';
+import { ChoiceResultCard } from '../night/NightInformation';
 import type { PanelProps } from '../panels/types';
+import { PlayerSelection } from '../selection/SelectionChoices';
+import { RoleName } from '../text/GameText';
+import { useDaySubmission } from './useDaySubmission';
+import './public-declaration.css';
 
-type Visit = { type: 'privateVisit'; key: 'artist' | 'savant' | 'fisherman'; text?: string; intentId: string };
-function cached(key: string): Visit | undefined {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) ?? 'null');
-    return value?.type === 'privateVisit' && ['artist','savant','fisherman'].includes(value.key) && typeof value.intentId === 'string' ? value : undefined;
-  } catch { return undefined; }
+const visits = {
+  Artist: {
+    key: 'artist', receipt: 'artistAnswer', submit: '向说书人提问',
+    prompt: '你想问说书人哪个是非问题？', summary: '你的问题',
+  },
+  Puzzlemaster: {
+    key: 'puzzlemaster', receipt: 'puzzlemasterDemon', submit: '提交醉酒猜测',
+    prompt: '你猜谁因你而醉酒？', summary: '你猜测的玩家',
+  },
+  Savant: {
+    key: 'savant', receipt: 'savantStatements', submit: '私访说书人',
+    prompt: '今天想听说书人的两条消息吗？', summary: '今天的两条消息',
+  },
+  Fisherman: {
+    key: 'fisherman', receipt: 'fishermanAdvice', submit: '请求建议',
+    prompt: '向说书人请教一条能帮助你所在阵营获胜的建议。', summary: '给你所在阵营的建议',
+  },
+} as const;
+
+export type PrivateVisitKind = keyof typeof visits;
+type Visit = { type: 'privateVisit'; key: typeof visits[PrivateVisitKind]['key']; text?: string; id?: string; intentId: string };
+type Props = Pick<PanelProps, 'snapshot' | 'send'> & { begin?: PanelProps['begin']; kind?: PrivateVisitKind };
+
+export function isPrivateVisit(kind?: string): kind is PrivateVisitKind {
+  return !!kind && Object.hasOwn(visits, kind);
 }
-export function PrivateVisit({ snapshot, send }: Pick<PanelProps, 'snapshot' | 'send'>) {
-  const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${snapshot.selfSeatId}:${snapshot.round}:${snapshot.dayAbilities?.[0]?.epoch ?? 'initial'}`;
-  const [retry, setRetry] = useState<Visit | undefined>(() => cached(storageKey));
+
+function readVisit(value: unknown, key: Visit['key']): Visit | undefined {
+  if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'privateVisit'
+    || !('key' in value) || value.key !== key || !('intentId' in value) || typeof value.intentId !== 'string') return;
+  const visit: Visit = { type: 'privateVisit', key, intentId: value.intentId };
+  if (key === 'artist') {
+    if (!('text' in value) || typeof value.text !== 'string' || !value.text.trim()) return;
+    visit.text = value.text;
+  }
+  if (key === 'puzzlemaster') {
+    if (!('id' in value) || typeof value.id !== 'string' || !value.id) return;
+    visit.id = value.id;
+  }
+  return visit;
+}
+
+export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
+  const role = kind ?? snapshot.myRole?.abilityRoleId ?? snapshot.myRole?.roleId;
+  const seat = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
+  if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat?.alive || !isPrivateVisit(role)) return null;
+  const copy = visits[role];
+  const meta = snapshot.dayAbilities?.find(item => item.role === copy.key);
+  const used = meta ? meta.remaining <= 0 : snapshot.journal.some(({ day, event }) =>
+    event.type === 'information.received' && event.recipientSeat === seat.number && event.actualMessage.type === copy.receipt
+    && (role !== 'Savant' || day === snapshot.round));
+  const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${seat.id}:${snapshot.round}:${meta?.epoch ?? 'initial'}`;
+  // Preserve each entry point's existing visit window.
+  const available = kind ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
+    : !['accepting', 'debate', 'vote'].includes(snapshot.dayStage);
+  return <VisitForm key={`${storageKey}:${copy.key}`} storageKey={storageKey} snapshot={snapshot} send={send} begin={begin}
+    kind={role} used={used} available={available} />;
+}
+
+function VisitForm({ snapshot, send, begin, kind, storageKey, used, available }: Props & {
+  kind: PrivateVisitKind; storageKey: string; used: boolean; available: boolean;
+}) {
   const [question, setQuestion] = useState('');
-  const role = snapshot.myRole?.abilityRoleId ?? snapshot.myRole?.roleId;
-  const type = role === 'Artist' ? 'artist' : role === 'Savant' ? 'savant' : role === 'Fisherman' ? 'fisherman' : undefined;
-  const meta = snapshot.dayAbilities?.find(ability=>ability.role===type);
-  const seat = snapshot.seats.find(value => value.id === snapshot.selfSeatId);
-  const receipts = snapshot.journal.filter(entry => entry.event.type === 'information.received');
-  const used = meta ? meta.remaining <= 0 : type === 'artist' ? receipts.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'artistAnswer')
-    : type === 'fisherman' ? receipts.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'fishermanAdvice') : receipts.some(entry => entry.day === snapshot.round && entry.event.type === 'information.received' && entry.event.actualMessage.type === 'savantStatements');
-  useEffect(() => { if (used && retry) { setRetry(undefined); try { sessionStorage.removeItem(storageKey); } catch { /* In-memory state still follows the receipt. */ } } }, [used, retry, storageKey]);
-  if (!type || snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat?.alive) return null;
-  const blocked = remoteWriteBlocked(snapshot) || ['accepting','debate','vote'].includes(snapshot.dayStage) || used;
-  const copy = type === 'artist' ? {
-    prompt:'请输入一个要私下询问说书人的是非问题：', submit:'确认选择',
-    submitted:'你本次提交的问题是：', summary:retry?.text ?? '', waiting:'等待说书人回答本次问题。',
-  } : type === 'fisherman' ? {
-    prompt:'你可以请求一条有助本阵营获胜的建议：', submit:'请求建议',
-    submitted:'你今天请求了说书人的建议：', summary:'建议请求已提交', waiting:'等待说书人提供建议。',
-  } : {
-    prompt:'你可以私下向说书人获取两条信息：', submit:'确认选择',
-    submitted:'你本次选择了向说书人获取两条信息。', summary:'两条信息的请求已提交', waiting:'等待说书人提供两条信息。',
-  };
-  const submit = (visit: Visit) => {
-    if (blocked) return;
-    if (!send(visit as Command)) return;
-    try { sessionStorage.setItem(storageKey, JSON.stringify(visit)); } catch { /* A mounted view still retains the stable intent. */ }
-    setRetry(visit);
-  };
-  return <section className="game-panel-body game-stack"><h3>{type === 'artist' ? '艺术家私访' : type === 'fisherman' ? '渔夫私访' : '博学者私访'}</h3>
-    <p className="muted">问题与答复仅本人和说书人可见。</p>
-    <p>{type === 'savant' ? '今日可用次数' : '本局可用次数'}：{meta?.remaining ?? (used ? 0 : 1)}</p>
-    {used ? <p role="status">{type === 'artist' ? '本局已获得艺术家回答。' : type === 'fisherman' ? '本局已获得渔夫建议。' : '今天已获得博学者信息。'}</p> : retry ? <>
-      <p>{copy.submitted}</p><p>{copy.summary}</p><p className="muted">{copy.waiting}</p>
-      <p role="status">内容已提交</p><button className="button button--secondary" disabled={blocked} onClick={() => submit(retry)}>重新提交</button></> : <>
-      <p>{copy.prompt}</p>
-      {type === 'artist' && <label className="game-field"><span>艺术家的问题</span><textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} /></label>}
-      <button className="button button--primary" disabled={blocked || (type === 'artist' && !question.trim())} onClick={() => submit({ type: 'privateVisit', key: type, ...(type === 'artist' ? { text: question.trim() } : {}), intentId: crypto.randomUUID() })}>{copy.submit}</button>
+  const [target, setTarget] = useState('');
+  const copy = visits[kind];
+  const submission = useDaySubmission(`${storageKey}:${copy.key}`, snapshot, raw => readVisit(raw, copy.key), storageKey);
+  const visit = submission.payload;
+  useEffect(() => {
+    if (used && visit) submission.clear();
+  }, [used, visit]);
+
+  const header = roleById(snapshot.myRole?.roleId) ?? roleById(kind);
+  const blocked = used || !available || snapshot.paused || remoteWriteBlocked(snapshot);
+  const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
+  const ready = kind === 'Artist' ? !!question.trim() : kind !== 'Puzzlemaster' || seated.includes(target);
+
+  function submit() {
+    if (blocked || (visit ? !submission.failed : !ready)) return;
+    const request: Visit = visit ?? {
+      type: 'privateVisit', key: copy.key, intentId: crypto.randomUUID(),
+      ...(kind === 'Artist' ? { text: question.trim() } : kind === 'Puzzlemaster' ? { id: target } : {}),
+    };
+    submission.submit(request, () => send(request));
+  }
+
+  const choice = used ? null : kind === 'Artist'
+    ? visit ? <p className="public-declaration__text">{visit.text}</p>
+      : <label className="game-field"><span>提问内容</span>
+          <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
+        </label>
+    : kind === 'Puzzlemaster' && begin
+      ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label="猜测的醉酒玩家" />
+        : <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []}
+            label="选择猜测的醉酒玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
+      : null;
+
+  const status = used ? kind === 'Savant' ? '今天已收到两条消息' : '本局已使用这项能力'
+    : visit && !submission.failed ? '等说书人回复'
+    : !available ? '请在公聊或等待提名时私访' : undefined;
+  return <div data-selection-form><ActionCardShell viewer="player"
+    header={<div className="action-shell__role">
+      <RoleIcon role={header} size={56} />
+      <div className="action-shell__identity"><h3><RoleName id={header?.id ?? kind} /></h3></div>
+    </div>}
+    prompt={<>
+      {header?.id !== kind && <span className="action-shell__ability-lead">{visit || used
+        ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
+      {!used && (visit ? copy.summary : copy.prompt)}
     </>}
-  </section>;
+    choice={choice}
+    footer={status ? <p role="status" className="action-shell__status--muted">{status}</p>
+      : <button type="button" className="button button--primary button--wide" data-selection-submit
+          disabled={blocked || (!visit && !ready)} onClick={submit}>
+          <Check size={16} />{submission.failed ? '重新提交' : copy.submit}
+        </button>}
+  /></div>;
 }
