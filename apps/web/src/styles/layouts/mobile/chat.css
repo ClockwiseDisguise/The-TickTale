@@ -1,5 +1,23 @@
 /* Conversation-first navigation is isolated to the compact room layout. */
-.game-app .room-chat--compact { display: flex; flex-direction: column; min-height: 0; }
+.game-app .room-chat--compact { position: relative; min-height: 0; overflow: hidden; }
+.game-app .room-chat--compact > :is(.mobile-chat-conversations, .chat-content) {
+  position: absolute; inset: 0;
+}
+.room-chat--compact :is(.mobile-chat-conversations > button, .chat-messages, .chat-heading) {
+  touch-action: pan-y pinch-zoom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-chat--compact > :is(.mobile-chat-conversations, .chat-content) {
+    transition: transform 230ms var(--ease-out), display 230ms allow-discrete;
+  }
+  .room-chat--compact > [hidden] { pointer-events: none; }
+  .room-chat--compact > .chat-content[hidden] { transform: translateX(100%); }
+  .room-chat--compact > .mobile-chat-conversations[hidden] { transform: translateX(-100%); }
+  @starting-style {
+    .room-chat--compact > .chat-content:not([hidden]) { transform: translateX(100%); }
+    .room-chat--compact > .mobile-chat-conversations:not([hidden]) { transform: translateX(-100%); }
+  }
+}
 .mobile-chat-conversations {
   display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 4px;
   padding: 8px 12px 12px; overflow: hidden auto; overscroll-behavior: contain;
@@ -10,7 +28,7 @@
   display: flex; flex: none; align-items: center; gap: 10px; width: 100%; min-height: 56px;
   padding: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left;
 }
-.mobile-chat-conversations > button:is(:hover, .is-active) { background: var(--surface-soft); }
+.mobile-chat-conversations > button:active { background: var(--surface-soft); }
 .mobile-chat-conversations .chat-contact { flex: 1; gap: 2px; }
 .mobile-chat-conversations .chat-contact > span { font-size: .875rem; line-height: 1.4; }
 .mobile-chat-conversations .chat-contact small { font-size: .75rem; line-height: 1.4; }

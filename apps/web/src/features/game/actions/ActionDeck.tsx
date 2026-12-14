@@ -80,11 +80,12 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
             tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
             className={group.isStatic ? 'action-deck__tab--static' : undefined}
             onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
-              const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__minions', '__demon', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(roleById(group.roleId)?.category);
+              const category = group.roleId === '__minions' ? 'minion' : group.roleId === '__demon' ? 'demon' : roleById(group.roleId)?.category;
+              const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(category);
               return <>
                 <span className="action-deck__number">{group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
                 <span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span>
-                <span className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span>
+                <span data-role-kind={category} className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span>
                 {group.badge && <i className="action-deck__badge" aria-hidden="true">{group.badge === true ? '' : group.badge}</i>}
               </>;
             })() : group.label}</button>

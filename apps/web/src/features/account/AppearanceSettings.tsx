@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { Camera, Frame, Layers, MessageSquare, UserRound } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { Camera, Frame, Layers, MessageSquare, Moon, Palette, Sun, UserRound } from 'lucide-react';
+import { theme } from '../../shared/theme';
 import { HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { Notify } from '../../shared/ui/useToast';
@@ -19,6 +20,24 @@ import { validateAvatar } from './validation';
 const loadFrames = async () => (await listAvatarFrames()).frames;
 const loadThemes = async () => (await listBubbleThemes()).themes;
 const loadCardBacks = async () => (await listCardBacks()).cardBacks;
+
+function ThemeSettings() {
+  const current = useSyncExternalStore(theme.subscribe, theme.read);
+  return <section className="settings-section settings-inline-row" aria-labelledby="settings-color-title">
+    <div className="settings-inline-row__copy">
+      <div className="settings-section__heading"><h3 id="settings-color-title"><Palette size={16} />界面主题</h3></div>
+      <p className="settings-section__note">仅保存在当前浏览器，不影响对局昼夜。</p>
+    </div>
+    <div className="theme-options" role="radiogroup" aria-labelledby="settings-color-title">
+      {([['light', '浅色', Sun], ['dark', '深色', Moon]] as const).map(([value, label, Icon]) =>
+        <label key={value}>
+          <input className="sr-only" type="radio" name="theme" value={value}
+            checked={current === value} onChange={() => theme.write(value)} />
+          <span><Icon size={16} aria-hidden="true" />{label}</span>
+        </label>)}
+    </div>
+  </section>;
+}
 
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
@@ -79,8 +98,9 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   return <div className="settings-appearance">
     <div className="settings-panel-header">
       <h2>外观设置</h2>
-      <p>自定义头像、装扮素材与大厅界面偏好。</p>
+      <p>自定义界面主题、头像、装扮素材与大厅偏好。</p>
     </div>
+    <ThemeSettings />
     <section className="settings-section" aria-labelledby="settings-avatar-title">
       <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
       <div className="settings-avatar-row">

@@ -1,9 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#091f32" />
+    <meta name="theme-color" content="#fff8df" />
+    <script>
+      // 在样式表加载前恢复外观，避免刷新时短暂显示另一套主题。
+      try {
+        if (localStorage.getItem('ticktale.theme') === 'light') document.documentElement.dataset.theme = 'light';
+      } catch {}
+    </script>
     <meta name="description" content="The TickTale · 血染钟楼线上对局平台，支持好友联机与 AI 说书人。" />
     <link rel="icon" href="/compact/icon.webp" />
     <title>The TickTale · 血染钟楼</title>

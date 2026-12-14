@@ -129,6 +129,16 @@
 .profile-visibility-options button[aria-checked='true'] { background: color-mix(in srgb, var(--surface-raised) 82%, var(--gold)); color: var(--gold-bright); }
 .profile-visibility-options button:not([aria-checked='true']):hover { color: var(--text); }
 .profile-visibility-options button:disabled { cursor: progress; }
+.theme-options { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }
+.theme-options label { flex: 1; cursor: pointer; }
+.theme-options span { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; border-radius: 5px; color: var(--muted); font-size: .875rem; }
+.theme-options label:hover span { color: var(--text); }
+.theme-options input:checked + span { background: var(--active); color: var(--gold-bright); }
+.theme-options input:focus-visible + span { outline: 2px solid var(--gold); }
+@media (max-width: 600px) {
+  .theme-options { width: 100%; }
+  .theme-options span { min-height: 44px; }
+}
 .player-profile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; text-align: center; }
 .player-profile h3 { margin: 6px 0 0; font-family: var(--font-display); font-size: 1.25rem; }
 .player-profile__joined { margin: 10px 0 0; color: var(--subtle); font-size: 0.8125rem; }

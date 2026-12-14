@@ -15,6 +15,7 @@ import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewp
 import { chatChannel, chatPeer, EVIL_CHAT_PEER, type RoomChat } from '../chat/transport';
 import { useChatHistory } from '../chat/useChatHistory';
 import { useChatProfiles } from '../chat/useChatProfiles';
+import { useConversationSwipe } from '../chat/useConversationSwipe';
 import type { PanelProps } from './types';
 import { Clock } from './Clock';
 import '../chat/chat.css';
@@ -102,33 +103,34 @@ function RoomConversations(props: LiveProps) {
     setUnread(previous => { const next = new Set(previous); next.delete(id); return next; });
   }
   function back() { returning.current = true; setMobileOpen(false); }
+  const swipe = useConversationSwipe(mobileOpen, back);
   const channelRef = (id: string | null) => (button: HTMLButtonElement | null) => {
     if (button) channelButtons.current.set(id, button); else channelButtons.current.delete(id);
   };
   const marker = (id: string | null) => unread.has(id) ? <span className="chat-unread" aria-label="有新消息" /> : null;
   const conversations = retainConversations.current ? [...new Set([...visited, peer])] : [peer];
   if (!opened && !visible) return null;
-  return <div className={`chat-panel room-chat${compact ? ' room-chat--compact' : ''}`}>
+  return <div className={`chat-panel room-chat${compact ? ' room-chat--compact' : ''}`} {...(compact ? swipe : {})}>
     <nav className={compact ? 'mobile-chat-conversations' : 'chat-channels'} aria-label={compact ? '对话列表' : '聊天频道'} hidden={compact && mobileOpen}>
-      <SelectionRail activeKey={JSON.stringify([peer, compact, mobileOpen, visible])} selector=":scope > button.is-active" className="chat-selection-rail" />
+      {!compact && <SelectionRail activeKey={JSON.stringify([peer, visible])} selector=":scope > button.is-active" className="chat-selection-rail" />}
       {compact && <h3 className="mobile-chat-list-heading">对话</h3>}
-      <button ref={channelRef(null)} type="button" className={`chat-channel-public${peer === null ? ' is-active' : ''}`} aria-label={compact ? '进入对话：大群聊' : undefined} aria-pressed={compact ? undefined : peer === null} onClick={() => open(null)}>
+      <button ref={channelRef(null)} type="button" className={`chat-channel-public${!compact && peer === null ? ' is-active' : ''}`} aria-label={compact ? '进入对话：大群聊' : undefined} aria-pressed={compact ? undefined : peer === null} onClick={() => open(null)}>
         <MessagesSquare size={18} />{compact ? <span className="chat-contact"><span>大群聊</span></span> : <span>大群聊</span>}{marker(null)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>
-      {snapshot.evilChat && <button ref={channelRef(EVIL_CHAT_PEER)} type="button" className={peer === EVIL_CHAT_PEER ? 'is-active' : ''}
+      {snapshot.evilChat && <button ref={channelRef(EVIL_CHAT_PEER)} type="button" className={!compact && peer === EVIL_CHAT_PEER ? 'is-active' : ''}
         aria-label={compact ? '进入对话：邪恶方群组' : undefined} aria-pressed={compact ? undefined : peer === EVIL_CHAT_PEER} title={snapshot.evilChat.members.map(member => member.displayName).join('、')}
         onClick={() => open(EVIL_CHAT_PEER)}>
         <UsersRound size={18} /><span className="chat-contact"><span>邪恶方群组</span><small>首日成员 · {snapshot.evilChat.members.length} 人</small></span>{marker(EVIL_CHAT_PEER)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>}
       {members.map(person => <button key={person.id} ref={channelRef(person.id)} type="button" title={person.name}
-        className={peer === person.id ? 'is-active' : ''} aria-label={compact ? '进入对话：' + person.name : undefined} aria-pressed={compact ? undefined : peer === person.id} onClick={() => open(person.id, person.name)}>
+        className={!compact && peer === person.id ? 'is-active' : ''} aria-label={compact ? '进入对话：' + person.name : undefined} aria-pressed={compact ? undefined : peer === person.id} onClick={() => open(person.id, person.name)}>
         <ChatAvatar size={compact ? 32 : 26} {...person} frame={person.avatarFrameId ? frames?.get(person.avatarFrameId) : undefined} />
         <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>)}
       {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) => {
         const label = remarkName(id, name);
-        return <button key={id} ref={channelRef(id)} type="button" aria-label={compact ? '进入对话：' + label : undefined} aria-pressed={compact ? undefined : peer === id} className={peer === id ? 'is-active' : ''} onClick={() => open(id)}>
+        return <button key={id} ref={channelRef(id)} type="button" aria-label={compact ? '进入对话：' + label : undefined} aria-pressed={compact ? undefined : peer === id} className={!compact && peer === id ? 'is-active' : ''} onClick={() => open(id)}>
           <LockKeyhole size={16} /><span className="chat-contact"><span>{label}</span><small>已离开</small></span>{marker(id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
         </button>;
       })}

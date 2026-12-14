@@ -9,7 +9,7 @@ export const roleTone = (category?: Category): 'good' | 'evil' | undefined =>
 export function RoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
   const role = roleById(id);
   const tone = roleTone(role?.category);
-  return <span className={tone ? `game-text game-text--${tone}` : undefined}>{role?.name ?? fallback}</span>;
+  return <span data-role-kind={role?.category} className={tone ? `game-text game-text--${tone}` : undefined}>{role?.name ?? fallback}</span>;
 }
 
 /** Same name, coloured by the role's own team instead of the good/evil pair. */
@@ -31,9 +31,13 @@ const words = new Map<string, Tone>([
   ['死亡', 'warning'], ['处决', 'warning'],
   ['复活', 'positive'], ['生效', 'positive'], ['获胜', 'positive'],
 ]);
+const roleKinds = new Map<string, Category>([
+  ['镇民', 'townsfolk'], ['外来者', 'outsider'], ['爪牙', 'minion'], ['恶魔', 'demon'],
+]);
 for (const role of ROLES) {
   const tone = roleTone(role.category);
   if (tone) {
+    roleKinds.set(role.name, role.category);
     words.set(role.name, tone);
     words.set(`（${role.name}）`, tone);
   }
@@ -62,7 +66,8 @@ export function GameText({ text, seats }: { text: string; seats?: readonly { num
     parts.push(text.slice(end, start));
     const value = match[0];
     const tone: Tone = seatSet?.has(value) ? 'seat' : words.get(value) ?? (value.endsWith('号') ? 'seat' : 'quantity');
-    parts.push(<span key={start} className={`game-text game-text--${tone}`}>{value}</span>);
+    const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
+    parts.push(<span key={start} data-role-kind={category} className={`game-text game-text--${tone}`}>{value}</span>);
     end = start + value.length;
   }
   parts.push(text.slice(end));

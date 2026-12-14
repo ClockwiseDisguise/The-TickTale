@@ -1,0 +1,488 @@
+html[data-theme=dark] {
+  --ground: #20262a;
+  --sheet: #292f33;
+  --raised: #364249;
+  --alt: #424f56;
+  --over: #48565d;
+  --tone-line: #5d6d75;
+  --stroke: #8799a2;
+  --ink1: #fff;
+  --ink2: #fffdf6;
+  --ink3: #f2f3ef;
+  --metal: #d9b780;
+  --hot: #fff1bf;
+  --rim: #ba9a66;
+  --cta: #dfbd87;
+  --cta-over: #f1d39f;
+  --on-cta: #32291e;
+  --link: #c9efff;
+  --jade: #bcffe6;
+  --red: #ffe0b9;
+  --demon: #fc5940;
+  --frame: #fff4cf;
+  --frame-ink: #2e241c;
+  --frame-raised: #ffe5a2;
+  --ring: #948263;
+  --token: #3b4347;
+  --portrait: #f0e6d0;
+  --mine: #ebc384;
+  --shadow: #090f164d;
+  --desk: #262d31;
+  --sky: linear-gradient(150deg,#587989 0%,#7794a2 39%,#c8b69a 74%,#b78861 100%);
+  --light: #7f684d;
+  --arch: linear-gradient(151deg,#293a45,#1d282f 43%,#192127 78%,#252729);
+  --dawn: linear-gradient(145deg,#344c61,#1c2b3c 61%,#39303a);
+  --sun-a: #bf7849;
+  --sun-b: #e5b56e;
+  --sun-c: #f6dc9c;
+  --shade: #212b30;
+  --picture: #dacaad;
+  --surface-tint: #354047;
+  --active: #50493d;
+  --tone-scheme: dark;
+  --frame-rule: #bf8638;
+  --frame-metal: #843b10;
+  --dead-rim: #b9b7b0;
+  --reading-weight: 400;
+  font-weight: var(--reading-weight);
+  --panel-surface: var(--sheet);
+  --well: #202a31;
+  --panel-edge: #72838b;
+  --label-gold: #ffeb9f;
+  --day-sheet: #343e42;
+  --minion-ink: #ff8363;
+  --townsfolk-ink: #aedff8;
+  --outsider-ink: #9eebcf;
+  --button-gold: #f1ce9d;
+  --button-hover: #ffe1b8;
+  --button-ink: #302111;
+  --button-cream: #f9efdd;
+  --button-edge: #dfbf91;
+  --inactive-text: #d8dfe1;
+  --inactive-edge: #819096;
+}
+
+/* Inherit Regular throughout the app. Reset reading text inside buttons and
+   compact layouts that otherwise supply Medium or Light to their descendants. */
+html[data-theme=dark] body :is(
+  p, input, textarea, select, .field__hint, .field__error, .modal__body,
+  .identity-card ul, .clock-lobby__intro, .clock-story__copy>p, .clock-story__bottom>span,
+  .wiki-role__text, .wiki-role__tags, .wiki-role-meta, .wiki-role-ability,
+  .script-card small, .script-role__text, .script-preview__card, .script-hints__detail,
+  .single-player-actor-name, .single-player-tasks li button>span,
+  .table-status__separator, .table-status__script, .seat-name, .seat-role,
+  .ability-description, .game-callout, .action-shell__prompt, .action-shell__effects,
+  .action-shell__waiting, .action-shell__source, .selection-slot small, .queue-item small,
+  .chat-contact, .chat-message__body, .journal-summary, .journal-summary .game-text,
+  .archive-chat p, .toast p
+){font-weight:var(--reading-weight)}
+html[data-theme=dark] .single-player-actor:not(.is-selected) .single-player-actor-name strong{
+ font-weight:var(--reading-weight)
+}
+/* Keep the illustrated dial and the light navigation independent of reading ink. */
+html[data-theme=dark] .clock-stage{--clock-numeral:#f3ebdb}
+html[data-theme=dark] .clock-dial__hand{color:#f3ebdb}
+html[data-theme=dark] body :is(.about-hero,.welcome-scene,.welcome-lobby,.clock-story){
+ --text:var(--ink1);--muted:var(--ink2);--subtle:var(--ink3);--clock-muted:var(--ink2)
+}
+html[data-theme=dark] body :is(.clock-story__copy>p,.about-hero p){color:var(--ink1)}
+html[data-theme=dark] .clock-story__bottom>span{color:var(--ink2)}
+html[data-theme=dark] .game-app .journal-summary .game-text:is(.game-text--seat,.game-text--quantity){font-weight:500}
+html[data-theme=dark] body .app-header .brand__divider{background:#64543750}
+html[data-theme=dark] body .app-header :focus-visible{outline-color:var(--frame-metal)}
+
+html[data-theme=dark] body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
+ --muted:#4b4539;--subtle:#504b42;--gold:var(--frame-metal);--gold-bright:var(--frame-metal);--success:#195344;--line:var(--frame-rule);--blue:#254966;--warning:#8b321e;
+ border-color:transparent
+}
+html[data-theme=dark] body .game-app[data-sky] .room-heading .identity-badge{background:#eddfbe;color:#603d19;border-color:transparent}
+html[data-theme=dark] body .game-app[data-sky] .room-heading .identity-badge--player{background:#b6c7b8;color:#163c36}
+html[data-theme=dark] body .game-app[data-sky] :is(.room-code,.icon-button):hover:not(:disabled){background-color:#64533620}
+html[data-theme=dark] body .game-app[data-sky] .room-heading :focus-visible{outline-color:var(--frame-metal)}
+/* Match the room tabs: flush first selection, rounded top, straight baseline. */
+html[data-theme=dark] body :is(.account-main .motion-tabs,.welcome-stage .game-tabs,.script-editor__mobile-tabs){
+ background:var(--frame);padding-inline:0;border-radius:8px 8px 0 0
+}
+html[data-theme=dark] body .script-editor__mobile-tabs{padding:0;gap:0;border:0}
+html[data-theme=dark] body .welcome-stage .game-box__heading{background:var(--frame);border-radius:8px 8px 0 0}
+html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button{
+ position:relative;border-radius:8px 8px 0 0;color:var(--frame-ink)
+}
+html[data-theme=dark] body .script-editor__mobile-tabs>button:not([aria-selected=true]):is(:hover,:focus-visible){
+ color:var(--frame-metal);outline-color:var(--frame-metal);outline-offset:-3px
+}
+html[data-theme=dark] body .account-main .motion-tabs .tab-indicator,
+html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]{
+ background:var(--day-sheet);border-radius:8px 8px 0 0
+}
+html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]{
+ color:var(--ink1)
+}
+html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]::after{
+ content:"";display:block;position:absolute;bottom:0;left:min(16px,20%);right:min(16px,20%);height:3px;pointer-events:none
+}
+html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active),
+html[data-theme=dark] body .account-main .motion-tabs button:not([aria-selected=true]){color:var(--frame-ink)}
+html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active):is(:hover,:focus-visible),
+html[data-theme=dark] body .account-main .motion-tabs button:not([aria-selected=true]):is(:hover,:focus-visible){color:var(--frame-metal);outline-color:var(--frame-metal)}
+html[data-theme=dark] body .account-main .motion-tabs button[aria-selected=true]{color:var(--ink1)}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:#fbf3df}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-header .account-menu__trigger{color:var(--frame-ink)}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav>button[aria-current=page]{background:var(--sheet);color:var(--hot)}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav__dot{background:#aa4636}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .room-code{color:var(--frame-ink)}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .identity-badge{color:#ffeece}
+html[data-theme=dark] body .game-app[data-sky] .table-config__popover{--muted:var(--ink2);--text:var(--ink1);--gold:var(--label-gold,var(--metal));--gold-bright:var(--hot);--line:var(--tone-line)}
+
+/* Dark surfaces and coloured ink. Keep the same type on both sides. */
+
+html[data-theme=dark]:root body .wiki-role__badge{opacity:1}
+html[data-theme=dark]:root body :is(.clock-story,.about-hero,.welcome-scene,.welcome-lobby){
+ --gold:var(--label-gold);--gold-bright:var(--hot)
+}
+html[data-theme=dark]:root body :is(.identity-card,.room-entry-form,.panel,.profile-details,.profile-avatar-card,.modal,.account-menu__panel,.table-config__popover,.scripts-hero,.scripts-empty,.about-guide){
+ border-color:var(--panel-edge)
+}
+html[data-theme=dark]:root body .identity-card--storyteller{border-color:var(--rim)}
+html[data-theme=dark]:root body .identity-card--player .identity-orbit{border-color:color-mix(in srgb,var(--jade) 54%,transparent)}
+html[data-theme=dark]:root body .identity-card--storyteller .identity-orbit{border-color:color-mix(in srgb,var(--metal) 60%,transparent)}
+html[data-theme=dark]:root body .identity-card:is(:hover,:focus-visible):enabled{
+ background:var(--alt);border-color:var(--hot)
+}
+html[data-theme=dark]:root body .identity-card--player:is(:hover,:focus-visible):enabled{border-color:var(--jade)}
+html[data-theme=dark]:root body :is(.account-shell,.game-app,.auth-scene,.modal,.single-player-app) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea):not(.wiki-search,.script-editor__search input){
+ background:var(--well);border-color:var(--stroke)
+}
+html[data-theme=dark]:root body .scripts-page .scripts-import__input{background:var(--well)!important}
+html[data-theme=dark]:root body :is(.wiki-page .wiki-search-box,.scripts-page .script-editor__search){
+ background:var(--well);border-color:var(--stroke)
+}
+html[data-theme=dark]:root body :is(.wiki-search-box,.script-editor__search) input{background:transparent}
+html[data-theme=dark]:root body :is(.wiki-page .wiki-search-box,.scripts-page .script-editor__search):focus-within{
+ border-color:var(--hot);outline:2px solid var(--metal);outline-offset:2px
+}
+html[data-theme=dark]:root body :is(.wiki-role,.friends-workspace){box-shadow:inset 0 0 0 1px var(--tone-line)}
+html[data-theme=dark]:root body .wiki-page .wiki-role:is(:hover,:focus-visible){background:var(--alt);box-shadow:inset 0 0 0 1px var(--wiki-tone)}
+
+/* Only paint the outer panel. The room's raised surfaces, fields, tabs and
+   nested script cards retain their own backgrounds and interaction states. */
+html[data-theme=dark]:root body :is(
+ .panel:not(.room-entry-form),.role-stat-panel,.friends-workspace,.wiki-toc,
+ .scripts-hero,.scripts-empty,.script-editor__source,.script-editor__shared,
+ .script-role-group,.script-summary,.script-hints,.script-preview,
+ .about-feature,.about-principles,.about-guide,
+ .welcome-mode,.welcome-rule,.welcome-setting-card,.welcome-stage
+):not(:where(:is(.panel,.modal,.game-box__content,.friends-workspace,.records-stats,.records-history) *)){
+ background-color:var(--panel-surface)
+}
+html[data-theme=dark] .welcome-stage :is(.game-box__content,.table-view){
+ background-color:var(--panel-surface)
+}
+/* Dialogs and popovers are their own surfaces even when mounted inside a panel. */
+html[data-theme=dark]:root body :is(
+ .modal,.account-menu__panel,.table-config__popover,.spotlight__callout
+){
+ background-color:var(--panel-surface)
+}
+html[data-theme=dark] .modal .allocation-counts>span:not(.is-invalid){background-color:var(--raised)}
+html[data-theme=dark] .toast:not(.toast--success,.toast--error){--toast-bg:var(--panel-surface)}
+html[data-theme=dark] .lobby3d-entrynav{background:var(--panel-surface)}
+/* Keep the dark lists continuous. Let the rail and type carry the accent. */
+html[data-theme=dark]:root body :is(
+ .room-chat .chat-channels,
+ .settings-navigation__list,.admin-navigation__group,.single-player-actor-list
+){
+ --nav-accent:#f1c584;
+ & .selection-rail{width:3px;background:var(--nav-accent)}
+ & > button:is(:hover,:focus-visible):enabled:not(.is-active,.is-selected,[aria-selected=true]){
+  background:rgb(255 255 255 / 7%);color:var(--ink1)
+ }
+ & > button:is(.is-active,.is-selected,[aria-selected=true]){
+  --text:#ffe1ab;--muted:#fff2da;--subtle:var(--muted);
+  --gold:var(--text);--gold-bright:var(--text);
+  background:rgb(255 226 180 / 17%);color:var(--text);border-color:transparent;
+  & .chat-contact small{color:var(--muted)}
+  & .single-player-seat{background:transparent;border-color:var(--nav-accent);color:var(--text)}
+  & .single-player-pending-count{background:#efd6a8;color:#563216}
+  &:focus-visible{outline:2px solid var(--nav-accent);outline-offset:-4px}
+ }
+}
+
+html[data-theme=dark] .single-player-tasks li button{
+ background:var(--frame);color:var(--frame-ink);border-left-color:var(--frame-rule);
+ & svg{color:var(--frame-metal)}
+ &:enabled:is(:hover,:focus-visible){background:var(--frame-raised)}
+ &:focus-visible{outline:2px solid var(--frame-metal);outline-offset:-3px}
+}
+html[data-theme=dark] :is(.about-hero,.clock-story,.welcome-night__frame,.welcome-lobby){
+ background-color:var(--panel-surface)
+}
+html[data-theme=dark] .about-hero__art::after{
+ background:linear-gradient(100deg,var(--panel-surface) 4%,color-mix(in srgb,var(--panel-surface) 85%,transparent) 44%,color-mix(in srgb,var(--panel-surface) 25%,transparent))
+}
+/* Use the ivory of the original header only on self-contained cards. */
+html[data-theme=dark]:root body :is(
+ .room-entry-form,.identity-card,.stat-card,.wiki-role,.script-card,.script-choice
+){
+ color-scheme:light;
+ --card-paper:#f5eedb;--card-hover:#fff8e5;--card-line:#ccbc99;
+ --ink1:#302a22;--ink2:#494132;--ink3:#5a5040;
+ --text:var(--ink1);--muted:var(--ink2);--subtle:var(--ink3);
+ --gold:#87531e;--gold-bright:#78401a;--metal:var(--gold);--hot:var(--gold-bright);
+ --jade:#166052;--danger:#a42b1e;--success:var(--jade);--warning:#903e1b;--blue:#21517c;
+ --line:var(--card-line);--tone-line:var(--card-line);--panel-edge:var(--card-line);
+ --stroke:#9e8961;--well:#fffdf5;--rim:#a67334;--alt:var(--card-hover);--over:#ead8af;
+ --surface-tint:var(--card-paper);--raised:var(--card-paper);
+ --wiki-good:#21517c;--wiki-outsider:#165e52;--wiki-evil:#903f1e;--wiki-demon:#91273a;
+ background:var(--card-paper);color:var(--ink1);border-color:var(--card-line)
+}
+html[data-theme=dark]:root body .identity-card--player{
+ --gold:var(--jade);--gold-bright:var(--jade)
+}
+html[data-theme=dark]:root body :is(.identity-card,.script-card,.wiki-role):is(:hover,:focus-visible):not(:disabled){
+ background:var(--card-hover);border-color:var(--gold)
+}
+html[data-theme=dark]:root body .room-entry-form :is(input,textarea,select){
+ background:var(--well);color:var(--ink1);caret-color:var(--ink1);border-color:var(--stroke)
+}
+html[data-theme=dark]:root body .room-entry-form .field--error :is(input,select,textarea){border-color:var(--danger)!important}
+html[data-theme=dark]:root body :is(.room-entry-form,.script-card) .button--primary{
+ --cta:#ffc44c;--cta-over:#ffb532;--on-cta:#352305;
+ background:var(--cta);border-color:#d29228;color:var(--on-cta)
+}
+html[data-theme=dark]:root body :is(.room-entry-form,.script-card) .button--primary:disabled{
+ opacity:1;background:#ffe5a6;border-color:#d2ad64;color:#745018
+}
+html[data-theme=dark]:root body .game-app[data-sky] .game-box__content .script-choice:is(.is-selected,:hover,:focus-visible){
+ background:#ffdd91;color:#382605;border-color:#ffa931
+}
+/* Brighten the paper rails without changing the charcoal shell. */
+
+html[data-theme=dark]:root body .app-header{
+ background:#fff8df;border-bottom-color:#f6cc7a
+}
+html[data-theme=dark]:root body :is(.game-app[data-sky] .game-tabs,.account-main .motion-tabs) .tab-indicator:after,
+html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]::after{
+ background:#ffca55
+}
+/* Keep ink and paper together, including the hover and selected states. */
+html[data-theme=dark]:root body :is(.room-entry-form,.identity-card,.stat-card,.script-card,.script-choice,.wiki-role){
+ --card-paper:#fff1c9;--card-hover:#fff8df;--card-line:#e4b967;
+ --ink1:#342315;--ink2:#583818;--ink3:#63461e;
+ --gold:#a1460a;--gold-bright:#87330b;--well:#fffdf5;--stroke:#b37c35;
+ --wiki-good:#0b5396;--wiki-outsider:#006047;--wiki-evil:#a03a09;--wiki-demon:#a91945;
+}
+html[data-theme=dark]:root body .identity-card--player{
+ --jade:var(--gold)
+}
+html[data-theme=dark]:root body .identity-card--player .identity-card__action{
+ color:var(--gold-bright)
+}
+html[data-theme=dark]:root body .wiki-role[data-category]{
+ --card-paper:color-mix(in srgb,var(--wiki-tint) 35%,#fffdf7);
+ --card-hover:color-mix(in srgb,var(--wiki-tint) 16%,#fff);
+ --card-line:color-mix(in srgb,var(--wiki-tone) 34%,var(--card-paper));
+ --ink1:#292721;--ink2:#3a3935;--ink3:#484641
+}
+html[data-theme=dark] .wiki-role[data-category=townsfolk]{--wiki-tint:#a1dbff}
+html[data-theme=dark] .wiki-role[data-category=outsider]{--wiki-tint:#85efc5}
+html[data-theme=dark] .wiki-role[data-category=minion]{--wiki-tint:#ffb476}
+html[data-theme=dark] .wiki-role[data-category=demon]{--wiki-tint:#ff9ab8}
+html[data-theme=dark]:root body .wiki-role .role-icon{
+ background:color-mix(in srgb,var(--wiki-tone) 12%,var(--card-paper))
+}
+html[data-theme=dark]:root body .game-app[data-sky] .game-box__content .script-choice:is(.is-selected,:hover,:focus-visible){
+ background:var(--button-gold,#ffcf62);border-color:var(--button-edge,#ffc143);color:#452400
+}
+/* Local day and night light. The site background and the nighttime tabletop stay untouched. */
+html[data-theme=dark]:root .game-app[data-sky]{
+ --sky:linear-gradient(150deg,#9bd6f5,#d3effd 41%,#ffedc4 76%,#ffbe7d);
+ --sun-a:#f39b42;--sun-b:#ffce59;--sun-c:#fff198;
+ --dawn:linear-gradient(145deg,#507ca0,#304567 58%,#785a76)
+}
+html[data-theme=dark]:root .game-app[data-sky=day]{
+ --sky:linear-gradient(150deg,#8dc3df,#c0d9e6 41%,#e8d8b2 76%,#e8ad72);
+ --sun-a:#e2903d;--sun-b:#edc053;--sun-c:#ede08d;
+ --phase-light:#fff9e9;
+}
+html[data-theme=dark] body .game-app[data-sky=day] .game-tabs .tab-indicator{background-color:var(--day-sheet)}
+/* Dark mode uses the game's own .game-seat state rules, including their transitions.
+   Only restore the colours that those rules read from the surrounding room. */
+html[data-theme=dark] :is(.game-seat,.seat-ring .seat-name){
+ --paper:#fff1d7;--ink:#0d2c3f;--gold:#ffd071;--gold-bright:#ffe6a6;--gold-soft:#c29349;
+ --text:#fffaf0;--muted:#d5e7f7;--blue:#b0dfff;--danger:#f4b2a4;--surface-soft:#142135
+}
+html[data-theme=dark] .action-card.action-shell .information-token.game-seat--empty{
+ --surface-soft:var(--sheet);--muted:var(--ink2);border-color:var(--stroke)
+}
+html[data-theme=dark] .action-card.action-shell .information-token.game-seat:has(> :is(.seat-avatar-default,.seat-monogram,img)){
+ box-shadow:none
+}
+/* The heading is paper in this variant. Give the selection controls the same
+   foreground and background together, including in a detached mobile dock. */
+html[data-theme=dark]:root body :is(.selection-banner,.mobile-selection-banner,.mobile-selection-dock){
+ --text:var(--frame-ink);--ink1:var(--frame-ink);--muted:#59452c;--gold-bright:var(--frame-metal);
+ --hot:var(--frame-metal);--metal:var(--frame-metal);--inactive-text:#6a5740;
+ --button-gold:#edc38f;--button-hover:#e5b47a;--button-ink:#342311;--button-edge:#ad8957;
+ color-scheme:light;background:#fff8e4;color:var(--text);border-color:#c2a97c;
+ & strong{color:var(--text)}
+ & small{color:var(--muted)}
+ & .button:is(.button--ghost,.button--secondary){border-color:var(--button-edge);color:var(--text);background:transparent}
+ & .button:is(.button--ghost,.button--secondary):is(:hover,:focus-visible):enabled{background:#f5e5c2;border-color:var(--frame-metal);color:var(--text)}
+ & .button.button--primary{border-color:#af814d}
+ & .button.button--primary:disabled{color:var(--inactive-text);background:#eee4d1;border-color:#b7a483}
+ & .button:focus-visible{outline-color:var(--frame-metal)}
+}
+html[data-theme=dark]:root .game-app[data-sky=night] .game-sky__orb linearGradient[id$="-moon"] stop:first-child{stop-color:#a9ceff}
+html[data-theme=dark]:root .game-app[data-sky=night] .game-sky__orb linearGradient[id$="-moon"] stop:nth-child(2){stop-color:#e1f4ff}
+html[data-theme=dark]:root .game-app[data-sky=night] .game-sky__orb linearGradient[id$="-moon"] stop:last-child{stop-color:#fff7d6}
+/* Ink for dark surfaces. The local daylight card and navigation colours still
+   take priority. Do not change page, table, modal or sky colours here. */
+
+html[data-theme=dark]:root body{
+ /* Keep alignment notices separate from individual names, even in nested seat labels. */
+ & :is(.game-text--good,.role-group__title,.action-deck__name)[data-role-kind=townsfolk]{color:var(--faction-townsfolk)}
+ & :is(.game-text--good,.role-group__title,.action-deck__name)[data-role-kind=outsider]{color:var(--faction-outsider)}
+ & .wiki-role-link[data-role-kind=outsider]{color:var(--wiki-outsider)}
+ & :is(.game-text--evil,.role-group__title,.action-deck__name)[data-role-kind=minion]{color:var(--faction-minion)}
+ & :is(.game-text--evil,.role-group__title,.action-deck__name)[data-role-kind=demon]{color:var(--faction-demon)}
+ & .wiki-role-link[data-role-kind=demon]{color:var(--wiki-demon)}
+ & .wiki-role-page[data-alignment=evil] .wiki-role-hero h1,
+ & .wiki-group[data-alignment=evil] h2{color:var(--wiki-tone)}
+ /* The encyclopedia, workshop picker and script preview share one set of card colors. */
+ & :is(.wiki-role,.script-role-option,.script-preview__card,.script-summary :where(li))[data-category]{
+  --ink1:#201e1a;--ink3:#403b34;
+  --wiki-good:#08467d;--wiki-outsider:#00533f;--wiki-evil:#942408;--wiki-demon:#700f09;
+  --card-line:color-mix(in srgb,var(--role-ink) 40%,var(--card-paper));
+  --card-hover:color-mix(in srgb,var(--card-paper) 62%,#fffefa);
+  background-color:color-mix(in srgb,var(--card-paper) 94%,transparent);
+  &[data-category=townsfolk]{--card-paper:#daeffd;--role-ink:var(--wiki-good)}
+  &[data-category=outsider]{--card-paper:#d5f3e4;--role-ink:var(--wiki-outsider)}
+  &[data-category=minion]{--card-paper:#ffebbf;--role-ink:var(--wiki-evil);--wiki-wash:#dc770f}
+  &[data-category=demon]{--card-paper:#f9d8b5;--role-ink:var(--wiki-demon);--wiki-wash:#b96112}
+  & .role-icon{background-color:color-mix(in srgb,var(--wiki-wash,var(--role-ink)) 12%,transparent)}
+ }
+ & :is(.script-role-option,.script-preview__card,.script-summary li)[data-category]{
+  color-scheme:light;--text:var(--ink1);--subtle:var(--ink3);--script-tone:var(--role-ink);
+  border-color:var(--card-line);color:var(--role-ink)
+ }
+ & .script-role-option[data-category]:is(:hover,:focus-visible){
+  background-color:var(--card-hover);border-color:var(--role-ink)
+ }
+ & .script-role-option[data-category][aria-pressed=true]{
+  border-color:var(--role-ink);box-shadow:inset 0 0 0 2px var(--role-ink)
+ }
+ & .script-role-option[data-category] .script-role-option__check{background:var(--role-ink);color:white}
+ & .script-preview__card .script-preview__remove{opacity:1;color:var(--ink3)}
+ & .script-preview__card .script-preview__remove:is(:hover,:focus-visible){
+  background:#8b2314;color:white
+ }
+ /* Use the same primary action in pages, popovers, the lobby and dialogs. */
+ & :is(.button.button--primary,.auth-form .auth-submit,.clock-story__bottom button){
+  --cta:var(--button-gold);--cta-over:var(--button-hover);--on-cta:var(--button-ink);
+  background:var(--cta);border-color:transparent;color:var(--on-cta)
+ }
+ & :is(.button.button--primary,.auth-form .auth-submit,.clock-story__bottom button):is(:hover,:focus-visible):enabled{
+  background:var(--button-hover);color:var(--button-ink)
+ }
+ & .button.button--secondary:enabled:not(.is-selected,[aria-pressed=true],.refresh-button){
+  background:var(--button-cream);border-color:var(--button-edge);color:#442b0c
+ }
+ & .button.button--secondary:is(:hover,:focus-visible):enabled:not(.is-selected,[aria-pressed=true],.refresh-button){
+  background:#fff9e6;border-color:var(--button-gold);color:#321d00
+ }
+ & button.button--secondary.refresh-button:enabled{background:transparent;color:var(--ink2)}
+ & button.button.button--secondary.refresh-button:enabled:is(:hover,:focus-visible){background:transparent;color:var(--hot)}
+ & .button.button--ghost:enabled:not(.is-selected,[aria-pressed=true]){
+  border-color:#98a7ad;color:var(--ink1)
+ }
+ & .button.button--ghost:enabled:is(:hover,:focus-visible){border-color:var(--button-edge);color:var(--hot)}
+ & .button.button--danger:enabled{background:#aa3d33;border-color:#ff9a83;color:#fff}
+ & .button.button--danger:enabled:hover{background:#bc4438}
+ & :is(.button,.auth-form .auth-submit,.clock-story__bottom button,.text-button):disabled{
+  opacity:1;cursor:not-allowed;color:var(--inactive-text)
+ }
+ & .button:is(.button--secondary,.button--ghost):disabled{
+  background:transparent;border-color:var(--inactive-edge)
+ }
+ & :is(.button.button--primary,.auth-form .auth-submit,.clock-story__bottom button):disabled{
+  background:var(--sheet);border-color:#cea760;color:#ffe3a5
+ }
+ /* Warm cards have dark ink and their own control states. */
+ & :is(.room-entry-form,.script-card){
+  --inactive-text:#705531;--inactive-edge:#b09a71
+ }
+ & :is(.room-entry-form,.script-card) .button--primary{
+  --cta:#ebbc84;--cta-over:#e0a869;--on-cta:#352311;
+  background:var(--cta);color:var(--on-cta);border-color:#bf8b54
+ }
+ & :is(.room-entry-form,.script-card) .button.button--primary:is(:hover,:focus-visible):enabled{
+  background:var(--cta-over);color:var(--on-cta)
+ }
+ & :is(.room-entry-form,.script-card) .button.button--primary:disabled{
+  background:#f3dfc0;border-color:#c7a57e;color:#6a4a2d
+ }
+ & .script-card .button.button--ghost:enabled{border-color:var(--stroke)}
+ & .button:focus-visible{outline-color:var(--metal)}
+ & .empty-state p{color:var(--ink1)}
+ & :is(.about-hero__version,.about-credits>span,.clock-story__caption,.clock-story__availability,.clock-story__top){color:var(--hot)}
+ & :is(.game-app,.archive-workspace){--phone-copy:var(--ink2)}
+ & .role-group__roles .script-role__text{color:var(--ink2)}
+ & :is(.game-app .field,.modal .field) :is(input,textarea,select):disabled{opacity:1;color:var(--inactive-text)}
+ /* The label supplies the faction colour. Counts, fractions and seat numbers
+    should still be readable independently of the hue. */
+ & .allocation-counts>span:not(.is-invalid){
+  border-color:color-mix(in srgb,currentColor 52%,transparent)
+ }
+ & .allocation-counts>span:not(.is-invalid) :is(strong,small),
+ & .distribution-review>div>span:first-child{color:var(--ink1)}
+ & .distribution-review>div>strong{color:var(--hot)}
+ & .distribution-review .role-icon:has(img){background:#fff1ca}
+ & .distribution-review>div{border-bottom-color:var(--tone-line)}
+ & :is(.action-deck__scroll:disabled,.action-deck__overview-node--waiting,.action-deck__overview-node--skipped){opacity:.76}
+ & :is(.action-deck__overview-node--done,.queue-item--done){opacity:.92}
+ & .queue-item--skipped{opacity:.78}
+ /* Text already has a subdued colour. Avoid fading it a second time. */
+ & :is(.wiki-tabs>button span,.wiki-filters>button span,.wiki-group h2 span,.wiki-section-source,.wiki-role-contents small,
+  .script-card__shared,.script-role-group>h3>span,.script-hints__note,.script-preview__group>summary>h4>span,
+  .script-editor__mobile-tabs>button span){opacity:1}
+ & :is(.scripts-page .script-editor__search input[type=search],.scripts-page .scripts-import__input,.wiki-search-box .wiki-search)::placeholder{
+  opacity:1;color:var(--ink3)
+ }
+ & .script-hints__pill.is-blocked{color:var(--danger)}
+ & .lobby3d-page :is(.lobby3d-entrynav__title,.lobby3d-detail p,.lobby3d-loading,.loading-state__label,.lobby3d-note,.lobby3d-detail__close,.lobby3d-hover){
+  color:var(--ink2)
+ }
+ & .lobby3d-page :is(.lobby3d-topbar .account-menu__trigger,.lobby3d-entrynav button){color:var(--ink1)}
+ & .lobby3d-page .lobby3d-detail .eyebrow{color:var(--hot)}
+ & .admin-page .attempt-detail .archive-facts dt{color:var(--ink3)}
+ & .toast{--toast-ink:var(--ink1)}
+}
+
+/* A paper action card sits inside the existing charcoal room and timeline. */
+html[data-theme=dark]:root body .action-card.action-shell{
+ --tone-scheme:light;--sheet:#fffaf0;--raised:#f5edda;--alt:#eee1c7;--over:#f5e4c4;--active:#f1dfbc;
+ --ink1:#2c261f;--ink2:#493e31;--ink3:#63533e;
+ --tone-line:#cbbda2;--stroke:#977f5d;--metal:#80521e;--hot:#724314;--label-gold:#774a1a;--rim:#ae8c54;
+ --link:#0b5396;--jade:#006047;--red:#ac331c;--demon:#730e0b;
+ --townsfolk-ink:var(--link);--outsider-ink:var(--jade);--minion-ink:#bd2915;
+ --token:#fff1cf;--portrait:#323032;--ring:#ae8549;--shadow:#50330f26;--mine:#9b501f;
+ --button-gold:#edc38f;--button-hover:#e5b47a;--button-ink:#342311;
+ --button-cream:#fff9eb;--button-edge:#b99d74;--inactive-text:#705c42;--inactive-edge:#bba98c;
+ background:var(--raised);border-color:#ddcba8;color:var(--ink1);
+ & .action-shell__header .avatar{background:#e6d5b7;color:var(--ink1);border-color:var(--rim)}
+ & .action-shell__header .role-icon{background:var(--sheet);border-color:var(--rim)}
+ & .action-shell__choice{background:var(--sheet);border-color:var(--tone-line);color:var(--ink1)}
+ & .action-shell__effects--empty{background:transparent;border-color:var(--tone-line);color:var(--ink3)}
+ & .action-shell__effects--notes{background:#f7e3bd;border-color:#bf965a;color:#643b12}
+ & .round-option__truth{color:var(--sheet)}
+ & .button.button--primary{border-color:#af814d}
+ & .button.button--primary:disabled{background:#e8dfce;color:var(--inactive-text);border-color:var(--inactive-edge)}
+ & :focus-visible{outline-color:var(--hot)}
+ @media(max-width:600px){
+  padding-inline:12px;margin-block-start:10px;border-radius:7px;
+  & .action-shell__choice{border:1px solid var(--tone-line)}
+  & .information-card__items>.information-card__item:only-child{flex-basis:100%}
+  & .selection-choice__slot:only-child{max-width:100%}
+ }
+}

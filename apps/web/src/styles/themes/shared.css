@@ -1,0 +1,254 @@
+/* The same page hierarchy in daylight and lamplight. */
+html[data-theme=light]{
+ --ground:#eee9d8;--sheet:#ece6cf;--raised:#fbf6e7;--alt:#e6ddc2;--over:#ddd0ab;--tone-line:#c9bfa4;--stroke:#a4997b;
+ --ink1:#322e29;--ink2:#5d5241;--ink3:#695e4d;--metal:#84582b;--hot:#784323;--rim:#aa8750;
+ --cta:#8d3e2a;--cta-over:#73331f;--on-cta:#fff9ea;--link:#295573;--jade:#236250;--red:#97382b;--demon:#872332;
+ --frame:#2b343c;--frame-ink:#faf2e0;--frame-raised:#424c51;--ring:#b39760;--token:#fcf6df;--portrait:#2b343c;--mine:#9d4d2f;
+ --shadow:#59401b1f;--desk:#f5efdf;--sky:linear-gradient(153deg,#abcdde 1%,#e3e4d9 44%,#f8ecd1 70%,#e7c596);
+ --light:#efe0b2;--arch:linear-gradient(160deg,#c4dae2 0%,#e1e6de 24%,#f3eddb 54%,#eedfc0 100%);
+ --dawn:linear-gradient(148deg,#bbbccc,#c5d2dc 49%,#d8ccb8);--sun-a:#eaa061;--sun-b:#f2ca77;--sun-c:#fff0b0;
+ --shade:#f6f1df;--picture:#594326;--surface-tint:#f6f1e2;--active:#e4d9b9;--tone-scheme:light;
+}
+
+html[data-theme],html[data-theme] body :is(.game-app[data-sky][data-phase],.modal,.auth-scene,.single-player-app,.action-card.action-shell,.account-shell,.account-menu__panel,.welcome-stage){
+ color-scheme:var(--tone-scheme);
+ --bg:var(--ground);--surface:var(--sheet);--surface-soft:var(--raised);--surface-raised:var(--alt);--surface-hover:var(--over);
+ --text:var(--ink1);--muted:var(--ink2);--subtle:var(--ink3);--line:var(--tone-line);--line-strong:var(--stroke);--line-warm:var(--tone-line);
+ --gold:var(--label-gold,var(--metal));--gold-bright:var(--hot);--gold-soft:var(--rim);--line-gold:var(--rim);
+ --phase-light:var(--ink1);--blue:var(--link);--success:var(--jade);--warning:var(--gold);--danger:var(--red);--teal:var(--jade);
+ --accent:var(--cta);--accent-hover:var(--cta-over);--paper:var(--token);--paper-soft:var(--alt);--ink:var(--portrait);--ink-muted:var(--ink2);
+ --faction-townsfolk:var(--townsfolk-ink,var(--link));--faction-outsider:var(--outsider-ink,var(--jade));--faction-minion:var(--minion-ink,var(--red));--faction-demon:var(--demon);
+ --game-good-text:var(--link);--game-evil-text:var(--red);--game-secondary-text:var(--ink2);
+ --action-surface:var(--raised);--action-surface-soft:var(--sheet);--action-surface-raised:var(--alt);--action-line:var(--line);
+ --action-text:var(--ink1);--action-muted:var(--ink2);--action-subtle:var(--ink3);--action-gold:var(--gold);
+ --action-gold-bright:var(--hot);--action-gold-soft:var(--rim);--action-blue:var(--link);--action-paper:var(--token);
+ --action-ink:var(--portrait);--action-success:var(--jade);--action-warning:var(--gold);
+ scrollbar-color:var(--stroke) transparent; accent-color:var(--metal); caret-color:var(--ink1);
+}
+html[data-theme] body{background:var(--ground);color:var(--ink1)}
+html[data-theme] ::selection{color:var(--on-cta);background:var(--cta)}
+html body .account-shell{background:var(--arch) fixed;color:var(--ink1)}
+html body .account-shell:has(.account-main)::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:url('/art/clocktower-poster.webp') center 60%/cover no-repeat;filter:grayscale(1) sepia(.28);opacity:.052;mask-image:linear-gradient(160deg,transparent 20%,black 94%)}
+html body :is(.account-shell,.game-app[data-sky],.single-player-app,.welcome-stage) .app-header,html body .app-header{
+ background:var(--frame);color:var(--frame-ink);border-bottom-color:#e2ca9626
+}
+html[data-theme] body .app-header :is(.brand,.brand__wordmark,.brand__subtitle,.account-menu__trigger,.header-note){color:var(--frame-ink)}
+html[data-theme] body .app-header .brand__divider{background:#f7e9c943}
+html[data-theme] body .app-header .account-menu__trigger:is(:hover,[aria-expanded=true]){background:var(--frame-raised)}
+html body .avatar{background:#374d51;color:#fff6df;border-color:#bdaf8a80}
+html body .app-header :focus-visible{outline-color:#e6c488}
+html body :is(.account-menu__panel,.table-config__popover,.modal,.game-app[data-sky] .modal,.game-app[data-sky] .account-menu__panel,.game-app[data-sky] .table-config__popover){
+ background:var(--raised);color:var(--ink1);border-color:var(--tone-line);box-shadow:0 12px 36px var(--shadow)
+}
+html body .account-menu__panel button:hover{color:var(--ink1);background:var(--alt)}
+html[data-theme] body :is(.text-button,.back-link,.back-button):hover{color:var(--hot)}
+html body :is(.button,.modal .button,.game-app[data-sky] .button).button--primary{background:var(--cta);color:var(--on-cta);border-color:transparent}
+html[data-theme] body :is(.button,.modal .button,.game-app[data-sky] .button).button--primary:is(:hover,:focus-visible):not(:disabled){background:var(--cta-over);color:var(--on-cta)}
+html body :is(.button,.modal .button,.game-app[data-sky] .button).button--secondary{background:var(--alt);color:var(--ink1);border-color:transparent}
+html body :is(.button,.modal .button,.game-app[data-sky] .button).button--ghost{color:var(--ink1);border-color:var(--line)}
+html[data-theme] body :is(.button,.modal .button,.game-app[data-sky] .button):is(.button--secondary,.button--ghost):is(:hover,:focus-visible):not(:disabled){background:var(--over);color:var(--ink1);border-color:var(--rim)}
+html body :is(.auth-scene,.account-shell,.game-box__content,.modal) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){background:var(--raised);color:var(--ink1);border-color:var(--stroke)}
+html body :is(.auth-scene,.account-shell,.game-box__content,.modal) :is(input,select,textarea):focus-visible{outline:2px solid var(--metal);outline-offset:2px}
+html body :is(input,textarea)::placeholder{color:var(--ink3)}
+html body .modal .modal__heading :is(h2,.icon-button:hover){color:var(--ink1)}
+html body .modal::backdrop{background:#10161b8c}
+html body :is(.panel,.profile-avatar-card,.profile-details,.role-stat-panel,.stat-card,.room-entry-form,.about-feature,.about-principles,.about-guide){
+ background:var(--surface-tint);color:var(--ink1);border-color:var(--line)
+}
+html body :is(.account-main,.account-section-page) :is(h1,h2,h3){color:var(--ink1)}
+html body :is(.about-hero,.welcome-scene,.clock-story){
+ --text:#fcf3de;--muted:#e7dcc8;--subtle:#d9ccb6;--gold:#e3c18d;--gold-bright:#f4d69e;
+ --clock-paper:#fff8e6;--clock-accent:#f6d789;--clock-muted:#e0d5bf;--clock-action:#f0d498;
+ color:var(--text);border-color:transparent
+}
+html body .about-hero :is(h1,h2,h3,p){color:#fff3db}
+html body .identity-card{background:var(--surface-tint);border-color:var(--tone-line);color:var(--ink1);box-shadow:0 10px 30px var(--shadow)}
+html body .identity-card--storyteller{background:color-mix(in srgb,var(--surface-tint) 90%,var(--light));border-color:var(--rim)}
+html body .identity-card:hover{background:var(--raised);border-color:var(--metal)}
+html body .identity-card .identity-orbit{border-color:color-mix(in srgb,var(--metal) 35%,transparent)}
+html body .identity-card .identity-card__art{color:var(--metal)}
+html body .identity-card--player :is(.identity-card__art,.identity-card__action){color:var(--jade)}
+html body .identity-card .identity-card__action{border-color:var(--tone-line)}
+html body .entry-steps__marker{border-color:var(--stroke)}
+html body .account-main :is(.profile-tabs,.wiki-tabs){background:var(--frame);border:0;border-radius:8px;backdrop-filter:none;padding:0 6px;gap:0}
+html body .account-main :is(.profile-tabs,.wiki-tabs) button{color:#ebe3d3}
+html body .account-main :is(.profile-tabs,.wiki-tabs) button span{color:inherit}
+html body .account-main :is(.profile-tabs,.wiki-tabs) button[aria-selected=true]{color:#f8d49b;border-bottom-color:transparent}
+html body .account-main :is(.profile-tabs,.wiki-tabs) .tab-indicator{background:var(--frame-raised);border-radius:5px}
+html body .account-main :is(.profile-tabs,.wiki-tabs) .tab-indicator::after{background:#e1ba80}
+html body .account-main :is(.profile-tabs,.wiki-tabs) button:is(:hover,:focus-visible){color:#ffe3b2;outline-color:#ffe3b2}
+html body .account-main .profile-data :is(dd,dd>span){color:var(--ink1)}
+html body .account-main .profile-data dt{color:var(--ink2)}
+/* A pale enamel dial in daylight, a charcoal one at night. Illustration is printed in both editions. */
+html[data-theme] .clock-lobby{
+ --clock-bg:var(--desk);--clock-paper:var(--ink1);--clock-muted:var(--ink2);--clock-accent:var(--hot);
+ --clock-metal:var(--rim);--clock-numeral:var(--ink1);--clock-copper:var(--metal);
+ background:var(--arch);color:var(--ink1)
+}
+html[data-theme] .clock-lobby__atmosphere{background:radial-gradient(ellipse at 14% 42%,var(--shade) 8%,transparent 68%)}
+html[data-theme] .clock-lobby__atmosphere::before{opacity:.10;filter:grayscale(1) sepia(.18);mask-image:linear-gradient(0deg,#000,transparent 66%)}
+html[data-theme=light] .clock-lobby__atmosphere::before{mix-blend-mode:multiply;opacity:.095}
+html[data-theme=light] .clock-dial__enamel{background:radial-gradient(ellipse at 33% 40%,#fbf5e4,#eee5cb 51%,#dbcdab 82%);box-shadow:inset 12px 7px 30px #6957384a}
+html[data-theme=dark] .clock-dial__enamel{background:radial-gradient(ellipse at 38% 45%,#30393d,#20292e 64%,#141a1e)}
+html[data-theme] .clock-stage__dial{filter:drop-shadow(-12px 14px 22px var(--shadow))}
+html[data-theme=light] .clock-stage{--clock-paper:#29353b;--clock-numeral:#2e393e;--clock-metal:#97733f;--clock-copper:#814022;--clock-muted:#725639}
+html[data-theme=light] .clock-dial__outer [stroke="#fff0bf"]{stroke:#644625}
+html[data-theme] .clock-dial__numeral{stroke:var(--clock-numeral)}
+html[data-theme] .clock-focus{text-shadow:none}
+html[data-theme] .clock-focus::before{background:radial-gradient(ellipse at 40% 50%,var(--sheet),transparent 71%)}
+html[data-theme=light] .clock-focus::before{background:radial-gradient(ellipse at 40% 50%,#fbf4e1,transparent 70%)}
+html[data-theme] .clock-stage__signature, html[data-theme] .clock-focus__caption,html[data-theme] .clock-lobby__footer button{color:var(--ink2)}
+html[data-theme] .clock-navigation button[aria-selected=true],html[data-theme] .clock-navigation button:hover{color:var(--hot)}
+html[data-theme] .clock-navigation .clock-navigation__arrow,html[data-theme] .clock-resume{border-color:var(--stroke)}
+html[data-theme] .clock-lobby .clock-navigation button:focus-visible{outline-color:var(--metal)}
+html[data-theme] .clock-story{box-shadow:0 14px 25px var(--shadow);border-radius:7px}
+html[data-theme] .clock-story__scene{filter:saturate(.68)}
+html[data-theme] .clock-story__art::after{background:linear-gradient(180deg,#17202229,#17202226 20%,#152027bb 48%,#192227fa 78%)}
+html[data-theme] .clock-story__bottom button{background:#efd39e;color:#31271a}
+html[data-theme] .clock-story__bottom button:hover{background:#ffe8b6}
+/* Daylight lobby. Keep the illustration clear at the right and the copy on paper. */
+html[data-theme=light] .clock-lobby .clock-story{
+ --story-paper:#fff9e9;--story-ink:var(--frame);--story-edge:#b79b66;
+ --clock-paper:var(--story-ink);--clock-card-accent:var(--hot);
+ background:linear-gradient(45deg,var(--story-paper) 36%,#dfcda8);
+ color:var(--story-ink);box-shadow:0 10px 22px #50361726;
+ &::after{
+  content:"";position:absolute;inset:0;border:1px solid var(--story-edge);border-radius:inherit;
+  pointer-events:none;z-index:2
+ }
+ & .clock-story__art{background:transparent}
+ & .clock-story__art::after{
+  background:linear-gradient(0deg,var(--story-paper) 31%,color-mix(in srgb,var(--story-paper) 92%,transparent) 39%,transparent 61%),
+   linear-gradient(90deg,var(--story-paper) 5%,color-mix(in srgb,var(--story-paper) 95%,transparent) 38%,transparent 70%)
+ }
+ & .clock-story__scene{filter:saturate(.62) sepia(.15)}
+ & :is(.clock-study,.clock-workshop,.clock-story__book){filter:saturate(.68) sepia(.12)}
+ & .clock-story__moon{mix-blend-mode:multiply}
+ @container (max-width:390px){
+  & .clock-story__art::after{
+   background:linear-gradient(0deg,var(--story-paper) 34%,transparent 58%),
+    linear-gradient(90deg,var(--story-paper) 10%,color-mix(in srgb,var(--story-paper) 91%,transparent) 45%,transparent 69%)
+  }
+  & .clock-story__book{right:13%}
+  & .clock-study{right:0;transform:scale(.72);transform-origin:top right}
+ }
+ & .clock-story__top,& .clock-story__caption{color:var(--clock-card-accent)}
+ & h2,& .clock-story__copy>p{color:var(--story-ink)}
+ & .clock-story__bottom>span{color:var(--ink2)}
+ & .clock-story__bottom{border-color:var(--story-edge)}
+ & .clock-story__bottom button{background:var(--story-ink);color:var(--story-paper)}
+ & .clock-story__bottom button:is(:hover,:focus-visible){background:var(--frame-raised)}
+ & .clock-story__bottom button:focus-visible{outline:2px solid var(--story-ink);outline-offset:3px}
+}
+html[data-theme] .auth-scene .auth-form input[name]{background:var(--raised);border-color:var(--stroke);color:var(--ink1)}
+html[data-theme] .auth-scene .auth-form .auth-submit{background:var(--cta);color:var(--on-cta)}
+html[data-theme] .auth-scene .auth-form .auth-submit:hover{background:var(--cta-over)}
+html[data-theme] .auth-scene .auth-switch .text-button{color:var(--hot)}
+html body .welcome-page{background:var(--arch)}
+html body .welcome-page__sky{background:transparent}
+html[data-theme=light] .welcome-page .welcome-page__art{opacity:.38;filter:sepia(.24) saturate(.8)}
+html[data-theme=light] .welcome-page[data-step] .welcome-page__veil{background:linear-gradient(104deg,#edf1ebf5 0%,#f1ebdfea 46%,#f6ead27a 88%),linear-gradient(#efe6d3aa,transparent 60%,#eadcc2a8)}
+html[data-theme=light] .welcome-page[data-step]:is([data-step=origin],[data-step=ready],[data-step=company]) .welcome-page__veil{background:radial-gradient(ellipse at center,#fff8e7 8%,#f6efdedb 44%,#efe6cb7a 90%)}
+html[data-theme=light] .welcome-page .welcome-page__vignette{box-shadow:inset 0 0 150px #7654271a}
+html[data-theme] .welcome-lobby{--text:#fff5dc;--gold-bright:#f1d098;--muted:#e6d1ae}
+html[data-theme] .welcome-page .welcome-chrome{padding-right:var(--welcome-pad-x)}
+html[data-theme] .clock-dial__subdial>circle:first-child{fill:var(--desk);fill-opacity:1}
+html[data-theme] .clock-dial__subdial>g{opacity:.92}
+html[data-theme] .clock-dial__subdial{color:var(--metal)}
+html[data-theme=light] .clock-dial [stroke="#fff0bf"]{stroke:#714d27}
+html[data-theme=light] .clock-dial__subdial-hand path{stroke:#904229}
+html[data-theme=light] .clock-dial__inner{opacity:.58}
+html[data-theme=light] .clock-dial__texture{opacity:.32}
+html[data-theme=light] .clock-dial__hand{color:#28353b}
+html[data-theme=light] .clock-focus{ text-shadow:0 1px 4px #fbf4e1,0 0 12px #fbf4e1 }
+html body .account-main .friends-workspace{background:var(--surface-tint);border:0}
+html body .account-main .friends-tabs{background:var(--frame);border-radius:8px 8px 0 0;border-bottom:none}
+html body .account-main .friends-tabs button{color:#ece5d7}
+html body .account-main .friends-tabs button[aria-selected=true]{color:var(--ink1)}
+html body .account-main .friends-tabs .tab-indicator{background:var(--surface-tint)}
+html body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:var(--frame-raised);--phase-light:var(--frame-ink);color:var(--frame-ink)}
+html body .game-app[data-sky] .mobile-room-header .table-config__popover{--text:var(--ink1);--muted:var(--ink2);--gold:var(--metal);--gold-bright:var(--hot);--line:var(--tone-line)}
+html body .game-app[data-sky] :is(.game-tab-dot,.action-deck__badge){background:#a63e32;color:white}
+html body .game-app[data-sky] .game-empty p{text-wrap:balance}
+@media(max-width:900px){
+ html body .wiki-page .wiki-search-box{flex:0 0 44px}
+ html body .wiki-page .wiki-search-box .wiki-search{font-size:.85rem}
+}
+
+html body :is(.welcome-mode,.welcome-rule,.welcome-setting-card){background:var(--surface-tint);border-color:var(--tone-line)}
+/* The reading and editing surfaces share faction inks. */
+html body .wiki-page{
+ --wiki-good:var(--faction-townsfolk);--wiki-outsider:var(--faction-outsider);--wiki-evil:var(--faction-minion);--wiki-demon:var(--faction-demon)
+}
+html body .wiki-page,html body .wiki-page [data-category]{
+ --wiki-tone-soft:color-mix(in srgb,var(--wiki-tone) 11%,var(--raised));
+ --wiki-tone-line:color-mix(in srgb,var(--wiki-tone) 43%,var(--tone-line))
+}
+html body .wiki-page :is(.wiki-role,.wiki-toc,.wiki-search-box,.wiki-filters>button:not([aria-pressed=true])),
+html body .scripts-page :is(.scripts-hero,.scripts-empty,.script-card,.script-editor__source,.script-editor__shared,.script-editor__search,.script-role-group,.script-role-option,.script-summary,.script-hints,.script-preview,.script-hints__detail,.script-preview__card,.script-editor__mobile-tabs){
+ background:var(--surface-tint);border-color:var(--tone-line)
+}
+html body .wiki-page .wiki-role{border:0;border-radius:7px}
+html body .wiki-role::before{display:none}
+html body .wiki-page :is(.wiki-role:hover,.wiki-role:focus-visible,.wiki-filters>button:not([aria-pressed=true]):hover){background:var(--raised);box-shadow:0 5px 10px var(--shadow)}
+html body .wiki-page .wiki-role h3{color:var(--wiki-tone)}
+html body .wiki-page .wiki-search-box:focus-within{background:var(--raised);border-color:var(--rim)}
+html body .wiki-page .wiki-search-box input.wiki-search{border:0;outline:none}
+html body .wiki-page :is(.wiki-role__chevron,.wiki-role__script),html body .wiki-page .wiki-search-box .wiki-search::placeholder{color:var(--ink3)}
+html body .wiki-page .wiki-filters>button[aria-pressed=true]{color:var(--wiki-tone);background:var(--wiki-tone-soft);border-color:var(--wiki-tone-line)}
+html body .scripts-page :is(.script-role-option,.script-hints__pill,.script-card):hover{background-color:var(--alt)}
+html body .scripts-page .script-role-option:is([aria-pressed=true],.is-selected){background:var(--alt);border-color:var(--script-tone)}
+html body .scripts-page .scripts-import__input,html body .scripts-page .scripts-import__input:focus{background:var(--raised)!important;color:var(--ink1)!important;border-color:var(--stroke)!important}
+html body .scripts-page .scripts-import__input::placeholder, html body .scripts-page .script-editor__search input::placeholder{color:var(--ink3)}
+html body .scripts-page :is(.script-hints__pill,.script-editor__search:focus-within){background-color:var(--alt)}
+/* Room. Day and night still follow the game independently of theme. */
+html body :is(.single-player-app,.single-player-controls){background:var(--sheet);border-color:var(--tone-line)}
+html body .single-player-controls .single-player-seat{color:var(--label-gold,var(--metal));background:var(--raised);border-color:var(--rim)}
+html body .single-player-controls .single-player-actor:hover{background:var(--alt)}
+html body .single-player-controls .single-player-actor.is-selected{background:var(--active);border-color:var(--rim)}
+html body .single-player-controls .single-player-error{color:var(--red)}
+html body .game-app[data-sky] .game-sky{background:var(--sky)}
+html body .game-app[data-sky] .game-sky__night{background:var(--dawn)}
+.game-sky__orb linearGradient[id$="-sun"] stop:first-child{stop-color:var(--sun-a)}
+.game-sky__orb linearGradient[id$="-sun"] stop:nth-child(2){stop-color:var(--sun-b)}
+.game-sky__orb linearGradient[id$="-sun"] stop:last-child{stop-color:var(--sun-c)}
+.game-sky__orb linearGradient[id$="-moon"] stop:first-child{stop-color:#8fa4c6}
+.game-sky__orb linearGradient[id$="-moon"] stop:nth-child(2){stop-color:#c5d5e7}
+.game-sky__orb linearGradient[id$="-moon"] stop:last-child{stop-color:#faf0d8}
+html body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
+ background-color:var(--frame);color:var(--frame-ink);border-color:#fff2c812;--text:var(--frame-ink);--muted:#d6d2c8;--subtle:#c9c1b2;--gold:#edcd93;--gold-bright:#f1d39e;--success:#a5d9c3;--line:#505961;--blue:#b9d3de
+}
+html body .game-app[data-sky] .room-heading :is(h1,.room-code,.icon-button){color:var(--frame-ink)}
+html body .game-app[data-sky] .game-tabs .tab-indicator{background-color:var(--sheet)}
+html body .game-app[data-sky] .game-tabs .tab-indicator:after{background:var(--metal)}
+html body .game-app[data-sky] .game-tabs > button{color:#e5dfd2}
+html body .game-app[data-sky] .game-tabs > button:not(.is-active):hover{color:#edce96}
+html body .game-app[data-sky] .game-tabs > button.is-active{color:var(--ink1)}
+html body .game-app[data-sky] .game-tabs > button.is-active:focus-visible{outline-color:var(--metal)}
+html body .game-app[data-sky] .game-box__content{border-color:transparent;background:var(--sheet);color:var(--ink1)}
+html body .game-app[data-sky] .table-view{background:var(--sheet)}
+html body .game-app[data-sky] .game-box__content :is(.info-card,.script-role,.script-choice,.log-filters button,.queue-item,.allocation-counts>span,.selection-slot,.setup-readiness,.nomination-current,.chat-channels,.game-callout,.action-card,.action-card.action-shell){
+ background-color:var(--raised);border-color:var(--tone-line);color:var(--ink1)
+}
+html body .game-app[data-sky] .game-box__content :is(.script-role--selected,.script-choice.is-selected,.queue-item--active,.log-filters button.is-active,.selection-slot:hover,.script-choice:hover,.script-role:hover,.chat-channels button.is-active){background:var(--active);color:var(--hot);border-color:var(--rim)}
+html body .game-app[data-sky] .action-card :is(.action-shell__choice,.action-shell__effects--empty,.special-decision){background:var(--sheet);border-color:var(--tone-line)}
+html body .game-app[data-sky] .action-card :is(.section-heading h3,.action-card__heading h3,.action-shell__header h3){color:var(--ink1)}
+html body .game-app[data-sky] .game-box__content :is(.allocation-counts .is-invalid,.game-callout--warning){color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent)}
+html body .game-app[data-sky] .game-box__content .game-callout--gold{color:var(--hot);background:#bc8c5117}
+html body .game-app[data-sky] .game-box__content .chat-message p:not(.bubble-art){background:var(--raised);color:var(--ink1)}
+html body .game-app[data-sky] .game-box__content .chat-message--mine p:not(.bubble-art){background:color-mix(in srgb,var(--raised) 83%,var(--jade));color:var(--ink1)}
+html body .game-app[data-sky] .game-box__content .queue-number{background:var(--alt);color:var(--hot)}
+html:where([data-theme=light]) body :is(.game-app,.welcome-stage) .game-seat{background-color:var(--token);border-color:var(--ring);color:var(--portrait);box-shadow:0 4px 8px var(--shadow)}
+html:where([data-theme=light]) body :is(.game-app,.welcome-stage) .game-seat :is(.seat-avatar-default,.seat-monogram){color:var(--portrait)}
+html:where([data-theme=light]) body .game-app[data-sky] .game-seat--empty{background:transparent;border-color:var(--stroke);box-shadow:none}
+html:where([data-theme=light]) body .game-app[data-sky] .game-seat--dead{background-color:var(--alt);border-color:var(--dead-rim,var(--ink3));opacity:.7}
+html:where([data-theme=light]) body .game-app[data-sky] .game-seat--me{background-color:color-mix(in srgb,var(--token) 90%,var(--light));border-color:var(--mine);box-shadow:0 4px 16px #bb853c45}
+html:where([data-theme=light]) body .game-app[data-sky] .seat-name>span{color:var(--ink1)}
+html:where([data-theme=light]) body .game-app[data-sky] .seat-name em{color:var(--hot)}
+html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-options) .game-seat--eligible:not(:disabled):not(.game-seat--selected){background:color-mix(in srgb,var(--token) 88%,var(--jade));border-color:var(--jade);box-shadow:0 4px 10px var(--shadow)}
+html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-options) .game-seat--selected:not(:disabled){background-color:var(--active);border-color:var(--mine);box-shadow:0 4px 11px var(--shadow);outline:2px solid var(--mine);outline-offset:3px}
+html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-position:is(:hover,:has(:focus-visible))>.game-seat:not(:disabled):not(.game-seat--selected){background-color:var(--over);border-color:var(--mine);box-shadow:0 6px 14px var(--shadow)}
+
+@media(max-width:800px){
+ html body .account-main :is(.profile-tabs,.wiki-tabs){padding-inline:0}
+}

@@ -17,3 +17,5 @@
 @import './mobile.css';
 @import './layouts/index.css';
 @import '../features/live2d/live2d.css';
+@import './themes/shared.css';
+@import './themes/dark.css';

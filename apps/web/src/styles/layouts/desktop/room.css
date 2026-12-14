@@ -100,8 +100,8 @@
 .script-choice__check { position:absolute; top:6px; right:6px; pointer-events:none; }
 .script-choice strong { font-size:0.9375rem; white-space:nowrap; }
 .chat-panel { display:flex; min-height:620px; }
-.chat-channels { display:flex; flex-direction:column; gap:4px; width:clamp(108px, 25%, 160px); flex-shrink:0; padding:18px 8px; }
-.chat-channels button { display:flex; align-items:center; gap:7px; text-align:left; overflow-wrap:anywhere; font-size:0.8125rem; padding:12px 7px; line-height:1.7; }
+.chat-channels { display:flex; flex-direction:column; gap:4px; width:clamp(108px, 25%, 160px); flex-shrink:0; padding:10px 8px; }
+.chat-channels button { display:flex; flex:none; align-items:center; gap:7px; text-align:left; overflow-wrap:anywhere; font-size:0.8125rem; padding:6px 7px; line-height:1.4; }
 .chat-channels button>svg { flex-shrink:0; }
 .chat-content { display:flex; flex-direction:column; min-width:0; flex:1; }
 .chat-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 16px; }

@@ -80,7 +80,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;
       return <section className="role-group" key={category}>
-        <button className="role-group__title" data-tone={roleTone(category)} id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => toggleCategory(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
+        <button className="role-group__title" data-tone={roleTone(category)} data-role-kind={category} id={`${contentId}-title`} aria-controls={contentId} aria-expanded={!closed} onClick={() => toggleCategory(category)}><span>{CATEGORY_NAMES[category]}<small>{roles.filter(role => role.category === category).length}</small></span><ChevronDown size={16} aria-hidden="true" /></button>
         <div id={contentId} className={`role-group__content${closed ? ' role-group__content--collapsed' : ''}`} role="region" aria-labelledby={`${contentId}-title`} aria-hidden={closed} inert={closed}>
           <div className="role-group__clip"><div className="role-group__roles">{roles.filter(role => role.category === category).map(card)}</div></div>
         </div>

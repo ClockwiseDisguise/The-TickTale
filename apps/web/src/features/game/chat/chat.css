@@ -1,8 +1,8 @@
 .room-chat .chat-channels button { position: relative; min-height: 44px; gap: 8px; }
-.room-chat .chat-channels .chat-channel-public { min-height: 48px; margin-bottom: 6px; }
+.room-chat .chat-channels .chat-channel-public { min-height: 38px; }
 .room-chat .chat-channels .avatar { flex: none; }
-.room-chat :is(.chat-channels, .mobile-chat-conversations) { position: relative; }
-.room-chat :is(.chat-channels, .mobile-chat-conversations) > button.is-active { box-shadow: none; }
+.room-chat .chat-channels { position: relative; }
+.room-chat .chat-channels > button.is-active { box-shadow: none; }
 .chat-contact { display: grid; min-width: 0; }
 .chat-contact > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-contact small { color: var(--muted); font-size: .75rem; }

@@ -34,6 +34,29 @@ function list() { return within(screen.getByRole('navigation', { name: '对话�
 function enter(name = '大群聊') { fireEvent.click(list().getByRole('button', { name: '进入对话：' + name })); }
 function back() { fireEvent.click(screen.getByRole('button', { name: '返回对话列表' })); }
 
+it('opens the swiped row and returns without marking the list, ignoring scrolls and the composer', async () => {
+  const { chat } = fixture();
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  const swipe = (target: Element, dx: number, dy = 0) => {
+    fireEvent.touchStart(target, { touches: [{ clientX: 150, clientY: 100 }] });
+    fireEvent.touchEnd(target, { touches: [], changedTouches: [{ clientX: 150 + dx, clientY: 100 + dy }] });
+  };
+  const row = list().getByRole('button', { name: '进入对话：玩家1' });
+  swipe(row, -75, 120);
+  swipe(row, -15);
+  swipe(row, 100);
+  expect(list().getByText('玩家1')).toBeTruthy();
+  swipe(list().getByText('玩家1'), -100, 8);
+  const input = await screen.findByRole('textbox', { name: '发给玩家1' });
+  fireEvent.change(input, { target: { value: '草稿' } });
+  swipe(input, 90);
+  swipe(screen.getByRole('heading', { name: '玩家1' }), 90);
+  expect(document.activeElement).toBe(row);
+  expect(row.parentElement?.querySelector('.is-active, .selection-rail, [aria-pressed]')).toBeNull();
+  enter('玩家1');
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: '发给玩家1' }).value).toBe('草稿');
+});
+
 it('starts on the conversation list and clears unread only when that conversation is entered', async () => {
   const { chat, push } = fixture();
   function Harness() {

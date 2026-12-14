@@ -19,7 +19,7 @@ function roleReferences(text: string, currentRoleId?: string): ReactNode[] {
     parts.push(text.slice(end, match.index));
     const alignment = role.category === 'minion' || role.category === 'demon' ? 'evil' : 'good';
     parts.push(role.id === currentRoleId ? match[0]
-      : <a key={match.index} className={`wiki-role-link wiki-role-link--${alignment}`} href={wikiUrl(role)}>{match[0]}</a>);
+      : <a key={match.index} data-role-kind={role.category} className={`wiki-role-link wiki-role-link--${alignment}`} href={wikiUrl(role)}>{match[0]}</a>);
     end = match.index + match[0].length;
   }
   parts.push(text.slice(end));
