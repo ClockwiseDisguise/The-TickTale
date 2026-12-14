@@ -65,7 +65,7 @@
   .field { gap: 6px; }
   .field__label { font-size: .875rem; }
   .account-main { width: calc(100% - 2 * var(--phone-gutter)); padding-top: 12px; }
-  .account-main .back-link, .auth-content .back-link { min-height: 44px; padding-block: 8px; font-size: .8125rem; }
+  .account-main .back-link, .auth-scene .back-link { min-height: 44px; padding-block: 8px; font-size: .8125rem; }
   .account-main .button--small { min-height: 36px; padding: 6px 10px; }
   .account-main .button--small::after { inset: 0; }
   h1, .profile-heading h1, .friends-heading h1 { font-size: 1.3125rem; }

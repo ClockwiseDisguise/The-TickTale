@@ -5,7 +5,7 @@ const modulo = (value: number, count: number) => ((value % count) + count) % cou
 const wrappedOffset = (value: number, count: number) => modulo(value + count / 2, count) - count / 2;
 
 /** One RAF: direct tracking during drags, damped settling, no per-frame React renders. */
-export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean) {
+export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean, enabled = true) {
   const [selected, setSelected] = useState(1);
   const position = useRef(1);
   const target = useRef(1);
@@ -15,6 +15,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduced = useRef(false);
   const followingPointer = useRef(false);
+  const wasEnabled = useRef(enabled);
   const hand = useRef({ angle: 0, velocity: 0 });
   const dialDirection = useRef(1);
   const cards = useRef<HTMLElement[]>([]);
@@ -53,8 +54,11 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
 
   const finishEntrance = useCallback(() => {
     if (root.current) root.current.dataset.contentEntered = 'true';
-    const enteringDial = root.current?.querySelector<HTMLElement>('.clock-dial:not([data-entered])');
-    if (enteringDial) enteringDial.dataset.entered = 'true';
+    const dial = root.current?.querySelector<HTMLElement>('.clock-dial');
+    if (dial) {
+      dial.dataset.entered = 'true';
+      delete dial.dataset.loginTurn;
+    }
   }, [root]);
   const animate = useCallback(() => {
     if (reduced.current) { hand.current = { angle: 0, velocity: 0 }; paint(target.current); return; }
@@ -91,11 +95,27 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   }, [count, moveTo]);
   const step = useCallback((direction: number) => moveTo(Math.round(target.current) + direction), [moveTo]);
 
+  // Only a mounted login screen becoming interactive triggers the two turns.
+  // A restored session, a resize and ordinary lobby navigation leave the hand alone.
+  useLayoutEffect(() => {
+    const dial = root.current?.querySelector<HTMLElement>('.clock-dial');
+    if (dial && !wasEnabled.current && enabled && !document.hidden && !reduced.current) {
+      dial.dataset.entered = 'true';
+      dial.dataset.loginTurn = 'true';
+    }
+    wasEnabled.current = enabled;
+    return () => { if (dial) delete dial.dataset.loginTurn; };
+  }, [enabled, root]);
+
   useLayoutEffect(() => {
     // Advancing moves the top of the mobile dial left, the desktop dial's left edge up.
     dialDirection.current = compact ? -1 : 1;
     rotor.current = root.current?.querySelector<HTMLElement>('.clock-dial__rotor') ?? null;
     needle.current = root.current?.querySelector<SVGSVGElement>('.clock-dial__hand') ?? null;
+    if (!enabled) {
+      target.current = position.current = 1;
+      hand.current = { angle: 0, velocity: 0 };
+    }
     cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);
     const list = root.current?.querySelector<HTMLElement>('[data-clock-navigation]');
     const marker = list?.querySelector<HTMLElement>('[data-clock-indicator]') ?? null;
@@ -124,12 +144,14 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       window.removeEventListener('resize', measure);
       navigation.current = { marker: null, centers: [], cycle: 0, startIndex: 0 };
     };
-  }, [compact, paint, root]);
+  }, [compact, enabled, paint, root]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const change = () => {
       reduced.current = media?.matches ?? false;
       if (reduced.current) {
+        const dial = root.current?.querySelector<HTMLElement>('.clock-dial');
+        if (dial) delete dial.dataset.loginTurn;
         cancelAnimationFrame(frame.current); frame.current = 0;
         hand.current = { angle: 0, velocity: 0 };
         target.current = Math.round(target.current); paint(target.current);
@@ -137,11 +159,11 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     };
     change(); media?.addEventListener('change', change);
     return () => media?.removeEventListener('change', change);
-  }, [paint]);
+  }, [paint, root]);
 
   useEffect(() => {
     const element = root.current;
-    if (!element) return;
+    if (!element || !enabled) return;
     let origin = target.current;
     let dragging = false;
     let suppressClick = false;
@@ -249,6 +271,6 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       element.removeEventListener('pointercancel', mouseUp);
       element.removeEventListener('click', click, true);
     };
-  }, [animate, finishEntrance, root]);
+  }, [animate, enabled, finishEntrance, root]);
   return { selected, select, step };
 }

@@ -7,7 +7,7 @@ body { background: var(--bg); }
 
 /* One local type family keeps Chinese reading and control density familiar. */
 h1, h2, h3, .game-app h2, .game-app h3, .game-app h4, .room-heading h1,
-.auth-title, .auth-story h1, .lobby-hero h1, .center-heading h1, .profile-heading h1,
+.auth-title, .lobby-hero h1, .center-heading h1, .profile-heading h1,
 .room-entry-copy h1, .entry-card h2, .identity-card h2, .room-entry-form__header h2,
 .profile-avatar-card h2, .profile-details h2, .revealed-role h3, .game-result h2 {
   font-family: var(--font-display); font-weight: 900;
@@ -73,36 +73,6 @@ input::placeholder, textarea::placeholder { color: var(--subtle); }
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):focus-visible,
 textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright); background: var(--surface); }
 .panel { background: var(--surface); border-color: var(--line); border-radius: 8px; }
-
-/* Authentication: printed architecture beside a calm limestone form. */
-.auth-illustration { background: #08283f; border-right: 1px solid #446c84; }
-.auth-illustration::before { content: ''; border: 1px solid #eee4cd47; pointer-events: none; }
-.auth-illustration::after { content: ''; background: linear-gradient(180deg, #08283f 0%, #08283ff5 39%, #08283f50 65%, transparent 86%); }
-.auth-tower { opacity: 1; filter: none; }
-.auth-brand { color: var(--paper); }
-.auth-brand img { border-radius: 50%; }
-.auth-story h1 { color: #fff8e5; text-shadow: none; }
-.auth-story p { color: #f5faff; }
-.auth-story__rule { color: #f1d09b; }
-.auth-story__rule > span { background: #e6c48a66; }
-.auth-edition { color: #fff1d4; background: #203e4cf0; }
-.auth-content {
-  --text: #0d2c3f; --muted: #244457; --subtle: #365364; --line: #b6ab91;
-  --gold: #8e452b; --gold-bright: #8e452b; --danger: #a92f2c;
-  --surface: #fff8e8; --surface-soft: #f6efdf; --surface-raised: #ded6c2;
-  color-scheme: light; color: var(--text); background: var(--paper);
-}
-.auth-title { color: var(--ink); }
-.auth-mode { color: var(--muted); border-color: var(--line); }
-.auth-mode svg { color: #8e452b; }
-.auth-content input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) { border-color: #ada88f; }
-.auth-content input::placeholder { color: var(--subtle); }
-.auth-content input:not([type='checkbox']):not([type='radio']):focus-visible { background: #fff8e8; }
-.auth-content .text-button:hover { color: #602f1f; }
-.auth-content .icon-button:hover { background: #ded6c2; color: var(--ink); }
-.auth-content .auth-privacy { color: var(--subtle); }
-.auth-content .inline-error { background: #a92f2c0a; border-color: #b87b69; }
-.auth-content .verification-seal { background: #e3dac3; border-color: #a58c60; }
 
 /* Warm architecture lights the scene; an opaque ink area protects the copy. */
 .lobby-hero { background: #08283f; border: 1px solid #477791; border-radius: 8px; }
@@ -504,7 +474,6 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 /* Artwork recrops with the surface; controls keep their existing mobile order. */
 @media (max-width: 767px) {
   .lobby-hero__art::after { background: linear-gradient(180deg, #08283f 0%, #08283ff5 43%, #08283f90 64%, #08283f00 85%); }
-  .auth-illustration::after { background: linear-gradient(90deg, #08283f 5%, #08283fed 50%, #08283f80 72%, #08283f20); }
   .identity-card { border-radius: 85px 85px 6px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {

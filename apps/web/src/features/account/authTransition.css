@@ -1,0 +1,31 @@
+/* The live clock stays on the new root. Only the departing content gets a snapshot. */
+:root[data-auth-transition]::view-transition-old(root) { animation: none; opacity: 0; }
+:root[data-auth-transition]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-auth-transition=register] .auth-scene:not(.auth-scene--register) .auth-form-body,
+:root[data-auth-transition=login] .auth-scene--register .auth-form-body,
+:root[data-auth-transition=clock] .auth-form-body,
+:root[data-auth-transition=return] .clock-lobby__content { view-transition-name: auth-departure; }
+:root[data-auth-transition]::view-transition-old(auth-departure) { animation: auth-depart 200ms ease-in both; }
+:root[data-auth-transition=login]::view-transition-old(auth-departure) { --exit-offset: 28px; }
+:root:is([data-auth-transition=login], [data-auth-transition=register], [data-auth-transition=return]) .auth-form-body { animation-delay: 130ms; }
+:root[data-auth-transition=clock] .clock-deck__arrival { animation-delay: 180ms; }
+:root[data-auth-transition=clock] :is(.clock-lobby__welcome, .clock-navigation, .clock-focus, .clock-lobby__footer, .clock-resume, .app-header__right) {
+  animation: auth-reveal 360ms 140ms ease backwards;
+}
+@media (max-width: 900px) {
+  /* The stage has the same dimensions on both pages. Its vertical offset follows the content. */
+  :root:is([data-auth-transition=clock], [data-auth-transition=return]) .clock-stage { view-transition-name: mobile-clock; }
+  :root[data-auth-transition]::view-transition-group(mobile-clock) { animation-duration: 440ms; animation-timing-function: ease-out; }
+  :root[data-auth-transition]::view-transition-old(mobile-clock) { animation: none; opacity: 0; }
+  :root[data-auth-transition]::view-transition-new(mobile-clock) { animation: none; mix-blend-mode: normal; }
+}
+
+/* Other destinations have no persistent dial. */
+:root:is([data-auth-transition=stars], [data-auth-transition=fade])::view-transition-old(root) { opacity: 1; }
+:root:is([data-auth-transition=stars], [data-auth-transition=fade])::view-transition-new(root) { animation: auth-reveal 300ms ease both; }
+@media (min-width: 901px) {
+  :root[data-auth-transition=stars]::view-transition-new(root) { animation: auth-iris 580ms cubic-bezier(.22,.61,.36,1) both; }
+}
+@keyframes auth-reveal { from { opacity: 0; } }
+@keyframes auth-depart { to { opacity: 0; transform: translateX(var(--exit-offset, -28px)); } }
+@keyframes auth-iris { from { clip-path: circle(0 at right 50%); } to { clip-path: circle(150vmax at right 50%); } }

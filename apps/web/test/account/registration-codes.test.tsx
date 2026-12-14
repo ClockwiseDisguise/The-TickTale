@@ -37,7 +37,7 @@ function fillRegistration() {
 
 it('prefills a three-kind invitation code from a shared link while ordinary registration is closed', async () => {
   let submitted: Record<string, unknown> | undefined;
-  renderInvitation(async init => { submitted = JSON.parse(String(init.body)); return Response.json({ ...profile, avatar: null }); });
+  const fetcher = renderInvitation(async init => { submitted = JSON.parse(String(init.body)); return Response.json({ ...profile, avatar: null }); });
   history.replaceState({}, '', '#register?code=ABCDEFGHJK');
   fireEvent(window, new HashChangeEvent('hashchange'));
   expect(await screen.findByLabelText('邀请码')).toHaveProperty('value', 'ABCDEFGHJK');
@@ -45,6 +45,10 @@ it('prefills a three-kind invitation code from a shared link while ordinary regi
   fillRegistration();
   fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
   await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  expect(screen.getByLabelText('用户名')).toHaveProperty('value', 'traveler');
+  expect(screen.getByLabelText('密码')).toHaveProperty('value', '');
+  expect(screen.getByLabelText('验证码')).toHaveProperty('value', '');
+  expect(fetcher.mock.calls.filter(([path]) => path === '/api/auth/captcha')).toHaveLength(2);
   expect(submitted?.admission).toEqual({ pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } });
   expect(submitted).not.toHaveProperty('invitationToken');
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { AdmissionPluginDescriptorDto, PublicConfigDto } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
@@ -10,18 +10,6 @@ import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
-function AuthFrame({ children, registration = false }: { children: ReactNode; registration?: boolean }) {
-  return <main className={'auth-scene' + (registration ? ' auth-scene--register' : '')}>
-    <aside className="auth-illustration" aria-label="血染钟楼的故事">
-      <a className="auth-brand" href="#login"><img src="/compact/icon.webp" width="44" height="44" alt="" /><span>The TickTale</span></a>
-      <img className="auth-tower" src="/art/clocktower-poster.webp" alt="暮色中洒满暖光的钟楼与拱廊" />
-      <div className="auth-story"><h1>钟声响起，<br />故事从你开始。</h1><p>善意藏于谎言，真相隐于夜色。<br />入座之后，听清每一句低语。</p><div className="auth-story__rule"><span />一场关于信任的游戏<span /></div></div>
-      <span className="auth-edition">THE TICKTALE · 血染钟楼在线演绎</span>
-    </aside>
-    <section className="auth-content">{children}</section>
-  </main>;
-}
-
 export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, notify }: {
   registration: boolean; onLogin: (profile: UserProfile) => void;
   /** 注册深链上的查询参数；由各插件 descriptor 的 linkParam 认领，参数名不写死。 */
@@ -31,6 +19,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [selectedPluginId, setSelectedPluginId] = useState('');
+  const [created, setCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<Captcha | null>(null);
@@ -50,7 +39,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     }
   }
   useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
-  useEffect(() => { setError(''); }, [registration]);
+  useEffect(() => { setError(''); if (registration) setCreated(false); }, [registration]);
   useEffect(() => { void refreshCaptcha(); void loadConfig(); }, []);
   const plugins = config?.admissionPlugins ?? null;
   const params: Record<string, string> = invitationParams ?? {};
@@ -103,7 +92,15 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           captchaId: challenge!.id, captcha: values.captcha,
         })
         : await remoteLogin(username, password, challenge!.id, values.captcha);
-      if (registering) { notify('账号已创建，请登录。', 'success'); onNavigate('login'); } else onLogin(profile);
+      if (registering) {
+        setCreated(true);
+        setChallenge(null);
+        setValues({ username: username.trim(), email: '', displayName: '', password: '', confirmation: '', captcha: '' });
+        setCredentials({});
+        void refreshCaptcha();
+        notify('账号已创建，请登录。', 'success');
+        onNavigate('login');
+      } else onLogin(profile);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
       if (failure instanceof HttpFailure && failure.status >= 400 && failure.status < 500 && failure.status !== 408 && failure.status !== 429) setError(message);
@@ -112,34 +109,45 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }
-  return <AuthFrame registration={registration}><div className="auth-form-wrap"><div className="auth-form-body" key={registration ? 'register' : 'login'}>
-    {registration && <button className="back-link" type="button" onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
-    <h2 className="auth-title">{registration ? '写下你的名字' : '欢迎回到钟楼'}</h2>
-    <p className="auth-subtitle">{registration ? '填写账号信息，准备入座。' : '登录账号，继续未完的对局。'}</p>
-    {configError
-      ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
-      : config === null
-        ? <p className="auth-privacy" role="status">正在读取注册方式…</p>
-        : plugins !== null && plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>}
-    <form onSubmit={submit} className="form-grid auth-form" noValidate>
-      {registration ? <div className="auth-form-pair">
-        <Field label="用户名" hint="注册后不可修改"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
-        <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>
-      </div> : <Field label="用户名"><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>}
-      {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
-      <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
-      {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
-      {registration && plugins !== null && plugins.length > 1 && <div className="auth-admission-tabs" role="radiogroup" aria-label="注册方式">
-        {plugins.map(plugin => <button key={plugin.id} type="button" role="radio" aria-checked={selected?.id === plugin.id} className={'button button--ghost' + (selected?.id === plugin.id ? ' is-active' : '')} onClick={() => selectPlugin(plugin)}>{plugin.title}</button>)}
-      </div>}
-      {registration && selected?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
-        <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
-      </Field>)}
-      <Field label="验证码"><input name="captcha" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
-      <div className="button-row">{challenge && <img src={challenge.image} alt="登录验证码" />}<button type="button" className="button button--ghost refresh-button" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={16} />刷新验证码</button></div>
-      {error && <p className="inline-error" role="alert">{error}</p>}
-      <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
-    </form>
-    {(registration || configError !== '' || (plugins?.length ?? 0) > 0) && <p className="auth-switch">{registration ? '已有账号？' : '没有账号？'}<button type="button" className="text-button" onClick={() => onNavigate(registration ? 'login' : 'register')}>{registration ? '立即登录' : '立即注册'}</button></p>}
-  </div></div></AuthFrame>;
+  return <section className={'auth-scene' + (registration ? ' auth-scene--register' : '')} data-failed={!!error} data-created={created}>
+    <div className="auth-form-wrap">
+      <div className="auth-form-body" key={registration ? 'register' : 'login'}>
+        {registration && <button className="back-link" type="button" disabled={busy} onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
+        <h1 className="auth-title">{registration ? '写下你的名字，' : '钟声响起，'}<br />
+          <span>{registration ? '今夜，为你留座。' : '故事从你开始。'}</span>
+        </h1>
+        <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
+        {configError
+          ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
+          : config === null
+            ? <p className="auth-privacy" role="status">正在读取注册方式…</p>
+            : plugins !== null && plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>}
+        <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
+          <div className="auth-form-pair">
+            <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
+            {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
+          </div>
+          {registration && <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>}
+          <div className="auth-form-pair">
+            <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
+            {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
+          </div>
+          {registration && plugins !== null && plugins.length > 1 && <div className="auth-admission-tabs" role="radiogroup" aria-label="注册方式">
+            {plugins.map(plugin => <button key={plugin.id} type="button" role="radio" aria-checked={selected?.id === plugin.id} className={'button button--ghost' + (selected?.id === plugin.id ? ' is-active' : '')} onClick={() => selectPlugin(plugin)}>{plugin.title}</button>)}
+          </div>}
+          {registration && selected?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
+            <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
+          </Field>)}
+          <div className="auth-captcha">
+            <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
+            <div className="captcha-image">{challenge && <img src={challenge.image} alt="登录验证码" />}</div>
+            <button type="button" className="refresh-button" aria-label="刷新验证码" title="刷新验证码" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={18} /></button>
+          </div>
+          {error && <p className="inline-error" role="alert">{error}</p>}
+          <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
+        </form>
+        {!registration && (configError !== '' || (plugins?.length ?? 0) > 0) && <p className="auth-switch">没有账号？<button type="button" className="text-button" disabled={busy} onClick={() => onNavigate('register')}>立即注册</button></p>}
+      </div>
+    </div>
+  </section>;
 }

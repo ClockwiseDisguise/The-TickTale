@@ -69,7 +69,7 @@
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.45));
 }
 
-body:has(.auth-scene) .live2d-dock { bottom: 64px; }
+body:has(.auth-scene) .live2d-dock { left: auto; right: 12px; }
 
 .profile-privacy .mascot-settings__note { margin-top: 3px; color: var(--subtle); font-size: 0.75rem; }
 .mascot-settings__controls { display: grid; gap: 10px; }
@@ -81,6 +81,6 @@ body:has(.auth-scene) .live2d-dock { bottom: 64px; }
 @media (max-width: 900px) {
   .live2d-dock { left: 8px; bottom: 8px; width: 150px; }
   .mascot-settings__controls { width: 100%; }
-  body:has(.auth-scene) .live2d-dock { bottom: 8px; }
+  body:has(.auth-scene) .live2d-dock { visibility: hidden; }
   body:has(.game-app) .live2d-dock { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }

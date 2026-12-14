@@ -9,6 +9,7 @@ import { setAuthNotice } from '../../shared/authNotice';
 import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SESSION_KEY } from '../../shared/session';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
+import { transitionAuth } from '../../features/account/authTransition';
 import { ProfilePage } from '../../features/account/ProfilePage';
 import { SettingsPage } from '../../features/account/SettingsPage';
 import { FriendsPage } from '../../features/friends/FriendsPage';
@@ -90,7 +91,17 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (hasPreviousView()) history.back();
     else navigate('lobby', true);
   }
-  function login(next: UserProfile) { saveSession(next); setProfile(next); const target = welcomeTarget(intendedPage.current, next); setPage(target); replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current)); }
+  function login(next: UserProfile) {
+    const target = welcomeTarget(intendedPage.current, next);
+    const view = target === 'lobby' ? lobbyView : target === 'lobby-2d' ? '2d' : target === 'lobby-3d' ? '3d' : null;
+    transitionAuth(view === '2d' ? 'clock' : view === '3d' ? 'stars' : 'fade', () => {
+      saveSession(next);
+      setProfile(next);
+      setPage(target);
+      replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  }
   function finishWelcome(next: AccountPage) {
     // 只有从页内 CTA 离开才算读完；标记失败不阻挡去向，下次登录会再次提示。
     if (profile && profile.tutorialSeen !== true) void remoteMarkTutorialSeen().then(updateProfile).catch(() => {});
@@ -121,7 +132,19 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (revoke && profile) {
       try { await remoteLogout(); } catch (error) { notify(error instanceof Error ? error.message : '退出失败，请重试', 'error'); return; }
     }
-    onNavigateAway?.(); browserStorage()?.removeItem(SESSION_KEY); setProfile(null); setActiveRoom(null); setCheckingSession(false); setLogoutStep(0); setPage('login'); replaceView({ accountPage: 'login' }, '#login'); if (broadcast) channelRef.current?.postMessage('logout');
+    setLogoutStep(0);
+    const leave = () => {
+      onNavigateAway?.();
+      browserStorage()?.removeItem(SESSION_KEY);
+      setProfile(null);
+      setActiveRoom(null);
+      setCheckingSession(false);
+      setPage('login');
+      replaceView({ accountPage: 'login' }, '#login');
+      if (broadcast) channelRef.current?.postMessage('logout');
+    };
+    if (revoke && (page === 'lobby-2d' || (page === 'lobby' && lobbyView === '2d'))) transitionAuth('return', leave);
+    else leave();
   }
   useEffect(() => {
     let active = true;
@@ -176,10 +199,13 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   if (checkingSession) return <main className="loading-screen"><LoadingDots label="正在确认登录状态…" /></main>;
   // `#lobby` is the default landing route; it renders whichever lobby the user prefers. `#lobby-3d` / `#lobby-2d` force a specific one.
   const lobby3D = page === 'lobby-3d' || (page === 'lobby' && lobbyView === '3d');
+  const authPage = page === 'login' || page === 'register';
+  const clockPage = page === 'lobby-2d' || (page === 'lobby' && !lobby3D);
   return <div className="account-shell">
-    {profile && page !== 'welcome' && !lobby3D && <AppHeader profile={profile} onHome={() => navigate('lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
-    {page === 'login' || page === 'register' ? <AuthForm registration={page === 'register'} invitationParams={invitationParams} onLogin={login} onNavigate={navigate} notify={notify} /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
-      {(page === 'lobby-2d' || (page === 'lobby' && !lobby3D)) && <LobbyHome profile={profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume} />}
+    {(authPage || (profile && page !== 'welcome' && !lobby3D)) && <AppHeader profile={profile} onHome={() => navigate(authPage ? 'login' : 'lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
+    {authPage || clockPage ? <LobbyHome profile={authPage ? null : profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume}
+      authForm={authPage && <AuthForm registration={page === 'register'} invitationParams={invitationParams} onLogin={login} onNavigate={next => transitionAuth(next, () => navigate(next))} notify={notify} />}
+    /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
       {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
       {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
         onBack={goBack} onStay={() => finishWelcome('lobby')} />}

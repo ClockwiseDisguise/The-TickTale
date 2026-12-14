@@ -124,6 +124,21 @@
 .clock-dial[data-entered=true] > .clock-dial__face-arrival, .clock-dial[data-entered=true] > .clock-dial__hand-arrival { animation: none; }
 @keyframes clock-face-arrive { from { transform: translate(var(--clock-enter-x, 36px), var(--clock-enter-y, 0px)); } to { transform: translate(0, 0); } }
 @keyframes clock-hand-arrive { from { transform: rotate(112deg); } to { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .clock-dial[data-entered=true][data-login-turn] > .clock-dial__hand-arrival {
+    animation: clock-login-turn 1680ms linear both;
+    animation-play-state: var(--clock-ambient-play-state, paused);
+  }
+}
+/* Turn the hand's square carrier about the dial axis. The hand itself keeps its
+   desktop or mobile bearing and the carousel can take over immediately. */
+@keyframes clock-login-turn {
+  0% { transform: rotate(0deg); animation-timing-function: ease-out; }
+  8% { transform: rotate(-2.5deg); animation-timing-function: cubic-bezier(.35,0,.28,1); }
+  86% { transform: rotate(721.5deg); animation-timing-function: ease-in-out; }
+  94% { transform: rotate(719.6deg); animation-timing-function: ease-out; }
+  100% { transform: rotate(720deg); }
+}
 .clock-dial__enamel { position: absolute; inset: 1%; border-radius: 50%; background: radial-gradient(ellipse at 28% 46%, #24343a, #152731 62%, #10212b); box-shadow: inset 6px 1px 12px #07131a70; }
 .clock-dial__bezel { position: absolute; inset: 0; width: 100%; height: 100%; }
 .clock-dial__outer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--clock-metal); }

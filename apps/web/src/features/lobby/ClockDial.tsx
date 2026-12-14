@@ -19,7 +19,10 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
     const element = dial.current;
     if (!element) return;
     const finishEntrance = () => { element.dataset.entered = 'true'; };
-    const onAnimationEnd = (event: AnimationEvent) => { if (event.animationName === 'clock-hand-arrive') finishEntrance(); };
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (event.animationName === 'clock-hand-arrive') finishEntrance();
+      if (event.animationName === 'clock-login-turn') delete element.dataset.loginTurn;
+    };
     element.addEventListener('animationend', onAnimationEnd);
     const secondHand = element.querySelector<SVGGElement>('.clock-dial__subdial-hand');
     // CSS drives the sweep; re-anchor its phase to the wall clock whenever it becomes visible.

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock3, Compass, Feather, ScrollText, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { ClockDial } from './ClockDial';
@@ -11,14 +11,15 @@ import './clock-lobby.css';
 import './lobby-exit.css';
 
 export type ClockLobbyProps = {
-  profile: UserProfile;
+  profile: UserProfile | null;
+  authForm?: ReactNode;
   onNavigate: (page: 'identity' | 'wiki' | 'about' | 'scripts') => void;
   activeRoom: RoomEntry | null;
   onResume: () => void;
   onEnterSinglePlayer?: () => void;
 };
 
-export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: ClockLobbyProps) {
+export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: ClockLobbyProps) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -31,12 +32,14 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   ];
   const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
   const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
-  const { selected, select, step } = useClockCarousel(entries.length, root, geometry.compact);
+  const signedIn = !!profile;
+  const { selected, select, step } = useClockCarousel(entries.length, root, geometry.compact, signedIn);
   const entry = entries[selected]!;
   const Icon = entry.icon;
   useEffect(() => {
     const element = root.current;
     if (!element) return;
+    if (!signedIn) { delete element.dataset.contentEntered; return; }
     const arrival = element.querySelector<HTMLElement>('.clock-deck__arrival');
     const finish = (event: AnimationEvent) => {
       if (event.target === arrival && event.animationName === 'clock-cards-arrive') element.dataset.contentEntered = 'true';
@@ -46,7 +49,7 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     document.addEventListener('visibilitychange', update);
     arrival?.addEventListener('animationend', finish);
     return () => { document.removeEventListener('visibilitychange', update); arrival?.removeEventListener('animationend', finish); };
-  }, []);
+  }, [signedIn]);
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
@@ -99,9 +102,9 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
   const deckStyle = geometry.compact ? undefined : { '--card-width': `${Math.min(490, contentWidth * .7)}px` } as CSSProperties;
   const focusStyle = { left: geometry.compact ? geometry.x + 24 : geometry.x - geometry.radius * .77, top: geometry.compact ? geometry.y - geometry.radius * .53 : geometry.y + 70 };
 
-  return <main ref={root} className="clock-lobby" data-selected={entry.id}>
-    <div className="clock-lobby__atmosphere" aria-hidden="true" />
-    <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
+  return <main ref={root} className={signedIn ? 'clock-lobby' : 'clock-lobby clock-lobby--auth'} data-selected={entry.id}>
+    <div className={'clock-lobby__atmosphere' + (signedIn ? '' : ' auth-illustration')} aria-hidden="true" />
+    {profile ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
         <p>欢迎回来，{profile.displayName}</p>
         <h1><span className="clock-heading__lead">每一次钟响，<span className="clock-heading__desktop-join">都是</span></span><br /><span className="clock-heading__end"><span className="clock-heading__mobile-join">都是</span>新故事的开端。</span></h1>
@@ -171,17 +174,17 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
         <button type="button" className="clock-navigation__arrow" aria-label="下一个入口" onClick={() => step(1)}><ChevronRight size={20} /></button>
       </nav>
       {activeRoom && <aside className="clock-resume"><Clock3 size={18} aria-hidden="true" /><div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div><button type="button" onClick={onResume}>返回房间</button></aside>}
-    </div>
+    </div> : authForm}
 
-    <div ref={stage} className="clock-stage" data-clock-gesture="dial">
+    <div ref={stage} className="clock-stage" data-clock-gesture={signedIn ? 'dial' : undefined}>
       <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} entryNumbers={entries.map(item => item.dialNumber).join('')} /></div>
-      <div className="clock-focus" style={focusStyle} aria-hidden="true">
+      {signedIn && <div className="clock-focus" style={focusStyle} aria-hidden="true">
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
         <img src="/clock-lobby/divider-right.png" alt="" />
-      </div>
+      </div>}
       <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
     </div>
-    <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>
-    <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>
+    {signedIn && <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
+    {signedIn && <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>}
   </main>;
 }

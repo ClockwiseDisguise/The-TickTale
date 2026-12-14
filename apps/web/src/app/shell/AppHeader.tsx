@@ -14,7 +14,7 @@ export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, '
   profile?: UserProfile | null; onHome: () => void;
 }) {
   return <header className="app-header">
-    <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
+    <button type="button" className="brand" onClick={onHome} aria-label={profile ? 'The TickTale，返回大厅' : 'The TickTale，返回登录'}>
       <img src="/compact/icon.webp" width="40" height="40" alt="" />
       <span className="brand__wordmark">The TickTale</span>
       <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
