@@ -8,6 +8,7 @@ import { makeRegistry, testPlayer, testState } from '../../core/test/night-test-
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { golem } from '../src/outsiders/golem.js';
 import { banshee } from '../src/townsfolk/banshee.js';
+import { vortox } from '../src/demons/vortox.js';
 import { vizier } from '../src/minions/vizier.js';
 import { politician } from '../src/outsiders/politician.js';
 import { magician } from '../src/townsfolk/magician.js';
@@ -67,6 +68,17 @@ it('Banshee immediately announces a true Demon death and provides repeatable two
   expect(h.policies.actual(1)).toMatchObject({ allowWhileDead: true, maxNominationsPerDay: 2, maxVotesPerNomination: 2, consumeDeadVote: false });
   expect(h.policies.public(1)).toMatchObject({ allowWhileDead: true, maxVotesPerNomination: 2 });
 });
+it.each([true, false])('Vortox in play only publishes the Banshee death for a Demon kill (kill=%s)', async byDemon => {
+  const h = fixture('banshee', [], [vortox]);
+  h.state.phase = 'night';
+  h.state.players[4]!.role = 'vortox';
+  if (byDemon) await h.kill(1, true);
+  else await h.ctx(2).kill(h.ctx(1).self);
+  const publicEvents = h.state.journal.entries.filter(entry => entry.audience.kind === 'public').map(entry => entry.event);
+  expect(publicEvents.filter(event => event.type === 'life.announced' && event.seat === 1 && !event.alive)).toHaveLength(byDemon ? 1 : 0);
+  expect(publicEvents.filter(event => event.type === 'ability.announced')).toHaveLength(byDemon ? 1 : 0);
+  expect(JSON.stringify(publicEvents)).not.toMatch(/vortox|涡流|sourceSeat/i);
+});
 it.each(['poisoned', 'other-death'])('Banshee does not activate after %s', async condition => {
   const h = fixture('banshee'); h.state.phase = 'night';
   if (condition === 'poisoned') await h.poison();
@@ -100,6 +112,12 @@ it('Courtier impairment privately informs Vizier while preserving day protection
   expect(h.state.players[0]!.alive).toBe(true);
   expect(h.state.journal.entries.some(e => e.audience.kind === 'seat' && e.audience.seat === 1
     && e.event.type === 'information.received' && e.event.actualMessage.type === 'abilityState' && !e.event.actualMessage.active)).toBe(true);
+  await h.ctx(3).update(draft => { draft.effects.purify(1); });
+  await h.poison();
+  await h.ctx(5).update(draft => { draft.effects.purify(1); });
+  const notices = h.state.journal.entries.flatMap(entry => entry.event.type === 'information.received'
+    && entry.event.actualMessage.type === 'abilityState' ? [[entry.audience, entry.event.actualMessage.active]] : []);
+  expect(notices).toEqual([[{ kind: 'seat', seat: 1 }, false], [{ kind: 'seat', seat: 1 }, true]]);
 });
 it('Preacher silence disables Vizier execution power but preserves its jinxed day protection', async () => {
   const h = fixture('vizier', [], [{ id: 'preacher', team: 'townsfolk', hooks: {} }]);
@@ -109,10 +127,22 @@ it('Preacher silence disables Vizier execution power but preserves its jinxed da
   expect(await h.vote()).toEqual({ immediateExecution: null });
 });
 
-it('a public script with Alsaahir suppresses the Vizier announcement even if Alsaahir is not in play', async () => {
-  const h = fixture('vizier', [], [{ id: 'alsaahir', team: 'townsfolk', hooks: {} }]);
+it.each([['alsaahir'], ['investigator'], ['investigator', 'alsaahir']])('hides the Vizier announcement with %s in the script alone', async (...roles) => {
+  const h = fixture('vizier', [], roles.map(id => ({ id, team: 'townsfolk', hooks: {} })));
   await h.bus.emit({ type: 'dawn' });
   expect(h.state.journal.entries.some(entry => entry.event.type === 'ability.announced')).toBe(false);
+});
+it('sends the current choice only to an effective Vizier and replaces the previous execution restriction', async () => {
+  const h = fixture('vizier', [[2]], [{ id: 'fearmonger', team: 'minion', hooks: {} }]);
+  h.state.players[2]!.role = 'fearmonger';
+  await h.poison();
+  await h.ctx(3).interactions.onTargetsChosen([h.state.players[1]!]);
+  await h.ctx(5).update(draft => { draft.effects.purify(1); });
+  h.state.dayNumber++;
+  await h.ctx(3).interactions.onTargetsChosen([h.state.players[3]!]);
+  const notices = h.state.journal.entries.filter(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'abilityChoice');
+  expect(notices).toMatchObject([{ audience: { kind: 'seat', seat: 1 }, event: { actualMessage: { players: [{ seat: 4 }] } } }]);
+  expect(await h.vote()).toMatchObject({ immediateExecution: { seat: 2 } });
 });
 it('a Fearmonger choice is privately shared and excludes that target from Vizier execution', async () => {
   const h = fixture('vizier', [], [{ id: 'fearmonger', team: 'minion', hooks: {} }]);

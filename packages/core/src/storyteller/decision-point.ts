@@ -52,6 +52,7 @@ export interface ChoosePlayerQuestion extends QuestionSource, PlayerChoiceOrigin
   readonly type: 'choosePlayer';
   readonly prompt: string;
   readonly candidates: readonly PlayerRef[];
+  readonly requiredSeats?: readonly number[];
   readonly count: PlayerCountRange;
 }
 

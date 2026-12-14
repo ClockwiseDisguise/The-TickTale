@@ -158,7 +158,7 @@ export type PlayerSpeechTask = TaskInstruction & {
 );
 
 export type PlayerActionTask = TaskInstruction & (
-  | (PlayerChoiceOrigin & PlayerCountRange & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[] })
+  | (PlayerChoiceOrigin & PlayerCountRange & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly requiredSeats?: readonly number[] })
   | (PlayerChoiceOrigin & { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean })
   | { readonly kind: 'chooseAlignment'; readonly candidates: readonly PlayerAlignment[] }
   | { readonly kind: 'nominate'; readonly candidates: readonly number[] }

@@ -67,11 +67,27 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
     }
   }, [selection, valid]);
   const registration = decision.type === 'registerPlayer' ? decision.registration : undefined;
+  if (registration && snapshot.viewer !== 'storyteller') return null;
   if (registration && allowed) return <RegistrationChoice registration={registration} snapshot={snapshot} begin={begin} decisionId={action.id} blocked={blocked} submit={submit}
     render={(choice, footer) => <ActionFrame action={action} snapshot={snapshot} now={now} title={title} submitted={submission.submitted} className="typed-decision-action" footer={footer}
-      description={`这次把${seatName(snapshot, registration.player)}视为什么身份？`}>
+      description={registration.abilityRole === 'sage' ? `这次向贤者提供信息时，要把${seatName(snapshot, registration.player)}视为恶魔吗？`
+        : registration.allowed.every(option => option.alignment !== undefined)
+          ? `${registration.abilityRole ? roleName(snapshot, registration.abilityRole) : ''}这次把${seatName(snapshot, registration.player)}视为什么阵营？`
+          : `这次把${seatName(snapshot, registration.player)}视为什么身份？`}>
       {choice}
     </ActionFrame>} />;
+  if (form?.shape === 'number' && form.value.type === 'jugglerCount' && reference.reason === 'inheritedJuggler') {
+    if (snapshot.viewer !== 'storyteller') return null;
+    return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted}
+      description={decision.prompt} footer={<button className="button button--primary" disabled={blocked || !valid}
+        onClick={() => valid && typeof selected === 'number' && submit({ ...form.value, count: selected })}>确认次数</button>}>
+      <ul>{Array.isArray(reference.guesses) && reference.guesses.map((guess, index) =>
+        guess && typeof guess === 'object' && !Array.isArray(guess) && typeof guess.target === 'number' && typeof guess.role === 'string'
+          ? <li key={index}>{seatName(snapshot, guess.target)}是{roleName(snapshot, guess.role)}</li> : null)}</ul>
+      <RoundOptions label="猜对次数" options={values.map(value => ({ id: String(value), label: String(value) }))}
+        selected={valid ? String(selected) : undefined} disabled={blocked} onChange={id => setSelection(Number(id))} />
+    </ActionFrame>;
+  }
   const confirmation = decision.type === 'confirmation' ? confirmationPresentation(action, snapshot.seats.find(seat => seat.id === action.actorId)?.number) : undefined;
   const reviewOwner = reference.action === 'reviewChoice' ? roleById(resolveAbilityOwnership(action, snapshot).headerRoleId)?.name ?? '玩家' : undefined;
   const footer = decision.type === 'confirmation' ? <div className="action-shell__footer-actions">
@@ -129,6 +145,12 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
   const roles = [...new Set(allowed.flatMap(option => option.role ? [option.role] : []))];
   const label = (option: typeof allowed[number]) => [option.role && roleName(snapshot,option.role),option.team && teamNames[option.team],option.alignment && (option.alignment === 'good' ? '善良' : '邪恶')].filter(Boolean).join(' · ');
   const alignmentOnly = allowed.length > 1 && allowed.every(option => option.role === allowed[0]?.role && option.team === allowed[0]?.team && option.alignment !== undefined);
+  if (registration.abilityRole === 'sage' && allowed.some(option => option.team === 'demon') && allowed.some(option => option.team !== 'demon')) {
+    const choices = [allowed.find(option => option.team !== 'demon')!, allowed.find(option => option.team === 'demon')!];
+    return render(null, <div className="action-shell__footer-actions">{choices.map((option, index) =>
+      <button key={index} className={`button button--${index ? 'primary' : 'secondary'} button--wide`} disabled={blocked}
+        onClick={() => submit(option)}>{index ? '视为恶魔' : '不视为恶魔'}</button>)}</div>);
+  }
   if (roles.length === 0 || alignmentOnly) {
     const selected = allowed.find(option => selectedOption && option.role === selectedOption.role && option.team === selectedOption.team && option.alignment === selectedOption.alignment);
     return render(<>

@@ -121,7 +121,7 @@ export function validateSetupKernel(
   const deferred = participants.some(p => p.character.setup?.deferredMinionSetup);
   const view: SetupCandidateView = { scriptRoles: input.scriptRoles, seats: participants.map(p => p.player), registry };
   for (const interaction of registry.interactions?.all() ?? []) {
-    if (interaction.hooks.setupAllowed?.(view) === false) report('setup-interaction-conflict', 'players', `setup conflicts with interaction ${interaction.id}`);
+    if (interaction.hooks.setupAllowed?.(view) === false) report('setup-interaction-conflict', 'players', interaction.publicText);
   }
   for (let index = 0; index < participants.length; index++) {
     const owner = participants[index]!;

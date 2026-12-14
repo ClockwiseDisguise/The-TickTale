@@ -86,6 +86,25 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:false}]}});
 });
+it('shows the authoritative mask without offering edits to undisclosed token fields', () => {
+ const decision: import('@ticktale/protocol').DecisionDto = {
+   id: 'masked-widow', kind: 'storyteller', type: 'grimoire', prompt: '展示魔典', actorSeat: 4, roleId: 'widow', canAnswer: true,
+   candidates: [], min: 1, max: 1, roles: [], pairs: [], allowNone: false, reference: { hiddenTokenSeats: [1] },
+   grimoire: { type: 'grimoire', editable: true, roles: ['imp', 'washerwoman'], perceivedRoles: [],
+     players: ['imp', 'washerwoman'].map((role, index) => ({ seat: index + 1, role, alignment: index ? 'good' : 'evil',
+       alive: true, drunk: false, poisoned: false, perceivedRole: null, deadVoteAvailable: true })) },
+ };
+ const send = vi.fn();
+ render(<GrimoirePreparation decision={decision} snapshot={hostSnapshot()} send={send} begin={() => {}} />);
+ expect(screen.getByText(/玩家看不到1号的角色/)).toBeTruthy();
+ expect(screen.queryByLabelText('1号阵营')).toBeNull();
+ expect(screen.queryByRole('button', { name: '1号角色' })).toBeNull();
+ expect(screen.getByRole('button', { name: '2号角色' })).toBeTruthy();
+ fireEvent.click(screen.getByLabelText('1号中毒'));
+ fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
+ expect(send.mock.calls[0]?.[0].answer.players[0]).toMatchObject({ seat: 1, poisoned: true });
+});
+
 it('retains storyteller finish and continue-wait controls after automated approval',()=>{
  const send=vi.fn();render(<GrimoireControls snapshot={hostSnapshot({grimoire:{state:'ready',id:'grant-one',actorSeat:4,deadline:10}})} send={send} now={20}/>);
  expect(screen.getByText('等待已超时，请继续等待或结束展示。')).toBeTruthy();

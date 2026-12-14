@@ -62,7 +62,7 @@ export interface VoteOutcome {
   readonly result: 'passed' | 'rejected';
   /** 达到门槛但与此前最高票相同：平票，今日待处决项被清空。 */
   readonly tied: boolean;
-  /** 被插件判为无效（`passive.voteSettlement`）；为 true 时 votes 为 0、result 为 rejected。 */
+  /** 任一计票规则判定整轮无效时，votes 为 0、result 为 rejected。 */
   readonly invalidated: boolean;
 }
 

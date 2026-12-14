@@ -8,9 +8,9 @@ export const recluseSage: InteractionRule = {
     async informationCandidates(ctx, query) {
       if (query.kind !== 'demon-killer' || ctx.ability.role !== 'sage') return [];
       const extra: number[] = [];
-      for (const player of ctx.players) {
+      for (const player of ctx.abilityProviders('recluse')) {
         // An unrelated actual Demon did not kill the Sage. Only registration can add an alternative.
-        if (ctx.demons().some(demon => demon.seat === player.seat)) continue;
+        if (player.seat === query.killer.seat || ctx.demons().some(demon => demon.seat === player.seat)) continue;
         const registered = await ctx.registration.identity(player, 'role', 'demonKillerInformation');
         if (registered.team === 'demon') extra.push(player.seat);
       }

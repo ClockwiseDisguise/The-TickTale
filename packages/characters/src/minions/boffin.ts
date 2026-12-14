@@ -1,5 +1,5 @@
 import type { AbilityInstanceId, PluginContext } from '@ticktale/core';
-import { defineCharacter } from '../define-character.js';
+import { characterName, defineCharacter } from '../define-character.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
 import { confirmAction } from '../ability/ability.js';
 import { boffinGoodCandidates, boffinMayKnowGift } from '../interactions/boffin/ability-policy.js';
@@ -27,10 +27,13 @@ async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
   if (previous && (current?.alive || !continuesAfterDeath(previous.role))) await ctx.revokeAbility!(previous.id, 'roleChange');
   const demons = ctx.demons().filter(p => p.alive);
   if (!demons.length) { await ctx.update(d => { delete d.state.boffin; }); return; }
-  const [target] = demons.length === 1 ? demons : await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '科学怪人：选择获得善良能力的恶魔', candidates: demons, count: { min: 1, max: 1 } });
+  if (!boffinGoodCandidates(ctx).length) return;
+  const [target] = demons.length === 1 ? demons : await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '请选择获得能力的恶魔。', candidates: demons, count: { min: 1, max: 1 } });
   const candidates = boffinGoodCandidates(ctx);
   if (!target || !candidates.length) return;
-  const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '科学怪人：选择一个不在场的善良角色能力', candidates: candidates.map(r => ({ ...r, name: r.id })) });
+  const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请选择要授予恶魔的善良角色能力。', candidates: candidates.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) });
+  if (!ctx.ability.active || !ctx.self.alive || !ctx.demons().some(p => p.seat === target.seat && p.alive)
+    || !boffinGoodCandidates(ctx).some(role => role.id === chosen.id)) return;
   const grant = await ctx.grantAbility!({ seat: target.seat, role: chosen.id, impairmentMode: 'granter', persistAfterOwnerDeath: continuesAfterDeath(chosen.id) });
   await ctx.update(d => { d.state.boffin = { id: grant.id, seat: target.seat, role: chosen.id } satisfies Gift; });
   if (notify) await informGift(ctx);

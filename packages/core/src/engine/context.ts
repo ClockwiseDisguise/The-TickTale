@@ -8,7 +8,7 @@ import { previewDeath } from '../death/death-preview.js';
 import { createRegistrationPlanner } from '../registration/registration-options.js';
 import { prepareDeclarationRegistration, type DeclarationRegistration } from '../day/declaration-review.js';
 import type { DeclarationRegistrationReview } from '../day/ability-types.js';
-import type { ActionPresentationRef, ChoicePresentation } from '../action/presentation.js';
+import { choicePresentationFor, type ActionPresentationRef, type ChoicePresentation } from '../action/presentation.js';
 import { pluginHistory } from './plugin-history.js';
 import type { EffectIntent } from '../status/status-effects.js';
 import type { AbilityRef, DeathTag } from '../death/death-intent.js';
@@ -1038,9 +1038,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             };
             return answer.confirmed;
          } : undefined,
-          (candidates, count) => context.interactions.playerChoiceCandidates({ candidates, count }),
+          () => context.interactions,
           granted?.hiddenFromOwner === true,
-          targets => context.interactions.validatePlayerChoice(targets),
         );
     const revival = createRevivalActions(state, {
       getActionId,
@@ -1075,10 +1074,24 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
 
     async function resolveArbitraryDeaths(): Promise<void> {
       const policy = state.arbitraryDeathSource;
-      if (state.phase !== 'night' || state.arbitraryDeathNight !== state.dayNumber + 1 || !policy) return;
-      const chosen = await decide({ type: 'choosePlayer', prompt: '新恶魔诞生：选择此时额外死亡的玩家（可不选）；额外死亡由麻脸巫婆造成，原恶魔击杀另行裁定',
-        actorSeat: policy.seat, roleId: policy.role, candidates: state.players.filter(value => value.alive).map(value => ({ seat: value.seat, alive: true })), count: { min: 0, max: state.players.filter(value => value.alive).length } });
-      for (const target of chosen) await submitDeath({ target, source: policy.instanceId as AbilityRef, sourceSeat: policy.seat, tags: [] });
+      if (state.phase !== 'night' || state.status === 'ended' || state.arbitraryDeathNight !== state.dayNumber + 1
+        || !policy || policy.extraDeathsResolved) return;
+      const candidates = state.players.filter(player => player.alive).map(({seat}) => ({seat, alive: true}));
+      const sourceSeat = policy.seat === STORYTELLER_SEAT ? null : policy.seat;
+      // Reserve before opening the decision. A confirmed empty selection also settles this night.
+      policy.extraDeathsResolved = true;
+      if (!candidates.length) return;
+      const chosen = await decide({
+        type: 'choosePlayer', prompt: '请按顺序选择今晚额外死亡的玩家，也可以不选。',
+        ...(sourceSeat === null ? {} : {actorSeat: sourceSeat}), roleId: policy.role,
+        candidates, count: {min: 0, max: candidates.length},
+      }).catch(error => {
+        delete policy.extraDeathsResolved;
+        throw error;
+      });
+      for (const target of chosen) {
+        await submitDeath({target, source: policy.instanceId as AbilityRef, sourceSeat, tags: []});
+      }
     }
 
     const context: PluginContext = {
@@ -1122,8 +1135,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         }, async (targets, options) => {
           if (options.onChosenWhen) await notifyChosen(targets, {seat: player.seat, alive: player.alive});
         }, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
-          (candidates, count) => context.interactions.playerChoiceCandidates({ candidates, count }), granted?.hiddenFromOwner === true,
-          targets => context.interactions.validatePlayerChoice(targets));
+          () => context.interactions, granted?.hiddenFromOwner === true);
       },
       gameFlags: {
         get: key => readonlySnapshot(state.ruleState?.[key] as unknown) as import('../domain/json.js').JsonValue | undefined,
@@ -1227,7 +1239,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       },
       revokeAbility: async (id, reason = 'roleChange') => revokeGrantedAbility(id, reason,reactionOptions),
       nightDeathPolicy: {
-        activate: async () => { state.arbitraryDeathNight = state.dayNumber + 1; state.arbitraryDeathSource = { seat: self.seat, role: ability.role, instanceId: identity.instanceId }; },
+        activate: async () => {
+          const nightNumber = state.dayNumber + 1;
+          if (state.phase !== 'night' || mode !== 'actual' || state.arbitraryDeathNight === nightNumber) return;
+          // The first creation owns the ruling even if its source changes role or another Demon is created.
+          state.arbitraryDeathNight = nightNumber;
+          state.arbitraryDeathSource = {seat: self.seat, role: ability.role, instanceId: identity.instanceId};
+        },
         resolve: resolveArbitraryDeaths,
       },
       get informationPolicy() {
@@ -1503,12 +1521,6 @@ async function findCandidates(
   return result;
 }
 
-function choicePresentationFor(source: ChoicePresentation): ChoicePresentation {
-  return { ...(source.choiceOperation ? { choiceOperation: source.choiceOperation } : {}),
-    ...(source.choiceIndex !== undefined ? { choiceIndex: source.choiceIndex } : {}),
-    ...(source.choiceTotal !== undefined ? { choiceTotal: source.choiceTotal } : {}) };
-}
-
 async function observePlayerChoice(
   options: ChoosePlayerOptions,
   targets: readonly PlayerRef[],
@@ -1527,27 +1539,42 @@ function createChooseContext(
   origin: PlayerChoiceOrigin = {},
   nextPresentation?: () => ActionPresentationRef,
   review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<boolean>,
-  filterPlayers?: (candidates: readonly PlayerRef[], count: number) => readonly PlayerRef[],
+  interactions?: () => PluginContext['interactions'],
   concealSource = false,
-  validatePlayers?: (targets: readonly PlayerRef[]) => boolean,
 ): ChooseContext {
   async function openPlayerChoice(
     options: ChoosePlayerOptions,
-    count: PlayerCountRange,
+    requested: PlayerCountRange,
   ): Promise<readonly PlayerRef[]> {
-    const candidates = filterPlayers ? filterPlayers(options.candidates, count.max) : options.candidates;
-    const prompt = concealSource ? count.max === 1 ? '请选择一名玩家' : `请选择 ${count.max} 名玩家` : options.prompt;
+    const policies = interactions?.();
+    const legal = policies?.playerChoiceCandidates({ candidates: options.candidates, count: requested.max }) ?? options.candidates;
+    const query = { chooserSeat: self.seat, candidates: legal, count: requested.max };
+    const requiredSeats = policies?.requiredPlayerSeats(query) ?? [];
+    // Player choices here are fixed-size, with an optional pass. A required seat rules out passing.
+    const count = requiredSeats.length ? { min: requested.max, max: requested.max } : requested;
+    if (requiredSeats.length && (requiredSeats.length > count.max || new Set(legal.map(p => p.seat)).size < count.min
+      || requiredSeats.some(seat => !legal.some(p => p.seat === seat)))) {
+      throw new EngineContextError('required players conflict with choice candidates or count');
+    }
+    const candidates = requiredSeats.length === 1 && count.max === 1 ? legal.filter(p => p.seat === requiredSeats[0]) : legal;
+    const valid = (targets: readonly PlayerRef[]) => requiredSeats.every(seat => targets.some(p => p.seat === seat))
+      && policies?.validatePlayerChoice(targets, query) !== false;
+    // The original optional prompt may still offer a pass (e.g. charge). Keep other clients' instructions consistent.
+    const prompt = requiredSeats.length && requested.min === 0
+      ? `请${count.max > 1 ? '依次' : ''}选择 ${count.max} 名玩家，必须选中${requiredSeats.map(seat => seat + '号').join('、')}。`
+      : concealSource ? count.max === 1 ? '请选择一名玩家' : `请选择 ${count.max} 名玩家` : options.prompt;
     let reselect = false;
     for (;;) {
       const question: ChoosePlayerQuestion = {
         ...(nextPresentation ? { presentation: nextPresentation() } : {}),
         ...origin,
-        ...choicePresentationFor(options),
+        ...choicePresentationFor(options, concealSource),
         actorSeat: self.seat, roleId: self.role,
         type: 'choosePlayer',
         prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
         ...(reselect ? { reselect: true } : {}),
         candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
+        ...(requiredSeats.length ? { requiredSeats } : {}),
         count: structuredClone(count),
       };
       const picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
@@ -1557,12 +1584,12 @@ function createChooseContext(
         question,
         parse: (answer) => {
           const targets = parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count);
-          if (validatePlayers?.(targets) === false) throw new EngineContextError('choice violates an active constraint');
+          if (!valid(targets)) throw new EngineContextError('choice violates an active constraint');
           return targets;
         },
       });
       if (review && !await review(question, picked)) { reselect = true; continue; }
-      if (validatePlayers?.(picked) === false) throw new EngineContextError('reviewed choice violates an active constraint');
+      if (!valid(picked)) throw new EngineContextError('reviewed choice violates an active constraint');
       record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
       await observePlayerChoice(options, picked, selected);
       return picked;
@@ -1612,7 +1639,7 @@ function createChooseContext(
       const question: ChooseRoleQuestion = {
         ...(nextPresentation ? { presentation: nextPresentation() } : {}),
         ...origin,
-        ...choicePresentationFor(options),
+        ...choicePresentationFor(options, concealSource),
         actorSeat: self.seat, roleId: self.role,
         type: 'chooseRole',
         optional: options.optional === true,

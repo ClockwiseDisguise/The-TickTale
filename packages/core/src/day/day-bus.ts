@@ -97,10 +97,8 @@ export interface DayBus {
   emit(event: DayEvent, facts?: {executionDied: boolean; executionPrivate?: boolean}, progress?: DayDelivery): Promise<DayEmitResult>;
 
   /**
-   * 计票结算：按座位序询问所有声明了 `passive.voteSettlement` 的存活角色，
-   * 插件直接改写 `draft.ballots` 里每张票的 `votes`；任意一人返回 true 即
-   * 整项提名无效。醉毒拥有者也被询问，由插件判断是否产生判词。询问过程不落日志、不改
-   * `dayState` —— 由调用方按结算后的票数算门槛并把结论写进 `voteResult`。
+   * 先按原顺序执行所有 voteSettlement 改票，再用最终票权执行 voteInvalidation。
+   * 任一钩子返回 true 即整轮无效。由调用方计算门槛并提交计票记录。
    */
   settleVotes(draft: VoteDraft, stagedAudit?: JournalInput[]): Promise<boolean>;
 }
@@ -169,21 +167,22 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       includePlayer: player => !isAbilitySilenced(state, deps.registry, player.seat, player.role)
         && (player.alive || hasRetainedAbility(state, deps.registry, player)),
     });
+    const invalidate = (entry: typeof bindings[number]) => {
+      invalidated = true;
+      audit.push({
+        audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}),
+        event: {
+          type: 'rule.applied', abilityKey: 'voteSettlement', role: entry.role,
+          rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
+        },
+      });
+    };
     for (const entry of bindings) {
       const rule = entry.plugin.hooks.passive?.voteSettlement;
       if (!rule) continue;
       const ctx = await entry.buildContext();
       const before = draft.ballots.map(ballot => ballot.votes);
-      if (await rule(ctx, draft)) {
-        invalidated = true;
-        audit.push({
-          audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}),
-          event: {
-            type: 'rule.applied', abilityKey: 'voteSettlement', role: entry.role,
-            rule: 'nominationInvalidated', targetSeat: draft.nominee.seat,
-          },
-        });
-      }
+      if (await rule(ctx, draft)) invalidate(entry);
       draft.ballots.forEach((ballot, index) => {
         if (ballot.votes === before[index] || !Number.isSafeInteger(ballot.votes)) return;
         audit.push({
@@ -195,6 +194,18 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
           },
         });
       });
+    }
+    // 包括授予能力在内的所有改票都已完成。整轮判定不再允许改写票权或原始举手。
+    if (!invalidated && bindings.some(entry => entry.plugin.hooks.passive?.voteInvalidation)) {
+      const ballots = Object.freeze(draft.ballots.map(({ voter, votes }) =>
+        Object.freeze({ voter: Object.freeze({ ...voter }), votes })));
+      for (const entry of bindings) {
+        const rule = entry.plugin.hooks.passive?.voteInvalidation;
+        if (rule && await rule(await entry.buildContext(), ballots)) {
+          invalidate(entry);
+          break;
+        }
+      }
     }
     if (stagedAudit) stagedAudit.push(...audit);
     else for (const entry of audit) recordGameEvent(state, entry);

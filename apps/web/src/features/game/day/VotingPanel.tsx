@@ -76,7 +76,8 @@ function Ballot({ snapshot, send, now }: Pick<PanelProps, 'snapshot' | 'send' | 
 
   let note: ReactNode = maxVotes > 1 ? '计票前，你可以随时调整票数。' : '计票前，你可以随时举手或放下。';
   if (confirmed) {
-    note = myVotes > 0 ? `你已投出 ${myVotes} 票。` : '本轮你未投票。';
+    note = myVotes > 0 && nomination.visibility === 'blind' && butlerVote
+      ? '已记录你的举手。' : myVotes > 0 ? `你已投出 ${myVotes} 票。` : '本轮你未投票。';
   } else if (needsDeadVote && me.deadVoteUsed) {
     note = '你的死亡票已用完。';
   } else if (index < 0 || !maxVotes) {
@@ -155,8 +156,8 @@ export function VotingPanel(props: VotingProps) {
   const voting = stage === 'vote';
   const voterId = voting && nomination ? nomination.order[nomination.cursor] : undefined;
   const myTurn = player && !!voterId && voterId === snapshot.selfSeatId;
-  const blind = nomination?.visibility === 'blind' || !!snapshot.tallyConcealed;
-  const concealed = blind && !host;
+  const blind = nomination?.visibility === 'blind';
+  const concealed = (blind || !!snapshot.tallyConcealed) && !host;
   const threshold = snapshot.voteThreshold ?? Math.ceil(snapshot.seats.filter(seat => seat.alive && seat.playerId).length / 2);
   const history = stage && stage !== 'chat' && !concealed ? votingHistory(snapshot, threshold) : [];
   const last = stage === 'nominations' ? history.at(-1) : undefined;

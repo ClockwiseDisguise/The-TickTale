@@ -189,6 +189,25 @@ it.each(['hatter','kazali','pithag'])('Summoner activates arbitrary deaths when 
   await f.registry.get('summoner')!.hooks.onNight!(f.bound());expect(f.state.arbitraryDeathNight).toBe(3);
 });
 
+it('同夜召唤和麻脸巫婆造魔只选一次额外死亡，两个恶魔各自的击杀仍可分别裁定', async () => {
+  const {summonerPitHag} = await import('../src/interactions/summoner/ability-policy.js');
+  const {pitHag} = await import('../src/minions/pit-hag.js');
+  const demon = (id: string, order: number, seat: number): CharacterPlugin => ({
+    id, team: 'demon', order, hooks: {onNight: async ctx => {
+      await ctx.kill({seat, alive:true}, {tags:['demon-ability']});
+    }},
+  });
+  const f = fixture([await role('summoner'), pitHag, demon('old', 160, 6), demon('new', 170, 7),
+    {id:'third',team:'demon',hooks:{}}], ['summoner','old','good-a','pithag','good-b','good-c','good-a'],
+    [[3],'new',[4],'third',[5],false,true],2,[summonerPitHag]);
+  await f.night();
+  expect(f.state.journal.entries.flatMap(({event}) => event.type === 'death.resolved' ? [event] : [])).toMatchObject([
+    {seat:5, outcome:'killed', sourceSeat:1, tags:[]},
+    {seat:6, outcome:'prevented', sourceSeat:2, preventedBy:[{seat:1,role:'summoner'}]},
+    {seat:7, outcome:'killed', sourceSeat:3, tags:['demon-ability']},
+  ]);
+});
+
 it('living Magician makes the storyteller choose the Lil Monsta Minion keeper',async()=>{
   const plugin=await role('lil-monsta');const {lilMonstaMagician}=await import('../src/interactions/lil-monsta/magician.js');
   const f=fixture([plugin,{id:'magician',team:'townsfolk',hooks:{}}],['magician','good-a','good-b','minion-a','minion-b'],[[5]],0,[lilMonstaMagician]);
@@ -325,4 +344,113 @@ it('an impaired real Poppy Grower does not restrict Summoner player choice',asyn
   const f=fixture([summoner,poppyGrower,{id:'test-demon',team:'demon',hooks:{}}],['summoner','good-a','good-b','poppygrower','minion-a'],[[2],'test-demon'],2,[summonerPoppyGrower]);
   await f.ctx(5).update(draft=>{draft.effects.create({target:4,kind:'poisoned'});});await summoner.hooks.onNight!(f.bound());
   expect(f.state.journal.entries.flatMap(entry=>entry.event.type==='choice.made'&&entry.event.chooserSeat===1?[entry.event.choiceKind]:[])).toEqual(['player','role']);
+});
+
+it('declining an early Pukka is final for that night and preserves the third night', async () => {
+  const {summonerPukka} = await import('../src/interactions/summoner/ability-policy.js');
+  const plugin = await role('summoner');
+  const f = fixture([plugin, {id:'pukka',team:'demon',hooks:{}}], ['summoner','good-a','good-b','good-c','minion-a'],
+    [null,[2],'pukka'], 1, [summonerPukka]);
+  await plugin.hooks.onNight!(f.bound());
+  await plugin.hooks.onNight!(f.bound());
+  expect(f.state.players[1]!.role).toBe('good-a');
+  f.state.dayNumber = 2;
+  await f.night();
+  expect(f.state.players[1]!.role).toBe('pukka');
+});
+
+it.each([true,false])('the delegated Pukka decision stays with the host and survives recovery (early %s)', async early => {
+  const {summonerPukka,summonerCourtier} = await import('../src/interactions/summoner/ability-policy.js');
+  const f = fixture([await role('summoner'), {id:'pukka',team:'demon',hooks:{}}, {id:'courtier',team:'townsfolk',hooks:{}}],
+    ['summoner','good-a','good-b','courtier','minion-a'],early ? [true,[2]] : [false,[2],'pukka'],1,[summonerPukka,summonerCourtier]);
+  let effect!: import('@ticktale/core').EffectId;
+  await f.ctx(4).update(draft => {effect=draft.effects.create({target:1,kind:'drunk'});});
+  const check = () => evaluateWinCondition(f.state,{registry:f.registry,...f.factory},{trigger:'dawn'});
+  await check(); await check();
+  expect(f.state.grantedAbilities).toHaveLength(1);
+  await f.night();
+  await f.ctx(4).update(draft=>{draft.effects.end(effect);});
+  await check();
+  expect(f.state.grantedAbilities).toHaveLength(0);
+  f.state.dayNumber = 2;
+  await f.night();
+  expect(f.state.players[1]!.role).toBe('pukka');
+  expect(f.state.journal.entries.filter(entry => entry.event.type==='choice.made')).toHaveLength(early ? 0 : 2);
+});
+
+it('the Poppy Grower role-only answer precedes the private, adjacency-limited Typhon assignment', async () => {
+  const {lordOfTyphonInteractions} = await import('../src/interactions/lord-of-typhon/index.js');
+  const {summonerPoppyGrower} = await import('../src/interactions/summoner/poppy-grower.js');
+  const plugin = await role('summoner');
+  const f = fixture([plugin,poppyGrower,{id:'lordoftyphon',team:'demon',hooks:{}},{id:'imp',team:'demon',hooks:{}}],
+    ['summoner','good-a','minion-a','poppygrower','good-b'],['lordoftyphon',[2]],2,[summonerPoppyGrower,...lordOfTyphonInteractions]);
+  f.state.players[2]!.alignment = 'good';
+  await plugin.hooks.onNight!(f.bound());
+  expect(f.state.players[1]!.role).toBe('lordoftyphon');
+  expect(f.state.players[2]!.alignment).toBe('good');
+  expect(f.state.journal.entries.flatMap(({event})=>event.type==='choice.made' ? [event.choiceKind] : [])).toEqual(['role']);
+});
+
+it('no legal Typhon seat ends the opportunity without issuing an impossible question', async () => {
+  const {lordOfTyphonInteractions} = await import('../src/interactions/lord-of-typhon/index.js');
+  const plugin = await role('summoner');
+  const f = fixture([plugin,{id:'lordoftyphon',team:'demon',hooks:{}}],['good-a','good-b','good-c'],[],2,lordOfTyphonInteractions);
+  const host = f.virtual(plugin);
+  await plugin.hooks.onNight!(host);
+  expect(host.state.summonerAttempted).toBe(true);
+});
+
+it('a script-only partner and a third living Demon do not trigger the second-Demon ruling', async () => {
+  const {summonerPitHag} = await import('../src/interactions/summoner/ability-policy.js');
+  const plugin = await role('summoner');
+  for (const rest of [['good-a','good-b'],['pithag','old-b']]) {
+    const f = fixture([plugin,{id:'old-a',team:'demon',hooks:{}},{id:'old-b',team:'demon',hooks:{}},
+      {id:'new',team:'demon',hooks:{}},{id:'pithag',team:'minion',hooks:{}}],
+      ['summoner','old-a','good-c',...rest],[[3],'new'],2,[summonerPitHag]);
+    await plugin.hooks.onNight!(f.bound());
+    expect(f.state.arbitraryDeathNight).toBeUndefined();
+  }
+});
+
+it('all private refusals lead to a host pick and no other Minion sees the answers', async () => {
+  const {lilMonstaPoppyGrower} = await import('../src/interactions/lil-monsta/poppy-grower.js');
+  const plugin = await role('lil-monsta');
+  const f = fixture([plugin,poppyGrower],['poppygrower','good-a','good-b','minion-a','minion-b'],['no','no',[4]],0,[lilMonstaPoppyGrower]);
+  await plugin.hooks.onFirstNight!(f.virtual(plugin));
+  expect(f.state.demonHolderSeat).toBe(4);
+  for (const seat of [4,5]) expect(journalEntriesFor(f.state.journal,{kind:'player',seat})
+    .flatMap(({event})=>event.type==='group-choice.resolved' ? [event.seat] : [])).toEqual([seat]);
+});
+
+it('a Magician overrides the private poll when both effects apply', async () => {
+  const {lilMonstaInteractions} = await import('../src/interactions/lil-monsta/index.js');
+  const plugin = await role('lil-monsta');
+  const f = fixture([plugin,poppyGrower,{id:'magician',team:'townsfolk',hooks:{}}],
+    ['poppygrower','magician','good-b','minion-a','minion-b'],[[4]],0,lilMonstaInteractions);
+  await plugin.hooks.onFirstNight!(f.virtual(plugin));
+  expect(f.state.demonHolderSeat).toBe(4);
+  expect(f.state.journal.entries.some(({event})=>event.type==='group-choice.resolved')).toBe(false);
+});
+
+it('placing the token on an already dead player is not a death while holding it', async () => {
+  const {lilMonstaScarletWoman} = await import('../src/interactions/lil-monsta/succession.js');
+  const plugin = await role('lil-monsta');
+  const f = fixture([plugin,{id:'scarlet-woman',team:'minion',hooks:{}}],
+    ['good-a','good-b','good-c','scarlet-woman','minion-a'],[[1],[1]],0,[lilMonstaScarletWoman]);
+  f.state.players[0]!.alive = false;
+  await plugin.hooks.onFirstNight!(f.virtual(plugin));
+  expect(f.state.demonHolderSeat).toBe(1);
+});
+
+it('Hatter commits only final Legion identities, without an intermediate Minion identity', async () => {
+  const {hatterInteractions} = await import('../src/interactions/hatter/index.js');
+  const {hatter} = await import('../src/outsiders/hatter.js');
+  const f = fixture([hatter,await role('legion'),{id:'old',team:'demon',hooks:{}}],
+    ['hatter','minion-a','old','good-a','good-b'],['minion-b','legion'],1,hatterInteractions);
+  await f.ctx().update(draft=>{draft.state.hatterDueNight=2;});
+  const ctx=f.bound();
+  await hatter.hooks.onNightSchedule!({character:ctx.character,self:ctx.self,players:ctx.players,state:ctx.state,ability:ctx.ability,nightNumber:2})![0]!.action(ctx);
+  expect(f.state.players.slice(1,3).map(player=>player.role)).toEqual(['legion','legion']);
+  expect(f.state.journal.entries.flatMap(({event})=>event.type==='information.received' && event.actualMessage.type==='identity'
+    ? [event.actualMessage.role] : [])).toEqual(['legion','legion']);
 });

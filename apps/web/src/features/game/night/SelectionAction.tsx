@@ -1,8 +1,7 @@
 import { Check } from 'lucide-react';
-import { allowsPlayerCount } from '@ticktale/core';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
-import type { BeginSelection } from '../selection/types';
+import { selectionReady, type BeginSelection } from '../selection/types';
 import { playerName } from '../text/playerName';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { useActionDraft } from './useActionDraft';
@@ -20,17 +19,26 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const max = playerCount ?? decision?.max ?? 1;
   const min = playerCount ?? (decision?.type === 'chooseRole' && !decision.allowNone ? 1 : decision?.min ?? max);
   const role = action.roleId.replaceAll('-', '').toLowerCase();
-  const copy = decision?.kind === 'choose' ? playerSelectionCopy(action, snapshot) : undefined;
+  const required = decision?.requiredSeats;
+  const requiredIds = required?.map(number => action.eligiblePlayers.includes(String(number)) ? String(number)
+    : snapshot.seats.find(seat => seat.number === number)?.id ?? String(number));
+  const requiredNames = required?.map(number => `${number}号`).join('、');
+  const context = action.choiceContext ?? decision?.choiceContext;
+  const requiredPrompt = requiredNames && (context && !action.grantedByOther ? `必须选中${requiredNames}。${decision?.prompt}`
+    : max === 1 ? `这次必须选择${requiredNames}。`
+    : `必须选中${requiredNames}。请依次选择 ${max} 名玩家，顺序由你决定。`);
+  const copy = decision?.kind === 'choose' && !requiredPrompt ? playerSelectionCopy(action, snapshot) : undefined;
   const ownerId = snapshot.seats.find(seat => seat.number === decision?.ownerSeat)?.id ?? action.actorId;
   const eligible = copy?.toggle && players
     ? action.eligiblePlayers.filter(id => id === ownerId || id === String(decision?.ownerSeat))
     : players ? action.eligiblePlayers : action.eligibleRoles;
   const abilityToggle = ['tinker', 'pacifist'].includes(role) && decision?.kind === 'storyteller' && players && min === 0 && max === 1 && eligible.length === 1;
   const subject = abilityToggle ? snapshot.seats.find(seat => seat.id === eligible[0] || String(seat.number) === eligible[0]) : undefined;
-  const prompt = subject
+  const roleFollowUp = action.grantedByOther && decision?.type === 'chooseRole' && (action.choiceIndex ?? decision.choiceIndex ?? 1) > 1;
+  const prompt = roleFollowUp ? decision.prompt : subject
     ? role === 'pacifist' ? `要保护${playerName(subject.number, subject.name)}，让这名玩家被处决后仍然存活吗？`
       : `今晚要让修补匠${playerName(subject.number, subject.name)}死亡吗？`
-    : copy?.prompt ?? roleActionPrompt(action, snapshot.viewer === 'storyteller' ? 'storyteller' : 'player', snapshot);
+    : requiredPrompt ?? copy?.prompt ?? roleActionPrompt(action, snapshot.viewer === 'storyteller' ? 'storyteller' : 'player', snapshot);
   const toggle = copy?.toggle ?? (abilityToggle ? role === 'pacifist'
     ? { off: '不保护', on: '使其免死' } : { off: '不发动', on: '让其死亡' } : undefined);
   const draft = useActionDraft(action, snapshot, eligible, players ? action.targets : action.roleTargets, max);
@@ -39,7 +47,8 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const emptyText = abilityToggle ? '本次不发动能力。'
     : copy ? copy.emptyChoiceText ?? '本次不选择目标。'
     : ({ mayor: '本次不替死。', shabaloth: '本次不复活玩家。', pithag: '本次不额外杀死玩家。' } as Record<string, string>)[role] ?? '本次不选择目标。';
-  const valid = (!toggle || draft.hasChoice) && allowsPlayerCount({ min, max, allowedCounts: decision?.allowedCounts }, draft.picks.length);
+  const valid = (!toggle || draft.hasChoice) && selectionReady({ min, count: max, eligible, requiredIds,
+    allowedCounts: decision?.allowedCounts, selected: draft.picks });
   const sendingInfo = decision?.type === 'bluffs' || decision?.kind === 'storyteller' && decision.type === 'choosePlayer' && role === 'nightwatchman';
   const passLabel = !toggle && canPassSelection(decision) && !draft.picks.length ? copy?.passLabel : undefined;
   const submitLabel = sendingInfo ? '确认发送' : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? '确认选择';
@@ -49,7 +58,8 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     }))}><Check size={16} />{submitLabel}</button>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={prompt}
     title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
-    {!players && action.targets.length > 0 && <ChoiceResultCard playerIds={action.targets} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
+    {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1
+      && <ChoiceResultCard playerIds={action.targets} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
     {draft.submittedPicks && toggle ? <p>{draft.submittedPicks.length ? toggle.on : toggle.off}</p> : draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
@@ -59,7 +69,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
         options={[{ id: 'off', label: toggle.off }, { id: 'on', label: toggle.on, disabled: !eligible.length }]}
         selected={draft.hasChoice ? draft.picks.length ? 'on' : 'off' : undefined} disabled={draft.blocked}
         onChange={value => draft.choose(value === 'on' ? [eligible[0]!] : [])} /> : <Picker snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks}
-        count={max} min={min} allowedCounts={decision?.allowedCounts} label={label}
+        count={max} min={min} allowedCounts={decision?.allowedCounts} requiredIds={requiredIds} label={label}
         title={prompt ?? decision?.prompt ?? action.trigger ?? label} decisionId={action.id} disabled={draft.blocked}
         onChange={draft.choose} onCancel={draft.restore} />}
       {!toggle && draft.hasChoice && !draft.picks.length && <p role="status">{emptyText}</p>}

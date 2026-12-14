@@ -2,6 +2,7 @@ import type { NightContext, PluginContext, PublicClaimEvent } from '@ticktale/co
 import { defineCharacter } from '../define-character.js';
 import { planInformation } from '../ability/information-plan.js';
 import { actualDayUse, knowledgeWindow, publicDeclarationStages } from '../ability/day-knowledge.js';
+import { rememberExecutedJuggler } from '../interactions/cannibal/inheritance-policy.js';
 
 interface JugglerRecord { firstDay: number; guesses: number; correct: number; learned: boolean }
 const record = (ctx: PluginContext) => ctx.state.juggler as JugglerRecord | undefined;
@@ -46,6 +47,9 @@ export const juggler = defineCharacter('juggler', '杂耍艺人', { team: 'towns
     return { abilities: [{ role: 'juggler', epoch, firstDay, remaining }], declarationRemaining: { juggler: remaining } }; },
 }, hooks: {
   onDawn: ctx => initialize(ctx, ctx.clock.dayNumber), onPublicClaim: guess, onNight: learn,
+  onDeath: async (ctx, event) => {
+    if (event.phase === 'day' && event.tags.includes('execution')) await rememberExecutedJuggler(ctx, record(ctx));
+  },
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.juggler; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.juggler; }); },
 } });

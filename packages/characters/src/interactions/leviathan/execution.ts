@@ -10,11 +10,13 @@ export function leviathanProtection(id: string, role: string): InteractionRule {
       if (role === 'soldier' || ctx.ability.role !== role || ctx.ability.mode !== 'actual' || !ctx.ability.active || impaired(ctx)) return;
       const records = ctx.gameFlags.get(key) as unknown as Protection[] | undefined;
       const instance = ctx.ability.rootInstanceId ?? ctx.ability.instanceId;
-      await ctx.gameFlags.set(key, [...(records ?? []).filter(record => record.instance !== instance).map(record => ({...record})),
+      await ctx.gameFlags.set(key, [...(records ?? []).filter(record => record.day === ctx.clock.nightNumber
+          && (record.instance !== instance || record.role !== role)).map(record => ({...record})),
         {source: ctx.self.seat, instance, role, targets: targets.map(target => target.seat), day: ctx.clock.nightNumber}]);
     },
     onEvent: async (ctx, event) => {
-      if (event.type !== 'executionCommitted' || ctx.ability.role !== 'leviathan' || ctx.ability.mode !== 'actual' || event.event.nominator?.seat !== ctx.self.seat) return;
+      if (event.type !== 'executionCommitted' || ctx.ability.role !== 'leviathan' || ctx.ability.mode !== 'actual'
+        || !ctx.self.alive || !ctx.ability.active || impaired(ctx) || event.event.nominator?.seat !== ctx.self.seat) return;
       const target = event.event.player;
       const protectedTarget = role === 'soldier' ? ctx.abilityIsEffective(target, role)
         : ((ctx.gameFlags.get(key) as unknown as Protection[] | undefined) ?? []).some(record => record.role === role && record.day === ctx.clock.dayNumber

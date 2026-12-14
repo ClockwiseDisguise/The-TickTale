@@ -44,7 +44,7 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'informationPolicy', 'expectedNightWake', 'dayPolicy'];
+const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'voteInvalidation', 'informationPolicy', 'expectedNightWake', 'dayPolicy'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'winConditionWhileInactive',
@@ -360,14 +360,14 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
       const at = `${path}.${kind}[${index}]`;
       if (!isRecord(definition)) { invalid(at, 'must be an object'); return; }
       const allowed = kind === 'declarations'
-        ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'perform', 'statementRuling', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
+        ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'perform', 'statementRuling', 'reviewEffect', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
         : ['id', 'matches', 'allowDead', 'stages', 'validate'];
       for (const field of Object.keys(definition)) if (!allowed.includes(field)) invalid(`${at}.${field}`, 'unknown day action field');
       if (!isValidIdentifier(definition.id) || ids.has(definition.id)) invalid(`${at}.id`, 'must be a unique non-empty action id');
       else ids.add(definition.id);
       if (typeof definition.matches !== 'function') invalid(`${at}.matches`, 'must be a function');
       if (definition.nomination !== undefined && definition.nomination !== 'nominee') invalid(`${at}.nomination`, 'must target the current nominee');
-      for (const field of ['validate', 'confirm', 'perform', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
+      for (const field of ['validate', 'confirm', 'perform', 'reviewEffect', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
       for (const field of ['allowDead', 'statementRuling', 'logResolution']) if (definition[field] !== undefined && typeof definition[field] !== 'boolean') invalid(`${at}.${field}`, 'must be a boolean');
       for (const field of ['stages', 'interrupts']) {
         const list = definition[field];
@@ -377,7 +377,8 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
       if (definition.quota !== undefined) {
         const quota = definition.quota;
         if (!isRecord(quota) || !isValidIdentifier(quota.key) || !Number.isSafeInteger(quota.limit) || (quota.limit as number) < 0
-          || (quota.units !== undefined && typeof quota.units !== 'function') || Object.keys(quota).some(field => !['key', 'limit', 'units'].includes(field))) invalid(`${at}.quota`, 'invalid declaration quota');
+          || (quota.scope !== undefined && quota.scope !== 'execution')
+          || (quota.units !== undefined && typeof quota.units !== 'function') || Object.keys(quota).some(field => !['key', 'limit', 'units', 'scope'].includes(field))) invalid(`${at}.quota`, 'invalid declaration quota');
       }
       if (definition.logResolution === true && typeof definition.presentation !== 'function') invalid(`${at}.presentation`, 'resolution logging requires a presentation');
     });
@@ -509,13 +510,10 @@ function validatePassive(
   if (value.voteVisibility !== undefined && typeof value.voteVisibility !== 'function') {
     add(issues, `${path}.voteVisibility`, 'invalid-passive', 'passive.voteVisibility must be a function');
   }
-  if (value.voteSettlement !== undefined && typeof value.voteSettlement !== 'function') {
-    add(
-      issues,
-      `${path}.voteSettlement`,
-      'invalid-passive',
-      'passive.voteSettlement must be a function',
-    );
+  for (const hook of ['voteSettlement', 'voteInvalidation']) {
+    if (value[hook] !== undefined && typeof value[hook] !== 'function') {
+      add(issues, `${path}.${hook}`, 'invalid-passive', `passive.${hook} must be a function`);
+    }
   }
   if (value.dayPolicy !== undefined && typeof value.dayPolicy !== 'function') {
     add(issues, `${path}.dayPolicy`, 'invalid-passive', 'passive.dayPolicy must be a function');

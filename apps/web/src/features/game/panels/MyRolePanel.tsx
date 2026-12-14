@@ -64,6 +64,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       cardStage: snapshot.phaseCompletions?.some(completion => completion.phaseKey === phaseKey) ? 'completed' : 'accepted',
       grantedByOther: event.grantedByOther,
       choiceOperation: event.choiceOperation, choiceIndex: event.choiceIndex, choiceTotal: event.choiceTotal,
+      choiceContext: event.choiceContext,
       content: { type: 'selection', seats, roles }, targets: seats.map(String), roleTargets: roles.map(journalRoleId),
       targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
   }

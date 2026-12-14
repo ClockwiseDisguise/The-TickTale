@@ -167,7 +167,26 @@ export async function runNight(
     await schedulePlannedActions();
     deps.refreshSystems?.();
     let entry = scheduler.takeNext();
-    while (entry && state.status !== 'ended') {
+    while (state.status !== 'ended') {
+      // A new Demon may have no wake left. Resolve before closing the queue so death reactions can still run.
+      if (!entry) {
+        const source = state.arbitraryDeathSource;
+        if (state.arbitraryDeathNight !== nightNumber || !source || source.extraDeathsResolved) break;
+        const grant = state.grantedAbilities?.find(item => item.id === source.instanceId);
+        // A temporary storyteller grant may already have expired. The context only supplies the
+        // decision and death ports. The captured policy owns both attributions, even in that case.
+        const owner = findPlayer(state, source.seat) ?? (grant ? virtualOwnerFor(grant) : state.players[0]);
+        if (!owner) break;
+        const role = grant?.role ?? owner.role;
+        const context = await deps.buildContext({
+          owner, role, nightNumber, ...(grant ? {granted: grant} : {}), night: scheduler.controlFor(owner.seat, role, grant),
+        });
+        await context.nightDeathPolicy.resolve();
+        deps.refreshSystems?.();
+        entry = scheduler.takeNext();
+        if (!entry) break;
+        continue;
+      }
       if (entry.kind === 'system') {
         await entry.runSystem?.(entry.id!);
         deps.refreshSystems?.();
@@ -264,10 +283,6 @@ export async function runNight(
             });
           }
         }
-      }
-      if(deps.registry.get(entry.role)?.team==='demon'&&state.arbitraryDeathNight===nightNumber){
-        const owner=findPlayer(state,entry.owner.seat);
-        if(owner)await(await deps.buildContext({owner,role:owner.role,nightNumber,night:scheduler.controlFor(owner.seat,owner.role),...(entry.id?{groupId:entry.id}:{})})).nightDeathPolicy.resolve();
       }
       deps.refreshSystems?.();
       entry = scheduler.takeNext();

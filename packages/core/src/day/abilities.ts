@@ -26,9 +26,15 @@ export function declarationCanInterrupt(def: DayDeclarationDefinition, stage: Da
   return def.interrupts?.some(allowed => allowed === stage) ?? false;
 }
 
-export function declarationQuota(def: DayDeclarationDefinition, claim: PublicClaim): { key: string; limit: number; units: number } {
+/** The execution sequence is server-only. A completed day without a public execution has no such window. */
+export function declarationQuota(def: DayDeclarationDefinition, claim: PublicClaim, state?: GameState): { key: string; limit: number; units: number; execution?: number } {
   const quota = { key: def.quota?.key ?? def.id, limit: def.quota?.limit ?? 1, units: def.quota?.units?.(claim) ?? 1 };
   if (!quota.key.trim() || !Number.isSafeInteger(quota.limit) || quota.limit < 0 || !Number.isSafeInteger(quota.units) || quota.units < 1) throw new Error('Invalid declaration quota');
+  if (def.quota?.scope === 'execution' && state?.phase === 'day' && !state.dayState.dayEnded && state.dayState.executedToday) {
+    const execution = state.journal.entries.findLast(entry => entry.day === state.dayNumber && entry.phase === 'day'
+      && entry.audience.kind === 'public' && entry.event.type === 'execution.resolved');
+    if (execution) return { ...quota, execution: execution.seq };
+  }
   return quota;
 }
 

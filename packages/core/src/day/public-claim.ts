@@ -3,7 +3,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayBus } from './day-bus.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { isPubliclyAlive, resolveDayDeclaration } from './abilities.js';
+import { declarationQuota, isPubliclyAlive, resolveDayDeclaration } from './abilities.js';
 
 /** 声明不合法：座位不存在 / 普通声明者是死者 / 猜测目标座位不存在。 */
 export class PublicClaimError extends Error {
@@ -84,5 +84,26 @@ export function validatePublicClaim(state: GameState, request: PublicClaimReques
       }
     }
   }
-  definition?.validate?.(request.claim, seat => !!findPlayer(state, seat));
+  if (registry && definition?.quota?.scope === 'execution') {
+    const quota = declarationQuota(definition, request.claim, state);
+    if (quota.execution === undefined) throw new PublicClaimError('请在处决后、入夜前声明');
+    let used = 0;
+    for (let index = state.journal.entries.length - 1; index >= 0; index--) {
+      const { seq, event } = state.journal.entries[index]!;
+      if (seq <= quota.execution) break;
+      if (event.type !== 'public.claim' || event.seat !== player.seat) continue;
+      const claim = event.claim;
+      const target = ({ seat }: { seat: number }) => ({ seat, alive: isPubliclyAlive(state, seat) });
+      const previous: PublicClaim = claim.type === 'roleGuess'
+        ? { ...claim, guesses: claim.guesses.map(guess => ({ role: guess.role, target: target(guess.target) })) }
+        : claim.type === 'teamGuess'
+          ? { ...claim, guesses: claim.guesses.map(guess => ({ team: guess.team, target: target(guess.target) })) }
+          : claim;
+      const policy = resolveDayDeclaration(registry, previous);
+      if (policy.quota?.scope === 'execution' && policy.quota.key === quota.key) used += declarationQuota(policy, previous).units;
+    }
+    if (used + quota.units > quota.limit) throw new PublicClaimError('本次处决后的声明次数已用完');
+  }
+  definition?.validate?.(request.claim, (seat, condition) => !!findPlayer(state, seat)
+    && (condition !== 'living' || isPubliclyAlive(state, seat)));
 }

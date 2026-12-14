@@ -6,7 +6,8 @@ function intent(records: readonly AttackRecord[]): string | undefined {
   const kinds = [...new Set(records.map(record => record.kind))];
   if (kinds.length !== 1) return;
   const targets = [...new Set(records.flatMap(record => record.targets))].sort((a, b) => a - b);
-  return JSON.stringify([kinds[0], targets]);
+  if (kinds[0] !== 'attack' && targets.length) return;
+  return targets.length ? targets.map(seat => `${seat}号`).join('、') : kinds[0] === 'charge' ? '蓄力' : '未攻击';
 }
 
 /** 比较当夜的原始攻击声明，保护、代死和最终死亡均不改写意图。 */
@@ -32,7 +33,7 @@ export const mathematicianLunatic: InteractionRule = {
         // 缺少声明只提示证据不足，绝不能自动把缺失视为未攻击或正常。
         if (!actual.length) {
           evidence.push({ ruleId: 'mathematician-lunatic', seat: first.actor, certainty: 'assisted', actionIds,
-            reason: '缺少同夜真实恶魔的攻击声明，无法比较原始攻击意图，请说书人核定。' });
+            reason: '缺少今晚恶魔的选择，请核对疯子和恶魔的攻击目标是否不同。' });
           continue;
         }
         const simulatedIntent = intent(simulated);
@@ -55,7 +56,7 @@ export const mathematicianLunatic: InteractionRule = {
               : '角色选择尚未确定玩家目标，或攻击声明不完整，请说书人核定疯子与真实恶魔的攻击是否不同。' });
         } else if (simulatedIntent !== actualIntent) {
           evidence.push({ ruleId: 'mathematician-lunatic', seat: first.actor, certainty: 'automatic', actionIds,
-            reason: '疯子与真实恶魔的原始攻击目标或蓄力／未攻击意图不同。' });
+            reason: `疯子的选择是${simulatedIntent}，恶魔的选择是${actualIntent}。` });
         }
       }
       return evidence;

@@ -1,12 +1,56 @@
-import type { PluginContext } from '@ticktale/core';
-import { defineCharacter } from '../define-character.js';
+import type { DayDeclarationDefinition, PluginContext, PublicClaim } from '@ticktale/core';
+import { characterName, defineCharacter } from '../define-character.js';
 import { confirmAction, impaired } from '../ability/ability.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
-import { publicDeclarationStages } from '../ability/day-knowledge.js';
+import { knowledgeWindow } from '../ability/day-knowledge.js';
 import { ALCHEMIST_GUESS_ROLES, alchemistCandidates, alchemistSetupCandidates, alchemistForcedChoiceKey, alchemistHasNoBorrowedAbility } from '../interactions/alchemist/ability-policy.js';
 
-interface Formula { role: string; informed?: boolean; execution?: number; guessed?: number }
+interface Formula { role: string; informed?: boolean; execution?: { day: number; index: number } }
 const record = (ctx: PluginContext) => ctx.state.alchemist as Formula | undefined;
+const guessTags = new Set(ALCHEMIST_GUESS_ROLES.map(role => `alchemist-${role}`));
+
+function canGuess(ctx: PluginContext, id: string) {
+  const formula = record(ctx);
+  return !!formula?.execution && ctx.clock.phase === 'day' && formula.execution.day === ctx.clock.dayNumber
+    && formula.execution.index === ctx.history.executions.length && id === `alchemist-${formula.role}`
+    && ctx.ability.mode === 'actual' && ctx.ability.active && ctx.self.alive && ctx.self.actualAlive !== false;
+}
+
+function guessTarget(claim: PublicClaim) {
+  return claim.type === 'custom' && typeof claim.text === 'string' && /^[1-9]\d*$/.test(claim.text) ? Number(claim.text) : undefined;
+}
+
+function correctGuess(ctx: PluginContext, claim: PublicClaim, role: string) {
+  const seat = guessTarget(claim);
+  return ctx.players.find(player => player.seat === seat && player.alive && player.actualAlive !== false && player.role === role);
+}
+
+function guessDeclaration(role: string): DayDeclarationDefinition {
+  const id = `alchemist-${role}`;
+  return {
+    id, matches: claim => claim.type === 'custom' && claim.tag === id,
+    stages: ['complete'], quota: { key: 'alchemist', limit: 1, scope: 'execution' },
+    validate: (claim, exists, script) => {
+      if (script && (!script.includes('alchemist') || !script.includes(role))) throw new Error('本剧本没有这项猜测');
+      const seat = guessTarget(claim);
+      if (!seat || !exists(seat, 'living')) throw new Error('请选择一名存活玩家');
+    },
+    reviewEffect: (ctx, claim) => {
+      const target = correctGuess(ctx, claim, role);
+      if (!target) return;
+      if (impaired(ctx)) {
+        const state = ctx.self.status.poisoned ? '中毒' : ctx.self.status.drunk ? '醉酒' : '失去能力';
+        return `炼金术士已${state}，猜对也不会限制恶魔今晚的选择。`;
+      }
+      return `${target.seat} 号是${characterName(role)}，恶魔今晚必须选择这名玩家。`;
+    },
+    resultText: () => '猜测已公开。',
+  };
+}
+
+async function closeGuess(ctx: PluginContext) {
+  if (record(ctx)?.execution) await ctx.update(draft => { delete (draft.state.alchemist as Formula).execution; });
+}
 async function prepare(ctx: PluginContext): Promise<void> {
   if (record(ctx)) return;
   const prepared = ctx.setup.choices.ability;
@@ -17,8 +61,9 @@ async function prepare(ctx: PluginContext): Promise<void> {
   });
   if (!candidates.length) return;
   const chosen = prepared ? candidates.find(role => role.id === prepared)
-    : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '炼金术士：选择一个爪牙能力（允许已在场）', candidates: candidates.map(r => ({ ...r, name: r.id })) });
-  if (!chosen) throw new Error('炼金术士：准备期能力不在合法候选中');
+    : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请为炼金术士选择一份配方，可选在场的爪牙。',
+      candidates: candidates.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) });
+  if (!chosen) throw new Error('这份配方不可用，请为炼金术士重新选择。');
   await ctx.update(d => { d.state.alchemist = { role: chosen.id } satisfies Formula; });
   if (!alchemistHasNoBorrowedAbility(chosen.id)) await ctx.grantAbility!({ role: chosen.id, impairmentMode: 'owner', allowStorytellerOverrideChoice: true,
     persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(chosen.id) });
@@ -27,7 +72,7 @@ async function prepare(ctx: PluginContext): Promise<void> {
 export const alchemist = defineCharacter('alchemist', '炼金术士', {
   team: 'townsfolk', firstNightOrder: 12,
   setup: {
-    requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '炼金术士能力（可选；无恶魔开局须先确定）',
+    requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '你可以先为炼金术士选择一份配方。若开局没有恶魔，请现在选好。',
       candidates: alchemistSetupCandidates}],
     dynamic: (view, choices) => {
       const setup = choices.ability ? view.registry.get(choices.ability)?.setup : undefined;
@@ -38,12 +83,23 @@ export const alchemist = defineCharacter('alchemist', '炼金术士', {
     },
   },
   dayAbilities: {
-    declarations: ALCHEMIST_GUESS_ROLES.map(role => ({ id: `alchemist-${role}`, matches: claim => claim.type === 'custom' && claim.tag === `alchemist-${role}`,
-      stages: publicDeclarationStages, quota: { key: 'custom' as const, limit: Number.MAX_SAFE_INTEGER } })),
+    declarations: ALCHEMIST_GUESS_ROLES.map(guessDeclaration),
     actual: (ctx, id) => {
-      const r = record(ctx);
-      return id.startsWith('alchemist-') ? { eligible: !!r && id === `alchemist-${r.role}` && r.execution !== undefined && r.guessed !== r.execution && ctx.self.alive,
-        remaining: r?.execution !== undefined && r.guessed !== r.execution ? 1 : 0 } : undefined;
+      if (!id.startsWith('alchemist-')) return;
+      const eligible = canGuess(ctx, id);
+      return { eligible, remaining: eligible ? 1 : 0 };
+    },
+    project: view => {
+      const { entries, identity } = knowledgeWindow(view);
+      const receipt = entries.slice(identity + 1).findLast(({ event }) => event.type === 'information.received'
+        && event.recipientSeat === view.seat && event.displayRole === 'alchemist' && event.actualMessage.type === 'roleInPlay');
+      const message = receipt?.event.type === 'information.received' ? receipt.event.actualMessage : undefined;
+      if (!receipt || message?.type !== 'roleInPlay' || !ALCHEMIST_GUESS_ROLES.includes(message.role)) return { abilities: [] };
+      const execution = entries.findLast(entry => entry.day === view.day && entry.phase === 'day' && entry.event.type === 'execution.resolved');
+      const used = execution && entries.some(({ seq, event }) => seq > execution.seq && event.type === 'public.claim'
+        && event.seat === view.seat && event.claim.type === 'custom' && guessTags.has(event.claim.tag));
+      return { abilities: [{ role: 'alchemist', guessRole: message.role, epoch: execution?.id ?? receipt.id,
+        remaining: execution && !used && view.publiclyAlive !== false ? 1 : 0 }] };
     },
   },
   hooks: {
@@ -77,17 +133,26 @@ export const alchemist = defineCharacter('alchemist', '炼金术士', {
     },
     onExecution: async ctx => {
       const r = record(ctx);
-      if (ctx.self.alive && r && ALCHEMIST_GUESS_ROLES.includes(r.role)) await ctx.update(d => { (d.state.alchemist as Formula).execution = ctx.history.executions.length; });
+      if (ctx.clock.phase !== 'day' || !ctx.self.alive || !r || !ALCHEMIST_GUESS_ROLES.includes(r.role)) return;
+      const execution = { day: ctx.clock.dayNumber, index: ctx.history.executions.length };
+      await ctx.update(d => { (d.state.alchemist as Formula).execution = execution; });
+    },
+    onDusk: closeGuess,
+    onDawn: async ctx => {
+      await closeGuess(ctx);
+      const forced = ctx.gameFlags.get(alchemistForcedChoiceKey) as { night: number } | undefined;
+      if (forced && forced.night <= ctx.clock.dayNumber) await ctx.gameFlags.set(alchemistForcedChoiceKey, null);
     },
     onPublicClaim: async (ctx, event) => {
-      const r = record(ctx);
-      if (event.player.seat !== ctx.self.seat || !r || event.claim.type !== 'custom' || event.claim.tag !== `alchemist-${r.role}`
-        || !ALCHEMIST_GUESS_ROLES.includes(r.role) || r.execution === undefined || r.guessed === r.execution || !ctx.self.alive) return;
-      const target = ctx.players.find(p => p.seat === Number(event.claim.type === 'custom' ? event.claim.text : undefined) && p.alive);
-      if (!target) return;
-      await ctx.update(d => { (d.state.alchemist as Formula).guessed = r.execution; });
-      if (!impaired(ctx) && target.role === r.role) await ctx.gameFlags.set(alchemistForcedChoiceKey, { target: target.seat, night: ctx.clock.dayNumber + 1 });
+      if (event.player.seat !== ctx.self.seat || event.claim.type !== 'custom' || !guessTags.has(event.claim.tag) || !canGuess(ctx, event.claim.tag)) return;
+      const role = record(ctx)!.role;
+      const target = correctGuess(ctx, event.claim, role);
+      await closeGuess(ctx);
+      if (target && !impaired(ctx)) await ctx.gameFlags.set(alchemistForcedChoiceKey, { role, target: target.seat, night: ctx.clock.nightNumber });
     },
-    onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(d => { delete d.state.alchemist; }); },
+    onAbilityLost: async (ctx, event) => {
+      if (event.reason === 'roleChange') await ctx.update(d => { delete d.state.alchemist; });
+      else await closeGuess(ctx);
+    },
   },
 });

@@ -1,14 +1,10 @@
 import { z } from 'zod';
-import { CARD_STATUS_KEYS, gameInformationSchema } from '@ticktale/core';
+import { CARD_STATUS_KEYS, choicePresentationSchema, gameInformationSchema } from '@ticktale/core';
 import { identifierSchema, timestampSchema } from '../schemas/common.js';
 import { seatSchema } from './room.js';
 
 const causalId = z.string().min(1).max(4096);
-export const choicePresentationSchema = z.strictObject({
-  choiceOperation: z.enum(['exchange', 'kill']).optional(),
-  choiceIndex: z.number().int().min(1).max(20).optional(),
-  choiceTotal: z.number().int().min(1).max(20).optional(),
-});
+export { choicePresentationSchema };
 export const actionPresentationRefSchema = z.strictObject({
   actionId: causalId, parentActionId: causalId.optional(), groupId: causalId,
   stepIndex: z.number().int().nonnegative().safe(),

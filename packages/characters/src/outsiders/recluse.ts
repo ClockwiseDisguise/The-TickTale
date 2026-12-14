@@ -12,6 +12,15 @@ import { registerAsRole, registerAsRoleCandidates } from '../ability/register-as
 * 会在该队伍里追问具体角色，避免"队伍是恶魔、角色还是陌客"的错位快照。
 */
 async function registerAsEvil(ctx: PluginContext, event: IdentityRegistrationEvent): Promise<RegisteredIdentity> {
+  if (event.reading === 'role' && event.query?.abilityRole === 'sage' && event.query.purpose === 'demonKillerInformation') {
+    const [truth, demon] = registerAsRoleCandidates(ctx, event, { teams: ['demon'], alignment: 'evil' });
+    if (!demon) return event.truth;
+    const chosen = await ctx.storyteller.decide({ type: 'registerPlayer', registrationQuery: event.query,
+      prompt: `这次向贤者提供信息时，要把${ctx.self.seat}号视为恶魔吗？`, player: { seat: ctx.self.seat, alive: ctx.self.alive },
+      allowed: [truth!, demon].map(({ role, team }) => ({ role, team })) });
+    return chosen.team === 'demon' || chosen.role === demon.role ? demon : event.truth;
+  }
+  if (event.reading === 'alignment' && event.truth.alignment === 'evil') return event.truth;
   return registerAsRole(ctx, event, {
     prompt: '陌客这次被当作什么角色？',
     rolePrompt: '陌客具体被当作哪名爪牙或恶魔？',

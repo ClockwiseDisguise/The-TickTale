@@ -11,7 +11,7 @@ import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot 
 import type { SendCommand } from '../panels/types';
 import type { BeginSelection } from '../selection/types';
 import { playerName } from '../text/playerName';
-import { CLAIM_META, declarationRole, type DeclarationClaim, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, declarationRole, declaredFormula, type DeclarationClaim, type PublicClaimRoleId } from './declarations';
 import { DeclarationContent } from './DeclarationContent';
 import { declarationRulings, type Ruling } from './declarationRulings';
 
@@ -73,7 +73,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
 
   return <ActionCardShell viewer="storyteller" className="declaration-review"
     header={header}
-    prompt={claim ? meta?.review.replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null}
+    prompt={claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null}
     choice={claim && <DeclarationContent claim={claim} seats={snapshot.seats} />}
     hasEffects={!!note}
     effects={<p>{note ?? formatActionCopy('host.no.effects')}</p>}

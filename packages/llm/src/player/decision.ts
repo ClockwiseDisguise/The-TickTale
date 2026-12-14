@@ -80,6 +80,8 @@ export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): Pla
         const allowedCounts = task.allowedCounts ? JSON.stringify(task.allowedCounts) : `从 ${task.min} 到 ${task.max}`;
         throw new Error(`seats 有 ${seats.length} 个座位，允许数量为 ${allowedCounts}`);
       }
+      const missing = task.requiredSeats?.filter(seat => !seen.has(seat));
+      if (missing?.length) throw new Error(`还须选中${missing.join('号、')}号`);
       return { kind: 'choosePlayers', seats };
     }
     case 'chooseRole':

@@ -25,6 +25,8 @@ export interface DayPrivateVisitRequest {
 }
 export interface KnownDayAbility {
   readonly role: string;
+  /** A privately delivered guess prompt, never a grant of the guessed role. */
+  readonly guessRole?: string;
   readonly epoch: string;
   readonly remaining: number;
   readonly firstDay?: number;
@@ -60,6 +62,7 @@ export interface DayAbilityKnowledgeContext extends DayAbilityKnowledgeInput {
 export interface DayAbilityActualStatus {
   readonly eligible: boolean;
   readonly remaining: number;
+  readonly reviewEffect?: string;
 }
 export interface DayDeclarationPresentation {
   readonly ability: string;
@@ -74,12 +77,14 @@ export interface DayDeclarationDefinition {
   readonly allowDead?: boolean;
   readonly stages?: readonly DayAbilityStage[];
   readonly interrupts?: readonly ('debate' | 'vote')[];
-  readonly quota?: {readonly key: string; readonly limit: number; readonly units?: (claim: PublicClaim) => number};
-  readonly validate?: (claim: PublicClaim, seatExists: (seat: number) => boolean) => void;
+  readonly quota?: {readonly key: string; readonly limit: number; readonly units?: (claim: PublicClaim) => number; readonly scope?: 'execution'};
+  readonly validate?: (claim: PublicClaim, seatExists: (seat: number, condition?: 'living') => boolean, scriptRoles?: readonly string[]) => void;
   readonly confirm?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => Promise<void>;
   /** Public procedure runs for every lawful declaration, including a bluff and an approved request. */
   readonly perform?: (ctx: PluginContext, claim: PublicClaim) => Promise<void>;
   readonly statementRuling?: boolean;
+  /** Storyteller-only preview. Must be pure even when the snapshot is requested repeatedly. */
+  readonly reviewEffect?: (ctx: PluginContext, claim: PublicClaim) => string | undefined;
   readonly registrationReview?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => DeclarationRegistrationReview | undefined;
   readonly presentation?: (claim: PublicClaim) => DayDeclarationPresentation | undefined;
   readonly resultText?: (claim: PublicClaim, died: boolean) => string;

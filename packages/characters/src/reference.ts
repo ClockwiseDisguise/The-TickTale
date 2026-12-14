@@ -1,9 +1,25 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameInformation } from '@ticktale/core';
+import { alchemistHasNoBorrowedAbility } from './interactions/alchemist/ability-policy.js';
+
+export { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
+export { currentCannibalButlerGrant } from './interactions/cannibal/butler-policy.js';
 
 const roleName = (id: string) => publicRoleDescription(id)?.name ?? id;
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
 const defaultName = (seat: number) => `${seat}号`;
+
+/** An Alchemist learns the formula even when the jinx grants no Minion ability. */
+export function isFormulaOnly(role: string): boolean {
+  return alchemistHasNoBorrowedAbility(role.toLowerCase());
+}
+
+export function alchemistReceipt(role: string, subject = '你'): string {
+  const name = publicRoleDescription(role)?.name ?? '该角色';
+  return isFormulaOnly(role)
+    ? `${subject}的配方是${name}，没有${name}的能力`
+    : `${subject}获得了${name}的能力`;
+}
 
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {

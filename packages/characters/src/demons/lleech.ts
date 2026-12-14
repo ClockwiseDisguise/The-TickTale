@@ -2,6 +2,7 @@ import type { DeathEvent, NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { clearBmrMalady, synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
+import { clearLleechExtraDay } from '../interactions/lleech/mastermind.js';
 const record = (ctx: PluginContext) => ctx.state.lleech as (BmrMaladyRecord & { disabled?: boolean }) | undefined;
 async function checkHost(ctx: PluginContext, event?: DeathEvent): Promise<void> {
   const current = record(ctx);
@@ -42,7 +43,7 @@ export const lleech = defineCharacter('lleech', '痢蛭', {
     winCondition: (ctx, event) => ctx.interactions.winCondition(event),
     onOtherDeath: async (ctx, event) => { if (record(ctx)?.target === event.player.seat) await checkHost(ctx, event); },
     onStatusChanged: async (ctx, event) => { await synchronizeBmrMalady(ctx, event, record(ctx)); if (event.player.seat === ctx.self.seat) await checkHost(ctx); },
-    onAbilityLost: async ctx => { await clearBmrMalady(ctx, 'lleech'); const hosts = { ...(ctx.gameFlags.get('lleech.hosts') as Record<string, { owner: number; host: number }> | undefined) };
+    onAbilityLost: async ctx => { await clearLleechExtraDay(ctx); await clearBmrMalady(ctx, 'lleech'); const hosts = { ...(ctx.gameFlags.get('lleech.hosts') as Record<string, { owner: number; host: number }> | undefined) };
       delete hosts[ctx.ability.instanceId]; await ctx.gameFlags.set('lleech.hosts', hosts); },
     passive: { deathImmunity: (ctx, intent) => intent.target.seat === ctx.self.seat && ctx.ability.active && !impaired(ctx) && !record(ctx)?.disabled
       && !!ctx.players.find(p => p.seat === record(ctx)?.target && (p.actualAlive ?? p.alive)) },

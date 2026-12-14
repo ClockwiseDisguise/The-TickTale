@@ -10,7 +10,8 @@ async function fixture(createdByPitHag: boolean) {
   const registry = makeRegistry([politician, { id: 'pithag', team: 'minion', hooks: {} }, { id: 'other', team: 'townsfolk', hooks: {} }]);
   Object.assign(registry, { interactions: createInteractionRegistry([pitHagPolitician], 'review') });
   const state = testState('day', 1, [testPlayer(1, { role: 'pithag', alignment: 'evil' }), testPlayer(2, { role: createdByPitHag ? 'other' : 'politician', alignment: 'evil' })]);
-  const host = createTestHost(state, registry, createStubDecisionGateway([true]));
+  // 不能转善时不应弹出改变不了胜负的责任裁定。
+  const host = createTestHost(state, registry, createStubDecisionGateway(createdByPitHag ? [] : [true]));
   const source = host.factory.buildContext(state.players[0]!);
   if (createdByPitHag) await source.changeRole({ seat: 2, alive: true }, 'politician');
   const outcome = await evaluateWinCondition(state, { registry, buildContext: host.factory.buildContext }, { trigger: 'death', base: { winner: 'good', reason: 'all-demons-dead' } });

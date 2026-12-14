@@ -35,7 +35,8 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const team = fisherman?.alignment === 'good' ? '善良阵营' : '邪恶阵营';
   const description = fisherman ? fisherman.truthPolicy === 'helpful' ? `请给渔夫一条能帮助${team}获胜的建议。` : '请给渔夫一条行动建议。'
     : kind === 'artistAnswer' ? '你会怎样回答艺术家的问题？'
-    : kind === 'abilityMalfunctionCount' ? '自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？'
+    : kind === 'abilityMalfunctionCount' ? reference && form?.policy !== 'truthful' ? '要告诉数学家几人？'
+      : '自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？'
     : kind === 'generalAdvantage' ? '你认为现在哪一方更占优势？'
     : kind === 'highPriestessPlayer' ? '你认为女祭司应该和谁交谈？' : undefined;
   const split = form?.policy !== 'truthful';
@@ -64,17 +65,19 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const evidence = record(action.decision?.reference ?? action.cardReference);
   const actorSeat = snapshot.seats.find(seat => seat.id === action.actorId)?.number ?? action.decision?.actorSeat;
   const evidenceBySeat = new Map<number, Set<string>>();
+  const counted = new Set(Array.isArray(evidence.candidates) ? evidence.candidates.filter((seat): seat is number =>
+    typeof seat === 'number' && seat !== actorSeat && snapshot.seats.some(player => player.number === seat)) : []);
   if (kind === 'abilityMalfunctionCount' && Array.isArray(evidence.evidence)) for (const value of evidence.evidence) {
     const row = record(value);
-    if (typeof row.seat !== 'number' || row.seat === actorSeat || typeof row.reason !== 'string') continue;
+    if (typeof row.seat !== 'number' || row.seat === actorSeat || typeof row.reason !== 'string'
+      || !snapshot.seats.some(player => player.number === row.seat) || (row.certainty === 'assisted' && counted.has(row.seat))) continue;
+    if (row.certainty === 'automatic') counted.add(row.seat);
     const reasons = evidenceBySeat.get(row.seat) ?? new Set<string>();
-    reasons.add(row.certainty === 'assisted' ? `待裁定 · ${row.reason}` : row.reason);
+    reasons.add(row.reason);
     evidenceBySeat.set(row.seat, reasons);
   }
-  if (kind === 'abilityMalfunctionCount' && Array.isArray(evidence.candidates)) for (const seat of evidence.candidates) {
-    if (typeof seat === 'number' && seat !== actorSeat && !evidenceBySeat.has(seat)) {
-      evidenceBySeat.set(seat, new Set(['收到的信息与正常结果不同。']));
-    }
+  if (kind === 'abilityMalfunctionCount') for (const seat of counted) {
+    if (!evidenceBySeat.has(seat)) evidenceBySeat.set(seat, new Set(['收到的信息与正常结果不同。']));
   }
   const actor = snapshot.secretSeats.find(seat => seat.id === action.actorId);
   const impairment = evidence.impairment ?? (actor?.poisoned ? 'poisoned' : actor?.drunk ? 'drunk' : undefined);
@@ -86,8 +89,9 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
       {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '有帮助' : '没有帮助'}</span></label>)}</fieldset>}
     </> : form ? <>
       {question?.type === 'artistAnswer' && <div><strong>本次问题</strong><p>{question.question}</p></div>}
-      {evidenceBySeat.size > 0 && <section aria-label="计数依据"><strong>计数依据（每人只计一次）</strong>
-        <ul>{[...evidenceBySeat].sort(([a], [b]) => a - b).map(([seat, reasons]) => <li key={seat}>{name(seat)} · {[...reasons].join(' ')}</li>)}</ul>
+      {evidenceBySeat.size > 0 && <section aria-label="计数依据"><strong>已计入 {counted.size} 人，每人只计一次</strong>
+        <ul>{[...evidenceBySeat].sort(([a], [b]) => Number(counted.has(b)) - Number(counted.has(a)) || a - b).map(([seat, reasons]) =>
+          <li key={seat}>{name(seat)} · {counted.has(seat) ? '已计入' : '待裁定'} · {[...reasons].join(' ')}</li>)}</ul>
       </section>}
       {options(form.references, referenceKey, value => { setReference(value); setMessage(''); }, referenceLabel)}
       {split && reference && options(messages, messageKey, setMessage, messageLabel)}

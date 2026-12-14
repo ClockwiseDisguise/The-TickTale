@@ -1,6 +1,8 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
+import { alchemistReceipt } from '@ticktale/characters/reference';
+import { verdictReasonText } from '@ticktale/characters/journal-text';
 
 export interface JournalReader {
   selfSeat?: number;
@@ -34,22 +36,10 @@ export const abilityNames: Record<string, string> = {
   charm: '交换身份', exchange: '交换角色', transform: '改变角色', gainAbility: '获取能力',
   chosen: '被选反应', curse: '施加诅咒', 'curse-death': '诅咒致死', madness: '疯狂判定',
   bluffs: '发送恶魔伪装', fear: '设置恐惧目标', 'protect-execution': '保护免于处决',
-  learnAbility: '告知获得的能力', grantAbility: '告知授予的能力', revealKing: '告知国王身份',
+  learnAbility: '告知炼金配方', grantAbility: '告知授予的能力', revealKing: '告知国王身份',
   summon: '召唤恶魔', selfDrunk: '选择自醉', twinRecognition: '双子互认', changeCharacters: '更换角色',
 };
 export const abilityLabel = (key: string): string => abilityNames[key] ?? abilityNames[key.split(':')[0]!] ?? '行动';
-
-export const verdictReasonText: Record<string, string> = {
-  'all-demons-dead': '所有恶魔均已死亡',
-  'two-players-left': '存活玩家已不足3人',
-  'saint-executed': '圣徒死于处决',
-  'mayor-three-alive': '仅剩3名玩家且今天无人被处决',
-  'vortox-no-execution': '涡流在场且今天无人被处决',
-  'good-twin-executed': '镜像双子中的善良双子被处决',
-  'klutz-evil-choice': '呆瓜死亡后公开选择了邪恶玩家',
-  'mastermind-execution': '主谋的额外白天发生了处决',
-  'mastermind-no-execution': '主谋的额外白天无人被处决',
-};
 
 export function subject(seat: number | undefined, role: string | undefined, reader: JournalReader): string {
   if (seat !== undefined && seat === reader.selfSeat) return '你';
@@ -62,7 +52,7 @@ export function artistAnswerLabel(answer: 'yes' | 'no' | 'unknown'): string {
 }
 
 /** This describes the delivered message, without substituting current roles or mechanical truth. */
-export function informationText(message: GameInformation, recipient?: number, reader: JournalReader = {}): string {
+export function informationText(message: GameInformation, recipient?: number, reader: JournalReader = {}, displayRole?: string): string {
   const name = (seat: number) => seatName(seat, reader);
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
@@ -83,7 +73,8 @@ export function informationText(message: GameInformation, recipient?: number, re
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
-    case 'abilityState': case 'abilityChoice': return renderInformation(message, name).replace(/。$/, '');
+    case 'abilityState': return `能力已${message.active ? '恢复' : '失效'}`;
+    case 'abilityChoice': return `${journalRoleName(message.role)}选择了${names(message.players.map(player => player.seat))}`;
     case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
@@ -102,8 +93,11 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noMinions': return '没有可告知的爪牙';
     case 'noExecutionToday': return '今天无人死于处决';
     case 'abilityGrant': return `${isSelf ? '你' : ''}${message.direction === 'given' ? '授予' : '获得'}了${journalRoleName(message.role)}的能力`;
-    case 'roleInPlay': case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'roleInPlay': return displayRole?.toLowerCase() === 'alchemist'
+      ? alchemistReceipt(message.role, isSelf ? '你' : '自己') : renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'teamRecognition': {
+      if (message.audience === 'demon' && displayRole?.toLowerCase() === 'legion') return `同组军团玩家是${names(message.demons.map(player => player.seat))}`;
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
       return renderInformation(message, name).replace(/[。]+$/u, '');
     }
@@ -145,7 +139,8 @@ export function playerChoiceVerb(roleName: string, targets: string, who: string)
 
 export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 'choice.passed' }>, reader: JournalReader, actorOverride?: string): string {
   const name = (seat: number) => seatName(seat, reader);
-  const who = actorOverride ?? subject(event.chooserSeat, event.displayRole, reader);
+  const actor = actorOverride ?? subject(event.chooserSeat, event.displayRole, reader);
+  const who = event.choiceContext ? `${event.choiceContext} · ${actor}` : actor;
   const roleName = journalRoleName(event.displayRole);
   if (event.type === 'choice.passed') {
     if (roleName === '珀') return `${who}选择本夜不袭击并蓄力`;
@@ -174,7 +169,7 @@ export function combinedChoicesClause(
   if (choices.length === 1) return choiceText(choices[0]!, reader, actorOverride);
   const first = choices[0]!;
   const sameChooser = choices.every(item => item.chooserSeat === first.chooserSeat && item.displayRole === first.displayRole);
-  if (!sameChooser) return choices.map(item => sentence(choiceText(item, reader))).join('');
+  if (!sameChooser || choices.some(item => item.choiceContext)) return choices.map(item => sentence(choiceText(item, reader))).join('');
   const who = actorOverride ?? subject(first.chooserSeat, first.displayRole, reader);
   const roleName = journalRoleName(first.displayRole);
   const name = (seat: number) => seat === first.chooserSeat ? '自己' : seatName(seat, reader);
@@ -280,7 +275,7 @@ export function voteSettledText(
   return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}，得${event.votes}票${thresholdNote}${hands}。${outcome}。`;
 }
 
-export function compactEntry(entry: JournalEntry, reader: JournalReader): string {
+export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): string {
   const name = (seat: number) => seatName(seat, reader);
   const information = (message: GameInformation, recipient?: number) => informationText(message, recipient, reader);
   const event = entry.event;
@@ -289,14 +284,11 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
   switch (event.type) {
     case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语 ${event.count} 次。`;
     case 'information.rulingRecorded': return '已确认本次信息。';
-    case 'interaction.applied': return '角色相克效果已触发。';
+    case 'interaction.applied': return renderJournalEntry(entry, name);
     case 'ability.announced': return sentence(event.text);
     case 'attack.declared': return event.kind === 'charge' ? `${who}本次蓄力。` : event.kind === 'pass' ? `${who}本次不使用能力。` : `${who}本次选择${event.targets.length ? joinNames(event.targets, reader) : event.selectedRole ? journalRoleName(event.selectedRole) : '行动目标'}。`;
     case 'game.started': return '对局开始。';
-    case 'game.ended': {
-      const reason = verdictReasonText[event.reason] ?? event.reason;
-      return `${sentence(reason)}${factionName(event.winner)}阵营获胜。`;
-    }
+    case 'game.ended': return renderJournalEntry(entry, name);
     case 'phase.changed':
       if (event.stage === 'dusk' || event.phase === 'night') return '入夜了。';
       return event.stage === 'dawn' ? '天亮了，昨夜无人死亡。' : '天亮了。';
@@ -310,6 +302,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
         case 'roleGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
         case 'teamGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${guess.team === 'demon' ? '恶魔' : '爪牙'}`).join('，')}。`;
         case 'custom': {
+          if (claim.tag.startsWith('alchemist-')) return renderJournalEntry(entry, seat => seat === event.seat ? actor : name(seat));
           const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
           if (klutzSeat !== undefined) return `${actor}以呆瓜身份公开选择${name(klutzSeat)}。`;
           if (claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) return `${actor}以精神病患者身份公开选择杀害${name(Number(claim.text))}。`;
@@ -332,6 +325,10 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
     case 'information.received': {
       const person = subject(event.recipientSeat, event.displayRole, reader);
       const message = event.actualMessage;
+      if (message.type === 'roleInPlay' && event.displayRole?.toLowerCase() === 'alchemist') {
+        return sentence(alchemistReceipt(message.role, person));
+      }
+      if (message.type === 'abilityGrant') return `${person}${message.direction === 'given' ? '授予' : '获得'}了${journalRoleName(message.role)}的能力。`;
       if (message.type === 'identity') {
         if (event.channel === 'ability') {
           return event.recipientSeat === reader.selfSeat
@@ -345,7 +342,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       if (message.type === 'playerRole' && journalRoleName(event.displayRole ?? '') === '祖母') {
         return `${person}得知，${event.recipientSeat === reader.selfSeat ? '你的' : ''}孙子是${name(message.player.seat)}，角色是${journalRoleName(message.role)}。`;
       }
-      return `${person}得知，${information(message, event.recipientSeat)}。`;
+      return `${person}得知，${informationText(message, event.recipientSeat, reader, event.displayRole)}。`;
     }
     case 'grimoire.display': {
       const person = subject(event.recipientSeat, undefined, reader);
@@ -429,7 +426,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader): string
       if (event.rule === 'redirect') return `${who}的死亡转移给${target}。`;
       if (event.rule === 'nominationInvalidated') return `因${who}的能力，本轮对${target}的提名作废。`;
       if (event.winner) {
-        const detail = verdictReasonText[event.rule];
+        const detail = verdictReasonText(event.rule, event.winner);
         return detail
           ? `${detail}，${factionName(event.winner)}阵营获胜。`
           : `${who}的胜负条件触发，${factionName(event.winner)}阵营获胜。`;

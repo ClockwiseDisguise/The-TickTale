@@ -143,7 +143,8 @@ export interface GameState {
   ruleState?: Record<string, import('./json.js').JsonValue>;
   retainedAbilities?: { source: number; sourceRole: string; sourceInstance: string; target: number; teams: readonly import('./alignment.js').Team[]; persistAfterSourceDeath?: boolean }[];
   arbitraryDeathNight?: number;
-  arbitraryDeathSource?: { seat: number; role: string; instanceId: string };
+  /** The extra deaths are chosen once. Individual Demon attacks remain subject to review all night. */
+  arbitraryDeathSource?: { seat: number; role: string; instanceId: string; extraDeathsResolved?: true };
   /** 本夜因自身能力实际选择或获知信息的座位，仅可信插件读取。 */
   nightAwakened?: number[];
   readonly gameId: GameId;

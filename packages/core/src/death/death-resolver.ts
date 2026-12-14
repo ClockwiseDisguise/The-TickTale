@@ -50,6 +50,22 @@ export interface DeathResolver {
   submit(intent: DeathIntent, contexts?: Pick<DeathResolverDeps,'buildContext' | 'buildGrantedContext'>): Promise<DeathOutcome>;
 }
 
+async function allowDemonKill(state: GameState, deps: DeathResolverDeps, intent: DeathIntent, target: Player): Promise<boolean> {
+  const grant = state.grantedAbilities?.find(item => item.id === String(intent.source));
+  const attacker = intent.sourceSeat === null ? undefined : findPlayer(state, intent.sourceSeat);
+  const context = grant && deps.buildGrantedContext
+    ? await deps.buildGrantedContext(grant)
+    : await deps.buildContext(attacker ?? target);
+  return context.storyteller.decide({
+    type: 'freeform', prompt: `允许这次恶魔击杀使${target.seat}号死亡吗？`,
+    form: {type:'booleanRuling', yesLabel:'允许本次击杀', noLabel:'阻止本次击杀'},
+    schema: {parse(value: unknown) {
+      if (typeof value !== 'boolean') throw new Error('需要明确选择允许或阻止本次击杀');
+      return value;
+    }},
+  });
+}
+
 /**
  * Creates the resolver for one game. The state is authoritative and mutated in
  * place behind the room's serial command queue; every submit re-reads the
@@ -108,9 +124,10 @@ export function createDeathResolver(
           if (replacement) {
             preventedBy = [replacement];
           } else if (state.phase === 'night' && state.arbitraryDeathNight === state.dayNumber + 1 && intent.tags.includes('demon-ability')
-            && !await (await deps.buildContext(target)).storyteller.decide({ type:'freeform', prompt:'新恶魔诞生的任意死亡之夜：是否允许这次原恶魔击杀生效？允许时保留原恶魔来源',
-              form:{type:'booleanRuling',yesLabel:'允许原恶魔击杀',noLabel:'阻止本次击杀'}, schema:{parse(value:unknown){if(typeof value !== 'boolean') throw new Error('requires boolean'); return value;}} })) {
-            preventedBy = [{ player: intent.target, plugin: state.arbitraryDeathSource?.role ?? 'arbitrary-deaths' }];
+            && !await allowDemonKill(state, deps, intent, target)) {
+            const policy = state.arbitraryDeathSource;
+            const seat = policy?.seat ?? STORYTELLER_SEAT;
+            preventedBy = [{ player: {seat, alive: findPlayer(state, seat)?.alive ?? false}, plugin: policy?.role ?? 'arbitrary-deaths' }];
           } else if (intent.replaceLethal) {
             await intent.replaceLethal();
           } else if (applyDeath(target)) {

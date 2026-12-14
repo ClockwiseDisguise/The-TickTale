@@ -1,5 +1,6 @@
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { characterName, defineCharacter } from '../define-character.js';
+import { creationCandidates } from '../interactions/leviathan/creation.js';
 
 /** New roles retain the player's alignment; dead characters are still in play. */
 export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
@@ -7,21 +8,32 @@ export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
   hooks: {
     onNight: async ctx => {
       await ctx.action.run('transform', async () => {
-        const target = await ctx.choose.player({ prompt: '麻脸巫婆：选择一名玩家', candidates: ctx.players.map(playerRef) });
-        const role = await ctx.choose.role({ prompt: '麻脸巫婆：选择一个角色，若它不在场，目标变成该角色', candidates: ctx.scriptRoles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
-        await confirmAction(ctx, { action: 'transform', targets: [target.seat], role: role.id, impaired: impaired(ctx) });
+        const roles = creationCandidates(ctx);
+        if (!roles.length || !ctx.players.length) return;
+        const target = await ctx.choose.player({ prompt: '请选择一名要变更角色的玩家。', candidates: ctx.players.map(playerRef) });
+        const role = await ctx.choose.role({ prompt: '请选择希望对方变成的角色。', candidates: roles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
+        const duplicate = ctx.players.some(player => player.role === role.id)
+          && !ctx.interactions.allowsDuplicateRole({ target, role: role.id });
+        const redirect = !duplicate && ctx.ability.active && !impaired(ctx);
+        const transformed = redirect ? await ctx.interactions.roleChangeTarget({ target, role: role.id }) : target;
+        await confirmAction(ctx, { action: 'transform', targets: [transformed.seat], role: role.id, impaired: impaired(ctx),
+          ...(redirect && role.id === 'damsel' ? { originalTarget: target.seat } : {}) });
         if (impaired(ctx) || !ctx.ability.active) {
           ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
           return;
         }
-        if (ctx.players.some(player => player.role === role.id) && !ctx.interactions.allowsDuplicateRole({ target, role: role.id })) {
+        if (duplicate || ctx.players.some(player => player.seat === transformed.seat && player.role === role.id)) {
           ctx.action.resolve({ outcome: 'noChange', targetSeat: target.seat });
           return;
         }
-        const transformed = await ctx.interactions.roleChangeTarget({ target, role: role.id });
-        const known = await ctx.changeRole(transformed, role.id);
-        const current = ctx.players.find(player => player.seat === transformed.seat)!;
-        await ctx.informPlayer(current, { type: 'identity', ...(known ?? { role: current.role, alignment: current.alignment }) });
+        // 真实在场角色或授予能力造成的互斥，和已在场一样静默结算，不能靠候选或重选泄密。
+        if (!ctx.interactions.allowsRoleChange(transformed, role.id)) {
+          ctx.action.resolve({ outcome: 'noChange', targetSeat: transformed.seat });
+          return;
+        }
+        const known = await ctx.changeRoles([{seat: transformed.seat, nextRole: role.id}]);
+        const identity = known.get(transformed.seat);
+        if (identity) await ctx.informPlayer(transformed, { type: 'identity', ...identity });
         // The night's policy is owned by the host once activated, including if
         // this change removed the Pit Hag itself or it dies before Demon wakes.
         if (role.team === 'demon') await ctx.nightDeathPolicy.activate();

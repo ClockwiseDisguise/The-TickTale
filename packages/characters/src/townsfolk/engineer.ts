@@ -3,6 +3,7 @@ import {defineCharacter, characterName} from '../define-character.js';
 import {confirmAction, impaired, playerRef} from '../ability/ability.js';
 import {informChangedRoles} from '../ability/role-mutation.js';
 import {finishDemonTokenReplacement} from '../ability/demon-token.js';
+import {legionBatch} from '../interactions/legion/shared-policy.js';
 
 async function act(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active || ctx.state.engineerUsed === true) return;
@@ -10,8 +11,10 @@ async function act(ctx: NightContext): Promise<void> {
     for (;;) {
       const minions = ctx.players.filter(player => player.team === 'minion');
       const demons = ctx.demons().filter(player => (player.actualAlive ?? player.alive));
-      const available = ctx.scriptRoles.filter(role => role.team === 'minion' && minions.length > 0 || role.team === 'demon' && demons.length > 0);
-      const first = await ctx.choose.role({prompt: '工程师：选择要在场的爪牙或恶魔角色；可放弃以保留机会', candidates: available.map(role => ({...role, name: characterName(role.id) ?? role.id})), optional: true});
+      const enough = minions.length > 0 && ctx.scriptRoles.filter(role => role.team === 'minion').length >= minions.length;
+      const available = ctx.scriptRoles.filter(role => role.team === 'minion' && enough || role.team === 'demon' && demons.length > 0);
+      if (!available.length) return;
+      const first = await ctx.choose.role({prompt: '请选择要在场的爪牙或恶魔角色，也可以保留机会。', candidates: available.map(role => ({...role, name: characterName(role.id) ?? role.id})), optional: true});
       if (!first) {
         await confirmAction(ctx, {action: 'reconfigure', outcome: 'passed', targets: []});
         ctx.action.resolve({outcome: 'passed'}); return;
@@ -19,8 +22,7 @@ async function act(ctx: NightContext): Promise<void> {
       const roles = [first];
       if (first.team === 'minion') for (let index = 1; index < minions.length; index++) {
         const remaining = available.filter(role => role.team === 'minion' && !roles.some(chosen => chosen.id === role.id));
-        if (!remaining.length) throw new Error('工程师：剧本中没有足够的不重复爪牙角色');
-        roles.push(await ctx.choose.role({prompt: '工程师：补齐其余不重复的爪牙角色', candidates: remaining.map(role => ({...role, name: characterName(role.id) ?? role.id}))}));
+        roles.push(await ctx.choose.role({prompt: '请再选一个不同的爪牙角色。', candidates: remaining.map(role => ({...role, name: characterName(role.id) ?? role.id}))}));
       }
       if (impaired(ctx) || !ctx.ability.active || !ctx.self.alive) {
         await ctx.update(draft => {draft.state.engineerUsed = true;});
@@ -34,10 +36,16 @@ async function act(ctx: NightContext): Promise<void> {
         mutations.push({seat: target.seat, nextRole: role.id}); targets.splice(targets.findIndex(player => player.seat === target.seat), 1);
       }
       await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
+      if (!ctx.ability.active || !ctx.self.alive || ctx.state.engineerUsed === true) return;
+      if (impaired(ctx)) {
+        await ctx.update(draft => {draft.state.engineerUsed = true;});
+        ctx.action.resolve({outcome: 'ineffective', reason: 'impaired'}); return;
+      }
       try {
         const previousHolder=ctx.demonHolder()?.seat;
-        const known = await ctx.changeRoles(mutations, {enforceRoleLimits: true});
-        if(first.team==='demon')await finishDemonTokenReplacement(ctx,previousHolder,mutations);
+        const batch = legionBatch(ctx, mutations);
+        const known = await ctx.changeRoles(batch, {enforceRoleLimits: true});
+        if(first.team==='demon')await finishDemonTokenReplacement(ctx,previousHolder,batch);
         await ctx.update(draft => {draft.state.engineerUsed = true;});
         await informChangedRoles(ctx, known); ctx.action.resolve({outcome: 'effective'}); return;
       } catch (error) {if (!(error instanceof RoleChangeError)) throw error;}

@@ -1,6 +1,8 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
+import { interactionDescriptions } from '@ticktale/content/interaction-rules';
+import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 import type { JournalEntry, JournalEvent } from '@ticktale/core';
-import { renderInformation } from './reference.js';
+import { alchemistReceipt, renderInformation } from './reference.js';
 
 const abilityNames: Record<string, string> = {
   information: '获取信息', divination: '占卜', executionInformation: '获知处决角色', protection: '保护',
@@ -42,6 +44,57 @@ const reasonNames: Record<string, string> = {
   'mastermind-execution': '主谋额外白天发生处决', 'mastermind-no-execution': '主谋额外白天无人被处决',
   notDead: '目标并非死亡状态',
 };
+/** Shared by the live result, compact log and detailed replay. The winner is shown separately. */
+const verdictReasons: Readonly<Record<string, string>> = {
+  'saint-executed': '圣徒因处决死亡，其阵营落败',
+  'mayor-three-alive': '镇长在场，仅剩三名玩家存活且今日无人被处决',
+  'all-demons-dead': '所有恶魔均已死亡',
+  'two-players-left': '存活玩家已不足三人',
+  'vortox-no-execution': '涡流在场且今天无人被处决',
+  'good-twin-executed': '善良双子被处决',
+  'klutz-evil-choice': '呆瓜死亡后公开选择了邪恶玩家，其阵营落败',
+  'mastermind-execution': '主谋的额外白天发生了处决，被处决者的阵营落败',
+  'mastermind-no-execution': '主谋的额外白天无人被处决',
+  'heretic-inverted': '异端分子在场，本局胜负结果反转',
+  'fearmonger-executed': '恐惧之灵提名的目标死于处决',
+  'goblin-executed': '哥布林公开宣称了自己的身份，随后死于处决',
+  'damsel-guessed': '爪牙猜中了落难少女',
+  'alsaahir-correct-guess': '戏法师正确指认了所有恶魔和爪牙',
+  'lleech-mastermind-inactive': '痢蛭的宿主已死亡，主谋失去了延续游戏的能力',
+  'leviathan-good-executions': '利维坦在场，善良玩家已累计被处决两次',
+  'leviathan-day-five': '利维坦存活至第 5 天黄昏',
+  'leviathan-grandchild-executed': '利维坦在场，祖母的孙子死于处决',
+  'leviathan-mayor-day-five': '利维坦与镇长均存活，第 5 天无人被处决',
+  'leviathan-innkeeper': '利维坦提名了旅店老板保护的玩家，该玩家被处决',
+  'leviathan-monk': '利维坦提名了僧侣保护的玩家，该玩家被处决',
+  'leviathan-exorcist': '利维坦提名了驱魔人选择的玩家，该玩家被处决',
+  'leviathan-soldier': '利维坦提名的士兵被处决',
+  'cult-joined': '所有存活的善良玩家都同意加入教派',
+  'summoner-failed': '召唤师未能召唤出恶魔',
+};
+
+export function verdictReasonText(reason: string, winner: 'good' | 'evil'): string | undefined {
+  if (reason === 'al-hadikhia-mastermind') return winner === 'evil'
+    ? '主谋仍存活，哈迪寂亚被处决当晚选中的三名善良玩家都选择了生'
+    : '主谋仍存活，哈迪寂亚被处决当晚未能让三名善良玩家都选择生';
+  return verdictReasons[reason] ?? (/[\u4e00-\u9fff]/u.test(reason) ? reason : undefined);
+}
+
+const interactionStages: Readonly<Record<string, string>> = {
+  characterCandidates: '可选角色', playerChoiceCandidates: '可选玩家', roleChangeConstraint: '可变成的角色',
+  duplicateRole: '重复角色的限制', alignmentDecision: '阵营判断', qualifiesDeath: '命中条件',
+  interceptDeathLink: '连带死亡', winCondition: '胜负条件', roleChangeTarget: '换角人选',
+  wakePrediction: '唤醒安排', informationCandidates: '可告知的信息', abilityRetention: '能力保留',
+  succession: '角色继任', alignmentChange: '阵营变化', roleChange: '角色变化', malfunctionEvidence: '数学家的失常判断',
+};
+
+function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  const rule = interactionDescriptions.find(item => item.id === event.ruleId);
+  const pair = rule?.participants.map(journalRoleName).join('与');
+  const subject = interactionStages[event.stage];
+  return pair && subject ? `${pair}的相克影响了${subject}。` : pair ? `${pair}的相克在本次行动中生效。` : '本次行动受相克规则影响。';
+}
+
 const teamNames = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
 const defaultName = (seat: number) => `${seat}号`;
@@ -88,7 +141,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
   const rule = (key: string) => ruleNames[key] ?? key;
   switch (event.type) {
     case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语，共 ${event.count} 次。`;
-    case 'interaction.applied': return `相克 ${event.ruleId}@${event.revision} 在 ${event.stage} 阶段生效。`;
+    case 'interaction.applied': return interactionText(event);
     case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'ability.announced': return event.text;
     case 'group-choice.resolved': return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : String(event.value)}`;
@@ -97,10 +150,17 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';
     case 'grimoire.display': return { authorized: '魔典展示已获批准，等待主动查看。', opened: '已打开魔典。', collapsed: '已收起魔典，可在授权期间再次查看。', ended: '本次魔典展示已结束。' }[event.state];
     case 'game.started': return '对局开始。';
-    case 'game.ended': return `${faction(event.winner)}阵营获胜：${reasonNames[event.reason] ?? ruleNames[event.reason] ?? event.reason}。`;
+    case 'game.ended': {
+      const reason = verdictReasonText(event.reason, event.winner);
+      return `${reason ? reason + '。' : ''}${faction(event.winner)}阵营获胜。`;
+    }
     case 'phase.changed': return event.stage === 'dawn' ? '天亮了，进入白天。' : event.stage === 'dusk' ? '夜幕降临。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
     case 'public.claim': {
       const claim = event.claim;
+      if (claim.type === 'custom' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) {
+        const formula = ALCHEMIST_GUESS_ROLES.find(role => claim.tag === 'alchemist-' + role);
+        if (formula) return `${name(event.seat)}以炼金术士身份公开猜测${name(Number(claim.text))}是${journalRoleName(formula)}。`;
+      }
       const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
       const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}`
         : claim.type === 'moonchild' ? `以月之子身份公开选择${name(claim.target)}`
@@ -119,9 +179,12 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'vote.cast': return renderVoteCasts(event.casts, event.nominee, name);
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
     case 'execution.resolved': return `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
-    case 'choice.made': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : journalRoleName(event.selection.role)}。`;
+    case 'choice.made': return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : journalRoleName(event.selection.role)}。`;
     case 'choice.passed': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
     case 'information.received': {
+      if (event.displayRole?.toLowerCase() === 'alchemist' && event.actualMessage.type === 'roleInPlay') {
+        return alchemistReceipt(event.actualMessage.role, name(event.recipientSeat)) + '。';
+      }
       const channel = event.channel === 'setup' ? '设置' : '能力';
       const role = event.displayRole ? journalRoleName(event.displayRole) : undefined;
       const context = event.actualMessage.type === 'identity' && role === journalRoleName(event.actualMessage.role)

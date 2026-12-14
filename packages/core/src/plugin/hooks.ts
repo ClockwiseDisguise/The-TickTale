@@ -457,9 +457,8 @@ export interface PassiveModifier {
    * 计票结算：直接读改 `draft.ballots` 里每张票的 `votes`（默认 1）。
    *
    * 管家把主人没投时自己的票改成 0；"投票算作负数"的技能把目标改成 -1。
-   * 返回 true 表示整项提名无效（军团式"只有邪恶玩家投票"），引擎会把
-   * 总票数归零、结论记 `rejected`。与 `deathImmunity` 同属静默判词：宿主
-   * 按座位序串行询问还活着的角色，醉毒或模拟能力由角色自己判断；
+   * 返回 true 仍可直接判整项提名无效。依赖最终票权的判定放在 voteInvalidation。
+   * 宿主按座位序串行询问还活着的角色，醉毒或模拟能力由角色自己判断；
    * 先被问的插件改过的票数，后被问的插件读到的是改后的值
    * （Architecture.md §5 / §7）。
    */
@@ -467,6 +466,8 @@ export interface PassiveModifier {
     ctx: PluginContext,
     draft: VoteDraft,
   ): boolean | Promise<boolean>;
+  /** 所有改票完成后才读取最终票权。返回 true 使整轮提名无效，后续无需再裁定。 */
+  voteInvalidation?(ctx: PluginContext, ballots: readonly VoteBallotView[]): boolean | Promise<boolean>;
 }
 
 export interface CharacterHooks {
@@ -547,7 +548,7 @@ export interface CharacterHooks {
    *
    * 这是"计票之后还能不能做点什么"的观察挂点：记账（卖花女孩记今天谁投过
    * 票）、播报、读取最终票数。它不负责改票或判无效 —— 那些是
-   * `passive.voteSettlement` 的静默判词，在最终结论出来之前结算；
+   * `passive.voteSettlement` 和 `passive.voteInvalidation` 在汇总前完成的判定；
    * `event.ballots` 只是结算后的只读快照，按指针顺序。
    *
    * 此时 `dayState.nominations` / `pendingExecution` 还没有落定（归

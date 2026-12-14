@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { createDecisionGateway, recordGameEvent, type NightContext } from '@ticktale/core';
+import { createDayBus, createDecisionGateway, recordGameEvent, type NightContext } from '@ticktale/core';
+import { executeSeat } from '../../core/src/day/execution.js';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createOfficialRegistry } from '../src/registry.js';
@@ -169,8 +170,13 @@ it.each(['mastermind-trial', 'leviathan-banshee'])('%s confirms the player selec
   const host = createTestHost(state, registry, gateway);
   const ctx = host.factory.buildContext(state.players[0]!);
   if (branch === 'mastermind-trial') {
-    state.players[0]!.alive = false;
-    await ctx.gameFlags.set(trialKey, {seat:1,day:1,source:5,instance:host.factory.buildContext(state.players[4]!).ability.instanceId});
+    state.phase = 'day';
+    const bus = createDayBus(state, {registry, ...host.factory});
+    const execution = await executeSeat(state, 1, {registry, bus, deathResolver: host.deathResolver}, 2);
+    expect(execution.died).toBe(true);
+    expect(ctx.gameFlags.get(trialKey)).toMatchObject({seat: 1, day: 1, source: 5,
+      instance: ctx.abilityInstanceIdFor(state.players[4]!), demonInstance: ctx.abilityInstanceIdFor(state.players[0]!)});
+    state.phase = 'night';
   }
   const night = host.factory.buildNightContext({owner:state.players[0]!,role:roles[0]!,nightNumber:2,night:{insert(){},suppress(){},suppressWake(){},awaken(){}}});
   const before = state.journal.entries.length;

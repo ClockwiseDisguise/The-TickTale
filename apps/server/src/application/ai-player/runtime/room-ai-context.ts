@@ -87,6 +87,7 @@ function projectEvent(event: AuthorizedSeatEvent, seat: number): ProjectedEvent 
         demon: entry.event.actualMessage.demon.seat, minions: entry.event.actualMessage.minions.map(player => player.seat),
       } } : {}),
       ...(entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'roleInPlay'
+        && entry.event.displayRole?.toLowerCase() !== 'alchemist'
         ? { roleInPlay: entry.event.actualMessage.role } : {}),
     } };
     case 'grimoire.display':

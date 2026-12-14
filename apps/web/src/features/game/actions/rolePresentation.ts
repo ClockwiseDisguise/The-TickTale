@@ -52,6 +52,12 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
   const decision = action.decision;
   const optional = canPassSelection(decision);
   const roleChoice = (decision?.type ?? action.decisionType) === 'chooseRole' || action.roleTargets.length > 0;
+  const context = action.choiceContext ?? decision?.choiceContext;
+  if (context && !action.grantedByOther) return {
+    prompt: decision?.prompt ?? action.trigger,
+    waitingPrompt: `等待{actor}选择（${context}）…`,
+    submittedPrompt: `${context} · 你选择了：`,
+  };
   if (action.choiceOperation === 'exchange') return {
     prompt: optional ? '请选择两名玩家交换角色，或不交换。' : '请选择两名玩家交换角色。',
     waitingPrompt: '等待{actor}决定是否交换角色…', submittedPrompt: '你选择了交换角色：',

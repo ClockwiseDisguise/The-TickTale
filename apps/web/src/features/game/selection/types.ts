@@ -12,6 +12,7 @@ export interface Selection {
   count: number;
   min?: number;
   allowedCounts?: readonly number[];
+  requiredIds?: readonly string[];
   initialSelected?: string[];
   allowedGroups?: string[][];
   currentCandidates?(snapshot: RoomSnapshot): string[];
@@ -30,8 +31,9 @@ export function canPick(selection: Selection, id: string) {
   return selection.allowedGroups.some(group => group.includes(id) && selection.selected.every(pick => group.includes(pick)));
 }
 
-export function selectionReady(selection: Pick<Selection, 'selected' | 'eligible' | 'count' | 'min' | 'allowedCounts' | 'allowedGroups'>) {
+export function selectionReady(selection: Pick<Selection, 'selected' | 'eligible' | 'count' | 'min' | 'allowedCounts' | 'allowedGroups' | 'requiredIds'>) {
   const { selected, eligible, count, min = count, allowedCounts, allowedGroups } = selection;
   return allowsPlayerCount({ min, max: count, allowedCounts }, selected.length) && new Set(selected).size === selected.length && selected.every(id => eligible.includes(id))
+    && (!selection.requiredIds || selection.requiredIds.every(id => selected.includes(id)))
     && (!allowedGroups || allowedGroups.some(group => selected.every(id => group.includes(id))));
 }

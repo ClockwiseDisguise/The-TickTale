@@ -46,7 +46,8 @@ export interface GameSessionSnapshot {
   readonly declarationPresentation?: DeclarationPresentation;
   readonly declarationReviewDetails?: { readonly ability: string; readonly actualRole: string; readonly alive: boolean;
     readonly id: string; readonly actor: number; readonly day: number; readonly stage: 'preparing' | 'review' | 'settling';
-    readonly drunk: boolean; readonly poisoned: boolean; readonly eligible?: boolean; readonly remaining?: number; readonly registrationPlan?: RegistrationPlan };
+    readonly drunk: boolean; readonly poisoned: boolean; readonly eligible?: boolean; readonly remaining?: number; readonly registrationPlan?: RegistrationPlan;
+    readonly reviewEffect?: string };
   readonly actionCards?: readonly ActionCard[];
   readonly phaseCompletions?: readonly PhaseCompletion[];
   readonly confirmRoutineActions?: boolean;
@@ -278,7 +279,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let declarationRegistrationPlan: RegistrationPlan | undefined;
   const declarationReviewResults = new Map<number, DeclarationReviewResult>();
   let lastDeclarationReviewResult: DeclarationReviewResult | undefined;
-  const declarationUses = new Map<string, {day: number; units: number}>();
+  const declarationUses = new Map<string, {day: number; units: number; execution?: number}>();
   const declarationIntents = new Map<string, { signature: string; completed: boolean; intentId: string; actor: number; promise: Promise<RoomCommandResult> }>();
   const abilityIntents = new Map<string, { signature: string; promise: Promise<RoomCommandResult> }>();
   let nomination: { nominator: number; nominee: number } | null = null;
@@ -944,11 +945,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (actor.kind !== 'player') throw new RoomError('forbidden', '只有入座玩家可以提交声明');
     const claim = normalizedClaim(command.claim);
     const definition = engine.getDayDeclaration(claim);
-    const quota = declarationQuota(definition, claim);
+    const quota = declarationQuota(definition, claim, engine.state);
+    if (definition.quota?.scope === 'execution' && quota.execution === undefined) throw new RoomError('wrong-phase', '请在处决后、入夜前声明');
     const previous = declarationUses.get(declarationUseKey(actor.seat, claim));
-    const used = previous?.day === engine.state.dayNumber ? previous.units : 0;
+    const used = previous?.day === engine.state.dayNumber && previous.execution === quota.execution ? previous.units : 0;
     const knownRemaining = knownAbilities(actor.seat).declarationRemaining?.[definition.id];
     if (used + quota.units > quota.limit || (knownRemaining !== undefined && quota.units > knownRemaining)) {
+      if (quota.execution !== undefined) throw new RoomError('invalid-game', '本次处决后的声明次数已用完');
       throw new RoomError('invalid-game', quota.limit === 1 ? '每个白天只能提交一次声明' : '本次声明超出当前可用额度');
     }
     const interruptible = (dayStage === 'debate' || dayStage === 'vote') && engine.canInterruptDeclaration(claim, dayStage);
@@ -956,7 +959,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const id = declarationId(command, actor);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new RoomError('invalid-game', '声明标识无效');
     if (publicAlive.get(actor.seat) === false && !definition.allowDead) throw new RoomError('invalid-game', '死亡玩家不能发表普通声明');
-    definition.validate?.(claim, seat => engine.state.players.some(player => player.seat === seat));
+    definition.validate?.(claim, (seat, condition) => engine.state.players.some(player => player.seat === seat)
+      && (condition !== 'living' || publicAlive.get(seat) !== false), scriptRoles.map(role => role.id));
   }
   function declarationReplay(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult> | undefined {
     if (command.type === 'privateVisit' || command.type === 'judgeMadness') {
@@ -974,7 +978,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (actor.kind !== 'player') throw new RoomError('invalid-game', 'invalid declaration');
     const claim = normalizedClaim(command.claim);
     const definition = engine.getDayDeclaration(claim);
-    const quota = declarationQuota(definition, claim);
+    const quota = declarationQuota(definition, claim, engine.state);
     const intentId = declarationId(command, actor);
     const review: DeclarationReview = { id: intentId, actor: actor.seat, day: engine.state.dayNumber, claim };
     const pauseAt = now();
@@ -982,8 +986,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const voteRemaining = voting ? Math.max(0, voting.deadline - pauseAt) : undefined;
     const useKey = declarationUseKey(actor.seat, claim);
     const previous = declarationUses.get(useKey);
-    declarationUses.set(useKey, {day: engine.state.dayNumber,
-      units: (previous?.day === engine.state.dayNumber ? previous.units : 0) + quota.units});
+    declarationUses.set(useKey, {day: engine.state.dayNumber, execution: quota.execution,
+      units: (previous?.day === engine.state.dayNumber && previous.execution === quota.execution ? previous.units : 0) + quota.units});
     declarationInProgress = true;
     pendingDeclarationReview = review;
     activeDeclarationReview = review;
@@ -1441,6 +1445,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           return { id:review.id, actor:review.actor, day:review.day, stage:declarationReviewStage,
             ability: engine.getDayDeclaration(review.claim).id,
             actualRole: actor.role, ...statusOf(actor), eligible: actual?.eligible ?? false,
+            ...(actual?.reviewEffect && declarationReviewStage === 'review' ? { reviewEffect: actual.reviewEffect } : {}),
             ...(declarationRegistrationPlan ? {registrationPlan:structuredClone(declarationRegistrationPlan)} : {}),
             ...(actual ? { remaining: actual.remaining } : {}) };
         })() } : {}),
@@ -1452,7 +1457,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
         ...(declarationResult ? { declarationResult } : {}),
         ...(seat !== null ? { usedDeclarationsToday: [...declarationUses.entries()]
-          .filter(([key, use]) => use.day === engine.state.dayNumber && key.startsWith(`${seat}:`))
+          .filter(([key, use]) => use.day === engine.state.dayNumber && key.startsWith(`${seat}:`)
+            && (use.execution === undefined || use.execution === baseline?.journal.entries.findLast(entry =>
+              entry.audience.kind === 'public' && entry.event.type === 'execution.resolved')?.seq))
           .map(([key]) => key.slice(String(seat).length + 1)),
           completedDeclarationIntents: [...declarationIntents.values()].filter(intent => intent.actor === seat && intent.completed).map(intent => intent.intentId) } : {}),
         gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,

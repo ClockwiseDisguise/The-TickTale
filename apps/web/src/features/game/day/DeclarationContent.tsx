@@ -4,12 +4,14 @@ import type { RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
-import { CLAIM_META, declarationRole, type DeclarationClaim } from './declarations';
+import { CLAIM_META, declarationRole, declaredFormula, type DeclarationClaim } from './declarations';
 
 export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; claim: DeclarationClaim; snapshot: RoomSnapshot }) {
   const role = declarationRole(claim);
   const name = playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name);
-  const prompt = role === 'Damsel' ? CLAIM_META.Damsel.review.replace('{actor}', () => name)
+  const formula = declaredFormula(claim);
+  const prompt = formula ? CLAIM_META.Alchemist.review.replace('{role}', formula.name).replace('{actor}', () => name)
+    : role === 'Damsel' ? CLAIM_META.Damsel.review.replace('{actor}', () => name)
     : role === 'Goblin' ? `${name}宣称自己是：`
     : `${name}的${role ? CLAIM_META[role].title : '公开'}声明：`;
   return <div className="public-declaration__summary">
@@ -22,7 +24,7 @@ export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; 
   const role = declarationRole(claim);
   const target = 'target' in claim ? claim.target
     : claim.type === 'roleGuess' && role === 'Damsel' ? claim.guesses[0]?.target
-    : claim.type === 'custom' && (role === 'Klutz' || role === 'Psychopath') ? Number(claim.text) : undefined;
+    : claim.type === 'custom' && (role === 'Klutz' || role === 'Psychopath' || role === 'Alchemist') ? Number(claim.text) : undefined;
   if (typeof target === 'number' && Number.isSafeInteger(target) && target > 0) {
     return <ChoiceResultCard label="选择的玩家" playerIds={[String(target)]} roleIds={[]} seats={seats} />;
   }

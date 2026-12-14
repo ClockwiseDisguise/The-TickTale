@@ -401,10 +401,14 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     approveDeclaration: (request, answer, statementTruth) => requireRunning().loop.approveDeclaration(request, answer, statementTruth),
     getDayDeclarationStatus: (seat, claim) => {
       const started = requireStarted();
-      const actionId = resolveDayDeclaration(registry, claim).id;
+      const declaration = resolveDayDeclaration(registry, claim);
       for (const entry of activeAbilityBindings(started.state, registry, started.contexts, { seat, includePlayer: () => true })) {
-        const result = getActualDayAbility(entry.buildContext(), registry, actionId);
-        if (result !== undefined) return result;
+        const ctx = entry.buildContext();
+        const result = getActualDayAbility(ctx, registry, declaration.id);
+        if (result !== undefined) {
+          const reviewEffect = result.eligible ? declaration.reviewEffect?.(ctx, claim) : undefined;
+          return reviewEffect ? { ...result, reviewEffect } : result;
+        }
       }
       return undefined;
     },

@@ -1,5 +1,5 @@
 import type { PluginContext } from '../plugin/plugin-context.js';
-import type { InteractionContext, InteractionRegistry, InteractionRule, MalfunctionEvidence, RoleChangePolicyContext } from './types.js';
+import type { DeathQualificationQuery, InteractionContext, InteractionRegistry, InteractionRule, MalfunctionEvidence, RoleChangePolicyContext } from './types.js';
 
 export function roleChangePolicyContext(ctx: PluginContext, ability = ctx.ability): RoleChangePolicyContext {
   const grants = ctx.grantedAbilities?.map(grant => Object.freeze({
@@ -19,6 +19,13 @@ export function createInteractionContext(
   registry: InteractionRegistry,
   applied: (rule: InteractionRule, stage: string) => void = () => {},
 ): InteractionContext {
+  // Reading a review (including reconnects) must never record a rule application.
+  function deathQualification(query: DeathQualificationQuery) {
+    for (const rule of registry.all()) {
+      const match = rule.hooks.qualifiesDeath?.(roleChangePolicyContext(ctx), query);
+      if (match) return { rule, reason: match === true ? undefined : match.reason };
+    }
+  }
   return {
     async emit(event) {
       for (const rule of registry.all()) await rule.hooks.onEvent?.(ctx, event);
@@ -48,8 +55,19 @@ export function createInteractionContext(
       for (const rule of registry.all()) { const result = rule.hooks.playerChoiceCandidates?.(ctx, { ...query, candidates }); if (result) { candidates = result; applied(rule, 'playerChoiceCandidates'); } }
       return candidates;
     },
-    validatePlayerChoice(targets) {
-      return registry.all().every(rule => rule.hooks.validatePlayerChoice?.(ctx, targets) !== false);
+    requiredPlayerSeats(query) {
+      const seats = new Set<number>();
+      for (const rule of registry.all()) {
+        const required = rule.hooks.requiredPlayerSeats?.(ctx, query);
+        if (!required?.length) continue;
+        for (const seat of required) seats.add(seat);
+        applied(rule, 'requiredPlayerSeats');
+      }
+      return [...seats];
+    },
+    validatePlayerChoice(targets, query = { chooserSeat: ctx.self.seat, candidates: ctx.players, count: targets.length }) {
+      return registry.all().every(({hooks}) => hooks.validatePlayerChoice?.(ctx, targets) !== false
+        && !hooks.requiredPlayerSeats?.(ctx, query)?.some(seat => !targets.some(player => player.seat === seat)));
     },
     async alignmentDecision(query) {
       let alignment = query.alignment;
@@ -62,9 +80,11 @@ export function createInteractionContext(
     async onAbilityAcquired() {
       for (const rule of registry.all()) await rule.hooks.onAbilityAcquired?.(ctx);
     },
+    previewDeathQualification: query => deathQualification(query)?.reason,
     qualifiesDeath(query) {
-      for (const rule of registry.all()) if (rule.hooks.qualifiesDeath?.(ctx, query)) { applied(rule, 'qualifiesDeath'); return true; }
-      return false;
+      const match = deathQualification(query);
+      if (match) applied(match.rule, 'qualifiesDeath');
+      return !!match;
     },
     async interceptDeathLink(event) {
       for (const rule of registry.all()) if (await rule.hooks.interceptDeathLink?.(ctx, event)) { applied(rule, 'interceptDeathLink'); return true; }

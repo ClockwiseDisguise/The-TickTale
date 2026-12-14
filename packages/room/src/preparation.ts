@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { expectedSetupCompositionForSeats, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
@@ -235,17 +235,8 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
       outsiderChoices: outsiderChoicesFromPresets(rolePresets),
     }, { registry }).issues
     : [];
-  // Candidates are evaluated against the prospective preset, including setup
-  // modifiers such as Baron. A modifier remains selectable even when it means
-  // other seats need to be changed afterwards.
-  const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: (room.script?.roles ?? []).filter(role => {
-    const character = registry.get(role);
-    if (!character || character.setup?.virtual || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
-    const other = rolePresets.filter(preset => preset.seat !== seat);
-    if (other.some(preset => preset.role === role)) return false;
-    const expected = expectedSetupCompositionForSeats(room.seatCount, [...other, { seat, role }], registry, room.script?.roles);
-    return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
-  }) }));
+  const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: room.script
+    ? [...feasibleSetupRoles(room.script, room.seatCount, registry, { seat, presets: rolePresets })] : [] }));
   return {
     ...roomSetupView(room, registry),
     confirmRoutineActions: room.confirmRoutineActions ?? true,

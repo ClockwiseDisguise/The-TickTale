@@ -1,4 +1,5 @@
 import type { PluginContext } from '@ticktale/core';
+import { hasSpareVillageIdiotToken } from '../../townsfolk/village-idiot.js';
 
 /** Boffin's prohibited gifts are jinx policy, independent of the ability carrier. */
 export function boffinGoodCandidates(ctx: PluginContext): readonly { id: string; team: 'townsfolk' | 'outsider' }[] {
@@ -7,6 +8,7 @@ export function boffinGoodCandidates(ctx: PluginContext): readonly { id: string;
   const base = ctx.scriptRoles.filter((r): r is { id: string; team: 'townsfolk' | 'outsider' } =>
     (r.team === 'townsfolk' || r.team === 'outsider') && !forbidden.has(r.id) && !(r.id === 'hermit' && hermitHasForbidden)
     && !ctx.players.some(p => p.role === r.id)
+    && (r.id !== 'villageidiot' || hasSpareVillageIdiotToken(ctx))
     && !ctx.grantedAbilities?.some(g => g.seat === ctx.self.seat && g.role === r.id));
   const candidates = ctx.interactions.characterCandidates({ purpose: 'boffinGift', candidates: base.map(r => r.id) });
   return ctx.scriptRoles.filter((r): r is {id:string;team:'townsfolk'|'outsider'} =>

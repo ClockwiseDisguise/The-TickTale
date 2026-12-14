@@ -65,6 +65,33 @@ it('accepts numeric ballots, preserves a raw ballot through reweighting and exec
   expect(result.result.checkpoints.map(c => c.trigger)).toEqual(['execution']);
 });
 
+it('checks nomination validity after granted vote adjustments and preserves the original hand', async () => {
+  const observed: number[] = [];
+  const h = setup(d => d.ownerSeat === 2 || d.ownerSeat === 5 ? 'inFavor' : undefined, {
+    id: 'judge', team: 'townsfolk', hooks: {
+      passive: {voteInvalidation: (_ctx, ballots) => {
+        const adjusted = ballots.find(b => b.voter.seat === 2)!;
+        observed.push(adjusted.votes);
+        return adjusted.votes === 0;
+      }},
+      onPostVote: async (_ctx, event) => {
+        observed.push(event.rawBallots.find(b => b.voter.seat === 2)!.votes);
+      },
+    },
+  });
+  h.registry.register({id: 'weigher', team: 'townsfolk', hooks: {passive: {
+    voteSettlement: (ctx, draft) => {
+      draft.ballots.find(b => b.voter.seat === ctx.self.seat)!.votes = 0;
+      return false;
+    },
+  }}});
+  await h.host.factory.buildContext(h.state.players[3]!).grantAbility!({seat: 2, role: 'weigher'});
+  const {outcome} = await h.nominate(3, 4);
+  expect(outcome).toMatchObject({votes: 0, invalidated: true, result: 'rejected'});
+  expect(observed).toEqual([0, 1]);
+  expect(h.state.dayState.pendingExecution).toBeNull();
+});
+
 it('uses actual granted policies until silenced while public availability stays the same', async () => {
   const h = setup();
   const ctx = h.host.factory.buildContext(h.state.players[2]!);

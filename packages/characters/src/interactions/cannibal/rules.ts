@@ -1,8 +1,12 @@
 import type { InteractionHooks } from '@ticktale/core';
 import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
+import { disclosesButler } from './butler-policy.js';
+
 const policies: Record<string, InteractionHooks> = {
   'cannibal-butler': { onAbilityAcquired: async ctx => {
-    if (ctx.ability.role === 'butler' && comesFromGrantedRole(ctx, 'cannibal')) await ctx.inform({ type: 'roleInPlay', role: 'butler' });
+    if (disclosesButler(ctx.ability.role, ctx.ability.mode) && comesFromGrantedRole(ctx, 'cannibal')) {
+      await ctx.inform({ type: 'abilityGrant', role: 'butler', direction: 'received' });
+    }
   } },
   'cannibal-princess': { onAbilityAcquired: async ctx => {
     if (ctx.ability.role !== 'princess' || !comesFromGrantedRole(ctx, 'cannibal')) return;

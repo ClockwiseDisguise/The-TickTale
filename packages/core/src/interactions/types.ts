@@ -75,6 +75,17 @@ export type InteractionEvent =
   | {readonly type: 'otherDeath'; readonly event: DeathEvent}
   | {readonly type: 'roleChanged'; readonly event: import('../plugin/hooks.js').RoleChangeEvent};
 
+export interface DeathQualificationQuery {
+  readonly purpose: string;
+  readonly target: PlayerRef;
+}
+
+export interface PlayerChoiceQuery {
+  readonly chooserSeat: number;
+  readonly candidates: readonly PlayerRef[];
+  readonly count: number;
+}
+
 export interface InteractionHooks {
   onEvent?(ctx: PluginContext, event: InteractionEvent): void | Promise<void>;
   informationPrerequisite?(ctx: PluginContext, kind: string): boolean | undefined;
@@ -87,10 +98,12 @@ export interface InteractionHooks {
   allowsDuplicateRole?(ctx: RoleChangePolicyContext, query: {readonly target: PlayerRef; readonly role: RoleId}): boolean | undefined;
   onExecution?(ctx: PluginContext, event: ExecutionEvent): Promise<void>;
   playerChoiceCandidates?(ctx: PluginContext, query: {readonly candidates: readonly PlayerRef[]; readonly count?: number}): readonly PlayerRef[] | undefined;
+  requiredPlayerSeats?(ctx: PluginContext, query: PlayerChoiceQuery): readonly number[] | undefined;
   validatePlayerChoice?(ctx: PluginContext, targets: readonly PlayerRef[]): boolean | undefined;
   alignmentDecision?(ctx: PluginContext, query: {readonly target: PlayerRef; readonly alignment: Alignment}): Promise<Alignment | undefined>;
   onAbilityAcquired?(ctx: PluginContext): Promise<void>;
-  qualifiesDeath?(ctx: PluginContext, query: {readonly purpose: string; readonly target: PlayerRef}): boolean;
+  /** A positive match describes why this target qualifies. It never predicts the final death. */
+  qualifiesDeath?(ctx: RoleChangePolicyContext, query: DeathQualificationQuery): boolean | { readonly reason: string } | undefined;
   interceptDeathLink?(ctx: PluginContext, event: DeathEvent): Promise<boolean>;
   winCondition?(ctx: PluginContext, event: WinCheckEvent): Promise<GameVerdict | 'defer' | null>;
   roleChangeTarget?(ctx: PluginContext, query: { readonly target: PlayerRef; readonly role: RoleId }): Promise<PlayerRef | undefined>;
@@ -123,10 +136,12 @@ export interface InteractionContext {
   allowsDuplicateRole(query: {readonly target: PlayerRef; readonly role: RoleId}): boolean;
   onExecution(event: ExecutionEvent): Promise<void>;
   playerChoiceCandidates(query: {readonly candidates: readonly PlayerRef[]; readonly count?: number}): readonly PlayerRef[];
-  validatePlayerChoice(targets: readonly PlayerRef[]): boolean;
+  requiredPlayerSeats(query: PlayerChoiceQuery): readonly number[];
+  validatePlayerChoice(targets: readonly PlayerRef[], query?: PlayerChoiceQuery): boolean;
   alignmentDecision(query: {readonly target: PlayerRef; readonly alignment: Alignment}): Promise<Alignment>;
   onAbilityAcquired(): Promise<void>;
-  qualifiesDeath(query: {readonly purpose: string; readonly target: PlayerRef}): boolean;
+  previewDeathQualification(query: DeathQualificationQuery): string | undefined;
+  qualifiesDeath(query: DeathQualificationQuery): boolean;
   interceptDeathLink(event: DeathEvent): Promise<boolean>;
   winCondition(event: WinCheckEvent): Promise<GameVerdict | 'defer' | null>;
   roleChangeTarget(query: { readonly target: PlayerRef; readonly role: RoleId }): Promise<PlayerRef>;

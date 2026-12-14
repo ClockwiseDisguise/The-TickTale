@@ -47,9 +47,9 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
     }
   }, [group?.ownDraft, isOption, optionPick, playerPick, snapshot.seats]);
 
-  const blocked = mutable ? remoteWriteBlocked(snapshot) || action.canAnswer === false : submission.blocked;
+  const blocked = mutable ? remoteWriteBlocked(snapshot) || action.canAnswer === false || !decision.canAnswer : submission.blocked;
   const hasDraft = group?.ownDraft !== undefined;
-  const ready = isOption ? !!optionPick : !!playerPick && action.eligiblePlayers.includes(playerPick);
+  const ready = isOption ? decision.options?.some(option => option.id === optionPick) : !!playerPick && action.eligiblePlayers.includes(playerPick);
   const canSubmit = !blocked && ready;
 
   function submitChoice() {
@@ -61,7 +61,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
     else submission.submit(dispatch);
   }
 
-  const drafts = group?.drafts ?? [];
+  const drafts = !host && group?.visibility === 'sealed' && !group.shareDrafts ? [] : group?.drafts ?? [];
   const framedAction = group?.deadlineAt && action.deadline === undefined
     ? { ...action, deadline: group.deadlineAt }
     : action;
@@ -70,7 +70,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
     <button type="button" className="button button--secondary button--wide"
       disabled={remoteWriteBlocked(snapshot)}
       onClick={() => send({ type: 'groupChoiceClock', id: group.id, yes: true })}>
-      立即截止并结算
+      {group.mode === 'sequential' ? '结束本次询问' : '立即截止并结算'}
     </button>
   ) : undefined;
 

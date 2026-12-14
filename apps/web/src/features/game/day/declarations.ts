@@ -1,12 +1,37 @@
-import type { RoomSnapshot } from '../model';
+import { ALCHEMIST_GUESS_ROLES } from '@ticktale/characters/reference';
+import { journalRoleId, journalRoleName } from '@ticktale/characters/journal-text';
+import type { Command, RoomSnapshot } from '../model';
 
 export const PUBLIC_CLAIM_ROLE_IDS = [
-  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel',
+  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel', 'Alchemist',
 ] as const;
 export type PublicClaimRoleId = typeof PUBLIC_CLAIM_ROLE_IDS[number];
 export type DeclarationClaim = NonNullable<RoomSnapshot['pendingDeclarationReview']>['claim'];
 
+const formulas = ALCHEMIST_GUESS_ROLES.map(id => ({
+  id, role: journalRoleId(id), name: journalRoleName(id), tag: 'alchemist-' + id,
+}));
+export function alchemistOptions(snapshot: RoomSnapshot) {
+  return formulas.filter(item => snapshot.script?.roles.includes('Alchemist') && snapshot.script.roles.includes(item.role));
+}
+export function ownAlchemistGuess(snapshot: RoomSnapshot) {
+  const ability = snapshot.dayAbilities?.find(item => item.role === 'alchemist');
+  return alchemistOptions(snapshot).find(item => item.id === ability?.guessRole);
+}
+export function declaredFormula(claim?: DeclarationClaim, ability?: string) {
+  return formulas.find(item => item.tag === (claim?.type === 'custom' ? claim.tag : ability));
+}
+export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string, intentId: string): Command | undefined {
+  const seat = snapshot.seats.find(item => item.id === target && item.playerId && item.alive);
+  if (!seat || !tag || !alchemistOptions(snapshot).some(item => item.tag === tag) || unavailableReason(snapshot, 'Alchemist')) return;
+  return { type: 'customClaim', key: tag, text: String(seat.number), intentId };
+}
+
 export const CLAIM_META = {
+  Alchemist: {
+    title: '炼金术士', timing: '每次处决后一次', prompt: '请选择一名你认为是{role}的存活玩家。', submitLabel: '公开猜测',
+    review: '{actor}公开猜测以下玩家是{role}。', confirm: '确认猜测',
+  },
   Slayer: {
     title: '猎手', timing: '每局一次', prompt: '请选择一名你要射杀的玩家：', submitLabel: '公开射击',
     review: '猎手选择射杀：', confirm: '确认射击',
@@ -50,11 +75,12 @@ export const CLAIM_META = {
 } satisfies Record<PublicClaimRoleId, { title: string; timing: string; prompt: string; submitLabel: string; review: string; confirm: string }>;
 
 export function declarationRole(claim?: DeclarationClaim, ability?: string) {
+  if (declaredFormula(claim, ability)) return 'Alchemist';
   const key = claim?.type === 'roleGuess' ? claim.ability ?? 'juggler'
     : claim?.type === 'teamGuess' ? 'alsaahir'
     : claim?.type === 'statement' ? 'gossip'
     : claim?.type === 'custom' ? claim.tag : claim?.type ?? ability;
-  return PUBLIC_CLAIM_ROLE_IDS.find(role => role.toLowerCase() === key?.toLowerCase());
+  return PUBLIC_CLAIM_ROLE_IDS.find(role => role !== 'Alchemist' && role.toLowerCase() === key?.toLowerCase());
 }
 
 export function jugglerRemaining(snapshot: RoomSnapshot) {
@@ -69,6 +95,7 @@ export function jugglerRemaining(snapshot: RoomSnapshot) {
 }
 
 export function usedToday(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
+  if (roleId === 'Alchemist') return snapshot.usedDeclarationsToday?.includes('alchemist') ?? false;
   if (roleId === 'Juggler') return jugglerRemaining(snapshot) <= 0;
   if (roleId === 'Goblin') return false;
   const key = roleId === 'Klutz' ? 'custom' : roleId === 'Alsaahir' ? 'teamGuess'
@@ -90,6 +117,12 @@ export function diedToday(snapshot: RoomSnapshot) {
 export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
   const stage = snapshot.dayStage;
   const alive = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive;
+  if (roleId === 'Alchemist') {
+    if (!alive) return '你已死亡，无法发起这项声明。';
+    if (snapshot.phase !== 'day' || stage !== 'complete' || !snapshot.executedToday) return '请在处决后、入夜前猜测。';
+    if (usedToday(snapshot, roleId)) return '本次处决后你已提交过猜测。';
+    return;
+  }
   if (roleId === 'Moonchild' || roleId === 'Klutz') {
     const publiclyDead = roleId === 'Klutz' && snapshot.dayAbilities?.find(ability => ability.role === 'klutz')?.publiclyDead;
     if (alive || !(publiclyDead || diedToday(snapshot))) return '得知自己死亡后才能选择玩家。';

@@ -3,6 +3,32 @@ import { createCharacterRegistry, createOfficialRegistry } from '../src/registry
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
+import { projectGameView } from '@ticktale/core';
+
+it('keeps Legion groups separate in history and respects a borrowed Poppy Grower until silenced', async () => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 0, ['legion', 'legion', 'legion', 'magician', 'monk']
+    .map((role, index) => testPlayer(index + 1, { role, alignment: index < 3 ? 'evil' : 'good' })));
+  const host = createTestHost(state, registry, createStubDecisionGateway([[1], [2, 3]]));
+  const ctx = (seat: number) => host.factory.buildContext(state.players[seat - 1]!);
+  const recognize = () => registry.get('legion')!.hooks.onFirstNight!(Object.assign(ctx(1), { nightNumber: 1 }));
+  const receipts = (seat?: number) => projectGameView(state, seat ? { kind: 'player', seat } : { kind: 'spectator' }).journal
+    .flatMap(entry => entry.event.type === 'information.received' ? [entry.event] : []);
+  await ctx(5).grantAbility!({ role: 'poppygrower' });
+  await recognize();
+  expect(receipts(2)).toEqual([]);
+  await ctx(1).silenceAbility(ctx(5).self);
+  await recognize();
+  await recognize();
+  for (const seat of [1, 2, 3]) {
+    expect(receipts(seat)).toMatchObject([
+      { displayRole: 'legion', actualMessage: { type: 'teamRecognition', demons: seat === 1 ? [{ seat: 1 }] : [{ seat: 2 }, { seat: 3 }] } },
+      { actualMessage: { type: 'alignmentPlayers', players: [{ seat: 5 }] } },
+    ]);
+  }
+  expect(receipts(4)).toEqual([]);
+  expect(receipts()).toEqual([]);
+});
 
 it('registers Poppy Grower and Magician as passive Townsfolk', () => {
   for (const id of ['poppygrower', 'magician']) {

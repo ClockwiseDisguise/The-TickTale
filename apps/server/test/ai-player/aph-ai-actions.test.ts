@@ -96,6 +96,20 @@ it('Harpy 复用有序 choosePlayers，存活敌人优先的失败恢复不选�
   expect(actionCommand(plan, parsed.answer as never, 'harpy-op')).toEqual({ type: 'decision.answer', decisionId: 'harpy-order', answer: [3, 1] });
 });
 
+it('必选目标同样约束 AI 的选择和失败恢复，保留合法的选择顺序', () => {
+  const current = snapshot('alhadikhia');
+  current.game!.phase = 'night';
+  current.game!.decisions = [{ kind: 'choose', id: 'required', type: 'choosePlayer', ownerSeat: 1, canAnswer: true,
+    prompt: '依次选择三名玩家。', candidates: [1, 2, 3, 4], requiredSeats: [4], min: 3, max: 3, roles: [], pairs: [], allowNone: false }];
+  const plan = planPlayerActions(current, false, 1000)[0]!;
+  const state = createInitialPlayerState([2, 3, 4], { cardId: 'pink-elf' });
+  const parse = (seats: number[]) => parseTurnOutput({ update: {}, answer: { kind: 'choosePlayers', seats } },
+    plan.task, state, { seats: [1, 2, 3, 4], roleIds: ['alhadikhia'] }).answer;
+  expect(() => parse([1, 2, 3])).toThrow(/4号/);
+  expect(parse([2, 4, 1])).toEqual({ kind: 'choosePlayers', seats: [2, 4, 1] });
+  expect(defaultAnswer(plan.task, undefined, () => 0)).toEqual({ kind: 'choosePlayers', seats: [4, 1, 2] });
+});
+
 it('类型猜测是可被辩护发言打断的可选动作', async () => {
   const current = snapshot();
   const turns = createSeatTurns({ gameId: 'aph-ai', playerId: 'p1', scope: { seats: [1, 2, 3], roleIds: ['empath', 'alsaahir', 'imp'] },

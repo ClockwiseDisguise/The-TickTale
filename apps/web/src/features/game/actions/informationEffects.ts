@@ -40,7 +40,16 @@ function registrationText(change: Change, message: GameInformation, roleName: Ro
   const as = change.reading === 'alignment' ? change.alignment === 'good' ? '善良' : '邪恶'
     : byTeam ? teamName[change.team]
     : roleName(change.role);
-  return `${name(change.targetSeat)}被视为${as}`;
+  const source = message.type === 'demonMinionDistance' && change.role === 'summoner' ? '（召唤师）' : '';
+  return `${name(change.targetSeat)}${source}被视为${as}`;
+}
+
+function matchesChanges(expected: unknown, changes: readonly Change[]): boolean {
+  return Array.isArray(expected) && expected.length === changes.length && expected.every(value => {
+    const match = record(value);
+    return changes.some(change => change.targetSeat === match.targetSeat && change.reading === match.reading && change.purpose === match.purpose
+      && change.role === match.role && change.team === match.team && change.alignment === match.alignment);
+  });
 }
 
 /** Use the selected variant or the committed readings, never the union of alternatives. */
@@ -49,6 +58,19 @@ function planEffects(reference: Record<string, unknown>, policy: unknown, role: 
   const constraint = informationConstraint(policy, example, role, reference.impairment);
   const result = constraint ? [constraint] : [];
   if (!selected || policy === 'malady') return result;
+  if (selected.type === 'wokeCount' && Array.isArray(reference.expectedWakes)) {
+    const expected = reference.expectedWakes.filter((seat): seat is number => typeof seat === 'number');
+    const count = record(reference.truth).count;
+    if (expected.length && (policy === 'information' || policy === 'vortox' && typeof count === 'number' && selected.count === count - expected.length)) {
+      result.push(`${expected.map(name).join('、')}预计今晚稍后会因自身能力醒来，计入实际夜醒人数。`);
+    }
+  }
+  const registered = reference.registeredKillers;
+  if (selected.type === 'demonKillerAmongTwo' && policy === 'information' && typeof reference.killerSeat === 'number'
+    && Array.isArray(registered) && !selected.players.some(player => player.seat === reference.killerSeat)) {
+    const seats = selected.players.filter(player => registered.includes(player.seat));
+    if (seats.length) result.push(`${seats.map(player => name(player.seat)).join('、')}这次被视为恶魔，因此可以告知这两名玩家。`);
+  }
   const herring = reference.decisiveRedHerring;
   if (typeof herring === 'number' && selected.type === 'demonAmongTwo' && selected.yes
     && selected.players.some(player => player.seat === herring) && !changes.some(change => change.team === 'demon')) {
@@ -66,7 +88,15 @@ function planEffects(reference: Record<string, unknown>, policy: unknown, role: 
     return parsed.success && JSON.stringify(parsed.data) === key;
   }) : policy === 'information' && selected.type !== 'shugenjaDirection' && from && to && from !== to;
   if (!changed) return result;
-  const readings = [...new Set(changes.map(change => registrationText(change, selected, roleName, name)))].join('、');
+  const factors = Array.isArray(reference.registrationFactors) && reference.registrationFactors.find(value => {
+    const factor = record(value);
+    const parsed = gameInformationSchema.safeParse(factor.message);
+    return parsed.success && JSON.stringify(parsed.data) === key && matchesChanges(factor.changes, changes);
+  });
+  const seats = record(factors).seats;
+  const relevant = Array.isArray(seats) ? changes.filter(change => seats.includes(change.targetSeat)) : changes;
+  if (!relevant.length) return result;
+  const readings = [...new Set(relevant.map(change => registrationText(change, selected, roleName, name)))].join('、');
   if (policy === 'vortox') result.push(`${readings}，这条信息因此为假。`);
   else if (from && to && from !== to) result.push(`${readings}，这次结果由“${from}”变为“${to}”。`);
   else result.push(`${readings}，因此可以告知这条信息。`);
@@ -119,14 +149,7 @@ export function informationHistoryEffects(card: HostCard, roleName: RoleName, na
     if (before[reading] === after[reading] && (reading !== 'role' || before.team === after.team)) return [];
     return [{ targetSeat: seat, reading, purpose: query?.purpose, ...after }];
   });
-  const exempt = Array.isArray(reference.exemptVariants) && reference.exemptVariants.some(item => {
-    const expected = record(item).changes;
-    return Array.isArray(expected) && expected.length === changes.length && expected.every(value => {
-      const match = record(value);
-      return changes.some(change => change.targetSeat === match.targetSeat && change.reading === match.reading && change.purpose === match.purpose
-        && change.role === match.role && change.team === match.team && change.alignment === match.alignment);
-    });
-  });
+  const exempt = Array.isArray(reference.exemptVariants) && reference.exemptVariants.some(item => matchesChanges(record(item).changes, changes));
   const policy = exempt ? undefined : reference.reason;
   return planEffects(reference, policy, role, message, message, changes, roleName, name);
 }

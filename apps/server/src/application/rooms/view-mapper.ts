@@ -134,10 +134,12 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(question.presentation ? { presentation: question.presentation } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
     ...(type === 'choosePlayer' && count.allowedCounts !== undefined ? { allowedCounts: count.allowedCounts } : {}),
+    ...(decision.kind === 'choose' && type === 'choosePlayer' && question.requiredSeats !== undefined ? { requiredSeats: question.requiredSeats } : {}),
     ...(decision.kind === 'choose' && question.grantedByOther === true ? { grantedByOther: true } : {}),
     ...(decision.kind === 'choose' && question.reselect === true ? { reselect: true } : {}),
     ...(decision.kind === 'choose' ? {
       ...(question.choiceOperation !== undefined ? { choiceOperation: question.choiceOperation } : {}),
+      ...(question.choiceContext !== undefined ? { choiceContext: question.choiceContext } : {}),
       ...(question.choiceIndex !== undefined ? { choiceIndex: question.choiceIndex } : {}),
       ...(question.choiceTotal !== undefined ? { choiceTotal: question.choiceTotal } : {}),
     } : {}),

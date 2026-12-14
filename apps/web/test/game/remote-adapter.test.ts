@@ -41,6 +41,23 @@ it('action cards preserve three selections in one action and submit by card deci
   adapter.dispose?.();
 });
 
+it('carries required seats into action cards and sends only a complete ordered player selection', async () => {
+  const adapter = start(true);
+  const data = live([{ id: 'trio', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, roleId: 'alhadikhia',
+    candidates: [1, 2, 3, 4, 5], min: 3, max: 3, requiredSeats: [4], roles: [], pairs: [] }], true);
+  data.game!.actionCards = [{ viewer: 'player', cardId: 'trio-card', actionId: 'action', groupId: 'group', stepIndex: 0,
+    phaseKey: 'N2', actorSeat: 1, displayRoleId: 'alhadikhia', revision: 0, canSubmit: true, decisionId: 'trio',
+    family: 'target', stage: 'editing', content: { type: 'selection', seats: [], roles: [] } }];
+  transport.receive(data);
+  expect(adapter.getSnapshot().myAction?.decision?.requiredSeats).toEqual([4]);
+  const submit = (ids: string[]) => adapter.dispatch({ type: 'submitAction', actionId: 'trio-card', ids });
+  expect(() => submit(['1', '2', '3'])).toThrow('必须选中4号');
+  expect(transport.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'decision.answer' }));
+  await submit(['3', '4', '1']);
+  expect(transport.request).toHaveBeenCalledWith({ type: 'decision.answer', payload: { roomId: room.id, decisionId: 'trio', answer: [3, 4, 1] } });
+  adapter.dispose?.();
+});
+
 it('action cards wait for an accepted receipt and use only the safe phase completion marker', async () => {
   const adapter = start(true);
   const data = live([{ id: 'pick', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2], min: 1, max: 1 }], true);

@@ -3,6 +3,12 @@ import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired } from '../ability/ability.js';
 import { actualDayUse, knowledgeWindow, publiclyAliveAt } from '../ability/day-knowledge.js';
 const ABILITY = 'slayer';
+function shotException(ctx: PluginContext, claim: PublicClaimEvent['claim']) {
+  if (claim.type !== 'slayer' || impaired(ctx)) return;
+  const target = ctx.players.find(player => player.seat === claim.target);
+  if (!target?.alive || target.team === 'demon') return;
+  return ctx.interactions.previewDeathQualification({ purpose: 'slayer', target });
+}
 function isSpent(ctx: PluginContext): boolean {
   return (ctx.state.usesRemaining?.[ABILITY] ?? 1) <= 0;
 }
@@ -39,8 +45,9 @@ async function shootOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promis
       });
       return;
     }
-    const target = await ctx.registration.identity(guess.target, 'team', 'slayerShot');
-    if (target.team === 'demon' || ctx.interactions?.qualifiesDeath({ purpose: 'slayer', target: guess.target })) {
+    // An independent qualification makes a registration choice immaterial.
+    const qualified = target?.team !== 'demon' && ctx.interactions?.qualifiesDeath({ purpose: 'slayer', target: guess.target });
+    if (qualified || (await ctx.registration.identity(guess.target, 'team', 'slayerShot')).team === 'demon') {
       const result = await ctx.kill(guess.target);
       ctx.action.resolve({
         outcome: result.actuallyDied.some(p => p.seat === guess.target.seat) ? 'effective' : 'noChange', targetSeat: guess.target.seat
@@ -63,8 +70,10 @@ export const slayer = defineCharacter('slayer', '猎手', {
       confirm: async (ctx, claim, status) => { if (claim.type === 'slayer') await confirmAction(ctx,
         { ability: ABILITY, actor: ctx.self.seat, role: ctx.self.role, alive: ctx.self.alive, remaining: status?.remaining ?? 0,
           drunk: ctx.self.status.drunk, poisoned: ctx.self.status.poisoned, target: claim.target }, '确认本次声明并公布结果'); },
+      reviewEffect: shotException,
       registrationReview: (ctx, claim, status) => {
         if (claim.type !== 'slayer' || ctx.ability.role !== ABILITY || !status?.eligible || status.remaining <= 0 || impaired(ctx)) return;
+        if (shotException(ctx, claim)) return;
         const target = ctx.players.find(player => player.seat === claim.target);
         return target && ctx.preview.identityMayRegister(target) && !target.status.drunk && !target.status.poisoned
           ? {reads: [{player:target, reading:'team', purpose:'slayerShot'}], actionKey:'shot', spend:{ability:ABILITY, remaining:0}} : undefined;

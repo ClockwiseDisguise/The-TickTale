@@ -1,6 +1,7 @@
 import type { AbilityInstanceId, EffectId, PluginContext } from '@ticktale/core';
-import { defineCharacter } from '../define-character.js';
+import { characterName, defineCharacter } from '../define-character.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import { disclosesButler, projectCannibalButler } from '../interactions/cannibal/butler-policy.js';
 import { cannibalInheritedState } from '../interactions/cannibal/inheritance-policy.js';
 
 interface Food { grant?: AbilityInstanceId; poison?: EffectId; role?: string }
@@ -8,6 +9,7 @@ const record = (ctx: PluginContext) => ctx.state.cannibal as Food | undefined;
 
 export const cannibal = defineCharacter('cannibal', '食人族', {
   team: 'townsfolk',
+  dayAbilities: { project: projectCannibalButler },
   hooks: {
     onExecution: async (ctx, event) => {
       if (!ctx.self.alive || event.died !== true || !event.deceasedIdentity || event.player.seat === ctx.self.seat) return;
@@ -27,14 +29,17 @@ export const cannibal = defineCharacter('cannibal', '食人族', {
       if (evil) {
         const candidates = ctx.scriptRoles.filter(r => (r.team === 'townsfolk' || r.team === 'outsider') && r.id !== 'cannibal');
         if (!candidates.length) return;
-        const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '食人族吃到邪恶玩家：选择其以为获得的能力（只进行模拟）', candidates: candidates.map(r => ({ ...r, name: r.id })) });
+        const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '被处决的是邪恶玩家。要让食人族以为自己获得了哪个角色的能力？',
+          candidates: candidates.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) });
         role = chosen.id;
       }
       if (role === 'cannibal') return;
-      const initial = await cannibalInheritedState(ctx, event, role);
+      const initial = await cannibalInheritedState(ctx, event, role, evil);
       await ctx.update(d => { d.state.cannibalAbility = initial; });
       const own = ctx.grantedAbilities?.find(g => g.id === ctx.ability.instanceId);
-      const grant = await ctx.grantAbility!({ role, statePath: [...(own?.statePath ?? []), 'cannibalAbility'], mode: evil ? 'simulated' : 'actual', hiddenFromOwner: true, impairmentMode: 'owner',
+      const mode = evil ? 'simulated' : ctx.ability.mode;
+      const grant = await ctx.grantAbility!({ role, statePath: [...(own?.statePath ?? []), 'cannibalAbility'], mode,
+        hiddenFromOwner: !disclosesButler(role, mode), impairmentMode: 'owner',
         persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(role) });
       await ctx.update(d => { Object.assign(d.state.cannibal as Food, { grant: grant.id, role }); });
     },

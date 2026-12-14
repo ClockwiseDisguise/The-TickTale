@@ -2,6 +2,8 @@ import type {IdentityRegistrationEvent,NightContext,PluginContext,RegisteredIden
 import {defineCharacter} from '../define-character.js';
 import {impaired,playerRef} from '../ability/ability.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
+import { concealedMagicians } from '../interactions/magician/legion.js';
+import { hasGoodVoter } from '../ability/good-voter.js';
 
 function options(ctx:PluginContext,event:IdentityRegistrationEvent): readonly RegisteredIdentity[] {
   if (event.reading==='alignment' || event.query?.comparedRole || impaired(ctx)) return [event.truth];
@@ -19,15 +21,21 @@ async function act(ctx:NightContext):Promise<void> {
 }
 async function recognize(ctx:NightContext):Promise<void> {
   if(ctx.ability.mode!=='actual'||ctx.gameFlags.get('legion.recognized')===true||ctx.interactions.informationPrerequisite('legion.magician')!==true)return;
-  if(ctx.players.some(player=>player.role==='poppygrower'&&player.alive&&ctx.abilityIsEffective(player,'poppygrower')))return;
+  if(ctx.abilityProviders('poppygrower').some(player=>player.alive&&ctx.abilityIsEffective(player,'poppygrower')))return;
   await ctx.gameFlags.set('legion.recognized',true);
   await ctx.action.run('recognition',async()=>{
     let remaining=ctx.players.filter(player=>player.role==='legion').map(playerRef);
-    const good=ctx.players.filter(player=>player.alignment==='good'&&player.role!=='magician').map(player=>({seat:player.seat}));
+    const hidden = concealedMagicians(ctx);
+    const good = ctx.players.filter(player => player.alignment === 'good' && !hidden.has(player.seat)).map(player => ({ seat: player.seat }));
     let first=true;
     while(remaining.length){
-      const group=remaining.length===1?remaining:await ctx.storyteller.decide({type:'choosePlayer',prompt:'魔术师与军团：选择本批共同互认的军团玩家',candidates:remaining,count:{min:1,max:first?Math.max(1,remaining.length-1):remaining.length}});
-      for(const player of group){await ctx.informPlayer(player,{type:'teamRecognition',audience:'demon',demons:group.map(player=>({seat:player.seat})),minions:[]});await ctx.informPlayer(player,{type:'alignmentPlayers',alignment:'good',players:good});}
+      const group=remaining.length===1?remaining:await ctx.storyteller.decide({type:'choosePlayer',prompt:'请选择这一组共同醒来的军团玩家。',candidates:remaining,count:{min:1,max:first?Math.max(1,remaining.length-1):remaining.length}});
+      const demons = group.map(player => ({ seat: player.seat }));
+      for (const player of group) {
+        // Each recipient already knows their own Legion role. No other group is included.
+        await ctx.informAbilityPlayer(player, { type: 'teamRecognition', audience: 'demon', demons, minions: [] }, { revealSource: true });
+        await ctx.informPlayer(player, { type: 'alignmentPlayers', alignment: 'good', players: good });
+      }
       remaining=remaining.filter(player=>!group.some(chosen=>chosen.seat===player.seat));first=false;
     }
   });
@@ -68,10 +76,12 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
   },
   passive:{
     effectImmunity:(ctx,intent)=>intent.target.seat===ctx.self.seat&&intent.source.role==='minstrel'&&ctx.interactions.informationPrerequisite('legion.minstrel')===true&&Number(ctx.gameFlags.get('legion.minstrelUntil')??-1)>=ctx.clock.dayNumber,
-    voteSettlement:async(ctx,draft)=>{
+    voteInvalidation:async(ctx,ballots)=>{
       if(impaired(ctx)||!ctx.ability.active) return false;
-      for(const ballot of draft.ballots) if(ballot.votes>0&&(await ctx.registration.identity(ballot.voter,'alignment','selectedRole')).alignment==='good') return false;
-      return true;
+      // 一轮提名只判定一次，不能因军团人数重复询问同一张票。
+      const first = ctx.abilityProviders('legion').find(player => player.alive && ctx.abilityIsEffective(player, 'legion'));
+      if (first && first.seat !== ctx.self.seat) return false;
+      return !await hasGoodVoter(ctx, ballots);
     },
   },
 }});

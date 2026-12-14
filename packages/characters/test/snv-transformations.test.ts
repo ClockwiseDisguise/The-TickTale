@@ -199,7 +199,7 @@ describe('麻脸巫婆角色变化', () => {
   });
 
   it('真实夜序允许在恶魔行动前杀死尚未唤醒的新恶魔', async () => {
-    const h = harness(['pithag', 'fanggu', 'villager', 'villager'], [[3], 'spare-demon', [3], [4], true, []]);
+    const h = harness(['pithag', 'fanggu', 'villager', 'villager'], [[3], 'spare-demon', [3], [4], true]);
     await h.night();
     expect(h.player(3)).toMatchObject({ role: 'spare-demon', alive: false, alignment: 'good' });
     expect(h.player(4).alive).toBe(false);
@@ -208,7 +208,7 @@ describe('麻脸巫婆角色变化', () => {
 
   it('真实夜序的任意死亡规则不阻止普卡施加中毒等非死亡能力', async () => {
     const h = harness(['pithag', 'fanggu', 'villager', 'barber', 'villager'], [
-      [3], 'pukka', [], [4], [], [], [5], false, [],
+      [3], 'pukka', [], [4], [5], false,
     ]);
     await h.night();
     expect(h.player(3)).toMatchObject({ role: 'pukka', alignment: 'good' });

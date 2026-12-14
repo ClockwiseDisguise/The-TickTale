@@ -5,7 +5,8 @@ export const summonerMarionette: InteractionRule = { ...getInteractionDescriptio
   playerChoiceCandidates: (ctx, query) => ctx.ability.role === 'summoner' ? deferredMarionetteDemonCandidates(ctx, query.candidates) : undefined,
   onEvent: async (ctx, event) => {
     if (ctx.ability.role !== 'summoner' || event.type !== 'reconcile') return;
-    const demon = ctx.demons().find(player => player.team === 'demon');
+    const seat = ctx.gameFlags.get(`summoner.target.${ctx.ability.instanceId}`);
+    const demon = ctx.demons().find(player => player.seat === seat);
     if (demon) await resolveDeferredMarionette(ctx, demon.seat);
   },
 } };

@@ -77,7 +77,12 @@ describe('Plague Doctor actual storyteller carrier', () => {
     const h = await fixture(plagueDoctor, { extras: [idle(ability, 'minion')], decide: q => q.type === 'chooseRole' ? q.candidates.find((p: any) => p.id === ability) : undefined });
     await h.control().kill({ seat: 1, alive: true });
     expect(h.engine.state.grantedAbilities).toEqual([expect.objectContaining({ seat: 4, role: ability, impairmentMode: 'owner', persistAfterGranterDeath: true })]);
-    expect(h.messages(4)).toContainEqual({ type: 'roleInPlay', role: ability });
+    expect(h.engine.state.players[3]?.role).toBe('minion');
+    expect(h.messages(4).filter(message => message.type !== 'identity')).toEqual([{ type: 'abilityGrant', role: ability, direction: 'received' }]);
+    const grants = h.engine.state.journal.entries.filter(e => e.event.type === 'information.received' && e.event.actualMessage.type === 'abilityGrant');
+    expect(grants.map(e => e.audience)).toEqual([{ kind: 'seat', seat: 4 }]);
+    expect(grants[0]?.event).not.toHaveProperty('displayRole');
+    expect(grants[0]).not.toHaveProperty('actorSeat');
   });
 });
 

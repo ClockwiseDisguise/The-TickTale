@@ -15,7 +15,7 @@ export interface Nomination { actorId: string; targetId: string; order: string[]
 export interface NightAction {
   ownerRoleId?: string;
   displayId?: string; queueLabel?: string; queueRoleId?: string;
-  choiceOperation?: 'exchange' | 'kill'; choiceIndex?: number; choiceTotal?: number;
+  choiceOperation?: 'exchange' | 'kill'; choiceIndex?: number; choiceTotal?: number; choiceContext?: string;
   cardRecipientId?: string;
   cardRecipientIds?: string[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
@@ -69,6 +69,7 @@ export interface GameSnapshot {
   resolving?: boolean;
   rolesDealt?: boolean;
   network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; commandFailure?: number; enabledRoleIds: string[] };
+  interactionRules?: GameDto['interactionRules'];
   script: ScriptDto | null; roles: RoleDto[]; setupChoices: { seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];
   nightInformation?: NightInformation[];
   actionHistory?: NightAction[];

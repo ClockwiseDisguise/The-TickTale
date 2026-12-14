@@ -409,6 +409,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         }
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);
+          const missing = decision.requiredSeats?.filter(seat => !ids.includes(seat));
+          if (missing?.length) throw new Error(`必须选中${missing.map(seat => seat + '号').join('、')}。`);
           if (!allowsPlayerCount(decision, ids.length) || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
           const mutableGroup = !!(decision.group?.mutableUntilDeadline || decision.group?.shareDrafts);
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: ids } }, mutableGroup ? undefined : decision.id);

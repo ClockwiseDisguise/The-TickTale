@@ -358,8 +358,8 @@ export const rolePresentation: Record<string, RolePresentation> = {
     submittedPrompt: '你今晚选择向这名玩家传教：',
   }),
   cannibal: passive('食人族', '食人族继承了最近因处决而死玩家的能力：'),
-  alchemist: informed('炼金术士', '获得的爪牙能力', '你得知自己拥有以下爪牙能力：', {
-    hostRolePrompt: '请为炼金术士选择一个爪牙能力：',
+  alchemist: informed('炼金术士', '炼金配方', '你的炼金配方是：', {
+    hostRolePrompt: '请为炼金术士选择一份配方：',
   }),
   villageidiot: active('村夫', '查验阵营', '请选择一名玩家，得知其阵营：', {
     hostTargetPrompt: '场上存在多名村夫，请选择其中一名永久醉酒：',

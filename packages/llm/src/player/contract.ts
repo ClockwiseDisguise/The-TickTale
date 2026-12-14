@@ -101,6 +101,7 @@ function actionSchema(task: PlayerActionTask): JsonSchema {
     case 'choosePlayers':
       return actionShape(task.kind, {
         seats: { type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true,
+            ...(task.requiredSeats?.length && { allOf: task.requiredSeats.map(seat => ({ contains: { const: seat } })) }),
           ...(task.allowedCounts && { anyOf: task.allowedCounts.map(count => ({ minItems: count, maxItems: count })) }) },
       });
     case 'chooseRole':
@@ -163,6 +164,7 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
         ...(task.channel === 'public' && { mentions: '可选 1..2 个互异在场座位号' }) }, { silent: true }];
     case 'choosePlayers':
       return [{ kind: task.kind, seats: `从 task.candidates 选互异座位号，数量 ${task.min}..${task.max}`
+        + (task.requiredSeats?.length ? `，必须包含 ${JSON.stringify(task.requiredSeats)}` : '')
         + (task.allowedCounts ? `，且限于 ${JSON.stringify(task.allowedCounts)}` : '') }];
     case 'teamGuess':
       return [...(task.candidates.length ? [{ kind: task.kind, guesses: `1..${task.candidates.length} 个 {target: task.candidates 中的互异座位号, team: minion|demon}，一次提交完整名单` }] : []),

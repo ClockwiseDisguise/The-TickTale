@@ -33,6 +33,17 @@ it('does not confuse a Widow alert with the Alchemist formula', () => {
     info(2, { type: 'roleInPlay', role: 'widow' }, 'widow')]).myRole?.abilityRoleIds).toEqual(['Poisoner']);
 });
 
+it('clears the inherited Butler badge only after the next fatal execution', () => {
+  const grant = { type: 'abilityGrant', role: 'butler', direction: 'received' } as const;
+  const history = [info(1, grant, 'butler'), journalEntry(2, { type: 'execution.resolved', seat: 3, died: false })];
+  expect(project('cannibal', history).myRole?.abilityRoleIds).toEqual(['Butler']);
+  history.push(journalEntry(3, { type: 'execution.resolved', seat: 2, died: true }));
+  expect(project('cannibal', history).myRole?.abilityRoleIds).toBeUndefined();
+  expect(project('imp', history).myRole?.abilityRoleIds).toEqual(['Butler']);
+  history.push(info(4, grant, 'butler'));
+  expect(project('cannibal', history).myRole?.abilityRoleIds).toEqual(['Butler']);
+});
+
 it('clears old Boffin gifts after an identity change', () => {
   const entries = [info(1, { type: 'abilityGrant', role: 'empath', direction: 'received' }, 'boffin'),
     journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'monk', alignment: 'good' } })];

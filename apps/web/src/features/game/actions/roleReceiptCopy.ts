@@ -1,6 +1,8 @@
 import type { NightAction, RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
 import { rolePresentation } from './roleCopy';
+import { publicRoleDescription } from '@ticktale/content/roles';
+import { isFormulaOnly } from '@ticktale/characters/reference';
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const normalized = (id: string) => id.replaceAll('-', '').toLowerCase();
@@ -14,8 +16,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '该玩家';
   };
   const role = (id: string | undefined) => {
-    const known = snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
-      ?? Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
+    const known = (id && publicRoleDescription(id)?.name) || snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
+      || Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
     return known ?? '该角色';
   };
   const actor = action.cardRecipientIds?.length ? action.cardRecipientIds.map(name).join('、') : action.cardRecipientId ? name(action.cardRecipientId) : '该玩家';
@@ -78,19 +80,30 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
     case 'alignment': return info.alignment ? viewer === 'storyteller' ? `已告知${actor}阵营变更为${info.alignment === 'evil' ? '邪恶' : '善良'}阵营。` : '你的阵营变更为：' : undefined;
-    case 'roleInPlay': return normalized(info.sourceRoleId) === 'alchemist'
-      ? viewer === 'storyteller' ? `已向${actor}告知其获得了${role(info.roleId)}的能力。` : `你获得了${role(info.roleId)}的能力：`
-      : told(`${role(info.roleId)}在场`);
+    case 'roleInPlay':
+      if (normalized(info.sourceRoleId) !== 'alchemist') {
+        return viewer === 'storyteller' ? `已告知${actor}以下角色在场：` : '你得知以下角色在场：';
+      }
+      if (info.roleId && isFormulaOnly(info.roleId)) {
+        return viewer === 'storyteller' ? `已向${actor}展示以下炼金配方：` : '你的炼金配方是以下角色：';
+      }
+      return viewer === 'storyteller' ? `已告知${actor}获得了以下角色的能力：` : '你获得了以下角色的能力：';
     case 'preacherChosen': return viewer === 'storyteller'
       ? `已告知${actor}被传教士选中并失去了能力。`
       : '你被传教士选中，失去了能力。';
-    case 'abilityState': return viewer === 'storyteller'
-      ? `已告知${actor}能力状态变更。`
-      : '你的能力状态已变更：';
-    case 'abilityGrant': return viewer === 'storyteller'
-      ? `已告知${actor}：${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力。`
-      : `你${info.grantDirection === 'given' ? '授予' : '获得'}了${role(info.roleId)}的能力：`;
-    case 'teamRecognition': case 'evilRecognition': return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
+    case 'abilityState': return viewer === 'storyteller' && message?.type === 'abilityState'
+      ? `已告知${actor}能力已${message.active ? '恢复' : '失效'}。`
+      : info.text;
+    case 'abilityChoice': return `${viewer === 'storyteller' ? `已告知${actor}，` : '你得知'}${role(message?.type === 'abilityChoice' ? message.role : undefined)}选择了以下玩家：`;
+    case 'alignmentPlayers': return viewer === 'storyteller'
+      ? `已向${actor}展示以下${info.alignment === 'good' ? '善良' : '邪恶'}玩家：`
+      : `你得知以下玩家是${info.alignment === 'good' ? '善良' : '邪恶'}的：`;
+    case 'abilityGrant': return `${viewer === 'storyteller' ? `已告知${actor}` : '你'}${info.grantDirection === 'given' ? '授予' : '获得'}了以下角色的能力：`;
+    case 'teamRecognition': case 'evilRecognition':
+      if (info.messageType === 'teamRecognition' && normalized(info.sourceRoleId) === 'legion' && info.playerIds.length) {
+        return viewer === 'storyteller' ? `已向${actor}展示同组军团玩家：` : '与你同组的军团玩家是：';
+      }
+      return viewer === 'storyteller' ? `已向${actor}发送邪恶阵营互认信息：` : ownDemonRecognition ? '你得知了你的爪牙：' : '你得知了恶魔与其他爪牙：';
     // A bluff receipt does not expose whether its authorized roles were actually in play.
     case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';
     case 'lunaticChoice': return viewer === 'storyteller' ? `已向${actor}告知疯子的身份与选择：` : roles.length ? '你得知疯子的身份与今晚选择的角色：' : info.playerIds.length > 1 ? '你得知疯子的身份与今晚选择的目标：' : '你得知了疯子的身份：';

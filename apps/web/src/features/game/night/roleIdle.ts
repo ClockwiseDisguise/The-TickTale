@@ -10,7 +10,7 @@ function expectsChoice(id: string, night: number): boolean {
   switch (role.id) {
     case 'Ravenkeeper': case 'Godfather': case 'Zombuul': case 'Legion': return false;
     case 'Ogre': case 'Widow': return night === 1;
-    case 'Summoner': return night === 3;
+    case 'Summoner': return night === 2 || night === 3;
     case 'Lleech': case 'Pukka': return true;
     default: return night > 1 || (role.category !== 'demon' && !laterNights.has(role.id));
   }

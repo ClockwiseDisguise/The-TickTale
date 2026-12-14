@@ -7,7 +7,7 @@ import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { ChoiceResultCard } from '../night/NightInformation';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, diedToday, jugglerRemaining, unavailableReason, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerRemaining, ownAlchemistGuess, unavailableReason, type PublicClaimRoleId } from './declarations';
 import { RoleName } from '../text/GameText';
 import { playerName } from '../text/playerName';
 import { isPrivateVisit, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
@@ -15,12 +15,12 @@ import { isPrivateVisit, PrivateVisit, type PrivateVisitKind } from './PrivateVi
 export type DayAbilityKind =
   | PrivateVisitKind
   | 'Slayer' | 'Moonchild' | 'Klutz' | 'Gossip' | 'Juggler'
-  | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess';
+  | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess' | 'Alchemist';
 
 const OWN_DAY_ROLES = new Set<string>([
   'Artist', 'Savant', 'Fisherman', 'Puzzlemaster',
   'Slayer', 'Moonchild', 'Klutz', 'Gossip', 'Juggler',
-  'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader',
+  'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Alchemist',
 ]);
 
 function claimRole(kind: DayAbilityKind): PublicClaimRoleId | undefined {
@@ -42,6 +42,7 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   const firstDay = snapshot.dayAbilities?.find(ability => ability.role === 'juggler')?.firstDay ?? 1;
   for (const id of candidates) {
     if (!OWN_DAY_ROLES.has(id)) continue;
+    if (id === 'Alchemist' && (!ownAlchemistGuess(snapshot) || snapshot.dayStage !== 'complete' || !snapshot.executedToday)) continue;
     if (id === 'Moonchild' && !diedToday(snapshot)) continue;
     if (id === 'Klutz' && (me?.alive || !(diedToday(snapshot) || snapshot.dayAbilities?.some(item => item.role === 'klutz' && item.publiclyDead)))) continue;
     if (id === 'Juggler' && snapshot.round !== firstDay) continue;
@@ -57,7 +58,9 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
 type DayCardProps = Pick<PanelProps, 'snapshot' | 'begin' | 'send'>;
 
 export function DayAbilityCard({ kind, ...props }: DayCardProps & { kind: DayAbilityKind }) {
-  return isPrivateVisit(kind) ? <PrivateVisit {...props} kind={kind} /> : <DeclarationAbilityCard {...props} kind={kind} />;
+  const guess = kind === 'Alchemist' && props.snapshot.dayAbilities?.find(item => item.role === 'alchemist');
+  if (kind === 'Alchemist' && (!guess || !ownAlchemistGuess(props.snapshot))) return null;
+  return isPrivateVisit(kind) ? <PrivateVisit {...props} kind={kind} /> : <DeclarationAbilityCard key={guess ? guess.epoch : kind} {...props} kind={kind} />;
 }
 
 function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & { kind: Exclude<DayAbilityKind, PrivateVisitKind> }) {
@@ -96,7 +99,8 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     return seat ? playerName(seat.number, seat.name) : `${id}号`;
   };
 
-  const promptText = meta?.prompt.replace('{n}', String(limit)) ?? '';
+  const formula = kind === 'Alchemist' ? ownAlchemistGuess(snapshot) : undefined;
+  const promptText = meta?.prompt.replace('{n}', String(limit)).replace('{role}', formula?.name ?? '') ?? '';
   let choice: ReactNode = null;
   let submitLabel = meta?.submitLabel ?? '发动能力';
   let canSubmit = false;
@@ -167,7 +171,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     canSubmit = !disabledReason && teamGuesses.length > 0;
     onSubmit = () => { if (send({ type: 'alsaahirClaim', teamGuesses, intentId: crypto.randomUUID() })) { setSubmitted(true); } };
   } else {
-    const livingOnly = kind === 'Moonchild' || kind === 'Klutz';
+    const livingOnly = kind === 'Moonchild' || kind === 'Klutz' || kind === 'Alchemist';
     const label = livingOnly ? '选择一名存活玩家' : kind === 'Slayer' ? '选择猎手射击目标'
       : kind === 'Psychopath' ? '选择击杀目标' : '选择猜测的落难少女';
     const eligible = livingOnly ? living : seated;
@@ -176,6 +180,11 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     canSubmit = eligible.includes(target);
     onSubmit = () => {
       const intentId = crypto.randomUUID();
+      if (kind === 'Alchemist') {
+        const command = alchemistCommand(snapshot, formula?.tag, target, intentId);
+        if (command && send(command)) setSubmitted(true);
+        return;
+      }
       const accepted = kind === 'Psychopath'
         ? send({ type: 'customClaim', key: 'psychopath', text: target, intentId })
         : send({ type: ({ Slayer: 'slayerClaim', Moonchild: 'moonchildClaim', Klutz: 'klutzClaim', DamselGuess: 'damselGuess' } as const)[kind], id: target, intentId });

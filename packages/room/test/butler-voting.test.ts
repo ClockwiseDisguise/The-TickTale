@@ -169,15 +169,17 @@ it('keeps an unknown master locked and never reuses a choice from an earlier ide
 });
 
 it('keeps the master first-raise latch and counted ballot across a serialized Slayer interruption', async () => {
-  const { game, vote, finish } = await setup(); const current = await vote();
+  const { game, vote, finish, time } = await setup(); const current = await vote();
   game.setVote(2, current.id, true, false); game.setVote(2, current.id, false, false);
   game.setVote(1, current.id, true, false); game.advanceVote(current.id);
   const declaration = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 6, intentId: 'butler-pause' } }, { kind: 'player', seat: 3 });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
+  await expect.poll(() => game.snapshot(storyteller).pendingDeclarationReview?.actor).toBe(3);
   expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: true });
   expect(game.snapshot(owner).voting).toMatchObject({ cursor: 1, threshold: 3 });
-  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
+  await reviewDeclarationForTest(game);
+  await expect.poll(() => game.snapshot(storyteller).declarationPresentation?.stage).toBe('revealing');
+  time(game.snapshot(storyteller).declarationPresentation!.revealAt);
+  game.tick();
   await declaration;
   expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: true });
   finish(current.id); await current.operation;

@@ -3,7 +3,7 @@ import type { PlayerRef, PluginContext, RoleId } from '@ticktale/core';
 const pendingKey = 'marionette.deferred.pending';
 const identityKey = (seat: number) => `marionette.deferred.identity.${seat}`;
 
-function pending(ctx: PluginContext): boolean {
+export function pendingMarionette(ctx: {gameFlags: Pick<PluginContext['gameFlags'], 'get'>}): boolean {
   const value = ctx.gameFlags.get(pendingKey);
   return !!value && typeof value === 'object' && !Array.isArray(value) && 'reservedSeat' in value && typeof value.reservedSeat === 'number';
 }
@@ -39,17 +39,17 @@ function neighbors(ctx: PluginContext, demonSeat: number) {
 
 /** Dead Demon choices may already end the game; they do not require a spare living good neighbor. */
 export function deferredMarionetteDemonCandidates(ctx: PluginContext, candidates: readonly PlayerRef[]): readonly PlayerRef[] | undefined {
-  if (!pending(ctx) || ctx.ability.mode !== 'actual') return undefined;
+  if (!pendingMarionette(ctx) || ctx.ability.mode !== 'actual') return undefined;
   return candidates.filter(candidate => !candidate.alive || neighbors(ctx, candidate.seat).length > 0);
 }
 
 export async function resolveDeferredMarionette(ctx: PluginContext, demonSeat: number): Promise<void> {
-  if (!pending(ctx) || ctx.ability.mode !== 'actual') return;
+  if (!pendingMarionette(ctx) || ctx.ability.mode !== 'actual') return;
   const demon = ctx.players.find(player => player.seat === demonSeat);
-  if (!demon?.alive) return;
+  if (!demon || !(demon.actualAlive ?? demon.alive)) return;
   const candidates = neighbors(ctx, demonSeat);
   if (!candidates.length) throw new Error('延迟提线木偶：恶魔没有可加入的善良邻座，请重选恶魔');
-  const [selected] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '延迟提线木偶：选择恶魔的一名善良邻座加入游戏',
+  const [selected] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: `请选择${demonSeat}号的一名善良邻座成为提线木偶。`,
     candidates: candidates.map(player => ({ seat: player.seat, alive: player.alive })), count: { min: 1, max: 1 } });
   const target = candidates.find(player => player.seat === selected?.seat);
   if (!target) throw new Error('延迟提线木偶：必须选择恶魔的一名善良邻座');

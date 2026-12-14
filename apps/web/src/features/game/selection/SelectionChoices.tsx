@@ -15,6 +15,7 @@ type ChoiceProps = {
   count?: number;
   min?: number;
   allowedCounts?: readonly number[];
+  requiredIds?: readonly string[];
   allowedGroups?: string[][];
   currentCandidates?: Selection['currentCandidates'];
   label: string;
@@ -26,7 +27,7 @@ type ChoiceProps = {
   onChange(ids: string[]): void;
 };
 
-function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedCounts, allowedGroups, currentCandidates,
+function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedCounts, requiredIds, allowedGroups, currentCandidates,
   label, title = label, decisionId, roleField, disabled = false, onChange, onCancel, connected, renderToken
 }: Omit<ChoiceProps, 'snapshot'> & { kind: Selection['kind']; connected: boolean; renderToken(id: string | undefined, index: number): ReactNode }) {
   const descriptionId = useId();
@@ -37,7 +38,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       (!allowedGroups || allowedGroups.some(group => group.includes(id) && valid.every(other => group.includes(other))))) valid.push(id);
   }
   const picks = valid;
-  const request = { kind, count, min, allowedCounts, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
+  const request = { kind, count, min, allowedCounts, requiredIds, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
   const latest = useRef({ request, disabled, onChange, picks, connected });
   latest.current = { request, disabled, onChange, picks, connected };
   const previous = selected.filter(Boolean);
@@ -63,7 +64,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
         const current = latest.current;
         if (current.disabled || current.request.decisionId !== decisionId) return;
         // Individual picks update the draft before it reaches a submittable count.
-        if (selectionReady({ ...current.request, min: 0, allowedCounts: undefined, selected: ids })) current.onChange(ids);
+        if (selectionReady({ ...current.request, min: 0, allowedCounts: undefined, requiredIds: undefined, selected: ids })) current.onChange(ids);
       },
       cancel() {
         const current = latest.current;

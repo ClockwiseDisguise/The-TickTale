@@ -10,6 +10,8 @@ export interface InformationOutcome {
   readonly truthful?: readonly GameInformation[];
   /** A filter or mandatory registration can remove the unmodified reading from the draft. */
   readonly unmodified?: { readonly truthful: readonly GameInformation[]; readonly arbitrary?: boolean };
+  /** For a mixed reading, check which individual changes are actually needed. */
+  readonly withoutChange?: (queryId: string) => { readonly truthful: readonly GameInformation[]; readonly arbitrary?: boolean };
   /** A role-specific solver may bind evidence to only the assertions it solved. */
   readonly messages?: readonly GameInformation[];
   readonly arbitrary?: boolean;
@@ -63,7 +65,7 @@ export async function registrationOutcomesByQuery(ctx: PluginContext, plan: Regi
         || !Number.isSafeInteger(answer.candidateIndex) || Number(answer.candidateIndex) < 0 || Number(answer.candidateIndex) >= values.length) throw new Error('invalid information filter');
       return { planId: plan.id, revision: plan.revision, queryId: query.id, candidateIndex: Number(answer.candidateIndex) };
     } };
-    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: '登记候选较多，请先收窄本次私密候选；尚未写入登记或发送信息',
+    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: `这次把${query.targetSeat}号视为哪种${query.reading === 'alignment' ? '阵营' : '身份'}？`,
       form: { type: 'informationPlanFilter', planId: plan.id, revision: plan.revision, queryId: query.id, targetSeat: query.targetSeat, reading: query.reading, candidates: values }, schema });
     await current();
     candidates.set(query.id, [values[answer.candidateIndex]!]);
@@ -81,7 +83,8 @@ export async function registrationOutcomesByQuery(ctx: PluginContext, plan: Regi
     if (!query) {
       const result = read(identities);
       const reference = result.truthful[0] ?? fallback;
-      if (reference) results.push({ reference, ...result, choices, ...(unmodified ? { unmodified } : {}), ...(!result.truthful.length ? { referenceKnown: false as const } : {}) });
+      const withoutChange = (queryId: string) => read(new Map(identities).set(queryId, plan.queries.find(query => query.id === queryId)!.actual));
+      if (reference) results.push({ reference, ...result, choices, withoutChange, ...(unmodified ? { unmodified } : {}), ...(!result.truthful.length ? { referenceKnown: false as const } : {}) });
       return;
     }
     for (const identity of candidates.get(query.id)!) {
@@ -106,6 +109,7 @@ export async function planInformation(ctx: PluginContext, options: {
   readonly defaultOnlyWhenUnique?: true;
   readonly registrationEquivalence?: (identity: RegisteredIdentity) => string;
   readonly reads: Parameters<PluginContext['registration']['prepare']>[0];
+  readonly referenceDetails?: Record<string, unknown>;
   readonly evaluate: (identities: ReadonlyMap<number, RegisteredIdentity>) => readonly GameInformation[] | { readonly truthful: readonly GameInformation[]; readonly arbitrary: boolean };
   readonly messages: readonly GameInformation[];
   readonly consideredSeats?: number[];
@@ -177,6 +181,22 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
     const trueWithoutChanges = unmodified.truthful.some(message => informationEqual(message, row.message));
     return forced ? trueWithoutChanges : !trueWithoutChanges;
   }).map(row => row.message);
+  // Keep the evidence tied to the exact reading, including non-default answers on replay.
+  const registrationFactors = rows.flatMap(row => {
+    if (!registrationResults.includes(row.message)) return [];
+    return row.variants.flatMap(id => {
+      const variant = byId.get(id)!;
+      if (variant.changes.length < 2) return [];
+      const revert = options.outcomes.find(candidate => candidate.choices === variant.choices)?.withoutChange;
+      if (!revert) return [];
+      const seats = variant.changes.filter(change => {
+        const reverted = revert(change.queryId!);
+        const trueWithout = reverted.truthful.some(value => informationEqual(value, row.message));
+        return !reverted.arbitrary && (forced ? trueWithout : !trueWithout);
+      }).map(change => change.targetSeat);
+      return seats.length < variant.changes.length ? [{ message: row.message, changes: variant.changes, seats }] : [];
+    });
+  });
   const defaultOptionId = planOptions.length === 1 ? planOptions[0]!.id : undefined;
   const plan: InformationPlan = { id, revision: registration.revision, actionId: ctx.action.id!, options: planOptions, defaultVariantByOption,
     ...(defaultOptionId ? { defaultOptionId } : {}) };
@@ -195,7 +215,8 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
     reference: { reason, ...(options.actual ? { truth: options.actual } : {}),
       ...(reason === 'malady' && impairment ? { impairment } : {}),
       ...(constrained && exemptVariants.size ? { exemptVariants: form.registrationVariants.filter(variant => exemptVariants.has(variant.id)) } : {}),
-      ...(registrationResults.length ? { registrationResults } : {}), ...(options.referenceDetails ?? {}) } });
+      ...(registrationResults.length ? { registrationResults } : {}),
+      ...(registrationFactors.length ? { registrationFactors } : {}), ...(options.referenceDetails ?? {}) } });
   const selected = resolveInformationPlanAnswer(plan, answer);
   const row = rows[planOptions.findIndex(option => option.id === selected.id)]!;
   const variant = byId.get(answer.registrationVariantId ?? defaultVariantByOption[selected.id] ?? row.variants[0]!)!;

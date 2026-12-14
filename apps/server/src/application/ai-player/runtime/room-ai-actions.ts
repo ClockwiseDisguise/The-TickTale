@@ -160,6 +160,7 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
       case 'chooseOption': task = { kind: 'ability', ...origin, prompt, options: (decision.options ?? []).map(option => ({ id: option.id, description: option.label })), allowSkip: false }; break;
       case 'chooseRole': task = { kind: 'chooseRole', ...origin, prompt, candidates: decision.roles, allowSkip: decision.allowNone }; break;
       case 'choosePlayer': task = { kind: 'choosePlayers', ...origin, prompt, candidates, min, max,
+        ...(decision.requiredSeats ? { requiredSeats: [...decision.requiredSeats] } : {}),
         ...(decision.allowedCounts ? { allowedCounts: [...decision.allowedCounts] } : {}) }; break;
       case 'chooseAlignment': task = { kind: 'chooseAlignment', prompt, candidates: ['good', 'evil'] }; break;
       default: continue;
@@ -326,7 +327,9 @@ export function defaultAnswer(task: PlayerActionTask, context?: PlayerContext, r
         }
         return 0;
       };
-      const seats: number[] = [];
+      const seats = [...new Set(task.requiredSeats)];
+      if (seats.length > task.min || seats.some(seat => !candidates.includes(seat))) return;
+      for (const seat of seats) candidates.splice(candidates.indexOf(seat), 1);
       while (seats.length < task.min) {
         const best = Math.min(...candidates.map(rank));
         const seat = pick(candidates.filter(seat => rank(seat) === best))!;

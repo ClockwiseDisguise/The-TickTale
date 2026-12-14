@@ -1,11 +1,24 @@
 import type { JsonValue } from '../domain/json.js';
 import type { GameInformation } from '../journal/index.js';
+import { z } from 'zod';
 
 /** Public meaning explicitly supplied for this chooser's operation, not hidden progress. */
-export interface ChoicePresentation {
-  readonly choiceOperation?: 'exchange' | 'kill';
-  readonly choiceIndex?: number;
-  readonly choiceTotal?: number;
+export const choicePresentationSchema = z.strictObject({
+  choiceOperation: z.enum(['exchange', 'kill']).optional(),
+  choiceIndex: z.number().int().min(1).max(20).optional(),
+  choiceTotal: z.number().int().min(1).max(20).optional(),
+  choiceContext: z.string().min(1).max(80).optional(),
+});
+export type ChoicePresentation = Readonly<z.infer<typeof choicePresentationSchema>>;
+
+/** Allowlist only the fields shared by the prompt, seat receipt and review. */
+export function choicePresentationFor(source: ChoicePresentation, concealSource = false): ChoicePresentation {
+  return {
+    ...(source.choiceOperation ? { choiceOperation: source.choiceOperation } : {}),
+    ...(source.choiceIndex !== undefined ? { choiceIndex: source.choiceIndex } : {}),
+    ...(source.choiceTotal !== undefined ? { choiceTotal: source.choiceTotal } : {}),
+    ...(!concealSource && source.choiceContext ? { choiceContext: source.choiceContext } : {}),
+  };
 }
 
 /** Truth-side causal identity. Player projections must allocate their own identity. */

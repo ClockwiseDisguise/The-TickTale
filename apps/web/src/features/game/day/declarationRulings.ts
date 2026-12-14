@@ -19,6 +19,7 @@ const impairedCopy: Partial<Record<PublicClaimRoleId, string>> = {
 };
 
 function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: DeclarationClaim, details: Details) {
+  if (role === 'Alchemist') return isStoryteller(snapshot) ? details.reviewEffect : undefined;
   const name = CLAIM_META[role].title;
   if (role === 'Damsel' && claim.type === 'roleGuess' && isStoryteller(snapshot)) {
     const seat = snapshot.seats.find(item => item.number === claim.guesses[0]?.target);
@@ -34,6 +35,7 @@ function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: Decl
   if (details.eligible === false && details.remaining !== undefined) return `${name}当前无法使用能力，本次声明不会生效。`;
   const state = details.poisoned ? '中毒' : details.drunk ? '醉酒' : undefined;
   if (state && impairedCopy[role]) return `${name}已${state}，${impairedCopy[role]}`;
+  return details.reviewEffect;
 }
 
 function preferred(query: Query, matches: (candidate: Identity) => boolean) {

@@ -106,6 +106,7 @@ export const decisionSchema = z.strictObject({
   presentation: actionPresentationRefSchema.optional(),
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
+  requiredSeats: z.array(seatSchema).min(1).max(20).optional(),
   allowedCounts: z.array(z.number().int().min(0).max(20)).max(21).optional(),
   grantedByOther: z.literal(true).optional(),
   reselect: z.literal(true).optional(),
@@ -126,9 +127,15 @@ export const decisionSchema = z.strictObject({
   allowNone: z.boolean(), noneType: z.string().max(40).optional(), reference: z.json().optional(),
 }).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
+  const required = decision.requiredSeats;
+  if (required && (decision.kind !== 'choose' || decision.type !== 'choosePlayer' || !decision.ownerSeat
+    || new Set(required).size !== required.length || required.some(seat => !decision.candidates.includes(seat))
+    || required.length > decision.min || decision.min > new Set(decision.candidates).size)) {
+    ctx.addIssue({ code: 'custom', path: ['requiredSeats'], message: 'inconsistent required player seats' });
+  }
   if ((decision.type === 'chooseOption') !== (decision.options !== undefined) || (decision.group !== undefined && decision.kind !== 'choose')
     || (decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
-    || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined)
+    || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined || decision.choiceContext !== undefined)
       && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
     || (decision.choiceIndex !== undefined && decision.choiceTotal !== undefined && decision.choiceIndex > decision.choiceTotal)
     || (decision.grantedByOther && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
@@ -208,8 +215,9 @@ export const declarationRegistrationAnswerSchema = z.strictObject({planId:inform
   choices:z.array(z.strictObject({queryId:informationPlanId,identity:declarationRegisteredIdentitySchema})).min(1).max(20)});
 export const declarationReviewDetailsSchema = z.strictObject({ id:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),actor:seatSchema,day:z.number().int().positive(),
   stage:z.enum(['preparing','review','settling']), ability:identifierSchema.optional(), actualRole:identifierSchema,alive:z.boolean(),drunk:z.boolean(),poisoned:z.boolean(),eligible:z.boolean().optional(),
-  remaining:z.number().int().nonnegative().safe().optional(),registrationPlan:declarationRegistrationPlanSchema.optional() });
-export const dayAbilitySchema = z.strictObject({ role:identifierSchema, epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
+  remaining:z.number().int().nonnegative().safe().optional(),registrationPlan:declarationRegistrationPlanSchema.optional(),
+  reviewEffect:z.string().min(1).max(500).optional() });
+export const dayAbilitySchema = z.strictObject({ role:identifierSchema, guessRole:identifierSchema.optional(), epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
 export const gameSchema = z.strictObject({
   actionCards: z.array(actionCardSchema).max(2000).optional(),
   phaseCompletions: z.array(phaseCompletionSchema).max(20).optional(),

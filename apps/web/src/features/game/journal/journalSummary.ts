@@ -109,7 +109,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, star
   if (reader.selfSeat !== undefined && !reader.storyteller) {
     const ownReceipts = receipts.filter(item => item.recipientSeat === reader.selfSeat);
     if (ownReceipts.length > 1) {
-      return `你得知，${ownReceipts.map(item => informationText(item.actualMessage, reader.selfSeat, reader)).join('；')}。`;
+      return `你得知，${ownReceipts.map(item => informationText(item.actualMessage, reader.selfSeat, reader, item.displayRole)).join('；')}。`;
     }
     const single = entries.find(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === reader.selfSeat);
     if (single) return compactEntry(single, reader);
@@ -117,7 +117,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, star
 
   // Keep each recipient's authorized candidate list; another audience may have a different projection.
   if (receipts.some(item => item.actualMessage.type === 'teamRecognition')) {
-    return receipts.map(item => `${subject(item.recipientSeat, undefined, reader)}得知，${informationText(item.actualMessage, item.recipientSeat, reader)}。`).join('');
+    return receipts.map(item => `${subject(item.recipientSeat, undefined, reader)}得知，${informationText(item.actualMessage, item.recipientSeat, reader, item.displayRole)}。`).join('');
   }
 
   const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat ?? evilRec?.recipientSeat ?? bluffsRec?.recipientSeat;
@@ -197,7 +197,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
       const choiceEvents = entries.flatMap(entry =>
         (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') && entry.event.chooserSeat === owner ? [entry.event] : []);
       const prefix = combinedChoicesClause(choiceEvents, reader, roleOverride) ?? who;
-      const body = ownReceipts.map(item => informationText(item.event.actualMessage, owner, reader)).join('；');
+      const body = ownReceipts.map(item => informationText(item.event.actualMessage, owner, reader, item.event.displayRole)).join('；');
       return `${prefix}${choiceEvents.length ? '，得知' : '得知，'}${body}。`;
     }
     return entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' || entry.event.type === 'information.received')
@@ -209,7 +209,8 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const owner = receipt.recipientSeat;
   const sameOwner = actorSeat === undefined ? receiptEntry.actorSeat === undefined || receiptEntry.actorSeat === owner : actorSeat === owner;
   const message = receipt.actualMessage;
-  if (message.type === 'identity' || ['evilRecognition', 'teamRecognition'].includes(message.type) || message.type === 'demonBluffs') {
+  if (message.type === 'identity' || message.type === 'abilityGrant' || ['evilRecognition', 'teamRecognition'].includes(message.type) || message.type === 'demonBluffs'
+    || message.type === 'roleInPlay' && receipt.displayRole?.toLowerCase() === 'alchemist') {
     return compactEntry(receiptEntry, reader);
   }
 
@@ -250,7 +251,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     : message.type === 'dreamerRoles' && sameTargets ? `对方是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`
     : message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
     : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}`
-    : message.type === 'roleInPlay' && sameOwner && (displayRole ?? start?.role)?.toLowerCase() === 'alchemist' ? `获得了${journalRoleName(message.role)}的能力` : actual;
+    : actual;
   let normal = `${prefix}${matchingChoices.length ? '，' : ''}得知，${learned}。`;
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {
     normal = `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;

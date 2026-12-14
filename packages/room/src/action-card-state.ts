@@ -1,4 +1,4 @@
-import { gameInformationSchema } from '@ticktale/core';
+import { choicePresentationFor, gameInformationSchema } from '@ticktale/core';
 import type { ActionCard, ActionPresentationRef, ChoicePresentation, CardContent, CardFamily, CardStage, JournalEntry,
   PendingDecision, PhaseCompletion, PhaseKey, StorytellerCardDetails } from '@ticktale/core';
 
@@ -13,11 +13,6 @@ type Source = ChoicePresentation & { actorSeat?: number; roleId?: string; presen
 const phaseOf = ({ phase, day }: Clock): PhaseKey => phase === 'night' ? `N${day + 1}` : `D${day}`;
 const keyOf = (ref: ActionPresentationRef) => `${ref.actionId}:step:${ref.stepIndex}`;
 const terminal = new Set<CardStage>(['settled', 'completed', 'delivered', 'skipped', 'failed']);
-const choicePresentationFor = (source: ChoicePresentation): ChoicePresentation => ({
-  ...(source.choiceOperation ? { choiceOperation: source.choiceOperation } : {}),
-  ...(source.choiceIndex !== undefined ? { choiceIndex: source.choiceIndex } : {}),
-  ...(source.choiceTotal !== undefined ? { choiceTotal: source.choiceTotal } : {}),
-});
 
 /** An observational projection. Only delivered seat events enter the player branch. */
 export function createActionCardState(perceived: (seat: number) => string | undefined,

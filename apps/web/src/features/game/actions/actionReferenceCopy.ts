@@ -1,5 +1,7 @@
 import type { NightAction } from '../model';
+import { isFormulaOnly } from '@ticktale/characters/reference';
 import { roleById } from '../../../shared/roles/catalog';
+import { journalRoleName } from '@ticktale/characters/journal-text';
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const actionLabels: Readonly<Record<string, string>> = {
@@ -11,7 +13,7 @@ const actionLabels: Readonly<Record<string, string>> = {
   'kill-character': '袭击角色', observe: '夜间观察', exorcise: '驱魔', 'guess-role': '猜测角色',
   inebriate: '使角色醉酒', exchange: '交换角色', resurrect: '复活目标', charm: '舞蛇查验',
   friend: '选择朋友', gainAbility: '获得能力', selfDrunk: '选择自醉', reveal: '展示守夜人', summon: '召唤恶魔', liveOrDie: '生死选择', caretaking: '确定照看者',
-  convert: '转变阵营', changeAlignment: '改变自身阵营', revealKing: '展示国王', introduceDamsel: '告知落难少女在场', learnAbility: '告知获得的能力', grantAbility: '告知授予的能力', twinRecognition: '双子互认', changeCharacters: '更换角色', nightBenefit: '相克夜间效果',
+  convert: '转变阵营', changeAlignment: '改变自身阵营', revealKing: '展示国王', introduceDamsel: '告知落难少女在场', learnAbility: '告知获得的能力', grantAbility: '告知授予的能力', twinRecognition: '双子互认', changeCharacters: '更换角色', nightBenefit: '确认选择',
 };
 
 export type ConfirmationPresentation = {
@@ -39,7 +41,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   // A Slayer's reference.role is private actual identity, not a role selected by
   // the actor. Only these explicit operations carry a chosen role parameter.
   const selectedRole = operation === 'kill-character' ? reference.chosenRole : operation === 'guess-role' ? reference.guessedRole
-    : ['madness', 'transform', 'inebriate', 'gainAbility', 'summon', 'learnAbility', 'grantAbility', 'nightBenefit', 'reviewChoice'].includes(operation) ? reference.role : undefined;
+    : ['madness', 'transform', 'inebriate', 'gainAbility', 'summon', 'learnAbility', 'grantAbility', 'reviewChoice'].includes(operation) ? reference.role : undefined;
   const assignment = ['changeCharacters', 'assignMinions', 'reconfigure'].includes(operation);
   const roleIds = assignment && Array.isArray(reference.roles) ? reference.roles.filter((role): role is string => typeof role === 'string') : typeof selectedRole === 'string' && selectedRole ? [selectedRole] : [];
   if (reference.outcome === 'passed') {
@@ -65,18 +67,25 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;
     case 'selfDrunk': prompt = '街头风琴手今晚的选择是：'; break;
     case 'reveal': prompt = `${name}选择向该玩家展示守夜人身份：`; break;
-    case 'summon': prompt = `${name}选择将该玩家变为以下恶魔角色：`; break;
+    case 'summon': prompt = reference.storytellerTarget ? '请确认你选的玩家和召唤师选的恶魔角色：' : `${name}选择将该玩家变为以下恶魔角色：`; break;
     case 'liveOrDie': prompt = `${name}依次选择了以下三名玩家：`; break;
     case 'caretaking': prompt = '爪牙选择由该玩家照看小怪宝：'; break;
     case 'convert': prompt = '灵言师的秘密词已被说出，请确认该玩家变为邪恶：'; break;
     case 'changeAlignment': prompt = `${name}将变为${reference.alignment === 'evil' ? '邪恶' : '善良'}阵营：`; break;
     case 'revealKing': prompt = '请向以下恶魔展示国王身份：'; break;
     case 'introduceDamsel': prompt = '请告知以下爪牙，落难少女在场：'; break;
-    case 'learnAbility': prompt = `${name}将得知自己获得的能力：`; break;
+    case 'learnAbility':
+      prompt = typeof reference.role === 'string' && isFormulaOnly(reference.role)
+        ? '请向炼金术士展示这份配方，该角色原本的能力不会一并获得。' : `${name}将得知自己获得的能力：`;
+      break;
     case 'grantAbility': prompt = '请告知本次授予恶魔的能力：'; break;
     case 'twinRecognition': prompt = '请向双子展示彼此的身份：'; break;
     case 'changeCharacters': prompt = '帽匠死亡，邪恶玩家选择更换以下角色：'; break;
-    case 'nightBenefit': prompt = '请确认利维坦相克的夜间效果：'; break;
+    case 'nightBenefit': {
+      const rule = typeof reference.role === 'string' ? journalRoleName(reference.role) : undefined;
+      prompt = rule ? `按${rule}的相克规则，利维坦选择了：` : '利维坦今晚选择了：';
+      break;
+    }
     case 'kill': {
       const attackNumber = typeof reference.attackNumber === 'number' && Number.isSafeInteger(reference.attackNumber) && reference.attackNumber > 0 ? reference.attackNumber : undefined;
       prompt = attackNumber ? `${name}第 ${attackNumber} 次选择杀害：`
@@ -93,7 +102,8 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'madness': prompt = madnessRuling ? '请判断这名玩家是否遵守了疯狂要求，并决定是否处决。'
       : accusation ? `${targetSeats[0]}号明天要努力让大家相信${targetSeats[1]}号是邪恶的。`
       : `${name}让这名玩家明天疯狂扮演以下角色：`; break;
-    case 'transform': prompt = `${name}选择变更角色：`; break;
+    case 'transform': prompt = typeof reference.originalTarget === 'number'
+      ? '请确认你选定的玩家和将要变成的角色：' : `${name}选择变更角色：`; break;
     case 'fear': prompt = `${name}选择了恐惧目标：`; break;
     case 'charge': prompt = `${name}今晚的选择是：`; break;
     case 'kill-character': prompt = `${name}选择袭击角色：`; break;
@@ -116,6 +126,9 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const historyPrompt = madnessRuling ? actual.type === 'execution.resolved' ? '疯狂裁定触发处决：'
     : executionDecision === true ? '疯狂裁定决定处决：'
     : executionDecision === false ? '疯狂裁定决定不处决：' : '疯狂裁定已结算：'
+    : operation === 'summon' && reference.storytellerTarget ? '你选择了玩家，召唤师选择了恶魔角色：'
+    : operation === 'transform' && typeof reference.originalTarget === 'number' ? '你最终选定的玩家和角色是：'
+    : operation === 'learnAbility' && typeof reference.role === 'string' && isFormulaOnly(reference.role) ? '炼金术士看到的配方是：'
     : operation === 'recognition-blocked' ? '今晚恶魔与爪牙未相认。'
     : operation === 'selfDrunk' ? '街头风琴手当晚的选择是：'
     : operation === 'settle-poison' ? `${name}昨晚下毒的目标是：`
@@ -127,6 +140,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     ...(assignment && targetSeats.length > 0 && roleIds.length === targetSeats.length ? { pairedRoles: true } : {}),
     ...(accusation ? { playerLabels: ['指认者', '被指认者'] } : {}),
     ...(operation === 'charge' ? { emptyChoiceText: '蓄力' } : {}),
+    ...(operation === 'nightBenefit' ? { buttonLabel: '确认选择' } : {}),
     ...(operation === 'recognition-blocked' ? { emptyChoiceText: '今晚不相认' } : {}),
     ...(operation === 'selfDrunk' ? { emptyChoiceText: reference.drunk ? '醉酒至黄昏' : '保持清醒' } : {}),
     ...(['host', 'preach', 'rescue', 'assignMinions', 'reconfigure'].includes(operation) ? { buttonLabel: actionLabels[operation] } : {}),

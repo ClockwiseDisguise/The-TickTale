@@ -1,5 +1,5 @@
 import { createCharacterRegistry, officialCharacters } from '@ticktale/characters';
-import { expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, SETUP_TEAMS, validateSetup } from '@ticktale/core';
+import { expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
 import type { CharacterRegistry, SetupPreset } from '@ticktale/core';
 import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from '@ticktale/protocol';
 
@@ -68,20 +68,14 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
   };
   readiness.canStart = readiness.scriptSelected && readiness.seatCountInRange && readiness.allSeatsOccupied && readiness.allSeatsPreset && readiness.assignmentValid;
   const feasibleRoles = script ? feasibleSetupRoles(script, seatCount, registry) : new Set<string>();
-  const presetCandidates = seats.map(seat => ({ seat, roles: (script?.roles ?? []).filter(role => {
-    if (!feasibleRoles.has(role)) return false;
-    const character = registry.get(role);
-    if (!character || !SETUP_TEAMS.includes(character.team as typeof SETUP_TEAMS[number])) return false;
-    const other = rolePresets.filter(preset => preset.seat !== seat);
-    if (other.some(preset => preset.role === role)) return false;
-    const expected = expectedSetupCompositionForSeats(seatCount, [...other, { seat, role }], registry);
-    return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as keyof typeof expected];
-  }) }));
+  const presetCandidates = seats.map(seat => ({ seat, roles: script
+    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: rolePresets })] : [] }));
   return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
-    distribution: { current, target: expectedSetupCompositionForSeats(seatCount, rolePresets, registry) },
+    distribution: { current, target: expectedSetupCompositionForSeats(seatCount, rolePresets, registry, script?.roles) },
     setupIssues: [...validation?.issues ?? []],
     pendingChoices: rolePresets.flatMap(preset => [
-      ...preset.requirements.filter(item => !item.value).map(item => ({ seat: preset.seat, requirementId: item.id, prompt: item.prompt })),
+      ...preset.requirements.filter(item => !item.value && !registry.get(preset.role)?.setup?.requirements?.find(rule => rule.id === item.id)?.optional)
+        .map(item => ({ seat: preset.seat, requirementId: item.id, prompt: item.prompt })),
       ...(preset.outsiderAdjustmentOptions && preset.outsiderAdjustment === undefined
         ? [{ seat: preset.seat, requirementId: 'outsider-adjustment', prompt: '调整外来者数量' }] : []),
     ]),

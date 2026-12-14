@@ -145,7 +145,11 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
       const max = integer(task.max, min);
       const allowedCounts = task.allowedCounts === undefined ? undefined : array(task.allowedCounts, count => integer(count, min));
       if (!validPlayerCountRange({ min, max, allowedCounts })) throw new Error('无效的目标数量约束');
-      return { ...instruction, ...origin, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)), min, max,
+      const candidates = array(task.candidates, seat => integer(seat));
+      const requiredSeats = task.requiredSeats === undefined ? undefined : array(task.requiredSeats, seat => integer(seat));
+      if (requiredSeats && (requiredSeats.length > min || new Set(requiredSeats).size !== requiredSeats.length
+        || requiredSeats.some(seat => !candidates.includes(seat)))) throw new Error('必选玩家与可选范围不符');
+      return { ...instruction, ...origin, kind: task.kind, candidates, min, max, ...(requiredSeats && { requiredSeats }),
         ...(allowedCounts && { allowedCounts }) };
     }
     case 'chooseRole':

@@ -138,13 +138,14 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
+  const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
   const confirmation = copyViewer === 'storyteller' && action.decisionType === 'confirmation' && action.cardReference
     ? confirmationPresentation(action, source?.number) : undefined;
   const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer');
   const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
-    : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!info!.sourceRoleId && !(info!.messageType === 'alignment' && info!.alignment))} />
+    : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.sourceRoleId && !(info!.messageType === 'alignment' && info!.alignment))} />
     : content?.type === 'statement' ? <p>{content.text}</p>
     : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '你已完成今晚的魔典查看' : '你正在查看今晚的魔典')} seats={snapshot.seats} /></p></div>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)

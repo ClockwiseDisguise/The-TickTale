@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { GameInformation } from '@ticktale/core';
 import type { NightAction } from '../../src/features/game/model';
-import { informationContent } from '../../src/features/game/journal/journalRendering';
+import { informationContent, informationReceipt } from '../../src/features/game/journal/journalRendering';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { informationText } from '../../src/features/game/journal/summaryText';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
@@ -25,6 +25,42 @@ function seats() { return playerSnapshot().seats.map(seat => ({ ...seat, id: Str
 function action(value: GameInformation): NightAction {
   return { ...targetAction(), roleId: '__recognition', actorId: '1', stage: 'complete', status: 'done', information: receipt(value), content: { type: 'information', message: value } };
 }
+
+it.each([
+  [{ type: 'abilityGrant', role: 'scarlet-woman', direction: 'received' }, '', '红唇女郎', '你获得了以下角色的能力：', '你获得了红唇女郎的能力。'],
+  [{ type: 'abilityGrant', role: 'butler', direction: 'received' }, 'cannibal', '管家', '你获得了以下角色的能力：', '你获得了管家的能力。'],
+  [{ type: 'abilityGrant', role: 'golem', direction: 'given' }, 'boffin', '魔像', '你授予了以下角色的能力：', '你授予了魔像的能力。'],
+  [{ type: 'roleInPlay', role: 'widow' }, '', '寡妇', '你得知以下角色在场：', '寡妇在场。'],
+  [{ type: 'roleInPlay', role: 'spy' }, 'alchemist', '间谍', '你的炼金配方是以下角色：', '你的配方是间谍，没有间谍的能力。'],
+  [{ type: 'roleInPlay', role: 'widow' }, 'alchemist', '寡妇', '你的炼金配方是以下角色：', '你的配方是寡妇，没有寡妇的能力。'],
+  [{ type: 'roleInPlay', role: 'mastermind' }, 'alchemist', '主谋', '你的炼金配方是以下角色：', '你的配方是主谋，没有主谋的能力。'],
+  [{ type: 'roleInPlay', role: 'marionette' }, 'alchemist', '提线木偶', '你的炼金配方是以下角色：', '你的配方是提线木偶，没有提线木偶的能力。'],
+] as const)('shows a single role token and preserves the private receipt in history for %j (%s)', (value, source, name, prompt, text) => {
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', actualMessage: value,
+    ...(source ? { displayRole: source } : {}) }, { actionId: 'delivery' });
+  if (entry.event.type !== 'information.received') throw new Error('missing receipt');
+  const information = informationReceipt({ ...entry, event: entry.event }, 'seat1');
+  expect(information.text).toBe(text);
+  const current = { ...action(value), roleId: information.sourceRoleId, information };
+  const { container } = render(<ActionCard action={current} snapshot={playerSnapshot()} host={false} begin={() => {}} send={vi.fn()} now={0} />);
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe(prompt);
+  expect(container.querySelector('.information-card__label')?.textContent).toBe(name);
+  expect(container.querySelector('.information-card__description')).toBeNull();
+  expect(container.textContent).not.toContain('瘟疫医生');
+  expect(summarizeJournal([entry], { selfSeat: 1 }).map(row => row.text).join('')).toContain(text);
+});
+
+it('shows only the delivered Legion group in the action and its journal', () => {
+  const value = { ...message, audience: 'demon' as const, minions: [] };
+  const information = informationContent(value, { ...receipt(), sourceRoleId: 'Legion', recognition: undefined });
+  const current = { ...action(value), roleId: 'Legion', information };
+  const { container } = render(<ActionCard action={current} snapshot={playerSnapshot({ seats: seats() })} host={false} begin={() => {}} send={vi.fn()} now={0} />);
+  expect(container.textContent).toContain('同组');
+  expect(container.textContent).toContain('玩家3');
+  expect(container.textContent).not.toMatch(/没有爪牙|玩家2|魔术师/);
+  const entry = journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'ability', displayRole: 'legion', actualMessage: value });
+  expect(summarizeJournal([entry], { selfSeat: 1 })[0]?.text).toContain('同组军团玩家是1号和3号');
+});
 
 it('maps every authorized demon candidate and never designates a single true Demon', () => {
   const info = receipt();

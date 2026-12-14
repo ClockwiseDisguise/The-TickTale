@@ -16,6 +16,32 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('checks actual Heretic conflicts in both directions and releases a replaced seat', () => {
+    const snapshot = lobby(6);
+    snapshot.setup.script!.roles = ['washerwoman', 'investigator', 'empath', 'heretic', 'butler', 'spy', 'poisoner', 'imp', 'lleech'];
+    const draft = createPreparationDraft(snapshot);
+    const options = (seat: number) => draft.inspect().presetCandidates![seat - 1]!.roles;
+    expect(options(1)).toEqual(expect.arrayContaining(['heretic', 'spy', 'lleech']));
+    draft.preset(1, 'heretic');
+    expect(options(2)).not.toContain('spy');
+    expect(options(2)).not.toContain('lleech');
+    draft.preset(2, 'spy');
+    expect(draft.read().rolePresets).toEqual([{seat: 1, role: 'heretic'}]);
+    draft.preset(1, 'spy');
+    expect(options(2)).not.toContain('heretic');
+    draft.preset(1, 'poisoner');
+    expect(options(2)).toContain('heretic');
+  });
+
+  it('offers three Village Idiot tokens and validates the resulting assignment', () => {
+    const snapshot = lobby(8);
+    snapshot.setup.script!.roles = ['villageidiot', 'investigator', 'empath', 'washerwoman', 'butler', 'poisoner', 'imp'];
+    const draft = createPreparationDraft(snapshot);
+    ['villageidiot', 'villageidiot', 'villageidiot', 'investigator', 'empath', 'butler', 'poisoner', 'imp']
+      .forEach((role, i) => draft.preset(i + 1, role));
+    expect(draft.inspect().presetCandidates![3]!.roles).not.toContain('villageidiot');
+    expect(draft.inspect().readiness.canStart).toBe(true);
+  });
   it('lets a prepared Alchemist Godfather select an adjustment and clears it when changing ability', () => {
     const snapshot = lobby(6);
     snapshot.setup.script!.roles = ['alchemist', 'godfather', 'xaan', 'baron', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp', 'butler', 'saint'];
@@ -74,8 +100,16 @@ describe('local preparation boundary', () => {
   });
 
   it.each(Array.from({ length: 11 }, (_, i) => i + 5))('checks %i seats and only generates valid complete assignments', count => {
-    const draft = createPreparationDraft(lobby(count));
-    // The registered role pool includes both fixed and variable setup modifiers.
+    const snapshot = lobby(count);
+    // A submittable script with fixed and variable modifiers, and no repeatable roles.
+    // The full registry exceeds the script limit and includes Legion and Village Idiot.
+    snapshot.setup.script!.roles = [
+      'washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'undertaker', 'monk', 'virgin',
+      'slayer', 'soldier', 'mayor', 'farmer', 'sage', 'clockmaker', 'ravenkeeper', 'chambermaid',
+      'butler', 'drunk', 'recluse', 'saint', 'plaguedoctor', 'heretic',
+      'poisoner', 'spy', 'baron', 'godfather', 'assassin', 'imp', 'lleech', 'leviathan',
+    ];
+    const draft = createPreparationDraft(snapshot);
     expect(draft.inspect().canRandomize).toBe(true);
     for (let i = 0; i < 30; i++) {
       draft.randomize();
@@ -90,6 +124,18 @@ describe('local preparation boundary', () => {
         outsiderChoices: outsiderChoicesFromPresets(payload.rolePresets),
       }, { registry: createOfficialRegistry() }).ok).toBe(true);
     }
+  });
+
+  it('allows a random Legion majority while still checking the assignment and transport limits', () => {
+    const snapshot = lobby(7);
+    snapshot.setup.script!.roles = ['legion', 'soldier', 'monk', 'empath', 'investigator'];
+    const draft = createPreparationDraft(snapshot);
+    draft.randomize();
+    const payload = draft.submission();
+    expect(payload.rolePresets).toHaveLength(7);
+    expect(payload.rolePresets.filter(preset => preset.role === 'legion').length).toBeGreaterThan(3);
+    expect(startConfigurationSchema.safeParse(payload).success).toBe(true);
+    expect(validateSetup({ script: payload.script, seats: payload.rolePresets }, { registry: createOfficialRegistry() }).ok).toBe(true);
   });
 
   it('offers Baron once the outsider pool can satisfy its extra outsiders', () => {

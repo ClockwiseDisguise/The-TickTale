@@ -5,13 +5,13 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
 export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
 
 export function scriptPublicClaimRoles(snapshot: RoomSnapshot): PublicClaimRoleId[] {
   const scriptRoles = snapshot.script?.roles ?? [];
-  return PUBLIC_CLAIM_ROLE_IDS.filter(roleId => scriptRoles.includes(roleId));
+  return PUBLIC_CLAIM_ROLE_IDS.filter(roleId => roleId === 'Alchemist' ? alchemistOptions(snapshot).length > 0 : scriptRoles.includes(roleId));
 }
 
 export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
@@ -31,6 +31,9 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
     roles.find(roleId => !unavailableReason(snapshot, roleId)) ?? roles[0] ?? 'Slayer'
   ));
   const [target, setTarget] = useState('');
+  const [formulaTag, setFormulaTag] = useState('');
+  const formulas = alchemistOptions(snapshot);
+  const formula = formulas.find(item => item.tag === formulaTag) ?? formulas[0];
   const [statement, setStatement] = useState('');
   const [jugglerSeat, setJugglerSeat] = useState('');
   const [jugglerRole, setJugglerRole] = useState('');
@@ -46,7 +49,8 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
   }, [roles, selectedRole]);
 
   const seats = useMemo(() => snapshot.seats.filter(seat => seat.playerId), [snapshot.seats]);
-  const livingOnly = selectedRole === 'Moonchild' || selectedRole === 'Klutz';
+  const livingOnly = selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Alchemist';
+  const singleTarget = livingOnly || selectedRole === 'Slayer' || selectedRole === 'Psychopath' || selectedRole === 'Damsel';
   const eligibleSeatIds = useMemo(
     () => new Set(seats.filter(seat => !livingOnly || seat.alive).map(seat => seat.id)),
     [seats, livingOnly],
@@ -82,7 +86,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
 
   let canSubmit = false;
   if (!reason) {
-    if (selectedRole === 'Slayer' || selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Psychopath' || selectedRole === 'Damsel') {
+    if (singleTarget) {
       canSubmit = !!target && eligibleSeatIds.has(target);
     } else if (selectedRole === 'Gossip') {
       canSubmit = statement.trim().length > 0;
@@ -100,6 +104,11 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
     const intentId = crypto.randomUUID();
     let accepted = false;
     switch (selectedRole) {
+      case 'Alchemist': {
+        const command = alchemistCommand(snapshot, formula?.tag, target, intentId);
+        if (command) accepted = send(command);
+        break;
+      }
       case 'Slayer':
         accepted = send({ type: 'slayerClaim', id: target, intentId });
         break;
@@ -177,14 +186,21 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
               <h3>{roleCatalog?.name ?? meta.title}</h3>
               <span className="public-claim-card__timing">{meta.timing}</span>
             </div>
-            <p className="public-claim-card__desc">{meta.prompt.replace('{n}', String(jugglerLimit))}</p>
+            <p className="public-claim-card__desc">{meta.prompt.replace('{n}', String(jugglerLimit)).replace('{role}', formula?.name ?? '')}</p>
           </div>
         </header>
 
         <div className="public-claim-card__body">
           {reason && <p className="public-claim-card__notice" role="status">{reason}</p>}
 
-          {(selectedRole === 'Slayer' || selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Psychopath' || selectedRole === 'Damsel') && (
+          {selectedRole === 'Alchemist' && formulas.length > 1 && (
+            <div className="public-claim-segment" role="radiogroup" aria-label="猜测的角色">
+              {formulas.map(item => <button type="button" key={item.id} role="radio" aria-checked={formula === item}
+                className={formula === item ? 'is-active' : ''} disabled={!!reason}
+                onClick={() => setFormulaTag(item.tag)}>{item.name}</button>)}
+            </div>
+          )}
+          {singleTarget && (
             <div className="public-claim-section">
               <div className="public-claim-seats" role="radiogroup" aria-label="选择目标玩家">
                 {seats.map(seat => {

@@ -36,7 +36,7 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
       continue;
     }
     if (!action?.actionId || !targetThenRole.has(action.roleId) || action.information || action.grantedByOther || action.status === 'skipped'
-      || (action.roleId === 'Summoner' && item.phaseKey !== 'N3')
+      || (action.roleId === 'Summoner' && (item.phaseKey !== 'N3' || (action.choiceTotal ?? action.decision?.choiceTotal) === 1))
       || !(action.decision?.type === 'chooseRole' || action.stage === 'complete' && action.roleTargets.length > 0)) continue;
     const selections = items.filter(previous => previous.phaseKey === item.phaseKey && previous.action
       && previous.action.actionId === action.actionId && previous.action.actorId === action.actorId

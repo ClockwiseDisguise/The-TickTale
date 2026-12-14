@@ -38,7 +38,8 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], 
   const role = roleById(issue.role)?.name ?? '角色';
   const seat = issue.seat ? `${playerName(issue.seat, snapshot.seats.find(seat => seat.number === issue.seat)?.name)} · ` : '';
   if (issue.code === 'team-count-mismatch' && issue.team && issue.team in CATEGORY_NAMES) return `${CATEGORY_NAMES[issue.team as Category]}需要 ${issue.expected} 名，当前 ${issue.actual} 名`;
-  if (issue.code === 'duplicate-role') return `${role}重复预设，请为每个座位选择不同角色`;
+  if (issue.code === 'duplicate-role') return `${role}已达到人数上限，请更换角色`;
+  if (issue.code === 'setup-interaction-conflict' && isStoryteller(snapshot)) return issue.message;
   if (issue.code === 'setup-choice-required' || issue.code === 'invalid-setup-choice' || issue.code === 'unsatisfiable-setup-requirement') return `${seat}${role}的设置选项尚未完成，请重新选择`;
   if (issue.code === 'unknown-role' || issue.code === 'role-not-in-script') return `${seat}${role}不在当前可用剧本中，请更换`;
   if (issue.code === 'invalid-composition') return '设置能力与当前人数不兼容，请调整角色配置';

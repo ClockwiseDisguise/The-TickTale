@@ -1,4 +1,5 @@
 import { remarkName } from '../../friends/remarkStore';
+import { verdictReasonText } from '@ticktale/characters/journal-text';
 import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import { aiAvatarUrl } from '@ticktale/content/ai-avatars';
@@ -138,6 +139,7 @@ export function projectSnapshot({
       cardStage: accepted.has(decision.id) ? 'accepted' : submitted.has(decision.id) ? 'submitting' : undefined,
       grantedByOther: decision.grantedByOther,
       choiceOperation: decision.choiceOperation, choiceIndex: decision.choiceIndex, choiceTotal: decision.choiceTotal,
+      choiceContext: decision.choiceContext,
       targets: [], roleTargets: selectedBluffs?.map(uiRole) ?? [],
       targetCount: decision.type === 'choosePlayer' ? decision.max : 0,
       roleCount: bluffs ? decision.max : decision.type === 'chooseRole' ? 1 : 0,
@@ -262,6 +264,7 @@ export function projectSnapshot({
       setupIssues: configuration.setupIssues?.map(issue => ({ ...issue, ...(issue.role ? { role: uiRole(issue.role) } : {}) })),
       presetCandidates: configuration.presetCandidates?.map(item => ({ ...item, roles: item.roles.map(uiRole) })),
     } : {}),
+    interactionRules: game?.interactionRules,
     viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
     seats, selfSeatId: selfSeat === undefined ? undefined : String(selfSeat), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     deadline: game?.manualProgression ? undefined : voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
@@ -307,30 +310,7 @@ export function projectSnapshot({
     winner: game?.verdict?.winner,
     winnerReasonKey: game?.verdict?.reason,
     playerVerdicts: game?.verdict?.playerVerdicts,
-    winnerReason: game?.verdict ? ({
-      'saint-executed': '圣徒因处决死亡，其阵营落败',
-      'mayor-three-alive': '仅剩三名玩家存活且今日无人被处决，镇长阵营获胜',
-      'all-demons-dead': '所有恶魔均已死亡',
-      'two-players-left': '仅剩两名玩家存活',
-      'vortox-no-execution': '涡流在场且今日无人被处决',
-      'good-twin-executed': '镜像双子中的善良双子被处决',
-      'klutz-evil-choice': '呆瓜死亡后公开选择了邪恶玩家，其阵营落败',
-      'mastermind-execution': '主谋的额外白天发生了处决，被处决者的阵营落败',
-      'mastermind-no-execution': '主谋的额外白天无人被处决，善良阵营获胜',
-      'heretic-inverted': '异端分子在场，本局胜负结果反转',
-      'fearmonger-executed': '被恐惧之灵标记的玩家死于处决，恐惧之灵阵营获胜',
-      'goblin-executed': '公开宣称自己是哥布林的玩家死于处决，哥布林阵营获胜',
-      'damsel-guessed': '落难少女被爪牙准确猜中，落难少女阵营落败',
-      'alsaahir-correct-guess': '先知（Alsaahir）准确指出了所有邪恶玩家，善良阵营获胜',
-      'lleech-mastermind-inactive': '痢蛭宿主已死亡且主谋能力未能延续，善良阵营获胜',
-      'leviathan-good-executions': '利维坦在场且已有超过一名善良玩家死于处决，邪恶阵营获胜',
-      'leviathan-day-five': '利维坦在场并存活至第 5 天黄昏，邪恶阵营获胜',
-      'leviathan-grandchild-executed': '利维坦在场且祖母的孙子死于处决，邪恶阵营获胜',
-      'leviathan-mayor-day-five': '利维坦在场且镇长存活至第 5 天且无人被处决，善良阵营获胜',
-      'cult-joined': '所有存活善良玩家均同意加入教派，异教领袖阵营获胜',
-      'al-hadikhia-mastermind': '哈迪寂亚与主谋的额外白天已结算',
-      'summoner-failed': '召唤师未能成功造出恶魔',
-    } as Record<string, string>)[game.verdict.reason] ?? game.verdict.reason : undefined,
+    winnerReason: game?.verdict ? verdictReasonText(game.verdict.reason, game.verdict.winner) : undefined,
     roomMembers, memberLimit: latest?.room.memberLimit,
     personas: latest?.personas ?? [],
     storytellerKind: latest?.room.storyteller.kind,

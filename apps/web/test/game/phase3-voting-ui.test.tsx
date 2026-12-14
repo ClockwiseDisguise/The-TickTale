@@ -66,6 +66,19 @@ it('allows the Butler to vote blind without implying that the master raised a ha
   expect(screen.getByRole('button', {name:'举手'})).toHaveProperty('disabled', false);
 });
 
+it('confirms only a sealed hand for the Butler and distinguishes later open hands from a concealed tally', () => {
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'vote', selfSeatId: 's1',
+    butlerVote: { master: 's2', unlocked: true }, tallyConcealed: true,
+    nomination: { actorId: 's1', targetId: 's3', order: ['s1','s2'], cursor: 1, visibility: 'blind', votes: {s1: true} } });
+  const props = {room: playerRoom, send: () => true, begin() {}, now: 0};
+  const view = render(<VotingPanel {...props} snapshot={snapshot} />);
+  expect(screen.getByText('已记录你的举手。')).toBeTruthy();
+  expect(screen.queryByText(/主人|已投出/)).toBeNull();
+  view.rerender(<VotingPanel {...props} snapshot={{...snapshot, nomination: {...snapshot.nomination!, visibility: 'public'}}} />);
+  expect(screen.queryByText(/盲投/)).toBeNull();
+  expect(screen.queryByLabelText('本轮票数')).toBeNull();
+});
+
 it('counts remaining Banshee nominations even after death without offering a regular ballot', () => {
   const base = playerSnapshot({ phase: 'day', dayStage: 'nominations', selfSeatId: 's1', nominators: ['s1'], nominated: ['s2'],
     dayPolicy: { allowWhileDead: true, consumeDeadVote: false, maxNominationsPerDay: 2, maxVotesPerNomination: 2 } });

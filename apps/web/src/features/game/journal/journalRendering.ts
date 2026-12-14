@@ -1,6 +1,6 @@
 import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
-import { renderInformation } from '@ticktale/characters/reference';
-import { journalPhase, journalRoleId, journalRoleName } from '@ticktale/characters/journal-text';
+import { alchemistReceipt, renderInformation } from '@ticktale/characters/reference';
+import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
 
 export { journalAudience, journalPhase, journalRoleId, journalRoleName, renderJournalEntry } from '@ticktale/characters/journal-text';
@@ -74,10 +74,16 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'noExecutionToday': return { ...base, empty: true };
     case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role),
-      ...(base.sourceRoleId.toLowerCase() === 'alchemist' ? { text: `你获得了${journalRoleName(message.role)}的能力。` } : {}) };
+      ...(base.sourceRoleId.toLowerCase() === 'alchemist' ? { text: `${alchemistReceipt(message.role)}。` } : {}) };
     case 'abilityGrant': return { ...base, roleId: journalRoleId(message.role), grantDirection: message.direction };
     case 'alignmentPlayers': return {...base, alignment: message.alignment, playerIds: message.players.map(player => String(player.seat))};
-    case 'teamRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds: message.demons.map(player => String(player.seat)), audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
+    case 'teamRecognition': {
+      const demonIds = message.demons.map(player => String(player.seat));
+      if (message.audience === 'demon' && base.sourceRoleId.toLowerCase() === 'legion') {
+        return { ...base, sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
+      }
+      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
+    }
     case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: message.minions.map(p => String(p.seat)) } };
     case 'demonBluffs': return { ...base, sourceLabel: '恶魔伪装', roleIds: message.bluffs.map(journalRoleId) };
     default: return unreachable(message);

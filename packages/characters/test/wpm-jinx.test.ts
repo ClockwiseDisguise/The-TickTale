@@ -83,6 +83,30 @@ describe('Widow / Poppy Grower / Magician official jinxes', () => {
     expect(h.project()).toBeUndefined();
   });
 
+  it.each(['magician', 'poppygrower'])('uses the %s grant impairment policy and rechecks recovery and silence', async role => {
+    const h = harness(['spy', 'monk', 'imp', 'soldier'], officialInteractions, { official: true });
+    await h.ctx(4).grantAbility!({ seat: 2, role, impairmentMode: 'granter' });
+    const protectedRows = () => role === 'magician' ? ['spy', null, null, 'soldier'] : undefined;
+    await h.ctx(1).update(draft => { draft.effects.create({ target: 2, kind: 'poisoned' }); });
+    expect(h.project()?.map(row => row.role)).toEqual(protectedRows());
+    await h.ctx(1).update(draft => { draft.effects.create({ target: 4, kind: 'drunk' }); });
+    expect(h.project()).toEqual(h.rows());
+    await h.ctx(1).update(draft => { draft.effects.purify(4); });
+    expect(h.project()?.map(row => row.role)).toEqual(protectedRows());
+    await h.ctx(1).silenceAbility(h.ctx(2).self);
+    expect(h.project()).toEqual(h.rows());
+  });
+
+  it('skips a denied Spy display entirely and permits a fresh request when the blocker is silenced', async () => {
+    const h = harness(['spy', 'poppygrower', 'imp', 'soldier'], officialInteractions, { official: true, answers: [{ confirmed: true }] });
+    const view = () => h.ctx().character('spy')!.hooks.onNight!(Object.assign(h.ctx(), { nightNumber: 2 }));
+    await view();
+    expect(h.state.journal.entries.some(entry => entry.event.type === 'action.started' && entry.event.abilityKey === 'grimoire')).toBe(false);
+    await h.ctx(4).silenceAbility(h.ctx(2).self);
+    await view();
+    expect(h.state.journal.entries.some(entry => entry.event.type === 'action.started' && entry.event.abilityKey === 'grimoire')).toBe(true);
+  });
+
   it('a Philosopher with the Magician ability hides both their own seat and the drunk real Magician token', async () => {
     const h = harness(['spy', 'philosopher', 'imp', 'magician'], officialInteractions, { official: true, answers: ['magician'] });
     expect(h.project()).toBeDefined();

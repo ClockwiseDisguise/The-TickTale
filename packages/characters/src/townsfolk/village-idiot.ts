@@ -2,6 +2,11 @@ import { defineCharacter } from '../define-character.js';
 import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
 import { informationRef, playerRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
+const tokens = 3;
+export function hasSpareVillageIdiotToken(ctx: Pick<PluginContext, 'abilityProviders'>) {
+  return ctx.abilityProviders('villageidiot').length < tokens;
+}
+
 interface DrunkIdiot { seat: number; effectId: EffectId }
 const marker = (ctx: PluginContext) => ctx.gameFlags.get('villageIdiot.drunk') as unknown as DrunkIdiot | undefined;
 export async function initializeVillageIdiots(ctx: PluginContext, reconsider = false): Promise<void> {
@@ -28,7 +33,7 @@ async function learn(ctx: NightContext): Promise<void> {
       evaluate: identities => messages.filter(m => m.alignment === identities.get(target.seat)!.alignment) });
   });
 }
-export const villageIdiot = defineCharacter('villageidiot', '村夫', { team: 'townsfolk', firstNightOrder: 284, order: 284, setup: { maxInstances: 3 },
+export const villageIdiot = defineCharacter('villageidiot', '村夫', { team: 'townsfolk', firstNightOrder: 284, order: 284, setup: { maxInstances: tokens },
   hooks: { onSetup: initializeVillageIdiots, onFirstNight: learn, onNight: learn,
     onAbilityLost: async (ctx, event) => { const current = marker(ctx); if (event.reason === 'roleChange' && current?.seat === ctx.self.seat) {
       await ctx.update(d => { d.effects.end(current.effectId); }); await ctx.gameFlags.set('villageIdiot.drunk', null);

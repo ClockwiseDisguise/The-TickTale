@@ -77,6 +77,19 @@ it('preserves delivered candidate arrays and role-in-play receipts without infer
   } finally { store.dispose(); }
 });
 
+it('keeps a formula out of the AI player’s in-play facts', async () => {
+  const formula = journal(1, 1, { type: 'information.received', recipientSeat: 1, channel: 'ability',
+    displayRole: 'alchemist', actualMessage: { type: 'roleInPlay', role: 'mastermind' } }, { kind: 'seat', seat: 1 });
+  const store = createSeatFactsStore(historyBinding(seatHistory([formula])).binding);
+  try {
+    await store.initialize();
+    const info = store.read().information[0];
+    expect(info?.text).toContain('配方是主谋');
+    expect(info?.text).not.toContain('主谋在场');
+    expect(info).not.toHaveProperty('roleInPlay');
+  } finally { store.dispose(); }
+});
+
 type AuthorizedSeatEventChat = Extract<AuthorizedSeatEvent, { kind: 'chat' }>;
 
 it('keeps evil-group messages labeled as private without advancing the public speech cursor', async () => {

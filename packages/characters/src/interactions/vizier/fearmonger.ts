@@ -13,7 +13,7 @@ export const vizierFearmonger: InteractionRule = {
       const records = ctx.gameFlags.get(key) as unknown as readonly Choice[] | undefined;
       await ctx.gameFlags.set(key, [...(records ?? []).filter(record => record.instance !== instance).map(record => ({ ...record })),
         { source: ctx.self.seat, instance, target: targets[0]!.seat, effective: !impaired(ctx) }]);
-      for (const player of ctx.abilityProviders('vizier').filter(player => player.alive)) {
+      for (const player of ctx.abilityProviders('vizier').filter(player => player.alive && ctx.abilityIsEffective(player, 'vizier'))) {
         await ctx.informPlayer(player, { type: 'abilityChoice', role: 'fearmonger', players: [{ seat: targets[0]!.seat }] });
       }
     },

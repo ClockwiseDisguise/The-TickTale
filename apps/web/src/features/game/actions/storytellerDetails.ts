@@ -14,6 +14,28 @@ const deviationPolicyText: Readonly<Record<string, string>> = {
 export function confirmationEffect(preview: Record<string, unknown>, name: (seat: number) => string, role: (id: string) => string): string | undefined {
   if (preview.outcome === 'passed') return;
   const operation = preview.action;
+  const protectedTarget = preview.state === 'knownProtected' || (preview.state === undefined && preview.protected === true);
+  if (operation === 'transform' && typeof preview.originalTarget === 'number' && Array.isArray(preview.targets)
+    && typeof preview.targets[0] === 'number' && preview.originalTarget !== preview.targets[0] && !preview.impaired) {
+    return `麻脸巫婆原选了${name(preview.originalTarget)}，你改选了${name(preview.targets[0])}。`;
+  }
+  if (operation === 'liveOrDie' && typeof preview.threeGood === 'boolean') {
+    return preview.threeGood ? '主谋仍存活。三人都选生，邪恶获胜。只要一人选死，善良获胜。'
+      : '主谋仍存活，但所选三人中有邪恶玩家，即使三人都选生也由善良获胜。';
+  }
+  if (operation === 'nightBenefit') {
+    if (!preview.matched) return;
+    if (!preview.eligible) return '这名玩家不符合本次选择条件，能力不会触发。';
+    if (!preview.impaired && typeof preview.role === 'string') {
+      const subject = role(preview.role);
+      if (preview.lethal && protectedTarget) return protectionText(preview, name, role);
+      if (preview.targetEffective === false) return preview.lethal
+        ? `${subject}即使因此死亡，也无法获得额外的提名和投票机会。`
+        : `${subject}的能力受到了干扰，无法正常生效。`;
+      return preview.lethal ? `利维坦选中了${subject}。若她因此死亡，就能发动能力。`
+        : `${subject}可以发动能力，不会因此死亡。`;
+    }
+  }
   const malady = preview.poisoned ? '中毒' : preview.drunk ? '醉酒' : undefined;
   if (operation === 'recognition-blocked' && preview.sourceRole === 'poppygrower') return '罂粟种植者在场，今晚恶魔和爪牙无法相认。';
   if (operation === 'accept-nomination') {
@@ -32,11 +54,13 @@ export function confirmationEffect(preview: Record<string, unknown>, name: (seat
     const cause = preview.impairment === 'poisoned' ? '中毒' : preview.impairment === 'drunk' ? '醉酒' : undefined;
     return cause ? `该玩家${cause}，这次${operation === 'assassinate' ? '刺杀' : '行动'}不会生效。` : '该玩家受醉酒、中毒或伪装影响，本次行动无效。';
   }
-  const protectedTarget = preview.state === 'knownProtected' || (preview.state === undefined && preview.protected === true);
   if (operation === 'poison') return protectedTarget ? '目标不受这次下毒影响，不会中毒。' : undefined;
   if (operation === 'inebriate') return protectedTarget ? '目标不受这次能力影响，不会醉酒。' : undefined;
   if (operation !== 'kill' && operation !== 'kill-character' && operation !== 'settle-poison' && operation !== 'assassinate') return;
-  if (!protectedTarget) return;
+  if (protectedTarget) return protectionText(preview, name, role);
+}
+
+function protectionText(preview: Record<string, unknown>, name: (seat: number) => string, role: (id: string) => string) {
   const sources = Array.isArray(preview.reasons) ? preview.reasons.flatMap(reason => {
     const source = record(reason);
     return typeof source.sourceSeat === 'number' && typeof source.roleId === 'string'
@@ -63,7 +87,9 @@ export function storytellerDetails(card: Extract<ActionCardDto, { viewer: 'story
     const event = actual.data;
     if (event.type === 'action.resolved') {
       if (event.reason === 'impaired' && event.outcome === 'ineffective' && card.content.type !== 'information') {
-        result.push(confirmationEffect(reference, name, roleName) ?? '该玩家受醉酒或中毒影响，本次行动无效。');
+        const cause = confirmationEffect(reference, name, roleName);
+        if (cause) result.push(cause);
+        else if (reference.action !== 'nightBenefit') result.push('该玩家受醉酒或中毒影响，本次行动无效。');
       } else if (event.reason === 'vortox' && !details.specialHints?.some(hint => hint.startsWith('本次信息政策：'))) {
         result.push('涡流在场，本次必须告知错误信息');
       }

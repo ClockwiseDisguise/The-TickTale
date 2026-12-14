@@ -1,4 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
+import { currentCannibalButlerGrant, isFormulaOnly } from '@ticktale/characters/reference';
 
 /** Derive known abilities only from this identity's authorized receipts and choices. */
 export function knownExtraAbilities(entries: readonly JournalEntry[], seat: number | undefined, role: string): string[] {
@@ -18,7 +19,10 @@ export function knownExtraAbilities(entries: readonly JournalEntry[], seat: numb
   }
   if (role === 'alchemist' || roles.includes('alchemist')) {
     const formula = infos.findLast(event => event.displayRole === 'alchemist' && event.actualMessage.type === 'roleInPlay');
-    if (formula?.actualMessage.type === 'roleInPlay') roles.push(formula.actualMessage.role);
+    if (formula?.actualMessage.type === 'roleInPlay' && !isFormulaOnly(formula.actualMessage.role)) roles.push(formula.actualMessage.role);
   }
-  return [...new Set(roles.filter(id => id !== role))];
+  const extra = new Set(roles.filter(id => id !== role));
+  if (seat !== undefined && (role === 'cannibal' || extra.has('cannibal')) && extra.has('butler')
+    && !currentCannibalButlerGrant(entries, seat, own[identity]?.seq)) extra.delete('butler');
+  return [...extra];
 }

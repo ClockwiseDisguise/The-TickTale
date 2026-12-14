@@ -121,7 +121,7 @@ export function expectedSetupCompositionForSeats(
     const character = registry.get(role);
     if (!character || !validateCharacterContract(character).ok) return null;
     let owner: SetupParticipant;
-    try { owner = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, { seats: presets, scriptRoles: registry.all().map(p => p.id), registry }, choices); }
+    try { owner = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, { seats: presets, scriptRoles: scriptRoles ?? registry.all().map(p => p.id), registry }, choices); }
     catch { return null; }
     active.push(owner);
     for (const extra of owner.character.setup?.extraRoles ?? []) {
@@ -373,9 +373,25 @@ export function poolPlans(script: SetupScript, count: number, registry: Characte
   return [...searchPoolPlans(script, count, registry).plans];
 }
 
-/** Roles that can occur in at least one available composition. */
-export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry): ReadonlySet<RoleId> {
-  return rolesFromPlans(poolPlans(script, count, registry));
+/** Without a seat, query complete pool plans. During manual editing an incomplete
+ * table may need several changes, so only enforce constraints on this assignment. */
+export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry,
+  edit?: { readonly seat: number; readonly presets: readonly SetupSeatWithOutsiderAdjustment[] }): ReadonlySet<RoleId> {
+  if (!edit) return rolesFromPlans(poolPlans(script, count, registry));
+  const { seat, presets } = edit;
+  const other = presets.filter(preset => preset.seat !== seat);
+  const constraints = registry.interactions?.all().filter(rule => rule.hooks.setupAllowed) ?? [];
+  return new Set(script.roles.filter(role => {
+    const character = registry.get(role);
+    if (!character || character.setup?.virtual || !SETUP_TEAMS.includes(character.team as SetupTeam)) return false;
+    const repeated = character.setup?.rules?.some(rule => rule === 'replace-minions-with-self' || rule === 'majority-self');
+    if (!repeated && other.filter(preset => preset.role === role).length >= (character.setup?.maxInstances ?? 1)) return false;
+    const seats = [...other, { seat, role }];
+    const view = { scriptRoles: script.roles, seats, registry };
+    if (constraints.some(rule => rule.hooks.setupAllowed?.(view) === false)) return false;
+    const expected = expectedSetupCompositionForSeats(count, seats, registry, script.roles);
+    return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as SetupTeam];
+  }));
 }
 
 export interface ScriptFeasibilityPlayerCount {

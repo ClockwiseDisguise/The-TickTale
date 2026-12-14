@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ChevronRight, Swords, X } from 'lucide-react';
-import { interactionDescriptions } from '@ticktale/content/interaction-rules';
+import { scriptInteractions } from '../../shared/roles/scriptInteractions';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { CATEGORY_NAMES, SCRIPT_CATEGORIES, iconRole, workshopRole, type WorkshopRole } from './roles';
 
@@ -8,7 +8,6 @@ export function ScriptPreview({ roles, onRemove }: {
   roles: readonly string[];
   onRemove(id: string): void;
 }) {
-  const selectedSet = useMemo(() => new Set(roles), [roles]);
   const grouped = useMemo(() => {
     const resolved = roles.map(workshopRole);
     return SCRIPT_CATEGORIES
@@ -19,10 +18,7 @@ export function ScriptPreview({ roles, onRemove }: {
       .filter(group => group.items.length > 0);
   }, [roles]);
 
-  const jinxes = useMemo(() => {
-    if (roles.length < 2) return [];
-    return interactionDescriptions.filter(rule => rule.participants.every(id => selectedSet.has(id)));
-  }, [roles.length, selectedSet]);
+  const jinxes = useMemo(() => scriptInteractions(roles), [roles]);
 
   return <section className="script-preview" aria-label="剧本预览">
     <div className="script-preview__header">
@@ -64,13 +60,13 @@ export function ScriptPreview({ roles, onRemove }: {
 
         {jinxes.length > 0 && (
           <div className="script-preview__jinxes">
-            <h4><Swords size={14} aria-hidden="true" />触发相克规则<span>{jinxes.length}</span></h4>
+            <h4><Swords size={14} aria-hidden="true" />相克规则<span>{jinxes.length}</span></h4>
             <ul>
               {jinxes.map(rule => {
-                const pair = rule.participants.map(id => workshopRole(id).name).join(' × ');
+                const pair = rule.participantIds.map(id => workshopRole(id).name).join(' × ');
                 return <li key={rule.id}>
                   <strong>{pair}</strong>
-                  <span>{rule.publicText}</span>
+                  <span>{rule.text}</span>
                 </li>;
               })}
             </ul>

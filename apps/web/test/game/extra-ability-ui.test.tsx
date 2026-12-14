@@ -109,7 +109,8 @@ it('shows the Alchemist icon and describes its Witch gift as an acquired ability
   expect(action.information?.text).toBe('你获得了女巫的能力。');
   expect(screen.getByRole('heading', { name: '炼金术士' })).toBeTruthy();
   expect(container.querySelector('.action-shell__role .role-icon img')?.getAttribute('src')).toBe('/char-avatar/Alchemist.webp');
-  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('已向1号 玩家1告知其获得了女巫的能力。');
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('已告知1号 玩家1获得了以下角色的能力：');
+  expect(screen.getByText('女巫')).toBeTruthy();
   expect(container.textContent).not.toContain('女巫在场');
 });
 
@@ -122,6 +123,7 @@ it('tells an Alchemist player which ability was acquired without claiming that r
       messageType: 'roleInPlay', sourceRoleId: 'Alchemist', round: 1, playerIds: [], text: '女巫在场。' }) };
   const { container } = render(<ActionCard action={action} snapshot={snapshot} begin={() => {}} send={() => true} host={false} now={0} />);
   expect(screen.getByRole('heading', { name: '炼金术士' })).toBeTruthy();
-  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('你获得了女巫的能力：');
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toBe('你获得了以下角色的能力：');
+  expect(screen.getByText('女巫')).toBeTruthy();
   expect(container.textContent).not.toContain('女巫在场');
 });

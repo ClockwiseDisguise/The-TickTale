@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { choicePresentationSchema } from '../action/presentation.js';
 export const MAX_JOURNAL_ENTRY_BYTES = 65_536;
 /** 账号对局回放的日志分页；与对局内实时流的页大小相互独立。 */
 export const JOURNAL_HISTORY_PAGE_SIZE = 200;
@@ -15,11 +16,7 @@ export const actionPresentationSchema = z.strictObject({
 const ref = z.strictObject({
     seat
 });
-const choicePresentation = {
-    choiceOperation: z.enum(['exchange', 'kill']).optional(),
-    choiceIndex: z.number().int().min(1).max(20).optional(),
-    choiceTotal: z.number().int().min(1).max(20).optional(),
-};
+const choicePresentation = choicePresentationSchema.shape;
 const team = z.enum([
     'townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled'
 ]);

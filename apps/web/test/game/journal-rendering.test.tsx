@@ -11,7 +11,7 @@ const cases: Array<[JournalEvent, string]> = [
   [{ type: 'ability.announced', text: '守夜人的能力已公开。' }, '守夜人的能力已公开'],
   [{ type: 'attack.declared', role: 'po', abilityKey: 'kill', abilityInstanceId: 'po-instance', sourceRole: 'po', mode: 'actual', batchId: 'po-batch', night: 2, kind: 'attack', targets: [2] }, '珀攻击'],
   [{ type: 'information.rulingRecorded', role: 'savant', abilityKey: 'information', reference: { truths: [true, false] }, policy: 'oneTrue' }, '恰好一真一假'],
-  [{ type: 'interaction.applied', ruleId: 'example', revision: '1', stage: 'night' }, '相克 example@1'],
+  [{ type: 'interaction.applied', ruleId: 'example', revision: '1', stage: 'night' }, '本次行动受相克规则影响'],
   [{ type: 'grimoire.display', recipientSeat: 1, state: 'opened' }, '已打开魔典'],
   [{ type: 'declaration.resolved', actor: 1, ability: 'slayer', target: 2, intentId: 'one', died: false }, '没有发生任何事'],
   [{ type: 'game.started' }, '对局开始'],
@@ -210,7 +210,7 @@ it.each(deliveries)('retains delivered $0.type through receipts, summaries and s
 });
 
 it.each<[JournalEvent, string, number[]]>([
-  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '角色相克效果已触发', [1]],
+  [{ type: 'interaction.applied', ruleId: 'cerenovus-goblin', revision: '1', stage: 'characterCandidates' }, '洗脑师与哥布林的相克影响了可选角色', [1]],
   [{ type: 'attack.declared', role: 'imp', abilityKey: 'kill', abilityInstanceId: 'opaque-instance', sourceRole: 'imp', mode: 'actual', batchId: 'opaque-batch', night: 1, kind: 'attack', targets: [3, 2] }, '本次选择3号和2号', [1, 2, 3]],
   [{ type: 'ability.announced', text: '1号宣称自己是哥布林。' }, '1号宣称自己是哥布林', [1]],
 ])('retains %j as a readable and locatable journal fact', (event, expected, seats) => {

@@ -1,4 +1,5 @@
 import type { InteractionHooks } from '@ticktale/core';
+import { hasSpareVillageIdiotToken } from '../../townsfolk/village-idiot.js';
 import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
 const policies: Record<string, InteractionHooks> = {};
 for (const role of ['drunk','heretic','ogre','politician']) policies[`boffin-${role}`] = { onAbilityAcquired: async ctx => {
@@ -9,5 +10,5 @@ policies['boffin-goon'] = { allowsAlignmentChange: (ctx, target, alignment) => c
 policies['boffin-cult-leader'] = {allowsAlignmentChange: (ctx, target, alignment) => ctx.ability.role === 'cultleader'
   && target.seat === ctx.self.seat && alignment === 'good' && comesFromGrantedRole(ctx, 'boffin') ? false : undefined};
 policies['boffin-village-idiot'] = { characterCandidates: (ctx, query) => ctx.ability.role === 'boffin'
-  && query.purpose === 'boffinGift' && ctx.abilityProviders('villageidiot').length < 3 ? ['villageidiot'] : [] };
+  && query.purpose === 'boffinGift' && hasSpareVillageIdiotToken(ctx) ? ['villageidiot'] : [] };
 export const boffinInteractions = grantedRoleRules('boffin-', policies);

@@ -1,8 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
 import { officialCharacters } from '@ticktale/characters';
-import { interactionDescriptions } from '@ticktale/content/interaction-rules';
-import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, ROLES, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
+import { normalizeRoleId, scriptInteractions } from '../../../shared/roles/scriptInteractions';
+import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionIcon } from '../night/ActionIcon';
 import { FactionRoleName, roleTone } from '../text/GameText';
@@ -16,8 +16,6 @@ interface NightOrderNode {
   category?: Category;
   tone?: 'good' | 'evil';
 }
-
-const normalizeRoleId = (id: string) => id.replaceAll('-', '').toLowerCase();
 
 export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, onToggleCategory }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void; collapsedCategories?: Category[]; onToggleCategory?(category: Category): void }) {
   const script = snapshot.script; const [localCollapsed, setLocalCollapsed] = useState<Category[]>([]);
@@ -51,19 +49,8 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     otherNights.sort((a, b) => a.order - b.order);
     return { firstNight, otherNights };
   }, [script, snapshot.roles]);
-  const jinxes = useMemo(() => {
-    if (!script || script.roles.length < 2) return [];
-    const roleSet = new Set(script.roles.map(normalizeRoleId));
-    const roleMap = new Map(ROLES.map(role => [normalizeRoleId(role.id), role]));
-    return interactionDescriptions
-      .filter(rule => rule.support !== 'unsupported' && rule.participants.every(id => roleSet.has(normalizeRoleId(id))))
-      .map(rule => ({
-        id: rule.id,
-        text: rule.publicText,
-        roles: rule.participants.map(id => roleMap.get(normalizeRoleId(id))),
-        participantIds: rule.participants,
-      }));
-  }, [script]);
+  const jinxes = useMemo(() => scriptInteractions(script?.roles ?? [], snapshot.interactionRules?.rules),
+    [script, snapshot.interactionRules]);
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色与能力列表将在此展示。</p></div>;
   const roles = snapshot.roles.filter(role => (script.roles.includes(role.icon) || (selection?.kind === 'roles' && selection.eligible.includes(role.icon)))).map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
   const card = (role: Role) => {

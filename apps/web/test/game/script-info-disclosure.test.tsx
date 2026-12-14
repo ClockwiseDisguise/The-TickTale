@@ -108,7 +108,21 @@ describe('ScriptInfo jinx rules section', () => {
     render(<ScriptInfo snapshot={snapshot} selection={null} choose={() => {}} />);
     expect(screen.getByRole('button', { name: /相克规则/ })).toBeTruthy();
     expect(document.body.textContent).toContain('洗脑师可以要求玩家疯狂地证明自己是哥布林');
-    expect(document.body.textContent).toContain('炼金术士拥有寡妇能力时');
+    expect(document.body.textContent).toContain('每次处决后可以公开猜一名存活玩家是寡妇');
+  });
+
+  it('keeps the rules and wording saved with this game when the catalog differs', () => {
+    const base = playerSnapshot();
+    const snapshot = {
+      ...base, script: { ...base.script!, roles: ['Alchemist', 'Widow', 'Spy'] },
+      interactionRules: { version: 'previous', rules: [{
+        id: 'alchemist-widow', revision: 'previous', participants: ['alchemist', 'widow'],
+        publicText: '本局保存的寡妇规则', support: 'automatic' as const,
+        source: { url: 'https://wiki.bloodontheclocktower.com/Alchemist', checkedAt: '2026-12-08' },
+      }] },
+    };
+    const { container } = render(<ScriptInfo snapshot={snapshot} selection={null} choose={() => {}} />);
+    expect([...container.querySelectorAll('.script-jinxes__text')].map(p => p.textContent)).toEqual(['本局保存的寡妇规则']);
   });
 
   it('hides the jinx rules section when no jinx rules apply to the script', () => {
