@@ -5,7 +5,7 @@ const modulo = (value: number, count: number) => ((value % count) + count) % cou
 const wrappedOffset = (value: number, count: number) => modulo(value + count / 2, count) - count / 2;
 
 /** One RAF: direct tracking during drags, damped settling, no per-frame React renders. */
-export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>) {
+export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean) {
   const [selected, setSelected] = useState(1);
   const position = useRef(1);
   const target = useRef(1);
@@ -16,6 +16,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const reduced = useRef(false);
   const followingPointer = useRef(false);
   const hand = useRef({ angle: 0, velocity: 0 });
+  const dialDirection = useRef(1);
   const cards = useRef<HTMLElement[]>([]);
   const rotor = useRef<HTMLElement | null>(null);
   const needle = useRef<SVGSVGElement | null>(null);
@@ -27,8 +28,9 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     if (!element) return;
     element.dataset.position = String(value);
     // Keep animation writes on the moving elements, outside the inherited SVG styles.
-    if (rotor.current) rotor.current.style.transform = `rotate(${value * 30}deg)`;
-    if (needle.current) needle.current.style.transform = `rotate(calc(var(--hand-bearing) + ${hand.current.angle}deg))`;
+    const direction = dialDirection.current;
+    if (rotor.current) rotor.current.style.transform = `rotate(${direction * value * 30}deg)`;
+    if (needle.current) needle.current.style.transform = `rotate(calc(var(--hand-bearing) + ${direction * hand.current.angle}deg))`;
     cards.current.forEach((card, index) => {
       const offset = wrappedOffset(index - value, count);
       card.style.setProperty('--offset', String(offset));
@@ -90,6 +92,8 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   const step = useCallback((direction: number) => moveTo(Math.round(target.current) + direction), [moveTo]);
 
   useLayoutEffect(() => {
+    // Advancing moves the top of the mobile dial left, the desktop dial's left edge up.
+    dialDirection.current = compact ? -1 : 1;
     rotor.current = root.current?.querySelector<HTMLElement>('.clock-dial__rotor') ?? null;
     needle.current = root.current?.querySelector<SVGSVGElement>('.clock-dial__hand') ?? null;
     cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);
@@ -120,7 +124,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       window.removeEventListener('resize', measure);
       navigation.current = { marker: null, centers: [], cycle: 0, startIndex: 0 };
     };
-  }, [paint, root]);
+  }, [compact, paint, root]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const change = () => {

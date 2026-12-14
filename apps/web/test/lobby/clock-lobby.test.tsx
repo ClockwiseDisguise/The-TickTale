@@ -41,6 +41,31 @@ it('tracks touch movement on the next frame and only eases after release', () =>
   expect(selected().textContent).toBe('说书助手');
 });
 
+it.each([
+  { dx: -120, direction: -1, numeral: 'II', entry: '说书助手' },
+  { dx: 120, direction: 1, numeral: 'IV', entry: '剧本工坊' },
+])('moves the top of the mobile dial and hand with a $dx px swipe', ({ dx, direction, numeral, entry }) => {
+  vi.stubGlobal('innerWidth', 390);
+  setup();
+  const stage = document.querySelector<HTMLElement>('.clock-stage')!;
+  vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 320));
+  fireEvent.resize(window);
+  const rotor = stage.querySelector<HTMLElement>('.clock-dial__rotor')!;
+  const angle = () => parseFloat(rotor.style.transform.slice('rotate('.length));
+  const initial = angle();
+  fireEvent.touchStart(stage, { touches: [{ clientX: 195, clientY: 100, identifier: 1 }] });
+  fireEvent.touchMove(stage, { touches: [{ clientX: 195 + dx, clientY: 100, identifier: 1 }] });
+  act(() => vi.advanceTimersByTime(16));
+  expect(Math.sign(angle() - initial)).toBe(direction);
+  expect(Math.sign(handDeflection())).toBe(direction);
+  fireEvent.touchEnd(stage, { touches: [] });
+  settle();
+  expect(selected().textContent).toBe(entry);
+  expect(handDeflection()).toBe(0);
+  const marker = rotor.querySelector(`g[transform="rotate(${-angle()}) translate(0 -837)"] .clock-dial__numeral`);
+  expect(marker?.textContent).toBe(numeral);
+});
+
 it('grabs the visible mouse position during settling and follows the next drag frame', () => {
   setup();
   const lobby = screen.getByRole('main');

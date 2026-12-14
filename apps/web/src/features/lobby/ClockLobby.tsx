@@ -30,10 +30,10 @@ export function ClockLobby({ profile, onNavigate, activeRoom, onResume, onEnterS
     { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
   ];
   const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
-  const { selected, select, step } = useClockCarousel(entries.length, root);
+  const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
+  const { selected, select, step } = useClockCarousel(entries.length, root, geometry.compact);
   const entry = entries[selected]!;
   const Icon = entry.icon;
-  const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
   useEffect(() => {
     const element = root.current;
     if (!element) return;

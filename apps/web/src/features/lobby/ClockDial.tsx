@@ -123,8 +123,9 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
         })}
         {Array.from({ length: 12 }, (_, index) => {
           const label = ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
-          const angle = index * Math.PI / 6 - (vertical ? Math.PI / 2 : 0);
-          return <g key={index} transform={`translate(${-Math.cos(angle) * 837} ${Math.sin(angle) * 837}) rotate(${-index * 30})`}>
+          // Place each numeral opposite the turn that brings it upright under the hand.
+          const rotation = index * (vertical ? 30 : -30);
+          return <g key={index} transform={`rotate(${rotation}) translate(${vertical ? '0 -837' : '-837 0'})`}>
             <text textAnchor="middle" dominantBaseline="central" className="clock-dial__numeral">{label}</text>
             <path d="M -5 77 L 0 70 L 5 77 L 0 84 Z" fill="var(--clock-copper)" />
           </g>;
