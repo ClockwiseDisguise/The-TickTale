@@ -252,3 +252,7 @@ html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-positio
 @media(max-width:800px){
  html body .account-main :is(.profile-tabs,.wiki-tabs){padding-inline:0}
 }
+@media (max-width: 767px) {
+  html body .profile-page > .profile-tabs,
+  html body .profile-page > .profile-tabs .tab-indicator { border-radius: 8px 8px 0 0; }
+}

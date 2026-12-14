@@ -306,6 +306,14 @@
   .entry-card__icon { opacity: .8; }
   .profile-heading { display: block; margin-top: 20px; } .profile-heading h1 { font-size: 1.6875rem; } .profile-heading p { font-size: 0.875rem; } .profile-heading > .button { margin-top: 18px; }
   .profile-tabs { gap: 20px; justify-content: space-between; } .profile-tabs > button { gap: .4rem; font-size: 0.875rem; }
+  .profile-page > .profile-tabs { overflow: clip; }
+  .profile-page > .profile-tabs > button {
+    flex: 1 1 0; justify-content: center; min-height: 44px; padding-inline: 4px; white-space: nowrap;
+  }
+  .profile-page > .profile-tabs > button:focus-visible { outline-offset: -3px; }
+  .profile-page > .profile-tabs .tab-indicator::after {
+    inset-inline: 0; margin-inline: auto; width: min(44px, 50%);
+  }
   .profile-info-layout { grid-template-columns: 1fr; gap: 22px; } .profile-avatar-card { padding: 26px; } .profile-details { padding: 22px; } .profile-data > div { grid-template-columns: 68px 1fr; font-size: 0.875rem; gap: .8rem; }
   .settings-panel { padding: 16px; }
   .stat-overview { grid-template-columns: 1fr 1fr; gap: 13px; } .stat-card { padding: 18px; } .stat-card > strong { font-size: 1.9375rem; }
