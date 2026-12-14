@@ -16,9 +16,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function openRoom(initial: RoomSnapshot, onDeclarationAdjudicate?: () => void) {
+function openRoom(initial: RoomSnapshot, simulation = false) {
   const store = snapshotStore(initial);
-  const props = { room: { ...room, viewer: initial.viewer }, adapterFactory: () => store.adapter, onLeave() {}, onProfile() {}, onDeclarationAdjudicate };
+  const props = { room: { ...room, viewer: initial.viewer }, adapterFactory: () => store.adapter, onLeave() {}, onProfile() {}, simulation };
   const mount = () => render(<GameRoom {...props} />);
   const view = mount();
   return { ...store, view, mount, update: (next: RoomSnapshot) => act(() => store.replace(next)) };
@@ -26,9 +26,10 @@ function openRoom(initial: RoomSnapshot, onDeclarationAdjudicate?: () => void) {
 
 it.each([true, false])('lets the storyteller allow or block the current private declaration inline in the daytime deck (allow=%s)', allow => {
   const game = openRoom(hostSnapshot({ phase: 'day', pendingDeclarationReview: review }));
-  // Storyteller is not blocked by a modal dialog; instead sees a lightweight jump notice.
-  expect(screen.queryByRole('dialog', { name: title })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '前往决策卡' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '提名投票' }));
+  expect(screen.queryByRole('button', { name: '前往决策卡' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(document.body.textContent).toContain(review.claim.text);
   expect(document.body.textContent).toContain('玩家1');
   fireEvent.click(screen.getByRole('button', { name: allow ? '公开并公布结果' : '驳回' }));
@@ -85,23 +86,28 @@ it('hands approved Slayer review directly to the existing public ceremony', () =
 it('prioritizes a new pending review over the storyteller previous outcome', () => {
   openRoom(hostSnapshot({ phase: 'day', pendingDeclarationReview: { ...review, id: 'next-review', actor: 2 },
     declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } }));
-  fireEvent.click(screen.getByRole('button', { name: '前往决策卡' }));
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(document.body.textContent).toContain('玩家2');
   expect(screen.getByRole('button', { name: '公开并公布结果' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: '继续' })).toBeNull();
 });
 
-it('lets a simulation author switch to the storyteller to review the waiting declaration', () => {
-  const onAdjudicate = vi.fn();
-  openRoom(playerSnapshot({ phase: 'day', pendingDeclarationReview: review }), onAdjudicate);
-  fireEvent.click(within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: '前往说书人确认' }));
-  expect(onAdjudicate).toHaveBeenCalledOnce();
+it('keeps simulation tabs usable during review and still shows a rejection', () => {
+  const state = playerSnapshot({ phase: 'day' });
+  const game = openRoom(state, true);
+  game.update({ ...state, pendingDeclarationReview: review });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const logs = screen.getByRole('tab', { name: '全局日志' });
+  fireEvent.click(logs);
+  expect(logs.getAttribute('aria-selected')).toBe('true');
+  game.update({ ...state, declarationReviewResult: { id: review.id, actor: review.actor, day: review.day, allowed: false } });
+  expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已驳回该声明');
 });
 
 it('unlocks an unconfirmed storyteller review after reconnecting to the same authoritative pending review', () => {
   const state = hostSnapshot({ phase: 'day', pendingDeclarationReview: review });
   const game = openRoom(state);
-  fireEvent.click(screen.getByRole('button', { name: '前往决策卡' }));
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   const allow = () => screen.getByRole<HTMLButtonElement>('button', { name: '公开并公布结果' });
   fireEvent.click(allow());
   expect(allow().disabled).toBe(true);

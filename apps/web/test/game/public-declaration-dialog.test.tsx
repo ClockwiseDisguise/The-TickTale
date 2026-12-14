@@ -39,7 +39,7 @@ describe('declaration review and publication', () => {
   }
   function next() { fireEvent.click(within(dialog()).getByRole('button', { name: '继续' })); }
   function openDecisionDeck() {
-    fireEvent.click(screen.getByRole('button', { name: '前往决策卡' }));
+    fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
     return screen.getByRole('region', { name: '说书人白天决策队列' });
   }
   it('action cards reveal a declaration only when the server publishes the result and scope receipts by actor', () => {

@@ -22,10 +22,9 @@ type Props = {
   interrupted?: boolean;
   picker?: ReactNode;
   error?: string;
-  onAdjudicate?(): void;
 };
 
-export function PublicDeclarationDialog({ snapshot, declaration, result, storytellerAction, send, begin, now, onContinue, interrupted, picker, error, onAdjudicate }: Props) {
+export function PublicDeclarationDialog({ snapshot, declaration, result, storytellerAction, send, begin, now, onContinue, interrupted, picker, error }: Props) {
   const seatName = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const resolved = result?.actor === declaration.actor && result.intentId === declaration.intentId
     && result.target === declaration.target && result.ability === declaration.ability;
@@ -61,7 +60,6 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
         </> : <p className="muted" role="status">{host ? '正在等待裁定结果…' : '正在等待说书人裁定…'}</p>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步裁定结果。</p>}
       {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}
-      {!ended && !host && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人裁定</button>}
       {!ended && host && snapshot.storytellerControl?.mode === 'automated' && <button type="button" className="button button--secondary"
         disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'control', yes: false })}>切换人工处理</button>}
     </div>

@@ -153,8 +153,6 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
     setLogoutOpen(false);
   }
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
-  const declarationNeedsHost = !!state.snapshot.game?.pendingDeclarationReview
-    || (state.snapshot.game?.pendingDeclaration && state.tasks.some(task => task.actorId === state.hostId && task.panel === 'decisions'));
   const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
   const account: AccountMenuProps = {
     profile: owner,
@@ -181,8 +179,7 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
         {error && <div className="single-player-error" role="alert">{error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
         {restarting && <p className="single-player-restarting" role="status">正在重置对局…</p>}
-        {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined} mobileAccount={account}
-          onDeclarationAdjudicate={declarationNeedsHost && !actor.storyteller ? () => select(state.hostId, true, 'decisions') : undefined} /></div>)}
+        {state.actors.filter(actor => actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel"><ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting} focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined} onLeave={onLeave} roomHeadingControl={actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined} mobileAccount={account} /></div>)}
       </div>
     </div>
     {restartOpen && <Modal title="重新开始演练对局？" onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。</p></Modal>}
@@ -191,8 +188,8 @@ function SimulationWorkspace({ session, owner, onLeave, onReconnect }: { session
 }
 
 type Actor = SimulationState['actors'][number];
-function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onDeclarationAdjudicate, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onDeclarationAdjudicate?(): void; roomHeadingControl?: ReactNode; mobileAccount: AccountMenuProps }) {
+function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; roomHeadingControl?: ReactNode; mobileAccount: AccountMenuProps }) {
   const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '说书助手', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, { connectionFactory: session.connectionFactory(actor.id), now: session.now }), [session, actor.id]);
-  return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory} now={session.now} active={active} hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onDeclarationAdjudicate={onDeclarationAdjudicate} onLeave={onLeave} onProfile={mobileAccount.onProfile} />;
+  return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory} now={session.now} active={active} simulation hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onLeave={onLeave} onProfile={mobileAccount.onProfile} />;
 }

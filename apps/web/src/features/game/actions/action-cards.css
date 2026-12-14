@@ -132,8 +132,6 @@
 .action-deck__divider { flex: 0 0 1px; align-self: stretch; width: 1px; margin: 6px 4px 10px; background: color-mix(in srgb, var(--gold) 38%, var(--line)); border-radius: 1px; }
 .action-deck__badge { position: absolute; top: 3px; right: 6px; min-width: 8px; height: 8px; padding: 0 3px; border-radius: 999px; background: var(--crimson, #d9534f); color: #fff; font-size: .625rem; font-style: normal; line-height: 14px; display: inline-flex; align-items: center; justify-content: center; }
 .action-deck__badge:not(:empty) { min-width: 14px; height: 14px; }
-.storyteller-day-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; margin-bottom: 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 12%, var(--surface-raised)); font-size: .875rem; }
-.storyteller-day-notice__text { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .game-tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 999px; background: var(--crimson, #d9534f); vertical-align: middle; }
 .night-queue.night-queue--overview > ol { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; margin: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent); scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
 .action-deck__overview-node { flex: 0 0 66px; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 2px 8px; }

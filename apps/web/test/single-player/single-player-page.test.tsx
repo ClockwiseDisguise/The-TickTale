@@ -159,7 +159,7 @@ it('restores the selected identity and jumps to the task panel', async () => {
   expect(sessionStorage.getItem('ticktale.single-player.actor:real-owner:simulation-one')).toBe('p1');
 });
 
-it('switches from the locked player declaration to the simulation storyteller and submits under the host identity', async () => {
+it('keeps the simulation player free to open the storyteller task and see the public result', async () => {
   sessionStorage.setItem('ticktale.single-player.actor:real-owner:simulation-one', 'p1');
   const claim = { actor: 1, target: 2, ability: 'slayer' as const, intentId: 'sim-shot' };
   const confirmLabel = '确认公布结果';
@@ -182,22 +182,23 @@ it('switches from the locked player declaration to the simulation storyteller an
     return json({ state: projection, result: { accepted: true } });
   });
   render(<SinglePlayerPage onLeave={() => {}} />);
-  const playerDialog = await screen.findByRole('dialog', { name: '公开声明' });
-  expect(within(playerDialog).queryByRole('button', { name: confirmLabel })).toBeNull();
-  fireEvent.click(within(playerDialog).getByRole('button', { name: '前往说书人裁定' }));
-  const hostDialog = await screen.findByRole('dialog', { name: '公开声明' });
-  const hostButton = await within(hostDialog).findByRole('button', { name: confirmLabel });
+  await screen.findByRole('tab', { name: '我的角色' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: confirmLabel })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: decision.prompt }));
+  const hostButton = await screen.findByRole('button', { name: confirmLabel });
   await waitFor(() => expect((hostButton as HTMLButtonElement).disabled).toBe(false));
   expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(hostButton);
   await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request',
     request: expect.objectContaining({ type: 'decision.answer', payload: expect.objectContaining({ decisionId: decision.id, answer: { confirmed: true } }) }) })));
+  const hostDialog = await screen.findByRole('dialog', { name: '公开声明' });
   expect(await within(hostDialog).findByText('没有发生任何事')).toBeTruthy();
   fireEvent.click(within(hostDialog).getByRole('button', { name: '继续' }));
   expect(screen.queryByRole('dialog', { name: '公开声明' })).toBeNull();
 });
 
-it('lets the submitting player hand a private declaration review to the simulation storyteller', async () => {
+it('lets the simulation storyteller review from the task list without jump prompts on tab changes', async () => {
   sessionStorage.setItem('ticktale.single-player.actor:real-owner:simulation-one', 'p1');
   const review = { id: 'sim-review', actor: 1, day: 1, claim: { type: 'statement' as const, text: '等待说书人审核的声明' } };
   const game: GameDto = { id: 'sim-game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1, pendingDeclarationReview: review,
@@ -216,16 +217,21 @@ it('lets the submitting player hand a private declaration review to the simulati
     return json({ state: projection, result: { accepted: true } });
   });
   render(<SinglePlayerPage onLeave={() => {}} />);
-  const playerDialog = await screen.findByRole('dialog', { name: '处理公开声明' });
-  fireEvent.click(await within(playerDialog).findByRole('button', { name: '前往说书人确认' }));
-  const hostDialog = await screen.findByRole('dialog', { name: '处理公开声明' });
-  const allow = await within(hostDialog).findByRole('button', { name: '公开并公布结果' });
+  await screen.findByRole('tab', { name: '我的角色' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '审核公开声明' }));
+  const decisions = await screen.findByRole('tab', { name: '能力决策' });
+  await waitFor(() => expect(decisions.getAttribute('aria-selected')).toBe('true'));
+  fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
+  expect(screen.queryByRole('button', { name: '前往决策卡' })).toBeNull();
+  fireEvent.click(decisions);
+  const allow = await screen.findByRole('button', { name: '公开并公布结果' });
   await waitFor(() => expect((allow as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(allow);
   await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({ actorId: 'host', type: 'request', request: expect.objectContaining({
     type: 'game.command', payload: expect.objectContaining({ command: { type: 'reviewDeclaration', id: review.id, actor: review.actor, day: review.day, allow: true } }),
   }) })));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: '处理公开声明' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('button', { name: '审核公开声明' })).toBeNull());
 });
 
 it('polls only the current identity after multiple identities have been visited', async () => {

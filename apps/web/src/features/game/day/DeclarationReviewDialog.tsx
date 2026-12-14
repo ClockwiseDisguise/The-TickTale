@@ -15,7 +15,6 @@ type Props = {
   outcome?: RoomSnapshot['declarationReviewResult'];
   send: SendCommand;
   error?: string;
-  onAdjudicate?(): void;
   onContinue(): void;
   processingAction?: NightAction;
   begin?: BeginSelection;
@@ -23,7 +22,7 @@ type Props = {
   now?: number;
 };
 
-export function DeclarationReviewDialog({ snapshot, review, outcome, send, error, onContinue, onAdjudicate, processingAction, begin, picker, now = Date.now() }: Props) {
+export function DeclarationReviewDialog({ snapshot, review, outcome, send, error, onContinue, processingAction, begin, picker, now = Date.now() }: Props) {
   const host = isStoryteller(snapshot);
   const details = host ? snapshot.declarationReviewDetails : undefined;
   const plan = details?.registrationPlan;
@@ -79,7 +78,6 @@ export function DeclarationReviewDialog({ snapshot, review, outcome, send, error
       <p role="status" className={outcome ? 'game-callout' : 'muted'}>{outcome
         ? outcome.allowed ? '声明正在处理。' : '说书人已驳回该声明，不会向其他玩家公开。'
         : host ? settling ? '正在结算本次声明。' : preparing ? '正在准备本次声明的登记选项…' : submitted ? '已提交处理结果，请稍候。' : '批准后将私下处理相关能力，再统一公开结果。' : '声明已提交，等待处理。'}</p>
-      {!host && review && onAdjudicate && <button type="button" className="button button--secondary" onClick={onAdjudicate}>前往说书人确认</button>}
       {host && snapshot.storytellerControl?.mode === 'automated' && <button type="button" className="button button--secondary" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({type:'control',yes:false})}>切换人工处理</button>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，正在重连。恢复后同步处理结果。</p>}
       {(error || snapshot.network.error) && <p role="alert">{error || snapshot.network.error}</p>}

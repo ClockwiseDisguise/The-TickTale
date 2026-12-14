@@ -11,12 +11,12 @@ import { roleById } from '../../../shared/roles/catalog';
 import type { BeginSelection } from '../selection/types';
 
 /** Private review and server-published ceremony share one entry point. */
-export function DeclarationFlowDialog({ snapshot, presentation, review, outcome, send, now, onContinue, onAdjudicate, processingAction, begin, picker }: {
+export function DeclarationFlowDialog({ snapshot, presentation, review, outcome, send, now, onContinue, processingAction, begin, picker }: {
   snapshot: RoomSnapshot; presentation?: RoomSnapshot['declarationPresentation']; review?: RoomSnapshot['pendingDeclarationReview'];
-  outcome?: RoomSnapshot['declarationReviewResult']; send: SendCommand; now: number; onContinue(): void; onAdjudicate?(): void;
+  outcome?: RoomSnapshot['declarationReviewResult']; send: SendCommand; now: number; onContinue(): void;
   processingAction?: NightAction; begin?: BeginSelection; picker?: ReactNode;
 }) {
-  if (!presentation) return <DeclarationReviewDialog snapshot={snapshot} review={review} outcome={outcome} send={send} onContinue={onContinue} onAdjudicate={onAdjudicate} processingAction={processingAction} begin={begin} picker={picker} now={now} />;
+  if (!presentation) return <DeclarationReviewDialog snapshot={snapshot} review={review} outcome={outcome} send={send} onContinue={onContinue} processingAction={processingAction} begin={begin} picker={picker} now={now} />;
   const name = (seat: number) => playerName(seat, snapshot.seats.find(player => player.number === seat)?.name);
   const claim = presentation.claim;
   const roleId = claim.type === 'slayer' ? 'Slayer' : claim.type === 'moonchild' ? 'Moonchild' : claim.type === 'roleGuess' ? 'Juggler' : claim.type === 'statement' || claim.type === 'custom' && claim.tag === 'gossip' ? 'Gossip' : claim.type === 'custom' && claim.tag === 'klutz' ? 'Klutz' : claim.type === 'custom' && claim.tag === 'goblin' ? 'Goblin' : undefined;
