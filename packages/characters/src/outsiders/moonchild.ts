@@ -1,5 +1,5 @@
 import type { DeathEvent, NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
-import { confirmAction, impaired } from '../ability/ability.js';
+import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { deathDeclarationStages } from '../ability/day-knowledge.js';
 
@@ -44,17 +44,11 @@ async function openChoice(ctx: PluginContext): Promise<void> {
   await writeRecord(ctx, { offered: true });
 }
 
-/**
- * 认出本人发出的月之子公开声明。窗口未开、已经选过、目标已死或舞台已经
- * 关闭时都按公开表演处理：声明照常留在公共日志里，但不产生真实效果。
- */
-async function chooseOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promise<void> {
-  if (event.player.seat !== ctx.self.seat) return;
-  const claim = event.claim;
-  if (claim.type !== 'moonchild') return;
+/** 本人声明与说书人代选按同一次阵营登记决定是否安排当晚死亡。 */
+async function resolveChoice(ctx: PluginContext, seat: number): Promise<'scheduled' | 'noChange' | undefined> {
   const record = moonchildRecord(ctx);
   if (!record?.offered || record.resolved) return;
-  const target = ctx.players.find(player => player.seat === claim.target);
+  const target = ctx.players.find(player => player.seat === seat);
   if (!target?.alive) return;
   const good = (await ctx.registration.identity(target, 'alignment')).alignment === 'good';
   const current = moonchildRecord(ctx);
@@ -64,6 +58,12 @@ async function chooseOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promi
     resolved: true,
     ...(good ? { targetSeat: target.seat } : {}),
   });
+  return good ? 'scheduled' : 'noChange';
+}
+
+async function chooseOnClaim(ctx: PluginContext, event: PublicClaimEvent): Promise<void> {
+  if (event.player.seat !== ctx.self.seat || event.claim.type !== 'moonchild') return;
+  await resolveChoice(ctx, event.claim.target);
 }
 
 /**
@@ -83,21 +83,21 @@ async function offerOnDawn(ctx: PluginContext): Promise<void> {
   await openChoice(ctx);
 }
 
-/** 白天结束时仍未作答：默认选择自己（通常没有效果，因为他已经死了）。 */
-async function defaultToSelf(ctx: PluginContext): Promise<void> {
+/** 黄昏仍无有效声明时只让说书人代选，不补发玩家的公开声明。 */
+async function chooseAtDusk(ctx: PluginContext): Promise<void> {
   const record = moonchildRecord(ctx);
   if (!record?.offered || record.resolved) return;
-  const good = ctx.self.alignment === 'good';
-  return ctx.action.run('deathDefault', async () => {
-    await writeRecord(ctx, {
-      offered: true,
-      resolved: true,
-      ...(good ? { targetSeat: ctx.self.seat } : {}),
+  const candidates = ctx.players.filter(player => player.alive).map(playerRef);
+  if (!candidates.length) return writeRecord(ctx, undefined);
+  return ctx.action.run('proxyChoice', async () => {
+    const [target] = await ctx.storyteller.decide({
+      type: 'choosePlayer',
+      prompt: '月之子今天未完成公开选择，请代选一名存活玩家。若目标视为善良，今晚将结算其死亡。',
+      candidates, count: { min: 1, max: 1 },
     });
-    ctx.action.resolve({
-      outcome: good ? 'scheduled' : 'noChange',
-      targetSeat: ctx.self.seat,
-    });
+    if (!target) return;
+    const outcome = await resolveChoice(ctx, target.seat);
+    if (outcome) ctx.action.resolve({ outcome, targetSeat: target.seat });
   });
 }
 
@@ -138,7 +138,7 @@ export const moonchild = defineCharacter('moonchild', '月之子', {
   hooks: {
     onDeath: recordDeath,
     onDawn: offerOnDawn,
-    onDusk: defaultToSelf,
+    onDusk: chooseAtDusk,
     onNight: killPending,
     onPublicClaim: chooseOnClaim,
     onAbilityLost: async (ctx, event) => {

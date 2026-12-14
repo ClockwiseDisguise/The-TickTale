@@ -28,6 +28,11 @@ export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapsh
   const id = normalize(typeof event.role === 'string' ? event.role : action.roleId);
   const key = event.abilityKey;
   const target = name(event.targetSeat);
+  if (id === 'moonchild' && key === 'proxyChoice') return event.outcome === 'scheduled'
+    ? `说书人代选了${target}，今晚结算其死亡。`
+    : `说书人代选了${target}，未触发月之子的死亡效果。`;
+  if (id === 'moonchild' && key === 'deathKill') return event.outcome === 'effective'
+    ? `${target}因月之子的能力死亡。` : `${target}未因月之子的能力死亡。`;
   if (id === 'virgin' && key === 'nomination') return `贞洁者首次被${target}提名，能力已消耗。`;
   if (id === 'monk' && key === 'protection') return '僧侣选择保护：';
   if (id === 'grandmother' && key === 'passive') return '孙子死于恶魔之手，祖母随之死亡：';

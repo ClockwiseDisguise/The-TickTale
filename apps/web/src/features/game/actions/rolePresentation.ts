@@ -228,6 +228,7 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     const reference = confirmationPresentation(action);
     if (reference.historyPrompt) return reference.historyPrompt;
     const id = normalize(action.roleId);
+    if (id === 'moonchild' && action.decisionKind === 'storyteller' && action.decisionType === 'choosePlayer') return '说书人为月之子代选了以下玩家。';
     if (action.decisionKind === 'storyteller' && action.decisionType === 'choosePlayer' && id === 'fortuneteller') return '占卜师本次选定的干扰项：';
     if (id === 'monk' && targets) return `僧侣选择保护${targets}：`;
     if (id === 'snakecharmer' && targets) return `舞蛇人选择了${targets}：`;

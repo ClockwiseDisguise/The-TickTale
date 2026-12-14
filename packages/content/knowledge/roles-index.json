@@ -651,7 +651,7 @@
     "id": "Moonchild",
     "name": "月之子",
     "category": "outsider",
-    "text": "当你得知自己死亡时，公开选择一名存活玩家（若你死于夜晚，则在下一个白天选择）：如果他是善良的，他在当晚死亡。请及时通过「公开声明」提交，白天结束时仍未选择则默认选择自己。",
+    "text": "当你得知自己死亡时，公开选择一名存活玩家（若你死于夜晚，则在下一个白天选择）。如果他是善良的，他在当晚死亡。请通过「公开声明」提交选择。白天结束时仍未完成选择，由说书人代选。",
     "edition": "base",
     "source": {
       "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9C%88%E4%B9%8B%E5%AD%90&oldid=6560",

@@ -1657,11 +1657,11 @@
     "roles/Legion.json": "e9cde5c23ca9f662c4241add08cc39188cff51c73f3a713ed0a70d75c014535b",
     "roles/Lilmonsta.json": "142ca709a822330da07294160151f128eabf36b9cb8ef40aeb3fd066383273e0",
     "roles/Summoner.json": "c1dfbea27f5effcc3f16ce27cfc90ec0146902d57de2b2f7e32b73c1560a3300",
-    "articles/rules.json": "bf6c6a82be7c142a408d78d1f4ca5d814716f72f13f865877ba1f70366ca9620",
+    "articles/rules.json": "efd95b36aeedc15e9297307558c6a9436f62c377b6825fffeb381b20ce9c476d",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "roles-index.json": "f493e7d02657e8647c5454d19b09457abda54f3a492c3aa875baec388e728023",
+    "roles-index.json": "920f40fd101c83417bf50e1736d7cebd80de3d1e5555606da3da94ad81bf9cef",
     "role-catalogue": "a23ea48a4d44afee071a9b7eb0921e3b74d04afef71dbcfa2fc22eaed12f66a3",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "ce1707f078c1a9d4cd0ef3d98e2387d74be64ffa5e610110694ac1b215b7be4e"
+  "sha256": "4656fcf57e4213a8290307dd21e7d23c55724b17d5d49430199804cebaf4f8cf"
 }

@@ -148,11 +148,12 @@ describe('月之子', () => {
     expect(recordOf(h, 1)).toBeUndefined();
   });
 
-  it('白天结束仍未公开选择时默认选择自己', async () => {
+  it.each([2, 3])('白天未声明时由说书人代选 %i 号，只有善良目标在当晚死亡', async target => {
     const h = harness([
       testPlayer(1, { role: 'moonchild', alive: false }),
       testPlayer(2, { role: 'soldier' }),
-    ]);
+      testPlayer(3, { role: 'imp', alignment: 'evil' }),
+    ], [[target]]);
     const dead = h.playerAt(1);
     await moonchild.hooks.onDeath!(h.factory.buildContext(dead), {
       player: { seat: 1, alive: false }, tags: ['demon-ability'], sourceSeat: 3, phase: 'night',
@@ -161,11 +162,12 @@ describe('月之子', () => {
     expect(recordOf(h, 1)).toEqual({ offered: true });
 
     await moonchild.hooks.onDusk!(h.factory.buildContext(dead), {});
-    expect(recordOf(h, 1)).toEqual({ offered: true, resolved: true, targetSeat: 1 });
+    expect(recordOf(h, 1)).toEqual({ offered: true, resolved: true, ...(target === 2 ? { targetSeat: 2 } : {}) });
     expect(h.playerAt(2).alive).toBe(true);
 
     await moonchild.hooks.onNight!(h.nightFor(1, 'moonchild'));
-    expect(h.playerAt(2).alive).toBe(true);
+    expect(h.playerAt(2).alive).toBe(target !== 2);
+    expect(h.playerAt(3).alive).toBe(true);
     expect(recordOf(h, 1)).toBeUndefined();
   });
 
@@ -187,6 +189,7 @@ describe('月之子', () => {
     expect(recordOf(h, 1)).toEqual({ offered: true });
     await claim(h, 2, 'first');
     await claim(h, 3, 'second');
+    await moonchild.hooks.onDusk!(h.factory.buildContext(dead), {});
     expect(recordOf(h, 1)).toEqual({ offered: true, resolved: true, targetSeat: 2 });
   });
 
@@ -202,6 +205,7 @@ describe('月之子', () => {
     });
     await moonchild.hooks.onDawn!(h.factory.buildContext(dead), {});
     await claim(h, 3);
+    await moonchild.hooks.onDusk!(h.factory.buildContext(dead), {});
     expect(recordOf(h, 1)).toEqual({ offered: true, resolved: true });
 
     await moonchild.hooks.onNight!(h.nightFor(1, 'moonchild'));

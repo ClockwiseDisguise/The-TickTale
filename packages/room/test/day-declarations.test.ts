@@ -137,6 +137,32 @@ it.each(['slayer', 'klutz', 'moonchild'] as const)('preselects %s registration p
   } finally {game.close();}
 });
 
+it('gives only the storyteller a mandatory living-player choice at dusk for an undeclared Moonchild', async () => {
+  const { game } = await registrationDay('moonchild');
+  try {
+    game.setRoutineConfirmation(false);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
+    const decision = game.pending[0]!;
+    expect(decision.question).toMatchObject({
+      roleId: 'moonchild', actorSeat: 1, type: 'choosePlayer', count: { min: 1, max: 1 },
+      candidates: [2, 3, 4, 5, 6].map(seat => ({ seat, alive: true })),
+    });
+    expect(game.snapshot(host).actionCards).toContainEqual(expect.objectContaining({
+      decisionId: decision.id, phaseKey: 'D1', displayRoleId: 'moonchild', canSubmit: true, family: 'target',
+    }));
+    expect(game.snapshot(actor).decisions).toEqual([]);
+    expect(game.snapshot(actor).actionCards?.some(card => card.displayRoleId === 'moonchild')).toBe(false);
+    // 代选间谍后仍须按本次阵营登记结算。
+    game.answer(decision.id, [2], true);
+    await expect.poll(() => game.pending[0]?.question).toMatchObject({ type: 'registerPlayer', roleId: 'spy' });
+    game.answer(game.pending[0]!.id, { alignment: 'good' }, true);
+    await night;
+    expect(game.state.players[1]!.alive).toBe(false);
+    expect(game.state.journal.entries.some(entry => entry.event.type === 'public.claim')).toBe(false);
+  } finally { game.close(); }
+});
+
 it('rejects a preselected Slayer declaration without spending, committing registration or publishing it', async () => {
   const {game, command} = await registrationDay('slayer');
   try {

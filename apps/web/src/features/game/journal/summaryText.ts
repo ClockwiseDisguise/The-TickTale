@@ -32,7 +32,7 @@ export const abilityNames: Record<string, string> = {
   gamble: '猜测角色', exorcise: '驱魔', exorcism: '驱魔', resurrection: '复活', resurrect: '复活',
   regurgitate: '反刍复活', charge: '蓄力', gossip: '公开造谣', statement: '公开声明判定',
   outsiders: '获知外来者', appearance: '假死表现', preventExecutionDeath: '处决免死',
-  death: '能力致死', deathDefault: '默认选择自己', deathKill: '月之子致死',
+  death: '能力致死', deathDefault: '默认选择自己', proxyChoice: '说书人代选', deathKill: '月之子致死',
   charm: '交换身份', exchange: '交换角色', transform: '改变角色', gainAbility: '获取能力',
   chosen: '被选反应', curse: '施加诅咒', 'curse-death': '诅咒致死', madness: '疯狂判定',
   bluffs: '发送恶魔伪装', fear: '设置恐惧目标', 'protect-execution': '保护免于处决',
