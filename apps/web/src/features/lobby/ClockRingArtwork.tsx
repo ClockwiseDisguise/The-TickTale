@@ -20,7 +20,7 @@ function foldedRing(radius: number, apexRadius: number, knots: readonly number[]
 }
 // Keep the outer edge fixed. The gap is measured between the gold arcs.
 const RIM_EDGE = 1064;
-const RIM_STROKE = 18;
+const RIM_STROKE = 15;
 const RIM_GAP = 14;
 const OUTER_RADIUS = RIM_EDGE - RIM_STROKE / 2;
 const INNER_RADIUS = OUTER_RADIUS - RIM_STROKE - RIM_GAP;

@@ -63,11 +63,11 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
           <stop offset="1" stopColor="#efd193" />
         </linearGradient>
       </defs>
-      <circle r="983" fill="none" stroke={`url(#${metalId})`} strokeWidth="50" />
-      <circle r="962" fill="none" stroke="#78512b" strokeWidth="4" />
-      <circle r="958" fill="none" stroke="#0b171c" strokeWidth="4" />
-      <circle r="955" fill="none" stroke="#d0b078" strokeOpacity=".55" strokeWidth="1" />
-      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15}) translate(0 -980)`}>
+      <circle r="986" fill="none" stroke={`url(#${metalId})`} strokeWidth="44" />
+      <circle r="968" fill="none" stroke="#78512b" strokeWidth="4" />
+      <circle r="964" fill="none" stroke="#0b171c" strokeWidth="4" />
+      <circle r="961" fill="none" stroke="#d0b078" strokeOpacity=".55" strokeWidth="1" />
+      {Array.from({ length: 12 }, (_, index) => <g key={index} transform={`rotate(${index * 30 + 15}) translate(0 -986)`}>
         <path d="M -12 0 H -7 M 7 0 H 12" stroke="#fff3cf" strokeOpacity=".65" />
         <circle r="5" fill="var(--clock-copper)" stroke="#55432c" strokeWidth="1.5" />
         <path d="M -2 -2 L 2 2" stroke="#59452d" strokeWidth="1.2" />
