@@ -110,6 +110,18 @@
 .table-quick-view { display: none; }
 
 @media (max-width: 600px) {
+  .table-view--mobile-list .seat-ring .seat-position { --seat-size: clamp(48px, 14vw, 56px); }
+  /* Keep the measured seat geometry and all selection / vote markers intact. */
+  .seat-ring .game-seat:not(.game-seat--selected, .game-seat--eligible, .game-seat--me) {
+    border-width: 1px; box-shadow: none;
+  }
+  .seat-ring .game-seat--me:not(.game-seat--selected, .game-seat--eligible) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 50%, transparent);
+  }
+  .seat-ring .seat-status-tag { box-shadow: none; }
+  .seat-ring .seat-name > span { font-weight: 400; }
+  .table-legend { gap: 4px 12px; font-weight: 400; }
+  .table-metrics { margin-top: 6px; padding-block: 6px; }
   .table-config__row { flex-wrap: wrap; }
   .table-status__script { font-size: .8125rem; }
   .table-quick-view {

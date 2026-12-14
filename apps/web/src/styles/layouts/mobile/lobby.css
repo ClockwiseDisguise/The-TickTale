@@ -148,8 +148,8 @@
   .identity-card__art { height: 44px; }
   .identity-card__art > svg { width: 36px; height: 36px; }
   .identity-orbit { width: 50px; height: 50px; }
-  .identity-card h2 { font-size: 1.125rem; }
-  .identity-card > p { margin-top: 6px; font-size: .8125rem; }
+  .identity-card h2 { font: 500 1.0625rem/1.45 var(--font-body); }
+  .identity-card > p { margin-top: 6px; font-size: .875rem; font-weight: 400; }
   .identity-card ul { margin: 8px 0 12px; gap: 4px; font-size: .8125rem; line-height: 1.6; }
   .identity-card__action { min-height: 44px; padding: 8px 0; font-size: .875rem; }
   .identity-note { margin-top: 16px; }

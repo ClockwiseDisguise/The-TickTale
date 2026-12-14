@@ -240,36 +240,37 @@
   .clock-stage__signature > span { text-align: left; font-size: .75rem; }
   .clock-lobby__footer { order: 1; padding: 8px 32px 0; }
 }
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .clock-lobby { min-height: calc(100dvh - 56px); }
-  .clock-lobby__welcome { margin-left: 22px; padding-right: 22px; }
+  .clock-lobby__content { padding-top: 18px; }
+  .clock-lobby__welcome { margin-left: var(--phone-gutter); padding-right: var(--phone-gutter); }
   .clock-lobby__welcome > p:first-child { font-size: .8125rem; }
-  .clock-lobby__welcome h1 { font-size: clamp(1.45rem, 6.6vw, 2rem); }
-  .clock-lobby__intro { max-width: 25em; font-size: .8125rem; }
-  .clock-deck { --card-width: 78vw; height: 378px; margin-top: 16px; }
-  .clock-story { height: 344px; }
-  .clock-story__copy { padding: 0 21px 22px; }
-  .clock-story__top { padding: 18px 21px; }
+  .clock-lobby__welcome h1 { font-size: clamp(1.25rem, 5.6vw, 1.5rem); margin-block: 10px; line-height: 1.4; }
+  .clock-lobby__intro { max-width: 25em; font-size: .8125rem; line-height: var(--phone-reading-line); }
+  .clock-deck { --card-width: min(80vw, 432px); height: 342px; margin-top: 12px; }
+  .clock-story { height: 308px; }
+  .clock-story__copy { padding: 0 16px 16px; }
+  .clock-story__top { padding: 14px 16px; }
   .clock-story__top span { font-size: .5625rem; }
-  .clock-story h2 { font-size: 1.75rem; margin-bottom: 8px; }
+  .clock-story h2 { font-size: 1.375rem; margin-block: 4px 8px; }
   .clock-story__caption { font-size: .75rem; }
-  .clock-story__copy > p { min-height: 5.4em; font-size: .8125rem; }
-  .clock-story__bottom { gap: 10px; margin-top: 12px; }
-  .clock-story__bottom button { padding: 10px 13px; font-size: .8125rem; }
+  .clock-story__copy > p { min-height: 3.1em; font-size: .875rem; line-height: var(--phone-reading-line); }
+  .clock-story__bottom { gap: 8px; margin-top: 12px; }
+  .clock-story__bottom button { padding: 8px 10px; font-size: .8125rem; }
   .clock-story__bottom > span { max-width: 6em; font-size: .6875rem; }
   .clock-story__moon { width: 270px; height: 270px; }
   .clock-story__book { right: 64px; width: 94px; height: 135px; }
   .clock-workshop { top: 36px; right: 15px; width: 66cqw; }
-  .clock-navigation, .clock-navigation > div { gap: 12px; }
+  .clock-navigation, .clock-navigation > div { gap: clamp(4px, 2vw, 12px); }
   .clock-navigation [role=tab] { font-size: .75rem; gap: 5px; }
   .clock-navigation .clock-navigation__arrow { width: 38px; height: 44px; border: 0; }
-  .clock-resume { margin-inline: 22px; }
+  .clock-resume { margin-inline: var(--phone-gutter); }
   .clock-stage { margin-top: 8px; }
   .clock-focus__english { font-size: .5625rem; letter-spacing: .12em; }
   .clock-focus > strong { font-size: 1.4rem; }
   .clock-stage__signature { left: 22px; bottom: 28px; }
   .clock-stage__signature > span { max-width: 8em; }
-  .clock-lobby__footer { padding: 4px 22px 0; }
+  .clock-lobby__footer { padding: 4px var(--phone-gutter) 0; }
   .clock-lobby__footer > button { font-size: .75rem; }
 }
 @container (max-width: 360px) {

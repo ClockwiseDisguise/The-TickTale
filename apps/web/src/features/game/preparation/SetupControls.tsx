@@ -137,7 +137,7 @@ export function TimeConfigSection({ snapshot, disabled, send, statusText, isFiel
       <h3>时间配置</h3>
       <span className="muted">{statusText}</span>
     </div>
-    <div className="time-fields">
+    <div className="time-fields time-fields--phases">
       {TIME_FIELDS.map(field => (
         <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled || isFieldDisabled(field.key)} send={send} />
       ))}

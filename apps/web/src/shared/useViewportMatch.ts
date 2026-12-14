@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export const compactViewportQuery = '(max-width: 900px)';
+export const phoneViewportQuery = '(max-width: 600px)';
 
 export function useViewportMatch(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia?.(query).matches ?? false);

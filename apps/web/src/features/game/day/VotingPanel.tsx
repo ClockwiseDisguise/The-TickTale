@@ -2,6 +2,8 @@ import { playerName } from '../text/playerName';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronRight, Hand, Moon } from 'lucide-react';
+import { phoneViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
+import { Disclosure } from '../../../shared/ui/Disclosure';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
@@ -37,6 +39,7 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
 
 export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard }: PanelProps & { confirm?: AskConfirm; decisionCard?: ReactNode }) {
   const [deadVote, setDeadVote] = useState(false);
+  const phone = useViewportMatch(phoneViewportQuery);
   const host = isStoryteller(snapshot);
   const manual = !!snapshot.manualProgression;
   const writeBlocked = snapshot.paused || remoteWriteBlocked(snapshot);
@@ -125,6 +128,7 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
     controls = <button className="button button--primary voting-action-wide" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={16} />进入夜晚</button>;
   }
 
+  const rules = <p className="voting-action-note" aria-label="提名与投票规则">存活玩家每轮提名都可投票；每人每天只能发起一次提名、被提名一次。死亡玩家整局仅有一张死亡票，举手被计入时消耗，放下不消耗。</p>;
   return <div className="game-panel-body voting-panel" data-stage={stage ?? 'closed'}>
     <header className="voting-heading"><h2>提名与投票</h2>{timedStage ? <Clock deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label={stage === 'debate' ? '对话剩余' : stage === 'vote' ? '本座计票' : stage === 'chat' ? '公聊剩余' : '提名窗口'} /> : <span className={`voting-stage${snapshot.paused ? ' voting-stage--paused' : ''}`}>{snapshot.network.connection !== 'connected' ? '连接中断' : snapshot.paused ? '已暂停' : stageLabel}</span>}</header>
     <section className="voting-session" aria-label="提名投票进程">
@@ -137,8 +141,9 @@ export function VotingPanel({ snapshot, send, begin, now, confirm, decisionCard 
       <div className="voting-actions">{note && <div className="voting-action-note">{note}</div>}<div className="voting-action-controls">{controls}</div></div>
     </section>
     {stage !== 'complete' && <div className={`voting-candidate${candidate && !concealTally ? ' voting-candidate--active' : ''}`} role="status" aria-label="当前处决候选"><strong>{concealTally ? '盲投阶段隐藏候选' : candidate ? `${names(candidate.id)} · 暂列处决候选` : '暂无处决候选'}</strong><span>{concealTally ? '盲投期间不公开当前处决候选，最终由说书人按真实票数结算。' : candidate ? '全部提名结束后，由说书人裁定。' : '需达到最低票数，且为唯一最高票；平票不处决。'}</span></div>}
-    <p className="voting-action-note" aria-label="提名与投票规则">存活玩家每轮提名都可投票；每人每天只能发起一次提名、被提名一次。死亡玩家整局仅有一张死亡票，举手被计入时消耗，放下不消耗。</p>
+    {!phone && rules}
     {decisionCard}
     <section className="voting-history" aria-label="今日投票记录"><h3>今日投票记录 <span>{snapshot.voteResults.length} 轮</span></h3><div className="voting-history-scroll" tabIndex={0} aria-label="投票记录列表">{!snapshot.voteResults.length ? <p className="voting-history-empty">投票完成后，结果会记录在这里。</p> : <ol>{[...snapshot.voteResults].reverse().map(item => <li key={item.targetId}><span className="voting-history-name" title={names(item.targetId)}>{names(item.targetId)}</span><strong>{item.tallyConcealed || concealTally || item.votes === undefined ? '盲投隐藏' : `${item.votes} 票`}</strong><small className={!item.tallyConcealed && !concealTally && item.targetId === snapshot.candidateId ? 'voting-history-leader' : ''}>{resultLabel(item.targetId, item.votes, item.tallyConcealed || concealTally)}</small></li>)}</ol>}</div></section>
+    {phone && <Disclosure className="voting-rules" title="提名与投票规则">{rules}</Disclosure>}
   </div>;
 }

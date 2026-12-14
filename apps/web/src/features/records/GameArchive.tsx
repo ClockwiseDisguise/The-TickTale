@@ -84,7 +84,7 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
       <button aria-busy={list.loading} className="text-button refresh-button" type="button" disabled={list.loading || writing} onClick={list.refresh}><RefreshCw className={list.loading ? 'spin' : undefined} size={16} />刷新记录</button></div>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
     {list.data && (!list.data.items.length ? <EmptyState icon={<FileClock size={28} />} title={search ? '没有符合条件的对局' : '还没有对局记录'}
-      description={search ? '调整筛选条件后再试。' : '开局后可以在这里查看记录。'} /> : <div className="admin-table-wrap"><table className="admin-table">
+      description={search ? '调整筛选条件后再试。' : '开局后可以在这里查看记录。'} /> : <div className="admin-table-wrap game-archive-list"><table className="admin-table">
       <thead><tr><th>对局</th><th>状态</th><th>阵容 / 说书人</th><th>来源</th><th>时间</th><th className="admin-table__actions">操作</th></tr></thead>
       <tbody>{list.data.items.map(item => {
         const personal = 'canFavorite' in item ? item as GameRecordSummaryDto : null;

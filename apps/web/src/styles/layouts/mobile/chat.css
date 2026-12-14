@@ -48,3 +48,20 @@
 .game-app .room-chat--compact .chat-compose__action small { display: none; font-size: .75rem; line-height: 1.2; }
 .game-app .room-chat--compact .chat-compose--count-visible .chat-compose__action small { display: block; }
 .game-app .room-chat--compact .chat-compose__feedback { font-size: .75rem; line-height: 1.5; }
+
+@media (max-width: 600px) {
+  .mobile-chat-conversations { gap: 0; padding: 10px var(--phone-gutter); }
+  .game-app .mobile-chat-list-heading { font: 500 1.0625rem/1.45 var(--font-body); }
+  .mobile-chat-conversations > button {
+    min-height: 50px; padding: 8px 4px; border-radius: 0; border-bottom: 1px solid var(--phone-rule);
+  }
+  .mobile-chat-conversations .chat-contact { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+  .mobile-chat-conversations .chat-contact > span { white-space: normal; overflow-wrap: anywhere; }
+  .mobile-chat-conversations .chat-contact small { color: var(--subtle); }
+  .mobile-chat-back { width: 44px; height: 44px; }
+  .game-app .room-chat--compact .chat-messages { padding: 12px var(--phone-gutter); }
+  .game-app .room-chat--compact .chat-message { margin-bottom: 10px; }
+  .game-app .room-chat--compact .chat-message__body p { line-height: var(--phone-reading-line); }
+  .game-app .room-chat--compact .chat-message__body p:not(.bubble-art) { padding: 7px 10px; }
+  .game-app .room-chat--compact .chat-compose__action button { min-height: 44px; }
+}

@@ -24,8 +24,34 @@
   .auth-scene .text-button, .account-main .text-button, .game-app .text-button { font-size: .8125rem; line-height: 1.4; }
 }
 @media (max-width: 600px) {
-  :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  :root {
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    /* The display face stays on the clock and story artwork. Use native
+       regular Chinese glyphs for small text and long reading sessions. */
+    --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
+    font-weight: 400;
+    --phone-gutter: clamp(12px, 4.1vw, 16px);
+    --phone-reading-line: 1.55;
+  }
   body { min-width: 0; font-size: .875rem; line-height: 1.75; }
+  .game-app, .account-main, .clock-lobby, .modal { line-height: var(--phone-reading-line); }
+  .account-main :is(h1, h2, h3), .modal :is(h2, h3) {
+    font-family: var(--font-body); font-weight: 500; letter-spacing: normal;
+  }
+  .game-app, .account-main, .modal, .single-player-app {
+    --font-display: var(--font-body);
+  }
+  button, .button, .field__label, .game-tabs > button, .game-app .chat-contact, .game-app .journal-summary .game-text {
+    font-weight: 400;
+  }
+  .button--primary, .button--danger, .game-tabs > button[aria-selected='true'] { font-weight: 500; }
+  .modal__body p { line-height: var(--phone-reading-line); }
+  .game-app, .archive-workspace {
+    --phone-rule: color-mix(in srgb, var(--line) 46%, transparent);
+    --phone-copy: color-mix(in srgb, var(--text) 82%, var(--surface));
+  }
+  .game-app .button--primary, .modal .button--primary, .modal .button--danger,
+  .account-main .button--primary { min-height: 44px; }
   .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .button { min-height: 36px; padding: 6px 10px; font-size: .8125rem; line-height: 1.4; }
   .button--small { position: relative; min-height: 36px; padding: 4px 10px; }
@@ -36,7 +62,7 @@
   .password-input > .icon-button { top: 0; right: 0; width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .field { gap: 6px; }
   .field__label { font-size: .875rem; }
-  .account-main { width: calc(100% - 24px); padding-top: 14px; }
+  .account-main { width: calc(100% - 2 * var(--phone-gutter)); padding-top: 12px; }
   .account-main .back-link, .auth-content .back-link { min-height: 44px; padding-block: 8px; font-size: .8125rem; }
   .account-main .button--small { min-height: 36px; padding: 6px 10px; }
   .account-main .button--small::after { inset: 0; }
@@ -49,16 +75,28 @@
   .profile-tabs { margin-bottom: 0; gap: 0; }
   .profile-tabs > button { min-height: 40px; padding: 6px 8px; font-size: .8125rem; line-height: 1.4; gap: 5px; }
   .profile-tabs > button svg { width: 16px; height: 16px; }
-  .profile-avatar-card { padding: 12px; gap: 8px; }
-  .profile-avatar-card .avatar { max-width: 72px; max-height: 72px; }
-  .profile-avatar-card .framed-avatar { max-width: 72px; max-height: 72px; }
-  .profile-info-layout { gap: 14px; }
+  .profile-avatar-card {
+    display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px;
+    padding: 14px; overflow-wrap: anywhere;
+  }
+  .profile-avatar-card :is(.framed-avatar, .avatar) { max-width: 56px; max-height: 56px; }
+  .profile-avatar-card > .framed-avatar { grid-row: 1 / 3; }
+  .profile-avatar-card h2 { align-self: end; margin: 0; font: 500 1.0625rem/1.4 var(--font-body); }
+  .profile-avatar-card > .muted { align-self: start; font-size: .8125rem; }
+  .profile-avatar-card .button { grid-column: 1 / -1; margin: 8px 0; min-height: 44px; }
+  .profile-avatar-card > p, .profile-avatar-card > p.profile-avatar-frame {
+    grid-column: 1 / -1; margin: 0; text-align: start; line-height: var(--phone-reading-line);
+  }
+  .profile-info-layout { gap: 12px; }
   .profile-details { padding: 12px; }
-  .profile-data > div { padding-block: 12px; }
+  .profile-data > div { padding-block: 10px; }
+  .profile-data small { margin-top: 3px; line-height: 1.5; }
+  .account-main :is(.profile-details, .friends-content) h2 { font: 500 1.0625rem/1.45 var(--font-body); }
   .friends-tabs > button { min-height: 40px; padding: 6px 4px; gap: 4px; font-size: .75rem; line-height: 1.4; }
   .friends-tabs > button svg { width: 15px; height: 15px; }
   .friends-content { padding: 16px 12px; min-height: 0; }
-  .friend-row { padding-block: 12px; }
+  .friend-row { padding-block: 10px; }
+  .friends-content .friend-row__actions .button { min-height: 44px; }
   .room-status { font-size: .75rem; padding: 3px 5px; }
   .time-fields { gap: 8px 10px; }
   .setup-readiness { padding: 12px; }
@@ -67,7 +105,8 @@
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }
   .seat-list-nomination { color: var(--gold); }
   .modal { width: calc(100% - 16px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  .modal__body { font-size: .875rem; }
+  .modal__body { font-size: .875rem; padding: 4px var(--phone-gutter) 14px; }
+  .modal__footer { gap: 8px; padding: 4px var(--phone-gutter) 14px; }
   .modal__body > :is(p, .field) + .field,
   .modal__body > form:not(.form-grid) > .field,
   .modal__body > form:not(.form-grid) > .bubble-theme-slices,
@@ -76,8 +115,8 @@
   .modal__body > .form-grid { gap: 12px; }
   .ability-description, .script-role__text { font-size: .875rem; }
   .modal .button { padding: 6px 12px; font-size: .8125rem; line-height: 1.4; }
-  .modal__heading { gap: 8px; }
-  .modal__heading h2 { min-width: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+  .modal__heading { gap: 8px; padding: 6px var(--phone-gutter); }
+  .modal__heading h2 { min-width: 0; font: 500 1.0625rem/1.45 var(--font-body); overflow-wrap: anywhere; }
   .modal__heading .icon-button { flex: none; min-width: 44px; min-height: 44px; }
   .empty-state { padding: 24px 12px; }
 }

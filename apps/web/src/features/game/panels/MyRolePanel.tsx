@@ -3,6 +3,7 @@ import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Disclosure } from '../../../shared/ui/Disclosure';
+import { phoneViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { JournalList } from '../journal/JournalList';
 import { journalRoleId, personalJournalEntries } from '../journal/journalRendering';
 import { ActionCard } from '../night/ActionCard';
@@ -21,6 +22,7 @@ type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind };
 const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1) * 2 + (key.startsWith('D') ? 1 : 0);
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
+  const phone = useViewportMatch(phoneViewportQuery);
   const role = roleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
@@ -124,6 +126,6 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       }} />
     </section>
     {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步当前行动。</p>}
-    <Disclosure title="能力日志" className="game-section"><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></Disclosure>
+    <Disclosure title="能力日志" className="game-section" defaultOpen={phone && personalEntries.length > 0}><JournalList entries={personalEntries} seats={snapshot.seats} reader={{ selfSeat }} /></Disclosure>
   </div>;
 }

@@ -865,7 +865,7 @@
 }
 .ability-description{
   font-size:0.9375rem;
-  line-height:1.8!important;
+  line-height:var(--phone-reading-line, 1.8)!important;
   color:var(--text)
 }
 .my-role-abilities{

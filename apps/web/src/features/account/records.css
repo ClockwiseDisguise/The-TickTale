@@ -119,6 +119,35 @@
   color: var(--text); background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius); font-size: .875rem; line-height: 1.6; }
 .archive-workspace :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 @media (max-width: 600px) {
+  .records-history .records-toolbar h2 { font: 500 1.0625rem/1.45 var(--font-body); }
+  .records-history .records-switch button { min-height: 44px; }
+  .records-history .archive-filters { margin-top: 12px; gap: 8px; }
+  .records-history .archive-filters .field { gap: 3px; }
+  .records-history .game-archive-list { margin-top: 6px; border: 0; }
+  /* Preserve table headings for assistive technology while stacking each match. */
+  .records-history .game-archive-list thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .records-history .game-archive-list :is(table, tbody) { display: block; }
+  .records-history .game-archive-list tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 5px 8px; border-top: 1px solid var(--phone-rule); padding: 10px 0;
+  }
+  .records-history .game-archive-list td {
+    min-width: 0; border: 0; padding: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  .records-history .game-archive-list td:nth-child(even) { text-align: end; }
+  .records-history .game-archive-list td:first-child { font-size: .875rem; }
+  .records-history .game-archive-list .admin-table__actions { display: flex; align-items: center; justify-content: flex-end; }
+  .records-history .game-archive-list :is(.record-favorite, .admin-table__link) { min-width: 44px; min-height: 44px; }
+  .archive-workspace .record-detail-journal { gap: 8px; }
+  .archive-workspace .record-detail-journal > :is(.journal-view, .archive-chat-group) {
+    padding-bottom: 6px; border-color: var(--phone-rule);
+  }
+  .archive-workspace :is(.journal-summary, .archive-chat p) {
+    font-size: .875rem; font-weight: 400; line-height: var(--phone-reading-line); color: var(--phone-copy);
+  }
+  .archive-workspace .archive-chat { padding-block: 8px; border-color: var(--phone-rule); }
   .archive-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
   .trace-date { grid-column: 1 / -1; }
   .archive-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
