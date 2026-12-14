@@ -59,8 +59,8 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
       // Match the CSS viewport breakpoint, including when a scrollbar narrows the stage.
       const compact = window.innerWidth <= 900;
       const radius = compact ? Math.max(300, width / 2) : width * .61;
-      // Compensate for the extended rim so the card deck keeps its original space.
-      const x = compact ? width / 2 : width + radius * (CLOCK_RIM_EXTENT - .8);
+      // Anchor the dial independently of the outer trim. Only the deck needs its extent.
+      const x = compact ? width / 2 : width + radius * .256;
       // The mobile dial rises from below the stage; its pivot stays outside the crop.
       const y = compact ? height + 20 : height * .48;
       setGeometry({ x, y, radius, compact });

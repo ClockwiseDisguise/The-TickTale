@@ -63,8 +63,7 @@ export const ClockDial = memo(function ClockDial({ vertical = false, entryNumber
           <stop offset="1" stopColor="#efd193" />
         </linearGradient>
       </defs>
-      <circle r="980" fill="none" stroke={`url(#${metalId})`} strokeWidth="44" />
-      <circle r="1000.5" fill="none" stroke="#ffe6ae" strokeWidth="3" />
+      <circle r="983" fill="none" stroke={`url(#${metalId})`} strokeWidth="50" />
       <circle r="962" fill="none" stroke="#78512b" strokeWidth="4" />
       <circle r="958" fill="none" stroke="#0b171c" strokeWidth="4" />
       <circle r="955" fill="none" stroke="#d0b078" strokeOpacity=".55" strokeWidth="1" />

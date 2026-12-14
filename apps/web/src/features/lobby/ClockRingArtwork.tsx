@@ -19,7 +19,7 @@ function foldedRing(radius: number, apexRadius: number, knots: readonly number[]
   }).join(' ')} Z`;
 }
 // Keep the outer edge fixed. The gap is measured between the gold arcs.
-const RIM_EDGE = 1056;
+const RIM_EDGE = 1064;
 const RIM_STROKE = 18;
 const RIM_GAP = 14;
 const OUTER_RADIUS = RIM_EDGE - RIM_STROKE / 2;
@@ -27,7 +27,6 @@ const INNER_RADIUS = OUTER_RADIUS - RIM_STROKE - RIM_GAP;
 export const CLOCK_RIM_EXTENT = RIM_EDGE / 1000;
 const OUTER_RIM = foldedRing(OUTER_RADIUS, OUTER_RADIUS - 32, SECTORS, 2.8);
 const INNER_RIM = foldedRing(INNER_RADIUS, INNER_RADIUS - 34, SECTORS, 2.8);
-const RIM_BAND = OUTER_RIM + ' ' + INNER_RIM;
 const RADIAL_PATH = foldedRing(966, 986, RADIAL_KNOTS, 1.1);
 const RADIAL_INNER_PATH = foldedRing(950, 946, RADIAL_KNOTS, 1.1);
 // Tangents at both ends follow the adjoining circles, avoiding loose curved ends.
@@ -36,9 +35,8 @@ const TEXTURE_CURVE = `M 0 -996 C 280 -996 ${coordinates([textureEnd[0] - Math.c
 
 export function ClockOuterRing() {
   return <svg className="clock-dial__outer" viewBox="-1000 -1000 2000 2000" fill="none" stroke="currentColor" strokeWidth={RIM_STROKE} strokeLinejoin="miter" strokeMiterlimit="6" focusable="false">
-    {/* A dark inset keeps the brass from showing through the gap at each fold. */}
-    <path d={INNER_RIM} stroke="#10202b" strokeWidth={RIM_STROKE + 8} />
-    <path d={RIM_BAND} fill="#10202b" fillRule="evenodd" />
+    <path d={OUTER_RIM} />
+    <path d={INNER_RIM} />
   </svg>;
 }
 
