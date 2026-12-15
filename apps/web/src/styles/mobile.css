@@ -14,7 +14,11 @@
   .motion-tabs > button[role="tab"] { position: relative; transition: color 160ms ease; }
   .game-tabs.motion-tabs > button.is-active::after { content: none; }
   .motion-tabs > button[role="tab"]:focus-visible { outline-offset: -3px; }
-  :root { --mobile-header-height: 40px; }
+  :root {
+    --mobile-header-height: 40px;
+    --mobile-button-height: 36px;
+    --mobile-button-inset: 12px;
+  }
   .app-header {
     flex: none; height: calc(var(--mobile-header-height) + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
@@ -37,10 +41,9 @@
   .table-view { border-radius: inherit; }
   .auth-scene .button, .account-main .button, .game-app .button,
   .single-player-app .button, .modal .button {
-    min-height: 36px; padding: 6px 10px; gap: 6px; font-size: .8125rem; line-height: 1.4;
+    min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); gap: 6px; font-size: .8125rem; line-height: 1.4;
   }
-  .auth-scene .button--primary, .account-main .button--primary,
-  .game-app .button--primary, .modal .button--primary, .modal .button--danger { min-height: 40px; }
+  .auth-scene .button--primary, .game-app .button--wide { min-height: 40px; }
   .auth-scene .button > svg, .account-main .button > svg,
   .game-app .button > svg, .modal .button > svg { flex: none; width: 14px; height: 14px; }
   .auth-scene .text-button, .account-main .text-button, .game-app .text-button { font-size: .8125rem; line-height: 1.4; }
@@ -74,9 +77,7 @@
     --phone-rule: color-mix(in srgb, var(--line) 46%, transparent);
     --phone-copy: color-mix(in srgb, var(--text) 82%, var(--surface));
   }
-  .game-app .button--primary, .modal .button--primary, .modal .button--danger,
-  .account-main .button--primary { min-height: 44px; }
-  .button { min-height: 36px; padding: 6px 10px; font-size: .8125rem; line-height: 1.4; }
+  .button { min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); font-size: .8125rem; line-height: 1.4; }
   .button--small { position: relative; min-height: 36px; padding: 4px 10px; }
   .button--small::after { content: ''; position: absolute; inset: -4px 0; }
   input:not([type='range']), textarea, select { font-size: 16px; }
@@ -119,10 +120,8 @@
   .friends-tabs .friend-count { font-size: .6875rem; line-height: 16px; }
   .friends-content { padding: 16px 12px; min-height: 0; }
   .friend-row { padding-block: 10px; }
-  .friends-content .friend-row__actions .button { min-height: 44px; }
   .room-status { font-size: .75rem; padding: 3px 5px; }
   .time-fields { gap: 8px 10px; }
-  .setup-readiness { padding: 12px; }
   /* The layout controls need more width than a short room title provides. */
   .seat-view-switch button { border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
   .seat-view-switch button[aria-pressed='true'] { color: var(--gold); background: var(--surface-soft); }

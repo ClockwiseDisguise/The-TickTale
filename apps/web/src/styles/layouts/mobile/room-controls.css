@@ -1,14 +1,15 @@
 /* Room controls stay on the current panel. */
 .game-app .settings-panel { gap: 0; }
-.game-app .settings-panel .section-heading { margin-bottom: 0; }
 .game-app .settings-panel .button-row { gap: 10px; }
 .game-app .settings-panel .setup-tool {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 2px; color: var(--hot);
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--mobile-button-height); padding: 0 2px; color: var(--hot);
 }
 .setup-tool svg { width: 15px; height: 15px; }
 .game-app .settings-panel .setup-tool:active { background: var(--alt); }
 .game-app .settings-panel > * { flex-shrink: 0; }
 .game-app .settings-panel > .game-section { padding-block: 12px; margin: 0; border: none; }
+/* The first section can follow the script row even when the host switch is hidden. */
+.game-app .settings-panel > .game-section.setup-seats { padding-block: 16px; }
 .game-app .setup-phase, .game-app .first-night-control { order: -1; }
 .game-app .settings-panel .storyteller-mode {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0;
@@ -45,39 +46,47 @@
 }
 .setup-number > span:first-child { margin-right: auto; font-size: .875rem; }
 .setup-time-dialog .setup-number > .icon-button {
-  display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; padding: 0; color: var(--hot);
+  display: inline-grid; place-items: center; min-width: 36px; min-height: var(--mobile-button-height); padding: 0; color: var(--hot);
 }
 .setup-time-dialog .setup-number small { font-size: .75rem; color: var(--ink2); }
 .game-app .settings-panel :is(.setup-seat-editor,.setup-number) input[type=number] {
-  width: 54px; max-width: 54px; min-width: 0; flex: none; padding: 3px; min-height: 32px;
+  width: 54px; max-width: 54px; min-width: 0; flex: none; padding: 3px; min-height: var(--mobile-button-height);
   font-size: 1rem; text-align: center; appearance: textfield;
 }
 .game-app .settings-panel .setup-seat-editor input[type=number] { width: 46px; max-width: 46px; }
 :is(.setup-seat-editor,.setup-number) input::-webkit-inner-spin-button { appearance: none; }
 .setup-number .field__error { flex-basis: 100%; }
-.game-app .settings-panel .allocation-counts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0; margin-top: 14px; }
+.game-app .settings-panel .allocation-counts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0; margin-top: 16px; }
 html body .game-app[data-sky] .game-box__content .settings-panel .allocation-counts > span {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; background: transparent; padding: 2px; border: none; border-radius: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; padding: 3px 4px; border: none; border-radius: 0; min-width: 0;
 }
 html body .game-app[data-sky] .game-box__content .settings-panel .allocation-counts > span + span { border-left: 1px solid var(--compact-rule); }
-.game-app .settings-panel .compact-group .game-section { padding-block: 6px; margin: 0; border: none; }
+.game-app .settings-panel .compact-group .game-section { padding-block: 8px; margin: 0; border: none; }
 .game-app .settings-panel .compact-group .game-section + .game-section { margin-top: 10px; }
+.game-app .settings-panel .compact-group .game-section > .section-heading {
+  flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+}
+.game-app .settings-panel .ai-speech-heading-actions .button { min-height: var(--compact-button); }
+.game-app .settings-panel .compact-group .settings-hint { margin-top: 10px; }
 .setup-danger .game-section h3 { display: none; }
 .setup-time-dialog .setup-number + .setup-number { border-top: 1px solid var(--compact-rule); }
 .game-app .setup-danger .game-disclosure__title { color: var(--red); }
 .game-app .settings-panel .setup-readiness { border-top: 1px solid var(--compact-rule); padding: 16px 0 0; margin: 0; display: grid; gap: 12px; }
 html body .game-app[data-sky] .game-box__content .settings-panel .setup-readiness .game-callout {
-  margin: 0; padding: 0; border: none; background: transparent; color: var(--red); font-size: .8125rem; line-height: 1.65;
+  margin: 0; padding: 9px 12px; border: none; border-radius: 6px;
+  background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--red);
+  font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere;
 }
 .game-app .settings-panel .setup-readiness .game-callout p { margin: 0; }
-.game-app .settings-panel .setup-readiness .button { margin: 0; }
+.game-app .settings-panel .setup-readiness .game-callout p + p { margin-top: 5px; }
+.game-app .settings-panel .setup-readiness > :is(.button, h3, ul, .muted) { margin: 0; }
 .game-app .settings-panel .setup-phase { padding: 8px 0 16px; }
-.settings-panel .setup-phase h3 { margin: 0 0 10px; }
+.settings-panel .setup-phase h3 { margin: 0 0 12px; }
 .settings-panel .setup-readiness li.complete { display: none; }
 .settings-panel .setup-readiness:not(:has(li:not(.complete))) > :is(ul,h3) { display: none; }
 .room-members-panel .member-list__main { flex-wrap: nowrap; gap: 6px; }
 .room-members-panel .member-list__actions { width: auto; flex: none; padding: 0; gap: 6px; }
-.room-members-panel .member-list__actions > button { min-width: 42px; min-height: 32px; padding-inline: 8px; }
+.room-members-panel .member-list__actions > button { min-width: 44px; min-height: var(--compact-button); padding-inline: 10px; }
 .room-members-panel .member-seat-action {
   border: 1px solid var(--compact-rule); border-radius: 5px; color: var(--hot); text-align: center;
 }
@@ -86,8 +95,8 @@ html body .game-app[data-sky] .game-box__content .settings-panel .setup-readines
 .room-members-panel .member-list__name { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .room-members-panel .member-toolbar__row { padding: 10px 12px; }
 .room-members-panel .member-toolbar__info p { font-size: .75rem; }
-.room-members-panel .member-toolbar__actions { gap: 6px; }
-.room-members-panel .member-toolbar__actions > button { font-size: .75rem; padding-inline: 6px; }
+.room-members-panel .member-toolbar__actions { gap: 8px; }
+.room-members-panel .member-toolbar__actions > button { font-size: .75rem; }
 @media(max-width: 360px) {
   .setup-number > span:first-child { font-size: .8125rem; }
   .setup-time-dialog .setup-number { gap: 2px; }

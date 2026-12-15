@@ -181,7 +181,22 @@
     --action-choice-height: 202px;
     flex: none; height: max-content; gap: 12px; padding: 14px 18px;
   }
-  .action-deck .action-deck__toolbar .button { height: 44px; min-height: 44px; }
+  .action-deck__toolbar {
+    container: action-toolbar / inline-size;
+    flex-wrap: wrap; row-gap: 8px; overflow: visible;
+  }
+  .action-deck .action-deck__toolbar .button {
+    height: auto; min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); gap: 5px;
+  }
+  .action-deck .action-deck__toolbar .action-deck__return { margin-inline-start: auto; }
+  /* Keep space around each label when the pager and return action share a narrow line. */
+  @container action-toolbar (max-width: 338px) {
+    .action-deck__paging .button > svg { display: none; }
+  }
+  @container action-toolbar (max-width: 310px) {
+    .action-deck .action-deck__toolbar .button { padding-inline: 10px; }
+  }
+  .game-app .action-shell__footer-actions .button { padding-inline: var(--mobile-button-inset); }
 }
 @media (max-width: 600px) {
   .game-app .action-card.action-shell .action-shell__choice .round-option--labelled { font-size: 1rem; }
@@ -194,7 +209,7 @@
   .action-deck__number { font-size: .625rem; }
   .action-deck__toolbar { gap: 8px; }
   .action-deck__paging { gap: 6px; }
-  .action-deck .action-deck__toolbar .button { padding-inline: 5px; font-size: .75rem; gap: 3px; }
+  .action-deck .action-deck__toolbar .button { font-size: .75rem; }
   .action-deck__index { min-width: 30px; font-size: .75rem; }
   .game-app .player-action-timeline > h3 { font-size: .8125rem; font-weight: 400; color: var(--action-subtle); }
   .action-deck--phases .action-deck__tabs-row { margin-bottom: 8px; border-bottom-color: color-mix(in srgb, var(--action-line) 30%, transparent); }
@@ -245,7 +260,7 @@
   .game-app .pair-information-action .information-slot--pair { grid-column: span 2; }
   .game-app .pair-information-action .selection-choice { align-self: start; }
   .game-app .action-shell .day-ability-pair > .selection-choice { flex: 1 1 64px; min-width: 0; }
-  .game-app .action-shell .day-ability-pair > .button { min-height: 44px; }
+  .game-app .action-shell .day-ability-pair > .button { min-height: var(--mobile-button-height); }
   .game-app .action-shell .day-ability-pair > [role="radiogroup"] {
     flex-direction: column; align-items: start; gap: 4px;
   }

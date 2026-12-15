@@ -49,10 +49,15 @@
 .admin-filters .field:has(.admin-search) .field__label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .admin-page .admin-filters .compact-link { flex: none; gap: 4px; font-size: .8125rem; }
 .admin-page .admin-filters .refresh-button { flex: none; min-width: 44px; min-height: 44px; padding: 6px; margin-left: auto; }
-.admin-page .admin-search { flex-wrap: nowrap; gap: 2px; }
-.admin-page .admin-search .button { width: 34px; padding: 5px; }
-.admin-page .admin-search input[type=search] { min-height: 34px; padding: 4px 7px; }
-.admin-page .admin-filters .admin-search { align-items: center; gap: 6px; }
+.admin-page .admin-filters .admin-search { align-items: stretch; flex-wrap: nowrap; gap: 6px; }
+.admin-page .admin-search > .button {
+  align-self: stretch; width: var(--mobile-button-height); min-height: var(--mobile-button-height); padding: 0;
+}
+.account-main .friends-search > .button { min-height: var(--mobile-button-height); padding-inline: var(--mobile-button-inset); }
+.account-main .friends-search .field input[type=search],
+.admin-page .admin-body .admin-filters .admin-search input[type=search] {
+  min-height: var(--mobile-button-height); padding: 4px 8px;
+}
 .account-main .management-row { width: 100%; padding-block: 12px; min-height: 64px; }
 .management-row > span:has(> strong) { display: grid; flex: 1; min-width: 0; gap: 3px; }
 .management-row strong, .management-row small { overflow-wrap: anywhere; }
@@ -96,7 +101,7 @@
 .settings-appearance .mascot-settings__controls { width: 100%; }
 .settings-appearance .mascot-settings__row { width: 100%; justify-content: space-between; }
 .settings-appearance .mascot-settings__row .profile-visibility-options { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
-.settings-appearance .mascot-settings__row button { padding-inline: 2px; }
+.settings-appearance .mascot-settings__row button { padding-inline: 8px; }
 .settings-page .settings-appearance .compact-group .game-disclosure__title { display: flex; gap: 8px; align-items: center; }
 .settings-appearance .compact-group .game-disclosure__title svg { color: var(--metal); }
 .settings-appearance .settings-section__heading > h3 { font-weight: 500; font-size: .875rem; }

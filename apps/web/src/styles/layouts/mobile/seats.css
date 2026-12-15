@@ -45,7 +45,7 @@
 .table-config__row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .table-config__layout { display: flex; }
 .seat-view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .75rem; }
-.seat-view-switch button { min-height: 44px; padding: 5px 8px; }
+.seat-view-switch button { min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); }
 .table-avatar-switch { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
 .table-avatar-switch__track { display: block; width: 40px; height: 22px; padding: 2px; }
 .table-avatar-switch__thumb { display: block; width: 16px; height: 16px; }

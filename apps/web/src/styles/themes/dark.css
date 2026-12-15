@@ -149,9 +149,6 @@ html[data-theme=dark]:root body :is(.wiki-page .wiki-search-box,.scripts-page .s
  background:var(--well);border-color:var(--stroke)
 }
 html[data-theme=dark]:root body :is(.wiki-search-box,.script-editor__search) input{background:transparent}
-html[data-theme=dark]:root body :is(.wiki-page .wiki-search-box,.scripts-page .script-editor__search):focus-within{
- border-color:var(--hot);outline:2px solid var(--metal);outline-offset:2px
-}
 html[data-theme=dark]:root body :is(.wiki-role,.friends-workspace){box-shadow:inset 0 0 0 1px var(--tone-line)}
 html[data-theme=dark]:root body .wiki-page .wiki-role:is(:hover,:focus-visible){background:var(--alt);box-shadow:inset 0 0 0 1px var(--wiki-tone)}
 

@@ -14,6 +14,7 @@ html[data-theme],html[data-theme] body :is(.game-app[data-sky][data-phase],.moda
  color-scheme:var(--tone-scheme);
  --bg:var(--ground);--surface:var(--sheet);--surface-soft:var(--raised);--surface-raised:var(--alt);--surface-hover:var(--over);
  --text:var(--ink1);--muted:var(--ink2);--subtle:var(--ink3);--line:var(--tone-line);--line-strong:var(--stroke);--line-warm:var(--tone-line);
+ --field-focus:color-mix(in srgb,var(--link) 65%,var(--stroke));
  --gold:var(--label-gold,var(--metal));--gold-bright:var(--hot);--gold-soft:var(--rim);--line-gold:var(--rim);
  --phase-light:var(--ink1);--blue:var(--link);--success:var(--jade);--warning:var(--gold);--danger:var(--red);--teal:var(--jade);
  --accent:var(--cta);--accent-hover:var(--cta-over);--paper:var(--token);--paper-soft:var(--alt);--ink:var(--portrait);--ink-muted:var(--ink2);
@@ -48,7 +49,11 @@ html body :is(.button,.modal .button,.game-app[data-sky] .button).button--second
 html body :is(.button,.modal .button,.game-app[data-sky] .button).button--ghost{color:var(--ink1);border-color:var(--line)}
 html[data-theme] body :is(.button,.modal .button,.game-app[data-sky] .button):is(.button--secondary,.button--ghost):is(:hover,:focus-visible):not(:disabled){background:var(--over);color:var(--ink1);border-color:var(--rim)}
 html body :is(.auth-scene,.account-shell,.game-box__content,.modal) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){background:var(--raised);color:var(--ink1);border-color:var(--stroke)}
-html body :is(.auth-scene,.account-shell,.game-box__content,.modal) :is(input,select,textarea):focus-visible{outline:2px solid var(--metal);outline-offset:2px}
+/* Draw focus on the field edge. Composite searches own the border on their wrapper. */
+html[data-theme] body :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea):focus-visible,
+html[data-theme] body :is(.wiki-page .wiki-search-box,.scripts-page .script-editor__search):focus-within{
+ outline:2px solid var(--field-focus);outline-offset:-2px
+}
 html body :is(input,textarea)::placeholder{color:var(--ink3)}
 html body .modal .modal__heading :is(h2,.icon-button:hover){color:var(--ink1)}
 html body .modal::backdrop{background:#10161b8c}
@@ -197,7 +202,7 @@ html body .wiki-page .wiki-role{border:0;border-radius:7px}
 html body .wiki-role::before{display:none}
 html body .wiki-page :is(.wiki-role:hover,.wiki-role:focus-visible,.wiki-filters>button:not([aria-pressed=true]):hover){background:var(--raised);box-shadow:0 5px 10px var(--shadow)}
 html body .wiki-page .wiki-role h3{color:var(--wiki-tone)}
-html body .wiki-page .wiki-search-box:focus-within{background:var(--raised);border-color:var(--rim)}
+html body .wiki-page .wiki-search-box:focus-within{background:var(--raised)}
 html body .wiki-page .wiki-search-box input.wiki-search{border:0;outline:none}
 html body .wiki-page :is(.wiki-role__chevron,.wiki-role__script),html body .wiki-page .wiki-search-box .wiki-search::placeholder{color:var(--ink3)}
 html body .wiki-page .wiki-filters>button[aria-pressed=true]{color:var(--wiki-tone);background:var(--wiki-tone-soft);border-color:var(--wiki-tone-line)}

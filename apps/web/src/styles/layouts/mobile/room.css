@@ -299,7 +299,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 }
 .mobile-selection-dock__picks { display: grid; flex: 1; min-width: 0; gap: 2px; font-size: .75rem; line-height: 1.2; }
 .mobile-selection-dock__picks small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.mobile-selection-dock .button { flex: none; min-height: 40px; padding: 5px 10px; font-size: .8125rem; }
+.mobile-selection-dock .button { flex: none; min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); font-size: .8125rem; }
 .game-app .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + 6px); }
 .game-app:has(.mobile-selection-dock) .remote-game-notice { bottom: calc(var(--mobile-room-nav-height) + var(--mobile-room-dock-height) + 6px); }
 
@@ -315,7 +315,6 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-section > .section-heading { margin-bottom: 10px; }
 .game-section > :last-child { margin-bottom: 0; }
 .game-section .game-stack { padding-top: 12px; }
-.settings-panel > .game-section:first-of-type { padding-top: 0; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
 .game-app .field { gap: 5px; }
 .game-app .game-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -328,7 +327,9 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 }
 .game-app :is(.field, .game-field) textarea { min-height: 80px; }
 .game-app .button--wide { width: 100%; justify-content: center; }
-.game-app .voting-action-controls .button { min-height: 40px; height: 40px; font-size: .8125rem; }
+.game-app .voting-action-controls .button {
+  min-height: var(--mobile-button-height); height: auto; padding: 5px var(--mobile-button-inset); font-size: .8125rem;
+}
 
 .room-entry-copy > .eyebrow { display: none; }
 .script-info { padding: 22px 24px; }
@@ -515,7 +516,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app .voting-metrics :is(strong, output) { font-size: 1.125rem; }
   .game-app .voting-pair strong { font-size: .9375rem; }
   .game-app :is(.voting-pair strong, .voting-candidate strong, .voting-history-name) { white-space: normal; overflow-wrap: anywhere; }
-  .game-app .voting-action-controls .button { height: auto; min-height: 44px; font-size: .875rem; }
+  .game-app .voting-action-controls .button { font-size: .875rem; }
   .game-app .voting-candidate { height: auto; padding: 4px 0; background: transparent; }
   .game-app .voting-action-controls .information-card.selection-choice { padding: 10px; }
   .game-app .voting-history { padding-top: 14px; border-top: 1px solid var(--phone-rule); }
