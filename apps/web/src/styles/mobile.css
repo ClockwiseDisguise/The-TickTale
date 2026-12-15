@@ -27,6 +27,14 @@
   .app-header__right { gap: 6px; }
   .app-header .account-menu__trigger { min-height: 36px; gap: 3px; }
   .app-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
+  .account-menu__panel {
+    top: calc(100% + 8px); z-index: 1;
+    width: min(220px, 100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    border: 1px solid var(--line); animation: none;
+  }
+  .account-menu__panel > button { min-height: 44px; padding-block: 8px; }
   .table-view { border-radius: inherit; }
   .auth-scene .button, .account-main .button, .game-app .button,
   .single-player-app .button, .modal .button {
@@ -69,7 +77,6 @@
   }
   .game-app .button--primary, .modal .button--primary, .modal .button--danger,
   .account-main .button--primary { min-height: 44px; }
-  .account-menu__panel { max-height: 80dvh; overflow-y: auto; overscroll-behavior: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .button { min-height: 36px; padding: 6px 10px; font-size: .8125rem; line-height: 1.4; }
   .button--small { position: relative; min-height: 36px; padding: 4px 10px; }
   .button--small::after { content: ''; position: absolute; inset: -4px 0; }

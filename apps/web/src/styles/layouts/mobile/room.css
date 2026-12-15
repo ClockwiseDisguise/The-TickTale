@@ -191,21 +191,6 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .mobile-room-header .account-menu--compact { flex: none; }
 .mobile-room-header .account-menu__trigger { min-width: 36px; min-height: 36px; justify-content: center; }
 .mobile-room-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
-.mobile-room-header .account-menu__panel {
-  position: fixed;
-  z-index: 1;
-  inset: auto 0 0;
-  width: 100%;
-  max-height: 80dvh;
-  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -10px 60px #050c20d9;
-}
-.mobile-room-header .account-menu__panel > button { min-height: 44px; }
-.mobile-room-header .account-menu__panel > .account-menu__mobile-close { display: block; }
 
 .mobile-room-nav {
   display: grid;

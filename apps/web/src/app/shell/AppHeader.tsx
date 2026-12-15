@@ -65,7 +65,6 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><ShieldEllipsis size={17} />后台管理</button>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>
-          <button type="button" className="account-menu__mobile-close" onClick={() => { setMenuOpen(false); triggerRef.current?.focus(); }}>关闭菜单</button>
         </div>}
   </div>;
 }

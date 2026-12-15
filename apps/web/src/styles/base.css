@@ -170,7 +170,6 @@ select { cursor: pointer; }
 .account-menu__label { padding: .6rem .65rem .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.9375rem; border-bottom: 1px solid #45516a; margin-bottom: .3rem; }
 .account-menu__panel > button { display: flex; gap: .7rem; align-items: center; width: 100%; padding: .7rem; border: 0; background: transparent; text-align: left; border-radius: 5px; }
 .account-menu__panel > button:hover { background: #37445b; }
-.account-menu__panel > .account-menu__mobile-close { display: none; }
 .modal { color: var(--text); background: var(--surface); border: 1px solid #53617a; border-radius: 14px; padding: 0; width: min(580px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overscroll-behavior: contain; }
 .modal::backdrop { background: #070e1ac9; }
 .modal[open] { display: flex; flex-direction: column; overflow: hidden; }
@@ -192,9 +191,6 @@ select { cursor: pointer; }
 
 @media (max-width: 600px) {
   .brand__divider, .brand__subtitle, .account-menu__name { display: none; }
-  .account-menu__panel { position: fixed; top: auto; bottom: 0; left: 0; right: 0; width: 100%; padding: 1rem; border-radius: 14px 14px 0 0; box-shadow: 0 -10px 60px #050c20d9; }
-  .account-menu__panel > button { min-height: 48px; }
-  .account-menu__panel > .account-menu__mobile-close { display: block; text-align: center; color: var(--muted); }
   .modal__heading { padding: .5rem 1rem; }
   .modal__body { padding: .25rem 1rem 1rem; }
   .modal__footer { padding: .25rem 1rem 1rem; }
