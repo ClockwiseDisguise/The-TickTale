@@ -11,9 +11,20 @@ export interface JournalReader {
   settlement?: boolean;
   seatNames?: ReadonlyMap<number, string>;
   seatRoles?: ReadonlyMap<number, string>;
+  eventRoles?: ReadonlyMap<number, string>;
 }
 
-export const seatName = (seat: number, reader: JournalReader = {}) => playerName(seat, reader.seatNames?.get(seat));
+export function seatName(seat: number, reader: JournalReader = {}) {
+  const name = playerName(seat, reader.seatNames?.get(seat));
+  const role = reader.storyteller && reader.eventRoles?.get(seat);
+  return role ? `${name}（${journalRoleName(role)}）` : name;
+}
+
+export function selfProtection(seat: number, ability: string, reader: JournalReader) {
+  const role = reader.storyteller && reader.eventRoles?.get(seat);
+  const source = role && journalRoleName(role) !== journalRoleName(ability) ? `${journalRoleName(ability)}的` : '自身';
+  return `${subject(seat, ability, reader)}凭${source}能力免于死亡`;
+}
 export const factionName = (alignment: 'good' | 'evil') => alignment === 'good' ? '善良' : '邪恶';
 export const sentence = (text: string) => `${text.replace(/[。]+$/u, '')}。`;
 export function joinList(items: readonly string[]): string {
@@ -50,6 +61,7 @@ export const abilityLabel = (key: string): string => abilityNames[key] ?? abilit
 
 export function subject(seat: number | undefined, role: string | undefined, reader: JournalReader): string {
   if (seat !== undefined && seat === reader.selfSeat) return '你';
+  if (seat !== undefined && reader.storyteller && reader.eventRoles?.has(seat)) return seatName(seat, reader);
   if (seat !== undefined && reader.seatNames?.get(seat)) return `${seatName(seat, reader)}${role ? `（${journalRoleName(role)}）` : ''}`;
   return `${seat === undefined ? '' : seatName(seat, reader)}${role ? journalRoleName(role) : seat === undefined ? '玩家' : ''}`;
 }
@@ -140,6 +152,7 @@ export function playerChoiceVerb(roleName: string, targets: string, who: string)
     case '教授': return `${who}选择复活${targets}`;
     case '水手': return `${who}选择与${targets}共饮`;
     case '女巫': return `${who}选择诅咒${targets}`;
+    case '维齐尔': return `${who}决定立即处决${targets}`;
     case '管家': return `${who}选择${targets}作为主人`;
     default: return `${who}选择了${targets}`;
   }
@@ -148,8 +161,10 @@ export function playerChoiceVerb(roleName: string, targets: string, who: string)
 export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 'choice.passed' }>, reader: JournalReader, actorOverride?: string): string {
   const name = (seat: number) => seatName(seat, reader);
   const actor = actorOverride ?? subject(event.chooserSeat, event.displayRole, reader);
-  const who = event.choiceContext ? `${event.choiceContext} · ${actor}` : actor;
   const roleName = journalRoleName(event.displayRole);
+  const who = !event.choiceContext ? actor : roleName === '利维坦'
+    ? `${actor}按与${event.choiceContext}的相克规则`
+    : `${event.choiceContext} · ${actor}`;
   if (roleName === '街头风琴手' && event.choiceKind === 'player') {
     const drunk = event.type === 'choice.made' && 'seats' in event.selection && event.selection.seats.includes(event.chooserSeat);
     return `${who}选择${drunk ? organGrinderChoice.on : organGrinderChoice.off}`;
@@ -313,7 +328,11 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
         case 'slayer': return `${actor}声明以猎手身份向${name(claim.target)}开枪。`;
         case 'moonchild': return `${actor}以月之子身份公开选择${name(claim.target)}。`;
         case 'statement': return `${actor}声明「${claim.text}」。`;
-        case 'roleGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
+        case 'roleGuess':
+          if (reader.storyteller && claim.ability === 'damsel' && claim.guesses.length === 1) {
+            return `${actor}公开猜测落难少女是${name(claim.guesses[0]!.target.seat)}。`;
+          }
+          return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
         case 'teamGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${guess.team === 'demon' ? '恶魔' : '爪牙'}`).join('，')}。`;
         case 'custom': {
           if (claim.tag.startsWith('alchemist-')) return renderJournalEntry(entry, seat => seat === event.seat ? actor : name(seat));
@@ -392,7 +411,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       const bypassed = event.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
       if (event.outcome === 'prevented') {
         if (event.preventedBy?.length === 1 && event.preventedBy[0]!.seat === event.seat) {
-          return `${subject(event.seat, event.preventedBy[0]!.role, reader)}凭自身能力免于死亡。`;
+          return `${selfProtection(event.seat, event.preventedBy[0]!.role, reader)}。`;
         }
         return `${person}的死亡被${protections || '保护'}阻止。`;
       }

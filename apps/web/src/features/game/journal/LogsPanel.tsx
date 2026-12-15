@@ -3,7 +3,7 @@ import { JournalList } from './JournalList';
 
 export function LogsPanel({ snapshot, onLoadEarlier }: { snapshot: RoomSnapshot; onLoadEarlier?: () => void }) {
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
-  const fullTruth = isStoryteller(snapshot) || snapshot.phase === 'finished' || snapshot.journal.some(entry => entry.audience.kind === 'truth');
+  const fullTruth = isStoryteller(snapshot) || snapshot.phase === 'finished' || snapshot.viewer === 'spectator' && snapshot.journal.some(entry => entry.audience.kind === 'truth');
   const seatRoles = isStoryteller(snapshot) ? new Map(snapshot.seats.flatMap(seat => {
     const role = snapshot.secretSeats.find(secret => secret.id === seat.id)?.trueRole ?? seat.revealedRole;
     return role ? [[seat.number, role] as const] : [];

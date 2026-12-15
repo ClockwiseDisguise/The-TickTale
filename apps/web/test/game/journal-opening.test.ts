@@ -12,6 +12,20 @@ const opening = [
   journalEntry(3, { type: 'information.received', recipientSeat: 8, channel: 'setup', actualMessage: { type: 'identity', role: 'vortox', alignment: 'evil' } }),
 ];
 
+it('labels every recipient at the time of delivery and never resolves other players for a private log', () => {
+  const notice = (seq: number, seat: number) => journalEntry(seq, { type: 'information.received', recipientSeat: seat,
+    channel: 'ability', actualMessage: { type: 'roleInPlay', role: 'damsel' } }, { actionId: 'intro', actorSeat: 1 });
+  const first = notice(1, 7);
+  const history = [first, notice(2, 8), journalEntry(3, { type: 'identity.changed', seat: 7, before: 'vizier', after: 'goblin' }),
+    journalEntry(4, { type: 'nomination.made', nominator: 7, nominee: 8 })];
+  const seatRoles = new Map([[7, 'goblin'], [8, 'scarletwoman']]);
+  const texts = summarizeJournal(history, { ...reader, seatRoles }).map(row => row.text);
+  expect(texts[0]).toBe('7号 玩家 7（维齐尔）和8号 阿钟（红唇女郎）得知，落难少女在场。');
+  expect(texts.at(-1)).toBe('7号 玩家 7（哥布林）提名了8号 阿钟（红唇女郎）。');
+  const privateRows = summarizeJournal([first, history[3]!], { selfSeat: 7, seatNames: names, seatRoles }, history);
+  expect(privateRows.map(row => row.text).join('')).not.toMatch(/红唇女郎|维齐尔|哥布林/);
+});
+
 function recognition(magician = false) {
   const extra = magician ? [{ seat: 1 }] : [];
   const actions = ['minions', 'demon', 'bluffs'] as const;
@@ -58,6 +72,19 @@ it('does not infer a real Vortox from perceived identity or a later transformati
   expect(disguised.map(row => row.text)).not.toContain(notice);
   const changed = journalEntry(4, { type: 'identity.changed', seat: 8, before: 'imp', after: 'vortox' });
   expect(summarizeJournal([...opening, changed], reader).map(row => row.text)).not.toContain(notice);
+});
+
+it('keeps one final verdict for matching jinx claims from both roles', () => {
+  const phase = { day: 5, phase: 'day' } as const;
+  const jinx = { type: 'interaction.applied', ruleId: 'leviathan-mayor', revision: '1', stage: 'winCondition' } as const;
+  const claim = { type: 'rule.applied', abilityKey: 'winCondition', rule: 'leviathan-mayor-day-five', winner: 'good' } as const;
+  const facts = [journalEntry(1, jinx, phase), journalEntry(2, { ...claim, role: 'mayor' }, phase),
+    journalEntry(3, jinx, phase), journalEntry(4, { ...claim, role: 'leviathan' }, phase),
+    journalEntry(5, { type: 'game.ended', winner: 'good', reason: claim.rule }, phase)];
+  const rows = summarizeJournal(facts, { ...reader, settlement: true });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.entries).toEqual(facts);
+  expect(rows[0]!.text).toContain('第 5 天无人被处决，善良阵营获胜');
 });
 
 it('reports the same victory once while keeping the rule and public verdict', () => {

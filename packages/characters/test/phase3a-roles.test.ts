@@ -28,12 +28,18 @@ function fixture(role: string, answers: unknown[], roles = [role, 'minion-a', 'm
   return {registry, state, host, ctx, night};
 }
 it('Engineer collects a full Minion plan and swaps the two tokens atomically', async () => {
-  const h = fixture('engineer', ['minion-b', 'minion-a', [2], [3]]);
+  const h = fixture('engineer', ['minion-b', 'minion-a', [2]]);
   await h.night(); expect(h.state.players.slice(1, 3).map(p => p.role)).toEqual(['minion-b', 'minion-a']);
   expect(h.state.players.slice(1, 3).map(p => p.alignment)).toEqual(['evil', 'evil']);
 });
+it('Engineer assigns the only Minion without a redundant seat decision', async () => {
+  const h = fixture('engineer', ['minion-b'], ['engineer', 'plain', 'plain', 'demon-a', 'minion-a']);
+  await h.night();
+  expect(h.state.players[4]!.role).toBe('minion-b');
+  expect(h.state.journal.entries.filter(e => e.event.type === 'identity.changed')).toHaveLength(1);
+});
 it('Engineer uses a single Demon plan once per ability instance', async () => {
-  const h = fixture('engineer', ['demon-b', [4]]); await h.night();
+  const h = fixture('engineer', ['demon-b']); await h.night();
   expect(h.state.players[3]!.role).toBe('demon-b'); h.state.dayNumber++; await h.night();
   expect(h.state.journal.entries.filter(e => e.event.type === 'identity.changed')).toHaveLength(1);
 });
@@ -43,7 +49,7 @@ it('a poisoned Engineer spends the choice but never changes another player', asy
   expect(h.host.pluginStates.get(1)?.engineerUsed).toBe(true);
 });
 it('an actually living Engineer can use its ability while registered dead', async () => {
-  const h = fixture('engineer', ['demon-b', [4]]); await h.ctx().appearDead(); await h.night();
+  const h = fixture('engineer', ['demon-b']); await h.ctx().appearDead(); await h.night();
   expect(h.state.players[3]!.role).toBe('demon-b');
 });
 it('a Hatter killed while healthy allows the evil players to exchange their tokens that night', async () => {
@@ -87,7 +93,7 @@ it('a Bounty Hunter left by the initial Kazali assignment creates exactly one ev
   expect(h.state.players.filter(player => player.alignment === 'evil' && h.registry.get(player.role)?.team === 'townsfolk').map(player => player.seat)).toEqual([1]);
 });
 it('a granted Engineer obeys its own none impairment policy rather than its poisoned carrier', async () => {
-  const h = fixture('plain', ['demon-b', [4]]);
+  const h = fixture('plain', ['demon-b']);
   await h.ctx().grantAbility!({role: 'engineer', impairmentMode: 'none', granter: null});
   await h.ctx(4).update(draft => {draft.effects.create({target: 1, kind: 'poisoned'});});
   await h.night(); expect(h.state.players[3]!.role).toBe('demon-b'); expect(h.state.players[0]!.role).toBe('plain');
@@ -173,7 +179,7 @@ it('Engineer keeps its chance when an invalid healthy plan is followed by cancel
   const interactions = createInteractionRegistry([...officialInteractions.all(), {id: 'test-engineer-retry', participants: ['engineer', 'demon-b'],
     revision: 'test', source: {url: 'https://example.test/rule', checkedAt: '2026-12-08'}, publicText: 'test constraint', support: 'automatic',
     hooks: {allowsRoleChange: (_ctx, _target, role) => role === 'demon-b' ? false : undefined}}], 'engineer-retry-test');
-  const h = fixture('engineer', ['demon-b', [4], null, 'demon-a', [4]], undefined, interactions);
+  const h = fixture('engineer', ['demon-b', null, 'demon-a'], undefined, interactions);
   await h.night(); expect(h.host.pluginStates.get(1)?.engineerUsed).not.toBe(true);
   h.state.dayNumber++; await h.night(); expect(h.host.pluginStates.get(1)?.engineerUsed).toBe(true);
 });

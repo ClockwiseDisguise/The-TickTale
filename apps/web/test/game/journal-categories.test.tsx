@@ -13,9 +13,11 @@ it('renders a correlated summary without exposing raw facts', () => {
     journalEntry(2, { type: 'ruling.made', role: 'poisoner', abilityKey: 'poison', rule: 'freeform', answer: true }, action),
     journalEntry(3, { type: 'effect.changed', effectId: 'poison-effect', sourceSeat: 5, role: 'poisoner', targetSeat: 2, kind: 'poisoned', state: 'active' }, action),
   ];
-  render(<LogsPanel snapshot={hostSnapshot({ journal })} />);
+  const host = hostSnapshot({ journal });
+  host.secretSeats[4]!.trueRole = 'Poisoner';
+  render(<LogsPanel snapshot={host} />);
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
-  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2的毒已施加。');
+  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2（图书管理员）的毒已施加。');
   expect(screen.queryByText(/poison-effect/)).toBeNull();
 });
 
@@ -34,5 +36,5 @@ it('collapses opening identities and unifies own action truth in LogsPanel after
   expect(texts).toHaveLength(3);
   expect(texts[0]).toBe('所有玩家都获知了身份。');
   expect(texts[1]).toBe('涡流在场，所有的镇民都会获得错误信息。');
-  expect(texts[2]).toBe('1号 玩家1（占卜师）选择占卜2号 玩家2和3号 玩家3，得知他们之中没有恶魔。');
+  expect(texts[2]).toBe('1号 玩家1（占卜师）选择占卜2号 玩家2（涡流）和3号 玩家3，得知他们之中没有恶魔。');
 });

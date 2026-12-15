@@ -5,6 +5,8 @@ export const GAME_COPY = {
     noDeaths: '昨夜无人死亡',
     deathsIntro: '昨夜死亡的玩家是',
     deathsLabel: '昨夜死亡的玩家',
+    revivalsIntro: '昨夜复活的玩家是',
+    revivalsLabel: '昨夜复活的玩家',
     confirm: '确认',
   },
   journal: {

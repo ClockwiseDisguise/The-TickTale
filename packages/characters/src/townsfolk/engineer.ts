@@ -31,7 +31,8 @@ async function act(ctx: NightContext): Promise<void> {
       const targets = first.team === 'minion' ? [...minions] : [...demons];
       const mutations: {seat: number; nextRole: string}[] = [];
       for (const role of roles) {
-        const [target] = await ctx.storyteller.decide({type: 'choosePlayer', prompt: `工程师：谁将变成${characterName(role.id) ?? role.name}？`, candidates: targets.map(playerRef), count: {min: 1, max: 1}});
+        // 最后一个座位已由此前的分配确定，整组对应关系仍交给说书人确认。
+        const [target] = targets.length === 1 ? targets : await ctx.storyteller.decide({type: 'choosePlayer', prompt: `工程师：谁将变成${characterName(role.id) ?? role.name}？`, candidates: targets.map(playerRef), count: {min: 1, max: 1}});
         if (!target) throw new Error('工程师：缺少换角座位');
         mutations.push({seat: target.seat, nextRole: role.id}); targets.splice(targets.findIndex(player => player.seat === target.seat), 1);
       }

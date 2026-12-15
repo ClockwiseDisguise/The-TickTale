@@ -789,7 +789,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         target?.focus({ preventScroll: true });
       });
     }} />}
-    {dawnNotice.visible && <DawnDialog deathIds={snapshot.dawn?.deathIds ?? []} seats={snapshot.seats} onClose={dawnNotice.acknowledge} />}
+    {dawnNotice.visible && <DawnDialog snapshot={snapshot} onClose={dawnNotice.acknowledge} />}
     {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction}
       selfSeatId={snapshot.selfSeatId} seats={snapshot.seats}
       onDone={() => setRevealedGameId(snapshot.gameId)} />}

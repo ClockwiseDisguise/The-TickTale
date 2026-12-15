@@ -289,7 +289,7 @@ it('Summoner creates the virtual Demon while preserving the recipient spent abil
 });
 it.each(['engineer','pithag'])('%s creates a token without cycling the recipient through a physical Lil Monsta role',async source=>{
   const mod=await import(source==='engineer'?'../src/townsfolk/engineer.js':'../src/minions/pit-hag.js');const caller=source==='engineer'?mod.engineer:mod.pitHag;
-  const f=fixture([await role('lil-monsta'),caller,{id:'old-demon',team:'demon',hooks:{}}],[source,'old-demon','good-a','good-b','minion-a'],source==='engineer'?['lil-monsta',[2]]:[[2],'lil-monsta'],1);
+  const f=fixture([await role('lil-monsta'),caller,{id:'old-demon',team:'demon',hooks:{}}],[source,'old-demon','good-a','good-b','minion-a'],source==='engineer'?['lil-monsta']:[[2],'lil-monsta'],1);
   await caller.hooks.onNight!(f.bound());
   expect(f.state.players[1]!.role).toBe('old-demon');expect(f.state.demonHolderSeat).toBe(2);
   expect(f.state.journal.entries.some(entry=>entry.event.type==='identity.changed'&&(entry.event.before==='lil-monsta'||entry.event.after==='lil-monsta'))).toBe(false);
@@ -312,7 +312,7 @@ it('Lil Monsta caretaking never exposes Minion participants or their choice in t
 });
 it('Engineer replaces a token Demon with an ordinary Demon and removes the virtual ability',async()=>{
   const {engineer}=await import('../src/townsfolk/engineer.js');const plugin=await role('lil-monsta');
-  const f=fixture([plugin,engineer,{id:'new-demon',team:'demon',hooks:{}}],['engineer','good-a','good-b','good-c','minion-a'],['new-demon',[2]],1);f.virtual(plugin);f.state.demonHolderSeat=2;
+  const f=fixture([plugin,engineer,{id:'new-demon',team:'demon',hooks:{}}],['engineer','good-a','good-b','good-c','minion-a'],['new-demon'],1);f.virtual(plugin);f.state.demonHolderSeat=2;
   await engineer.hooks.onNight!(f.bound());
   expect(f.state.players[1]!.role).toBe('new-demon');expect(f.state.demonHolderSeat).toBeUndefined();expect(f.state.grantedAbilities??[]).toEqual([]);
 });

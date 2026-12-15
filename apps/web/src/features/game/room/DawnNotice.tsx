@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
-import type { RoomSnapshot, Seat } from '../model';
+import type { RoomSnapshot } from '../model';
 import { InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
 import { GAME_COPY } from '../text/gameCopy';
@@ -47,17 +47,27 @@ export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, activ
   return { visible: !!token && shown === token && active && !blocked && !acknowledged, acknowledge };
 }
 
-export function DawnDialog({ deathIds, seats, onClose }: { deathIds: readonly string[]; seats: Seat[]; onClose(): void }) {
+export function DawnDialog({ snapshot, onClose }: { snapshot: RoomSnapshot; onClose(): void }) {
+  const { seats, dawn, journal } = snapshot;
+  const deathIds = dawn?.deathIds ?? [];
+  // Only public dawn announcements can reveal a revival, never the private night state.
+  const revived = journal.flatMap(({ audience, day, event }) =>
+    audience.kind === 'public' && day === dawn?.day && event.type === 'life.announced' && event.atDawn && event.alive
+      ? [String(event.seat)] : []);
   return <Modal period="day" title={GAME_COPY.dawn.title} onClose={onClose} footer={<button className="button button--primary" onClick={onClose}>{GAME_COPY.dawn.confirm}</button>}>
-    {!deathIds.length ? <p className="dawn-no-deaths dawn-receipt">{GAME_COPY.dawn.noDeaths}</p> : <>
-      <p className="dawn-receipt">{GAME_COPY.dawn.deathsIntro}</p>
-      <InformationCard label={GAME_COPY.dawn.deathsLabel} className="dawn-receipt dawn-receipt--deaths">{deathIds.map(id => {
-        const seat = seats.find(item => item.id === id);
+    {!deathIds.length && !revived.length && <p className="dawn-no-deaths dawn-receipt">{GAME_COPY.dawn.noDeaths}</p>}
+    {[
+      { ids: deathIds, intro: GAME_COPY.dawn.deathsIntro, label: GAME_COPY.dawn.deathsLabel },
+      { ids: revived, intro: GAME_COPY.dawn.revivalsIntro, label: GAME_COPY.dawn.revivalsLabel },
+    ].map(({ ids, intro, label }) => ids.length > 0 && <div key={label}>
+      <p className="dawn-receipt">{intro}</p>
+      <InformationCard label={label} className="dawn-receipt dawn-receipt--deaths">{ids.map(id => {
+        const seat = seats.find(item => item.id === id || String(item.number) === id);
         return <div className="information-card__item" role="listitem" key={id}>
           <PlayerToken seat={seat} showRevealedRole={false} avatars />
           <span className="information-card__label">{seat ? playerName(seat.number, seat.name) : id}</span>
         </div>;
       })}</InformationCard>
-    </>}
+    </div>)}
   </Modal>;
 }

@@ -1,11 +1,23 @@
 import { expect, it } from 'vitest';
-import { journalEntriesFor } from '@ticktale/core';
+import { journalEntriesFor, createNightScheduler, runNight } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
+import { officialCharacters } from '@ticktale/characters';
 import { createCharacterRegistry } from '../../../../packages/characters/src/registry';
 import { createTestHost } from '../../../../packages/core/test/production-test-host';
 import { testPlayer, testState } from '../../../../packages/core/test/night-test-kit';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalEntry } from '../fixtures/journal';
+
+it('joins an actual Imp attack to the Mayor substitution', async () => {
+  const state = testState('night', 1, ['princess', 'mayor', 'soldier', 'goblin', 'imp'].map((role, index) =>
+    testPlayer(index + 1, { role, alignment: index >= 3 ? 'evil' : 'good' })));
+  const registry = createCharacterRegistry(officialCharacters);
+  const host = createTestHost(state, registry, createStubDecisionGateway([[2], [1]], { autoConfirm: true }));
+  const scheduler = createNightScheduler(state, registry);
+  await runNight(state, { registry, scheduler, buildContext: role => host.factory.buildNightContext(role) });
+  const rows = summarizeJournal(state.journal.entries, { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual(['5号小恶魔袭击了2号镇长，1号代为死亡。']);
+});
 
 it.each(['summoner', 'alchemist', 'pixie'])('links the real %s decision and information delivery into one journal summary', async role => {
   const state = testState('night', 0, [testPlayer(1, { role }), testPlayer(4, { role: 'monk' })]);

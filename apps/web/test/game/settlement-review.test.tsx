@@ -79,7 +79,7 @@ it('shows a concise ballot row without a locate action or a second list of voter
   expect(within(panel).queryByRole('button', { name: /在圆桌上查看/ })).toBeNull();
   const ballot = journalSummaryTexts(panel).filter(text => text.includes('4票'));
   expect(ballot).toHaveLength(1);
-  expect(ballot[0]).toBe('2号 玩家2提名7号 玩家7，得4票（门槛3票）。7号 玩家7暂列处决候选。');
+  expect(ballot[0]).toBe('2号 玩家2（共情者）提名7号 玩家7（小恶魔），得4票（门槛3票）。7号 玩家7（小恶魔）暂列处决候选。');
 });
 
 it('folds notifications into the same death but keeps protection, revival and subsequent death', () => {

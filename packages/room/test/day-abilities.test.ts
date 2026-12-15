@@ -38,7 +38,8 @@ it('呆瓜只根据公开死亡开放选择，其他玩家的私密回执不影�
 it('真实房间中呆瓜完成首死选择、公开复活并再次死亡后获得新的能力周期',async()=>{
   const registry=createTestRegistry();registry.register(klutz);registry.register(baron);
   registry.register({id:'investigator',team:'townsfolk',order:20,hooks:{onNight:async ctx=>{await ctx.revive(ctx.players.find(player=>player.seat===1)!);}}});
-  const game=createGameSession({roomId:'revive-room' as RoomId,gameId:'revive-game' as GameId,registry,random:createTestRandom(),manualProgression:true});
+  let now = 1000;
+  const game=createGameSession({roomId:'revive-room' as RoomId,gameId:'revive-game' as GameId,registry,random:createTestRandom(),manualProgression:true,now:()=>now});
   const host={kind:'storyteller'} as const,actor={kind:'player',seat:1} as const;
   const roles=['klutz','butler','investigator','baron','imp'];
   try{
@@ -49,7 +50,11 @@ it('真实房间中呆瓜完成首死选择、公开复活并再次死亡后获�
     const choice=game.dispatch({type:'publicClaim',intentId:'first-life',claim:{type:'custom',tag:'klutz',text:'2'}},actor);
     await expect.poll(()=>game.snapshot(host).pendingDeclarationReview).toBeDefined();
     const review=game.snapshot(host).pendingDeclarationReview!;
-    await game.dispatch({type:'reviewDeclaration',id:review.id,actor:review.actor,day:review.day,allow:true},host);await choice;
+    await game.dispatch({type:'reviewDeclaration',id:review.id,actor:review.actor,day:review.day,allow:true},host);
+    await expect.poll(()=>game.snapshot(host).declarationPresentation?.stage).toBe('revealing');
+    now=game.snapshot(host).declarationPresentation!.revealAt;
+    game.tick();
+    await choice;
     expect(game.snapshot(actor).dayAbilities).toMatchObject([{role:'klutz',remaining:0}]);
     await game.dispatch({type:'enterNight'},host);await game.dispatch({type:'enterDay'},host);
     expect(game.state.players[0]!.alive).toBe(true);

@@ -61,7 +61,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const waitingForNight = snapshot.resolving || !nightComplete || snapshot.queue.some(item => item.status !== 'done' && item.status !== 'skipped');
   const visibleQueue = snapshot.phase === 'day'
     ? snapshot.queue.filter(item => item.phaseKey === `D${snapshot.round}`
-      || (!item.phaseKey && item.decision && ['active', 'delegated'].includes(item.status)))
+      || (item.decision && ['active', 'delegated'].includes(item.status)))
     : snapshot.queue;
   const timeline = composeStorytellerTimeline(visibleQueue, snapshot.seats);
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);

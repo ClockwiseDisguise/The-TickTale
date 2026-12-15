@@ -228,6 +228,23 @@ it('expands vote hands, consumed ghost votes and threshold inside combined nomin
   expect(selfRow!.text).toContain('1号、你和5号举手赞成（你消耗亡者票）');
 });
 
+it('links one redirected death to the original attack without inventing a death for a protected substitute', () => {
+  const hit = { actionId: 'hit', actorSeat: 5 };
+  const redirect = { actionId: 'redirect', actorSeat: 2 };
+  const rows = (seat: number, protectedPlayer = false) => summarizeJournal([
+    journalEntry(1, { type: 'action.started', abilityKey: 'kill', role: 'imp', mode: 'actual' }, hit),
+    journalEntry(2, { type: 'choice.made', choiceKind: 'player', displayRole: 'imp', chooserSeat: 5, selection: { seats: [2] } }, hit),
+    journalEntry(3, { type: 'action.started', abilityKey: 'redirect', role: 'mayor', mode: 'actual', parentActionId: 'hit' }, redirect),
+    journalEntry(4, { type: 'rule.applied', role: 'mayor', abilityKey: 'redirect', rule: 'redirect', targetSeat: 1 }, redirect),
+    journalEntry(5, { type: 'death.resolved', sourceSeat: 5, seat, tags: ['demon-ability'], outcome: protectedPlayer ? 'prevented' : 'killed',
+      ...(protectedPlayer ? { preventedBy: [{seat, role: 'soldier'}] } : {}) }, redirect),
+    journalEntry(6, { type: 'death.resolved', sourceSeat: 5, seat: 2, outcome: 'prevented', tags: ['demon-ability'], preventedBy: [{seat: 2, role: 'mayor'}] }, hit),
+  ], { storyteller: true });
+  expect(rows(1).map(row => row.text)).toEqual(['5号小恶魔袭击了2号镇长，1号代为死亡。']);
+  expect(rows(1, true)[0]!.text).toContain('士兵凭自身能力免于死亡');
+  expect(rows(3)).toHaveLength(2);
+});
+
 it('retains the public concealed-vote notice only when the tally is unavailable', () => {
   const tally = journalEntry(1, { type: 'vote.settled', nominator: 6, nominee: 4, votes: 0, threshold: 4, tied: false, invalidated: false, result: 'rejected' });
   const notice = journalEntry(2, { type: 'vote.completed', nominator: 6, nominee: 4, visibility: 'blind' });
@@ -266,6 +283,25 @@ it('orders authorized history before grouping without moving delivery cursors', 
   expect(delivered.map(row => row.seq)).toEqual([3, 1, 2, 4]);
   const player = summarizeJournal([{ ...receipt, seq: 1 }, { ...dusk, seq: 2 }], { selfSeat: 2 });
   expect(player.map(row => row.text)).toEqual(['入夜了。', '你得知的玩家是4号。']);
+});
+
+it.each(['守鸦人', '农夫'])('describes %s as the jinx context after the Leviathan actor', choiceContext => {
+  const entry = journalEntry(1, { type: 'choice.made', chooserSeat: 5, displayRole: 'leviathan',
+    choiceContext, choiceKind: 'player', selection: { seats: [1] } });
+  const rows = summarizeJournal([entry], { storyteller: true, seatNames: new Map([[5, '玩家 5'], [1, '玩家 1']]),
+    seatRoles: new Map([[5, 'Leviathan'], [1, 'Soldier']]) });
+  expect(rows[0]?.text).toBe(`5号 玩家 5（利维坦）按与${choiceContext}的相克规则选择了1号 玩家 1（士兵）。`);
+});
+
+it('keeps the public Klutz choice once without hiding a different follow-up target', () => {
+  const phase = { day: 1, phase: 'day', actorSeat: 6 } as const;
+  const claim = journalEntry(1, { type: 'public.claim', seat: 6, claim: { type: 'custom', tag: 'klutz', text: '7' } }, phase);
+  const result = (targetSeat: number) => journalEntry(2, { type: 'action.resolved', role: 'klutz', abilityKey: 'passive',
+    outcome: 'effective', targetSeat }, { ...phase, actionId: 'choice' });
+  const rows = summarizeJournal([claim, result(7)], { storyteller: true });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.text).toContain('公开选择7号');
+  expect(summarizeJournal([claim, result(5)], { storyteller: true })).toHaveLength(2);
 });
 
 it('keeps a public daytime death separate even when no intervening facts were visible', () => {

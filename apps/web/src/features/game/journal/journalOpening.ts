@@ -26,10 +26,26 @@ export function rolesAt(history: readonly JournalEntry[], reader: JournalReader,
   return roles;
 }
 
+/** Build once per history. Only authorized views can label seats with real roles. */
+export function journalReaders(history: readonly JournalEntry[], reader: JournalReader) {
+  if (!reader.storyteller || !reader.seatNames?.size) return () => reader;
+  const initial = rolesAt(history, reader, 0);
+  const snapshots = [{ seq: 0, roles: initial }];
+  for (const { seq, event } of history) {
+    if (event.type !== 'identity.changed') continue;
+    const roles = new Map(snapshots.at(-1)!.roles);
+    roles.set(event.seat, event.after);
+    snapshots.push({ seq, roles });
+  }
+  return (seq: number): JournalReader => ({
+    ...reader, eventRoles: snapshots.findLast(snapshot => snapshot.seq <= seq)?.roles ?? initial,
+  });
+}
+
 export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<number, string>, reader: JournalReader) {
   const label = (seat: number) => {
     const role = roles.get(seat);
-    return seatName(seat, reader) + (role ? `（${journalRoleName(role)}）` : '');
+    return seatName(seat, reader) + (role && !reader.eventRoles?.has(seat) ? `（${journalRoleName(role)}）` : '');
   };
   const names = (seats: number[]) => joinList(seats.map(label));
   const shown = (players: Team['minions']) => names(players.map(player => player.seat));

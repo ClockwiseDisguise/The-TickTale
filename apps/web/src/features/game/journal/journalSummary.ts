@@ -1,10 +1,10 @@
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from './journalRendering';
-import { rolesAt, teamRecognitionText } from './journalOpening';
+import { journalReaders, rolesAt, teamRecognitionText } from './journalOpening';
 import {
   abilityNames, abilityLabel, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
   factionName, informationText, groupAnswer, joinList, joinNames, joinSubjects, registrationClause,
-  seatName, sentence, subject, voteSettledText, type JournalReader,
+  seatName, selfProtection, sentence, subject, voteSettledText, type JournalReader,
 } from './summaryText';
 import { GAME_COPY } from '../text/gameCopy';
 
@@ -146,7 +146,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, hist
     if (start?.role && !start.system && !roles.has(demonSeat)) roles.set(demonSeat, start.role);
     const label = (seat: number) => {
       const role = roles.get(seat);
-      return seatName(seat, reader) + (role ? `（${journalRoleName(role)}）` : '');
+      return seatName(seat, reader) + (role && !reader.eventRoles?.has(seat) ? `（${journalRoleName(role)}）` : '');
     };
     const minions = evilRec.actualMessage.minions.map(player => player.seat);
     const mutual = minions.length && [demonSeat, ...minions].every(seat =>
@@ -205,6 +205,14 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   if (ownReceipts.length > 1) {
     const owner = ownReceipts[0]!.event.recipientSeat;
     const sameOwner = ownReceipts.every(item => item.event.recipientSeat === owner);
+    const notice = ownReceipts[0]!.event.actualMessage;
+    if (reader.storyteller && !sameOwner && notice.type === 'roleInPlay'
+      && ownReceipts.length === allReceipts.length
+      && ownReceipts.every(({ event }) => event.actualMessage.type === 'roleInPlay' && event.actualMessage.role === notice.role)
+      && !entries.some(({ event }) => event.type === 'choice.made' || event.type === 'choice.passed')) {
+      const recipients = [...new Set(ownReceipts.map(item => item.event.recipientSeat))];
+      return `${joinSubjects(recipients, reader)}得知，${journalRoleName(notice.role)}在场。`;
+    }
     if (sameOwner) {
       const { who, roleOverride } = actorSubjectWithSource(owner, ownReceipts[0]!.event.displayRole, start, reader, actorSeat === undefined || actorSeat === owner);
       const choiceEvents = entries.flatMap(entry =>
@@ -308,7 +316,7 @@ function deathOutcomeClause(
   const bypassed = death.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
   if (death.outcome === 'prevented') {
     if (death.preventedBy?.length === 1 && death.preventedBy[0]!.seat === death.seat) {
-      return `${subject(death.seat, death.preventedBy[0]!.role, reader)}凭自身能力免于死亡`;
+      return selfProtection(death.seat, death.preventedBy[0]!.role, reader);
     }
     return `${person}的死亡被${protections || '保护'}阻止`;
   }
@@ -364,11 +372,15 @@ function summarizeEffectsAndStatuses(
           (first.kind === 'poisoned' && matchingStatus.before.poisoned && !matchingStatus.after.poisoned && matchingStatus.before.drunk === matchingStatus.after.drunk && matchingStatus.before.alive === matchingStatus.after.alive);
         if (onlySameMaladyCleared) {
           handledStatusSeats.add(target);
-          out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}已结束，${seatName(target, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}。`);
+          const recovery = first.kind === 'drunk' ? '已醒酒' : '已解毒';
+          out.push(first.sourceSeat === target ? `${sourceWho}${recovery}。`
+            : `${sourceWho}对${seatName(target, reader)}的${kindLabel}已结束，${seatName(target, reader)}${recovery}。`);
           continue;
         }
       }
-      out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[first.state]}。`);
+      if (first.sourceSeat === target && first.state === 'active') {
+        out.push(`${sourceWho}${first.kind === 'drunk' ? '醉酒' : '中毒'}了。`);
+      } else out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[first.state]}。`);
     } else {
       const targets = group.map(item => item.targetSeat);
       for (const seat of targets) {
@@ -766,15 +778,66 @@ function renderDawnRow(entries: readonly JournalEntry[], reader: JournalReader):
   return clauses.length ? `天亮了，${clauses.join('，')}。` : '天亮了，昨夜无人死亡。';
 }
 
-function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, history: readonly JournalEntry[]): JournalSummary[] {
+/** A redirected attack is one event for the reader, even though the target runs a nested ability. */
+function redirectedAttack(attack: JournalEntry[], redirect: JournalEntry[], reader: JournalReader): string | undefined {
+  const transfer = eventOf(redirect, 'rule.applied');
+  if (transfer?.rule !== 'redirect' || transfer.targetSeat === undefined) return;
+  const parent = eventOf(redirect, 'action.started')?.parentActionId;
+  if (!parent || !attack.some(entry => entry.actionId === parent)) return;
+  const [blocked, other] = eventsOf(attack, 'death.resolved');
+  const [substitute, extra] = eventsOf(redirect, 'death.resolved');
+  if (!blocked || other || !substitute || extra || blocked.outcome !== 'prevented'
+    || blocked.sourceSeat === null || blocked.sourceSeat !== substitute.sourceSeat || substitute.seat !== transfer.targetSeat
+    || !blocked.preventedBy?.some(p => p.seat === blocked.seat && p.role === transfer.role)) return;
+  const [choice, more] = eventsOf(attack, 'choice.made');
+  if (!choice || more || choice.chooserSeat !== blocked.sourceSeat || !('seats' in choice.selection)
+    || choice.selection.seats.length !== 1 || choice.selection.seats[0] !== blocked.seat) return;
+  if ([...attack, ...redirect].some(entry => !['action.started', 'action.resolved', 'choice.made', 'rule.applied',
+    'attack.declared', 'ruling.made', 'death.resolved', 'life.changed'].includes(entry.event.type))) return;
+  const attacker = subject(choice.chooserSeat, choice.displayRole, reader);
+  const target = subject(blocked.seat, transfer.role, reader);
+  const replacement = seatName(substitute.seat, reader);
+  const result = substitute.outcome === 'killed' && !substitute.bypassedPreventions?.length
+    ? `${replacement}代为死亡`
+    : `死亡转移给${replacement}，${deathOutcomeClause(substitute, blocked.sourceSeat, reader, true)}`;
+  return `${attacker}袭击了${target}，${result}。`;
+}
+
+function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => JournalReader, history: readonly JournalEntry[]): JournalSummary[] {
   const combined: JournalSummary[] = [];
   for (const row of rows) {
     const previous = combined.at(-1);
     const current = row.entries[0]!;
+    const reader = readerAt(current.seq);
     const prior = previous?.entries.at(-1);
     const event = current.event;
     if (!previous || !prior || current.day !== prior.day || current.phase !== prior.phase) {
       combined.push(row);
+      continue;
+    }
+
+    if ((reader.storyteller || reader.settlement) && prior.event.type === 'public.claim'
+      && prior.event.claim.type === 'custom' && prior.event.claim.tag === 'klutz'
+      && row.entries.every(item => ['action.started', 'action.resolved'].includes(item.event.type))) {
+      const { seat, claim } = prior.event;
+      if (row.entries.some(item => item.actorSeat === seat && item.event.type === 'action.resolved'
+        && item.event.role === 'klutz' && item.event.targetSeat === Number(claim.text) && item.event.outcome === 'effective')) {
+        combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
+        continue;
+      }
+    }
+
+    if (reader.storyteller && prior.event.type === 'public.claim' && prior.event.claim.type === 'roleGuess'
+      && prior.event.claim.ability === 'damsel' && row.entries.some(item => item.event.type === 'action.resolved'
+        && item.event.role === 'damsel' && item.event.abilityKey === 'guess')
+      && row.entries.every(item => ['action.started', 'action.resolved'].includes(item.event.type))) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
+      continue;
+    }
+
+    const redirected = (reader.storyteller || reader.settlement) && redirectedAttack(previous.entries, row.entries, reader);
+    if (redirected) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], redirected);
       continue;
     }
 
@@ -785,10 +848,26 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
       continue;
     }
-    if (reader.storyteller && event.type === 'game.ended' && previous.entries.length === 1 && previous.entries.some(item =>
-      item.event.type === 'rule.applied' && item.event.winner === event.winner && item.event.rule === event.reason)) {
-      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
-      continue;
+    // Both providers of a jinx may record the same claim. Only collapse the
+    // contiguous chain that agrees with the actual verdict, keeping its evidence.
+    if ((reader.storyteller || reader.settlement) && event.type === 'game.ended') {
+      let start = combined.length;
+      let verdict: string | undefined;
+      while (start > 0) {
+        const candidate = combined[start - 1]!;
+        const entry = candidate.entries[0]!;
+        if (candidate.entries.length !== 1 || entry.day !== current.day || entry.phase !== current.phase) break;
+        const fact = entry.event;
+        if (fact.type === 'rule.applied' && fact.winner === event.winner && fact.rule === event.reason) {
+          verdict ??= candidate.text;
+        } else if (!verdict || fact.type !== 'interaction.applied' || fact.stage !== 'winCondition') break;
+        start--;
+      }
+      if (verdict) {
+        const facts = combined.splice(start).flatMap(item => item.entries);
+        combined.push(makeRow([...facts, ...row.entries], verdict));
+        continue;
+      }
     }
     if (reader.storyteller && event.type === 'execution.resolved' && event.died
       && previous.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'immediateExecution')
@@ -897,7 +976,7 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
         (item.event.type === 'identity.changed' && item.event.seat === event.recipientSeat) ||
         (item.event.type === 'alignment.changed' && item.event.seat === event.recipientSeat))) {
       const mergedEntries = [...previous.entries, ...row.entries];
-      combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { storyteller: reader.storyteller, seatNames: reader.seatNames }));
+      combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { ...reader, selfSeat: undefined }));
       continue;
     }
 
@@ -1129,7 +1208,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   }
   const rows: JournalSummary[] = [];
   const emitted = new Set<string>();
+  const readerAt = journalReaders(history, reader);
   for (const [index, entry] of entries.entries()) {
+    const reader = readerAt(entry.seq);
     const key = keys[index];
     if (key) {
       if (emitted.has(key)) continue;
@@ -1159,7 +1240,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       rows.push(makeRow([entry], isSystemEntry(entry) ? actionSummary([entry], history, reader) : compactEntry(entry, reader)));
     }
   }
-  const combined = combineAdjacentRows(rows.filter(row => row.text.trim()), reader, history);
+  const combined = combineAdjacentRows(rows.filter(row => row.text.trim()), readerAt, history);
   if (reader.storyteller) {
     const start = history.find(item => item.event.type === 'game.started');
     const anchor = openingIdentities.values().next().value ?? start?.id;

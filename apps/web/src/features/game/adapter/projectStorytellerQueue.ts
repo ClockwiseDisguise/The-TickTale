@@ -21,22 +21,35 @@ export function setupQueueGroup(summary: Scheduled, schedule: readonly Scheduled
 /** The authoritative schedule supplies future slots; card receipts supply only their progress. */
 export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial<Pick<GameDto, 'players'>>, cards: readonly NightAction[], round: number,
   uiRole: (id: string | undefined) => string): NightAction[] {
-  const current = cards.filter(card => card.round === round);
+  // A dusk ruling can still belong to D(n) after the clock has moved to N(n+1).
+  // Only a live decision can cross that boundary. Never pull in its old history.
+  const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
+  // A delayed child may still carry the ID of the previous night's action.
+  // Keep its causal parent, but place it in this night's matching scheduled slot.
+  const current = cards.filter(card => card.round === round || !!card.decision).map(card => {
+    if (!card.parentActionId || card.phaseKey !== `N${round}`
+      || !game.actions.some(old => old.id === card.groupId && old.night < round)) return card;
+    const slot = scheduled.find(item => !item.setup && String(item.actorSeat) === card.actorId
+      && uiRole(item.roleId) === card.roleId && item.state !== 'queued' && item.state !== 'skipped');
+    return slot ? { ...card, groupId: slot.id } : card;
+  });
   const identityCards = current.filter(card => card.decisionType === 'initialIdentity'
     || round === 1 && !card.actorId && card.content?.type === 'information' && card.content.message.type === 'identity');
   const result: NightAction[] = [];
   // Dealing is confirmed through the existing preparation flow, not a second summary card.
   const used = new Set(identityCards.map(card => card.id));
-  // decision-action entries are a legacy fallback for unscheduled decisions, not additional planned slots.
-  const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
-  // Storyteller-owned abilities may run at several points in one night.
-  // Keep one tab, but retain the separate action ids and every decision.
-  const virtualGroups = new Map<string, string>();
-  for (const slot of scheduled) {
-    if (slot.actorSeat !== 0 || slot.setup) continue;
-    const first = scheduled.find(other => other.actorSeat === 0 && !other.setup && other.roleId === slot.roleId);
-    if (first && first !== slot) virtualGroups.set(slot.id, first.id);
+  // Consecutive steps for the same owner and ability share a tab. Separate
+  // actors, setup, and intervening night actions keep their own positions.
+  const tabIds = new Map<string, string>();
+  for (const [index, slot] of scheduled.entries()) {
+    if (slot.setup) continue;
+    const previous = slot.actorSeat === 0
+      ? scheduled.find(other => other.actorSeat === 0 && !other.setup && other.roleId === slot.roleId)
+      : scheduled[index - 1];
+    if (previous && !previous.setup && previous.actorSeat === slot.actorSeat && previous.roleId === slot.roleId)
+      tabIds.set(slot.id, tabIds.get(previous.id) ?? previous.id);
   }
+  const tabOf = (card: NightAction) => card.groupId && (tabIds.get(card.groupId) ?? card.groupId);
   // A pre-setup assignment can precede the scheduled demon bluff send.
   const assignments = current.filter(card => card.choiceOperation === 'assign' && !scheduled.some(s => s.id === card.groupId));
   for (const card of current) {
@@ -102,12 +115,17 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
         result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });
       else result.push(...children);
     }
-    else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) result.push(placeholder);
+    else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) {
+      // Retain the first preview after a setup choice, but don't append an
+      // extra waiting card for a consecutive step already represented here.
+      if (placeholder.status !== 'waiting' || !result.some(card => !card.preparation && tabOf(card) === tabOf(placeholder)))
+        result.push(placeholder);
+    }
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.
   result.push(...current.filter(card => !used.has(card.id) && (card.decision || round !== 1 || card.roleId !== uiRole('drunk'))));
   return result.map(card => {
-    const groupId = card.groupId && virtualGroups.get(card.groupId);
+    const groupId = tabOf(card);
     return groupId ? { ...card, groupId } : card;
   });
 }

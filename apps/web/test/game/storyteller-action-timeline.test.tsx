@@ -15,6 +15,35 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 
 afterEach(cleanup);
 
+it('replaces consecutive previews with the live delayed step, preserving both attacks and another owner', () => {
+  const slot = { night: 3, actorSeat: 8, roleId: 'Shabaloth', targets: [], roleTargets: [] };
+  const actions = [
+    { ...slot, id: 'yesterday', night: 2, state: 'completed' as const },
+    { ...slot, id: 'revive', state: 'running' as const },
+    { ...slot, id: 'attacks', state: 'queued' as const },
+    { ...slot, id: 'other', actorSeat: 9, state: 'queued' as const },
+  ];
+  const common = { phaseKey: 'N3' as const, round: 3, actorId: '8', roleId: 'Shabaloth' };
+  const delayed = chosen('choice', 0, { ...common, actionId: 'regurgitate', groupId: 'yesterday',
+    parentActionId: 'previous-kill', status: 'active', decision: targetAction('Shabaloth').decision });
+  const project = (cards: NightAction[]) => projectStorytellerQueue({ actions }, cards, 3, id => id ?? '');
+  expect(project([delayed]).map(c => [c.id, c.groupId])).toEqual([['choice', 'revive'], ['other', 'other']]);
+  const attacks = [1, 2].map(i => chosen('hit' + i, i, { ...common, groupId: 'attacks', actionId: 'kill', choiceIndex: i }));
+  const queue = projectStorytellerQueue({ actions: actions.map(a => a.id === 'revive' ? { ...a, state: 'completed' as const }
+    : a.id === 'attacks' ? { ...a, state: 'running' as const } : a) },
+    [{ ...delayed, decision: undefined, status: 'done' }, ...attacks], 3, id => id ?? '');
+  expect(queue.map(c => [c.id, c.groupId])).toEqual([['choice', 'revive'], ['hit1', 'revive'], ['hit2', 'revive'], ['other', 'other']]);
+  expect(queue[0]?.parentActionId).toBe('previous-kill');
+});
+
+it('carries only the open dusk decision into the next night', () => {
+  const pending: NightAction = { ...targetAction('Mayor'), phaseKey: 'D3', round: 3 };
+  const history = { ...pending, id: 'past', decision: undefined, status: 'done' as const };
+  const queue = projectStorytellerQueue({ actions: [] }, [history, pending], 4, id => id ?? '');
+  expect(queue.map(card => card.id)).toEqual([pending.id]);
+  expect(queue[0]!.phaseKey).toBe('D3');
+});
+
 it('keeps an unanswered group member actionable and folds only finished replies into their parent', () => {
   const attack = chosen('attack', 1, { roleId: 'Alhadikhia', targets: ['s3', 's2', 's4'] });
   const reply = chosen('reply', 2, { actorId: 's3', roleId: 'Alhadikhia', decisionType: 'chooseOption', choiceContext: '生死选择',

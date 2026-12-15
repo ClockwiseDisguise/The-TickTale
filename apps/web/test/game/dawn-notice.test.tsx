@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
+import { journalEntry } from '../fixtures/journal';
 import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
 
@@ -36,6 +37,18 @@ it('waits until the day transition ends, then shows the no-death dialog with con
   fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
   expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
 });
+it('displays public dawn revivals alongside deaths without disclosing other life changes', () => {
+  const snapshot = dawn();
+  snapshot.dawn!.deathIds = ['s2'];
+  snapshot.journal = [1, 3, 4].map(seat => journalEntry(seat, {
+    type: 'life.announced', seat, alive: true, atDawn: seat !== 4,
+  }, { day: seat === 1 ? 0 : 1, phase: 'day' }));
+  open(snapshot); settleSky();
+  const dialog = within(screen.getByRole('dialog', { name: '天亮了' }));
+  expect(dialog.getByRole('region', { name: '昨夜复活的玩家' }).textContent).toBe('3号 玩家3');
+  expect(dialog.getByRole('region', { name: '昨夜死亡的玩家' }).textContent).toBe('2号 玩家2');
+});
+
 it('shows only announced dead players as circular portraits without revealing roles', () => {
   const snapshot = dawn(); snapshot.dawn!.deathIds = ['s2'];
   snapshot.seats[1]!.alive = false; snapshot.seats[1]!.revealedRole = 'Imp';
