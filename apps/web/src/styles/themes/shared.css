@@ -1,5 +1,7 @@
 /* The same page hierarchy in daylight and lamplight. */
-html[data-theme=light]{
+html[data-theme=light],
+html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),
+html body dialog.modal[data-period=day]{
  --ground:#eee9d8;--sheet:#ece6cf;--raised:#fbf6e7;--alt:#e6ddc2;--over:#ddd0ab;--tone-line:#c9bfa4;--stroke:#a4997b;
  --ink1:#322e29;--ink2:#5d5241;--ink3:#695e4d;--metal:#84582b;--hot:#784323;--rim:#aa8750;
  --cta:#8d3e2a;--cta-over:#73331f;--on-cta:#fff9ea;--link:#295573;--jade:#236250;--red:#97382b;--demon:#872332;
@@ -10,6 +12,14 @@ html[data-theme=light]{
  --shade:#f6f1df;--picture:#594326;--surface-tint:#f6f1e2;--active:#e4d9b9;--tone-scheme:light;
 }
 
+html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),
+html body dialog.modal[data-period=day]{
+ --well:#fffdf5;--panel-edge:var(--tone-line);--label-gold:var(--metal);--inactive-text:var(--ink3);--inactive-edge:var(--stroke);
+ --minion-ink:var(--red);--townsfolk-ink:var(--link);--outsider-ink:var(--jade);
+}
+
+/* Modal palettes must also work before the page theme is set and in isolated previews. */
+html body .game-app[data-phase] dialog.modal,html body dialog.modal[data-period],
 html[data-theme],html[data-theme] body :is(.game-app[data-sky][data-phase],.modal,.auth-scene,.single-player-app,.action-card.action-shell,.account-shell,.account-menu__panel,.welcome-stage){
  color-scheme:var(--tone-scheme);
  --bg:var(--ground);--surface:var(--sheet);--surface-soft:var(--raised);--surface-raised:var(--alt);--surface-hover:var(--over);

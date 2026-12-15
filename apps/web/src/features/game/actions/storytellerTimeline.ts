@@ -1,5 +1,5 @@
 import type { NightAction, Seat, SecretSeat } from '../model';
-import type { NightInformation } from '../night/types';
+import { choiceResults, targetThenRole } from './interactionSteps';
 import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
 import { playerName } from '../text/playerName';
@@ -18,11 +18,6 @@ type Interaction = StorytellerTimelineItem & {
   confirmed?: true;
   delivered?: true;
 };
-const choiceResults: Readonly<Record<string, NightInformation['messageType']>> = {
-  Fortuneteller: 'demonAmongTwo', Chambermaid: 'wokeCount', Ravenkeeper: 'playerRole',
-  Dreamer: 'dreamerRoles', Seamstress: 'sameAlignment',
-};
-const targetThenRole = new Set(['Gambler', 'Cerenovus', 'Pithag']);
 const informationQuestions = new Set(['information', 'informationPlan', 'pairInformation', 'dreamerInformation',
   'savantInformation', 'artistInformation', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation']);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -127,7 +122,26 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
       if (duplicatedSteps.has(action.stepIndex)) { current = undefined; continue; }
       const kind = questionKind(action);
       const type = questionType(action);
-      if (kind === 'choose' && (type === 'choosePlayer' || type === 'chooseRole')) {
+      if (current?.action.choiceOperation === 'assign' && current.action.stage === 'complete') {
+        const previous = current.action;
+        const assigned = previous.assignmentRoles ?? [];
+        const ref = record(action.decision?.reference ?? action.cardReference);
+        const seatsInOrder = referenceTargets(action, seats);
+        const assigning = type === 'chooseRole' && action.choiceOperation === 'assign'
+          && action.choiceIndex === assigned.length + 1 && action.choiceTotal === previous.targets.length;
+        const confirming = type === 'confirmation' && Array.isArray(ref.roles) && ref.roles.length === assigned.length
+          && ref.roles.every((id, index) => typeof id === 'string' && roleKey(id) === roleKey(assigned[index]!))
+          && seatsInOrder?.length === previous.targets.length && seatsInOrder.every((id, index) => id === previous.targets[index]);
+        if (assigning || confirming) {
+          join(current, action);
+          current.action = { ...current.action, roleTargets: action.roleTargets,
+            assignmentRoles: [...assigned, ...action.roleTargets] };
+          consumed.add(action.id);
+          if (confirming) current = undefined;
+          continue;
+        }
+      }
+      if ((kind === 'choose' || kind === 'storyteller' && action.actorId === '0') && (type === 'choosePlayer' || type === 'chooseRole')) {
         if (type === 'chooseRole' && targetThenRole.has(action.roleId) && current?.choice === 'choosePlayer'
           && current.action.stage === 'complete' && !current.confirmed && !current.informationQuestion && current.action.targets.length) {
           join(current, action); current.choice = 'chooseRole'; consumed.add(action.id);
@@ -171,7 +185,85 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
       }
     }
   }
-  return actions.flatMap(action => consumed.has(action.id) ? [] : [items.get(action.id)!]);
+  const visible = actions.flatMap(action => consumed.has(action.id) ? [] : [items.get(action.id)!]);
+  return composeActionOutcomes(visible, seats);
+}
+
+/** State transitions belong to their initiating step. Keep the original command,
+ * targets and recipients intact, even when the person affected is someone else. */
+function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly Pick<Seat, 'id' | 'number'>[]) {
+  const anchors = new Map<string, StorytellerTimelineItem>();
+  const result: StorytellerTimelineItem[] = [];
+  for (const item of items) {
+    const a = item.action;
+    const key = a.phaseKey && a.actionId && JSON.stringify([a.phaseKey, a.groupId, a.actionId]);
+    const anchor = key ? anchors.get(key) : undefined;
+    const outcome = record(a.cardActualResult);
+    const status = a.content?.type === 'status' && !a.decision && a.stage === 'complete';
+    const death = status && outcome.type === 'death.resolved';
+    const source = death && typeof outcome.sourceSeat === 'number'
+      ? seats.find(seat => seat.number === outcome.sourceSeat)?.id ?? String(outcome.sourceSeat) : undefined;
+    const parent = source && key ? anchors.get(JSON.stringify([key, source])) ?? anchor : anchor;
+    if (a.stage === 'complete' && !a.decision && a.status === 'done') {
+      if (record(a.cardReference).action === 'accept-nomination') continue;
+      if (status && !a.decisionType && a.actionId && a.relatedEvents?.some(e => record(e).type === 'identity.changed')
+        && items.some(({ action: other }) => other.actionId === a.actionId && other.phaseKey === a.phaseKey
+          && other.information?.messageType === 'identity' && other.cardRecipientId && a.targets.includes(other.cardRecipientId))) continue;
+      // A grant selected during setup is shown on the subsequent review with its recipient.
+      if (a.decisionType === 'chooseRole' && a.decisionKind === 'storyteller' && a.roleTargets.length === 1
+        && items.some(({ action: other }) => other.phaseKey === a.phaseKey && other.actorId === a.actorId
+          && other.roleId === a.roleId && record(other.cardReference).action === 'grantAbility'
+          && roleKey(String(record(other.cardReference).role)) === roleKey(a.roleTargets[0]!))) continue;
+      if (status && !a.decisionType && (a.relatedEvents?.some(e => record(e).rule === 'abilityConsumed')
+        || !a.roleId && death && Array.isArray(outcome.tags) && outcome.tags.includes('execution'))) continue;
+    }
+    if (status && !a.decisionType && a.cardStage !== 'failed' && (outcome.abilityKey === 'setup'
+      || a.cardStage === 'skipped' || (!a.roleId && !death && !a.effects?.length))) continue;
+    // An answered delivery editor is superseded by its receipt. Do not combine
+    // independent decisions, failed sends, or actual deliveries to different seats.
+    if (!a.decision && a.stage === 'complete' && a.status === 'done' && a.actionId && a.decisionKind === 'storyteller'
+      && items.some(({ action: next }) => next.actionId === a.actionId && next.phaseKey === a.phaseKey
+        && next.cardStage === 'delivered' && next.stepIndex === (a.stepIndex ?? -2) + 1 && (
+          a.decisionType === 'textInput' && ['secretWord', 'secretPhrase'].includes(next.information?.messageType ?? '')
+          || a.decisionType === 'bluffs' && next.information?.messageType === 'demonBluffs'
+          || a.decisionType === 'choosePlayer' && a.targets.length === 1 && (next.information?.messageType === 'evilRecognition'
+            || next.information?.messageType === 'roleInPlay' && next.cardRecipientId === a.targets[0])
+        ))) continue;
+    if (parent && a.decisionType === 'chooseOption' && a.choiceContext && a.content?.type === 'statement'
+      && !a.decision && a.status === 'done' && a.actorId && parent.action.targets.includes(a.actorId)) {
+      const seat = seats.find(s => s.id === a.actorId)?.number ?? a.actorId;
+      appendDetail(parent, item, seat + '号' + a.content.text);
+      continue;
+    }
+    if (parent && death && typeof outcome.seat === 'number') {
+      const who = outcome.seat + '号';
+      const effect = outcome.outcome === 'killed' ? who + '死亡。'
+        : outcome.outcome === 'prevented' ? who + '受到保护。' : who + '生死状态未改变。';
+      appendDetail(parent, item, effect);
+      continue;
+    }
+    if (parent && a.choiceContext && a.decisionKind === 'storyteller' && a.stage === 'complete'
+      && a.content?.type === 'selection' && !a.decision && a.targets.length && a.actorId === parent.action.actorId) {
+      const people = a.targets.map(id => (seats.find(s => s.id === id)?.number ?? id) + '号');
+      appendDetail(parent, item, a.choiceContext + '：' + people.join('、'));
+      continue;
+    }
+    // Non-interactive bookkeeping stays in the journal. Never discard an open decision.
+    if (status && !death && a.cardStage !== 'failed' && (a.relatedEvents?.length || a.cardStage === 'skipped')
+      && !a.decisionType && !a.information && !a.cardActualResult) continue;
+    if (key && !status && !a.information && a.stage === 'complete' && a.status !== 'skipped'
+      && (a.decisionKind || a.content?.type === 'selection')) {
+      anchors.set(key, item);
+      if (a.actorId) anchors.set(JSON.stringify([key, a.actorId]), item);
+    }
+    result.push(item);
+  }
+  return result;
+}
+
+function appendDetail(parent: StorytellerTimelineItem, child: StorytellerTimelineItem, text: string) {
+  parent.sourceIds = [...parent.sourceIds, ...child.sourceIds];
+  parent.action = { ...parent.action, effects: [...new Set([...(parent.action.effects ?? []), text, ...(child.action.effects ?? [])])] };
 }
 
 /** Both the tabs and the overview count planned actions, not their raw receipts. */

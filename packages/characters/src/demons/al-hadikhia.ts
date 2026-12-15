@@ -6,7 +6,7 @@ import {reconcileScarletAlHadikhia} from '../interactions/scarlet-woman/al-hadik
 
 async function liveOrDie(ctx: NightContext, seat: number) {
   await ctx.announce(`哈迪寂亚选择了${seat}号，请保持安静并选择生或死。`);
-  const answers = await ctx.collectChoices({seats: [seat], mode: 'sequential', visibility: 'sealed', prompt: '选择生或死',
+  const answers = await ctx.collectChoices({seats: [seat], mode: 'sequential', visibility: 'sealed', choiceContext: '生死选择', prompt: '选择生或死',
     questionFor: () => ({type: 'option', options: [{id: 'live', label: '选择生'}, {id: 'die', label: '选择死'}]})});
   return answers.get(seat);
 }

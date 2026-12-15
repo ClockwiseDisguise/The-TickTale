@@ -12,8 +12,6 @@ import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
 import type { RemovalReason } from '@ticktale/protocol';
-import type { JournalEntry } from '@ticktale/core';
-import { journalSeats } from './journal/journalSeats';
 import { useRemarkVersion } from '../friends/remarkStore';
 import { browserStorage } from '../../shared/session';
 import { AppHeader, type AccountMenuProps } from '../../app/shell/AppHeader';
@@ -199,14 +197,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
   const [reviewSeatId, setReviewSeatId] = useState<string>();
-  const [reviewEntryIds, setReviewEntryIds] = useState<string[]>([]);
   // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
   const witnessedSetup = useRef(false);
   const [revealedGameId, setRevealedGameId] = useState(() => snapshot.rolesDealt ? snapshot.gameId : undefined);
   const dealtRole = roleById(snapshot.myRole?.roleId);
   const dealing = active && witnessedSetup.current && snapshot.viewer === 'player' && !!snapshot.rolesDealt && !!snapshot.gameId && !!dealtRole && revealedGameId !== snapshot.gameId;
-  useEffect(() => { setReviewSeatId(undefined); setReviewEntryIds([]); }, [snapshot.gameId, snapshot.phase]);
-  const relatedReviewSeats = journalSeats(snapshot.journal.filter(entry => reviewEntryIds.includes(entry.id)));
+  useEffect(() => { setReviewSeatId(undefined); }, [snapshot.gameId, snapshot.phase]);
   const resultKey = snapshot.phase === 'finished' && snapshot.gameId
     ? `ticktale.settlement-seen:${room.id}:${room.profile.id}:${snapshot.gameId}` : undefined;
   const viewSettlement = useCallback(() => { setDynamicTab('settlement'); setMobileView('dynamic'); }, []);
@@ -472,20 +468,12 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     { panel: 'static', setupPermission: 'storyteller' });
   }
   function reviewSeat(seat: Seat) {
-    setReviewSeatId(seat.id); setReviewEntryIds([]); showDynamic('settlement');
+    setReviewSeatId(seat.id); showDynamic('settlement');
     cancelAnimationFrame(navigationFrame.current ?? 0);
     navigationFrame.current = requestAnimationFrame(() => {
       dynamicContent.current?.scrollTo?.({ top: 0, behavior: 'instant' });
       dynamicPanel.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
       dynamicPanel.current?.focus({ preventScroll: true });
-    });
-  }
-  function reviewEntries(entries: readonly JournalEntry[]) {
-    setReviewEntryIds(entries.map(entry => entry.id)); showTable('status');
-    cancelAnimationFrame(navigationFrame.current ?? 0);
-    navigationFrame.current = requestAnimationFrame(() => {
-      staticPanel.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
-      staticPanel.current?.focus({ preventScroll: true });
     });
   }
   function pickSeatNoteRole(seat: Seat, slotIndex: number) {
@@ -655,8 +643,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     switch (tab) {
       case 'settlement':
         return <SettlementPanel key={`${snapshot.gameId}:${reviewSeatId ?? 'all'}`} snapshot={snapshot} send={send} confirm={confirm}
-          leave={leave} selectedSeatId={reviewSeatId} selectedEntryIds={reviewEntryIds}
-          onClearSeat={() => { setReviewSeatId(undefined); setReviewEntryIds([]); }} onSelectEntries={reviewEntries} />;
+          leave={leave} selectedSeatId={reviewSeatId}
+          onClearSeat={() => { setReviewSeatId(undefined); }} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
           ? <PublicSetupPanel snapshot={snapshot} send={send} onFillSeats={fillEmptySeats}
@@ -738,7 +726,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           <div ref={staticContent} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">
             {staticTab === 'status' && <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
               compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
-              review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: relatedReviewSeats } : undefined}
+              review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: [] } : undefined}
               seatNotes={seatNotes.notes}
               onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setPublicClaimOpen(true) : undefined}
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
@@ -785,7 +773,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         current={activeMobileView === 'table' ? 'table' : dynamicTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id} information={snapshot.nightInformation ?? []} storageKey={'ticktale.information-seen:' + room.id + ':' + room.profile.id} blocked={dealing || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat} onView={() => {
+    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={snapshot.nightInformation ?? []}
+      phaseKey={`${snapshot.phase === 'day' ? 'D' : 'N'}${snapshot.round}`}
+      storageKey={['ticktale.information-seen', room.id, snapshot.gameId, room.profile.id, snapshot.selfSeatId].join(':')}
+      blocked={!!snapshot.myAction?.canAnswer || snapshot.phase === 'finished' || dealing || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat} onView={() => {
       setSelection(null); selectionOrigin.current = null; showDynamic('role');
       cancelAnimationFrame(navigationFrame.current ?? 0);
       navigationFrame.current = requestAnimationFrame(() => {

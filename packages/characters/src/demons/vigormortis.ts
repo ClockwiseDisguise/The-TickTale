@@ -58,7 +58,7 @@ async function attack(ctx: NightContext): Promise<void> {
       const clockwise = adjacentTownsfolk(ctx, target.seat, 1);
       const counterclockwise = adjacentTownsfolk(ctx, target.seat, -1);
       const candidates = [clockwise, counterclockwise].filter((value): value is NonNullable<typeof value> => value !== undefined).filter((value, index, all) => all.findIndex(other => other.seat === value.seat) === index);
-      const [poisoned] = candidates.length ? await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '亡骨魔：选择被杀爪牙两侧邻近的镇民之一中毒', candidates, count: { min: 1, max: 1 } }) : [];
+      const [poisoned] = candidates.length ? await ctx.storyteller.decide({ type: 'choosePlayer', choiceContext: '指定中毒者', prompt: '亡骨魔：请选择一名邻近镇民中毒。', candidates, count: { min: 1, max: 1 } }) : [];
       if (sourceActive(ctx)) {
         await ctx.update(draft => {
           const direction = poisoned?.seat === counterclockwise?.seat && poisoned?.seat !== clockwise?.seat ? -1 : 1;

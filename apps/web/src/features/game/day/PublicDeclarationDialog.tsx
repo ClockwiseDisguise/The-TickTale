@@ -41,7 +41,7 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
   const picking = host && Boolean(picker);
   const roleId = declaration.ability === 'moonchild' ? 'Moonchild' : 'Slayer';
   const roleName = roleById(roleId)?.name ?? (declaration.ability === 'moonchild' ? '月之子' : '猎手');
-  return <Modal title="公开声明" dismissible={false} onClose={() => {}}
+  return <Modal period="day" title="公开声明" dismissible={false} onClose={() => {}}
     footer={ended && !picking && <button type="button" className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration">
       <div className="public-declaration__summary" hidden={picking && !ended}>
@@ -51,7 +51,7 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
         </div></InformationCard>
         <p>{declaration.ability === 'moonchild' ? '公开选择' : '声明目标为'} <strong>{seatName(declaration.target)}</strong>。</p>
       </div>
-      {resolved ? <p className="game-callout" role="status">{resultText}</p>
+      {resolved ? !chosenSeat && resultText && <p className="game-callout" role="status">{resultText}</p>
         : interrupted ? <p className="game-callout" role="status">本次声明已中断。</p>
         : host && storytellerAction ? <>
           <div>

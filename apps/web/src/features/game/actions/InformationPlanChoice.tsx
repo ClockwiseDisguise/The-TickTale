@@ -24,8 +24,7 @@ const absent = (message: GameInformation) => ['noTownsfolk', 'noOutsiders', 'noM
 const samePlayers = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every(seat => b.includes(seat));
 function compactLabel(message: GameInformation): string | undefined {
   if ('count' in message) return String(message.count);
-  if ('yes' in message) return message.type === 'sameAlignment' ? message.yes ? '相同' : '不同'
-    : ['demonAmongTwo', 'demonVoted', 'minionNominated'].includes(message.type) ? message.yes ? '有' : '无' : message.yes ? '是' : '否';
+  if ('yes' in message) return message.yes ? '是' : '否';
   if (message.type === 'shugenjaDirection') return message.direction === 'clockwise' ? '顺时针' : '逆时针';
   return;
 }

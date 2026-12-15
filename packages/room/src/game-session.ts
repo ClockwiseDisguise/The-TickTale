@@ -1036,7 +1036,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const presentation = definition.presentation?.(claim);
       const resolution = engine.state.journal.entries.findLast(entry => entry.event.type === 'declaration.resolved'
         && entry.event.actor === actor.seat && entry.event.intentId === intentId);
-      const resultText = definition.resultText?.(claim, resolution?.event.type === 'declaration.resolved' && resolution.event.died) ?? '声明已公开';
+      const resultText = definition.resultText?.(claim, resolution?.event.type === 'declaration.resolved' && resolution.event.died) ?? '';
       if (presentation) pendingDeclaration = { actor: actor.seat, ...presentation, intentId };
       await declarationPresentation.reveal(intentId, actor.seat, claim, resultText);
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
@@ -1414,7 +1414,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
             return ref?.actionId === card.actionId && ref.stepIndex === card.stepIndex;
           });
           const { decisionId: _decisionId, ...readOnly } = card;
-          if (blindHostGroups.has(card.groupId) && card.actorSeat !== undefined) return { ...readOnly, content: { type: 'status' as const, key: 'host.wait.player' as const }, stage: 'waitingPlayer' as const, canSubmit: false };
+          const windowId = cardState.sealedWindowFor(card.cardId);
+          if (windowId && blindHostGroups.has(windowId)) return { ...readOnly, content: { type: 'status' as const, key: 'host.wait.player' as const }, stage: 'waitingPlayer' as const, canSubmit: false };
           if (pending?.canAnswer && ['editing', 'waitingPlayer'].includes(card.stage))
             return { ...card, decisionId: pending.decision.id, canSubmit: true, stage: 'editing' as const };
           return { ...readOnly, canSubmit: false };

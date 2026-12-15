@@ -173,7 +173,20 @@
 .savant-information__field { display: grid; gap: 8px; }
 .savant-information__heading { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
 .savant-information__truth { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; white-space: nowrap; }
-.action-shell .savant-information__field textarea { min-height: 76px; height: 76px; }
+.action-shell :is(textarea, input[type="text"], input[type="search"]) {
+  box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 82%, var(--surface-raised));
+  color: var(--text); font: inherit; line-height: 1.55; caret-color: var(--gold);
+}
+.action-shell textarea { min-height: 4.5em; max-height: 15em; resize: vertical; field-sizing: content; }
+.action-shell :is(textarea, input[type="text"], input[type="search"]):focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 1px;
+}
+.savant-information__field { width: 100%; min-width: 0; }
+.savant-information__heading { justify-content: space-between; }
+.savant-information__truth input { accent-color: var(--gold); }
+.action-shell small[role="alert"] { color: var(--danger, var(--text)); }
 @media (max-width: 900px) {
   /* Fixed tracks determine the size for each viewer. Long text and forms
      scroll within their own track so the submit button never moves. */

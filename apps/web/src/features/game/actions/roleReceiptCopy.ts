@@ -34,6 +34,10 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const ownDemonRecognition = info.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const told = (statement: string) => viewer === 'storyteller' ? `已告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
+    case 'secretWord': return viewer === 'storyteller' ? `已向${actor}发送秘密词：` : '你的秘密词是：';
+    case 'secretPhrase': return viewer === 'storyteller' ? `已向${actor}发送秘密短语：` : '你的秘密短语是：';
+    case 'bountyHunterPlayer': return viewer === 'storyteller' ? `已告知${actor}以下玩家是邪恶的：` : '你得知以下玩家是邪恶的：';
+    case 'villageIdiotAlignment': return viewer === 'storyteller' ? `已告知${actor}以下玩家的阵营：` : '你得知该玩家的阵营：';
     case 'twoPlayersOneRole': return viewer === 'storyteller' ? `已告知${actor}：${targets}中有一人是${role(info.roleId)}。` : `你得知以下两名玩家中有一人是${role(info.roleId)}：`;
     case 'evilNeighborPairs': return viewer === 'storyteller' ? `已告知${actor}：相邻邪恶玩家有 ${count} 对。` : `你得知相邻邪恶玩家的对数为 ${count}：`;
     case 'evilNeighborCount': return viewer === 'storyteller' ? `已告知${actor}：邻座中邪恶玩家的数量为 ${count}。` : `你今晚得知了你的邻座中邪恶玩家的数量为 ${count}：`;

@@ -132,6 +132,8 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     : operation === 'recognition-blocked' ? '今晚恶魔与爪牙未相认。'
     : operation === 'selfDrunk' ? '街头风琴手当晚的选择是：'
     : operation === 'settle-poison' ? `${name}昨晚下毒的目标是：`
+    : operation === 'grantAbility' ? '已授予恶魔的能力：'
+    : assignment ? '角色分配结果：'
     : operation === 'mayor-victory' ? '镇长获胜已确认：' : operation === 'accept-nomination' ? '已确认本次提名：'
     : operation === 'charm' ? '舞蛇人选择了：' : operation === 'virgin-execution' ? '贞洁者能力触发，处决提名者：'
     : reference.ability === 'slayer' ? '猎手发动技能，已公布结果：' : prompt;

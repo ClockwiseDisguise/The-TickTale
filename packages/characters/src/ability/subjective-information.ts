@@ -3,7 +3,7 @@ import { forcedFalseInformation, impaired } from './ability.js';
 import { informationEqual, validateFakeInfo } from '../validation/fake-info.js';
 
 export interface SubjectiveAnswer {
-  readonly reference: GameInformation;
+  readonly reference?: GameInformation;
   readonly message: GameInformation;
 }
 
@@ -22,9 +22,17 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
   const messages = options.messages ?? options.references;
   const form: SubjectiveInformationForm = { type: 'subjectiveInformation', references: options.references, policy,
     ...(options.messages ? { messages } : {}), ...(options.references.length === 1 && options.defaultReference ? { defaultReference: options.defaultReference } : {}) };
+  // An opinion with no objective reference may be adjudicated directly. Keep
+  // validating explicit reference/message pairs from older clients.
+  const opinion = options.references.length > 0 && options.references.every(item => item.type === 'generalAdvantage');
   const schema = { parse(value: unknown): SubjectiveAnswer {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${options.label}：需要参考和实际告知`);
     const input = value as Record<string, unknown>;
+    if (opinion && Object.keys(input).length === 1 && 'message' in input) {
+      const message = validateFakeInfo(input.message);
+      if (!messages.some(option => informationEqual(option, message))) throw new Error('答案不在允许范围内');
+      return { message };
+    }
     if (Object.keys(input).length !== 2 || !('reference' in input) || !('message' in input)) throw new Error(`${options.label}：需要参考和实际告知`);
     const reference = validateFakeInfo(input.reference);
     if (!options.references.some(candidate => informationEqual(candidate, reference))) throw new Error(`${options.label}：参考不在允许范围内`);
@@ -35,13 +43,13 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
     return { reference, message };
   } };
   const answer = await ctx.storyteller.decide({ type: 'freeform',
-    prompt: options.prompt ?? `${options.label}：请核定本次参考，并选择实际告知的信息`, form, schema,
+    prompt: options.prompt ?? (opinion ? '哪一方占优？' : `${options.label}：请核定本次参考，并选择实际告知的信息`), form, schema,
     ...(options.referenceContext ? { reference: options.referenceContext } : {}) });
   return schema.parse(answer);
 }
 
 export function recordSubjectiveInformation(ctx: PluginContext, answer: SubjectiveAnswer): void {
-  ctx.action.rule({ type: 'information.rulingRecorded', reference: { reference: answer.reference, message: answer.message },
+  ctx.action.rule({ type: 'information.rulingRecorded', reference: { ...(answer.reference ? { reference: answer.reference } : {}), message: answer.message },
     policy: forcedFalseInformation(ctx) ? 'false' : impaired(ctx) ? 'unrestricted' : 'truthful' });
 }
 
@@ -49,6 +57,6 @@ export async function deliverSubjectiveInformation(ctx: PluginContext, answer: S
   recordSubjectiveInformation(ctx, answer);
   await ctx.inform(answer.message);
   const forced = forcedFalseInformation(ctx); const malady = impaired(ctx);
-  ctx.action.resolve({ outcome: forced || malady ? 'ineffective' : 'effective', referenceMessage: answer.reference,
+  ctx.action.resolve({ outcome: forced || malady ? 'ineffective' : 'effective', ...(answer.reference ? { referenceMessage: answer.reference } : {}),
     ...(consideredSeats ? { consideredSeats } : {}), ...(forced ? { reason: 'vortox' } : malady ? { reason: 'impaired' } : {}) });
 }

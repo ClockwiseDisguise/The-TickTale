@@ -9,13 +9,13 @@ async function assign(ctx: PluginContext): Promise<void> {
   if (count === undefined) throw new Error('卡扎力：人数没有基础爪牙配比');
   await ctx.action.run('assignMinions', async () => {
     for (;;) {
-    const targets = await ctx.choose.players({prompt: '卡扎力：选择将成为爪牙的玩家', candidates: ctx.players.filter(player => player.seat !== ctx.self.seat && player.alignment === 'good').map(playerRef), count});
+    const targets = await ctx.choose.players({choiceOperation: 'assign', prompt: '卡扎力：选择将成为爪牙的玩家', candidates: ctx.players.filter(player => player.seat !== ctx.self.seat && player.alignment === 'good').map(playerRef), count});
     const mutations: {seat: number; nextRole: string; alignment: 'evil'}[] = [];
     let incomplete = false;
     for (const [index, target] of targets.entries()) {
       const candidates = kazaliFeasibleMinionChoices(ctx, targets.slice(index), ctx.scriptRoles.filter(role => role.team === 'minion' && !mutations.some(change => change.nextRole === role.id)));
       if (!candidates.length) {incomplete = true; break;}
-      const chosen = await ctx.choose.role({prompt: `卡扎力：你想让${target.seat}号成为哪位爪牙？`, candidates: candidates.map(role => ({...role, name: characterName(role.id) ?? role.id}))});
+      const chosen = await ctx.choose.role({choiceOperation: 'assign', choiceIndex: index + 1, choiceTotal: targets.length, prompt: `卡扎力：你想让${target.seat}号成为哪位爪牙？`, candidates: candidates.map(role => ({...role, name: characterName(role.id) ?? role.id}))});
       mutations.push({seat: target.seat, nextRole: chosen.id, alignment: 'evil'});
     }
     if (incomplete) continue;

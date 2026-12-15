@@ -9,7 +9,7 @@ export interface BmrMaladyRecord {
 /** 只由说书人指定醉酒承担者，候选和答案都沿用宿主选人校验。 */
 export async function chooseBmrDrunk(ctx: PluginContext, candidates: readonly PlayerRef[], prompt: string): Promise<PlayerRef> {
   const [target] = await ctx.storyteller.decide({
-    type: 'choosePlayer', prompt, candidates: candidates.map(playerRef), count: { min: 1, max: 1 },
+    type: 'choosePlayer', choiceContext: '指定醉酒者', prompt, candidates: candidates.map(playerRef), count: { min: 1, max: 1 },
   });
   if (!target) throw new Error('说书人必须指定一名醉酒玩家');
   return target;

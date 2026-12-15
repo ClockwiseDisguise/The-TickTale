@@ -12,6 +12,9 @@ export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapsh
     const player = snapshot?.seats.find(player => String(player.number) === String(seat) || player.id === seat);
     return player ? playerName(player.number, player.name) : typeof seat === 'number' ? `${seat}号` : '该玩家';
   };
+  if (event.type === 'death.resolved' && event.outcome !== 'prevented') {
+    return event.outcome === 'killed' ? '实际死亡：' : '生死状态未改变：';
+  }
   if (event.type === 'death.resolved' && event.outcome === 'prevented') {
     const protections = Array.isArray(event.preventedBy) ? event.preventedBy.map(record) : [];
     if (protections.length !== 1) return `${name(event.seat)}受到保护，今晚不会死亡：`;
@@ -33,7 +36,8 @@ export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapsh
     : `说书人代选了${target}，未触发月之子的死亡效果。`;
   if (id === 'moonchild' && key === 'deathKill') return event.outcome === 'effective'
     ? `${target}因月之子的能力死亡。` : `${target}未因月之子的能力死亡。`;
-  if (id === 'virgin' && key === 'nomination') return `贞洁者首次被${target}提名，能力已消耗。`;
+  if (id === 'virgin' && key === 'nomination') return event.outcome === 'effective'
+    ? '贞洁者能力触发，立即处决提名者：' : `贞洁者首次被${target}提名，能力已消耗。`;
   if (id === 'monk' && key === 'protection') return '僧侣选择保护：';
   if (id === 'grandmother' && key === 'passive') return '孙子死于恶魔之手，祖母随之死亡：';
   if (id === 'sailor' && key === 'drink') return '水手选择共饮：';
@@ -46,6 +50,7 @@ export function storytellerResultCopy(action: NightAction, snapshot?: RoomSnapsh
   if (id === 'minstrel' && key === 'drunkenness') return '吟游诗人能力触发，相关玩家已醉酒：';
   if (id === 'fool' && key === 'survival') return event.outcome === 'effective' ? '弄臣触发首次免死，本次不会死亡：' : '弄臣的首次免死机会已消耗：';
   if (id === 'acrobat') return key === 'malady-death' ? `因为${target}今晚醉酒或中毒，杂技演员随之死亡：` : key === 'observe' ? event.outcome === 'scheduled' ? `杂技演员今晚正在观察${target}。` : '杂技演员选择观察：' : undefined;
+  if (key === 'succession' && id !== 'farmer') return '接任者：';
   if (id === 'farmer' && key === 'succession') return event.outcome === 'effective' ? `农夫夜间死亡，${target}已成为新农夫。` : '农夫夜间死亡，但没有符合条件的继任者。';
   if (id === 'snakecharmer' && key === 'charm') return `舞蛇人选择了${target}。`;
   if (id === 'philosopher' && key === 'gainAbility') return event.outcome === 'passed' ? '哲学家保留了本局能力。' : '哲学家选择获得以下角色的能力：';

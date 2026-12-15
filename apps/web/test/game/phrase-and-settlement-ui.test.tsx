@@ -48,7 +48,7 @@ it('shows Mezepheles daytime tool card and dispatches recordPhraseTrigger', () =
   }));
 });
 
-it('shows Yaggababble daytime tool card, records public phrase, and triggers kills within allowance', () => {
+it('adjudicates zero or multiple Yaggababble deaths directly without a phrase counter', () => {
   const send = vi.fn(() => true);
   const snapshot = hostSnapshot({
     phase: 'day',
@@ -59,7 +59,7 @@ it('shows Yaggababble daytime tool card, records public phrase, and triggers kil
       phraseKey: 'yaggababble.phrase:inst-y1',
       text: '今天天气真好',
       instanceId: 'inst-y1',
-      triggeredToday: 2,
+      triggeredToday: 0,
       killsUsedToday: 0,
     }],
   });
@@ -67,22 +67,13 @@ it('shows Yaggababble daytime tool card, records public phrase, and triggers kil
   render(<DecisionsPanel room={stRoom} snapshot={snapshot} send={send} begin={begin} now={0} confirm={(_t, _m, onConfirm) => onConfirm()} />);
 
   fireEvent.click(screen.getByRole('tab', { name: '牙噶巴卜' }));
-  expect(screen.getByText(/短语「今天天气真好」/)).toBeTruthy();
-
-  const record = screen.getByRole('button', { name: '记录次数' });
-  const actions = record.closest('.action-shell__footer-actions');
-  expect(actions?.querySelectorAll('button')).toHaveLength(2);
-  fireEvent.click(record);
-  expect(send).toHaveBeenCalledWith(expect.objectContaining({
-    type: 'recordPhraseTrigger',
-    id: 's5',
-    phraseKey: 'yaggababble.phrase:inst-y1',
-    channel: 'public',
-    value: 1,
-  }));
-
+  expect(screen.getByText(/「今天天气真好」/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '记录次数' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '本次无人死亡' }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'useStorytellerAbility', ids: [] }));
   fireEvent.click(screen.getByRole('button', { name: /选择牙噶巴卜死亡目标/ }));
-  fireEvent.click(screen.getByRole('button', { name: /发动牙噶巴卜死亡（2\/2）/ }));
+  fireEvent.click(screen.getByRole('button', { name: /选择牙噶巴卜死亡目标/ }));
+  fireEvent.click(screen.getByRole('button', { name: /确认死亡（2）/ }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'useStorytellerAbility',
     id: 's5',

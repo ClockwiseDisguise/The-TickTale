@@ -225,7 +225,7 @@ it('returns focus to the Yaggababble kill submission after picking its player in
   fireEvent.click(screen.getByRole('button', { name: '选择牙噶巴卜死亡目标' }));
   fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
   fireEvent.click(screen.getByRole('button', { name: '完成返回' }));
-  const submit = screen.getByRole<HTMLButtonElement>('button', { name: /发动牙噶巴卜死亡/ });
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: /确认死亡（1）/ });
   expect(submit.disabled).toBe(false);
   await waitFor(() => expect(document.activeElement).toBe(submit));
 });

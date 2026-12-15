@@ -30,7 +30,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
     case 'executedRole': case 'noExecutionToday': return `关于今天的处决，要告诉${role}什么？`;
     case 'demonAmongTwo': case 'sameAlignment': {
       const subject = message.players.map(player => name(player.seat)).join('和');
-      return message.type === 'demonAmongTwo' ? `关于${subject}中有无恶魔，要怎样回答${role}？`
+      return message.type === 'demonAmongTwo' ? `${subject}中是否有恶魔？`
         : `关于${subject}的阵营是否相同，要怎样回答${role}？`;
     }
     case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
@@ -85,7 +85,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const example = form.plan.options[0]?.message;
   const constrained = reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
-    description={example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
+    description={example?.type === 'demonAmongTwo' ? constrainedPrompt(example, role, name) : example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
       : constrained && example ? constrainedPrompt(example, role, name) : undefined}
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}>确认发送</button>}>

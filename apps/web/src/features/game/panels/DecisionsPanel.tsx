@@ -68,17 +68,17 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const phraseTools = snapshot.storytellerPhraseTools ?? [];
 
   const nightPhraseGroups: DeckGroup<NightDeckCard>[] = phraseTools
-    .filter(tool => tool.kind === 'yaggababble' && (tool.triggeredToday ?? 0) > (tool.killsUsedToday ?? 0))
+    .filter(tool => tool.kind === 'yaggababble' && (snapshot.round > 1 && !tool.triggeredToday || (tool.triggeredToday ?? 0) > (tool.killsUsedToday ?? 0)))
     .map((tool, index, list) => {
       const remaining = Math.max(0, (tool.triggeredToday ?? 0) - (tool.killsUsedToday ?? 0));
       const id = `__night_yagg:${tool.seatId}`;
       return {
         id,
         label: '牙噶巴卜',
-        title: `牙噶巴卜 · 剩余额度 ${remaining}`,
+        title: '牙噶巴卜 · 选择死亡玩家',
         roleId: 'Yaggababble',
         isStatic: true,
-        badge: remaining,
+        ...(remaining ? { badge: remaining } : {}),
         ...(index === list.length - 1 && baseGroups.length > 0 ? { dividerAfter: true } : {}),
         cards: [{ id, kind: 'yaggababble' as const, tool }],
       };
@@ -115,7 +115,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
 
   const nightDeck = !!nightGroups.length && <ActionDeck groups={nightGroups} current={nightCursor} render={item => {
     if (item.kind === 'yaggababble') {
-      return <YaggababbleToolCard {...props} tool={item.tool} confirm={confirm} />;
+      return <YaggababbleToolCard {...props} tool={item.tool} />;
     }
     if (item.kind === 'dawn') {
       return <ActionCardShell viewer="storyteller"
@@ -246,7 +246,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         if (item.kind === 'staticPhrase') {
           return item.tool.kind === 'mezepheles'
             ? <MezephelesToolCard {...props} tool={item.tool} />
-            : <YaggababbleToolCard {...props} tool={item.tool} confirm={confirm} />;
+            : <YaggababbleToolCard {...props} tool={item.tool} />;
         }
         if (item.kind === 'declarationReview') {
           return <DeclarationReviewCard snapshot={snapshot} review={declarationReview} processingAction={declarationProcessingAction} send={send} begin={begin} now={now} />;

@@ -55,7 +55,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}>确认发送</button>
     : ruling ? <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认行动</button> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
-    description={savantPrompt} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
+    description={savantPrompt ?? (ruling ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
     title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? rulingLabel : '告知信息'} footer={footer}>
     {dreamer && <>
       <p>目标：{dreamer.targetSeat}号</p>
@@ -69,7 +69,9 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
       {[first, second].map((text, index) => <div className="savant-information__field" key={index}>
         <div className="savant-information__heading"><label htmlFor={`${fieldId}-${index}`}>{index === 0 ? '第一条信息' : '第二条信息'}</label>{savant.truthPolicy !== 'bothFalse' && <label className="savant-information__truth"><input type="checkbox" aria-label={index === 0 ? '第一条真实' : '第二条真实'} checked={truths[index]} disabled={blocked} onChange={event => setTruths(current => index === 0 ? [event.target.checked, current[1]] : [current[0], event.target.checked])} />为真</label>}</div>
         <textarea id={`${fieldId}-${index}`} rows={2} maxLength={4096} disabled={blocked} value={text} onChange={event => index === 0 ? setFirst(event.target.value) : setSecond(event.target.value)} />
+        {text.length > 0 && !text.trim() && <small role="alert">请输入有效内容。</small>}
       </div>)}
+      {savant.truthPolicy === 'oneTrue' && truths[0] === truths[1] && <small role="alert">请只标记一条为真。</small>}
     </>}
     {artist && <>
       <p className="game-callout">{artist.question}</p>
@@ -79,12 +81,12 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
       <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
         playerIds={[snapshot.seats.find(seat => seat.number === madness.player.seat)?.id ?? String(madness.player.seat)]}
         roleIds={madRoleId ? [madRoleId] : action.roleTargets} />
-      <RoundOptions label="疯狂处理" options={[{ id: 'true', label: '处决' }, { id: 'false', label: '不处决' }]} selected={answer} disabled={blocked} onChange={setAnswer} />
+      <RoundOptions label="疯狂处理" options={[{ id: 'true', label: '是' }, { id: 'false', label: '否' }]} selected={answer} disabled={blocked} onChange={setAnswer} />
     </>}
     {choice && <>
       {slotChoices ? <InformationPlanChoice options={messageOptions} selected={messageOptions.find(option => option.id === answer)} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={blocked} onChange={setAnswer} />
         : <fieldset className="action-radio-list"><legend>告知信息</legend>{choice.choices.map(value => <label key={JSON.stringify(value)}><input type="radio" name={`${action.id}:information`} disabled={blocked} checked={chosen === value} onChange={() => setAnswer(JSON.stringify(value))} /><span>{renderInformation(value as GameInformation, number => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name))}</span></label>)}</fieldset>}
     </>}
-    {ruling && <RoundOptions label={rulingLabel} options={[{id:'true',label:ruling.yesLabel},{id:'false',label:ruling.noLabel}]} selected={answer} disabled={blocked} onChange={setAnswer} />}
+    {ruling && <RoundOptions label={rulingLabel} options={[{id:'true',label:'是'},{id:'false',label:'否'}]} selected={answer} disabled={blocked} onChange={setAnswer} />}
   </ActionFrame>;
 }

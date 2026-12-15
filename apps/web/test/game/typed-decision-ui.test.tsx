@@ -139,8 +139,8 @@ it('bounded impaired Empath uses legal counts including zero',()=>{
 });
 it('healthy false information keeps both options visible and previews the fixed players and result',()=>{
  const value={type:'demonAmongTwo',players:[{seat:2,alive:true},{seat:3,alive:true}],yes:false};const {send,item}=open({type:'information',information:{type:'information',shape:'boolean',field:'yes',editable:false,targets:[2,3],value}});
- expect(screen.getByRole('button',{name:'无'}).getAttribute('aria-pressed')).toBe('true');
- expect((screen.getByRole('button',{name:'有'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.getByRole('button',{name:'否'}).getAttribute('aria-pressed')).toBe('true');
+ expect((screen.getByRole('button',{name:'是'}) as HTMLButtonElement).disabled).toBe(true);
  const preview=screen.getByRole('region',{name:'待发送的信息'});
  expect(within(preview).getAllByRole('listitem')).toHaveLength(3);
  expect(within(preview).getByText('玩家2')).toBeTruthy();
@@ -153,10 +153,10 @@ it('healthy false information keeps both options visible and previews the fixed 
 it('lets an impaired Fortune Teller switch the boolean result before sending it', () => {
   const value = { type:'demonAmongTwo', players:[{seat:2}, {seat:3}], yes:true };
   const { item, send } = open({ type:'information', information:{ type:'information', shape:'boolean', field:'yes', editable:true, targets:[2,3], value } });
-  expect(screen.getByRole('button', { name:'有（真实结果）' })).toBeTruthy();
+  expect(screen.getByRole('button', { name:'是（真实结果）' })).toBeTruthy();
   expect(screen.queryByText(/该玩家醉酒或中毒/)).toBeNull();
-  const yes = screen.getByRole('button', { name:'有（真实结果）' });
-  const no = screen.getByRole('button', { name:'无' });
+  const yes = screen.getByRole('button', { name:'是（真实结果）' });
+  const no = screen.getByRole('button', { name:'否' });
   expect(no.closest('.information-card')).toBe(yes.closest('.information-card'));
   const preview = screen.getByRole('region', { name:'待发送的信息' });
   expect(within(preview).getByText('待选择')).toBeTruthy();

@@ -18,6 +18,9 @@ const terminal = new Set<CardStage>(['settled', 'completed', 'delivered', 'skipp
 export function createActionCardState(perceived: (seat: number) => string | undefined,
   actual: (seat: number) => string | undefined = perceived) {
   const truth = new Map<string, Card>();
+  // A presentation group identifies a timeline slot. Secrecy is scoped to
+  // the decision window, which can be one of several within that slot.
+  const sealedWindow = new Map<string, string>();
   const seats = new Map<number, Map<string, Card>>();
   const decisions = new Map<string, { truth: Card; own?: Card }>();
   const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; ref: ActionPresentationRef }>();
@@ -79,7 +82,10 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const ref = source.presentation ?? { actionId: `decision:${decision.id}`, groupId: `decision:${decision.id}`, stepIndex: 0 };
     const key = keyOf(ref);
     const selection: CardContent = { type: 'selection', seats: [], roles: [], ...(source.prompt ? { prompt: source.prompt } : {}) };
-    const host = truth.get(key) ?? build(key, ref, clock, selection, source.systemId ? {...source,roleId:undefined} : source);
+    // The player owns the command. Only the host gets the parent ability's identity.
+    const hostRole = source.systemId ? undefined : source.roleId ?? actions.get(ref.actionId)?.role;
+    const host = truth.get(key) ?? build(key, ref, clock, selection, { ...source, roleId: hostRole });
+    if (decision.group?.visibility === 'sealed' && decision.ownerSeat !== 0) sealedWindow.set(host.cardId, decision.group.id);
     Object.assign(host, choicePresentationFor(source));
     if (source.grantedByOther) host.grantedByOther = true;
     const form = source.form?.type ?? (decision.kind === 'storyteller' && source.type === 'freeform' && source.textInput ? 'textInput' : undefined);
@@ -201,6 +207,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const headerSource = event.outcome === 'prevented'
         ? protection ? { ...(protection.seat === null ? {} : { actorSeat: protection.seat }), roleId: protection.role } : {} : source;
       const card = build(`death:${entry.id}`, ref, clock, content, headerSource);
+      card.eventId = entry.id;
       if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails,
         actualResult: structuredClone(event), specialHints: (event.preventedBy ?? []).map(protection =>
           `${protection.seat === null ? '说书人' : protection.seat + '号'}的${protection.role}能力阻止了${event.seat}号本次死亡。`) };
@@ -235,9 +242,12 @@ export function createActionCardState(perceived: (seat: number) => string | unde
         card.revision++;
       }
     } else if (event.type === 'action.resolved' && entry.actionId) {
-      const matching = [...truth.values()].filter(card => card.actionId === entry.actionId && !['delivered', 'skipped'].includes(card.stage));
-      if (!matching.length) matching.push(build(key, ref, clock, { type: 'status', key: 'history.settled' }, source));
+      const steps = [...truth.values()].filter(card => card.actionId === entry.actionId);
+      const matching = steps.filter(card => !['delivered', 'skipped'].includes(card.stage));
+      // An action summary does not replace a step outcome or create a second receipt.
+      if (!steps.length && event.outcome !== 'passed') matching.push(build(key, ref, clock, { type: 'status', key: 'history.settled' }, source));
       for (const card of matching) {
+        if (card.content.type === 'status' && card.viewer === 'storyteller' && card.storytellerDetails.actualResult) continue;
         update(card, card.content, event.outcome === 'passed' ? 'skipped' : 'settled');
         if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails, actualResult: structuredClone(event) };
       }
@@ -292,6 +302,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   }
   return {
     opened, answered, groupSettled, observe, delivered: deliveredToPlayer, complete,
+    sealedWindowFor(cardId: string) { return sealedWindow.get(cardId); },
     project(viewer: { kind: 'storyteller' } | { kind: 'player'; seat: number }): readonly ActionCard[] {
       const records = viewer.kind === 'storyteller' ? truth : playerCards(viewer.seat);
       // Snapshot carries the current window; earlier authorized facts remain in journal pagination.

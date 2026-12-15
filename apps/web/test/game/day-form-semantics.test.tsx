@@ -131,14 +131,14 @@ it('allows a bluffing Juggler to submit the remaining groups after an earlier pu
   expect(screen.getByText('本次 1 组；当前可提交 3 组。')).toBeTruthy();
 });
 
-it('labels General judgment and locks truthful delivery to the selected fresh reference', () => {
+it('sends one General opinion without manufacturing a reference', () => {
   const good = {type:'generalAdvantage' as const, advantage:'good' as const};
   const evil = {...good, advantage:'evil' as const};
   const {action, send} = open('General', {type:'subjectiveInformation', references:[good, evil], policy:'truthful'});
-  fireEvent.click(within(screen.getByRole('group', {name:'当前局势'})).getByRole('radio', {name:'邪恶阵营更占优势'}));
-  expect(screen.getAllByText('邪恶阵营更占优势')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', {name:'邪恶'}));
+  expect(screen.queryByText('你认为的答案')).toBeNull();
   fireEvent.click(screen.getByRole('button', {name:'确认发送'}));
-  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer', actionId:action.id, answer:{reference:evil, message:evil}});
+  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer', actionId:action.id, answer:{message:evil}});
 });
 
 it('uses both authorized High Priestess player slots without excluding herself or a dead player', () => {

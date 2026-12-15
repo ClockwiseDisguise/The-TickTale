@@ -83,6 +83,10 @@ export function declarationRole(claim?: DeclarationClaim, ability?: string) {
   return PUBLIC_CLAIM_ROLE_IDS.find(role => role !== 'Alchemist' && role.toLowerCase() === key?.toLowerCase());
 }
 
+export function jugglerProgress(remaining: number, draft: number) {
+  return `已提交 ${5 - remaining} 次，草稿 ${draft} 次，还可添加 ${Math.max(0, remaining - draft)} 次。`;
+}
+
 export function jugglerRemaining(snapshot: RoomSnapshot) {
   const meta = snapshot.dayAbilities?.find(ability => ability.role === 'juggler');
   if (meta) return meta.remaining;

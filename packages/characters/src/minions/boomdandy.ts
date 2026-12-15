@@ -13,14 +13,18 @@ async function explode(ctx: PluginContext): Promise<void> {
   const selected = count ? await ctx.storyteller.decide({type: 'choosePlayer', prompt: '炸弹人：恶魔保留，选择其余保留的存活玩家',
     candidates: living.filter(p => !fixed.has(p.seat)), count: {min: count, max: count}}) : [];
   const survivors = new Set([...fixed, ...selected.map(p => p.seat)]);
-  for (const player of living) if (!survivors.has(player.seat)) {
-    const outcome = await ctx.kill(player);
-    for (const died of outcome.actuallyDied) await ctx.announceLife(died);
-  }
+  // The explosion and the later vote are distinct causes of death.
+  await ctx.action.run('explosion', async () => {
+    for (const player of living) if (!survivors.has(player.seat)) {
+      const outcome = await ctx.kill(player);
+      for (const died of outcome.actuallyDied) await ctx.announceLife(died);
+    }
+    ctx.action.resolve({ outcome: 'effective' });
+  });
   const candidates = ctx.players.filter(p => p.alive);
   await ctx.announce('炸弹人倒数开始：所有玩家可指向一名存活玩家，截止前可改指。');
   const answers = await ctx.collectChoices({seats: ctx.players.map(p => p.seat), mode: 'parallel', visibility: 'public', timeoutMs: 10_000,
-    mutableUntilDeadline: true, prompt: '倒数结束时，指向一名存活玩家', questionFor: () => ({type: 'player', candidates})});
+    mutableUntilDeadline: true, choiceContext: '倒数指认', prompt: '请选择一名存活玩家。', questionFor: () => ({type: 'player', candidates})});
   const counts = new Map<number, number>();
   for (const seat of answers.values()) if (typeof seat === 'number') counts.set(seat, (counts.get(seat) ?? 0) + 1);
   const maximum = Math.max(0, ...counts.values());

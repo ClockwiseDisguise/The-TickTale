@@ -45,7 +45,9 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'abilityState': return base;
     case 'abilityChoice': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'alignment': return { ...base, alignment: message.alignment };
-    case 'secretWord': case 'secretPhrase': case 'preacherChosen': return base;
+    case 'secretWord': return { ...base, text: message.word };
+    case 'secretPhrase': return { ...base, text: message.phrase };
+    case 'preacherChosen': return base;
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'villageIdiotAlignment': return { ...base, playerIds: [String(message.player.seat)], alignment: message.alignment };
     case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };
@@ -79,8 +81,8 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'alignmentPlayers': return {...base, alignment: message.alignment, playerIds: message.players.map(player => String(player.seat))};
     case 'teamRecognition': {
       const demonIds = message.demons.map(player => String(player.seat));
-      if (message.audience === 'demon' && base.sourceRoleId.toLowerCase() === 'legion') {
-        return { ...base, sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
+      if (message.audience === 'demon' && (message.groupRole === 'legion' || base.sourceRoleId.toLowerCase() === 'legion')) {
+        return { ...base, sourceRoleId: 'Legion', sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
       }
       return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
     }

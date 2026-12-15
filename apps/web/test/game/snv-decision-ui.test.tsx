@@ -32,7 +32,7 @@ it('疯狂裁定呈现能力对象及处决选项，隐藏旧证据文案', () =
   const send = open({ type: 'madness', madness: { type: 'madness', player: { seat: 2, alive: true }, evidence: '公开承认外来者' } });
   expect(screen.getByRole('region', { name: '能力选择的对象' }).textContent).toContain('2号');
   expect(screen.queryByText('公开承认外来者')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '不处决' }));
+  fireEvent.click(screen.getByRole('button', { name: '否' }));
   fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
   expect(send).toHaveBeenCalledWith({ type: 'answer', actionId: 'target-1', answer: { execute: false } });
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -75,6 +75,6 @@ it('筑梦师角色选择只允许服务器授权的一善一恶组合',()=>{
 
 it('任意死亡之夜可直接允许或阻止原恶魔击杀',()=>{
   const send=open({type:'booleanRuling',booleanRuling:{type:'booleanRuling',yesLabel:'允许原恶魔击杀',noLabel:'阻止本次击杀'}});
-  fireEvent.click(screen.getByRole('button',{name:'允许原恶魔击杀'}));fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
+  fireEvent.click(screen.getByRole('button',{name:'是'}));fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
   expect(send).toHaveBeenCalledWith({type:'answer',actionId:'target-1',answer:true});expect(screen.queryByRole('textbox')).toBeNull();
 });

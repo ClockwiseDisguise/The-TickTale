@@ -71,8 +71,14 @@ it.each([
     await expect.poll(() => game.pending.length).toBe(id === 'lil-monsta' ? 2 : 1);
     const setups = game.snapshot(host).actions.flatMap(action => action.setup ? [action.setup.kind] : []);
     expect(setups).not.toContain('demonBluffs');
-    if (id === 'legion') expect(setups).toEqual(Array(4).fill('demonRecognition'));
-    else {
+    if (id === 'legion') {
+      expect(setups).toEqual(['demonRecognition']);
+      expect(game.snapshot(host).actions.find(action => action.setup)?.setup?.recipientSeats).toEqual([1, 2, 3, 4]);
+      game.answer(game.pending[0]!.id, true);
+      await expect.poll(() => game.state.journal.entries.filter(entry => entry.event.type === 'information.received'
+        && entry.event.actualMessage.type === 'teamRecognition' && entry.event.actualMessage.groupRole === 'legion')
+        .map(entry => entry.event.type === 'information.received' && entry.event.recipientSeat)).toEqual([1, 2, 3, 4]);
+    } else {
       expect(setups).toEqual(['minionRecognition']);
       expect(setups).not.toContain('demonRecognition');
       expect(game.state.grantedAbilities).toEqual(expect.arrayContaining([expect.objectContaining({seat: 0, role: 'lil-monsta'})]));

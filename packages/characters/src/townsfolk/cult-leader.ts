@@ -26,7 +26,7 @@ async function align(ctx: PluginContext): Promise<void> {
 async function ceremony(ctx: PluginContext, _claim: PublicClaim): Promise<void> {
   const publicContext = ctx.simulate('cultleader', ['publicCultCeremony']);
   const answers = await publicContext.collectChoices({seats: ctx.players.map(p => p.seat), mode: 'parallel', visibility: 'public',
-    prompt: `${ctx.self.seat}号邀请所有玩家加入邪教`, questionFor: () => ({type: 'option', options: [{id: 'join', label: '加入'}, {id: 'decline', label: '不加入'}]})});
+    choiceContext: '加入邪教', prompt: `是否加入${ctx.self.seat}号的邪教？`, questionFor: () => ({type: 'option', options: [{id: 'join', label: '是'}, {id: 'decline', label: '否'}]})});
   await ctx.triggerAbility(ctx.self, 'cultleader', {kind: 'cultJoin', source: ctx.self,
     data: [...answers].filter(([, answer]) => answer === 'join').map(([seat]) => seat)});
 }

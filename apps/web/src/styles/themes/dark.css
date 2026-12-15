@@ -1,4 +1,6 @@
-html[data-theme=dark] {
+html[data-theme=dark],
+html body .game-app[data-phase=night] dialog.modal:not([data-period=day]),
+html body dialog.modal[data-period=night] {
   --ground: #20262a;
   --sheet: #292f33;
   --raised: #364249;

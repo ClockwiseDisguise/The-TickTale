@@ -60,8 +60,8 @@ export const rolePresentation: Record<string, RolePresentation> = {
   chef: informed('厨师', '相邻邪恶玩家的对数', '你得知相邻邪恶玩家的对数为：'),
   empath: informed('共情者', '左右邻座中邪恶玩家的数量', '你今晚得知了邻座中邪恶玩家的数量为：'),
   fortuneteller: active('占卜师', '占卜', '请选择两名要占卜的玩家：', {
-    information: information('占卜师', '所选的两名玩家中有无恶魔', '你得知这两名玩家中有无恶魔：'),
-    hostTargetPrompt: '请选择占卜师的善良干扰项：',
+    information: information('占卜师', '所选两人中是否有恶魔', '你得知这两人中是否有恶魔：', '这两人中是否有恶魔？'),
+    hostTargetPrompt: '请选择一名善良玩家作为占卜师的干扰项。',
   }),
   undertaker: informed('送葬者', '今天被处决玩家的角色', '你得知今天被处决的玩家及其角色：'),
   monk: active('僧侣', '保护', '请选择一名除你以外要保护的玩家：'),

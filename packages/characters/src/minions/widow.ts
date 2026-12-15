@@ -56,7 +56,7 @@ async function firstNight(ctx: NightContext): Promise<void> {
     if (ctx.state.widowCallPending && ctx.self.alive && ctx.ability.active && !impaired(ctx)) {
       const candidates = ctx.players.filter(player => player.alignment === 'good');
       if (candidates.length) {
-        const [recipient] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '寡妇：选择一名善良玩家得知寡妇在场',
+        const [recipient] = await ctx.storyteller.decide({ type: 'choosePlayer', choiceContext: '通知寡妇在场', prompt: '寡妇：选择一名善良玩家得知寡妇在场',
           candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
         if (recipient && ctx.self.alive && ctx.ability.active && !impaired(ctx)
           && ctx.players.some(player => player.seat === recipient.seat && player.alignment === 'good')) {

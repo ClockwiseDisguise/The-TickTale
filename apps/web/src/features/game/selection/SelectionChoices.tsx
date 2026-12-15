@@ -1,4 +1,4 @@
-import { playerName } from '../text/playerName';
+import { playerName, selectionNickname } from '../text/playerName';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { RoomSnapshot } from '../model';
 import { isStoryteller } from '../model';
@@ -76,7 +76,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
   }
 
   return <button type="button" className="information-card selection-choice" aria-label={label} aria-describedby={descriptionId} disabled={disabled || candidates.length < min} onClick={event => choose(event.currentTarget)}>
-    <span id={descriptionId} className="information-card__items">{Array.from({ length: count }, (_, index) => {
+    <span id={descriptionId} className="information-card__items">{Array.from({ length: min < count && !allowedCounts ? Math.min(count, Math.max(1, min, picks.length + 1)) : count }, (_, index) => {
       const id = picks[index];
       const stateClass = id ? ' selection-choice__slot--selected' : !disabled && candidates.length > 0 && candidates.length >= min ? ' selection-choice__slot--eligible' : '';
       return <span key={index} className={`information-card__item selection-choice__slot${stateClass}`}>{renderToken(id, index)}</span>;
@@ -90,7 +90,8 @@ export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...
       const seat = snapshot.seats.find(seat => seat.id === id);
       return <>
         <PlayerToken seat={seat} role={seat ? visibleSeatRole(snapshot, seat) : undefined} avatars={!isStoryteller(snapshot)} />
-        <span className="information-card__label">{seat ? playerName(seat.number, seat.name) : count === 1 ? label : `第 ${index + 1} 名玩家`}</span>
+        {seat ? <span className="information-card__label">{playerName(seat.number, selectionNickname(seat.number, seat.name))}</span>
+          : <span className="sr-only">{count === 1 ? label : `第 ${index + 1} 名玩家`}</span>}
       </>;
     }} />;
 }
@@ -106,7 +107,7 @@ export function RoleSelection({ snapshot, eligible, selected = [], count = 1, la
       const name = id ? snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? roleById(id)?.name ?? id : undefined;
       return <>
         <CharacterToken roleId={id} />
-        <span className="information-card__label">{name ?? (count === 1 ? label : `第 ${index + 1} 个角色`)}</span>
+        <span className={name ? 'information-card__label' : 'sr-only'}>{name ?? (count === 1 ? label : `第 ${index + 1} 个角色`)}</span>
       </>;
     }} />;
 }

@@ -18,8 +18,9 @@ it('allows a fourth eligible nomination with five living players after three com
  const nominate=screen.getByRole('button',{name:'发起提名'}) as HTMLButtonElement;
  expect(nominate.disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'你想提名谁？'}));
- expect(selection).toMatchObject({kind:'players',eligible:['s4','s5']});
+ expect(selection).toMatchObject({kind:'players',showAvatars:true,eligible:['s4','s5']});
  act(()=>selection!.complete(['s4']));
+ expect(nominate.textContent).toBe('提名 4 号');
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(nominate);
  expect(send).toHaveBeenCalledWith({type:'nominate',id:'s4'});

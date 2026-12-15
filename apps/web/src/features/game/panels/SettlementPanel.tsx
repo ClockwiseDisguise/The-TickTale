@@ -54,10 +54,10 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   </Modal>;
 }
 
-export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selectedEntryIds = [], onClearSeat, onSelectEntries }: {
+export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClearSeat }: {
   snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void;
-  selectedSeatId?: string; selectedEntryIds?: readonly string[];
-  onClearSeat?(): void; onSelectEntries?(entries: readonly JournalEntry[]): void;
+  selectedSeatId?: string;
+  onClearSeat?(): void;
 }) {
   const phaseId = useId();
   const [phaseFilter, setPhaseFilter] = useState(selectedSeatId ? 'all' : 'latest');
@@ -66,8 +66,6 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selecte
   const perceivedRole = roleById(seat?.perceivedReveal);
   const phases = [...new Set(snapshot.journal.map(journalPhase))];
   const phase = phaseFilter === 'latest' ? phases.at(-1) : phaseFilter;
-  const selectedEntries = snapshot.journal.filter(entry => selectedEntryIds.includes(entry.id));
-  const related = journalSeats(selectedEntries);
   const includeEntry = (entry: JournalEntry) => (!seat || journalSeats([entry]).includes(seat.number))
     && (phase === 'all' || journalPhase(entry) === phase);
   const self = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
@@ -124,12 +122,11 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, selecte
           {phases.map(label => <option key={label} value={label}>{label}</option>)}
         </select>
       </div>
-      {selectedEntries.length > 0 && <p className="settlement-related" role="status">{related.length ? `圆桌已标出 ${related.map(number => `${number}号`).join('、')}` : '该记录未关联特定座位'}</p>}
       {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
       {snapshot.journalStatus?.hasEarlier && <button className="button button--ghost" disabled={snapshot.journalStatus.loading} onClick={() => send({ type: 'loadHistory' })}>{snapshot.journalStatus.loading ? '正在加载历史…' : '加载更早记录'}</button>}
       {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label="正在同步回顾记录…" />}
-      {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true }}
-        includeEntry={includeEntry} selectedEntryId={selectedEntryIds[0]} onSelectEntries={onSelectEntries} />}
+      {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true, settlement: true }}
+        includeEntry={includeEntry} />}
     </section>
     <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>返回大厅</button></footer>
   </div>;

@@ -53,6 +53,9 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
   const optional = canPassSelection(decision);
   const roleChoice = (decision?.type ?? action.decisionType) === 'chooseRole' || action.roleTargets.length > 0;
   const context = action.choiceContext ?? decision?.choiceContext;
+  if (action.choiceOperation === 'assign') return {
+    prompt: decision?.prompt ?? action.trigger, waitingPrompt: '等待{actor}分配角色…', submittedPrompt: '你的角色分配：',
+  };
   if (context && !action.grantedByOther) return {
     prompt: decision?.prompt ?? action.trigger,
     waitingPrompt: `等待{actor}选择（${context}）…`,
@@ -87,6 +90,11 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     const index = action.choiceIndex;
     return { prompt: `请选择第 ${index} 名杀害目标${index > 1 ? '，不能与此前重复' : ''}。`,
       waitingPrompt: `等待{actor}选择第 ${index} 名杀害目标…`, submittedPrompt: `你今晚第 ${index} 次选择了杀害：` };
+  }
+  if (id === 'vizier' && optional && decision?.type === 'choosePlayer' && count === 1) {
+    const nominee = snapshot?.seats.find(seat => decision.candidates.includes(seat.number));
+    return { ...copy, prompt: `是否立即处决${nominee ? playerName(nominee.number, nominee.name) : '被提名者'}？`,
+      toggle: { on: '立即处决', off: '不发动' }, emptyChoiceText: '你选择不发动。' };
   }
   if (id === 'organgrinder' && optional && decision?.type === 'choosePlayer' && count === 1) {
     return { ...copy, toggle: organGrinderChoice };
@@ -185,7 +193,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
       if (names.length === 2) return `${names.join('和')}中，谁要因此死亡？请按死亡顺序选择仍存活的玩家，也可以不选。`;
     }
     switch (normalize(action.roleId)) {
-      case 'fortuneteller': return '请选择占卜师的善良干扰项：';
+      case 'fortuneteller':
       case 'lycanthrope': return presentation.hostTargetPrompt;
       case 'eviltwin': return '请选择一名与邪恶双子阵营相反的玩家，成为另一名双子。';
       default: return stripRolePrefix(decision.prompt);
@@ -219,6 +227,10 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     return receiptCopy(action, viewer, snapshot) ?? (viewer === 'storyteller' ? '本次已发送的信息：' : '你本次收到的信息是：');
   }
   if (viewer === 'storyteller') {
+    if (action.decisionType === 'grimoire') return '已展示魔典。';
+    if (action.grantedByOther && action.decisionType === 'chooseRole') return action.roleTargets.length ? '选择的角色：' : '未选择角色。';
+    if (action.choiceOperation === 'assign') return '角色分配结果：';
+    if (action.choiceContext && !action.grantedByOther) return action.choiceContext + '：';
     if (action.choiceOperation === 'exchange') return hasEmptySubmission(action) ? '恶魔选择不交换角色。' : '恶魔选择交换角色：';
     if (action.choiceOperation === 'kill' && typeof action.choiceIndex === 'number' && (action.choiceTotal ?? 1) > 1) return `${presentation?.name ?? '本次行动'}第 ${action.choiceIndex} 次选择的杀害目标：`;
     const resultPrompt = storytellerResultCopy(action, snapshot);

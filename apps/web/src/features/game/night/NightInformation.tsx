@@ -8,6 +8,7 @@ import { AlignmentIcon } from './ActionIcon';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
 import { AlignmentToken, CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+import { selectionNickname } from '../text/playerName';
 import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
@@ -51,7 +52,7 @@ function InformationPlayer({ id, seats, roleLabel }: { id: string; seats: Seat[]
   const seat = seats.find(item => item.id === id || String(item.number) === id);
   return <div className="information-card__item" role="listitem">
     <PlayerToken seat={seat} showRevealedRole={false} />
-    {seat ? <SeatLabels seat={seat} roleLabel={roleLabel} /> : <div className="seat-labels">
+    {seat ? <SeatLabels seat={{ number: seat.number, name: selectionNickname(seat.number, seat.name) }} roleLabel={roleLabel} /> : <div className="seat-labels">
       <span className="seat-name">{id}号</span>{roleLabel && <span className="seat-role">{roleLabel}</span>}
     </div>}
   </div>;
@@ -98,26 +99,30 @@ export function InformationContent({ info, seats, showDescription = true }: { in
   </>;
 }
 
-export function NightInformationNotice({ information, storageKey, blocked, onView }: { information: NightInformation[]; storageKey: string; blocked: boolean; onView(): void }) {
+export function NightInformationNotice({ information, storageKey, blocked, onView, phaseKey }: { information: NightInformation[]; phaseKey?: string; storageKey: string; blocked: boolean; onView(): void }) {
   const [seen, setSeen] = useState<string[]>(() => {
     try { const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]'); return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []; } catch { return []; }
   });
   // 发牌时送达的身份由发牌动画呈现；能力行动中的换角身份仍用通知提示。
-  const pending = information.find(info => !seen.includes(info.id) && !(info.messageType === 'identity' && !info.actionId));
+  const unread = information.filter(info => (!phaseKey || !info.phaseKey || info.phaseKey === phaseKey)
+    && !seen.includes(info.id) && !info.initialIdentity && !(info.messageType === 'identity' && !info.actionId));
+  const pending = unread.at(-1);
   if (!pending || blocked) return null;
   function dismiss() {
-    const next = [...seen, pending!.id]; setSeen(next);
+    const next = [...seen, ...unread.map(info => info.id)]; setSeen(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* In-memory acknowledgement remains available. */ }
   }
   const identity = pending.messageType === 'identity';
   const alignmentChange = pending.messageType === 'alignment' ? pending.alignment : undefined;
   const abilityChange = pending.messageType === 'abilityState' || pending.messageType === 'preacherChosen';
   const role = roleById(pending.roleId);
-  const title = identity ? '你的身份变更为：' : alignmentChange ? '你的阵营变更为：' : abilityChange ? '能力状态变更' : '收到夜晚信息';
+  const day = (pending.phaseKey ?? phaseKey)?.startsWith('D');
+  const received = day ? pending.messageType === 'fishermanAdvice' ? '收到渔夫的建议' : '收到白天信息' : '收到夜晚信息';
+  const title = identity ? '你的身份变更为：' : alignmentChange ? '你的阵营变更为：' : abilityChange ? '能力状态变更' : received;
   return <Modal title={title} onClose={dismiss} footer={<button className="button button--primary" onClick={() => { dismiss(); onView(); }}>去查看</button>}>
     {identity ? <div className="identity-notice"><RoleIcon role={role} size={96} /><strong><RoleName id={pending.roleId} fallback={pending.roleId} /></strong></div>
       : alignmentChange ? <div className="identity-notice"><AlignmentIcon alignment={alignmentChange} size={96} /><strong className={`game-text game-text--${alignmentChange}`}>{alignmentChange === 'good' ? '善良阵营' : '邪恶阵营'}</strong></div>
       : abilityChange ? <p>{pending.text}</p>
-      : <p>说书人已向你发送夜晚信息，请前往「我的角色」查看。</p>}
+      : <p>说书人已向你发送{day ? '白天' : '夜晚'}信息，请前往「我的角色」查看。</p>}
   </Modal>;
 }

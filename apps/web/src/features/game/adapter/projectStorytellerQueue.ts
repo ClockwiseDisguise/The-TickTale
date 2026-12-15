@@ -29,6 +29,14 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   const used = new Set(identityCards.map(card => card.id));
   // decision-action entries are a legacy fallback for unscheduled decisions, not additional planned slots.
   const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
+  // A pre-setup assignment can precede the scheduled demon bluff send.
+  const assignments = current.filter(card => card.choiceOperation === 'assign' && !scheduled.some(s => s.id === card.groupId));
+  for (const card of current) {
+    if (!used.has(card.id) && assignments.some(first => first.actionId === card.actionId && first.groupId === card.groupId)) {
+      result.push(card);
+      used.add(card.id);
+    }
+  }
   for (const summary of scheduled) {
     const linked = current.filter(card => !used.has(card.id) && card.groupId === summary.id);
     linked.forEach(card => used.add(card.id));
@@ -51,7 +59,10 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
         ?? children.at(-1) ?? placeholder;
       const deliveredRecipients = [...new Set(children.filter(card => card.cardStage === 'delivered' && card.information)
         .flatMap(card => card.cardRecipientId ? [card.cardRecipientId] : []))];
-      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role), displayId: summary.id, roleId,
+      const assignment = summary.setup.kind === 'demonBluffs' && assignments.find(card => card.actorId === String(summary.actorSeat));
+      if (!children.length && placeholder.status === 'skipped') continue;
+      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role),
+        ...(assignment && assignment.groupId ? { groupId: assignment.groupId } : {}), displayId: summary.id, roleId,
         status: placeholder.status,
         actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String),
         ...(deliveredRecipients.length ? { cardRecipientIds: deliveredRecipients } : {}),
@@ -61,7 +72,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
         result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });
       else result.push(...children);
     }
-    else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received'].includes(summary.state)) result.push(placeholder);
+    else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) result.push(placeholder);
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.
   result.push(...current.filter(card => !used.has(card.id) && (round !== 1 || card.roleId !== uiRole('drunk'))));

@@ -1,4 +1,5 @@
 import type { RoomTime } from '../roomTime';
+import { roleById } from '../../../shared/roles/catalog';
 import { Check } from 'lucide-react';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
@@ -18,7 +19,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const decision = action.decision;
   const players = playerCount !== undefined || decision?.type === 'choosePlayer';
   const max = playerCount ?? decision?.max ?? 1;
-  const min = playerCount ?? (decision?.type === 'chooseRole' && !decision.allowNone ? 1 : decision?.min ?? max);
+  const min = playerCount ?? (decision?.type === 'chooseRole' && !decision.allowNone ? Math.max(1, decision.min) : decision?.min ?? max);
   const role = action.roleId.replaceAll('-', '').toLowerCase();
   const required = decision?.requiredSeats;
   const requiredIds = required?.map(number => action.eligiblePlayers.includes(String(number)) ? String(number)
@@ -31,7 +32,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const copy = decision?.kind === 'choose' && !requiredPrompt ? playerSelectionCopy(action, snapshot) : undefined;
   const ownerId = snapshot.seats.find(seat => seat.number === decision?.ownerSeat)?.id ?? action.actorId;
   const eligible = copy?.toggle && players
-    ? action.eligiblePlayers.filter(id => id === ownerId || id === String(decision?.ownerSeat))
+    ? action.eligiblePlayers.filter(id => !decision?.ownerSeat || role === 'vizier' || id === ownerId || id === String(decision.ownerSeat))
     : players ? action.eligiblePlayers : action.eligibleRoles;
   const abilityToggle = ['tinker', 'pacifist'].includes(role) && decision?.kind === 'storyteller' && players && min === 0 && max === 1 && eligible.length === 1;
   const subject = abilityToggle ? snapshot.seats.find(seat => seat.id === eligible[0] || String(seat.number) === eligible[0]) : undefined;
@@ -44,7 +45,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     ? { off: '不保护', on: '使其免死' } : { off: '不发动', on: '让其死亡' } : undefined);
   const draft = useActionDraft(action, snapshot, eligible, players ? action.targets : action.roleTargets, max);
   const Picker = players ? PlayerSelection : RoleSelection;
-  const label = playerCount === 1 ? '选择一名玩家' : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
+  const label = players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? '选择一名玩家' : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
   const emptyText = abilityToggle ? '本次不发动能力。'
     : copy ? copy.emptyChoiceText ?? '本次不选择目标。'
     : ({ mayor: '本次不替死。', shabaloth: '本次不复活玩家。', pithag: '本次不额外杀死玩家。' } as Record<string, string>)[role] ?? '本次不选择目标。';
@@ -60,14 +61,14 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={prompt}
     title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
     {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1
-      && <ChoiceResultCard playerIds={action.targets} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
+      && <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles?.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
     {draft.submittedPicks && toggle ? <p>{draft.submittedPicks.length ? toggle.on : toggle.off}</p> : draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
       {!draft.submittedPicks.length && <p>{emptyText}</p>}
     </> : <>
       {toggle ? <RoundOptions label={copy ? '今晚的选择' : role === 'pacifist' ? '是否保护' : '是否让修补匠死亡'}
-        options={[{ id: 'off', label: toggle.off }, { id: 'on', label: toggle.on, disabled: !eligible.length }]}
+        options={[{ id: 'off', label: '否' }, { id: 'on', label: '是', disabled: !eligible.length }]}
         selected={draft.hasChoice ? draft.picks.length ? 'on' : 'off' : undefined} disabled={draft.blocked}
         onChange={value => draft.choose(value === 'on' ? [eligible[0]!] : [])} /> : <Picker snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks}
         count={max} min={min} allowedCounts={decision?.allowedCounts} requiredIds={requiredIds} label={label}

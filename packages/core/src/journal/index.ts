@@ -105,7 +105,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('noExecutionToday')
     }),
     z.strictObject({
-        type: z.literal('teamRecognition'), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref)
+        type: z.literal('teamRecognition'), groupRole: z.literal('legion').optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref)
     }), z.strictObject({
         type: z.literal('alignmentPlayers'), alignment, players: boundedArray(ref)
     }), z.strictObject({type:z.literal('roleInPlay'),role}), z.strictObject({
@@ -276,6 +276,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
                 role: role.optional(), team: team.optional(), alignment: alignment.optional()
             }),
             z.strictObject({reference:gameInformationSchema,message:gameInformationSchema}),
+            z.strictObject({message:gameInformationSchema.refine(message => message.type === 'generalAdvantage')}),
             z.strictObject({message:gameInformationSchema,helpsTeamWin:z.boolean()}),
             z.strictObject({planId:role,revision:z.number().int().nonnegative().safe(),optionId:role,registrationVariantId:role.optional()}),
             z.strictObject({planId:role,revision:z.number().int().nonnegative().safe(),queryId:role,candidateIndex:z.number().int().nonnegative().safe()}),

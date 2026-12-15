@@ -48,6 +48,16 @@ describe('Phase 2C confirmed phrase evidence', () => {
     await h.context().update(d=>{d.effects.purify(1);}); h.state.phase='night'; await h.run();
     expect(h.state.players[1]!.alignment).toBe('evil');
   });
+  it('allows direct adjudication of zero or multiple living targets without a trigger, with replay protection', async () => {
+    const h = visitRolesFixture(yaggababble, ['今天天气真好']);
+    await h.run(); h.state.phase = 'day';
+    await h.loop.useStorytellerAbility(kill([], 'skip'));
+    expect(h.state.players[1]!.alive).toBe(true);
+    const command = kill([2, 4], 'direct');
+    await h.loop.useStorytellerAbility(command);
+    await h.loop.useStorytellerAbility(command);
+    expect([h.state.players[1]!.alive, h.state.players[3]!.alive]).toEqual([false, false]);
+  });
   it('Yaggababble only earns allowance from its own confirmed public daytime phrase, with intent replay safe', async () => {
     const h = visitRolesFixture(yaggababble,['这也太巧了']); await h.run(); h.state.phase='day';
     await h.loop.recordPhraseTrigger(phrase(2,yaggKey(h),'someone-else'));

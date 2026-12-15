@@ -187,6 +187,19 @@ describe('experimental information roles', () => {
     expect(h.questions).toHaveLength(1);
   });
 
+  it('records the direct General answer without inventing a reference or relaxing other questions', async () => {
+    const message = advantageInfo('neither');
+    const h = harness('general', [{message}]);
+    await h.run({ ...h.context(), informationPolicy: { falseTownsfolk: true } });
+    expect(h.questions).toHaveLength(1);
+    expect(h.received()).toEqual([message]);
+    expect(h.context().history.resolutions.at(-1)).toMatchObject({actualMessage:message, reason:'vortox'});
+    expect(h.context().history.resolutions.at(-1)?.referenceMessage).toBeUndefined();
+    const other = harness('highpriestess', [{message: highPriestessInfo(1)}]);
+    await expect(other.run()).rejects.toThrow();
+    expect(other.received()).toEqual([]);
+  });
+
   it('rejects an unknown subjective reference without delivering or recording a ruling', async () => {
     const h = harness('general', [{ reference: highPriestessInfo(1), message: advantageInfo('good') }]);
     await h.poison(); await expect(h.run()).rejects.toThrow();

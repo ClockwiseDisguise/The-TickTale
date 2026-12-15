@@ -1,5 +1,6 @@
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import { allowsPlayerCount } from '@ticktale/core';
+import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
@@ -85,9 +86,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const selfSeat = () => latest?.game?.self?.seat ?? latest?.room.members.find(member => member.accountId === room.profile.id)?.seat ?? undefined;
   const uiRole = (id: string | undefined): string => {
     if (!id) return '';
-    return latest?.roles.find(role => role.id === id)?.icon
-      ?? ({ 'fortune-teller': 'Fortuneteller', 'scarlet-woman': 'Scarletwoman', 'no-dashii':'Nodashii' } as Record<string, string>)[id]
-      ?? id.charAt(0).toUpperCase() + id.slice(1);
+    return publicRoleDescription(id)?.id ?? latest?.roles.find(role => role.id === id)?.icon ?? id;
   };
   const backendRole = (id: string): string => {
     const candidates = unique([...(latest?.roles.map(role => role.id) ?? []), ...(latest?.game?.decisions.flatMap(decision => decision.roles) ?? [])]);
@@ -327,7 +326,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         requireStoryteller();
         const abilityId = command.abilityId?.trim();
         const targets = (command.ids ?? []).map(numberSeat);
-        if (!abilityId || !targets.length) throw new Error('请选择至少一名目标玩家');
+        if (!abilityId || !targets.length && abilityId !== 'yaggababble.kill') throw new Error('请选择至少一名目标玩家');
         return gameCommand({
           type: 'useStorytellerAbility',
           seat: numberSeat(command.id),

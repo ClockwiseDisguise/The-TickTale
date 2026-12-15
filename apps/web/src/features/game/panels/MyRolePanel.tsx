@@ -29,7 +29,10 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   if (!role && snapshot.phase === 'setup' && snapshot.viewer === 'player' && snapshot.selfSeatId
     && setupChoice?.actorId === snapshot.selfSeatId && setupChoice.decision?.kind === 'choose'
     && setupChoice.canAnswer && setupChoice.decision.canAnswer) {
-    return <div className="game-panel-body"><ActionCard action={setupChoice} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /></div>;
+    const steps = [...(snapshot.actionHistory ?? []).filter(a => a.id !== setupChoice.id), setupChoice];
+    const current = composePlayerTimeline(steps.map(a => ({ id: a.id, action: a, phaseKey: a.phaseKey ?? 'N1' })))
+      .find(item => item.action?.id === setupChoice.id)?.action;
+    return <div className="game-panel-body"><ActionCard action={current ?? setupChoice} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /></div>;
   }
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
@@ -91,7 +94,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     if (!phaseCards.length && index <= phaseIndex(currentPhase)) phaseCards.push({ id: `empty:${id}`, phaseKey: id, idle: true });
     return { id, label, title: label, disabled: index > phaseIndex(currentPhase), cards: phaseCards };
   });
-  const currentItem = cards.find(item => action && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
+  const currentItem = cards.find(item => action && (action.decision || action.phaseKey === currentPhase) && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
   const faction = snapshot.myRole?.faction ?? 'good';
   const extraAbilities = [...new Set([
     ...(snapshot.myRole?.abilityRoleIds ?? []),

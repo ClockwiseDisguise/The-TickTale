@@ -28,8 +28,8 @@ async function chooseGrandchild(ctx: NightContext): Promise<void> {
     const [picked] = await ctx.storyteller.decide({
       type: 'choosePlayer',
       prompt: impairedAbility
-        ? '祖母醉酒或中毒：请说书人选择一名要告知祖母的玩家；随后可调整告知的角色，不建立孙子关系'
-        : '祖母：请说书人指定一名善良玩家作为孙子；祖母将得知该玩家及其角色，无需自行选择',
+        ? '祖母醉酒或中毒，请选择要告知的玩家，不建立孙子关系。'
+        : '祖母：请选择一名善良玩家作为孙子。',
       candidates,
       count: {
         min: 1, max: 1

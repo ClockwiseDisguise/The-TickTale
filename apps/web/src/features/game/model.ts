@@ -15,13 +15,14 @@ export interface Nomination { actorId: string; targetId: string; order: string[]
 export interface NightAction {
   ownerRoleId?: string;
   displayId?: string; queueLabel?: string; queueRoleId?: string;
-  choiceOperation?: 'exchange' | 'kill'; choiceIndex?: number; choiceTotal?: number; choiceContext?: string;
+  choiceOperation?: 'exchange' | 'kill' | 'assign'; assignmentRoles?: string[]; choiceIndex?: number; choiceTotal?: number; choiceContext?: string;
   cardRecipientId?: string;
   cardRecipientIds?: string[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
   decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
   cardReference?: unknown;
   cardActualResult?: unknown;
+  relatedEvents?: readonly unknown[];
   cardId?: string; eventId?: string; groupId?: string; actionId?: string; parentActionId?: string; stepIndex?: number; revision?: number;
   phaseKey?: `N${number}` | `D${number}`;
   cardStage?: 'waitingPlayer' | 'editing' | 'submitting' | 'accepted' | 'awaitingRuling' | 'settled' | 'completed' | 'delivered' | 'skipped' | 'failed';

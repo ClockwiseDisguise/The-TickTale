@@ -4,6 +4,7 @@ import type { GameInformation } from '@ticktale/core';
 import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { journalRoleName, renderInformation } from '../journal/journalRendering';
+import { RoundOptions } from '../night/RoundOptions';
 import { ActionFrame } from '../night/ActionFrame';
 import { useActionSubmission } from '../night/useActionDraft';
 import type { BeginSelection } from '../selection/types';
@@ -30,17 +31,18 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const messages = reference ? (form?.messages ?? form?.references ?? []).filter(message => form?.policy === 'truthful' ? key(message) === key(reference) : form?.policy === 'false' ? key(message) !== key(reference) : true) : [];
   const message = form?.policy === 'truthful' ? messages[0] : messages.find(message => key(message) === messageKey);
   const helpsTeamWin = fisherman?.truthPolicy === 'helpful' ? true : fisherman?.truthPolicy === 'unhelpful' ? false : helpful;
-  const ready = fisherman ? !!advice.trim() && advice.trim().length <= fisherman.maxLength && helpsTeamWin !== undefined : !!reference && !!message;
-  const submit = () => submission.submit(() => send({ type: 'answer', actionId: action.id, answer: fisherman
+  const direct = kind === 'generalAdvantage';
+  const ready = direct ? !!reference : fisherman ? !!advice.trim() && advice.trim().length <= fisherman.maxLength && helpsTeamWin !== undefined : !!reference && !!message;
+  const submit = () => submission.submit(() => send({ type: 'answer', actionId: action.id, answer: direct ? { message: reference! } : fisherman
     ? { type: 'fishermanAdvice', advice: advice.trim(), helpsTeamWin: helpsTeamWin! } : { reference: reference!, message: message! } }));
   const team = fisherman?.alignment === 'good' ? '善良阵营' : '邪恶阵营';
   const description = fisherman ? fisherman.truthPolicy === 'helpful' ? `请给渔夫一条能帮助${team}获胜的建议。` : '请给渔夫一条行动建议。'
     : kind === 'artistAnswer' ? '你会怎样回答艺术家的问题？'
     : kind === 'abilityMalfunctionCount' ? reference && form?.policy !== 'truthful' ? '要告诉数学家几人？'
       : '自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？'
-    : kind === 'generalAdvantage' ? '你认为现在哪一方更占优势？'
+    : kind === 'generalAdvantage' ? '哪一方占优？'
     : kind === 'highPriestessPlayer' ? '你认为女祭司应该和谁交谈？' : undefined;
-  const split = form?.policy !== 'truthful';
+  const split = !direct && form?.policy !== 'truthful';
   const referenceLabel = kind === 'abilityMalfunctionCount' ? split ? '你认为的异常人数' : '异常人数'
     : kind === 'highPriestessPlayer' ? split ? '你建议交谈的玩家' : '交谈对象'
     : split ? '你认为的答案' : kind === 'generalAdvantage' ? '当前局势' : '你的回答';
@@ -55,7 +57,10 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     const players = values.filter((value): value is Extract<GameInformation, {type:'highPriestessPlayer'}> => value.type === 'highPriestessPlayer');
     const id = (seat: number) => snapshot.seats.find(player => player.number === seat)?.id ?? String(seat);
     const chosen = players.find(value => key(value) === selected);
-    return <fieldset className="action-radio-list"><legend>{title}</legend>{begin && players.length === values.length && players.length > 0
+    if (direct) return <RoundOptions label="占优方" options={values.flatMap(value => value.type === 'generalAdvantage'
+      ? [{ id: key(value), label: {good: '善良', neither: '均势', evil: '邪恶'}[value.advantage], alignment: value.advantage }] : [])}
+      selected={selected} disabled={submission.blocked} onChange={onChange} />;
+    return <fieldset className="action-radio-list" aria-label={title}>{!players.length && <legend>{title}</legend>}{begin && players.length === values.length && players.length > 0
       ? <PlayerSelection snapshot={snapshot} begin={begin} count={1} eligible={players.map(value => id(value.player.seat))}
         selected={chosen ? [id(chosen.player.seat)] : []} label={`选择${title}`}
         decisionId={`${action.id}:${title}`} disabled={submission.blocked} onChange={([selectedId]) => {
@@ -82,12 +87,12 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   }
   const actor = snapshot.secretSeats.find(seat => seat.id === action.actorId);
   const impairment = evidence.impairment ?? (actor?.poisoned ? 'poisoned' : actor?.drunk ? 'drunk' : undefined);
-  const note = informationConstraint(fisherman?.truthPolicy ?? form?.policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
+  const note = direct && form?.policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(fisherman?.truthPolicy ?? form?.policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
   const specialEffects = note ? <p><GameText text={note} seats={snapshot.seats} /></p> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} description={description} specialEffects={specialEffects} contentMode={fisherman ? 'editor' : 'standard'} footer={<button className="button button--primary" disabled={submission.blocked || !ready} data-selection-submit onClick={submit}>确认发送</button>}>
     {fisherman ? <>
       <label className="game-field"><span>给渔夫的建议</span><textarea rows={3} maxLength={fisherman.maxLength} value={advice} disabled={submission.blocked} onChange={event => setAdvice(event.target.value)} /></label>
-      {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '有帮助' : '没有帮助'}</span></label>)}</fieldset>}
+      {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '是' : '否'}</span></label>)}</fieldset>}
     </> : form ? <>
       {question?.type === 'artistAnswer' && <div><strong>本次问题</strong><p>{question.question}</p></div>}
       {evidenceBySeat.size > 0 && <section aria-label="计数依据"><strong>已计入 {counted.size} 人，每人只计一次</strong>

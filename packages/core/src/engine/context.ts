@@ -1100,7 +1100,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       demonHolder: () => { const player = state.demonHolderSeat === undefined ? undefined : findPlayer(state, state.demonHolderSeat);
         return player ? Object.freeze({ seat: player.seat, alive: player.alive }) : undefined; },
       setDemonHolder: seat => { if (mode === 'actual') setDemonHolder(state, seat); },
-      collectChoices: request => collectGroupChoices(request, { gateway, nextId: nextDecisionId,
+      collectChoices: request => collectGroupChoices(request, { gateway, nextId: nextDecisionId, nextPresentation,
         validSeat: seat => seat === STORYTELLER_SEAT || !!findPlayer(state, seat),
         resolved: (seat, value, groupId) => {
           const event = { type: 'group-choice.resolved' as const, groupId, seat, visibility: request.visibility,

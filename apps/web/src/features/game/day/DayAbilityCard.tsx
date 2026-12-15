@@ -7,10 +7,10 @@ import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { ChoiceResultCard } from '../night/NightInformation';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerRemaining, ownAlchemistGuess, unavailableReason, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerProgress, jugglerRemaining, ownAlchemistGuess, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 import { RoleName } from '../text/GameText';
 import { playerName } from '../text/playerName';
-import { isPrivateVisit, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
+import { isPrivateVisit, visitCompleted, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
 
 export type DayAbilityKind =
   | PrivateVisitKind
@@ -42,6 +42,10 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   const firstDay = snapshot.dayAbilities?.find(ability => ability.role === 'juggler')?.firstDay ?? 1;
   for (const id of candidates) {
     if (!OWN_DAY_ROLES.has(id)) continue;
+    if (isPrivateVisit(id) && visitCompleted(snapshot, id)) continue;
+    const claim = claimRole(id as DayAbilityKind);
+    if (claim && usedToday(snapshot, claim)) continue;
+    if (id === 'Slayer' && id === ownRole.id && snapshot.myRole.remaining === 0) continue;
     if (id === 'Alchemist' && (!ownAlchemistGuess(snapshot) || snapshot.dayStage !== 'complete' || !snapshot.executedToday)) continue;
     if (id === 'Moonchild' && !diedToday(snapshot)) continue;
     if (id === 'Klutz' && (me?.alive || !(diedToday(snapshot) || snapshot.dayAbilities?.some(item => item.role === 'klutz' && item.publiclyDead)))) continue;
@@ -49,7 +53,7 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
     if (id !== 'Moonchild' && id !== 'Klutz' && id !== 'Goblin' && !me?.alive) continue;
     kinds.push(id as DayAbilityKind);
   }
-  if (ownRole.category === 'minion' && snapshot.script?.roles.includes('Damsel')) {
+  if (ownRole.category === 'minion' && snapshot.script?.roles.includes('Damsel') && !usedToday(snapshot, 'Damsel')) {
     kinds.push('DamselGuess');
   }
   return kinds;
@@ -100,7 +104,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
   };
 
   const formula = kind === 'Alchemist' ? ownAlchemistGuess(snapshot) : undefined;
-  const promptText = meta?.prompt.replace('{n}', String(limit)).replace('{role}', formula?.name ?? '') ?? '';
+  const promptText = kind === 'Juggler' ? jugglerProgress(limit, jugglerGuesses.length) : meta?.prompt.replace('{n}', String(limit)).replace('{role}', formula?.name ?? '') ?? '';
   let choice: ReactNode = null;
   let submitLabel = meta?.submitLabel ?? '发动能力';
   let canSubmit = false;

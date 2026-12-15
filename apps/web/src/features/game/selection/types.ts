@@ -7,6 +7,7 @@ export interface Selection {
   roleField?: 'role' | 'perceivedRole';
   presetSeat?: number;
   finishOnPick?: boolean;
+  showAvatars?: boolean;
   kind: 'players' | 'roles';
   eligible: string[];
   count: number;

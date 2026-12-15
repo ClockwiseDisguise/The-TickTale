@@ -7,7 +7,10 @@ export function SelectionBanner({ selection, cancel, contentRef, exiting = false
   selection: Selection; cancel(): void; contentRef: RefObject<HTMLDivElement | null>; exiting?: boolean; onExited?(): void;
   mobile?: boolean; showCancel?: boolean;
 }) {
-  const count = selection.count > 1 && selection.selected.length === selection.count
+  const minimum = selection.min ?? selection.count;
+  const count = !selection.allowedCounts && minimum < selection.count
+    ? `已选 ${selection.selected.length} 项 · 可选 ${minimum}–${selection.count} 项`
+    : selection.count > 1 && selection.selected.length === selection.count
     ? selectionReady(selection) ? `已选满 ${selection.count} 项，请返回预览后确认` : '请先取消一人，再选入必选玩家。'
     : `已选 ${selection.selected.length} / ${selection.count}${selection.allowedCounts ? ` · 可选 ${selection.allowedCounts.join(' 或 ')} 项` : ''}`;
   if (mobile) return <div className="mobile-selection-banner">

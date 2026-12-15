@@ -26,8 +26,7 @@ function roleName(snapshot: RoomSnapshot, id: string) { return snapshot.roles.fi
 function seatName(snapshot: RoomSnapshot, seat: number) { return playerName(seat, snapshot.seats.find(player => player.number === seat)?.name); }
 
 type InformationForm = Exclude<NonNullable<DecisionDto['information']>, { shape: 'choice' }>;
-const booleanResultLabel = (type: string, value: boolean) => type === 'sameAlignment' ? value ? '相同' : '不同'
-  : ['demonAmongTwo', 'demonVoted', 'minionNominated'].includes(type) ? value ? '有' : '无' : value ? '是' : '否';
+const booleanResultLabel = (_type: string, value: boolean) => value ? '是' : '否';
 
 function informationValues(form: InformationForm): (number | boolean | string)[] {
   switch (form.shape) {
@@ -99,7 +98,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
       onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" />确认发送</button> : undefined;
   const [nominator, nominee] = confirmation?.targetSeats ?? [];
   const prompt = confirmation?.deathPreview && reference.state === 'needsRuling' && !reference.impaired
-    ? '请确认目标，随后再判断这名玩家能否免死。'
+    ? '请确认本次死亡目标。'
     : nomination && nominator
     ? `${seatName(snapshot, nominator)} 提名 ${nominee ? seatName(snapshot, nominee) : '自己'}` : confirmation?.prompt;
   const falseInformation = reference.reason === 'vortox' || reference.policy === 'false' || reference.truthPolicy === 'false';

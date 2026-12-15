@@ -1,4 +1,4 @@
-import { allRoleDescriptions, editionRoles, type Category } from '@ticktale/content/roles';
+import { allRoleDescriptions, editionRoles, publicRoleDescription, type Category } from '@ticktale/content/roles';
 
 export type { Category };
 export { roleCategoryNames as CATEGORY_NAMES } from '@ticktale/content/roles';
@@ -6,7 +6,8 @@ export interface Role {
   id: string; name: string; category: Category; text: string; icon: string;
 }
 export const ROLES: Role[] = allRoleDescriptions.map(role => ({ ...role, icon: `/char-avatar/${role.id}.webp` }));
-export const roleById = (id?: string) => ROLES.find(item => item.id === id);
+const rolesByKey = new Map(ROLES.map(role => [role.id, role]));
+export const roleById = (id?: string) => id ? rolesByKey.get(id) ?? rolesByKey.get(publicRoleDescription(id)?.id ?? '') : undefined;
 interface ScriptPreset {
   id: string; name: string; icon: string; subtitle: string; roles: readonly string[];
   minPlayers: number; maxPlayers: number;

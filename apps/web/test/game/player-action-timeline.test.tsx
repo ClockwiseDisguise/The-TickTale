@@ -34,6 +34,25 @@ function open(actions: NightAction[], information: NightInformation[] = []) {
   })} send={() => true} begin={() => {}} now={0} />);
 }
 
+it.each([['Yaggababble', 'secretPhrase', '我再想一想'], ['Mezepheles', 'secretWord', '风信子']] as const)(
+  'displays the authorized plain text delivered to %s', (role, type, text) => {
+    const info = receipt(role, type, { text, playerIds: [], value: undefined });
+    open([selection(role, { targets: [], information: info, cardStage: 'delivered' })]);
+    expect(screen.getByRole('tabpanel').textContent).toContain(text);
+  });
+
+it('pairs assignments in the chooser’s order, including their latest answer', () => {
+  const action = selection('Kazali', { choiceOperation: 'assign', targets: ['s3', 's2'] });
+  const steps = ['Witch', 'Poisoner'].map((role, i) => selection('Kazali', {
+    id: 'role' + i, stepIndex: i + 1, targets: [], roleTargets: [role],
+    choiceOperation: 'assign', choiceIndex: i + 1, choiceTotal: 2,
+  }));
+  open([action, ...steps]);
+  const panel = screen.getByRole('tabpanel');
+  expect(panel.querySelectorAll('.action-card')).toHaveLength(1);
+  expect(panel.textContent).toMatch(/3号.*女巫.*2号.*投毒者/);
+});
+
 it.each(results)('keeps the %s selection and delivered result in one visual card', (roleId, type, result) => {
   const info = receipt(roleId, type, { playerIds: [], ...result });
   // Native room cards retain both records for command routing and audit history.

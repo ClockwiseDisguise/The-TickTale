@@ -27,7 +27,7 @@ export const psychopath = defineCharacter('psychopath', '精神病患者', {
       if (event.player.seat !== ctx.self.seat || !ctx.ability.active || impaired(ctx)
         || ctx.demonHolder()?.seat === ctx.self.seat) return;
       const opponent = event.nominator?.seat === ctx.self.seat ? 0 : event.nominator?.seat ?? 0;
-      const answers = await ctx.collectChoices({seats: [ctx.self.seat, opponent], mode: 'parallel', visibility: 'sealed',
+      const answers = await ctx.collectChoices({choiceContext: '猜拳', seats: [ctx.self.seat, opponent], mode: 'parallel', visibility: 'sealed',
         prompt: '处决对决：同时选择石头、剪刀或布', questionFor: () => ({type: 'option', options: [
           {id: 'rock', label: '石头'}, {id: 'scissors', label: '剪刀'}, {id: 'paper', label: '布'},
         ]})});

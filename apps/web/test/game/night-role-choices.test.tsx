@@ -32,7 +32,7 @@ it.each([
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
   expect(submit.disabled).toBe(true);
   expect(screen.queryByRole('button', { name: /名玩家|个角色/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: label }));
+  fireEvent.click(screen.getByRole('button', { name: ('ids' in payload ? payload.ids.length : payload.roleIds.length) ? '是' : '否' }));
   expect(begin).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(submit);

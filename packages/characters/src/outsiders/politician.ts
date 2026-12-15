@@ -15,7 +15,7 @@ export const politician = defineCharacter('politician', '政客', {
         return { ...verdict, playerVerdicts: { ...verdict.playerVerdicts, [ctx.self.seat]: 'lose' } };
       }
       const responsible = await ctx.storyteller.decide(booleanRuling(
-        `${ctx.self.seat}号政客是导致自己阵营失败的主要原因吗？`, '是主要原因', '不是主要原因'));
+        `${ctx.self.seat}号政客是导致自己阵营失败的主要原因吗？`, '是', '否'));
       let won = false;
       if (responsible) {
         await ctx.changeAlignment(ctx.self, verdict.winner);

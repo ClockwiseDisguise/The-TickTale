@@ -135,8 +135,10 @@ export const decisionSchema = z.strictObject({
   }
   if ((decision.type === 'chooseOption') !== (decision.options !== undefined) || (decision.group !== undefined && decision.kind !== 'choose')
     || (decision.kind === 'choose' && decision.allowNone && decision.type !== 'chooseRole')
-    || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined || decision.choiceContext !== undefined)
+    || ((decision.choiceOperation !== undefined || decision.choiceIndex !== undefined || decision.choiceTotal !== undefined)
       && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
+    || (decision.choiceContext !== undefined && (decision.kind !== 'choose'
+      || !['choosePlayer', 'chooseRole'].includes(decision.type) && !(decision.type === 'chooseOption' && decision.group)))
     || (decision.choiceIndex !== undefined && decision.choiceTotal !== undefined && decision.choiceIndex > decision.choiceTotal)
     || (decision.grantedByOther && (decision.kind !== 'choose' || !['choosePlayer', 'chooseRole'].includes(decision.type)))
     || (decision.type === 'information') !== !!decision.information || (decision.type === 'registerPlayer') !== !!decision.registration || (decision.type === 'grimoire') !== !!decision.grimoire

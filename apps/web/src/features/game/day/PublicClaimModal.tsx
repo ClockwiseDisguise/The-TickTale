@@ -5,7 +5,7 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
 export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
 
@@ -155,7 +155,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
       ? `${meta.submitLabel}（${teamGuesses.length}人）`
       : meta.submitLabel;
 
-  return <Modal title="发表公开声明" onClose={onClose} footer={<>
+  return <Modal period="day" title="发表公开声明" onClose={onClose} footer={<>
     <button type="button" className="button button--secondary" onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={!canSubmit} onClick={handleSubmit}>
       <Megaphone size={15} aria-hidden="true" />{submitText}
@@ -186,7 +186,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
               <h3>{roleCatalog?.name ?? meta.title}</h3>
               <span className="public-claim-card__timing">{meta.timing}</span>
             </div>
-            <p className="public-claim-card__desc">{meta.prompt.replace('{n}', String(jugglerLimit)).replace('{role}', formula?.name ?? '')}</p>
+            <p className="public-claim-card__desc">{selectedRole === 'Juggler' ? jugglerProgress(jugglerLimit, jugglerGuesses.length) : meta.prompt.replace('{n}', String(jugglerLimit)).replace('{role}', formula?.name ?? '')}</p>
           </div>
         </header>
 

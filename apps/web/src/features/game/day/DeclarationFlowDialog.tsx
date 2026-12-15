@@ -16,12 +16,13 @@ export function DeclarationFlowDialog({ snapshot, presentation, review, outcome,
 }) {
   const revealTime = useRoomTime(now, time => presentation?.stage === 'revealing' ? Math.min(time, presentation.revealAt) : 0);
   if (!presentation) return <DeclarationReviewDialog snapshot={snapshot} review={review} outcome={outcome} send={send} onContinue={onContinue} processingAction={processingAction} begin={begin} picker={picker} now={now} />;
+  const result = presentation.stage === 'revealed' ? presentation.resultText.trim() : '';
   const progress = Math.max(0, Math.min(1, (revealTime - presentation.startedAt) / (presentation.revealAt - presentation.startedAt)));
-  return <Modal title="公开声明" dismissible={false} onClose={() => {}} footer={presentation.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
+  return <Modal period="day" title="公开声明" dismissible={false} onClose={() => {}} footer={presentation.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration" data-publication-stage={presentation.stage}>
       <DeclarationSummary actor={presentation.actor} claim={presentation.claim} snapshot={snapshot} />
       {presentation.stage === 'revealing' ? <div className="declaration-reveal" style={{ '--declaration-progress': progress } as CSSProperties}><span aria-hidden="true" /><p role="status">{revealTime >= presentation.revealAt ? '正在同步结果…' : '正在揭示结果…'}</p></div>
-        : <p className="game-callout" role="status">{presentation.resultText}</p>}
+        : result && !/^(已发生公开声明|声明已公开|猜测已公开|已公开选择座位 \d+)[。！]?$/u.test(result) && <p className="game-callout" role="status">{result}</p>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步公开结果。</p>}
     </div>
   </Modal>;

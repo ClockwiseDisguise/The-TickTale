@@ -21,7 +21,7 @@ async function pair(ctx: PluginContext): Promise<void> {
         await ctx.update(d => { delete d.state.evilTwin; });
         return;
     }
-    const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '镜像双子：选择一名对立阵营玩家成为对立双子', candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
+    const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '邪恶双子：请选择一名对立阵营的玩家成为双子。', candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
     await ctx.update(d => { d.state.evilTwin = { seat: target!.seat, ...(previous?.started || ctx.state.evilTwinStarted===true ? {started:true}: {}) } satisfies TwinRecord; });
 }
 async function recognize(ctx: PluginContext, review = false): Promise<void> {

@@ -49,11 +49,11 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
   return <>
     {note && <div className="voting-action-note">{note}</div>}
     {eligible.length > 0 && <div className="voting-action-controls">
-      <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={nominationCandidates} selected={selected ? [selected] : []}
+      <PlayerSelection snapshot={snapshot} begin={request => begin({ ...request, showAvatars: true })} eligible={eligible} currentCandidates={nominationCandidates} selected={selected ? [selected] : []}
         label="你想提名谁？" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
       <button className="button button--primary voting-action-wide" data-selection-submit disabled={blocked || !selected} onClick={() => {
         if (selected && send({ type: 'nominate', id: selected })) setTarget('');
-      }}>发起提名</button>
+      }}>{selected ? `提名 ${snapshot.seats.find(seat => seat.id === selected)?.number} 号` : '发起提名'}</button>
     </div>}
   </>;
 }

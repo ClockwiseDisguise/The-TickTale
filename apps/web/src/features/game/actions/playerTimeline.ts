@@ -1,5 +1,6 @@
 import type { NightAction } from '../model';
 import type { NightInformation } from '../night/types';
+import { choiceResults, targetThenRole } from './interactionSteps';
 import { organGrinderChoice } from './roleCopy';
 
 export type PlayerTimelineItem = {
@@ -11,16 +12,6 @@ export type PlayerTimelineItem = {
   sourceIds?: readonly string[];
 };
 
-/** These messages answer the actor's own preceding player choice. Notifications do not. */
-const choiceResults: Readonly<Record<string, NightInformation['messageType']>> = {
-  Fortuneteller: 'demonAmongTwo',
-  Chambermaid: 'wokeCount',
-  Ravenkeeper: 'playerRole',
-  Dreamer: 'dreamerRoles',
-  Seamstress: 'sameAlignment',
-};
-const targetThenRole = new Set(['Gambler', 'Cerenovus', 'Pithag', 'Summoner']);
-
 /** Compose authorized records for display; retain raw card IDs for commands and audit. */
 export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): PlayerTimelineItem[] {
   const items = input.filter(item => !(item.action?.information ?? item.information)?.initialIdentity);
@@ -28,6 +19,20 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
   const consumed = new Set<string>();
   for (const item of items) {
     const action = item.action;
+    if (action?.choiceOperation === 'assign' && action.actionId && !action.grantedByOther && action.targets.length) {
+      const roles = items.filter(next => next.phaseKey === item.phaseKey && next.action?.actionId === action.actionId
+        && next.action?.actorId === action.actorId && next.action?.choiceOperation === 'assign' && next.action.choiceIndex
+        && !next.action.grantedByOther && next.action.status !== 'skipped')
+        .sort((a, b) => a.action!.choiceIndex! - b.action!.choiceIndex!);
+      if (roles.length && roles.every((step, i) => step.action!.choiceIndex === i + 1 && step.action!.choiceTotal === action.targets.length)) {
+        const latest = roles.at(-1)!.action!;
+        merged.set(item.id, { ...item, sourceIds: [item.id, ...roles.map(r => r.id)], action: {
+          ...latest, targets: action.targets, assignmentRoles: roles.flatMap(r => r.action!.roleTargets),
+        } });
+        roles.forEach(r => consumed.add(r.id));
+      }
+      continue;
+    }
     // The self target encodes an answer. Keep the original card and its targets, but show the intended choice.
     if (action?.roleId === 'Organgrinder' && action.stage === 'complete' && !action.grantedByOther && !action.information
       && action.content?.type === 'selection' && (action.cardStage === 'accepted' || action.cardStage === 'completed')) {

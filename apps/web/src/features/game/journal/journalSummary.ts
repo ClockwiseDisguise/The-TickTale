@@ -595,6 +595,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const choiceClause = combinedChoicesClause(choiceEvents, reader, roleOverride);
 
   const deaths = eventsOf(entries, 'death.resolved');
+  const firstDeath = deaths[0];
+  if (reader.settlement && deaths.length > 1 && firstDeath && firstDeath.sourceSeat !== null
+    && deaths.every(d => d.sourceSeat === firstDeath.sourceSeat && d.outcome === 'killed' && !d.bypassedPreventions?.length)
+    && entries.every(item => ['action.started', 'action.resolved', 'death.resolved'].includes(item.event.type))) {
+    return subject(firstDeath.sourceSeat, start?.role, reader) + '的能力导致' + joinNames(deaths.map(d => d.seat), reader) + '死亡。';
+  }
   const effectAndStatusParts = summarizeEffectsAndStatuses(entries, reader);
   const privateStateParts = summarizePrivateStates(entries, reader);
   const identityParts = summarizeIdentityAndAlignment(entries, reader);
@@ -739,6 +745,17 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       continue;
     }
 
+    // Public delivery may split a single multi-target action into many rows.
+    if (reader.settlement && event.type === 'death.resolved' && event.sourceSeat !== null && event.outcome === 'killed'
+      && !event.bypassedPreventions?.length && current.actionId && current.actionId === prior.actionId
+      && [...previous.entries, ...row.entries].every(item => item.event.type === 'death.resolved'
+        && item.event.outcome === 'killed' && item.event.sourceSeat === event.sourceSeat && !item.event.bypassedPreventions?.length)) {
+      const all = [...previous.entries, ...row.entries];
+      combined[combined.length - 1] = makeRow(all, seatName(event.sourceSeat, reader) + '的能力导致'
+        + joinNames(eventsOf(all, 'death.resolved').map(d => d.seat), reader) + '死亡。');
+      continue;
+    }
+
     // 1. Dawn phase change + consecutive dawn life announcements:
     const previousFirst = previous.entries[0]!;
     if (row.entries.length === 1 && event.type === 'life.announced'
@@ -749,23 +766,23 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       continue;
     }
 
-    // 2. Nomination + Vote Cast + Vote Settled (expanding hands raised, dead votes, and threshold!):
-    if (event.type === 'vote.settled' && prior.event.type === 'vote.cast' && prior.event.nominee === event.nominee) {
-      const settledText = voteSettledText(event, reader, prior.event);
-      const nomination = combined.at(-2);
-      const nominationEntry = nomination?.entries[0];
-      if (nominationEntry?.event.type === 'nomination.made' && nominationEntry.day === current.day && nominationEntry.phase === current.phase &&
-        nominationEntry.event.nominator === event.nominator && nominationEntry.event.nominee === event.nominee) {
-        combined.pop();
-        combined[combined.length - 1] = makeRow([...nomination!.entries, ...previous.entries, ...row.entries], settledText);
+    // Only collapse adjacent nominations. A trigger (for example a death)
+    // between nomination and voting needs its cause to appear first.
+    if (event.type === 'vote.settled') {
+      const cast = prior.event.type === 'vote.cast' && prior.event.nominee === event.nominee ? prior.event : undefined;
+      const adjacent = combined.at(cast ? -2 : -1);
+      const matches = (entry?: JournalEntry) => entry?.event.type === 'nomination.made'
+        && entry.day === current.day && entry.phase === current.phase
+        && entry.event.nominator === event.nominator && entry.event.nominee === event.nominee;
+      const merge = matches(adjacent?.entries[0]);
+      const separate = reader.settlement && !merge && combined.some(item => matches(item.entries[0]));
+      if (cast || merge || separate) {
+        const joined = [...row.entries];
+        if (cast) joined.unshift(...combined.pop()!.entries);
+        if (merge) joined.unshift(...combined.pop()!.entries);
+        combined.push(makeRow(joined, voteSettledText(event, reader, cast, !separate)));
         continue;
       }
-      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], settledText);
-      continue;
-    }
-    if (event.type === 'vote.settled' && prior.event.type === 'nomination.made' && prior.event.nominee === event.nominee && prior.event.nominator === event.nominator) {
-      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], voteSettledText(event, reader));
-      continue;
     }
 
     // 3. Slayer claim + resolution + matching death announcement:
@@ -833,12 +850,59 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
   return combined;
 }
 
+/**
+ * In the final review a death and the public announcement of that same death
+ * describe one transition. A revival or a new phase starts a new sequence.
+ * Never look outside the authorized entries, or rewrite the original journal.
+ */
+function settlementEntries(entries: readonly JournalEntry[]) {
+  const removed = new Set<string>();
+  const changes = new Map<number, JournalEntry[]>();
+  const executionAtDeath = new Map<string, JournalEntry>();
+  let phase = '';
+  for (const entry of entries) {
+    const period = entry.phase + entry.day;
+    if (period !== phase) { changes.clear(); phase = period; }
+    const event = entry.event;
+    if (event.type === 'rule.applied' && event.rule === 'system-information-requested'
+      || event.type === 'ruling.made' && event.rule === 'freeform' && event.abilityKey === 'decision' && event.answer === true
+      || event.type === 'privateState.changed' && event.state === 'ended' && event.key === 'protection') {
+      removed.add(entry.id);
+      continue;
+    }
+    if (event.type !== 'life.changed' && event.type !== 'life.announced' && event.type !== 'death.resolved' && event.type !== 'execution.resolved') continue;
+    if ('alive' in event && event.alive) { changes.delete(event.seat); continue; }
+    if (event.type === 'death.resolved' && event.outcome !== 'killed' || event.type === 'execution.resolved' && !event.died) continue;
+    const records = changes.get(event.seat) ?? [];
+    records.push(entry);
+    changes.set(event.seat, records);
+    const death = records.find(item => item.event.type === 'death.resolved');
+    const execution = records.find(item => item.event.type === 'execution.resolved');
+    // Execution results arrive after death triggers have settled. Anchor their
+    // summary to the original death, before any resulting chain, for this life only.
+    if (execution && records[0] !== execution) {
+      const first = records[0]!;
+      if (first.event.type !== 'death.resolved' || first.event.tags.includes('execution') && !first.event.bypassedPreventions?.length) {
+        executionAtDeath.set(first.id, execution);
+        removed.add(execution.id);
+      }
+    }
+    if (death || execution) for (const item of records) {
+      if (item.event.type === 'life.changed' || item.event.type === 'life.announced'
+        || execution && item.event.type === 'death.resolved' && item.event.tags.includes('execution') && !item.event.bypassedPreventions?.length)
+        removed.add(item.id);
+    }
+  }
+  return entries.flatMap(item => executionAtDeath.get(item.id) ?? (removed.has(item.id) ? [] : [item]));
+}
+
 /** Input order is delivery order. Correlation never changes or sorts the authoritative journal. */
 export function summarizeJournal(entries: readonly JournalEntry[], reader: JournalReader = {}, history = entries): JournalSummary[] {
   // Older implicit deliveries kept their causal ID only in the presentation.
   const correlate = (entry: JournalEntry): JournalEntry => !entry.actionId && entry.presentation
     ? { ...entry, actionId: entry.presentation.actionId } : entry;
   const source = entries;
+  if (reader.settlement && reader.storyteller) entries = settlementEntries(entries);
   entries = entries.map(correlate);
   history = history === source ? entries : history.map(correlate);
   // Opening identities are sent once per seat before the first night begins.
@@ -889,6 +953,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
+    if (reader.settlement && entry.event.type === 'group-choice.resolved' && entry.event.visibility === 'public')
+      return `public-group:${entry.day}:${entry.phase}:${entry.event.groupId}`;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
 
     if (entry.event.type === 'setup.applied' && entry.event.rule === 'redHerring') return `redHerring:${entry.id}`;
@@ -967,8 +1033,20 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       emitted.add(key);
       const group = groups.get(key)!;
       const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
-        ? { storyteller: reader.storyteller, seatNames: reader.seatNames }
+        ? { storyteller: reader.storyteller, settlement: reader.settlement, seatNames: reader.seatNames }
         : reader;
+      if (key.startsWith('public-group:')) {
+        const choices = eventsOf(group, 'group-choice.resolved');
+        const answers = choices.filter(item => item.value !== undefined);
+        const parts = answers.map(item => {
+          const value = typeof item.value === 'number' ? seatName(item.value, reader) : typeof item.value === 'string'
+            ? ({ join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string, string>)[item.value] : undefined;
+          return seatName(item.seat, reader) + (value ? '选择' + value : '已选择');
+        });
+        if (answers.length < choices.length) parts.push(`${choices.length - answers.length}人未选择`);
+        rows.push(makeRow(group, parts.join('，') + '。'));
+        continue;
+      }
       rows.push(makeRow(group, key === 'opening-identities'
         ? GAME_COPY.journal.initialIdentitiesDealt
         : actionSummary(group, history, effectiveReader)));

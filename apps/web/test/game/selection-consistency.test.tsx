@@ -9,7 +9,7 @@ import { hostSnapshot, pairAction, playerSnapshot, room, targetAction } from '..
 
 afterEach(cleanup);
 
-it.each([['Tinker', '让其死亡'], ['Pacifist', '使其免死']])('submits the explicit %s ruling through the existing player-choice payload', (roleId, label) => {
+it.each([['Tinker', '是'], ['Pacifist', '是']])('submits the explicit %s ruling through the existing player-choice payload', (roleId, label) => {
   const original = targetAction(roleId);
   const action: NightAction = { ...original, targetCount: 1, eligiblePlayers: ['s2'], decision: { ...original.decision!, kind: 'storyteller', type: 'choosePlayer', min: 0, max: 1, candidates: [2] } };
   const send = vi.fn(() => true);

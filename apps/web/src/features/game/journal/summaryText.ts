@@ -7,10 +7,14 @@ import { verdictReasonText } from '@ticktale/characters/journal-text';
 export interface JournalReader {
   selfSeat?: number;
   storyteller?: boolean;
+  settlement?: boolean;
   seatNames?: ReadonlyMap<number, string>;
 }
 
-export const seatName = (seat: number, reader: JournalReader = {}) => playerName(seat, reader.seatNames?.get(seat));
+export const seatName = (seat: number, reader: JournalReader = {}) => {
+  const nickname = reader.seatNames?.get(seat);
+  return playerName(seat, reader.settlement && nickname?.replaceAll(' ', '') === '玩家' + seat ? undefined : nickname);
+};
 export const factionName = (alignment: 'good' | 'evil') => alignment === 'good' ? '善良' : '邪恶';
 export const sentence = (text: string) => `${text.replace(/[。]+$/u, '')}。`;
 export function joinList(items: readonly string[]): string {
@@ -97,7 +101,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       ? alchemistReceipt(message.role, isSelf ? '你' : '自己') : renderInformation(message, name).replace(/[。]+$/u, '');
     case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'teamRecognition': {
-      if (message.audience === 'demon' && displayRole?.toLowerCase() === 'legion') return `同组军团玩家是${names(message.demons.map(player => player.seat))}`;
+      if (message.audience === 'demon' && (message.groupRole === 'legion' || displayRole?.toLowerCase() === 'legion')) return `同组军团玩家是${names(message.demons.map(player => player.seat))}`;
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
       return renderInformation(message, name).replace(/[。]+$/u, '');
     }
@@ -257,6 +261,7 @@ export function voteSettledText(
   event: Extract<JournalEvent, { type: 'vote.settled' }>,
   reader: JournalReader,
   cast?: Extract<JournalEvent, { type: 'vote.cast' }>,
+  includeNomination = true,
 ): string {
   const name = (seat: number) => seatName(seat, reader);
   const outcome = event.invalidated
@@ -271,8 +276,9 @@ export function voteSettledText(
   const thresholdNote = event.votes < event.threshold && !event.invalidated && !event.tied && event.result !== 'passed'
     ? ''
     : `（门槛${event.threshold}票）`;
-  const hands = cast ? `；${voteCastClause(cast, reader)}` : '';
-  return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}，得${event.votes}票${thresholdNote}${hands}。${outcome}。`;
+  const hands = cast && !reader.settlement ? `；${voteCastClause(cast, reader)}` : '';
+  const lead = includeNomination ? `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}，` : name(event.nominee);
+  return `${lead}得${event.votes}票${thresholdNote}${hands}。${outcome}。`;
 }
 
 export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): string {
@@ -417,6 +423,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       if (event.countDelta !== undefined) return `因${who}在场，本局外来者数量${event.countDelta >= 0 ? '增加' : '减少'}${Math.abs(event.countDelta)}名。`;
       return `${who}完成了开局设置${target ? `，目标是${target}` : ''}。`;
     case 'rule.applied':
+      if (event.rule === 'system-information-requested') return '';
       if (event.rule === 'appearedDead') return `${who}触发假死，在场面上表现为死亡。`;
       if (event.rule === 'ballotAdjusted') return event.votesBefore === undefined || event.votesAfter === undefined
         ? `因${who}的能力，本轮${target ? `${target}的` : ''}票重已调整。`

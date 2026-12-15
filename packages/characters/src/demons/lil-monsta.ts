@@ -17,13 +17,13 @@ async function care(ctx: NightContext): Promise<void> {
     if (privateChoice) {
       for (const minion of eligible) {
         const choices = await ctx.collectChoices({seats: [minion.seat], mode: 'sequential', visibility: 'sealed',
-          prompt: '今晚你愿意照看小怪宝吗？', questionFor: () => ({type: 'option',
-            options: [{id: 'yes', label: '照看'}, {id: 'no', label: '不照看'}]})});
+          choiceContext: '照看小怪宝', prompt: '今晚是否愿意照看小怪宝？', questionFor: () => ({type: 'option',
+            options: [{id: 'yes', label: '是'}, {id: 'no', label: '否'}]})});
         if (choices.get(minion.seat) === 'yes') {seat = minion.seat; break;}
       }
     } else if (!magician && minions.length) {
       const choices = await ctx.collectChoices({seats: minions.map(player => player.seat), mode: 'parallel', visibility: 'sealed',
-        shareDrafts: true, prompt: '请选择今晚照看小怪宝的玩家。', questionFor: () => ({type: 'player', candidates})});
+        shareDrafts: true, choiceContext: '提议照看小怪宝', prompt: '请选择今晚照看小怪宝的玩家。', questionFor: () => ({type: 'player', candidates})});
       const values = [...choices.values()];
       if (typeof values[0] === 'number' && values.every(value => value === values[0])) seat = values[0];
     }
@@ -31,7 +31,7 @@ async function care(ctx: NightContext): Promise<void> {
       const limited = magician || privateChoice && eligible.length > 0;
       const prompt = magician ? '请选择一名爪牙照看小怪宝。'
         : limited ? '无人接手。请指定一名爪牙照看小怪宝。' : '请指定今晚照看小怪宝的玩家。';
-      const [picked] = await ctx.storyteller.decide({type: 'choosePlayer', prompt, candidates: limited ? eligible : candidates,
+      const [picked] = await ctx.storyteller.decide({type: 'choosePlayer', choiceContext: '指定照看者', prompt, candidates: limited ? eligible : candidates,
         count: {min: 1, max: 1}});
       seat = picked?.seat;
     } else await confirmAction(ctx, {action: 'caretaking', targets: [seat]});
@@ -47,7 +47,7 @@ async function kill(ctx:NightContext):Promise<void> {
   await ctx.action.run('kill',async()=>{
     const candidates=ctx.players.filter(player=>player.alive).map(playerRef);
     if(!candidates.length)return;
-    const selected=await ctx.storyteller.decide({type:'choosePlayer',prompt:'请选择一名今晚死亡的玩家，也可以不选。',candidates,count:{min:0,max:1}});
+    const selected=await ctx.storyteller.decide({type:'choosePlayer',choiceOperation:'kill',choiceContext:'指定死亡目标',prompt:'请选择今晚死亡的玩家，也可以放弃。',candidates,count:{min:0,max:1}});
     if(ctx.ability.active&&selected[0]) {ctx.attack.record({kind:'attack',targets:[selected[0].seat]});await ctx.kill(selected[0],{tags:['demon-ability'],sourceSeat:ctx.demonHolder()?.seat});}
   });
 }

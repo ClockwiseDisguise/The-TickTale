@@ -4,6 +4,7 @@ import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { remoteWriteBlocked } from '../model';
+import type { NightInformation } from '../night/types';
 import { ChoiceResultCard } from '../night/NightInformation';
 import type { PanelProps } from '../panels/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
@@ -53,15 +54,30 @@ function readVisit(value: unknown, key: Visit['key']): Visit | undefined {
   return visit;
 }
 
+export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKind): boolean {
+  const copy = visits[role];
+  const meta = snapshot.dayAbilities?.find(item => item.role === copy.key);
+  const seat = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
+  // A renewed ability overrides receipts from earlier lifetimes. Older snapshots can
+  // contain the authorized card before (or without) its journal page.
+  if (meta) return meta.remaining <= 0;
+  const delivered = (info?: NightInformation) =>
+    info?.messageType === copy.receipt && (role !== 'Savant' || info.round === snapshot.round);
+  return delivered(snapshot.myAction?.information)
+    || !!snapshot.nightInformation?.some(delivered)
+    || !!snapshot.actionHistory?.some(action => delivered(action.information))
+    || snapshot.journal.some(({ day, event }) =>
+      event.type === 'information.received' && event.recipientSeat === seat?.number && event.actualMessage.type === copy.receipt
+      && (role !== 'Savant' || day === snapshot.round));
+}
+
 export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
   const role = kind ?? snapshot.myRole?.abilityRoleId ?? snapshot.myRole?.roleId;
   const seat = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
   if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat?.alive || !isPrivateVisit(role)) return null;
   const copy = visits[role];
   const meta = snapshot.dayAbilities?.find(item => item.role === copy.key);
-  const used = meta ? meta.remaining <= 0 : snapshot.journal.some(({ day, event }) =>
-    event.type === 'information.received' && event.recipientSeat === seat.number && event.actualMessage.type === copy.receipt
-    && (role !== 'Savant' || day === snapshot.round));
+  const used = visitCompleted(snapshot, role);
   const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${seat.id}:${snapshot.round}:${meta?.epoch ?? 'initial'}`;
   // Preserve each entry point's existing visit window.
   const available = kind ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'

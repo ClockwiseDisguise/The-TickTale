@@ -16,7 +16,8 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
     const targets = content.type === 'selection' ? content.seats : content.type === 'status' ? content.targets ?? [] : [];
     const roles = content.type === 'selection' ? content.roles : content.type === 'status' ? content.roles ?? [] : [];
     const stage = card.stage === 'accepted' && game.phaseCompletions?.some(completion => completion.phaseKey === card.phaseKey) ? 'completed' : card.stage;
-    const actorSeat = card.viewer === 'storyteller' ? card.storytellerDetails.sourceSeat ?? card.actorSeat : card.actorSeat;
+    const actorSeat = card.viewer === 'storyteller' ? card.storytellerDetails.sourceSeat ?? card.actorSeat
+      ?? (card.displayRoleId && card.storytellerDetails.questionKind === 'storyteller' ? 0 : undefined) : card.actorSeat;
     return {
       ...(current ?? { mode: 'M3', stage: 'complete', targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] }),
       id: card.cardId, cardId: card.cardId, eventId: card.eventId, actionId: card.actionId, parentActionId: card.parentActionId,
@@ -40,7 +41,7 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
         ...(card.storytellerDetails.recipientSeat !== undefined ? { cardRecipientId: String(card.storytellerDetails.recipientSeat) } : {}),
         decisionKind: card.storytellerDetails.questionKind, decisionType: card.storytellerDetails.questionType,
         cardReference: card.storytellerDetails.reference,
-        cardActualResult: card.storytellerDetails.actualResult } : {}),
+        relatedEvents: card.storytellerDetails.relatedEvents, cardActualResult: card.storytellerDetails.actualResult } : {}),
       result: content.type === 'status' ? formatActionCopy(content.key, { actor: actorSeat === undefined ? '玩家' : name(actorSeat) })
         : stage === 'completed' ? formatActionCopy('player.night.complete') : stage === 'accepted' ? formatActionCopy('player.accepted')
         : stage === 'delivered' ? formatActionCopy(viewer === 'player' ? 'player.information.delivered' : 'history.sent')

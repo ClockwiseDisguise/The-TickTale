@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
+import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 import { playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -65,22 +66,67 @@ it('opens a revealed player history from the real room table, keeping full actio
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
   expect(within(panel).getByText('自以为是共情者')).toBeTruthy();
-  expect(journalSummaryTexts(panel).some(text => text.includes('玩家1（酒鬼）以共情者身份得知'))).toBe(true);
+  expect(journalSummaryTexts(panel).some(text => text.includes('1号（酒鬼）以共情者身份得知'))).toBe(true);
   expect(within(panel).queryByText(/4票/)).toBeNull();
   expect(screen.getByRole('button', { name: /^1号，/ }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(within(panel).getByRole('button', { name: '查看全局回顾' }));
   expect(journalSummaryTexts(panel).some(text => text.includes('4票'))).toBe(true);
 });
 
-it('locates every seat in a combined nomination and ballot summary without a details control', () => {
+it('shows a concise ballot row without a locate action or a second list of voters', () => {
   openRoom();
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
-  fireEvent.click(within(panel).getByRole('button', { name: /在圆桌上查看.*4票/ }));
-  for (const seat of [2, 3, 4, 7]) {
-    expect(screen.getByRole('button', { name: new RegExp(`^${seat}号，`) }).classList.contains('game-seat--review-related')).toBe(true);
-  }
-  expect(within(panel).queryByText(/查看明细/)).toBeNull();
-  expect(journalSummaryTexts(panel).some(text => text.includes('4票'))).toBe(true);
+  expect(within(panel).queryByRole('button', { name: /在圆桌上查看/ })).toBeNull();
+  const ballot = journalSummaryTexts(panel).filter(text => text.includes('4票'));
+  expect(ballot).toHaveLength(1);
+  expect(ballot[0]).not.toMatch(/举手赞成|玩家2/);
+});
+
+it('folds notifications into the same death but keeps protection, revival and subsequent death', () => {
+  const entries = [
+    journalEntry(1, {type:'death.resolved', seat:1, outcome:'killed', tags:[], sourceSeat:9}, {actionId:'wave'}),
+    journalEntry(2, {type:'life.announced', seat:1, alive:false}),
+    journalEntry(3, {type:'rule.applied', role:'poppygrower', abilityKey:'recognition', rule:'system-information-requested'}),
+    journalEntry(4, {type:'death.resolved', seat:2, outcome:'killed', tags:[], sourceSeat:9}, {actionId:'wave'}),
+    journalEntry(5, {type:'life.announced', seat:2, alive:false}),
+    journalEntry(6, {type:'death.resolved', seat:3, outcome:'prevented', tags:[], sourceSeat:9}),
+    journalEntry(7, {type:'life.changed', seat:1, alive:true}),
+    journalEntry(8, {type:'death.resolved', seat:1, outcome:'killed', tags:[], sourceSeat:9}, {actionId:'next'}),
+    journalEntry(9, {type:'life.announced', seat:1, alive:false}),
+  ];
+  const rows = summarizeJournal(entries, {storyteller:true, settlement:true});
+  expect(rows).toHaveLength(4);
+  expect(rows[0]!.text).toMatch(/1号.*2号.*死亡/);
+  expect(rows[1]!.text).toContain('保护');
+  expect(rows[2]!.text).toContain('复活');
+  expect(rows[3]!.text).toContain('1号');
+  expect(entries).toHaveLength(9);
+});
+
+it('preserves the nomination before a triggered death and shows the tally after it', () => {
+  const phase = { day: 1, phase: 'day' as const };
+  const entries = [
+    journalEntry(1, { type: 'nomination.made', nominator: 1, nominee: 9 }, phase),
+    journalEntry(2, { type: 'death.resolved', seat: 1, outcome: 'killed', tags: [], sourceSeat: 10 }, phase),
+    journalEntry(3, { type: 'vote.cast', nominee: 9, casts: [] }, phase),
+    journalEntry(4, { type: 'vote.settled', nominator: 1, nominee: 9, votes: 6, threshold: 5, tied: false, invalidated: false, result: 'passed' }, phase),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true, settlement: true });
+  expect(rows.map(row => row.text)).toEqual(['1号提名了9号。', expect.stringContaining('死亡'), expect.stringContaining('9号得6票')]);
+  expect(rows[2]!.text).not.toContain('1号提名');
+});
+
+it('places an execution at the original death before the effects it triggered', () => {
+  const phase = { day: 1, phase: 'day' as const };
+  const entries = [
+    journalEntry(1, { type: 'life.changed', seat: 9, alive: false }, phase),
+    journalEntry(2, { type: 'death.resolved', seat: 2, outcome: 'killed', tags: [], sourceSeat: 9 }, phase),
+    journalEntry(3, { type: 'death.resolved', seat: 9, outcome: 'killed', tags: ['execution'], sourceSeat: null }, phase),
+    journalEntry(4, { type: 'execution.resolved', seat: 9, died: true }, phase),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true, settlement: true });
+  expect(rows.map(row => row.text)).toEqual([expect.stringMatching(/9号.*处决/), expect.stringContaining('2号')]);
+  expect(entries[0]!.event.type).toBe('life.changed');
 });
 
 it('clears review selection for a new game and follows newly delivered reveal history', () => {

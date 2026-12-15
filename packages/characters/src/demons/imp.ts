@@ -74,7 +74,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
       }
       const [successor] = await ctx.storyteller.decide({
         type: 'choosePlayer',
-        prompt: '小恶魔自杀了：选择一名爪牙，他变成小恶魔',
+        choiceContext: '选择恶魔接任者', prompt: '请选择一名爪牙接任小恶魔。',
         candidates,
         count: {
           min: 1, max: 1

@@ -127,6 +127,7 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
   if ('type' in answer) return renderInformation(answer, name);
   if ('reference' in answer && 'message' in answer) return `参考：${renderInformation(answer.reference, name)}；实际告知：${renderInformation(answer.message, name)}`;
   if ('message' in answer && 'helpsTeamWin' in answer) return `${renderInformation(answer.message, name)}；${answer.helpsTeamWin ? '有助' : '无助'}当前阵营获胜`;
+  if ('message' in answer && !('truths' in answer)) return renderInformation(answer.message, name);
   if ('message' in answer && 'truths' in answer) return `${renderInformation(answer.message, name)}；真假：${answer.truths.map(truth => truth ? '真' : '假').join('、')}`;
   if ('planId' in answer) return '已选定本次信息与登记依据';
   return [answer.role ? journalRoleName(answer.role) : '', answer.team ? teamNames[answer.team] : '', answer.alignment ? faction(answer.alignment) : ''].filter(Boolean).join('、') || '未指定身份';

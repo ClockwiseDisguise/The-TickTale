@@ -1,4 +1,5 @@
 import type { JsonValue } from '../domain/json.js';
+import type { ActionPresentationRef } from './presentation.js';
 import type { DecisionId } from '../domain/ids.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import { DecisionAbandonedError, type DecisionGateway } from '../ports/decision-gateway.js';
@@ -7,6 +8,8 @@ export type GroupChoiceQuestion =
   | { readonly type: 'option'; readonly options: readonly { readonly id: string; readonly label: string }[] }
   | { readonly type: 'player'; readonly candidates: readonly PlayerRef[] };
 export interface GroupChoiceRequest {
+  /** Safe wording visible to every participant, independent of their own role. */
+  readonly choiceContext?: string;
   readonly seats: readonly number[];
   readonly mode: 'parallel' | 'sequential';
   readonly visibility: 'sealed' | 'public';
@@ -41,6 +44,7 @@ export interface GroupChoiceView {
 }
 /** No clock or voting mutations: the host owns timeout and freezing. */
 export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
+  readonly nextPresentation?: () => ActionPresentationRef;
   readonly gateway: DecisionGateway;
   readonly nextId: () => DecisionId;
   readonly validSeat: (seat: number) => boolean;
@@ -65,7 +69,9 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
     try {
       const id = deps.nextId();
       value = await deps.gateway.open({ id, kind: 'choose', ownerSeat: seat, group,
-        question: { ...wire, ...(seat > 0 ? { actorSeat: seat } : {}), presentation: { actionId: `${id}:action`, groupId: group.id, stepIndex: 0 } },
+        question: { ...wire, ...(seat > 0 ? { actorSeat: seat } : {}),
+          ...(request.choiceContext ? { choiceContext: request.choiceContext } : {}),
+          presentation: deps.nextPresentation?.() ?? { actionId: `${id}:action`, groupId: group.id, stepIndex: 0 } },
         parse: raw => {
           const candidate = question.type === 'player' && Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
           if (question.type === 'option' && typeof candidate === 'string' && question.options.some(option => option.id === candidate)) return candidate;

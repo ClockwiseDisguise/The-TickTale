@@ -7,8 +7,32 @@ import { projectStorytellerQueue } from '../../src/features/game/adapter/project
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { hostSnapshot, room, targetAction } from '../fixtures/snapshots';
 import { confirmationPresentation } from '../../src/features/game/actions/actionReferenceCopy';
+import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
 
 afterEach(cleanup);
+
+it('keeps an unanswered group member actionable and folds only finished replies into their parent', () => {
+  const attack = chosen('attack', 1, { roleId: 'Alhadikhia', targets: ['s3', 's2', 's4'] });
+  const reply = chosen('reply', 2, { actorId: 's3', roleId: 'Alhadikhia', decisionType: 'chooseOption', choiceContext: '生死选择',
+    content: { type:'statement', text:'选择生' }, targets: [] });
+  const waiting = chosen('next', 3, { actorId:'s2', roleId: 'Alhadikhia', decisionType:'chooseOption', choiceContext:'生死选择',
+    targets: [], cardStage:'waitingPlayer', status:'active', stage:'choose' });
+  const timeline = composeStorytellerTimeline([attack, reply, waiting], hostSnapshot().seats);
+  expect(timeline.map(item => item.sourceIds)).toEqual([['attack', 'reply'], ['next']]);
+  expect(timeline[0]!.action.effects).toContain('3号选择生');
+  expect(timeline[1]!.action).toBe(waiting);
+});
+
+it('retains the trigger but removes completed nomination review, usage accounting and bare execution', () => {
+  const status = {type:'status' as const, key:'history.settled' as const};
+  const items = composeStorytellerTimeline([
+    chosen('accept', 1, {cardReference:{action:'accept-nomination'}, decisionType:'confirmation'}),
+    chosen('use', 2, {content:status, decisionType:undefined, relatedEvents:[{type:'rule.applied',rule:'abilityConsumed'}]}),
+    chosen('trigger', 3, {decisionType:'confirmation', cardReference:{action:'virgin-execution'}}),
+    chosen('death', 4, {roleId:'', content:status, decisionType:undefined, cardActualResult:{type:'death.resolved', seat:2, outcome:'killed', tags:['execution']}}),
+  ]);
+  expect(items.map(i => i.id)).toEqual(['trigger']);
+});
 
 function chosen(id = 'choice', stepIndex = 1, patch: Partial<NightAction> = {}): NightAction {
   const { decision: _, ...base } = targetAction();
@@ -36,6 +60,25 @@ function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}
     ...patch });
 }
 const seats = hostSnapshot().seats;
+
+it('keeps the original target and attaches an actual death as its consequence only in the same action', () => {
+  const choice = chosen('bet', 0, { roleId: 'Gambler', targets: ['s3'] });
+  const death = chosen('loss', 1, { roleId: 'Gambler', targets: ['s2'], decisionKind: undefined, decisionType: undefined,
+    cardFamily: 'result', content: { type: 'status', key: 'history.settled', targets: [2] },
+    cardActualResult: { type: 'death.resolved', outcome: 'killed', seat: 2 } });
+  const separate = { ...death, id: 'other', actionId: 'unrelated' };
+  const items = composeStorytellerTimeline([choice, death, separate], seats);
+  expect(items.map(item => item.sourceIds)).toEqual([['bet', 'loss'], ['other']]);
+  expect(items[0]?.action.targets).toEqual(['s3']);
+  expect(items[0]?.action.effects?.join('')).toMatch(/2号.*死亡/);
+});
+
+it('describes a group selection by its purpose even when the player also uses their personal power', () => {
+  const proposal = chosen('care', 0, { roleId: 'Poisoner', content: { type: 'selection', seats: [3], roles: [], prompt: '请选择今晚照看小怪宝的玩家。' },
+    choiceContext: '照看小怪宝' });
+  expect(roleReadOnlyPrompt(proposal, 'player')).toContain('照看小怪宝');
+  expect(roleReadOnlyPrompt(proposal, 'player')).not.toContain('下毒');
+});
 
 it('groups bluff sending with the scheduled Demon action without sharing its choice payload', () => {
   const actions = [

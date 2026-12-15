@@ -23,7 +23,7 @@ type Props = {
 
 export function DeclarationReviewDialog({ snapshot, review, outcome, send, error, onContinue, processingAction, begin, picker, now = Date.now() }: Props) {
   const host = isStoryteller(snapshot);
-  return <Modal title={host ? '白天决策' : '我的声明'} dismissible={false} onClose={() => {}}
+  return <Modal period="day" title={host ? '白天决策' : '我的声明'} dismissible={false} onClose={() => {}}
     footer={outcome && !outcome.allowed && <button type="button" className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration">
       {host ? <>

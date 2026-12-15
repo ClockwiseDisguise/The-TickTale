@@ -30,11 +30,12 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
     return;
   }
   if (!projected.recipientSeats.length) return;
+  const legion = audience === 'demon' && projected.recipientSeats.every(seat => ctx.players.find(p => p.seat === seat)?.role === 'legion');
   const displayPlayer = (seat: number) => ({ seat, alive: ctx.players.find(player => player.seat === seat)?.alive ?? false });
-  const demons = ctx.random.shuffle(projected.demons).map(displayPlayer);
+  const demons = ctx.random.shuffle(legion ? projected.demons.filter(seat => ctx.players.find(p => p.seat === seat)?.role === 'legion') : projected.demons).map(displayPlayer);
   const displayedMinions = ctx.random.shuffle(projected.minions).map(displayPlayer);
   await ctx.storyteller.decide({
-    type: 'freeform', prompt: `${poppyDied ? '罂粟种植者死亡。' : ''}${audience === 'minions' ? '请向爪牙展示恶魔与其他爪牙：' : '请向恶魔展示爪牙：'}`,
+    type: 'freeform', ...(legion ? { reference: { groupRole: 'legion' } } : {}), prompt: legion ? '请向军团展示同组玩家。' : `${poppyDied ? '罂粟种植者死亡。' : ''}${audience === 'minions' ? '请向爪牙展示恶魔与其他爪牙：' : '请向恶魔展示爪牙：'}`,
     form: { type: 'recognition', audience, ...(demons[0] ? { demon: demons[0] } : {}), demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
     schema: { parse(value: unknown) {
       if (value !== true) throw new Error('confirm recognition before sending');
@@ -42,7 +43,7 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
     } },
   });
   await ctx.inform(projected.recipientSeats, {
-    type: 'teamRecognition', audience,
+    type: 'teamRecognition', audience, ...(legion ? { groupRole: 'legion' as const } : {}),
     demons: demons.map(player => ({ seat: player.seat })),
     minions: displayedMinions.map(player => ({ seat: player.seat })),
   });
@@ -88,11 +89,13 @@ export const evilInformation: SystemAbility = {
         run: ctx => recognition(ctx, 'minions', minions.map(player => player.seat), poppyDied),
       });
     }
+    const legion = demons.filter(d => view.players.find(p => p.seat === d.seat)?.role === 'legion').map(d => d.seat);
     for (const demon of demons) {
-      plans.push({
+      const recipients = legion.includes(demon.seat) ? legion : [demon.seat];
+      if (recipients[0] === demon.seat) plans.push({
         key: `recognition:${trigger}`, deliveryKey: `recognition:demon:${demon.seat}`, actorSeat: demon.seat, order: 14,
-        setup: { kind: 'demonRecognition', recipientSeats: [demon.seat] },
-        run: ctx => recognition(ctx, 'demon', [demon.seat], poppyDied),
+        setup: { kind: 'demonRecognition', recipientSeats: recipients },
+        run: ctx => recognition(ctx, 'demon', recipients, poppyDied),
       });
       if (view.nightNumber === 1 && view.allowsBluffs?.(demon.seat) !== false) plans.push({
         key: 'bluffs', actorSeat: demon.seat, order: 14,

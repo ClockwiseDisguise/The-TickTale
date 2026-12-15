@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ownDayAbilityKinds } from '../../src/features/game/day/DayAbilityCard';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
@@ -12,6 +13,18 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('uses private receipts when the journal has not loaded and honors renewed charges', () => {
+  const snapshot = playerSnapshot({ phase: 'day', round: 2, myRole: { roleId: 'Artist', faction: 'good' },
+    journal: [], nightInformation: [{ id: 'a', round: 1, phaseKey: 'D1', channel: 'ability',
+      messageType: 'artistAnswer', sourceRoleId: 'Artist', playerIds: [], text: '是' }] });
+  expect(ownDayAbilityKinds(snapshot)).toEqual([]);
+  expect(ownDayAbilityKinds({ ...snapshot, dayAbilities: [{ role: 'artist', epoch: 'renewed', remaining: 1 }] })).toEqual(['Artist']);
+  const savant = playerSnapshot({ ...snapshot, myRole: { roleId: 'Savant', faction: 'good' },
+    nightInformation: [{ ...snapshot.nightInformation![0]!, messageType: 'savantStatements', sourceRoleId: 'Savant' }] });
+  expect(ownDayAbilityKinds(savant)).toEqual(['Savant']);
+  expect(ownDayAbilityKinds({ ...savant, round: 1 })).toEqual([]);
+});
 
 it('renders Puzzlemaster private visit as a daytime ActionCard in MyRolePanel', () => {
   const send = vi.fn(() => true);
@@ -120,7 +133,7 @@ it('offers the Juggler on the first day of a new ability and caps each batch at 
   const send = vi.fn(() => true);
   const begin: BeginSelection = request => request.complete([request.eligible[0]!]);
   render(<MyRolePanel room={playerRoom} snapshot={base} send={send} begin={begin} now={0} />);
-  expect(screen.getByText(/还可以猜测 1 次/)).toBeTruthy();
+  expect(screen.getByText(/已提交 4 次，草稿 0 次，还可添加 1 次/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选择玩家' }));
   fireEvent.click(screen.getByRole('button', { name: '猜测角色' }));
   fireEvent.click(screen.getByRole('button', { name: '添加' }));
