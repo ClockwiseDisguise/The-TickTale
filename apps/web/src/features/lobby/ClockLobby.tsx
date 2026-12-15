@@ -25,10 +25,10 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
-    { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
-    ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
-    { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
+    { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', shortDescription: '挑选角色，编排专属剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
+    { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', shortDescription: '与真人或 AI 同桌，寻找真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
+    ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '从魔典开始，推演每种可能', description: '配置魔典、切换玩家视角，演练行动与裁决。', shortDescription: '切换玩家视角，演练行动与裁决。', detail: '魔典配置 / 规则推演', action: '打开说书助手', label: '打开说书助手，配置魔典与推演对局', icon: Feather, open: onEnterSinglePlayer }] : []),
+    { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', shortDescription: '查阅角色能力与游戏规则。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
   ];
   const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
   const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
@@ -155,7 +155,10 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
                 </div>}
               </div>
               <div className="clock-story__top"><CardIcon size={20} strokeWidth={1.2} /><span>{item.english}</span></div>
-              <div className="clock-story__copy"><span className="clock-story__caption">{item.caption}</span><h2>{item.name}</h2><p>{item.description}</p>
+              <div className="clock-story__copy">
+                <span className="clock-story__caption">{item.caption}</span>
+                <h2>{item.name}</h2>
+                <p><span className="clock-story__description">{item.description}</span><span className="clock-story__summary">{item.shortDescription}</span></p>
                 <div className="clock-story__bottom">
                   {item.open ? <button type="button" tabIndex={active ? 0 : -1} aria-label={item.label} onClick={event => { if (!active) { event.stopPropagation(); select(index); return; } const route = item.id === 'wiki' ? 'wiki' : item.id === 'simulation' ? 'single-player' : undefined; if (item.id === 'play' && activeRoom) item.open?.(); else leave(() => item.open?.(), route); }}>{item.action}</button>
                     : <div className="clock-story__availability"><Clock3 size={16} strokeWidth={1.4} aria-hidden="true" /><span>{item.action}</span></div>}
