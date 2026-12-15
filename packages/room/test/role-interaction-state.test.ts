@@ -7,6 +7,17 @@ import { actionCardSchema } from '@ticktale/protocol';
 function choice(id = 'choice'): PendingDecision {
   return { id: id as DecisionId, kind: 'choose', ownerSeat: 1, question: { type: 'choosePlayer', roleId: 'ravenkeeper' } };
 }
+it.each(['parallel', 'sequential'] as const)('identifies only parallel response windows for the storyteller (%s)', mode => {
+  const cards = createActionCardState(() => 'witch');
+  const decision = { ...choice(), group: { id: 'window-17', seats: [1, 2], mode, visibility: 'sealed' as const } };
+  cards.opened(decision, { phase: 'night', day: 1 });
+  cards.answered(decision, [2]);
+  const host = actionCardSchema.parse(cards.project({ kind: 'storyteller' })[0]);
+  if (mode === 'parallel') expect(host).toHaveProperty('storytellerDetails.parallelChoiceId', decision.group.id);
+  else expect(host).not.toHaveProperty('storytellerDetails.parallelChoiceId');
+  expect(actionCardSchema.parse(cards.project({ kind: 'player', seat: 1 })[0])).not.toHaveProperty('storytellerDetails');
+});
+
 function delivery(seq: number, event: JournalEntry['event'], overrides: Partial<JournalEntry> = {}): JournalEntry {
   return { id: `entry-${seq}`, seq, day: 1, phase: 'night', category: 'ability',
     audience: { kind: 'seat', seat: 1 }, actionId: 'death-action', event, ...overrides };

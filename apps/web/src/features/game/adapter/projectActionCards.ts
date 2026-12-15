@@ -39,7 +39,7 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       }) } : {}),
       ...(card.viewer === 'storyteller' ? { effects: storytellerDetails(card, id => roleById(uiRole(id))?.name ?? id, name),
         ...(card.storytellerDetails.recipientSeat !== undefined ? { cardRecipientId: String(card.storytellerDetails.recipientSeat) } : {}),
-        preparation: card.storytellerDetails.preparation,
+        preparation: card.storytellerDetails.preparation, parallelChoiceId: card.storytellerDetails.parallelChoiceId,
         decisionKind: card.storytellerDetails.questionKind, decisionType: card.storytellerDetails.questionType,
         cardReference: card.storytellerDetails.reference,
         relatedEvents: card.storytellerDetails.relatedEvents, cardActualResult: card.storytellerDetails.actualResult } : {}),

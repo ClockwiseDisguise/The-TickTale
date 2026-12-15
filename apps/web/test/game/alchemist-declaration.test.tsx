@@ -69,8 +69,12 @@ it('keeps the private effect out of public results and does not invent an extra 
     review={review} send={() => true} begin={() => {}} now={0} />;
   const note = '4 号是间谍，恶魔今晚必须选择这名玩家。';
   const { rerender } = render(card({ reviewEffect: note }));
-  expect(screen.getByLabelText('特殊提示').textContent).toBe(note);
+  expect(screen.getByLabelText('特殊提示').textContent).not.toContain(note);
+  expect(screen.getByText(note)).toBeTruthy();
   expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['驳回', '确认猜测']);
+  const blocked = '炼金术士已中毒，猜对也不会限制恶魔今晚的选择。';
+  rerender(card({ poisoned: true, reviewEffect: blocked }));
+  expect(screen.getByLabelText('特殊提示').textContent).toBe(blocked);
   rerender(card({ poisoned: true }));
   expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
   rerender(<DeclarationSummary actor={1} claim={claim} snapshot={day()} />);

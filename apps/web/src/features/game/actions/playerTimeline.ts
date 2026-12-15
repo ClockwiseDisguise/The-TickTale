@@ -1,6 +1,6 @@
 import type { NightAction } from '../model';
 import type { NightInformation } from '../night/types';
-import { choiceResults, targetThenRole } from './interactionSteps';
+import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
 import { organGrinderChoice } from './roleCopy';
 
 export type PlayerTimelineItem = {
@@ -20,8 +20,8 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
   for (const item of items) {
     const action = item.action;
     if (action?.choiceOperation === 'assign' && action.actionId && !action.grantedByOther && action.targets.length) {
-      const roles = items.filter(next => next.phaseKey === item.phaseKey && next.action?.actionId === action.actionId
-        && next.action?.actorId === action.actorId && next.action?.choiceOperation === 'assign' && next.action.choiceIndex
+      const roles = items.filter(next => next.phaseKey === item.phaseKey && next.action && sameInvocation(next.action, action)
+        && next.action.choiceOperation === 'assign' && next.action.choiceIndex
         && !next.action.grantedByOther && next.action.status !== 'skipped')
         .sort((a, b) => a.action!.choiceIndex! - b.action!.choiceIndex!);
       if (roles.length && roles.every((step, i) => step.action!.choiceIndex === i + 1 && step.action!.choiceTotal === action.targets.length)) {
@@ -44,8 +44,7 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
       || (action.roleId === 'Summoner' && (item.phaseKey !== 'N3' || (action.choiceTotal ?? action.decision?.choiceTotal) === 1))
       || !(action.decision?.type === 'chooseRole' || action.stage === 'complete' && action.roleTargets.length > 0)) continue;
     const selections = items.filter(previous => previous.phaseKey === item.phaseKey && previous.action
-      && previous.action.actionId === action.actionId && previous.action.actorId === action.actorId
-      && previous.action.roleId === action.roleId && previous.action.stage === 'complete'
+      && sameInvocation(previous.action, action) && previous.action.stage === 'complete'
       && !previous.action.grantedByOther && previous.action.status !== 'skipped'
       && previous.action.targets.length > 0 && !previous.action.roleTargets.length && !previous.action.information);
     if (selections.length !== 1 || merged.has(selections[0]!.id)) continue;
@@ -59,7 +58,9 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
     const actionId = item.action?.actionId ?? info?.actionId;
     const selections = info?.channel === 'ability' && actionId
       ? items.filter(previous => previous.phaseKey === item.phaseKey && previous.action?.actionId === actionId
+        && (!item.action || previous.action.groupId === item.action.groupId)
         && previous.action.roleId === info.sourceRoleId && choiceResults[previous.action.roleId] === info.messageType
+        && (info.playerIds.length ? sameTargets(previous.action.targets, info.playerIds) : info.messageType === 'wokeCount')
         && previous.action.stage === 'complete' && previous.action.targets.length > 0
         && previous.action.status !== 'skipped' && !previous.action.information)
       : [];

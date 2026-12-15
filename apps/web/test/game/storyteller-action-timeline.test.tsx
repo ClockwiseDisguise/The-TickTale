@@ -8,6 +8,10 @@ import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { hostSnapshot, room, targetAction } from '../fixtures/snapshots';
 import { confirmationPresentation } from '../../src/features/game/actions/actionReferenceCopy';
 import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
+import { officialCharacters } from '@ticktale/characters';
+import { journalRoleId } from '../../src/features/game/journal/journalRendering';
+import { composePlayerTimeline } from '../../src/features/game/actions/playerTimeline';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
 
 afterEach(cleanup);
 
@@ -22,6 +26,20 @@ it('keeps an unanswered group member actionable and folds only finished replies 
   expect(timeline[0]!.action.outcomes).toContain('3号选择生');
   expect(timeline[0]!.action.effects ?? []).toEqual([]);
   expect(timeline[1]!.action).toBe(waiting);
+});
+
+it('groups finished parallel replies only inside one response window and preserves pending commands', () => {
+  const answer = (id: string, n: number, window?: string) => chosen(id, n, { actorId: 's' + n, roleId: 'Psychopath',
+    parallelChoiceId: window, decisionType: 'chooseOption', choiceContext: '猜拳', content: { type: 'statement', text: n === 1 ? '石头' : '剪刀' } });
+  const first = answer('a', 1, 'pair');
+  const second = answer('b', 2, 'pair');
+  const active = { ...second, stage: 'choose' as const, status: 'active' as const, decision: targetAction().decision };
+  expect(composeStorytellerTimeline([first, active], seats).map(x => x.action.id)).toEqual(['a', 'b']);
+  const result = composeStorytellerTimeline([first, second, answer('c', 3, 'other'), answer('d', 4), answer('e', 5)], seats);
+  expect(result.map(x => x.sourceIds)).toEqual([['a', 'b'], ['c'], ['d'], ['e']]);
+  render(<ActionCard action={result[0]!.action} host snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={0} />);
+  const rows = within(screen.getByLabelText('选择明细')).getAllByRole('listitem');
+  expect(rows.map(row => row.textContent)).toEqual([expect.stringMatching(/1号.*石头/), expect.stringMatching(/2号.*剪刀/)]);
 });
 
 it('retains the trigger but removes completed nomination review, usage accounting and bare execution', () => {
@@ -62,19 +80,85 @@ function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}
 }
 const seats = hostSnapshot().seats;
 
-it('keeps the choice and both private receipts as three steps in a single role tab', () => {
+it('preserves an independent storyteller selection followed by a private message for every registered role', () => {
+  for (const role of officialCharacters) {
+    const common = { roleId: journalRoleId(role.id), actorId: 's1' };
+    const first = chosen('actor', 1, { ...common, targets: ['s2'] });
+    const second = chosen('host', 2, { ...common, decisionKind: 'storyteller', choiceContext: '指定玩家',
+      targets: ['s3'], content: { type: 'selection', seats: [3], roles: [] } });
+    const send = receipt('notice', 3, { ...common, cardRecipientId: 's3',
+      information: { ...receipt().information!, messageType: 'roleInPlay', roleId: common.roleId },
+      content: { type: 'information', message: { type: 'roleInPlay', role: role.id } } });
+    const timeline = composeStorytellerTimeline([first, second, send], seats);
+    expect(timeline.map(item => item.id), role.id).toEqual(['actor', 'host', 'notice']);
+    expect(timeline.flatMap(item => item.action.effects ?? []), role.id).toEqual([]);
+    expect(storytellerTimelineGroups(timeline, seats), role.id).toHaveLength(1);
+  }
+});
+
+it('keeps choices for fake recognition, grants and unrelated subsequent reviews', () => {
+  const minion = chosen('fake', 1, { roleId: 'Lunatic', decisionKind: 'storyteller', targets: ['s3'] });
+  const reveal = receipt('recognition', 2, { roleId: 'Lunatic', cardRecipientId: 's1',
+    information: { ...receipt().information!, messageType: 'evilRecognition', channel: 'setup' } });
+  const gift = chosen('gift', 3, { roleId: 'Boffin', decisionKind: 'storyteller', decisionType: 'chooseRole', targets: [], roleTargets: ['Sailor'] });
+  const confirmation = routine('review', 4, { roleId: 'Boffin', cardReference: { action: 'grantAbility', targets: [4], role: 'sailor' } });
+  const other = { ...gift, id: 'other', actionId: 'other' };
+  expect(composeStorytellerTimeline([minion, reveal, gift, confirmation, other], seats).map(item => item.id))
+    .toEqual(['fake', 'recognition', 'gift', 'review', 'other']);
+  expect(roleReadOnlyPrompt(minion, 'storyteller')).toContain('假爪牙');
+  expect(roleReadOnlyPrompt(gift, 'storyteller')).toContain('为恶魔选定');
+});
+
+it('keeps multiple first-night deliveries in one queue entry without replacing either message', () => {
+  const slot = { id: 'group', night: 1, actorSeat: 2, roleId: 'system-evil-information', state: 'completed' as const,
+    targets: [], roleTargets: [], setup: { kind: 'minionRecognition' as const, recipientSeats: [2, 3] } };
+  const deliveries = ['2', '3'].map((id, index) => receipt('sent-' + id, index, { groupId: slot.id, round: 1, cardRecipientId: id,
+    information: { ...receipt().information!, messageType: 'teamRecognition', channel: 'setup' } }));
+  const queue = projectStorytellerQueue({ actions: [slot] }, deliveries, 1, id => id ?? '');
+  const timeline = composeStorytellerTimeline(queue, seats);
+  expect(timeline.map(item => item.sourceIds)).toEqual([['sent-2', 'sent-3']]);
+  expect(timeline[0]?.action.parallelDeliveries?.map(row => row.recipientId)).toEqual(['2', '3']);
+  expect(storytellerTimelineGroups(timeline, seats)).toHaveLength(1);
+});
+
+it('never substitutes another recipient or a different group for a private answer', () => {
+  const first = chosen('target', 1, { actorId: 's1', roleId: 'Fortuneteller' });
+  const notice = receipt('notice', 2, { actorId: 's1', roleId: 'Fortuneteller', cardRecipientId: 's3' });
+  expect(composeStorytellerTimeline([first, notice], seats)).toHaveLength(2);
+  const entries = [first, { ...notice, groupId: 'other' }].map(action => ({ id: action.id, phaseKey: 'N1' as const, action }));
+  expect(composePlayerTimeline(entries)).toHaveLength(2);
+  expect(composePlayerTimeline([entries[0]!, { id: 'mismatch', phaseKey: 'N1', action: { ...notice,
+    information: { ...notice.information!, playerIds: ['s4', 's5'] } } }])).toHaveLength(2);
+});
+
+it('keeps twin selection separate and displays both private receipts side by side on the second card', () => {
   const pair = chosen('pair', 1, { actorId: 's4', roleId: 'Eviltwin', decisionKind: 'storyteller', targets: ['s2'] });
   const reveal = (to: string, from: string, role: string) => receipt('for-' + to, to === 's4' ? 2 : 3, {
     roleId: to === 's4' ? 'Eviltwin' : '', cardRecipientId: to,
-    information: { ...receipt().information!, messageType: 'playerRole', playerIds: [from], roleId: role },
+    information: { ...receipt().information!, messageType: 'playerRole', playerIds: [from], roleId: role,
+      text: to === 's4' ? '2号的角色是博学者。' : '4号的角色是邪恶双子。' },
   });
   const own = reveal('s4', 's2', 'Savant');
   const other = reveal('s2', 's4', 'Eviltwin');
   const timeline = composeStorytellerTimeline([pair, own, other], seats);
-  expect(timeline.map(item => item.sourceIds)).toEqual([['pair'], ['for-s4'], ['for-s2']]);
-  expect(timeline.map(item => item.action.cardRecipientId)).toEqual([undefined, 's4', 's2']);
+  expect(timeline.map(item => item.sourceIds)).toEqual([['pair'], ['for-s4', 'for-s2']]);
+  expect(timeline[1]!.action.parallelDeliveries?.map(row => [row.recipientId, row.information.roleId]))
+    .toEqual([['s4', 'Savant'], ['s2', 'Eviltwin']]);
   expect(timeline.flatMap(item => item.action.effects ?? [])).toEqual([]);
-  expect(storytellerTimelineGroups(timeline, seats).map(group => group.cards.length)).toEqual([3]);
+  expect(storytellerTimelineGroups(timeline, seats).map(group => group.cards.length)).toEqual([2]);
+  render(<ActionCard action={timeline[1]!.action} host snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={0} />);
+  const rows = within(screen.getByLabelText('送达明细')).getAllByRole('listitem');
+  expect(rows.map(row => row.textContent)).toEqual([expect.stringMatching(/4号.*2号.*博学者/), expect.stringMatching(/2号.*4号.*邪恶双子/)]);
+  expect(screen.queryByLabelText('特殊提示')).toBeNull();
+});
+
+it('does not group a repeated recipient, different message kind, intervening step, failed send or different activation', () => {
+  const a = receipt('a', 1, { cardRecipientId: 's2' });
+  for (const patch of [{ cardRecipientId: 's2' }, { actionId: 'another' }, { groupId: 'another' }, { phaseKey: 'N2' },
+    { stepIndex: 3 }, { cardStage: 'failed' }, { effects: ['实际受到保护'] },
+    { information: { ...a.information!, messageType: 'roleInPlay' } }] as Partial<NightAction>[]) {
+    expect(composeStorytellerTimeline([a, receipt('b', 2, { cardRecipientId: 's3', ...patch })], seats)).toHaveLength(2);
+  }
 });
 
 it('shows the first night control after dealing, then one interactive twin slot alongside passive setup results', () => {

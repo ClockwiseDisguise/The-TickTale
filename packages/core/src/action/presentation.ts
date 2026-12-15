@@ -53,6 +53,8 @@ export type CardContent =
 export interface StorytellerCardDetails {
   /** A choice made while dealing, before the first-night schedule exists. */
   readonly preparation?: true;
+  /** Storyteller only. Sequential questions never share a parallel response window. */
+  readonly parallelChoiceId?: string;
   readonly questionKind?: 'choose' | 'storyteller';
   readonly questionType?: string;
   readonly sourceSeat?: number;

@@ -57,7 +57,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
       header={header} registration={registration} ruling={ruling} snapshot={snapshot} send={send} />;
     return <ActionCard key={processingAction.id} action={processingAction} snapshot={snapshot} host send={send} begin={begin} now={now} />;
   }
-  const { note, options } = declarationRulings(snapshot, role, settling ? undefined : review?.claim);
+  const { note, result, options } = declarationRulings(snapshot, role, settling ? undefined : review?.claim);
   const blocked = submitted || remoteWriteBlocked(snapshot) || settling;
   const preparing = details?.stage === 'preparing';
 
@@ -74,7 +74,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
 
   return <ActionCardShell viewer="storyteller" className="declaration-review"
     header={header}
-    prompt={claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null}
+    prompt={result ?? (claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null)}
     choice={claim && <DeclarationContent claim={claim} seats={snapshot.seats} />}
     hasEffects={!!note}
     effects={<p>{note ?? formatActionCopy('host.no.effects')}</p>}

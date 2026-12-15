@@ -16,8 +16,11 @@ it('distinguishes the rule from the chosen player and explains only an applicabl
   expect(card.targetSeats).toEqual([2]);
   expect(card.roleIds).toEqual([]);
   expect(note({ ...choice, matched: false, impaired: true })).toBeUndefined();
-  expect(note({ ...choice, matched: true })).toContain('不会因此死亡');
+  expect(note({ ...choice, matched: true })).toBeUndefined();
+  expect(review('Leviathan', { ...choice, matched: true }).prompt).toContain('不会因此死亡');
   const banshee = { ...choice, matched: true, role: 'banshee', lethal: true };
+  expect(note(banshee)).toBeUndefined();
+  expect(review('Leviathan', banshee).prompt).toContain('死亡');
   expect(note({ ...banshee, state: 'knownProtected' })).toContain('保护');
   expect(note({ ...banshee, targetEffective: false })).toContain('无法获得额外');
   expect(note({ ...banshee, impaired: true, impairment: 'poisoned' })).toContain('中毒');

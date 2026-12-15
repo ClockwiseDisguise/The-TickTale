@@ -75,7 +75,8 @@ import { SectsDecisionAction } from './SectsDecisionAction';
 import { GroupChoiceAction } from './GroupChoiceAction';
 function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const info = action.information;
-  const source = snapshot.seats.find(seat => seat.id === action.actorId);
+  const parallelChoices = snapshot.viewer === 'storyteller' ? action.parallelChoices : undefined;
+  const source = parallelChoices ? undefined : snapshot.seats.find(seat => seat.id === action.actorId);
   const storytellerActor = action.actorId === '0';
   const content = action.content;
   const specialAction = action.roleId.startsWith('__');
@@ -142,10 +143,32 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
   const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
-  const confirmation = copyViewer === 'storyteller' && action.decisionType === 'confirmation' && action.cardReference
+  const manualReview = action.cardReference && typeof action.cardReference === 'object' && 'manualConfirmation' in action.cardReference
+    && action.cardReference.manualConfirmation === true;
+  const confirmation = copyViewer === 'storyteller' && (action.decisionType === 'confirmation' || manualReview) && action.cardReference
     ? confirmationPresentation(action, source?.number) : undefined;
   const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer' || isPendingSlot(action));
-  const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
+  const deliveries = copyViewer === 'storyteller' ? action.parallelDeliveries : undefined;
+  const seatFor = (id: string) => snapshot.seats.find(seat => seat.id === id || String(seat.number) === id);
+  const rows = deliveries?.map(({ recipientId, information }) => ({ recipientId, text: information.text, roleId: information.roleId }))
+    ?? parallelChoices?.map(({ actorId, text, targets }) => ({ recipientId: actorId, roleId: undefined,
+      text: text ?? targets.map(id => { const seat = seatFor(id); return seat ? playerName(seat.number, seat.name) : id; }).join('、') }));
+  const choice = rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
+    {rows.map(({ recipientId, text, roleId }) => {
+      const recipient = seatFor(recipientId);
+      const role = roleId && roleById(roleId);
+      return <li key={recipientId}>
+        <span className="action-deliveries__recipient">
+          {recipient && <Avatar profile={{ displayName: recipient.name ?? playerName(recipient.number), avatar: recipient.avatar }} size={36} />}
+          <strong>{recipient ? playerName(recipient.number, recipient.name) : recipientId}</strong>
+        </span>
+        <span className="action-deliveries__message">
+          {role && <RoleIcon role={role} size={40} />}
+          <span><GameText text={text} seats={snapshot.seats} /></span>
+        </span>
+      </li>;
+    })}
+  </ul> : ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.empty && !info!.recognition && !info!.playerIds.length && !info!.roleIds?.length && !info!.roleId && !info!.alignment && info!.value === undefined)} />
@@ -167,7 +190,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement' && content?.type !== 'grimoireReceipt';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
-  const common = { header, prompt: waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? promptNode : choice,
+  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? promptNode : choice,
     footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };

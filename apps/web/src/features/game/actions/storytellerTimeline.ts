@@ -1,5 +1,5 @@
 import type { NightAction, Seat, SecretSeat } from '../model';
-import { choiceResults, targetThenRole } from './interactionSteps';
+import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
 import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
 import { playerName } from '../text/playerName';
@@ -23,7 +23,6 @@ const informationQuestions = new Set(['information', 'informationPlan', 'pairInf
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const questionKind = (action: NightAction) => action.decision?.kind ?? action.decisionKind;
 const questionType = (action: NightAction) => action.decision?.type ?? action.decisionType;
-const sameTargets = (before: readonly string[], after: readonly string[]) => before.length === after.length && before.every(id => after.includes(id));
 const roleKey = (id: string) => id.replaceAll('-', '').toLowerCase();
 
 function messageTypes(action: NightAction): string[] {
@@ -176,6 +175,7 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
         const choiceReceipt = current?.choice === 'choosePlayer' && !current.informationQuestion && !!expected
           && matchesChoice(current.action, action, expected, seats, uniqueChoice);
         if (current && !current.delivered && current.action.stage === 'complete'
+          && (!action.cardRecipientId || action.cardRecipientId === (current.action.cardRecipientId ?? current.action.actorId))
           && (current.informationQuestion ? matchesReceipt(current.action, action) : choiceReceipt)) {
           join(current, action); current.delivered = true; consumed.add(action.id);
         } else current = undefined;
@@ -186,7 +186,63 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
     }
   }
   const visible = actions.flatMap(action => consumed.has(action.id) ? [] : [items.get(action.id)!]);
-  return composeActionOutcomes(visible, seats);
+  return composeActionOutcomes(groupParallelChoices(groupDeliveries(visible)), seats);
+}
+
+/** Only combine completed answers from the same parallel window. Never use a
+ * shared label to infer parallelism or read drafts from an open decision. */
+function groupParallelChoices(items: StorytellerTimelineItem[]) {
+  const windows = new Map<string, StorytellerTimelineItem[]>();
+  for (const item of items) {
+    const a = item.action;
+    if (!a.parallelChoiceId || !a.phaseKey) continue;
+    const key = JSON.stringify([a.phaseKey, a.groupId, a.parallelChoiceId]);
+    const window = windows.get(key) ?? [];
+    window.push(item);
+    windows.set(key, window);
+  }
+  const grouped = new Set<StorytellerTimelineItem>();
+  for (const window of windows.values()) {
+    const first = window[0]!;
+    if (window.length < 2 || new Set(window.map(item => item.action.actorId)).size !== window.length
+      || !window.every(({ action: a }) => a.actorId && a.stage === 'complete' && a.status === 'done' && !a.decision
+        && a.cardStage !== 'failed' && !a.effects?.length && !a.information && a.choiceContext === first.action.choiceContext
+        && (a.content?.type === 'statement' || a.content?.type === 'selection' && a.targets.length && !a.roleTargets.length))) continue;
+    first.sourceIds = window.flatMap(item => item.sourceIds);
+    first.action = { ...first.action, parallelChoices: window.map(({ action: a }) => ({
+      actorId: a.actorId, text: a.content?.type === 'statement' ? a.content.text : undefined, targets: a.targets,
+    })) };
+    for (const item of window.slice(1)) grouped.add(item);
+  }
+  return items.filter(item => !grouped.has(item));
+}
+
+/** A private notification may omit its source role. Use its actual action and
+ * ordered delivery steps, never the displayed role, to identify a single send. */
+function groupDeliveries(items: StorytellerTimelineItem[]) {
+  const result: StorytellerTimelineItem[] = [];
+  for (const item of items) {
+    const a = item.action;
+    const previous = result.at(-1);
+    const first = previous?.action;
+    if (previous && first && first.cardStage === 'delivered' && a.cardStage === 'delivered'
+      && first.cardRecipientId && a.cardRecipientId && first.information && a.information
+      && first.information.messageType === a.information.messageType && first.information.channel === a.information.channel
+      && first.phaseKey && first.phaseKey === a.phaseKey && first.groupId === a.groupId
+      && first.actionId && first.actionId === a.actionId && first.stepIndex !== undefined
+      && first.stepIndex + previous.sourceIds.length === a.stepIndex && item.sourceIds.length === 1
+      && (previous.sourceIds.length === 1 || first.parallelDeliveries)
+      && !first.decision && !a.decision && !first.effects?.length && !a.effects?.length) {
+      const rows = first.parallelDeliveries ?? [{ recipientId: first.cardRecipientId, information: first.information }];
+      if (!rows.some(row => row.recipientId === a.cardRecipientId)) {
+        previous.sourceIds = [...previous.sourceIds, ...item.sourceIds];
+        previous.action = { ...first, parallelDeliveries: [...rows, { recipientId: a.cardRecipientId, information: a.information }] };
+        continue;
+      }
+    }
+    result.push(item);
+  }
+  return result;
 }
 
 /** State transitions belong to their initiating step. Keep the original command,
@@ -209,27 +265,21 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
       if (status && !a.decisionType && a.actionId && a.relatedEvents?.some(e => record(e).type === 'identity.changed')
         && items.some(({ action: other }) => other.actionId === a.actionId && other.phaseKey === a.phaseKey
           && other.information?.messageType === 'identity' && other.cardRecipientId && a.targets.includes(other.cardRecipientId))) continue;
-      // A grant selected during setup is shown on the subsequent review with its recipient.
-      if (a.decisionType === 'chooseRole' && a.decisionKind === 'storyteller' && a.roleTargets.length === 1
-        && items.some(({ action: other }) => other.phaseKey === a.phaseKey && other.actorId === a.actorId
-          && other.roleId === a.roleId && record(other.cardReference).action === 'grantAbility'
-          && roleKey(String(record(other.cardReference).role)) === roleKey(a.roleTargets[0]!))) continue;
       if (status && !a.decisionType && (a.relatedEvents?.some(e => record(e).rule === 'abilityConsumed')
         || !a.roleId && death && Array.isArray(outcome.tags) && outcome.tags.includes('execution'))) continue;
     }
     if (status && !a.decisionType && a.cardStage !== 'failed' && (outcome.abilityKey === 'setup'
       || a.cardStage === 'skipped' || (!a.roleId && !death && !a.effects?.length))) continue;
-    // An answered delivery editor is superseded by its receipt. Do not combine
-    // independent decisions, failed sends, or actual deliveries to different seats.
-    if (!a.decision && a.stage === 'complete' && a.status === 'done' && a.actionId && a.decisionKind === 'storyteller'
-      && items.some(({ action: next }) => next.actionId === a.actionId && next.phaseKey === a.phaseKey
+    // Only an empty send editor is redundant once its payload is delivered.
+    if (!a.decision && a.stage === 'complete' && a.status === 'done' && a.decisionKind === 'storyteller'
+      && !a.targets.length && !a.roleTargets.length && !a.information && !a.effects?.length
+      && (a.decisionType === 'textInput' || a.decisionType === 'bluffs')
+      && items.some(({ action: next }) => sameInvocation(a, next) && next.phaseKey === a.phaseKey
         && next.cardStage === 'delivered' && next.stepIndex === (a.stepIndex ?? -2) + 1 && (
           a.decisionType === 'textInput' && ['secretWord', 'secretPhrase'].includes(next.information?.messageType ?? '')
           || a.decisionType === 'bluffs' && next.information?.messageType === 'demonBluffs'
-          || a.decisionType === 'choosePlayer' && a.targets.length === 1 && (next.information?.messageType === 'evilRecognition'
-            || next.information?.messageType === 'roleInPlay' && next.cardRecipientId === a.targets[0])
         ))) continue;
-    if (parent && a.decisionType === 'chooseOption' && a.choiceContext && a.content?.type === 'statement'
+    if (parent && !a.parallelChoiceId && parent.action.decisionType !== 'chooseOption' && a.decisionType === 'chooseOption' && a.choiceContext && a.content?.type === 'statement'
       && !a.decision && a.status === 'done' && a.actorId && parent.action.targets.includes(a.actorId)) {
       const seat = seats.find(s => s.id === a.actorId)?.number ?? a.actorId;
       appendOutcome(parent, item, seat + '号' + a.content.text);
@@ -244,16 +294,10 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
       }
       continue;
     }
-    if (parent && a.choiceContext && a.decisionKind === 'storyteller' && a.stage === 'complete'
-      && a.content?.type === 'selection' && !a.decision && a.targets.length && a.actorId === parent.action.actorId) {
-      const people = a.targets.map(id => (seats.find(s => s.id === id)?.number ?? id) + '号');
-      appendOutcome(parent, item, a.choiceContext + '：' + people.join('、'));
-      continue;
-    }
     // Non-interactive bookkeeping stays in the journal. Never discard an open decision.
     if (status && !death && a.cardStage !== 'failed' && (a.relatedEvents?.length || a.cardStage === 'skipped')
       && !a.decisionType && !a.information && !a.cardActualResult) continue;
-    if (key && !status && !a.information && a.stage === 'complete' && a.status !== 'skipped'
+    if (key && !status && !a.information && !a.parallelChoiceId && a.stage === 'complete' && a.status !== 'skipped'
       && (a.decisionKind || a.content?.type === 'selection')) {
       anchors.set(key, item);
       if (a.actorId) anchors.set(JSON.stringify([key, a.actorId]), item);

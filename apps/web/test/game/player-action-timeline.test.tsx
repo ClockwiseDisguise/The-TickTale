@@ -56,7 +56,8 @@ it('pairs assignments in the chooser’s order, including their latest answer', 
 it.each(results)('keeps the %s selection and delivered result in one visual card', (roleId, type, result) => {
   const info = receipt(roleId, type, { playerIds: [], ...result });
   // Native room cards retain both records for command routing and audit history.
-  open([selection(roleId), selection(roleId, { id: 'delivered', stepIndex: 1, cardStage: 'delivered', targets: [], information: info })]);
+  const targets = roleId === 'Dreamer' || roleId === 'Ravenkeeper' ? ['s2'] : ['s2', 's3'];
+  open([selection(roleId, { targets }), selection(roleId, { id: 'delivered', stepIndex: 1, cardStage: 'delivered', targets: [], information: info })]);
   expect(screen.getByLabelText('当前张数与总张数').textContent).toBe('1 / 1');
   const panel = screen.getByRole('tabpanel');
   expect(within(panel).getByRole('status').textContent).toBe('已收到');

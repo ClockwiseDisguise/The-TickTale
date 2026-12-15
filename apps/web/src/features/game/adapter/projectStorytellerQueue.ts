@@ -73,19 +73,22 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
     };
     if (summary.setup) {
-      // A recognition audience or a bluff send is one display card, irrespective of recipient count.
-      const representative = children.find(card => card.decision) ?? children.findLast(card => card.cardStage === 'delivered' && card.information)
-        ?? children.at(-1) ?? placeholder;
-      const deliveredRecipients = [...new Set(children.filter(card => card.cardStage === 'delivered' && card.information)
-        .flatMap(card => card.cardRecipientId ? [card.cardRecipientId] : []))];
-      const assignment = summary.setup.kind === 'demonBluffs' && assignments.find(card => card.actorId === String(summary.actorSeat));
+      // Keep the real payload for each recipient until the timeline groups the send.
+      // An empty recognition/bluff editor can be replaced once the message arrives.
+      const delivered = children.some(card => card.cardStage === 'delivered' && card.information);
+      const steps = children.filter(card => card.decision || card.information || card.cardStage === 'failed'
+        || card.effects?.length || card.targets.length || card.roleTargets.length
+        || card.decisionType && (!delivered || !['recognition', 'bluffs'].includes(card.decisionType)));
+      const assignment = summary.setup.kind === 'demonBluffs' ? assignments.find(card => card.actorId === String(summary.actorSeat)) : undefined;
       if (!children.length && placeholder.status === 'skipped') continue;
-      result.push({ ...representative, ...setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role),
-        ...(assignment && assignment.groupId ? { groupId: assignment.groupId } : {}), displayId: summary.id, roleId,
-        status: placeholder.status,
-        actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String),
-        ...(deliveredRecipients.length ? { cardRecipientIds: deliveredRecipients } : {}),
-        effects: [...new Set(children.flatMap(card => card.effects ?? []))] });
+      const group = setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role);
+      if (!steps.length) steps.push(children.at(-1) ?? placeholder);
+      for (const step of steps) {
+        result.push({ ...step, ...group, ...(assignment?.groupId ? { groupId: assignment.groupId } : {}),
+          displayId: step === steps[0] ? summary.id : step.id, roleId,
+          status: steps.length === 1 ? placeholder.status : step.status,
+          actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String) });
+      }
     } else if (children.length) {
       if (placeholder.status === 'active' && !children.some(card => ['active', 'delegated'].includes(card.status)))
         result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });

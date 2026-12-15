@@ -17,7 +17,10 @@ export interface NightAction {
   displayId?: string; queueLabel?: string; queueRoleId?: string;
   choiceOperation?: 'exchange' | 'kill' | 'assign'; assignmentRoles?: string[]; choiceIndex?: number; choiceTotal?: number; choiceContext?: string;
   cardRecipientId?: string;
-  cardRecipientIds?: string[];
+  parallelChoiceId?: string;
+  parallelChoices?: readonly { actorId: string; text?: string; targets: string[] }[];
+  /** 只由说书人回看生成，每行保留该收件人实收的信息。 */
+  parallelDeliveries?: readonly { recipientId: string; information: NightInformation }[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
   preparation?: true; decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
   cardReference?: unknown;

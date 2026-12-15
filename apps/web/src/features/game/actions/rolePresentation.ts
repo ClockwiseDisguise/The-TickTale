@@ -238,6 +238,11 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     if (action.grantedByOther && action.decisionType === 'chooseRole') return action.roleTargets.length ? '选择的角色：' : '未选择角色。';
     if (action.choiceOperation === 'assign') return '角色分配结果：';
     if (action.choiceContext && !action.grantedByOther) return action.choiceContext + '：';
+    if (action.decisionKind === 'storyteller' && !action.preparation) {
+      if (normalize(action.roleId) === 'lunatic' && action.decisionType === 'choosePlayer') return '为疯子选定的假爪牙：';
+      if (normalize(action.roleId) === 'boffin' && action.decisionType === 'chooseRole') return '为恶魔选定的能力：';
+      if (normalize(action.roleId) === 'boffin' && action.decisionType === 'choosePlayer') return '获得能力的恶魔：';
+    }
     if (action.decisionKind === 'storyteller' && action.decisionType === 'choosePlayer' && normalize(action.roleId) === 'eviltwin') return '选定的对立双子：';
     if (action.preparation && (action.decisionType === 'choosePlayer' || action.decisionType === 'chooseRole'))
       return presentation?.preparationResult ?? (action.decisionType === 'choosePlayer' ? '开局选定的玩家：' : '开局选定的角色：');

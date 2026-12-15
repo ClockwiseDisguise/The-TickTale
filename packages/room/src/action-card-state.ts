@@ -93,6 +93,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const form = source.form?.type ?? (decision.kind === 'storyteller' && source.type === 'freeform' && source.textInput ? 'textInput' : undefined);
     if (host.viewer === 'storyteller') host.storytellerDetails = { ...host.storytellerDetails,
       ...(clock.preparation ? { preparation: true } : {}),
+      ...(decision.group?.mode === 'parallel' ? { parallelChoiceId: decision.group.id } : {}),
       ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: form ?? source.type };
     const family: CardFamily = form === 'grimoire' || form === 'savantInformation' || form === 'fishermanAdvice' || form === 'textInput' ? 'editor'
       : form === 'confirmation' || form === 'informationPlanFilter' ? 'review'

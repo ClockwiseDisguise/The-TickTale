@@ -20,7 +20,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       || Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
     return known ?? '该角色';
   };
-  const actor = action.cardRecipientIds?.length ? action.cardRecipientIds.map(name).join('、') : action.cardRecipientId ? name(action.cardRecipientId) : '该玩家';
+  const actor = action.cardRecipientId ? name(action.cardRecipientId) : '该玩家';
   const targets = info.playerIds.map(name).join('、');
   const target = info.playerIds[0] ? name(info.playerIds[0]) : '该玩家';
   const roles = info.roleIds?.map(role) ?? [];

@@ -9,7 +9,7 @@ import './action-cards.css';
 
 // Development-only fixtures use the shipped GameRoom and its actual card components.
 // This entry is intentionally absent from the production build inputs.
-const scenes = ['信息登记', '折返选择', '多刀历史', '长文本信息', '玩家时间线', '声明审核', '统一揭示', '声明私密裁量', '教父角色列表', '组合信息', '角色队列', '顺序选择', '保护待裁量', '说书人衔接', '说书人送达', '首夜双子互认'] as const;
+const scenes = ['信息登记', '折返选择', '多刀历史', '长文本信息', '玩家时间线', '声明审核', '统一揭示', '声明私密裁量', '教父角色列表', '组合信息', '角色队列', '顺序选择', '保护待裁量', '说书人衔接', '说书人送达', '首夜双子互认', '双子送达回看'] as const;
 function decision(type: DecisionDto['type'], form: Partial<DecisionDto> = {}): DecisionDto {
   return { id: 'preview-decision', kind: 'storyteller', actorSeat: 1, roleId: 'empath', type,
     prompt: '请告知共情者相邻两名存活玩家中的邪恶数量：', canAnswer: true,
@@ -27,6 +27,21 @@ function fixture(scene: number): RoomSnapshot {
   const plan = { id: 'preview-plan', revision: 1, actionId: 'preview-action', defaultOptionId: 'o0', defaultVariantByOption: { o0: 'v0', o1: 'v1' },
     options: [{ id: 'o0', message: { type: 'evilNeighborCount' as const, count: 0 }, registrationVariantIds: ['v0'] },
       { id: 'o1', message: { type: 'evilNeighborCount' as const, count: 1 }, registrationVariantIds: ['v1'] }] };
+  if (scene === 16) {
+    Object.assign(base.secretSeats[3]!, { trueRole: 'Eviltwin', perceivedRole: 'Eviltwin', trueFaction: 'evil' });
+    Object.assign(base.secretSeats[5]!, { trueRole: 'Savant', perceivedRole: 'Savant', trueFaction: 'good' });
+    const pair: NightAction = { ...active(decision('choosePlayer')), id: 'pair', cardId: 'pair', decision: undefined,
+      roleId: 'Eviltwin', actorId: 's4', round: 1, phaseKey: 'N1', stage: 'complete', status: 'done', canAnswer: false,
+      decisionType: 'choosePlayer', decisionKind: 'storyteller', targets: ['s6'], cardStage: 'accepted' };
+    const notice = (seat: number, other: number, roleId: string, name: string): NightAction => ({
+      ...pair, id: 'notice-' + seat, cardId: 'notice-' + seat, decisionKind: undefined, decisionType: undefined,
+      actorId: seat === 4 ? 's4' : '', roleId: seat === 4 ? 'Eviltwin' : '', stepIndex: seat === 4 ? 1 : 2,
+      cardStage: 'delivered', cardRecipientId: 's' + seat, targets: [],
+      information: { id: 'notice-' + seat, channel: 'ability', sourceRoleId: seat === 4 ? 'Eviltwin' : '', round: 1,
+        messageType: 'playerRole', playerIds: ['s' + other], roleId, text: other + '号 玩家' + other + '的角色是' + name + '。' },
+    });
+    return { ...base, round: 1, queue: [pair, notice(4, 6, 'Savant', '博学者'), notice(6, 4, 'Eviltwin', '邪恶双子')] };
+  }
   if (scene === 15) {
     Object.assign(base.secretSeats[1]!, { trueRole: 'Puzzlemaster', perceivedRole: 'Puzzlemaster' });
     Object.assign(base.secretSeats[3]!, { trueRole: 'Eviltwin', perceivedRole: 'Eviltwin', trueFaction: 'evil' });
@@ -42,16 +57,16 @@ function fixture(scene: number): RoomSnapshot {
   }
   if (scene === 0) return { ...base, queue: [active(decision('informationPlan', { informationPlan: {
     type: 'informationPlan', plan, registrationVariants: [{ id: 'v0', changes: [] }, { id: 'v1', changes: [{ targetSeat: 2, reading: 'alignment', role: 'recluse', team: 'outsider', alignment: 'evil' }] }],
-  } }), { effects: ['2号·玩家2可在本次查询中登记为邪恶。', '真实身份参考：两名邻座均为善良。', '本次规则参考随所选登记依据变化。', '登记仅用于本次查询，不改变真实阵营。', '信息正式送达后不会撤回。'] })] };
+  } }), { effects: ['2号·玩家2登记为邪恶，计数由0变为1。'] })] };
   if (scene === 1) return { ...base, queue: [{ ...targetAction('Fortuneteller'), cardId: 'target-card', phaseKey: 'N2', groupId: 'preview-group', round: 2 }] };
   if (scene === 2) return { ...base, phaseCompletions: [{ phaseKey: 'N2', publicationId: 'preview-N2-complete', completedAt: 1900 }], queue: [2, 3, 4].map((target, i) => ({
     ...active(decision('confirmation')), id: `knife-${i}`, cardId: `knife-${i}`, stepIndex: i, roleId: 'Po',
     stage: 'complete', status: 'done', cardStage: 'settled', canAnswer: false, decision: undefined,
     targets: [`s${target}`], result: '已结算', content: { type: 'selection', seats: [target], roles: [] },
-    effects: i === 0 ? ['2号玩家的保护阻止了本次死亡。'] : ['本次实际死亡结果已记录。'],
+    ...(i === 0 ? { effects: ['2号玩家的保护阻止了本次死亡。'] } : { outcomes: [target + '号死亡'] }),
   })) };
   if (scene === 3) return { ...base, queue: [active(decision('savantInformation', { roleId: 'savant', prompt: '请编写并核定博学者的两条信息：',
-    savantInformation: { type: 'savantInformation', truthPolicy: 'oneTrue' } }), { roleId: 'Savant', effects: ['两条信息应恰好一真一假，真假标注仅说书人可见。'] })] };
+    savantInformation: { type: 'savantInformation', truthPolicy: 'oneTrue' } }), { roleId: 'Savant' })] };
   if (scene === 4) return playerSnapshot({ round: 2, phase: 'night', rolesDealt: true, unifiedActions: true, gameId: 'action-preview', lifecycle: 'running', myRole: { roleId: 'Fortuneteller', faction: 'good' },
     myAction: { ...targetAction('Fortuneteller'), cardId: 'player-target', phaseKey: 'N2', groupId: 'N2', round: 2 },
     actionHistory: [{ ...targetAction('Fortuneteller'), id: 'old-choice', cardId: 'old-choice', actionId: 'player-fortune-n1', phaseKey: 'N1', groupId: 'N1', round: 1,
@@ -78,7 +93,7 @@ function fixture(scene: number): RoomSnapshot {
       type: 'informationPlan', plan: { id: 'fortune-plan', revision: 1, actionId: 'fortune-n2', defaultOptionId: 'no', defaultVariantByOption: {}, options: [
         { id: 'no', message, registrationVariantIds: [] }, { id: 'yes', message: { ...message, yes: true }, registrationVariantIds: [] },
       ] }, registrationVariants: [] }, }), { id: 'fortune-information', cardId: 'fortune-information', actionId: 'fortune-n2', groupId: 'fortune-n2', stepIndex: 2,
-      actorId: '1', roleId: 'Fortuneteller', decisionKind: 'storyteller', decisionType: 'informationPlan', cardStage: 'editing', effects: ['登记依据和信息结果在此卡一次提交。'] });
+      actorId: '1', roleId: 'Fortuneteller', decisionKind: 'storyteller', decisionType: 'informationPlan', cardStage: 'editing' });
     if (scene === 13) return { ...base, queue: [choice, information] };
     const sent = { ...information, decision: undefined, stage: 'complete' as const, status: 'done' as const, cardStage: 'settled' as const, content: { type: 'information' as const, message } };
     const receipt = { ...sent, id: 'fortune-receipt', cardId: 'fortune-receipt', stepIndex: 3, cardStage: 'delivered' as const,

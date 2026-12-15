@@ -19,7 +19,8 @@ const impairedCopy: Partial<Record<PublicClaimRoleId, string>> = {
 };
 
 function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: DeclarationClaim, details: Details) {
-  if (role === 'Alchemist') return isStoryteller(snapshot) ? details.reviewEffect : undefined;
+  if (role === 'Alchemist') return isStoryteller(snapshot) && (details.poisoned || details.drunk || !details.eligible)
+    ? details.reviewEffect : undefined;
   const name = CLAIM_META[role].title;
   if (role === 'Damsel' && claim.type === 'roleGuess' && isStoryteller(snapshot)) {
     const seat = snapshot.seats.find(item => item.number === claim.guesses[0]?.target);
@@ -52,12 +53,15 @@ function registration(plan: Plan, identities: Identity[]): Command['registration
 }
 
 export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRoleId | undefined, claim: DeclarationClaim | undefined): {
-  note?: string; options: Ruling[];
+  note?: string; result?: string; options: Ruling[];
 } {
   const details = snapshot.declarationReviewDetails;
   const label = role ? CLAIM_META[role].confirm : '确认声明';
   if (!role || !claim || !details) return { options: [{ label }] };
   const note = effectNote(snapshot, role, claim, details);
+  if (role === 'Alchemist' && isStoryteller(snapshot) && !note && details.reviewEffect) {
+    return { result: details.reviewEffect, options: [{ label }] };
+  }
   if (role === 'Gossip' && details.eligible && !note) {
     return { options: [{ label: '声明为真', statementTruth: true }, { label: '声明为假', statementTruth: false }] };
   }

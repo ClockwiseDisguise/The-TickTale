@@ -32,8 +32,7 @@ export function confirmationEffect(preview: Record<string, unknown>, name: (seat
       if (preview.targetEffective === false) return preview.lethal
         ? `${subject}即使因此死亡，也无法获得额外的提名和投票机会。`
         : `${subject}的能力受到了干扰，无法正常生效。`;
-      return preview.lethal ? `利维坦选中了${subject}。若她因此死亡，就能发动能力。`
-        : `${subject}可以发动能力，不会因此死亡。`;
+      return;
     }
   }
   const malady = preview.poisoned ? '中毒' : preview.drunk ? '醉酒' : undefined;
