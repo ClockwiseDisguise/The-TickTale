@@ -189,11 +189,9 @@
   .action-deck__scroll { display: none; }
   .action-deck__tabs { gap: 4px; }
   .action-deck__tabs::-webkit-scrollbar { display: none; }
-  .action-deck--roles .action-deck__tabs [role="tab"], .action-deck__overview-node { flex: 1 0 62px; max-width: 82px; gap: 3px; padding: 3px 2px 8px; }
   .action-deck__role-icon, .action-deck__role-icon > .role-icon { width: 26px !important; height: 26px !important; }
   .action-deck__role-icon .role-icon img { width: 24px; height: 24px; }
   .action-deck__number { font-size: .625rem; }
-  .action-deck__name { font-size: .75rem; }
   .action-deck__toolbar { gap: 8px; }
   .action-deck__paging { gap: 6px; }
   .action-deck .action-deck__toolbar .button { padding-inline: 5px; font-size: .75rem; gap: 3px; }
