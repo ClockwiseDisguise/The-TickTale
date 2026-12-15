@@ -126,7 +126,7 @@
 @keyframes clock-hand-arrive { from { transform: rotate(112deg); } to { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: no-preference) {
   .clock-dial[data-entered=true][data-login-turn] > .clock-dial__hand-arrival {
-    animation: clock-login-turn 1680ms linear both;
+    animation: clock-login-turn 2300ms cubic-bezier(.295,0,.545,1) both;
     animation-play-state: var(--clock-ambient-play-state, paused);
   }
   .clock-dial[data-login-turn] .clock-dial__rotor {
@@ -144,9 +144,14 @@
    desktop or mobile bearing and the carousel can take over immediately. */
 @keyframes clock-login-turn {
   0% { transform: rotate(0deg); animation-timing-function: ease-out; }
-  8% { transform: rotate(-2.5deg); animation-timing-function: cubic-bezier(.35,0,.28,1); }
-  83% { transform: rotate(725deg); animation-timing-function: cubic-bezier(.35,0,.3,1); }
-  93% { transform: rotate(719deg); animation-timing-function: ease-in-out; }
+  6% { transform: rotate(-2.5deg); animation-timing-function: cubic-bezier(.35,0,.555,1); }
+  /* Damped oscillation about 720deg. Each 184ms half-cycle retains ~42% of
+     the amplitude. The easing matches acceleration through each reversal. */
+  60% { transform: rotate(725deg); }
+  68% { transform: rotate(717.9deg); }
+  76% { transform: rotate(720.88deg); }
+  84% { transform: rotate(719.63deg); }
+  92% { transform: rotate(720.15deg); animation-timing-function: cubic-bezier(.25,0,.44,1); }
   100% { transform: rotate(720deg); }
 }
 .clock-dial__enamel { position: absolute; inset: 1%; border-radius: 50%; background: radial-gradient(ellipse at 28% 46%, #24343a, #152731 62%, #10212b); box-shadow: inset 6px 1px 12px #07131a70; }
