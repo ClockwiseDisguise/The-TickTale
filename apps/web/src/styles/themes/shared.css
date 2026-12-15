@@ -73,10 +73,10 @@ html body .entry-steps__marker{border-color:var(--stroke)}
 html body .account-main :is(.profile-tabs,.wiki-tabs){background:var(--frame);border:0;border-radius:8px;backdrop-filter:none;padding:0 6px;gap:0}
 html body .account-main :is(.profile-tabs,.wiki-tabs) button{color:#ebe3d3}
 html body .account-main :is(.profile-tabs,.wiki-tabs) button span{color:inherit}
-html body .account-main :is(.profile-tabs,.wiki-tabs) button[aria-selected=true]{color:#f8d49b;border-bottom-color:transparent}
-html body .account-main :is(.profile-tabs,.wiki-tabs) .tab-indicator{background:var(--frame-raised);border-radius:5px}
-html body .account-main :is(.profile-tabs,.wiki-tabs) .tab-indicator::after{background:#e1ba80}
-html body .account-main :is(.profile-tabs,.wiki-tabs) button:is(:hover,:focus-visible){color:#ffe3b2;outline-color:#ffe3b2}
+html body .account-main .motion-tabs button[aria-selected=true]{color:var(--ink1);border-bottom-color:transparent;outline-color:var(--metal)}
+html body .account-main .motion-tabs .tab-indicator{background:var(--panel-surface,var(--surface-tint));border-radius:8px 8px 0 0}
+html body .account-main .motion-tabs .tab-indicator::after{background:var(--metal)}
+html body .account-main :is(.profile-tabs,.wiki-tabs) button:not([aria-selected=true]):is(:hover,:focus-visible){color:#ffe3b2;outline-color:#ffe3b2}
 html body .account-main .profile-data :is(dd,dd>span){color:var(--ink1)}
 html body .account-main .profile-data dt{color:var(--ink2)}
 /* A pale enamel dial in daylight, a charcoal one at night. Illustration is printed in both editions. */
@@ -164,8 +164,6 @@ html[data-theme=light] .clock-focus{ text-shadow:0 1px 4px #fbf4e1,0 0 12px #fbf
 html body .account-main .friends-workspace{background:var(--surface-tint);border:0}
 html body .account-main .friends-tabs{background:var(--frame);border-radius:8px 8px 0 0;border-bottom:none}
 html body .account-main .friends-tabs button{color:#ece5d7}
-html body .account-main .friends-tabs button[aria-selected=true]{color:var(--ink1)}
-html body .account-main .friends-tabs .tab-indicator{background:var(--surface-tint)}
 html body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:var(--frame-raised);--phase-light:var(--frame-ink);color:var(--frame-ink)}
 html body .game-app[data-sky] .mobile-room-header .table-config__popover{--text:var(--ink1);--muted:var(--ink2);--gold:var(--metal);--gold-bright:var(--hot);--line:var(--tone-line)}
 html body .game-app[data-sky] :is(.game-tab-dot,.action-deck__badge){background:#a63e32;color:white}
@@ -185,7 +183,7 @@ html body .wiki-page,html body .wiki-page [data-category]{
  --wiki-tone-line:color-mix(in srgb,var(--wiki-tone) 43%,var(--tone-line))
 }
 html body .wiki-page :is(.wiki-role,.wiki-toc,.wiki-search-box,.wiki-filters>button:not([aria-pressed=true])),
-html body .scripts-page :is(.scripts-hero,.scripts-empty,.script-card,.script-editor__source,.script-editor__shared,.script-editor__search,.script-role-group,.script-role-option,.script-summary,.script-hints,.script-preview,.script-hints__detail,.script-preview__card,.script-editor__mobile-tabs){
+html body .scripts-page :is(.scripts-hero,.scripts-empty,.script-card,.script-editor__source,.script-editor__shared,.script-editor__search,.script-role-group,.script-role-option,.script-summary,.script-hints,.script-preview,.script-hints__detail,.script-preview__card){
  background:var(--surface-tint);border-color:var(--tone-line)
 }
 html body .wiki-page .wiki-role{border:0;border-radius:7px}
@@ -254,15 +252,6 @@ html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-positio
 
 @media (max-width: 900px) {
   html body .account-main .motion-tabs {
-    --tab-accent: var(--metal);
     padding-inline: 0; border-radius: 8px 8px 0 0;
   }
-  html body .account-main .motion-tabs > button[aria-selected=true] {
-    background: var(--panel-surface, var(--surface-tint)); color: var(--ink1);
-    border-radius: 8px 8px 0 0;
-  }
-  .game-app .motion-tabs { --tab-accent: var(--metal); }
-  html body .game-app[data-sky] .motion-tabs > button[aria-selected=true] { background: var(--sheet); }
-  html[data-theme=dark] body .game-app[data-sky=day] .motion-tabs > button[aria-selected=true] { background: var(--day-sheet); }
-  html[data-theme=dark] body .motion-tabs > button[aria-selected=true] { --tab-accent: #ffca55; }
 }

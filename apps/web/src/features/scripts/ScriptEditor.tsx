@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, CopyPlus, Eye, LayoutGrid, LoaderCircle, Save, Search, Trash2, X } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
+import { MotionTabs } from '../../shared/motion';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
@@ -142,14 +143,14 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     </p>}
     {script && script.refCount > 1 && <p className="script-editor__shared">该剧本被 {script.refCount} 人引用，保存时会复制出一份新剧本，新剧本具有不同的 id。</p>}
 
-    <div className="script-editor__mobile-tabs" role="tablist" aria-label="编辑器视图切换">
+    <MotionTabs activeKey={mobilePane} className="script-editor__mobile-tabs" label="编辑器视图切换">
       <button type="button" role="tab" aria-selected={mobilePane === 'pick'} onClick={() => setMobilePane('pick')}>
         <LayoutGrid size={15} aria-hidden="true" />选角
       </button>
       <button type="button" role="tab" aria-selected={mobilePane === 'preview'} onClick={() => setMobilePane('preview')}>
         <Eye size={15} aria-hidden="true" />剧本预览<span>{roles.length}</span>
       </button>
-    </div>
+    </MotionTabs>
 
     <div className="script-editor__layout" data-mobile-pane={mobilePane}>
       <div className="script-editor__main">

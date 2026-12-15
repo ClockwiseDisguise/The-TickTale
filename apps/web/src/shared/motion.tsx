@@ -6,6 +6,18 @@ export function preservePanelViewport(panel: HTMLElement | null) {
   if (panel) panel.style.minHeight = `${Math.ceil(Math.max(0, window.innerHeight - panel.getBoundingClientRect().top))}px`;
 }
 
+/** Keep fractional grid tracks, safe-area padding and scrolled lists in the same coordinates. */
+export function positionTabIndicator(root: HTMLElement, active: HTMLElement, marker: HTMLElement) {
+  const bounds = active.getBoundingClientRect();
+  const start = bounds.left - root.getBoundingClientRect().left - root.clientLeft + root.scrollLeft;
+  // Deep links should open on the selected tab without sliding in from the first one.
+  marker.style.transition = marker.style.transform ? '' : 'none';
+  marker.style.width = `${bounds.width}px`;
+  marker.style.transform = `translateX(${start}px)`;
+  marker.style.opacity = '1';
+  return { start, end: start + bounds.width, width: bounds.width };
+}
+
 /** The indicator moves independently; panels and their in-progress state stay mounted. */
 export function MotionTabs({ activeKey, label, className = '', style, children }: {
   activeKey: string; label: string; className?: string; style?: CSSProperties; children: ReactNode;
@@ -20,17 +32,13 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
       const active = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!active) { marker.style.opacity = '0'; return; }
       root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active ? 0 : -1; });
-      // Compact tabs paint their own selection. Hidden panels have no geometry either.
+      // A hidden room panel gets measured by ResizeObserver when it reappears.
       if (!marker.offsetParent) return;
-      marker.style.width = `${active.offsetWidth}px`;
-      marker.style.transform = `translateX(${active.offsetLeft}px)`;
-      marker.style.opacity = '1';
+      const { start, end, width } = positionTabIndicator(root, active, marker);
       if (root.scrollWidth <= root.clientWidth + 1) return;
-      const start = active.offsetLeft;
-      const end = start + active.offsetWidth;
-      if (start >= root.scrollLeft && end <= root.scrollLeft + root.clientWidth) return;
+      if (start >= root.scrollLeft - 1 && end <= root.scrollLeft + root.clientWidth + 1) return;
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      root.scrollTo({ left: Math.max(0, start - (root.clientWidth - active.offsetWidth) / 2), behavior: reduced ? 'auto' : 'smooth' });
+      root.scrollTo({ left: Math.max(0, start - (root.clientWidth - width) / 2), behavior: reduced ? 'auto' : 'smooth' });
     };
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -56,16 +64,18 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
 }
 
 /** Keep the panel's surface opaque; only its live contents fade in before paint. */
-export function usePanelMotion(ref: RefObject<HTMLElement | null>, activeKey: string) {
+export function usePanelMotion(ref: RefObject<HTMLElement | null>, activeKey: string | null) {
   const previous = useRef(activeKey);
   useLayoutEffect(() => {
     if (previous.current === activeKey) return;
     previous.current = activeKey;
     const element = ref.current;
-    if (!element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const animations = Array.from(element.children, child => child.animate([{ opacity: .65 }, { opacity: 1 }], {
-      duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)',
-    }));
+    if (activeKey === null || !element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const animations = Array.from(element.children)
+      .filter(child => !child.hasAttribute('hidden'))
+      .map(child => child.animate([{ opacity: .65 }, { opacity: 1 }], {
+        duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)',
+      }));
     return () => animations.forEach(animation => animation.cancel());
   }, [activeKey, ref]);
 }

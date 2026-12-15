@@ -185,6 +185,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const [selection, setSelection] = useState<Selection | null>(null);
   const staticTab = selection ? (selection.kind === 'players' ? 'status' : 'script') : requestedStaticTab;
   const activeMobileView = selection && !publicDeclarationOpen ? 'table' : mobileView;
+  const staticHidden = isCompactViewport && activeMobileView !== 'table';
+  const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
   const showSelectionDock = isCompactViewport && !!selection && !selection.finishOnPick && selection.presetSeat === undefined && !publicDeclarationOpen;
   const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
   const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
@@ -210,8 +212,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const staticPanel = useRef<HTMLElement>(null); const dynamicPanel = useRef<HTMLElement>(null); const previousPhase = useRef(snapshot.phase); const previousDay = useRef(snapshot.dayStage);
   const staticContent = useRef<HTMLDivElement>(null); const dynamicContent = useRef<HTMLDivElement>(null);
   const publicSelectionContent = useRef<HTMLDivElement>(null);
-  usePanelMotion(staticContent, staticTab);
-  usePanelMotion(dynamicContent, dynamicTab);
+  usePanelMotion(staticContent, staticHidden ? null : staticTab);
+  usePanelMotion(dynamicContent, dynamicHidden ? null : dynamicTab);
   const navigationFrame = useRef<number | undefined>(undefined);
   const selectionOrigin = useRef<SelectionOrigin | null>(null);
   async function copyRoomCode() {
@@ -625,8 +627,6 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     </span>
   </>;
 
-  const staticHidden = isCompactViewport && activeMobileView !== 'table';
-  const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
   const mobilePanelClass = (inactive: boolean) => isCompactViewport ? inactive ? ' game-box--mobile-hidden' : ' game-box--mobile-active' : '';
   const staticOrder: StaticTab[] = isCompactViewport ? ['status', 'script', 'members'] : ['status', 'members', 'script'];
   const shownTabs = tabs.filter(tab => !isCompactViewport || snapshot.viewer !== 'spectator' || ['vote', 'chat', 'logs', 'settlement'].includes(tab.id));

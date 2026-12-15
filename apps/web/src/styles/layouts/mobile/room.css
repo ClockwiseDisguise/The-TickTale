@@ -193,6 +193,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .mobile-room-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
 
 .mobile-room-nav {
+  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -220,14 +221,18 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   white-space: nowrap;
 }
 .mobile-room-nav > button[aria-current="page"] { color: var(--gold-bright); }
-.mobile-room-nav > button[aria-current="page"]::before {
+/* Use one grid track as the travel distance, including on four-item spectator bars. */
+.mobile-room-nav__indicator {
   position: absolute;
-  top: 0;
-  width: 20px;
+  grid-column: 1 / 2;
+  inset: 0 0 auto;
   height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  content: '';
+  background: linear-gradient(var(--gold-bright) 0 0) center / 20px 100% no-repeat;
+  pointer-events: none; transition-property: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-room-nav__indicator { transition: transform var(--duration-flow) var(--ease-out); }
+  .mobile-room-nav > button { transition: color 160ms ease; }
 }
 .mobile-room-nav__dot {
   position: absolute;

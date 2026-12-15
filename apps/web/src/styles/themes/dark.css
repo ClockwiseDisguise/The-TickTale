@@ -100,25 +100,17 @@ html[data-theme=dark] body .game-app[data-sky] .room-heading .identity-badge--pl
 html[data-theme=dark] body .game-app[data-sky] :is(.room-code,.icon-button):hover:not(:disabled){background-color:#64533620}
 html[data-theme=dark] body .game-app[data-sky] .room-heading :focus-visible{outline-color:var(--frame-metal)}
 /* Match the room tabs: flush first selection, rounded top, straight baseline. */
-html[data-theme=dark] body :is(.account-main .motion-tabs,.welcome-stage .game-tabs,.script-editor__mobile-tabs){
+html[data-theme=dark] body :is(.account-main .motion-tabs,.welcome-stage .game-tabs){
  background:var(--frame);padding-inline:0;border-radius:8px 8px 0 0
 }
-html[data-theme=dark] body .script-editor__mobile-tabs{padding:0;gap:0;border:0}
 html[data-theme=dark] body .welcome-stage .game-box__heading{background:var(--frame);border-radius:8px 8px 0 0}
-html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button{
+html[data-theme=dark] body .welcome-stage .game-tabs>button{
  position:relative;border-radius:8px 8px 0 0;color:var(--frame-ink)
 }
-html[data-theme=dark] body .script-editor__mobile-tabs>button:not([aria-selected=true]):is(:hover,:focus-visible){
- color:var(--frame-metal);outline-color:var(--frame-metal);outline-offset:-3px
+html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]{
+ background:var(--day-sheet);border-radius:8px 8px 0 0;color:var(--ink1)
 }
-html[data-theme=dark] body .account-main .motion-tabs .tab-indicator,
-html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]{
- background:var(--day-sheet);border-radius:8px 8px 0 0
-}
-html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]{
- color:var(--ink1)
-}
-html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]::after{
+html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]::after{
  content:"";display:block;position:absolute;bottom:0;left:min(16px,20%);right:min(16px,20%);height:3px;pointer-events:none
 }
 html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active),
@@ -261,7 +253,7 @@ html[data-theme=dark]:root body .app-header{
  background:#fff8df;border-bottom-color:#f6cc7a
 }
 html[data-theme=dark]:root body :is(.game-app[data-sky] .game-tabs,.account-main .motion-tabs) .tab-indicator:after,
-html[data-theme=dark] body :is(.welcome-stage .game-tabs,.script-editor__mobile-tabs)>button[aria-selected=true]::after{
+html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]::after{
  background:#ffca55
 }
 /* Keep ink and paper together, including the hover and selected states. */
@@ -304,7 +296,6 @@ html[data-theme=dark]:root .game-app[data-sky=day]{
  --sun-a:#e2903d;--sun-b:#edc053;--sun-c:#ede08d;
  --phase-light:#fff9e9;
 }
-html[data-theme=dark] body .game-app[data-sky=day] .game-tabs .tab-indicator{background-color:var(--day-sheet)}
 /* Dark mode uses the game's own .game-seat state rules, including their transitions.
    Only restore the colours that those rules read from the surrounding room. */
 html[data-theme=dark] :is(.game-seat,.seat-ring .seat-name){

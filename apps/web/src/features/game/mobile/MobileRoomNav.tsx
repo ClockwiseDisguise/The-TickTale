@@ -40,6 +40,7 @@ export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSe
   const titleId = useId();
   const open = expanded && !!more?.length && !locked;
   const visibleMore = more?.includes(current as RoomTab) ? current as RoomTab : undefined;
+  const activeIndex = visibleMore ? main.length : main.indexOf(current);
   useEffect(() => { setExpanded(false); }, [locked, snapshot.viewer, snapshot.phase, snapshot.storytellerKind, snapshot.isRoomHost]);
 
   useLayoutEffect(() => {
@@ -73,6 +74,8 @@ export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSe
   };
 
   return <nav aria-label="房间主导航" className={`mobile-room-nav${main.length === 4 && !more ? ' mobile-room-nav--four' : ''}`}>
+    {activeIndex >= 0 && <span className="mobile-room-nav__indicator" aria-hidden="true"
+      style={{ transform: `translateX(${activeIndex * 100}%)` }} />}
     {main.map(destination => {
       const Icon = icons[destination];
       const attention = pending[destination as keyof typeof pending];

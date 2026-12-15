@@ -4,6 +4,7 @@ import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck'
 import { formatActionCopy } from './actionCopy';
 import { ActionIcon } from '../night/ActionIcon';
 import { roleById } from '../../../shared/roles/catalog';
+import { positionTabIndicator } from '../../../shared/motion';
 import { roleTone } from '../text/GameText';
 import './action-cards.css';
 
@@ -14,6 +15,7 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
   const deckId = useId();
   const tabs = useRef(new Map<string, HTMLButtonElement>());
   const tablist = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
   const panels = useRef(new Map<string, HTMLDivElement>());
   const focused = useRef<HTMLElement | undefined>(undefined);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -35,17 +37,19 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
   useLayoutEffect(() => {
     const list = tablist.current;
     const selected = deck.group && tabs.current.get(deck.group.id);
-    if (!list || !selected) return;
+    const marker = indicator.current;
+    if (!list || !selected || !marker) return;
     const reveal = () => {
-      const left = selected.offsetLeft - list.offsetLeft;
-      const right = left + selected.offsetWidth;
-      if (left < list.scrollLeft) list.scrollLeft = left;
-      else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth;
+      if (!marker.offsetParent) return;
+      const { start, end } = positionTabIndicator(list, selected, marker);
+      if (start < list.scrollLeft) list.scrollLeft = start;
+      else if (end > list.scrollLeft + list.clientWidth) list.scrollLeft = end - list.clientWidth;
     };
     reveal();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(reveal);
     observer.observe(list);
+    observer.observe(selected);
     return () => observer.disconnect();
   }, [deck.group?.id, groups.length]);
   useEffect(() => {
@@ -91,7 +95,9 @@ export function ActionDeck<T extends { id: string }>({ groups, current, render, 
             })() : group.label}</button>
           {group.dividerAfter && <span className="action-deck__divider" aria-hidden="true" />}
         </Fragment>;
-      })}</div>
+      })}
+        {deck.group && <span className="action-deck__indicator" ref={indicator} aria-hidden="true" />}
+      </div>
       <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     <div className="action-deck__toolbar">

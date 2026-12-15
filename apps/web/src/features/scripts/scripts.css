@@ -365,17 +365,12 @@
 @media (max-width: 1080px) {
   .scripts-page:has(.script-editor) { width: min(1160px, calc(100% - 40px)); }
   .script-editor__mobile-tabs {
-    display: flex; gap: 8px; padding: 4px;
-    border-radius: 6px; background: rgba(16, 50, 73, 0.56);
-    border: 1px solid rgba(68, 117, 142, 0.22);
+    display: flex; border-radius: 8px 8px 0 0; background: var(--frame);
   }
   .script-editor__mobile-tabs > button {
     flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 38px; border: 0; border-radius: 4px; background: transparent;
-    color: var(--muted); font-size: .9rem;
-  }
-  .script-editor__mobile-tabs > button[aria-selected='true'] {
-    background: rgba(246, 197, 101, 0.14); color: var(--gold-bright);
+    min-height: 44px; border: 0; background: transparent;
+    color: var(--frame-ink); font-size: .9rem;
   }
   .script-editor__mobile-tabs > button span {
     font-size: .75rem; opacity: .85; font-variant-numeric: tabular-nums;

@@ -118,16 +118,16 @@
 .action-deck__scroll { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); transition: color 150ms ease, background 150ms ease; }
 .action-deck__scroll:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-raised) 30%, transparent); color: var(--text); }
 .action-deck__scroll:disabled { opacity: .35; cursor: default; }
-.action-deck__tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+.action-deck__tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 0; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
 .action-deck__tabs::-webkit-scrollbar { height: 3px; }
 .action-deck__tabs::-webkit-scrollbar-track { background: transparent; }
 .action-deck__tabs::-webkit-scrollbar-thumb { border-radius: 999px; background: transparent; }
 .action-deck__tabs:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--gold) 45%, transparent); }
 .action-deck__tabs [role="tab"] { position: relative; flex: 0 0 76px; width: 76px; height: 36px; min-height: 36px; min-width: 0; border: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); padding: 6px 10px; transition: color 150ms ease, background 150ms ease; }
 .action-deck__tabs [role="tab"]:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-raised) 30%, transparent); color: var(--text); }
-.action-deck__tabs [role="tab"]::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background 180ms ease; }
+.action-deck__indicator { position: absolute; left: 0; bottom: 0; height: 2px; opacity: 0; pointer-events: none; transition-property: none; }
+.action-deck__indicator::after { content: ''; display: block; width: 56%; height: 100%; margin: auto; border-radius: 2px 2px 0 0; background: var(--gold-bright); }
 .action-deck__tabs [aria-selected="true"] { color: var(--gold-bright); background: transparent; }
-.action-deck__tabs [aria-selected="true"]::after { background: var(--gold-bright); }
 .action-deck--roles .action-deck__tabs [role="tab"] { flex: 0 0 66px; width: 66px; height: auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 2px 8px; }
 .action-deck__number { font-size: .6875rem; line-height: 1.15; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .action-deck__role-icon { width: 32px; height: 32px; display: grid; place-items: center; }
@@ -204,7 +204,7 @@
   .action-deck--phases .action-deck__tabs::-webkit-scrollbar { display: none; }
   .game-app .action-deck--phases .action-deck__tabs [role="tab"] { font-size: .8125rem; font-weight: 400; color: var(--action-muted); background: transparent; border-radius: 0; }
   .game-app .action-deck--phases .action-deck__tabs [aria-selected="true"] { color: var(--action-gold-bright); background: transparent; }
-  .action-deck--phases .action-deck__tabs [aria-selected="true"]::after { left: calc(50% - 14px); right: calc(50% - 14px); background: var(--action-gold-soft); }
+  .action-deck--phases .action-deck__indicator::after { width: 28px; background: var(--action-gold-soft); }
   .game-app .action-deck--phases .action-deck__toolbar .button { font-weight: 400; border-color: color-mix(in srgb, var(--action-line) 40%, transparent); background: transparent; }
   .game-app .action-deck--phases .action-deck__toolbar .action-deck__return { color: var(--action-muted); }
   .action-radio-list, .action-shell textarea { font-size: 1rem; }
@@ -281,6 +281,7 @@
   .game-app .action-shell > .action-shell__choice.game-stack { padding-block: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .action-deck__indicator { transition: transform var(--duration-flow) var(--ease-out); }
   .action-deck__content > [data-axis="x"] { animation: action-deck-x 240ms cubic-bezier(.16, 1, .3, 1); }
   .action-deck__content > [data-axis="y"] { animation: action-deck-y 240ms cubic-bezier(.16, 1, .3, 1); }
   @keyframes action-deck-x { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
