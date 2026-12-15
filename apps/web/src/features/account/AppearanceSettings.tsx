@@ -1,3 +1,6 @@
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { CompactPicker } from '../../shared/ui/CompactControls';
+import { BUILT_IN_CARD_BACK } from '../../shared/cardBack';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Camera, Frame, Layers, MessageSquare, Moon, Palette, Sun, UserRound } from 'lucide-react';
 import { theme } from '../../shared/theme';
@@ -42,6 +45,7 @@ function ThemeSettings() {
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
 }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const frames = useLiveCatalog(loadFrames, '暂时无法读取头像框列表，请重试。');
   const themes = useLiveCatalog(loadThemes, '暂时无法读取气泡主题列表，请重试。');
   const cardBacks = useLiveCatalog(loadCardBacks, '暂时无法读取卡背列表，请重试。');
@@ -52,6 +56,8 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const equippedFrame = profile.avatarFrameId ? frames.items?.find(frame => frame.id === profile.avatarFrameId) : undefined;
+  const bubble = themes.items?.find(item => item.id === profile.bubbleThemeId);
+  const back = cardBacks.items?.find(item => item.id === profile.cardBackId);
   // 缓存的资料可能引用已被管理员删除的素材，按无框处理。
   const frameSelected = frames.items?.some(frame => frame.id === profile.avatarFrameId) ? profile.avatarFrameId ?? null : null;
   // 同理，目录里不存在的气泡主题按原生气泡处理。
@@ -104,7 +110,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
     <section className="settings-section" aria-labelledby="settings-avatar-title">
       <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
       <div className="settings-avatar-row">
-        <FramedAvatar profile={profile} frame={equippedFrame} size={84} />
+        <FramedAvatar profile={profile} frame={equippedFrame} size={compact ? 44 : 84} />
         <div className="settings-avatar-row__body">
           <p className="settings-section__note">JPG / PNG / GIF / WebP，最大 8MB；保存时会自动裁剪并压缩。</p>
           <button type="button" className="button button--secondary button--small" onClick={() => fileInput.current?.click()}><Camera size={15} />更换头像</button>
@@ -118,44 +124,53 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       </div>
     </section>
 
-    <section className="settings-section" aria-labelledby="settings-frame-title">
-      <div className="settings-section__heading">
-        <h3 id="settings-frame-title"><Frame size={16} />头像框</h3>
-        {frameBusy && <span className="settings-section__status" role="status">正在保存…</span>}
-      </div>
-      <p className="settings-section__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
-      {frames.items === null
-        ? frames.error
-          ? <div className="records-message" role="alert"><p>{frames.error}</p><button type="button" className="button button--secondary" onClick={frames.reload}>重新加载</button></div>
-          : <LoadingDots label="正在读取头像框…" />
-        : <AvatarFrameOptions profile={profile} frames={frames.items} selected={frameSelected} busy={frameBusy} onChoose={next => void chooseFrame(next)} />}
-    </section>
+    <CompactPicker title="头像框" icon={<Frame size={16} />} busy={frameBusy} current={frames.error ? '读取失败' : !frames.items ? '读取中…' : equippedFrame?.name ?? '无框'}
+      preview={<FramedAvatar profile={profile} frame={equippedFrame} size={30} />}>
+      <section className="settings-section" aria-labelledby="settings-frame-title">
+        <div className="settings-section__heading">
+          <h3 id="settings-frame-title"><Frame size={16} />头像框</h3>
+          {frameBusy && <span className="settings-section__status" role="status">正在保存…</span>}
+        </div>
+        <p className="settings-section__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
+        {frames.items === null
+          ? frames.error
+            ? <div className="records-message" role="alert"><p>{frames.error}</p><button type="button" className="button button--secondary" onClick={frames.reload}>重新加载</button></div>
+            : <LoadingDots label="正在读取头像框…" />
+          : <AvatarFrameOptions profile={profile} frames={frames.items} selected={frameSelected} busy={frameBusy} onChoose={next => void chooseFrame(next)} />}
+      </section>
+    </CompactPicker>
 
-    <section className="settings-section" aria-labelledby="settings-theme-title">
-      <div className="settings-section__heading">
-        <h3 id="settings-theme-title"><MessageSquare size={16} />气泡主题</h3>
-        {themeBusy && <span className="settings-section__status" role="status">正在保存…</span>}
-      </div>
-      <p className="settings-section__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
-      {themes.items === null
-        ? themes.error
-          ? <div className="records-message" role="alert"><p>{themes.error}</p><button type="button" className="button button--secondary" onClick={themes.reload}>重新加载</button></div>
-          : <LoadingDots label="正在读取气泡主题…" />
-        : <BubbleThemeOptions themes={themes.items} selected={themeSelected} busy={themeBusy} onChoose={next => void chooseTheme(next)} />}
-    </section>
+    <CompactPicker title="气泡主题" icon={<MessageSquare size={16} />} busy={themeBusy} current={themes.error ? '读取失败' : !themes.items ? '读取中…' : bubble?.name ?? '原生气泡'}
+      preview={bubble && <img src={bubble.url} alt="" />}>
+      <section className="settings-section" aria-labelledby="settings-theme-title">
+        <div className="settings-section__heading">
+          <h3 id="settings-theme-title"><MessageSquare size={16} />气泡主题</h3>
+          {themeBusy && <span className="settings-section__status" role="status">正在保存…</span>}
+        </div>
+        <p className="settings-section__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
+        {themes.items === null
+          ? themes.error
+            ? <div className="records-message" role="alert"><p>{themes.error}</p><button type="button" className="button button--secondary" onClick={themes.reload}>重新加载</button></div>
+            : <LoadingDots label="正在读取气泡主题…" />
+          : <BubbleThemeOptions themes={themes.items} selected={themeSelected} busy={themeBusy} onChoose={next => void chooseTheme(next)} />}
+      </section>
+    </CompactPicker>
 
-    <section className="settings-section" aria-labelledby="settings-card-back-title">
-      <div className="settings-section__heading">
-        <h3 id="settings-card-back-title"><Layers size={16} />卡背</h3>
-        {cardBackBusy && <span className="settings-section__status" role="status">正在保存…</span>}
-      </div>
-      <p className="settings-section__note">卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。</p>
-      {cardBacks.items === null
-        ? cardBacks.error
-          ? <div className="records-message" role="alert"><p>{cardBacks.error}</p><button type="button" className="button button--secondary" onClick={cardBacks.reload}>重新加载</button></div>
-          : <LoadingDots label="正在读取卡背…" />
-        : <CardBackOptions cardBacks={cardBacks.items} selected={cardBackSelected} busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} />}
-    </section>
+    <CompactPicker title="卡背" icon={<Layers size={16} />} busy={cardBackBusy} current={cardBacks.error ? '读取失败' : !cardBacks.items ? '读取中…' : back?.name ?? '内置卡背'}
+      preview={<img src={back?.url ?? BUILT_IN_CARD_BACK} alt="" />}>
+      <section className="settings-section" aria-labelledby="settings-card-back-title">
+        <div className="settings-section__heading">
+          <h3 id="settings-card-back-title"><Layers size={16} />卡背</h3>
+          {cardBackBusy && <span className="settings-section__status" role="status">正在保存…</span>}
+        </div>
+        <p className="settings-section__note">卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。</p>
+        {cardBacks.items === null
+          ? cardBacks.error
+            ? <div className="records-message" role="alert"><p>{cardBacks.error}</p><button type="button" className="button button--secondary" onClick={cardBacks.reload}>重新加载</button></div>
+            : <LoadingDots label="正在读取卡背…" />
+          : <CardBackOptions cardBacks={cardBacks.items} selected={cardBackSelected} busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} />}
+      </section>
+    </CompactPicker>
 
     <LobbyViewSettings />
     <MascotSettings />

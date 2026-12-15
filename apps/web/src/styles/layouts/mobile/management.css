@@ -1,0 +1,106 @@
+/* One label/value row per preference. Catalog previews belong inside the picker. */
+.account-main .settings-appearance { gap: 0; }
+.settings-body .settings-panel-header { display: none; }
+.settings-body .settings-section { padding-block: 13px; border-color: var(--compact-rule); }
+.settings-body .settings-panel-header + .settings-section { border: 0; padding-top: 0; }
+.settings-body .settings-section__heading h3 { font-size: var(--compact-type); }
+.settings-appearance .settings-inline-row__copy { flex: 1 1 auto; }
+.settings-appearance :is(.settings-inline-row:has(.theme-options), .settings-section:has(.settings-avatar-row)) {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.settings-appearance :is(.theme-options, .settings-avatar-row) { width: auto; margin: 0; }
+.settings-appearance .theme-options span { min-height: 30px; padding: 4px 10px; font-size: .8125rem; }
+.settings-appearance .settings-avatar-row { flex-direction: row; gap: 10px; align-items: center; }
+.settings-appearance :is(.settings-avatar-row, .settings-inline-row:has(.theme-options)) .settings-section__note { display: none; }
+.settings-appearance .settings-avatar-row__body { display: flex; }
+.settings-appearance .settings-picker {
+  width: 100%; min-height: 52px; border-top: 1px solid var(--compact-rule); border-radius: 0;
+}
+.settings-picker > svg:first-child { color: var(--metal); }
+.settings-picker strong { font-weight: 500; margin-inline-end: auto; flex: none; }
+.settings-picker img { width: 34px; height: 34px; object-fit: contain; }
+.settings-picker > span:not(.framed-avatar) { color: var(--ink2); font-size: .8125rem; overflow-wrap: anywhere; }
+.settings-catalog .settings-section { padding: 0; border: 0; }
+.settings-catalog .settings-section__heading h3 { display: none; }
+.settings-catalog :is(.card-back-options,.avatar-frame-options) { grid-template-columns: repeat(auto-fit, minmax(min(92px, 100%), 1fr)); }
+.settings-appearance .profile-visibility-options { width: auto; }
+.account-main .settings-body .profile-visibility-options button { white-space: nowrap; min-height: 32px; padding-block: 4px; }
+.account-main .settings-body .settings-section__note { margin-block: 6px 10px; }
+.settings-body .settings-section__heading h3 { margin: 0; }
+.settings-body .mascot-settings__controls { min-width: 0; }
+.settings-body .ai-model-entry { padding: 0; border: none; background: transparent; }
+.settings-body .ai-model-list { gap: 0; }
+.settings-body .ai-model-entry .game-disclosure__body { display: grid; gap: 12px; }
+.settings-body .ai-model-entry__fields { grid-template-columns: minmax(0, 1fr); }
+.account-main .ai-model-entry .icon-button, .account-main .compact-more { min-width: 44px; min-height: 44px; }
+.account-main .ai-model-entry__actions { gap: 0; }
+.model-choice .compact-link { width: 100%; border-bottom: 1px solid var(--compact-rule); }
+.model-choice .compact-link > span { flex: none; }
+.model-choice .compact-link > strong { margin-left: auto; font-weight: 400; color: var(--hot); overflow-wrap: anywhere; }
+
+/* Management lists keep secondary actions in the existing modal stack. */
+.admin-page .admin-layout { gap: 10px; }
+.admin-page .admin-module-trigger { min-height: 44px; border-radius: 0; border: none; padding: 0; background: transparent; }
+.admin-page .admin-body .admin-section-heading:not(:has(button)) { display: none; }
+.admin-page .admin-body .admin-filters {
+  flex-wrap: nowrap; align-items: center; padding: 0; margin: 0; border: 0; background: transparent; gap: 8px;
+}
+.admin-page .admin-body .admin-filters .field:has(.admin-search) { flex: 1; min-width: 0; }
+.admin-filters .field:has(.admin-search) .field__label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.admin-page .admin-filters .compact-link { flex: none; gap: 4px; font-size: .8125rem; }
+.admin-page .admin-filters .refresh-button { flex: none; min-width: 44px; min-height: 44px; padding: 6px; margin-left: auto; }
+.admin-page .admin-search { flex-wrap: nowrap; gap: 2px; }
+.admin-page .admin-search .button { width: 34px; padding: 5px; }
+.admin-page .admin-search input[type=search] { min-height: 34px; padding: 4px 7px; }
+.admin-page .admin-filters .admin-search { align-items: center; gap: 6px; }
+.account-main .management-row { width: 100%; padding-block: 12px; min-height: 64px; }
+.management-row > span:has(> strong) { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.management-row strong, .management-row small { overflow-wrap: anywhere; }
+.management-row small { font-size: .78rem; color: var(--ink2); }
+.management-row > small { flex: none; }
+.admin-page .admin-resources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(125px,100%), 1fr)); gap: 12px; }
+.admin-page .admin-resources > li { min-width: 0; padding: 0; border: 0; }
+.account-main .resource-tile { width: 100%; height: 100%; flex-direction: column; justify-content: center; background: var(--raised); border-radius: 7px; padding: 12px 6px; }
+.resource-tile strong { display: grid; justify-items: center; gap: 5px; text-align: center; font-size: .8125rem; overflow-wrap: anywhere; max-width: 100%; }
+.resource-tile .admin-status { margin-left: 0; }
+.admin-body .status-grid { display: block; }
+.status-grid .compact-group .status-card { padding: 0; background: none; border: 0; }
+.status-grid .compact-group .status-card header { display: none; }
+.admin-body .compact-group .admin-filter-card { margin: 0; padding: 0; border: 0; background: none; }
+.admin-body .compact-group .trace-filters .field:has(.compact-options) { grid-column: 1 / -1; }
+.admin-body :is(.preset-rows,.trace-results,.invitation-rows) { border: none; margin-top: 0; }
+.admin-body :is(.preset-rows,.trace-results,.invitation-rows) :is(table,tbody) { display: block; min-width: 0; width: 100%; }
+.admin-body :is(.preset-rows,.trace-results,.invitation-rows) thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.admin-body :is(.preset-rows,.trace-results,.invitation-rows) tr {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 5px 8px; padding-block: 12px; border-bottom: 1px solid var(--compact-rule);
+}
+.admin-body :is(.preset-rows,.trace-results,.invitation-rows) td {
+  display: block; width: auto; min-width: 0; max-width: none; border: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; font-size: .8125rem;
+}
+.admin-body .trace-results tr { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.trace-results td:nth-child(2), .preset-rows td:first-child { grid-area: 1 / 1; }
+.trace-results td:nth-child(5), .preset-rows td:nth-child(5) { grid-area: 1 / 2; text-align: end; }
+.trace-results td:nth-child(6), .invitation-rows td:nth-child(4) { grid-column: 1 / -1; }
+.preset-rows td:nth-child(2) { grid-column: 1 / -1; }
+.preset-rows td:last-child { grid-area: 3 / 2 / 5; }
+.invitation-rows td:last-child { grid-area: 2 / 2; }
+.admin-body .trace-results .admin-table__actions { grid-column: 2; text-align: end; }
+
+.settings-appearance .lobby-view-settings .settings-section__heading,
+.settings-appearance .lobby-view-settings .settings-section__note,
+.settings-appearance .mascot-settings .mascot-settings__note { display: none; }
+.settings-body .settings-appearance .compact-group > .game-disclosure__body > section { border: 0; padding: 0; }
+.settings-body .settings-appearance .lobby-view-settings .settings-inline-row { flex-direction: column-reverse; align-items: stretch; }
+.settings-appearance .lobby-view-settings .profile-visibility-options { display: grid; grid-template-columns: 1fr 1fr; }
+.settings-body .settings-appearance .mascot-settings .settings-inline-row { gap: 10px; }
+.settings-appearance .mascot-settings__controls { width: 100%; }
+.settings-appearance .mascot-settings__row { width: 100%; justify-content: space-between; }
+.settings-appearance .mascot-settings__row .profile-visibility-options { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
+.settings-appearance .mascot-settings__row button { padding-inline: 2px; }
+.settings-page .settings-appearance .compact-group .game-disclosure__title { display: flex; gap: 8px; align-items: center; }
+.settings-appearance .compact-group .game-disclosure__title svg { color: var(--metal); }
+.settings-appearance .settings-section__heading > h3 { font-weight: 500; font-size: .875rem; }
+.settings-appearance .settings-picker > strong { display: inline-flex; gap: 8px; align-items: center; }
+.settings-appearance .settings-picker > strong svg { color: var(--metal); }
+.settings-body .settings-appearance .settings-picker > .framed-avatar { margin-left: auto; }
+.admin-page .admin-search input::placeholder { font-size: .8125rem; }

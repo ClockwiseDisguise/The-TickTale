@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { CompactGroup, CompactMenu } from '../../../shared/ui/CompactControls';
+import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
+import { speechPresets } from './AiSpeechField';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TIME_FIELDS, type CustomScriptDto, type ScriptDto } from '@ticktale/protocol';
-import { AlertTriangle, BookOpen, Bot, Check, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BookOpen, Bot, Check, ChevronRight, Minus, Plus, RefreshCw } from 'lucide-react';
 import { CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { Modal } from '../../../shared/ui/Modal';
 import { Field } from '../../../shared/ui/Field';
 import { scriptsApi } from '../../scripts/transport';
 import { notify } from '../../../shared/ui/useToast';
@@ -29,6 +33,7 @@ export function StorytellerModeSection({ snapshot, disabled, send, canTakeStoryt
   disabled: boolean;
   send: SendCommand;
 }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const isAi = snapshot.storytellerKind === 'ai';
   const failed = isAi && snapshot.storytellerControl?.status === 'failed';
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
@@ -56,8 +61,8 @@ export function StorytellerModeSection({ snapshot, disabled, send, canTakeStoryt
           : '准备阶段可由真人主持并手动预设角色，或一键交由 AI 说书人主持。'}
       </p>
       {showSwitch && <div className="button-row">
-        {canTakeStoryteller && onTakeStoryteller && <button type="button" className="button button--secondary" disabled={disabled} onClick={onTakeStoryteller}>由我主持</button>}
-        {canUseAiStoryteller && onUseAiStoryteller && <button type="button" className="button button--secondary" disabled={disabled} onClick={onUseAiStoryteller}>交给 AI 说书人</button>}
+        {canTakeStoryteller && onTakeStoryteller && <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={disabled} onClick={onTakeStoryteller}>由我主持</button>}
+        {canUseAiStoryteller && onUseAiStoryteller && <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={disabled} onClick={onUseAiStoryteller}>交给 AI 说书人</button>}
       </div>}
     </div>
   </section>;
@@ -86,6 +91,7 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
   disabled: boolean;
   onSelect(script: ScriptDto): void;
 }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const canChoose = !locked && (mode !== 'ai' || snapshot.isRoomHost === true);
   const { scripts: library, error } = useLibraryScripts(canChoose);
   const selectedScriptId = snapshot.script ? scriptById(snapshot.script.id)?.id ?? snapshot.script.id : undefined;
@@ -102,11 +108,7 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
       {selected && <Check size={16} className="script-choice__check" aria-hidden="true" />}
     </button>;
   };
-  return <section className="game-section">
-    <div className="section-heading">
-      <h3>选择剧本</h3>
-      {badge && <span className="pill">{badge}</span>}
-    </div>
+  const choices = <>
     <div className="script-choices">
       {SCRIPTS.map(script => {
         const roles = snapshot.roles.filter(role => role.enabled && script.roles.includes(role.icon)).map(role => role.id);
@@ -122,7 +124,28 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
     {canChoose && !library && !error && <p className="muted">正在读取剧本库…</p>}
     {canChoose && error && <p className="muted">剧本库读取失败：{error}</p>}
     {canChoose && library?.length === 0 && <p className="muted">剧本库暂无剧本，可在剧本工坊新建或按 id 导入。</p>}
+  </>;
+  if (compact) {
+    const current = <>剧本<strong>{snapshot.script?.name ?? '选择剧本'}</strong></>;
+    if (!canChoose) return <div className="setup-script-summary">{current}<span className="muted">{badge}</span></div>;
+    return <CompactMenu title="选择剧本" trigger={<>{current}<ChevronRight size={16} /></>} disabled={disabled} className="setup-script-summary">
+      {choices}
+    </CompactMenu>;
+  }
+  return <section className="game-section">
+    <div className="section-heading">
+      <h3>选择剧本</h3>
+      {badge && <span className="pill">{badge}</span>}
+    </div>
+    {choices}
   </section>;
+}
+
+export function ExtraSettings({ snapshot, dirty, children }: { snapshot: RoomSnapshot; dirty: boolean; children: ReactNode }) {
+  const { minSeconds, maxSeconds } = snapshot.deliveryDelay;
+  const delay = maxSeconds ? `延迟 ${minSeconds}–${maxSeconds} 秒` : '无延迟';
+  return <CompactGroup title="更多设置" summary={dirty ? <span className="settings-dirty-tag">未保存</span>
+    : `${delay} · ${speechPresets[snapshot.aiSpeech.preset]}节奏`}>{children}</CompactGroup>;
 }
 
 export function TimeConfigSection({ snapshot, disabled, send, statusText, isFieldDisabled }: {
@@ -132,20 +155,34 @@ export function TimeConfigSection({ snapshot, disabled, send, statusText, isFiel
   statusText: string;
   isFieldDisabled(key: typeof TIME_FIELDS[number]['key']): boolean;
 }) {
-  return <section className="game-section">
+  const compact = useViewportMatch(compactViewportQuery);
+  const [open, setOpen] = useState(false);
+  const fields = TIME_FIELDS.map(field => (
+    <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled || isFieldDisabled(field.key)} send={send} />
+  ));
+  if (compact) return <>
+    <button className="compact-link setup-time-trigger" type="button" aria-haspopup="dialog" aria-expanded={open}
+      aria-label="时间配置" onClick={() => setOpen(true)}>
+      时间配置<span>公聊 {snapshot.times.chat} 秒</span><ChevronRight size={16} />
+    </button>
+    {open && <Modal title="时间配置" onClose={() => setOpen(false)}>
+      <div className="setup-time-dialog">
+        <p className="muted">{statusText}</p>
+        {fields}
+      </div>
+    </Modal>}
+  </>;
+  return <section className="game-section setup-time">
     <div className="section-heading">
       <h3>时间配置</h3>
       <span className="muted">{statusText}</span>
     </div>
-    <div className="time-fields time-fields--phases">
-      {TIME_FIELDS.map(field => (
-        <TimeField key={field.key} field={field} value={snapshot.times[field.key]} disabled={disabled || isFieldDisabled(field.key)} send={send} />
-      ))}
-    </div>
+    <div className="time-fields time-fields--phases">{fields}</div>
   </section>;
 }
 
 function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS[number]; value: number; disabled: boolean; send: SendCommand }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const [draft, setDraft] = useState(String(value));
   const [error, setError] = useState('');
   useEffect(() => { setDraft(String(value)); setError(''); }, [value]);
@@ -157,6 +194,29 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
     if (next !== value) send({ type: 'time', key: field.key, value: next });
     setDraft(String(value));
   };
+  if (compact) {
+    const step = field.key === 'chat' ? 30 : field.key === 'vote' ? 1 : 5;
+    const current = draft && Number.isInteger(Number(draft)) ? Number(draft) : value;
+    const adjust = (by: number) => {
+      setError('');
+      setDraft(String(value));
+      const next = Math.max(field.min, Math.min(field.max, current + by));
+      if (next !== value) send({ type: 'time', key: field.key, value: next });
+    };
+    // Keep focus while stepping so blur doesn't send the draft before the adjusted value.
+    return <div className="setup-number">
+      <span>{field.label}</span>
+      <button type="button" className="icon-button" aria-label={`减少${field.label}`} disabled={disabled || current <= field.min}
+        onPointerDown={event => event.preventDefault()} onClick={() => adjust(-step)}><Minus size={16} /></button>
+      <input type="number" inputMode="numeric" aria-label={field.label} min={field.min} max={field.max} disabled={disabled}
+        value={draft} onChange={event => setDraft(event.target.value)} onBlur={commit}
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
+      <small>秒</small>
+      <button type="button" className="icon-button" aria-label={`增加${field.label}`} disabled={disabled || current >= field.max}
+        onPointerDown={event => event.preventDefault()} onClick={() => adjust(step)}><Plus size={16} /></button>
+      {error && <span className="field__error" role="alert">{error}</span>}
+    </div>;
+  }
   return <Field label={field.label} error={error} hint={`${field.min}–${field.max} 秒`}>
     <input aria-label={field.label} type="number" min={field.min} max={field.max} step={1} value={draft} disabled={disabled}
       onChange={event => setDraft(event.target.value)} onBlur={commit}
@@ -165,14 +225,34 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
 }
 
 /** 人数编辑保留在本地，只有确认或回车才提交。 */
-export function SeatCountField({ count, min, max, disabled, send }: { count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
+export function SeatCountField({ count, min, max, disabled, send, onDirty }: { onDirty(dirty: boolean): void; count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const [draft, setDraft] = useState(String(count));
   useEffect(() => setDraft(String(count)), [count]);
   const next = Number(draft);
+  const pending = compact && next !== count;
+  useEffect(() => {
+    onDirty(pending);
+    return () => onDirty(false);
+  }, [pending, onDirty]);
   const canCommit = !disabled && Number.isInteger(next) && next !== count && next >= min && next <= max;
   const commit = () => {
     if (canCommit) send({ type: 'setSeatCount', value: next });
   };
+  if (compact) {
+    return <div className="setup-seat-editor">
+      <label>座位人数
+        <input type="number" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
+      </label>
+      {pending && <>
+        <button type="button" className="text-button" onClick={() => setDraft(String(count))}>取消</button>
+        <button type="button" className="text-button" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
+        {!canCommit && !disabled && <span role="alert" className="field__error">可设 {min}–{max} 座</span>}
+      </>}
+    </div>;
+  }
   return <div className="seat-count-control">
     <label className="field seat-count-field">
       <span>座位人数</span>

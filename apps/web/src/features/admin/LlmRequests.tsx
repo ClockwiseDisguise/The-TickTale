@@ -1,3 +1,4 @@
+import { CompactGroup } from '../../shared/ui/CompactControls';
 import { useCallback, useRef, useState } from 'react';
 import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { ChevronRight, Search } from 'lucide-react';
@@ -62,6 +63,7 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
       <h2>AI 调试</h2>
       <p>按对局、模型、任务与时间范围检索模型调用日志与请求详情。</p>
     </div>
+    <CompactGroup title="筛选请求" summary={Object.values(draft).filter(Boolean).length + ' 项条件'}>
     <form className="admin-filter-card" onSubmit={event => {
       event.preventDefault();
       if (draft.startedFrom && draft.startedTo && draft.startedFrom > draft.startedTo) {
@@ -82,8 +84,9 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
       <div className="archive-filter-actions"><button className="button button--secondary" type="submit"><Search size={16} />筛选请求</button>
         <button className="text-button" type="button" onClick={() => { setDraft(initial); apply(initial); }}>清空筛选</button></div>
     </form>
+    </CompactGroup>
     <ReadState loading={!list.data && list.loading} error={list.error} retry={list.refresh} />
-    {list.data && (list.data.items.length ? <div className="admin-table-wrap"><table className="admin-table">
+    {list.data && (list.data.items.length ? <div className="admin-table-wrap trace-results"><table className="admin-table">
       <thead><tr><th>时间</th><th>服务 / 模型</th><th>发起方</th><th>任务</th><th>状态</th><th>耗时 / Token</th><th className="admin-table__actions">操作</th></tr></thead>
       <tbody>{list.data.items.map(item => <tr key={item.attemptId}>
         <td className="admin-table__nowrap admin-table__muted">{time(item.startedAt)}</td>

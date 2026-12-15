@@ -1,3 +1,5 @@
+import { CompactMenu } from '../../shared/ui/CompactControls';
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -80,6 +82,7 @@ export function AiPresets() {
   const [presets, setPresets] = useState<AdminAiPresetDto[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const compact = useViewportMatch(compactViewportQuery);
   const [loadError, setLoadError] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState('');
@@ -248,7 +251,7 @@ export function AiPresets() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {presets && (presets.length === 0
       ? <EmptyState title="还没有 AI 预设" description="新增一条服务预设，供账号配置 AI 模型时选用。" />
-      : <div className="admin-table-wrap" role="region" aria-label="AI 预设列表，支持横向滚动" tabIndex={0}>
+      : <div className="admin-table-wrap preset-rows" role="region" aria-label={compact ? "AI 预设列表" : "AI 预设列表，支持横向滚动"} tabIndex={0}>
         <table className="admin-table" aria-label="AI 预设列表" aria-busy={loading}>
         <thead><tr><th scope="col">名称</th><th scope="col">接口地址</th><th scope="col">能力声明</th><th scope="col">地址修订</th><th scope="col">状态</th><th scope="col" className="admin-table__actions">操作</th></tr></thead>
         <tbody>{presets.map(preset => <tr key={preset.id}>
@@ -257,13 +260,13 @@ export function AiPresets() {
         <td className="admin-table__capabilities">{capabilitySummary(preset)}</td>
         <td className="admin-table__nowrap admin-table__muted">v{preset.revision}</td>
         <td className="admin-table__nowrap"><span className={`admin-badge ${preset.disabledAt === null ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{presetStatus(preset)}</span></td>
-        <td className="admin-table__actions"><div className="admin-table__row-actions">
+        <td className="admin-table__actions"><PresetActions title={preset.name}>
           <button type="button" className="button button--ghost" disabled={busy || loading || !!loadError} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
           {preset.disabledAt === null
             ? <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'disable', preset })}>禁用预设</button>
             : <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => void enablePreset(preset)}>启用预设</button>}
           <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'delete', preset })}>删除预设</button>
-        </div></td>
+        </PresetActions></td>
       </tr>)}</tbody></table></div>)}
     {editor && <Modal
       title={editor.kind === 'create' ? '新增 AI 预设' : `编辑「${editor.preset.name}」`}
@@ -314,4 +317,9 @@ export function AiPresets() {
         : `禁用「${pending.preset.name}」后，相关账号将暂时无法使用该预设；已保存的密钥不会丢失，重新启用即可恢复。`}</p>
     </Modal>}
   </>;
+}
+
+function PresetActions({ title, children }: { title: string; children: import('react').ReactNode }) {
+  const compact = useViewportMatch(compactViewportQuery);
+  return compact ? <CompactMenu title={title + ' · 管理预设'}>{children}</CompactMenu> : <div className="admin-table__row-actions">{children}</div>;
 }

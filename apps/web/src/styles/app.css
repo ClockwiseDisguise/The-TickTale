@@ -19,3 +19,6 @@
 @import '../features/live2d/live2d.css';
 @import './themes/shared.css';
 @import './themes/dark.css';
+@import './layouts/mobile/compact.css' (max-width: 900px);
+@import './layouts/mobile/management.css' (max-width: 900px);
+@import './layouts/mobile/room-controls.css' (max-width: 900px);

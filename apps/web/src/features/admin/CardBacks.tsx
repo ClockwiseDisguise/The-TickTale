@@ -1,3 +1,4 @@
+import { AdminResource } from './AdminResource';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -268,23 +269,20 @@ export function CardBacks() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {cardBacks && (cardBacks.length === 0
       ? <EmptyState title="还没有卡背" description="上传一张竖版 PNG 或 WebP 素材，作为对局发牌时盖住角色牌的卡背。" />
-      : <ul className="admin-list" aria-label="卡背素材列表" aria-busy={loading}>{cardBacks.map(cardBack => <li key={cardBack.id}>
-        <span className="card-back-thumb" aria-hidden="true" style={{ aspectRatio: `${cardBack.width} / ${cardBack.height}` }}><img src={cardBack.url} alt="" loading="lazy" /></span>
-        <div className="admin-row-main">
-          <strong>{cardBack.name}<span className="admin-status">{cardBackStatus(cardBack)}</span></strong>
+      : <ul className="admin-list admin-resources" aria-label="卡背素材列表" aria-busy={loading}>{cardBacks.map(cardBack => <AdminResource key={cardBack.id}
+        name={cardBack.name} status={cardBackStatus(cardBack)} image={<span className="card-back-thumb" aria-hidden="true" style={{ aspectRatio: `${cardBack.width} / ${cardBack.height}` }}><img src={cardBack.url} alt="" loading="lazy" /></span>}
+        details={<>
           <span>源图 {cardBack.width} × {cardBack.height}px · 高宽比 {ratioLabel(cardBack.width, cardBack.height)}</span>
           <small>素材 {cardBack.id}</small>
           <small>创建于 <Timestamp value={cardBack.createdAt} /> · 更新于 <Timestamp value={cardBack.updatedAt} /></small>
-        </div>
-        <div className="admin-row-actions">
+        </>}>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'rename', cardBack })}>重命名</button>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'image', cardBack })}>更换图片</button>
           {cardBack.disabledAt === null
             ? <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => openAction({ kind: 'disable', cardBack })}>停用</button>
             : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => void enableCardBack(cardBack)}>启用</button>}
           <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => openAction({ kind: 'delete', cardBack })}>删除</button>
-        </div>
-      </li>)}</ul>)}
+      </AdminResource>)}</ul>)}
     {editor && <Modal
       title={modalTitle}
       dismissible={!busy}

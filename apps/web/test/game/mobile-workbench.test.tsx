@@ -224,3 +224,20 @@ it('preserves an unsent chat draft through navigation and the desktop breakpoint
   act(() => { compact = true; mediaListeners.forEach(listener => listener()); });
   expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' }).value).toBe('尚未发送的线索');
 });
+
+it('keeps seat edits local until confirmed and sends a single time change from the dialog', () => {
+  const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: false });
+  const { commands } = mount(snapshot);
+  fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
+  fireEvent.change(screen.getByRole('spinbutton', { name: '座位人数' }), { target: { value: String(snapshot.seats.length + 1) } });
+  expect(commands.some(command => command.type === 'setSeatCount')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
+  expect(commands).toContainEqual({ type: 'setSeatCount', value: snapshot.seats.length + 1 });
+  expect(screen.queryByRole('spinbutton', { name: '白天公聊' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '时间配置' }));
+  const dialog = within(screen.getByRole('dialog', { name: '时间配置' }));
+  fireEvent.click(dialog.getByRole('button', { name: '增加白天公聊' }));
+  fireEvent.click(dialog.getByRole('button', { name: '关闭弹窗' }));
+  expect(screen.queryByRole('dialog', { name: '时间配置' })).toBeNull();
+  expect(commands.filter(command => command.type === 'time')).toEqual([{ type: 'time', key: 'chat', value: snapshot.times.chat + 30 }]);
+});

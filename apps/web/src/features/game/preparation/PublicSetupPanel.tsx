@@ -4,13 +4,15 @@ import { canEditAiSpeech, remoteWriteBlocked, type RoomSnapshot } from '../model
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
-import { ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
+import { ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller }: StorytellerSwitchProps & {
+export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller }: StorytellerSwitchProps & {
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
+  onFillSeats?(): void;
 }) {
+  const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
   const writeBlocked = remoteWriteBlocked(snapshot);
@@ -32,14 +34,14 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
       canTakeStoryteller={canTakeStoryteller} onTakeStoryteller={onTakeStoryteller} />
     <ScriptSelectorSection snapshot={snapshot} mode="ai" locked={locked} disabled={writeBlocked || !canConfigure}
       onSelect={script => send({ type: 'script', script })} />
-    <section className="game-section">
+    <section className="game-section setup-seats">
       <div className="section-heading">
         <h3>座位与入座</h3>
         <span className="muted">已入座 {seatedCount} / {snapshot.seats.length}</span>
       </div>
       {canConfigure && <div className="button-row">
-        <SeatCountField count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked} send={send} />
-        {onOpenMembers && hasEmptySeats && <button type="button" className="button button--secondary" onClick={onOpenMembers}>
+        <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked} send={send} />
+        {onFillSeats ? <button type="button" className="button button--secondary" disabled={writeBlocked || seatsDirty} onClick={onFillSeats}>用 AI 补齐空位</button> : onOpenMembers && hasEmptySeats && <button type="button" className="button button--secondary" onClick={onOpenMembers}>
           <Users size={15} aria-hidden="true" />前往房间成员添加 AI
         </button>}
       </div>}
@@ -50,21 +52,23 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
     <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
       statusText={locked ? '本局已锁定' : canConfigure ? '开局时应用' : '仅房主可调整'}
       isFieldDisabled={() => !canConfigure} />
-    {canConfigure
-      ? <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked} send={send} onDirty={setDelayDirty} />
-      : <section className="game-section">
-        <div className="section-heading">
-          <h3>裁决结果随机延迟</h3>
-          <span className="muted">{snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</span>
-        </div>
-        <p className="muted">裁定完成后将在该秒数范围内随机等待再发送。</p>
-      </section>}
-    <AiSpeechField value={snapshot.aiSpeech} editable={editableSpeech} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
+    <ExtraSettings snapshot={snapshot} dirty={delayDirty || speechDirty}>
+      {canConfigure
+        ? <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked} send={send} onDirty={setDelayDirty} />
+        : <section className="game-section">
+          <div className="section-heading">
+            <h3>裁决结果随机延迟</h3>
+            <span className="muted">{snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</span>
+          </div>
+          <p className="muted">裁定完成后将在该秒数范围内随机等待再发送。</p>
+        </section>}
+      <AiSpeechField value={snapshot.aiSpeech} editable={editableSpeech} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
+    </ExtraSettings>
     {canConfigure && <section className="setup-readiness">
       <h3>开场检查</h3>
       <ul>{checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul>
       <button type="button" className="button button--primary button--wide"
-        disabled={writeBlocked || delayDirty || speechDirty || !snapshot.canStartGame}
+        disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !snapshot.canStartGame}
         onClick={() => send({ type: 'distribute' })}>
         开始对局<ChevronRight size={17} />
       </button>

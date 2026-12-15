@@ -5,7 +5,7 @@ import { Field } from '../../../shared/ui/Field';
 import type { SendCommand } from '../panels/types';
 import './ai-speech-field.css';
 
-const presets = { brisk: '紧凑', balanced: '标准', relaxed: '舒缓' } as const;
+export const speechPresets = { brisk: '紧凑', balanced: '标准', relaxed: '舒缓' } as const;
 const gaps = { publicGap: '公聊间隔', ambientGap: '冷场接话间隔' } as const;
 const presetKeys = ['brisk', 'balanced', 'relaxed'] as const;
 const gapKeys = ['publicGap', 'ambientGap'] as const;
@@ -90,7 +90,7 @@ function AiSpeechEditor({ value, disabled, send, onDirty, titleId, showSave = tr
       {presetKeys.map(preset => <label key={preset} className="button button--small ai-speech-presets__option">
         <input className="sr-only" type="radio" name={titleId} checked={draft.preset === preset} disabled={disabled}
           onChange={() => updateDraft({ preset })} />
-        {presets[preset]}
+        {speechPresets[preset]}
       </label>)}
     </div>
     <Disclosure title="高级设置" headingLevel={4} className="ai-speech-disclosure" revealKey={invalidAttempts ? String(invalidAttempts) : undefined}>

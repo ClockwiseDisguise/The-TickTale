@@ -1,6 +1,8 @@
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowDown, ArrowUp, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
@@ -128,6 +130,26 @@ function testErrorMessage(error: unknown) {
   if (error.code === 'invalid-ai-settings') return '配置不完整，请检查模型名、服务预设和 API Key。';
   if (error.status === 429) return '操作过于频繁，请稍后重试。';
   return '连通性检测失败，请检查网络后重试。';
+}
+
+function ModelChoice<T extends string>({ label, value, options, disabled, change, error, hint }: {
+  label: string; value: T; options: readonly { value: T; label: string; disabled?: boolean }[];
+  disabled: boolean; change(value: T): void; error?: string; hint?: string;
+}) {
+  const compact = useViewportMatch(compactViewportQuery);
+  if (!compact) return <Field label={label} error={error} hint={hint}>
+    <select value={value} disabled={disabled} onChange={event => change(event.target.value as T)}>
+      {options.map(item => <option key={item.value} value={item.value} disabled={item.disabled}>{item.label}</option>)}
+    </select>
+  </Field>;
+  return <div className="field model-choice">
+    <CompactMenu title={label} disabled={disabled}
+      trigger={<><span>{label}</span><strong>{options.find(item => item.value === value)?.label}</strong><ChevronDown size={16} /></>}>
+      {options.map(item => <button type="button" key={item.value} disabled={item.disabled}
+        aria-pressed={item.value === value} onClick={() => change(item.value)}>{item.label}</button>)}
+    </CompactMenu>
+    {error ? <span className="field__error" role="alert">{error}</span> : hint && <span className="field__hint">{hint}</span>}
+  </div>;
 }
 
 export function AiSettings() {
@@ -319,7 +341,10 @@ export function AiSettings() {
           const supportsReasoningEffort = capabilities.reasoningEfforts.length > 0;
           const outputLimit = Math.min(MAX_AI_OUTPUT_TOKENS, capabilities.maxOutputTokens ?? MAX_AI_OUTPUT_TOKENS);
           const testResult = testResults[entry.localKey];
+          const invalid = Object.keys(errors).some(key => key.startsWith(entry.localKey + '.'));
           return <li key={entry.localKey} className="ai-model-entry" aria-label={`模型 ${index + 1}`}>
+            <CompactGroup title={entry.model || '新模型'} defaultOpen={!entry.id} revealKey={invalid ? 'invalid' : undefined}
+              summary={invalid ? '请检查' : unavailable ? '预设不可用' : requiresKey(entry) ? '需密钥' : preset?.name}>
             <div className="ai-model-entry__heading">
               <strong>模型 {index + 1}</strong>
               <span className={requiresKey(entry) ? 'ai-key-status ai-key-status--missing' : 'ai-key-status'}>{requiresKey(entry) ? '需要 API Key' : '已保存'}</span>
@@ -331,28 +356,27 @@ export function AiSettings() {
             </div>
             <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
             <div className="ai-model-entry__fields">
-              <Field label="服务预设" error={errors[`${entry.localKey}.presetId`]}>
-                <select value={entry.presetId} disabled={busy} onChange={event => changeEntry(entry.localKey, { presetId: event.target.value })}>
-                  {!preset && <option value={entry.presetId}>当前预设不可用（{entry.presetId}）</option>}
-                  {presets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-                </select>
-              </Field>
+              <ModelChoice label="服务预设" error={errors[`${entry.localKey}.presetId`]}
+                value={entry.presetId} disabled={busy} change={presetId => changeEntry(entry.localKey, { presetId })}
+                options={[
+                  ...(!preset ? [{ value: entry.presetId, label: `当前预设不可用（${entry.presetId}）`, disabled: true }] : []),
+                  ...presets.map(option => ({ value: option.id, label: option.name })),
+                ]} />
               <Field label="模型名" error={errors[`${entry.localKey}.model`]}>
                 <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />
               </Field>
-              <Field label="思考模式" hint={!capabilities.thinking ? '服务预设未声明支持思考模式，请联系管理员配置。' : undefined}>
-                <select value={entry.thinking} disabled={busy || !capabilities.thinking} onChange={event => changeEntry(entry.localKey, { thinking: event.target.value as AiThinkingMode })}>
-                  {THINKING_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </Field>
-              <Field label="思考强度" hint={!supportsReasoningEffort ? '服务预设未声明支持思考强度，请联系管理员配置。' : undefined}>
-                <select value={entry.reasoningEffort} disabled={busy || (capabilities.thinking && entry.thinking === 'disabled') || !supportsReasoningEffort} onChange={event => changeEntry(entry.localKey, { reasoningEffort: event.target.value as AiReasoningEffort })}>
-                  {REASONING_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value)}>{option.label}</option>)}
-                </select>
-              </Field>
+              <ModelChoice label="思考模式" hint={!capabilities.thinking ? '服务预设未声明支持思考模式，请联系管理员配置。' : undefined}
+                value={entry.thinking} disabled={busy || !capabilities.thinking}
+                options={THINKING_OPTIONS} change={thinking => changeEntry(entry.localKey, { thinking })} />
+              <ModelChoice label="思考强度" hint={!supportsReasoningEffort ? '服务预设未声明支持思考强度，请联系管理员配置。' : undefined}
+                value={entry.reasoningEffort} change={reasoningEffort => changeEntry(entry.localKey, { reasoningEffort })}
+                disabled={busy || (capabilities.thinking && entry.thinking === 'disabled') || !supportsReasoningEffort}
+                options={REASONING_OPTIONS.map(option => ({ ...option,
+                  disabled: option.value !== 'auto' && !capabilities.reasoningEfforts.includes(option.value),
+                }))} />
               <Field label="总输出上限" error={errors[`${entry.localKey}.maxTokens`]}>
                 <input value={entry.maxTokens} disabled={busy} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder={`默认（1–${outputLimit}）`} onChange={event => changeEntry(entry.localKey, { maxTokens: event.target.value })} />
               </Field>
@@ -365,6 +389,7 @@ export function AiSettings() {
               {testResult && <span className={testResult.ok ? 'ai-test-result ai-test-result--ok' : 'ai-test-result ai-test-result--error'} role={testResult.ok ? 'status' : 'alert'}>{testResult.message}</span>}
             </div>
             {unavailable && <p className="form-error">此预设已禁用或删除，该条目暂时不会参与调用。</p>}
+            </CompactGroup>
           </li>;
         })}</ol>}
       {saveError && <p className="form-error" role="alert">{saveError}</p>}

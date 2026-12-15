@@ -1,0 +1,143 @@
+/* Compact surfaces reuse the active theme and the shared MotionTabs rail. */
+:root {
+  --compact-rule: color-mix(in srgb, var(--tone-line) 68%, transparent);
+  --compact-type: .875rem;
+  --compact-button: 32px;
+  --compact-primary: 36px;
+}
+html[data-theme] body .account-main .motion-tabs,
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs {
+  background: transparent; border: 0; border-radius: 0; padding-inline: 0; gap: 0;
+  box-shadow: inset 0 -1px var(--compact-rule);
+}
+html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > .tab-indicator {
+  border-radius: 0; background: transparent;
+}
+html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > .tab-indicator::after {
+  height: 2px; width: min(36px, 52%); background: var(--metal);
+}
+html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[role=tab] {
+  background: transparent; border: 0; border-radius: 0; color: var(--ink2); font-weight: 400;
+}
+html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[role=tab]:is([aria-selected=true], :hover, :focus-visible) {
+  color: var(--hot); outline-color: var(--metal);
+}
+html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[aria-selected=true] { font-weight: 500; }
+html[data-theme] body .game-app[data-sky] :is(.game-box__heading:has(.motion-tabs), .mobile-room-nav) {
+  background: var(--sheet); border-color: var(--compact-rule); --muted: var(--ink2); --gold-bright: var(--hot);
+}
+html[data-theme] body .game-app[data-sky] .mobile-room-header > .icon-button.is-active {
+  color: var(--frame-ink); background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
+}
+.settings-layout .settings-navigation { background: var(--panel-surface, var(--surface-tint)); border-radius: 7px 7px 0 0; }
+.mobile-room-nav > button[aria-current=page] { font-weight: 500; }
+.account-main .account-page-header { margin-block: 0 10px; }
+.account-main .account-page-header__copy p { display: none; }
+.account-main .account-page-header__copy h1 { font-size: 1.125rem; }
+.account-main .compact-link, .game-app .compact-link, .archive-row {
+  display: flex; gap: 9px; align-items: center; padding: 0; min-height: 44px;
+  color: var(--ink1); font-size: var(--compact-type); border: none; background: none; text-align: start;
+}
+.compact-link > svg { flex: none; color: var(--metal); }
+.compact-link:is(:hover,:focus-visible) { color: var(--hot); }
+.compact-menu, .compact-menu .admin-table__row-actions {
+  display: grid; min-width: 0; gap: 8px; overflow-wrap: anywhere;
+}
+.compact-menu .admin-table__row-actions { grid-template-columns: 1fr; }
+.modal .compact-menu > button:not(.button), .compact-options button {
+  background: transparent; color: var(--ink1); border: 0; padding: 4px 6px; min-height: 34px;
+}
+.modal .compact-menu button[aria-pressed=true], .compact-options button[aria-pressed=true] {
+  background: var(--alt); color: var(--hot); font-weight: 500; box-shadow: inset 0 0 0 1px var(--rim); border-radius: 6px;
+}
+.modal .compact-menu .button { min-height: var(--compact-button); width: 100%; }
+.modal .compact-menu, .modal .compact-menu .admin-table__row-actions { gap: 10px; }
+:is(.account-main, .game-app .settings-panel, .game-app .room-members-panel, .modal) .button {
+  min-height: var(--compact-button); padding-block: 4px; line-height: 1.4;
+}
+:is(.account-main,.game-app .settings-panel,.modal) .button:is(.button--primary,.button--danger) {
+  min-height: var(--compact-primary);
+}
+.account-main .friends-content .friend-row__actions .button { min-height: var(--compact-button); }
+.compact-menu .member-list__danger-action { color: var(--red); }
+.compact-options { display: flex; flex-wrap: wrap; gap: 7px; }
+.compact-options button { flex: 1 0 auto; font-size: .8125rem; min-width: 44px; }
+.compact-group { min-width: 0; border-top: 1px solid var(--compact-rule); }
+.compact-group > summary { list-style: none; cursor: pointer; }
+:is(.account-main,.game-app) .compact-group > summary .game-disclosure__heading {
+  display: flex; align-items: center; min-height: 46px; gap: 8px; margin: 0;
+  font: 500 var(--compact-type)/1.5 var(--font-body); color: var(--ink1);
+}
+.compact-group .game-disclosure__summary {
+  display: flex; align-items: center; gap: 5px; max-width: 60%; overflow-wrap: anywhere;
+  color: var(--ink2); font-size: .8125rem; font-weight: 400;
+}
+.compact-group > summary .game-disclosure__title { overflow-wrap: anywhere; }
+.game-app .compact-group > summary { padding: 0; }
+.compact-group > .game-disclosure__body { padding: 0 0 14px; }
+
+/* Leave the range switch mounted while a new page of results loads. */
+.archive-workspace:has(> .archive-compact-tools) { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
+.archive-active, .archive-results > :not(.archive-list-tools) { grid-column: 1 / -1; }
+.archive-results { display: contents; }
+.archive-compact-tools {
+  display: flex; align-items: center; border-bottom: 1px solid var(--compact-rule);
+}
+html[data-theme] body .account-main .motion-tabs.archive-tabs {
+  display: flex; box-shadow: none; gap: 8px;
+}
+.account-main .archive-tabs > button {
+  display: flex; gap: 5px; align-items: center; min-width: 48px; color: var(--ink2); font-size: var(--compact-type);
+}
+.account-main .motion-tabs.archive-tabs > button > svg { display: block; }
+@media (max-width: 420px) {
+  .friends-tabs .friend-count {
+    position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; overflow: hidden;
+    background: var(--metal); border-radius: 50%; color: transparent;
+  }
+  .friends-tabs > button:first-child .friend-count { display: none; }
+}
+.archive-compact-tools > button { margin-left: auto; padding: 0 8px; color: var(--ink2); min-height: 44px; }
+.archive-results > .archive-list-tools { grid-area: 1 / 2; margin: 0; border-bottom: 1px solid var(--compact-rule); }
+.archive-results .refresh-button { width: 44px; min-height: 44px; justify-content: center; }
+.archive-active { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .8125rem; color: var(--hot); }
+.archive-active button { min-width: 44px; min-height: 44px; }
+.archive-workspace .modal .archive-filters { grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; }
+.archive-rows, .management-rows { list-style: none; margin: 0; padding: 0; }
+.archive-rows li, .management-rows li { display: flex; align-items: center; min-width: 0; }
+.archive-rows li + li, .management-rows li + li { border-top: 1px solid var(--compact-rule); }
+.archive-rows .archive-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; min-width: 0; min-height: 72px;
+  padding: 12px 0; gap: 4px 8px; font-size: .8125rem; line-height: 1.5; color: var(--ink2);
+}
+.archive-row strong { color: var(--ink1); font-size: .9375rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-row time,.archive-state { justify-self: end; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.archive-state::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin: 0 5px 2px 0; }
+.archive-state--running, .management-row .ok { color: var(--jade); }
+.archive-state--interrupted, .management-row .warning { color: var(--red); }
+.archive-rows li > svg { color: var(--ink2); margin-inline: 15px 7px; }
+.archive-rows .record-favorite.icon-button { width: 44px; height: 44px; margin-right: -7px; flex: none; }
+@media (max-width: 380px) {
+  .archive-rows .archive-row { font-size: .75rem; column-gap: 4px; }
+}
+
+.archive-workspace .archive-summary { font-size: .8125rem; line-height: 1.65; text-wrap: pretty; }
+.archive-row > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Fit all seven columns of the participant table into two lines per player. */
+.archive-workspace .archive-participants :is(.record-detail-table, tbody) {
+  display: block; width: 100%; min-width: 0;
+}
+.archive-participants thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.archive-participants tr {
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  align-items: baseline; gap: 4px 12px; padding-block: 10px;
+}
+.archive-participants tr + tr { border-top: 1px solid var(--compact-rule); }
+.archive-workspace .archive-participants td { padding: 0; border: 0; font-size: .8125rem; color: var(--ink2); }
+.archive-workspace .archive-participants td:nth-child(2) {
+  grid-area: 1 / 1; font-size: .875rem; color: var(--ink1); font-weight: 500;
+}
+.archive-participants td:first-child { grid-area: 1 / 2 / 2 / 4; text-align: end; }
+.archive-participants td:nth-child(3) { grid-area: 1 / 4; text-align: end; }
+.archive-participants td:nth-child(n+5) { text-align: end; }

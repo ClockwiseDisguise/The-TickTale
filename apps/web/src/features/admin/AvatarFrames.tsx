@@ -1,3 +1,4 @@
+import { AdminResource } from './AdminResource';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -247,22 +248,19 @@ export function AvatarFrames() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {frames && (frames.length === 0
       ? <EmptyState title="还没有头像框" description="上传一张图片素材，作为玩家可选择的头像框。" />
-      : <ul className="admin-list" aria-label="头像框素材列表" aria-busy={loading}>{frames.map(frame => <li key={frame.id}>
-        <span className="avatar-frame-thumb" aria-hidden="true"><img src={frame.url} alt="" loading="lazy" /></span>
-        <div className="admin-row-main">
-          <strong>{frame.name}<span className="admin-status">{frameStatus(frame)}</span></strong>
+      : <ul className="admin-list admin-resources" aria-label="头像框素材列表" aria-busy={loading}>{frames.map(frame => <AdminResource key={frame.id}
+        name={frame.name} status={frameStatus(frame)} image={<span className="avatar-frame-thumb" aria-hidden="true"><img src={frame.url} alt="" loading="lazy" /></span>}
+        details={<>
           <span>素材 {frame.id}</span>
           <small>创建于 <Timestamp value={frame.createdAt} /> · 更新于 <Timestamp value={frame.updatedAt} /></small>
-        </div>
-        <div className="admin-row-actions">
+        </>}>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'rename', frame })}>重命名</button>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'image', frame })}>更换图片</button>
           {frame.disabledAt === null
             ? <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => openAction({ kind: 'disable', frame })}>停用</button>
             : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => void enableFrame(frame)}>启用</button>}
           <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => openAction({ kind: 'delete', frame })}>删除</button>
-        </div>
-      </li>)}</ul>)}
+      </AdminResource>)}</ul>)}
     {editor && <Modal
       title={modalTitle}
       dismissible={!busy}

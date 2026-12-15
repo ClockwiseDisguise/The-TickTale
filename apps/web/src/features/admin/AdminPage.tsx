@@ -1,5 +1,7 @@
+import { CompactMenu } from '../../shared/ui/CompactControls';
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, Search, Shield, ShieldClose } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw, Search, Shield, ShieldClose } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
@@ -51,6 +53,7 @@ export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome():
   return <ViewStateProvider key={profile.id} scope={scope}><AdminWorkspace profile={profile} onHome={onHome} /></ViewStateProvider>;
 }
 function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const [tab, setTab] = useHashTab('admin', adminTabFromHash, 'accounts');
   const [gameId, setGameId] = useState('');
   const [archiveDenied, setArchiveDenied] = useState(false);
@@ -178,6 +181,13 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     : `确认${action.account.status === 'active' ? '停用' : '启用'}账号？`;
   const confirmText = action?.kind === 'email' ? '保存邮箱' : action?.kind === 'password' ? '确认重置' : '确认操作';
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
+  const statusOptions: Record<string, string> = tab === 'rooms' ? roomStatus : { active: '正常', disabled: '已停用' };
+  const accountActions = (account: AdminAccountDto) => <div className="admin-table__row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
+            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
+            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
+            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>;
+  const roomAction = (room: AdminRoomDto) => <button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button>;
+
   return <main className="account-main admin-page account-section-page">
     <AccountPageHeader title="后台管理" description={<>账号、房间、<em>对局记录</em>与系统服务管理。</>} onHome={onHome}
       actions={<span className="admin-identity"><Shield size={16} />{profile.displayName}</span>} />
@@ -195,14 +205,39 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         if (nextQuery === query && offset === 0) { refresh(); return; }
         setQuery(nextQuery); setOffset(0);
       }}>
-        {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder="用户名、昵称或邮箱" value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
-        <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-        <button type="button" className="button button--ghost refresh-button" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
+        {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder={compact ? '搜索账号' : '用户名、昵称或邮箱'} value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
+        {compact ? <CompactMenu title="状态筛选" trigger={<>{statusOptions[status] ?? '全部状态'}<ChevronDown size={15} /></>}>
+          {Object.entries({ '': '全部状态', ...statusOptions }).map(([key, label]) =>
+            <button type="button" key={key} aria-pressed={status === key} onClick={() => { setStatus(key); setOffset(0); }}>{label}</button>)}
+        </CompactMenu> : <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>}
+        <button type="button" aria-label="刷新列表" className="button button--ghost refresh-button" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />{!compact && '刷新列表'}</button>
       </form>
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
       {state.resource === resource && state.status === 'error' && <div className="records-message" role="alert"><p>{state.message}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
       {data && <>{data.rows.length === 0 ? <EmptyState title={tab === 'accounts' ? '没有符合条件的账号' : '没有符合条件的房间'} description="试试其他搜索条件，或稍后刷新列表。" />
-        : data.kind === 'accounts' ? <div className="admin-table-wrap" role="region" aria-label="账号列表，支持横向滚动" tabIndex={0}>
+        : compact ? <ul className="management-rows">
+          {data.kind === 'accounts' ? data.rows.map(account => <li key={account.id}>
+            <CompactMenu title={account.displayName} className="management-row" trigger={<>
+              <Avatar profile={{ displayName: account.displayName, avatar: account.avatar ?? undefined }} size={32} />
+              <span><strong>{account.displayName}</strong><small>@{account.username} · {account.role === 'admin' ? '管理员' : '用户'}</small></span>
+              <small className={account.status === 'active' ? 'ok' : 'warning'}>{account.status === 'active' ? '正常' : '已停用'}</small>
+              <ChevronRight size={15} />
+            </>}>
+              <p>@{account.username} · {account.email}</p>
+              {accountActions(account)}
+            </CompactMenu>
+          </li>) : data.rows.map(room => <li key={room.id}>
+            <CompactMenu title={room.title} className="management-row" trigger={<>
+              <span><strong>{room.title}</strong><small>{room.script?.name ?? '未选剧本'} · {room.occupiedSeats}/{room.seatCount} 座 · {room.memberCount} 人</small></span>
+              <small className={room.hasActiveGame ? 'ok' : ''}>{roomStatus[room.status]}</small><ChevronRight size={15} />
+            </>}>
+              <p>房间号 {room.id} · {room.hasActiveGame ? '对局中' : roomStatus[room.status]}</p>
+              <p>房主　{room.hostDisplayName ?? '暂无'}</p>
+              <p>说书人　{room.storytellerDisplayName ?? '暂无'}</p>
+              {roomAction(room)}
+            </CompactMenu>
+          </li>)}
+        </ul> : data.kind === 'accounts' ? <div className="admin-table-wrap" role="region" aria-label="账号列表，支持横向滚动" tabIndex={0}>
           <table className="admin-table" aria-label="账号列表">
           <thead><tr><th scope="col">账号</th><th scope="col">邮箱</th><th scope="col">权限</th><th scope="col">状态</th><th scope="col" className="admin-table__actions">操作</th></tr></thead>
           <tbody>{data.rows.map(account => <tr key={account.id}>
@@ -213,10 +248,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
           <td className="admin-table__contact">{account.email}</td>
           <td className="admin-table__nowrap"><span className={`admin-badge ${account.role === 'admin' ? 'admin-badge--active' : 'admin-badge--muted'}`}>{account.role === 'admin' ? '管理员' : '用户'}</span></td>
           <td className="admin-table__nowrap"><span className={`admin-badge ${account.status === 'active' ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{account.status === 'active' ? '正常' : '已停用'}</span></td>
-          <td className="admin-table__actions"><div className="admin-table__row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
-            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
-            <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
-            <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div></td>
+          <td className="admin-table__actions">{accountActions(account)}</td>
         </tr>)}</tbody></table></div>
         : <div className="admin-table-wrap"><table className="admin-table">
           <thead><tr><th>房间</th><th>状态</th><th>剧本</th><th>房主 / 说书人</th><th>人数</th><th className="admin-table__actions">操作</th></tr></thead>
@@ -226,7 +258,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
             <td className="admin-table__nowrap">{room.script?.name ?? '未选剧本'}</td>
             <td className="admin-table__nowrap">{room.hostDisplayName ?? '暂无'}<span className="admin-table__muted"> / {room.storytellerDisplayName ?? '暂无'}</span></td>
             <td className="admin-table__nowrap">{room.occupiedSeats}/{room.seatCount} 座<span className="admin-table__muted"> · {room.memberCount} 人</span></td>
-            <td className="admin-table__actions"><button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button></td>
+            <td className="admin-table__actions">{roomAction(room)}</td>
           </tr>)}</tbody>
         </table></div>}
         <nav className="pagination" aria-label="管理列表分页"><span>共 {data.total} 项{data.total > 0 ? ` · ${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)}` : ''}</span><div><button type="button" className="button button--ghost" disabled={stale || busy || offset === 0} onClick={() => setOffset(value => Math.max(0, value - PAGE_SIZE))}>上一页</button><button type="button" className="button button--ghost" disabled={stale || busy || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(value => value + PAGE_SIZE)}>下一页</button></div></nav></>}

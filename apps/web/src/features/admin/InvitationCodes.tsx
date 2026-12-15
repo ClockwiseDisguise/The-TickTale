@@ -165,7 +165,7 @@ export function InvitationCodes({ actions }: { actions?: ReactNode }) {
     <div className="invitation-list-heading"><h3>邀请码记录</h3><button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button></div>
     {!page && !loadError && <LoadingDots label="正在读取邀请码…" />}
     {loadError && <div role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
-    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <div className="admin-table-wrap" role="region" aria-label="邀请码列表，支持横向滚动" tabIndex={0}>
+    {page && <>{page.invitations.length === 0 ? <EmptyState title="还没有邀请码" description="选择邀请类型并生成邀请码。" /> : <div className="admin-table-wrap invitation-rows" role="region" aria-label="邀请码列表" tabIndex={0}>
       <table className="admin-table" aria-label="邀请码列表" aria-busy={loading}>
         <thead><tr><th scope="col">邀请码</th><th scope="col">状态</th><th scope="col">使用 / 有效期</th><th scope="col">创建与使用</th><th scope="col" className="admin-table__actions">操作</th></tr></thead>
         <tbody>{page.invitations.map(row => {

@@ -1,3 +1,4 @@
+import { AdminResource } from './AdminResource';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -408,23 +409,20 @@ export function BubbleThemes() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {themes && (themes.length === 0
       ? <EmptyState title="还没有气泡主题" description="上传一张 PNG 或 WebP 素材，作为玩家可选择的聊天气泡。" />
-      : <ul className="admin-list" aria-label="气泡主题素材列表" aria-busy={loading}>{themes.map(theme => <li key={theme.id}>
-        <span className="bubble-theme-thumb" aria-hidden="true"><img src={theme.url} alt="" loading="lazy" /></span>
-        <div className="admin-row-main">
-          <strong>{theme.name}<span className="admin-status">{themeStatus(theme)}</span></strong>
+      : <ul className="admin-list admin-resources" aria-label="气泡主题素材列表" aria-busy={loading}>{themes.map(theme => <AdminResource key={theme.id}
+        name={theme.name} status={themeStatus(theme)} image={<span className="bubble-theme-thumb" aria-hidden="true"><img src={theme.url} alt="" loading="lazy" /></span>}
+        details={<>
           <span>源图 {theme.width} × {theme.height}px · 缩放 {formatScale(theme.scaleBp)} · 文字色 {theme.textColor}</span>
           <small>切片 上 {theme.slice.top} / 右 {theme.slice.right} / 下 {theme.slice.bottom} / 左 {theme.slice.left} · 素材 {theme.id}</small>
           <small>创建于 <Timestamp value={theme.createdAt} /> · 更新于 <Timestamp value={theme.updatedAt} /></small>
-        </div>
-        <div className="admin-row-actions">
+        </>}>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'layout', theme })}>编辑布局</button>
           <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'image', theme })}>更换图片</button>
           {theme.disabledAt === null
             ? <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => openAction({ kind: 'disable', theme })}>停用</button>
             : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => void enableTheme(theme)}>启用</button>}
           <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => openAction({ kind: 'delete', theme })}>删除</button>
-        </div>
-      </li>)}</ul>)}
+      </AdminResource>)}</ul>)}
     {editor && <Modal
       title={modalTitle}
       dismissible={!busy}

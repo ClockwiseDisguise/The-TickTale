@@ -261,6 +261,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       : isStoryteller(state));
   }
   const canManageAiSeats = canManageAiSeatsIn(snapshot);
+  const emptyCount = snapshot.seats.filter(seat => !seat.playerId).length;
+  const fillEmptySeats = isCompactViewport && canManageAiSeats && emptyCount > 0 &&
+    (snapshot.memberLimit === undefined || snapshot.roomMembers.length + emptyCount <= snapshot.memberLimit)
+    ? () => send({ type: 'fillAiSeats' }) : undefined;
   const managedMember = managedSeat?.playerId ? snapshot.roomMembers.find(member => member.id === managedSeat.playerId) : undefined;
   const canManageStoryteller = preparing && (roomHost || host);
   // 真人与 AI 主持都统一在成员面板的「说书人身份」中收回。
@@ -644,7 +648,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
           onClearSeat={() => { setReviewSeatId(undefined); setReviewEntryIds([]); }} onSelectEntries={reviewEntries} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
-          ? <PublicSetupPanel snapshot={snapshot} send={send}
+          ? <PublicSetupPanel snapshot={snapshot} send={send} onFillSeats={fillEmptySeats}
             onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined}
             canTakeStoryteller={roomManagement && canTakeStoryteller} onTakeStoryteller={takeStoryteller} />
           : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)}
@@ -716,7 +720,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
                 </button>;
               })}
             </MotionTabs>
-            {(!isCompactViewport || !selection) && <StaticSummary snapshot={tableSnapshot} tab={staticTab} />}
+            {(!isCompactViewport || (!selection && staticTab !== 'members')) && <StaticSummary snapshot={tableSnapshot} tab={staticTab} />}
             {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection}
               exiting={!selection} onExited={() => setClosingSelection(null)} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
           </div>

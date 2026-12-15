@@ -3,9 +3,9 @@ import { ChevronRight } from 'lucide-react';
 import './disclosure.css';
 
 /** Native keyboard/visibility semantics; content stays mounted to preserve drafts. */
-export function Disclosure({ title, children, className = '', headingLevel = 3, headingClassName = '', defaultOpen = false, count, revealKey }: {
-  title: string; children: ReactNode; className?: string; headingLevel?: 3 | 4;
-  headingClassName?: string; defaultOpen?: boolean; count?: number; revealKey?: string;
+export function Disclosure({ title, children, className = '', headingLevel = 3, headingClassName = '', defaultOpen = false, count, summary, revealKey }: {
+  title: ReactNode; children: ReactNode; className?: string; headingLevel?: 3 | 4;
+  headingClassName?: string; defaultOpen?: boolean; count?: number; summary?: ReactNode; revealKey?: string;
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   const contentId = useId();
@@ -15,6 +15,7 @@ export function Disclosure({ title, children, className = '', headingLevel = 3, 
     <summary aria-controls={contentId}>
       <Heading className={`game-disclosure__heading ${headingClassName}`}>
         <span className="game-disclosure__title">{title}</span>
+        {summary && <span className="game-disclosure__summary">{summary}</span>}
         {count !== undefined && <span className="game-disclosure__count" aria-hidden="true">{count} 条</span>}
         <ChevronRight className="game-disclosure__chevron" size={17} strokeWidth={1.7} aria-hidden="true" />
       </Heading>

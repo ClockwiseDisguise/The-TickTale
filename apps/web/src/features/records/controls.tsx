@@ -1,3 +1,5 @@
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { CompactOptions } from '../../shared/ui/CompactControls';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 
@@ -15,6 +17,10 @@ export function Pager({ index, more, busy, previous, next }: { index: number; mo
   </nav>;
 }
 export function SelectFilter({ label, value, options, change }: { label: string; value: string; options: Record<string, string>; change(value: string): void }) {
+  const compact = useViewportMatch(compactViewportQuery);
+  if (compact) return <div className="field"><span className="field__label">{label}</span>
+    <CompactOptions label={label} options={{ '': '全部', ...options }} value={value} change={change} />
+  </div>;
   return <label className="field"><span className="field__label">{label}</span><select value={value} onChange={event => change(event.target.value)}>
     <option value="">全部</option>{Object.entries(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
   </select></label>;

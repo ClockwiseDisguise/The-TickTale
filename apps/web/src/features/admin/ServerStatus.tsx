@@ -1,3 +1,4 @@
+import { CompactGroup } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -101,6 +102,7 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
   const diskPercent = status.disk ? percentOf(diskUsed, status.disk.totalBytes) : 0;
   const cpuTimeSeconds = Math.round((status.cpu.processUserMs + status.cpu.processSystemMs) / 1000);
   return <div className="status-grid">
+    <CompactGroup title="进程" summary={formatDuration(status.uptimeSeconds)}>
     <article className="status-card status-card--wide">
       <header><Server size={18} /><h3>进程</h3></header>
       <dl>
@@ -110,6 +112,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
         <div><dt>存储</dt><dd>{storageLabel[status.storage]}</dd></div>
       </dl>
     </article>
+    </CompactGroup>
+    <CompactGroup title="CPU" summary={status.cpu.averagePercent + '%'}>
     <article className="status-card">
       <header><Cpu size={18} /><h3>CPU</h3></header>
       <dl>
@@ -119,6 +123,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
         <div><dt>进程 CPU 时间</dt><dd>{formatDuration(cpuTimeSeconds)}</dd></div>
       </dl>
     </article>
+    </CompactGroup>
+    <CompactGroup title="进程内存" summary={formatBytes(status.memory.processRssBytes)}>
     <article className="status-card">
       <header><Activity size={18} /><h3>进程内存</h3></header>
       <dl>
@@ -127,6 +133,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
         <div><dt>堆外内存</dt><dd>{formatBytes(status.memory.externalBytes)}</dd></div>
       </dl>
     </article>
+    </CompactGroup>
+    <CompactGroup title="系统内存" summary={systemPercent + '%'}>
     <article className="status-card">
       <header><MemoryStick size={18} /><h3>系统内存</h3></header>
       <dl>
@@ -138,6 +146,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
       </div>
       <p className="status-hint">已用 {systemPercent}%</p>
     </article>
+    </CompactGroup>
+    <CompactGroup title="磁盘" summary={status.disk ? diskPercent + '%' : '不可用'}>
     <article className="status-card">
       <header><HardDrive size={18} /><h3>磁盘</h3></header>
       {status.disk ? <>
@@ -151,6 +161,8 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
         <p className="status-hint">已用 {diskPercent}%（服务所在磁盘）</p>
       </> : <p className="status-hint">当前环境无法读取磁盘信息。</p>}
     </article>
+    </CompactGroup>
+    <CompactGroup title="网络" summary={status.network.interfaces.length + ' 个接口'}>
     <article className="status-card status-card--wide">
       <header><Network size={18} /><h3>网络</h3></header>
       {status.network.interfaces.length === 0
@@ -173,5 +185,6 @@ function StatusCards({ status }: { status: AdminServerStatusDto }) {
           </li>)}
         </ul>}
     </article>
+    </CompactGroup>
   </div>;
 }

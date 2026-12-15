@@ -351,3 +351,25 @@ it('receives a very late raw response for a selected cancelled attempt with unch
   expect(screen.getByText(raw)).toBeTruthy();
   expect(fetcher.mock.calls.some(([path]) => path.endsWith('/try2'))).toBe(false);
 });
+
+it('applies mobile filter choices together and keeps the favorites scope when clearing filters', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: media === '(max-width: 900px)', media, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  const fetcher = vi.fn(async (_path: string) => Response.json(page([mine])));
+  vi.stubGlobal('fetch', fetcher);
+  own();
+  fireEvent.click(screen.getByRole('tab', { name: '收藏' }));
+  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('favorites=true'));
+  const before = fetcher.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: '筛选' }));
+  fireEvent.click(screen.getByRole('button', { name: '人机混合' }));
+  fireEvent.click(screen.getByRole('button', { name: '已结束' }));
+  expect(fetcher).toHaveBeenCalledTimes(before);
+  fireEvent.click(screen.getByRole('button', { name: '查看结果' }));
+  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('roster=mixed'));
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('status=finished');
+  fireEvent.click(screen.getByRole('button', { name: '清除' }));
+  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).not.toContain('roster='));
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('favorites=true');
+});

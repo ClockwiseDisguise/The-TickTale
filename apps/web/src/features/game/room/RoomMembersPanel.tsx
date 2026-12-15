@@ -1,3 +1,5 @@
+import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
+import { CompactGroup, CompactMenu } from '../../../shared/ui/CompactControls';
 import { Fragment } from 'react';
 import { BookOpen, Bot, UserPlus, UserRound } from 'lucide-react';
 import { FramedAvatar } from '../../account/FramedAvatar';
@@ -12,6 +14,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
   canTransferStoryteller?: boolean; canTakeStoryteller?: boolean; canUseAiStoryteller?: boolean;
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
 }) {
+  const compact = useViewportMatch(compactViewportQuery);
   const members = [...snapshot.roomMembers].sort((a, b) => a.seat === null ? b.seat === null ? 0 : -1 : b.seat === null ? 1 : a.seat - b.seat);
   const seated = members.filter(member => member.seat !== null);
   const standing = members.filter(member => member.seat === null);
@@ -29,6 +32,12 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
     const transferHost = !member.self && !member.aiControlled ? onTransferHost : undefined;
     const hasActions = canSeat || !!transferHost || canTransfer || canRemove;
     const name = <>{member.name}{member.self && <em>（我）</em>}</>;
+
+    const more = <>
+      {canTransfer && <button type="button" className="button button--ghost member-list__subtle-action" aria-label={`将说书人转让给${member.name}`} disabled={busy} onClick={() => onTransferStoryteller?.(member)}>转让说书人</button>}
+      {transferHost && <button type="button" className="button button--ghost member-list__subtle-action" aria-label={`将房主转让给${member.name}`} disabled={busy} onClick={() => transferHost(member)}>转让房主</button>}
+      {canRemove && <button type="button" className="button button--ghost member-list__danger-action" aria-label={member.aiControlled ? `移除 AI 玩家 ${member.name}` : `将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>{member.aiControlled ? '移除' : '移出'}</button>}
+    </>;
 
     return <li key={member.id} className={`member-list__row${member.self ? ' member-list__row--self' : ''}`}>
       <div className="member-list__main">
@@ -50,11 +59,9 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
         </div>
         {hasActions && <div className="member-list__actions">
           {canSeat && (member.seat === null
-            ? <button type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>安排入座</button>
-            : <button type="button" className="button button--secondary" aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>移出座位</button>)}
-          {canTransfer && <button type="button" className="button button--ghost member-list__subtle-action" aria-label={`将说书人转让给${member.name}`} disabled={busy} onClick={() => onTransferStoryteller?.(member)}>转让说书人</button>}
-          {transferHost && <button type="button" className="button button--ghost member-list__subtle-action" aria-label={`将房主转让给${member.name}`} disabled={busy} onClick={() => transferHost(member)}>转让房主</button>}
-          {canRemove && <button type="button" className="button button--ghost member-list__danger-action" aria-label={member.aiControlled ? `移除 AI 玩家 ${member.name}` : `将${member.name}移出房间`} disabled={busy} onClick={() => onKick(member)}>{member.aiControlled ? '移除' : '移出'}</button>}
+            ? <button type="button" className={compact ? 'text-button member-seat-action' : 'button button--secondary'} aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>{compact ? '入座' : '安排入座'}</button>
+            : <button type="button" className={compact ? 'text-button member-seat-action' : 'button button--secondary'} aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>{compact ? '离座' : '移出座位'}</button>)}
+          {compact ? (canTransfer || transferHost || canRemove) && <CompactMenu title={member.name + ' · 成员操作'} disabled={busy}>{more}</CompactMenu> : more}
         </div>}
       </div>
     </li>;
@@ -71,7 +78,9 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
       </div>}
     </header>
 
-    {(showStorytellerBar || aiSeats) && <section className="member-toolbar" aria-label="房间快捷管理">
+    {(showStorytellerBar || aiSeats) && <CompactGroup title={showStorytellerBar ? aiSeats ? '主持与 AI 玩家' : '主持方式' : 'AI 玩家'}
+      summary={snapshot.storytellerKind === 'ai' ? 'AI 主持' : currentStoryteller?.name}>
+    <section className="member-toolbar" aria-label="房间快捷管理">
       {showStorytellerBar && <div className="member-toolbar__row">
         <div className="member-toolbar__info">
           <BookOpen size={16} aria-hidden="true" />
@@ -104,7 +113,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
           <button type="button" className="button button--ghost member-list__danger-action" disabled={busy || !aiCount} onClick={aiSeats.clear}>清除全部 AI</button>
         </div>
       </div>}
-    </section>}
+    </section></CompactGroup>}
 
     {members.length > 0 && <section className="member-group">
       <ul className="member-list" aria-label="房间成员列表">
