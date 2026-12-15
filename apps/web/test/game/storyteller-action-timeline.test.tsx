@@ -61,6 +61,47 @@ function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}
 }
 const seats = hostSnapshot().seats;
 
+it('keeps each deal-time actor in the deck, then attaches their choice to the matching first-night slot', () => {
+  const opening = (id: string, actorId: string, roleId: string, index: number) => chosen(id, index, {
+    preparation: true, phaseKey: 'N1', round: 1, groupId: 'deal', actionId: 'deal', actorId, roleId,
+    decisionKind: 'storyteller', targets: ['1'], content: { type: 'selection', seats: [1], roles: [] },
+  });
+  const done = opening('drunk-choice', '2', 'Villageidiot', 1);
+  const twin = opening('pair-choice', '4', 'Eviltwin', 2);
+  const pending: NightAction = { ...twin, targets: [], stage: 'decision', status: 'active', cardStage: 'editing',
+    canAnswer: true, targetCount: 1, eligiblePlayers: ['1', '2', '3'],
+    decision: { ...targetAction().decision!, id: 'pair-question', kind: 'storyteller', actorSeat: 4, ownerSeat: undefined,
+      roleId: 'eviltwin', candidates: [1, 2, 3], min: 1, max: 1 } };
+  const role = (id?: string) => id === 'eviltwin' ? 'Eviltwin' : 'Villageidiot';
+  const queue = projectStorytellerQueue({ actions: [] }, [done, pending], 1, role);
+  const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'starting', queue,
+    seats: seats.map(seat => ({ ...seat, id: String(seat.number) })) });
+  const props = { room, snapshot, send: vi.fn(() => true), begin: vi.fn(), now: 0, confirm: vi.fn() };
+  const view = render(<DecisionsPanel {...props} />);
+  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '选择 1 名玩家' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: '黎明结算' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '进入首夜' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '村夫' }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('醉酒');
+  fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
+  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
+  const settled = projectStorytellerQueue({ actions: [] }, [done, twin], 1, role);
+  view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, lifecycle: 'ready', queue: settled }} />);
+  expect(screen.getByRole('tabpanel').textContent).not.toContain('已告知');
+  fireEvent.click(screen.getByRole('button', { name: '进入首夜' }));
+  expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'night' });
+
+  const actions = [2, 3, 4].map(seat => ({ id: 'night:' + seat, night: 1, actorSeat: seat,
+    roleId: seat === 4 ? 'eviltwin' : 'villageidiot', state: 'queued' as const, targets: [], roleTargets: [] }));
+  const night = projectStorytellerQueue({ actions }, [done, twin], 1, role);
+  const groups = storytellerTimelineGroups(composeStorytellerTimeline(night), snapshot.seats);
+  expect(groups.map(group => [group.label, group.cards.map(card => card.id)])).toEqual([
+    ['村夫', ['drunk-choice', 'night:2']], ['村夫', ['night:3']], ['邪恶双子', ['pair-choice', 'night:4']],
+  ]);
+  expect(night.find(card => card.id === 'pair-choice')?.actionId).toBe('deal');
+});
+
 it('keeps the original target and attaches an actual death as its consequence only in the same action', () => {
   const choice = chosen('bet', 0, { roleId: 'Gambler', targets: ['s3'] });
   const death = chosen('loss', 1, { roleId: 'Gambler', targets: ['s2'], decisionKind: undefined, decisionType: undefined,

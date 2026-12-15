@@ -76,7 +76,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     card.content = structuredClone(content); card.stage = stage; card.revision++;
     if (terminal.has(stage) || stage === 'accepted') { card.canSubmit = false; delete card.decisionId; }
   }
-  function opened(decision: PendingDecision, clock: Clock) {
+  function opened(decision: PendingDecision, clock: Clock & { preparation?: boolean }) {
     if (decision.kind === 'vote' || decisions.has(decision.id)) return;
     const source = decision.question as Source;
     const ref = source.presentation ?? { actionId: `decision:${decision.id}`, groupId: `decision:${decision.id}`, stepIndex: 0 };
@@ -90,6 +90,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     if (source.grantedByOther) host.grantedByOther = true;
     const form = source.form?.type ?? (decision.kind === 'storyteller' && source.type === 'freeform' && source.textInput ? 'textInput' : undefined);
     if (host.viewer === 'storyteller') host.storytellerDetails = { ...host.storytellerDetails,
+      ...(clock.preparation ? { preparation: true } : {}),
       ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: form ?? source.type };
     const family: CardFamily = form === 'grimoire' || form === 'savantInformation' || form === 'fishermanAdvice' || form === 'textInput' ? 'editor'
       : form === 'confirmation' || form === 'informationPlanFilter' ? 'review'

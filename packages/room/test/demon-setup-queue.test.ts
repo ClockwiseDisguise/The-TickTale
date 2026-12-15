@@ -1,11 +1,53 @@
 import { expect, it } from 'vitest';
 import type { CharacterPlugin, GameId, RoomId } from '@ticktale/core';
-import { roleActionSchema } from '@ticktale/protocol';
+import { actionCardSchema, roleActionSchema } from '@ticktale/protocol';
 import { officialCharacters, createOfficialRegistry } from '../../characters/src/registry.js';
 import { createGameSession } from '../src/game-session.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
 const host = { kind: 'storyteller' } as const;
+it.each([false, true])('identifies opening choices before the schedule, including deferred dealing (%s)', async deferred => {
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'twin-queue' as GameId,
+    registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
+  const roles = ['soldier', 'mayor', 'fool', deferred ? 'monk' : 'eviltwin', deferred ? 'kazali' : 'imp'];
+  const started = game.start({ gameId: game.gameId,
+    script: { roles: [...new Set([...roles, 'eviltwin', 'chef', 'empath', 'knight'])], minPlayers: 5, maxPlayers: 15 },
+    seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+  let night: Promise<unknown> | undefined;
+  const next = async () => {
+    await expect.poll(() => game.pending.length).toBe(1);
+    return game.pending[0]!;
+  };
+  try {
+    if (deferred) {
+      await started;
+      night = game.dispatch({ type: 'enterNight' }, host);
+      game.answer((await next()).id, [4]);
+      game.answer((await next()).id, 'eviltwin');
+      game.answer((await next()).id, { confirmed: true }, true);
+    }
+    const decision = await next();
+    const current = game.snapshot(host).actionCards!.find(card => card.decisionId === decision.id)!;
+    expect(actionCardSchema.parse(current)).toMatchObject({ displayRoleId: 'eviltwin', actorSeat: 4,
+      storytellerDetails: { preparation: true, questionType: 'choosePlayer' } });
+    game.answer(decision.id, [1], true);
+    if (!deferred) {
+      await started;
+      night = game.dispatch({ type: 'enterNight' }, host);
+    }
+    const review = await next();
+    const cards = game.snapshot(host).actionCards!;
+    expect(cards.find(card => card.cardId === current.cardId)).toMatchObject({ content: { seats: [1] },
+      storytellerDetails: { preparation: true } });
+    const reviewCard = cards.find(card => card.decisionId === review.id);
+    expect(reviewCard).toBeDefined();
+    expect(reviewCard).not.toHaveProperty('storytellerDetails.preparation');
+  } finally {
+    game.close();
+    await Promise.allSettled([started, night]);
+  }
+});
+
 const demons = officialCharacters.filter(role => role.team === 'demon' && !role.setup?.virtual && !role.setup?.rules?.includes('majority-self'));
 async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; noMinions?: boolean } = {}) {
   const registry = Object.assign(createTestRegistry(),{systemAbilities:createOfficialRegistry().systemAbilities});

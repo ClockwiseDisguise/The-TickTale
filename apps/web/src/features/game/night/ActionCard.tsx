@@ -25,7 +25,7 @@ import { SubjectiveInformationAction } from '../actions/SubjectiveInformationAct
 import { InformationPlanAction } from '../actions/InformationPlanAction';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { RoleListInformationAction } from '../actions/RoleListInformationAction';
-import { roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
+import { isPendingSlot, roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { confirmationPresentation, storytellerInformationState } from '../actions/actionReferenceCopy';
 import { ActionIcon } from './ActionIcon';
@@ -144,7 +144,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
   const confirmation = copyViewer === 'storyteller' && action.decisionType === 'confirmation' && action.cardReference
     ? confirmationPresentation(action, source?.number) : undefined;
-  const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer');
+  const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer' || isPendingSlot(action));
   const choice = ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
@@ -155,7 +155,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
       ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
     : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
-    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot) : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
+    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot) : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';
   const actorLabel = storytellerActor ? '说书人' : source ? playerName(source.number, source.name) : '该玩家';
   const abilityLead = !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId

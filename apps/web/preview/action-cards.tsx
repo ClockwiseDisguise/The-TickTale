@@ -9,7 +9,7 @@ import './action-cards.css';
 
 // Development-only fixtures use the shipped GameRoom and its actual card components.
 // This entry is intentionally absent from the production build inputs.
-const scenes = ['信息登记', '折返选择', '多刀历史', '长文本信息', '玩家时间线', '声明审核', '统一揭示', '声明私密裁量', '教父角色列表', '组合信息', '角色队列', '顺序选择', '保护待裁量', '说书人衔接', '说书人送达'] as const;
+const scenes = ['信息登记', '折返选择', '多刀历史', '长文本信息', '玩家时间线', '声明审核', '统一揭示', '声明私密裁量', '教父角色列表', '组合信息', '角色队列', '顺序选择', '保护待裁量', '说书人衔接', '说书人送达', '发牌期间连续选人'] as const;
 function decision(type: DecisionDto['type'], form: Partial<DecisionDto> = {}): DecisionDto {
   return { id: 'preview-decision', kind: 'storyteller', actorSeat: 1, roleId: 'empath', type,
     prompt: '请告知共情者相邻两名存活玩家中的邪恶数量：', canAnswer: true,
@@ -27,6 +27,19 @@ function fixture(scene: number): RoomSnapshot {
   const plan = { id: 'preview-plan', revision: 1, actionId: 'preview-action', defaultOptionId: 'o0', defaultVariantByOption: { o0: 'v0', o1: 'v1' },
     options: [{ id: 'o0', message: { type: 'evilNeighborCount' as const, count: 0 }, registrationVariantIds: ['v0'] },
       { id: 'o1', message: { type: 'evilNeighborCount' as const, count: 1 }, registrationVariantIds: ['v1'] }] };
+  if (scene === 15) {
+    Object.assign(base.secretSeats[1]!, { trueRole: 'Puzzlemaster', perceivedRole: 'Puzzlemaster' });
+    Object.assign(base.secretSeats[3]!, { trueRole: 'Eviltwin', perceivedRole: 'Eviltwin', trueFaction: 'evil' });
+    const pair = decision('choosePlayer', { roleId: 'eviltwin', actorSeat: 4, candidates: [1, 2, 3, 5],
+      prompt: '请选择一名对立阵营的玩家成为双子。' });
+    const opening = active(pair, { actorId: 's4', roleId: 'Eviltwin', preparation: true, round: 1, phaseKey: 'N1',
+      groupId: 'pair', targetCount: 1, eligiblePlayers: pair.candidates.map(seat => 's' + seat) });
+    return { ...base, phase: 'setup', lifecycle: 'starting', round: 1, queue: [
+      { ...opening, id: 'first', cardId: 'first', groupId: 'drunk', roleId: 'Puzzlemaster', actorId: 's2',
+        decision: undefined, decisionType: 'choosePlayer', stage: 'complete', status: 'done', targets: ['s3'], canAnswer: false },
+      opening,
+    ] };
+  }
   if (scene === 0) return { ...base, queue: [active(decision('informationPlan', { informationPlan: {
     type: 'informationPlan', plan, registrationVariants: [{ id: 'v0', changes: [] }, { id: 'v1', changes: [{ targetSeat: 2, reading: 'alignment', role: 'recluse', team: 'outsider', alignment: 'evil' }] }],
   } }), { effects: ['2号·玩家2可在本次查询中登记为邪恶。', '真实身份参考：两名邻座均为善良。', '本次规则参考随所选登记依据变化。', '登记仅用于本次查询，不改变真实阵营。', '信息正式送达后不会撤回。'] })] };

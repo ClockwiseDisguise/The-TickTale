@@ -21,6 +21,7 @@ export const cardContentSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('grimoireReceipt'), displayedAt: timestampSchema.optional(), completed: z.boolean() }),
 ]);
 export const storytellerCardDetailsSchema = z.strictObject({
+  preparation: z.literal(true).optional(),
   questionKind: z.enum(['choose', 'storyteller']).optional(), questionType: z.string().min(1).max(100).optional(),
   sourceSeat: seatSchema.optional(), recipientSeat: seatSchema.optional(), sourceRoleId: identifierSchema.optional(), actualRoleId: identifierSchema.optional(),
   reference: z.json().optional(), registration: z.json().optional(), actualResult: z.json().optional(),

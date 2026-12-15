@@ -37,10 +37,29 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       used.add(card.id);
     }
   }
+  // Several actors can share the engine's deal action. Separate their tabs before
+  // the schedule exists, then put each choice before its one matching night slot.
+  // A choice never replaces a pending slot or inherits its command ID.
+  const beforeSlot = new Map<string, NightAction[]>();
+  for (const card of current) {
+    if (used.has(card.id) || !card.preparation) continue;
+    used.add(card.id);
+    const slots = scheduled.filter(slot => !slot.setup && String(slot.actorSeat) === card.actorId && uiRole(slot.roleId) === card.roleId);
+    if (slots.length === 1) {
+      const groupId = slots[0]!.id;
+      const choices = beforeSlot.get(groupId) ?? [];
+      choices.push({ ...card, groupId });
+      beforeSlot.set(groupId, choices);
+    } else {
+      const groupId = JSON.stringify(['deal', card.groupId ?? card.actionId ?? card.id, card.actorId, card.roleId]);
+      result.push({ ...card, groupId });
+    }
+  }
   for (const summary of scheduled) {
+    result.push(...(beforeSlot.get(summary.id) ?? []));
     const linked = current.filter(card => !used.has(card.id) && card.groupId === summary.id);
     linked.forEach(card => used.add(card.id));
-    const children = linked.filter(card => round !== 1 || card.roleId !== uiRole('drunk'));
+    const children = linked.filter(card => card.decision || round !== 1 || card.roleId !== uiRole('drunk'));
     const roleId = summary.setup ? setupRole[summary.setup.kind] : uiRole(summary.roleId);
     const placeholder: NightAction = {
       id: summary.id, groupId: summary.id, actionId: summary.id, phaseKey: `N${summary.night}`, round: summary.night,
@@ -75,6 +94,6 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
     else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) result.push(placeholder);
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.
-  result.push(...current.filter(card => !used.has(card.id) && (round !== 1 || card.roleId !== uiRole('drunk'))));
+  result.push(...current.filter(card => !used.has(card.id) && (card.decision || round !== 1 || card.roleId !== uiRole('drunk'))));
   return result;
 }

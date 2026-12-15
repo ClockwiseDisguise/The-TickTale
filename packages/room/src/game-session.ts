@@ -333,6 +333,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const knownIdentityChanges = new Map<number, number>();
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
   const cardState = createActionCardState(seat => knowledge.get(seat)?.role, seat => engine.state.players.find(player => player.seat === seat)?.role);
+  // Deferred dealing continues inside enterNight, before the scheduler publishes any slots.
+  let firstNightScheduled = false;
   let cardJournalHead = 0;
   function captureCards() {
     const entries = engine.state.journal.entries;
@@ -644,7 +646,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability);
       }
       if (decision && engine.state.phase === 'night') actionState.opened(decision, engine.state.dayNumber + 1);
-      if (decision) cardState.opened(decision, { phase: engine.state.phase, day: engine.state.dayNumber });
+      if (decision) cardState.opened(decision, {
+        phase: engine.state.phase, day: engine.state.dayNumber,
+        preparation: !firstNightScheduled && engine.state.phase === 'night' && engine.state.dayNumber === 0,
+      });
       if (decision) routine.opened(decision);
       observeOpened();
       void result.then(changed, changed);
@@ -717,7 +722,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       finally { for (const recipientSeat of recipients) pendingInformation.delete(publicationId(batchId, recipientSeat)); }
     },
-    onNightProgress: progress => { actionState.progress(progress); changed(); },
+    onNightProgress: progress => { firstNightScheduled = true; actionState.progress(progress); changed(); },
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
       for (const [seat, identity] of identities) rememberIdentity(seat, identity);

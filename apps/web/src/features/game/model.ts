@@ -19,7 +19,7 @@ export interface NightAction {
   cardRecipientId?: string;
   cardRecipientIds?: string[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
-  decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
+  preparation?: true; decisionKind?: 'choose' | 'storyteller'; decisionType?: string;
   cardReference?: unknown;
   cardActualResult?: unknown;
   relatedEvents?: readonly unknown[];
@@ -96,7 +96,7 @@ export interface StorytellerPhraseTool {
   killsUsedToday?: number;
   triggered?: boolean;
 }
-export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; preparationAction?: NightAction; storytellerPhraseTools?: StorytellerPhraseTool[]; }
+export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; storytellerPhraseTools?: StorytellerPhraseTool[]; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
 export const canEditAiSpeech = (snapshot: RoomSnapshot) => snapshot.isRoomHost === true && snapshot.phase === 'setup' && !snapshot.rolesDealt;

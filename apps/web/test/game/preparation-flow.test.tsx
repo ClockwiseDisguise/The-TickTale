@@ -123,6 +123,7 @@ it('keeps a generic deal-time decision actionable without offering first night e
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'starting', queue: [pairAction()] });
   const props = { snapshot, room, send: () => true, begin: () => {}, now: 0, confirm: () => {} };
   render(<DecisionsPanel {...props} />);
+  expect(screen.getByRole('tab', { name: '洗衣妇', selected: true })).toBeTruthy();
   expect(screen.getByRole('button', { name: '选择 2 名玩家' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /进入首夜/ })).toBeNull();
   cleanup();
@@ -145,7 +146,8 @@ it.each(['waiting', 'active', 'delegated'] as const)('waits for a %s action with
   render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
   expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
   expect(screen.queryByRole('heading', { name: '黎明结算' })).toBeNull();
-  expect(screen.getByRole('status').textContent).toBe('已结算');
+  expect(screen.getByRole('status').textContent).toBe(status === 'waiting' ? '洗衣妇尚未开始。' : '本项行动进行中。');
+  expect(screen.queryByText('已结算')).toBeNull();
 });
 
 it('waits for the authoritative engine handoff even when all recorded actions are complete', () => {

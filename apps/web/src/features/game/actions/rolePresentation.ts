@@ -211,14 +211,21 @@ export function roleWaitingText(action: NightAction, viewer: Viewer, actor = '�
   const waiting = playerSelectionCopy(action).waitingPrompt;
   return waiting?.includes('{actor}') ? waiting.replaceAll('{actor}', () => actor) : `等待${actor}完成选择…`;
 }
+/** A scheduler slot can become active before its decision or receipt arrives. */
+export function isPendingSlot(action: NightAction): boolean {
+  return (action.status === 'active' || action.status === 'delegated') && !action.decision && !action.content
+    && !action.information && !action.targets.length && !action.roleTargets.length;
+}
+
 export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot?: RoomSnapshot): string {
   if (action.cardStage === 'waitingPlayer') {
     const seat = snapshot?.seats.find(item => item.id === action.actorId || String(item.number) === action.actorId);
     return roleWaitingText(action, viewer, seat ? playerName(seat.number, seat.name) : undefined);
   }
   if (viewer === 'storyteller' && action.status === 'waiting') return ({ __minions: '等待向爪牙告知恶魔与其他爪牙。', __demon: '等待向恶魔告知爪牙。', __bluffs: '等待选择并向恶魔发送伪装角色。' } as Record<string, string>)[action.roleId] ?? `${presentationForRole(action.roleId)?.name ?? '本项行动'}尚未开始。`;
-  if (viewer === 'storyteller' && !action.cardId && !action.content && !action.decision && action.actionId === action.id)
-    return action.status === 'skipped' ? '本项行动已跳过。' : action.status === 'active' ? '本项行动进行中。' : '本项能力未触发。';
+  if (viewer === 'storyteller' && isPendingSlot(action)) return '本项行动进行中。';
+  if (viewer === 'storyteller' && !action.cardId && !action.content && !action.decision && !action.information && action.actionId === action.id)
+    return action.status === 'skipped' ? '本项行动已跳过。' : '本项能力未触发。';
   const info = action.information;
   const presentation = action.grantedByOther ? undefined : presentationForRole(action.roleId);
   if (info) {
@@ -231,6 +238,8 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     if (action.grantedByOther && action.decisionType === 'chooseRole') return action.roleTargets.length ? '选择的角色：' : '未选择角色。';
     if (action.choiceOperation === 'assign') return '角色分配结果：';
     if (action.choiceContext && !action.grantedByOther) return action.choiceContext + '：';
+    if (action.preparation && (action.decisionType === 'choosePlayer' || action.decisionType === 'chooseRole'))
+      return presentation?.preparationResult ?? (action.decisionType === 'choosePlayer' ? '开局选定的玩家：' : '开局选定的角色：');
     if (action.choiceOperation === 'exchange') return hasEmptySubmission(action) ? '恶魔选择不交换角色。' : '恶魔选择交换角色：';
     if (action.choiceOperation === 'kill' && typeof action.choiceIndex === 'number' && (action.choiceTotal ?? 1) > 1) return `${presentation?.name ?? '本次行动'}第 ${action.choiceIndex} 次选择的杀害目标：`;
     const resultPrompt = storytellerResultCopy(action, snapshot);

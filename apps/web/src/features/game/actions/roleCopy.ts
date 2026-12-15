@@ -14,6 +14,7 @@ export type RolePresentation = {
   hostRolePrompt?: string;
   waitingPrompt: string;
   historyPrompt: string;
+  preparationResult?: string;
   information?: InformationCopy;
   informationDefault?: 'unique';
   passLabel?: string;
@@ -257,7 +258,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     information: information('教父', '在场的外来者角色', '你得知在场的外来者角色有：'),
   }),
   mastermind: passive('主谋', '主谋的能力已触发：'),
-  eviltwin: informed(roleName('eviltwin'), '对立双子的身份', '你得知对立双子的身份是：'),
+  eviltwin: informed(roleName('eviltwin'), '对立双子的身份', '你得知对立双子的身份是：', { preparationResult: '选定的对立双子：' }),
   witch: active('女巫', '诅咒', '请选择一名要诅咒的玩家：'),
   cerenovus: active('洗脑师', '洗脑', '请选择一名今晚要洗脑的玩家：', {
     rolePrompt: '请选择其明天需要疯狂扮演的角色：',
@@ -322,6 +323,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     information: information('爪牙', '落难少女在场', '你得知落难少女在场：'),
   }),
   puzzlemaster: passive('解谜大师', '解谜大师猜测了醉酒玩家：', {
+    preparationResult: '因解谜大师而持续醉酒的玩家：',
     hostTargetPrompt: '请选择因解谜大师而持续醉酒的玩家：',
     information: information('解谜大师', '恶魔玩家（猜错则为错误信息）', '你得知的恶魔玩家是：'),
   }),
@@ -344,6 +346,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     hostRolePrompt: '瘟疫医生已死亡，请选择说书人获得的爪牙能力：',
   }),
   boffin: informed(roleName('boffin'), '恶魔获得的额外善良能力', '你得知恶魔额外获得了以下善良角色的能力：', {
+    preparationResult: '为恶魔选定的能力：',
     hostRolePrompt: '请为恶魔选择一个不在场的善良角色能力：',
   }),
   pixie: informed('小精灵', '一个镇民角色', '你得知场上存在以下镇民角色：', {
@@ -351,6 +354,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   }),
   hermit: passive('隐士', '隐士同时拥有剧本上其他外来者的能力：'),
   lycanthrope: active(roleName('lycanthrope'), '袭击', '请选择一名要袭击的存活玩家。', {
+    preparationResult: '查验阵营时会被视为邪恶的玩家：',
     hostTargetPrompt: '请选择一名善良玩家。查验阵营时，这名玩家会被视为邪恶。',
   }),
   preacher: active('传教士', '传教', '你今晚要向谁传教？', {
@@ -359,9 +363,11 @@ export const rolePresentation: Record<string, RolePresentation> = {
   }),
   cannibal: passive('食人族', '食人族继承了最近因处决而死玩家的能力：'),
   alchemist: informed('炼金术士', '炼金配方', '你的炼金配方是：', {
+    preparationResult: '选定的炼金配方：',
     hostRolePrompt: '请为炼金术士选择一份配方：',
   }),
   villageidiot: active('村夫', '查验阵营', '请选择一名玩家，得知其阵营：', {
+    preparationResult: '持续醉酒的村夫：',
     hostTargetPrompt: '场上存在多名村夫，请选择其中一名永久醉酒：',
     information: information('村夫', '所选玩家的阵营', '你得知所选玩家的阵营是：'),
   }),

@@ -51,6 +51,8 @@ export type CardContent =
   | { readonly type: 'status'; readonly key: CardStatusKey; readonly targets?: readonly number[]; readonly roles?: readonly string[] }
   | { readonly type: 'grimoireReceipt'; readonly displayedAt?: number; readonly completed: boolean };
 export interface StorytellerCardDetails {
+  /** A choice made while dealing, before the first-night schedule exists. */
+  readonly preparation?: true;
   readonly questionKind?: 'choose' | 'storyteller';
   readonly questionType?: string;
   readonly sourceSeat?: number;

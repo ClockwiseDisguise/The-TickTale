@@ -52,8 +52,9 @@ export type DecisionsPanelProps = PanelProps & {
 export function DecisionsPanel(props: DecisionsPanelProps) {
   const { snapshot, send, begin, now, confirm, declarationReview, declarationProcessingAction, legacyDeclarationAction } = props;
   if (!isStoryteller(snapshot)) return null;
-  const action = snapshot.phase === 'setup' ? snapshot.preparationAction ?? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status))
-    : snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
+  const preparing = snapshot.phase === 'setup';
+  const night = snapshot.phase === 'night';
+  const action = snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
 
   // Completed death-triggered decisions can retain active history entries.
   const nightComplete = !snapshot.unifiedActions || snapshot.phaseCompletions?.some(completion => completion.phaseKey === `N${snapshot.round}`);
@@ -64,7 +65,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     : snapshot.queue;
   const timeline = composeStorytellerTimeline(visibleQueue, snapshot.seats);
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
-  const dawnReady = !waitingForNight && !snapshot.grimoire?.id;
+  const dawnReady = night && !waitingForNight && !snapshot.grimoire?.id;
   const phraseTools = snapshot.storytellerPhraseTools ?? [];
 
   const nightPhraseGroups: DeckGroup<NightDeckCard>[] = phraseTools
@@ -93,9 +94,9 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   }));
 
   const nightGroups: DeckGroup<NightDeckCard>[] = [
-    ...nightPhraseGroups,
+    ...(night ? nightPhraseGroups : []),
     ...nightActionGroups,
-    ...(nightActionGroups.length ? [{
+    ...(night && nightActionGroups.length ? [{
       id: '__dawn',
       label: '黎明结算',
       title: '黎明结算',
@@ -256,14 +257,16 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     : <EmptyState title="当前暂无待处理白天决策" description="玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。" icon={<Sun size={30} />} />;
 
   return <div className="game-panel-body game-stack decisions-panel">
-    {snapshot.phase === 'setup' && (action ? <ActionCard key={action.id} action={action} snapshot={snapshot} begin={begin} send={send} host now={now} /> : snapshot.rolesDealt ? <FirstNightControl snapshot={snapshot} send={send} /> : <EmptyState title="暂无待决策行动" description="分发角色并进入首夜后，行动队列和决策卡片会出现在这里。" icon={<Moon size={30} />} />)}
-    {snapshot.phase === 'night' && <>
+    {preparing && !action && (snapshot.rolesDealt
+      ? <FirstNightControl snapshot={snapshot} send={send} />
+      : <EmptyState title="暂无待决策行动" description="分发角色后，待处理的行动会出现在这里。" icon={<Moon size={30} />} />)}
+    {(night || preparing && baseGroups.length > 0) && <>
       <div className="night-actions__heading">
-        <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
-        {snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
+        <div className="night-actions__title-row"><h2>{preparing ? '开局行动' : '夜晚行动'}</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
+        {night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {nightDeck}
-      {!nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}
+      {night && !nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}
     </>}
     {snapshot.phase === 'day' && <>
       <div className="night-actions__heading">
