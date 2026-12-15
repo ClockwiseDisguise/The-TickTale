@@ -7,7 +7,6 @@
 .action-shell__prompt { height: var(--action-prompt-height); min-height: 0; display: flex; align-items: safe center; overflow: auto; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
 .action-shell__prompt > div { width: 100%; max-height: 100%; }
 .action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { height: var(--action-choice-height); min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 12px; padding: 14px 16px; overflow: auto; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface)); }
-.action-shell__choice--merged { grid-row: span 2; --action-choice-height: auto; }
 .action-shell__choice > * { flex-shrink: 0; }
 .action-shell__choice > p { margin: 0; }
 .action-shell__waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 12px; }
@@ -47,16 +46,17 @@
 .action-plan-choice > p { margin: 0; }
 .action-plan-choice > * { flex-shrink: 0; }
 .information-plan__slots { display: grid; gap: 12px; min-width: 0; }
-.information-plan__slot-row { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
-.information-plan__slot-row > .selection-choice { flex: 1 1 0; min-width: 0; }
-.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(2)) { flex-grow: 2; }
-.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(3)) { flex-grow: 3; }
-.action-shell .information-plan__slot-row .information-card__items { flex-wrap: nowrap; gap: 16px; }
-.action-shell .information-plan__slot-row .information-card__item { flex: 1 1 0; min-width: 0; }
+/* One column per token, including when two or three slots share one button. */
+.information-plan__slot-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  align-items: start; gap: var(--slot-gap, 16px); min-width: 0;
+}
+.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(2)) { grid-column: span 2; }
+.information-plan__slot-row > .selection-choice:has(.selection-choice__slot:nth-child(3)) { grid-column: span 3; }
+.action-shell .information-plan__slot-row .information-card__items { flex-wrap: nowrap; gap: var(--slot-gap, 16px); }
+.action-shell .information-plan__slot-row .information-card__item { flex: 1 1 0; container-type: inline-size; }
 .action-shell__choice .information-card.selection-choice:disabled { opacity: 1; cursor: default; }
-.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .information-token { --information-token-size: min(68px, 100cqi); }
-.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .selection-choice:has(.selection-choice__slot:nth-child(2)) .information-token { --information-token-size: min(68px, calc((100cqi - 16px) / 2)); }
-.game-app .action-card.action-shell .action-shell__choice .information-plan__slot-row .selection-choice:has(.selection-choice__slot:nth-child(3)) .information-token { --information-token-size: min(68px, calc((100cqi - 32px) / 3)); }
+.game-app .action-shell .information-plan__slot-row .information-token { --information-token-size: min(68px, 100cqi); }
 .action-shell__choice > .button--primary { margin-top: auto; width: 100%; min-height: 44px; }
 .action-shell__effects { height: var(--action-effects-height); min-height: 0; overflow: auto; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--gold) 6%, var(--surface-soft)); color: var(--warning); font-size: .875rem; line-height: 1.55; }
 .action-shell__effects p { margin: 0; }
@@ -67,11 +67,13 @@
 .action-shell__footer .button { width: 100%; height: var(--action-footer-height); min-height: 0; }
 .action-shell__footer-actions { display: flex; align-items: center; gap: 10px; width: 100%; }
 .action-shell__footer-actions .button { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: normal; line-height: 1.2; }
-@media (min-width: 601px) {
-  .action-shell--no-prompt > .action-shell__choice { --action-choice-height: auto; grid-row: 2 / 4; }
-  .action-shell--player.action-shell--no-footer > .action-shell__choice { grid-row-end: 5; }
-  .action-shell--storyteller.action-shell--no-footer > .action-shell__effects { grid-row: 4 / 6; height: auto; }
-}
+/* Missing sections release their tracks to adjacent content, never to the outer panel. */
+.action-shell > .action-shell__choice { grid-row: 3 / 4; }
+.action-shell--no-prompt > .action-shell__choice { --action-choice-height: auto; grid-row-start: 2; }
+.action-shell > .action-shell__choice--merged { --action-choice-height: auto; grid-row-end: 5; }
+.action-shell--player.action-shell--no-footer > .action-shell__choice,
+.action-shell--no-footer > .action-shell__choice--merged { --action-choice-height: auto; grid-row-end: -1; }
+.action-shell--storyteller.action-shell--no-footer > .action-shell__effects { grid-row: 4 / 6; height: auto; }
 .remaining-uses-inline { color: var(--gold-bright); }
 .dawn-review__list { width: 100%; margin-bottom: auto; text-align: left; }
 .dawn-review__list .game-timeline { margin: 0; }
@@ -172,24 +174,29 @@
 .savant-information__heading { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
 .savant-information__truth { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; white-space: nowrap; }
 .action-shell .savant-information__field textarea { min-height: 76px; height: 76px; }
-@media (max-width: 540px) {
-  .action-card.action-shell { padding: 18px 14px; }
-  .action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { padding: 14px 12px; }
-  .game-app .action-card.action-shell .action-shell__choice .information-card .information-token { --information-token-size: 68px; }
-  .game-app .action-card.action-shell .action-shell__choice .round-options--compact .information-token { --information-token-size: 42px; font-size: 1.0625rem; }
+@media (max-width: 900px) {
+  /* Fixed tracks determine the size for each viewer. Long text and forms
+     scroll within their own track so the submit button never moves. */
+  .game-app .action-card.action-shell {
+    --action-choice-height: 202px;
+    flex: none; height: max-content; gap: 12px; padding: 14px 18px;
+  }
+  .action-deck .action-deck__toolbar .button { height: 44px; min-height: 44px; }
+}
+@media (max-width: 600px) {
   .game-app .action-card.action-shell .action-shell__choice .round-option--labelled { font-size: 1rem; }
   .game-app .action-card.action-shell .action-shell__choice .round-options--compact .round-option--labelled { font-size: .875rem; }
   .action-deck__scroll { display: none; }
   .action-deck__tabs { gap: 4px; }
   .action-deck__tabs::-webkit-scrollbar { display: none; }
-  .action-deck--roles .action-deck__tabs [role="tab"], .action-deck__overview-node { flex: 0 0 54px; width: 54px; gap: 2px; padding: 2px 2px 6px; }
+  .action-deck--roles .action-deck__tabs [role="tab"], .action-deck__overview-node { flex: 1 0 62px; max-width: 82px; gap: 3px; padding: 3px 2px 8px; }
   .action-deck__role-icon, .action-deck__role-icon > .role-icon { width: 26px !important; height: 26px !important; }
   .action-deck__role-icon .role-icon img { width: 24px; height: 24px; }
   .action-deck__number { font-size: .625rem; }
-  .action-deck__name { font-size: .6875rem; }
+  .action-deck__name { font-size: .75rem; }
   .action-deck__toolbar { gap: 8px; }
   .action-deck__paging { gap: 6px; }
-  .action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding-inline: 6px; font-size: .75rem; gap: 4px; }
+  .action-deck .action-deck__toolbar .button { padding-inline: 5px; font-size: .75rem; gap: 3px; }
   .action-deck__index { min-width: 30px; font-size: .75rem; }
   .game-app .player-action-timeline > h3 { font-size: .8125rem; font-weight: 400; color: var(--action-subtle); }
   .action-deck--phases .action-deck__tabs-row { margin-bottom: 8px; border-bottom-color: color-mix(in srgb, var(--action-line) 30%, transparent); }
@@ -201,24 +208,15 @@
   .game-app .action-deck--phases .action-deck__toolbar .button { font-weight: 400; border-color: color-mix(in srgb, var(--action-line) 40%, transparent); background: transparent; }
   .game-app .action-deck--phases .action-deck__toolbar .action-deck__return { color: var(--action-muted); }
   .action-radio-list, .action-shell textarea { font-size: 1rem; }
-}
-/* On phones the room panel owns scrolling. Let prompts and rulings grow with
-   their text, including when a storyteller choice occupies the effects slot. */
-@media (max-width: 600px) {
   .game-app .action-card.action-shell {
-    --action-header-height: auto;
-    --action-prompt-height: auto;
-    --action-choice-height: auto;
-    --action-effects-height: auto;
-    --action-footer-height: auto;
-    height: auto; grid-template-rows: none; gap: 10px; padding: 12px 0;
-    border: 0; border-radius: 0; background: transparent; overflow: visible;
+    --action-header-height: 48px;
+    --action-prompt-height: 46px;
+    --action-effects-height: 64px;
+    --slot-gap: 10px;
+    gap: 10px; padding: 12px; border-radius: 8px;
   }
-  .game-app .action-shell__choice--merged { grid-row: auto; }
   .game-app .action-shell > .action-shell__choice.game-stack {
-    max-height: max(224px, 48dvh);
-    padding: 12px 8px; gap: 10px; border: 0; border-radius: 6px;
-    background: color-mix(in srgb, var(--surface-soft) 50%, transparent);
+    padding: 12px 10px; gap: 10px; border-radius: 6px;
   }
   .game-app .action-shell .action-shell__header, .game-app .action-shell__role { gap: 8px; }
   .game-app .action-shell__role > :is(.avatar, .role-icon) {
@@ -226,28 +224,61 @@
     border-width: 1px; font-size: .875rem;
   }
   .game-app .action-card.action-shell .action-shell__header h3 {
-    font: 500 1rem/1.4 var(--font-body); white-space: normal; overflow-wrap: anywhere;
+    font: 500 1rem/1.4 var(--font-body);
   }
-  .game-app .action-shell__source { font-size: .8125rem; white-space: normal; overflow-wrap: anywhere; }
+  .game-app .action-shell__source { font-size: .8125rem; }
   .game-app .action-shell__prompt { font-size: .875rem; line-height: var(--phone-reading-line); }
-  .game-app .action-shell .action-shell__choice .information-card__items { gap: 12px; }
-  .game-app .action-shell .action-shell__choice .information-card__item { flex-basis: 70px; }
-  .game-app .action-card.action-shell .action-shell__choice .information-card:not(.round-options--compact) .information-token {
-    --information-token-size: 56px;
+  .game-app .action-shell .action-shell__choice .information-card__items { gap: var(--slot-gap); }
+  .game-app .action-shell__choice .information-card:not(.round-options--compact) .information-card__item {
+    container-type: inline-size; flex-basis: min(92px, calc((100cqi - 2 * var(--slot-gap)) / 3));
   }
+  .game-app .action-shell__choice .information-card:not(.round-options--compact) .information-card__item:only-child {
+    flex-basis: 100%;
+  }
+  .game-app .action-card.action-shell .action-shell__choice .information-card:not(.round-options--compact) .information-token {
+    --information-token-size: min(56px, 100cqi);
+  }
+  .game-app .action-shell .information-token { flex: none; }
+  .game-app .action-shell .information-token .role-icon { max-width: 100%; max-height: 100%; }
+  .game-app .action-shell .information-card__label { text-wrap: balance; }
+  .game-app .action-shell .round-options--compact .information-token { --information-token-size: 44px; }
+  .game-app .action-shell .information-tokens { margin-block: 0; gap: var(--slot-gap); }
+  .game-app .pair-information-action .information-tokens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game-app .pair-information-action .information-slot--pair { grid-column: span 2; }
+  .game-app .pair-information-action .selection-choice { align-self: start; }
+  .game-app .action-shell .day-ability-pair > .selection-choice { flex: 1 1 64px; min-width: 0; }
+  .game-app .action-shell .day-ability-pair > .button { min-height: 44px; }
+  .game-app .action-shell .day-ability-pair > [role="radiogroup"] {
+    flex-direction: column; align-items: start; gap: 4px;
+  }
+  .game-app .action-shell .day-ability-pair .checkbox-row { min-height: 40px; }
+  .game-app .action-shell .action-shell__choice .game-stack { padding-top: 0; }
   .game-app .action-shell__effects { padding: 8px 10px; }
-  .game-app .action-shell__effects--empty { padding: 0; border: 0; background: transparent; font-size: .8125rem; }
+  .game-app .action-shell__effects--empty { font-size: .8125rem; }
   .game-app .action-shell__footer .button { min-height: 44px; }
-  .game-app .action-shell__footer > p { padding: 8px; font-size: .875rem; overflow-wrap: anywhere; }
+  .game-app .action-shell__footer > p {
+    align-items: safe center; overflow: auto; padding: 2px 8px;
+    font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere;
+  }
   .game-app .action-shell__waiting { flex-direction: row; gap: 8px; padding: 4px; }
   .game-app .action-shell__orb { width: 32px; height: 32px; flex: none; }
   .game-app .action-shell__waiting p { font-size: .875rem; }
   .game-app .player-action-timeline > h3 { margin-bottom: 6px; }
-  .game-app .action-deck__tabs-row { margin-bottom: 4px; }
-  .game-app .action-deck__toolbar { margin-bottom: 0; }
-  .game-app .action-deck .action-deck__toolbar .button {
-    height: auto; min-height: 44px; border-color: transparent; padding-inline: 3px;
+  .game-app .action-deck__tabs-row { margin-bottom: 8px; }
+  .game-app .night-actions__heading { margin: 0; gap: 6px; }
+  .game-app .action-deck--phases .action-deck__tabs [role="tab"] { min-height: 44px; }
+}
+@media (max-width: 600px) and (max-height: 760px) {
+  .game-app .decisions-panel { padding-block: 8px; gap: 8px; }
+  .game-app .action-deck__tabs-row { margin-bottom: 6px; }
+  .game-app .action-deck__toolbar { margin-bottom: 8px; }
+  .game-app .action-card.action-shell {
+    /* Reserve the room bars, deck controls and other fixed rows on short screens. */
+    --action-choice-height: clamp(128px, 100svh - 512px, 202px);
+    --action-effects-height: 44px;
+    gap: 8px; padding-block: 8px;
   }
+  .game-app .action-shell > .action-shell__choice.game-stack { padding-block: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .action-deck__content > [data-axis="x"] { animation: action-deck-x 240ms cubic-bezier(.16, 1, .3, 1); }

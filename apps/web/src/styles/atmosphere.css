@@ -421,9 +421,9 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   border-radius: inherit;
   pointer-events: none;
 }
-.game-box--selecting :is(.seat-choice-hint, .seat-selected, .script-role--selected > svg) { display: none; }
-@media (max-width: 600px) {
-  .game-box--selecting .role-group__roles .script-role--selected .script-role__identity { padding-right: 0; }
+.game-box--selecting :is(.seat-choice-hint, .seat-selected) { display: none; }
+@media (width > 600px) {
+  .game-box--selecting .script-role--selected > svg { display: none; }
 }
 
 

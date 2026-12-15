@@ -128,7 +128,6 @@ html[data-theme=dark] body .account-main .motion-tabs button:not([aria-selected=
 html[data-theme=dark] body .account-main .motion-tabs button[aria-selected=true]{color:var(--ink1)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:#fbf3df}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header .account-menu__trigger{color:var(--frame-ink)}
-html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav>button[aria-current=page]{background:var(--sheet);color:var(--hot)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav__dot{background:#aa4636}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .room-code{color:var(--frame-ink)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .identity-badge{color:#ffeece}
@@ -479,10 +478,4 @@ html[data-theme=dark]:root body .action-card.action-shell{
  & .button.button--primary{border-color:#af814d}
  & .button.button--primary:disabled{background:#e8dfce;color:var(--inactive-text);border-color:var(--inactive-edge)}
  & :focus-visible{outline-color:var(--hot)}
- @media(max-width:600px){
-  padding-inline:12px;margin-block-start:10px;border-radius:7px;
-  & .action-shell__choice{border:1px solid var(--tone-line)}
-  & .information-card__items>.information-card__item:only-child{flex-basis:100%}
-  & .selection-choice__slot:only-child{max-width:100%}
- }
 }
