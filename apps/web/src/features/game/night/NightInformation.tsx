@@ -8,7 +8,6 @@ import { AlignmentIcon } from './ActionIcon';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
 import { AlignmentToken, CharacterToken, PlayerToken } from '../selection/SelectionTokens';
-import { selectionNickname } from '../text/playerName';
 import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
@@ -21,6 +20,11 @@ function ValueToken({ value, messageType }: { value?: NightInformation['value'];
 
 export function OptionResult({ text }: { text: string }) {
   return <span className={`information-token information-token--value game-seat round-option${text.length > 2 ? ' round-option--labelled' : ''}`}>{text}</span>;
+}
+
+export function EmptySelectionResult({ text, optionLabel }: { text: string; optionLabel?: string }) {
+  return optionLabel ? <InformationCard label="已选答案"><OptionResult text={optionLabel} /></InformationCard>
+    : <div className="action-shell__waiting"><p>{text}</p></div>;
 }
 
 export function InformationCard({ label, children, description, className = '' }: { label: string; children?: ReactNode; description?: string; className?: string }) {
@@ -45,7 +49,7 @@ export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, labe
 
 /** Live and past confirmations must present the same authorized targets, in selection order. */
 export function ConfirmationChoice({ presentation, seats }: { presentation: ConfirmationPresentation; seats: Seat[] }) {
-  if (presentation.emptyChoiceText) return <p>{presentation.emptyChoiceText}</p>;
+  if (presentation.emptyChoiceText) return <EmptySelectionResult text={presentation.emptyChoiceText} optionLabel={presentation.optionLabel} />;
   const { targetSeats, roleIds, pairedRoles, playerLabels } = presentation;
   return <ChoiceResultCard label="行动目标" seats={seats}
     playerIds={targetSeats.map(number => seats.find(seat => seat.number === number)?.id ?? String(number))}
@@ -57,7 +61,7 @@ function InformationPlayer({ id, seats, roleLabel }: { id: string; seats: Seat[]
   const seat = seats.find(item => item.id === id || String(item.number) === id);
   return <div className="information-card__item" role="listitem">
     <PlayerToken seat={seat} showRevealedRole={false} />
-    {seat ? <SeatLabels seat={{ number: seat.number, name: selectionNickname(seat.number, seat.name) }} roleLabel={roleLabel} /> : <div className="seat-labels">
+    {seat ? <SeatLabels seat={seat} roleLabel={roleLabel} /> : <div className="seat-labels">
       <span className="seat-name">{id}号</span>{roleLabel && <span className="seat-role">{roleLabel}</span>}
     </div>}
   </div>;

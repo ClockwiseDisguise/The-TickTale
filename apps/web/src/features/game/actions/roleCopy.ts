@@ -19,6 +19,9 @@ export type RolePresentation = {
   informationDefault?: 'unique';
   passLabel?: string;
   emptyChoiceText?: string;
+  /** 空选仍代表实际操作时，回看保留该操作的选项。 */
+  emptyOptionLabel?: string;
+  preservesAbility?: boolean;
 };
 type CopyOptions = Partial<Omit<RolePresentation, 'name' | 'path' | 'contentMode'>> & { contentMode?: 'standard' | 'editor' };
 
@@ -48,7 +51,7 @@ function passive(name: string, historyPrompt: string, extra: CopyOptions = {}): 
 function setup(name: string, hostPrompt: string, historyPrompt: string, extra: CopyOptions = {}): RolePresentation {
   return { ...passive(name, historyPrompt, extra), path: 'setup', hostPrompt };
 }
-const preserve = { passLabel: '本次不使用', emptyChoiceText: '你今晚保留了能力。' };
+const preserve = { preservesAbility: true, passLabel: '本次不使用', emptyChoiceText: '你今晚保留了能力。' };
 const kill = (name: string, extra: CopyOptions = {}) => active(name, '杀害', '请选择一名要杀害的玩家：', extra);
 const roleName = (id: string) => publicRoleDescription(id)!.name;
 export const organGrinderChoice = { off: '保持清醒', on: '醉至黄昏' };
@@ -297,7 +300,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   po: kill('珀', {
     targetPrompt: '请选择一名要杀害的玩家，或留空蓄力：',
     submittedPrompt: '你今晚选择杀害：',
-    passLabel: '本次蓄力',
+    passLabel: '本次蓄力', emptyOptionLabel: '本次蓄力',
     emptyChoiceText: '你今晚选择了蓄力。',
     historyPrompt: '珀今晚的选择是：',
   }),

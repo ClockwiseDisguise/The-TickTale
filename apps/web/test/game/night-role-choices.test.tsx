@@ -109,6 +109,8 @@ it('allows the Engineer to keep the ability only before the first selection', ()
   const view = render(<ActionCard {...props} action={first} />);
   fireEvent.click(screen.getByRole('button', { name: '本次不使用' }));
   expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: first.id, roleIds: [] });
+  expect(screen.getByText('你今晚保留了能力。').closest('.action-shell__waiting')).toBeTruthy();
+  expect(view.container.querySelector('.action-shell__orb, .round-option')).toBeNull();
   const required = { ...roleQuestion('Engineer', 'Poisoner', false), id: 'another' };
   view.rerender(<ActionCard {...props} action={required} />);
   expect(view.container.textContent).toContain('不同的爪牙');

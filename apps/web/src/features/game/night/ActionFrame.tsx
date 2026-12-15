@@ -16,7 +16,7 @@ import { GameText, RoleName } from '../text/GameText';
 
 /** Shared ownership, timing and feedback for role interaction cards. */
 export function ActionFrame({ action, snapshot, now, title, eventTitle, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
-  action: NightAction; snapshot: RoomSnapshot; now?: RoomTime; title?: string; eventTitle?: string; description?: string;
+  action: NightAction; snapshot: RoomSnapshot; now?: RoomTime; title?: string; eventTitle?: string; description?: string | null;
   submitted?: boolean; waiting?: string; className?: string; children: ReactNode; footer?: ReactNode; contentMode?: 'standard' | 'editor';
   specialEffects?: ReactNode; allowHostInspect?: boolean;
 }) {
@@ -63,6 +63,6 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     : waitingPrompt ?? waiting ?? (copyViewer === 'player' ? '请等待说书人。' : roleWaitingText(action, copyViewer, chooserName));
   const choice = !waitingOnly ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={waitingText} seats={snapshot.seats} /></p></div>;
   const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : waitingOnly ? null : footer ?? <span className="action-card__ownership">{ownership}</span>;
-  const common = { header, prompt: waitingOnly ? null : prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
+  const common = { header, prompt: waitingOnly || description === null ? null : prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
   return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={specialEffects ?? (action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : undefined)} /> : <ActionCardShell {...common} viewer="player" />;
 }

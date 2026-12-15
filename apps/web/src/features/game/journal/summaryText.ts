@@ -1,7 +1,7 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
-import { journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
+import { journalRoleId, journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
-import { organGrinderChoice } from '../actions/roleCopy';
+import { organGrinderChoice, rolePresentation } from '../actions/roleCopy';
 import { alchemistReceipt } from '@ticktale/characters/reference';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
 
@@ -156,7 +156,7 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   }
   if (event.type === 'choice.passed') {
     if (roleName === '珀') return `${who}选择本夜不袭击并蓄力`;
-    if (roleName === '哲学家') return `${who}选择暂不使用能力`;
+    if (rolePresentation[journalRoleId(event.displayRole).toLowerCase()]?.preservesAbility) return `${who}选择暂不使用能力`;
     return `${who}放弃了本次选择`;
   }
   if ('role' in event.selection) {
@@ -342,6 +342,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'information.received': {
       const person = subject(event.recipientSeat, event.displayRole, reader);
       const message = event.actualMessage;
+      if (message.type === 'balloonistPlayer') return `${person}得知的玩家是${name(message.player.seat)}。`;
+      if (message.type === 'madnessAlignment') return `${person}须疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营。`;
       if (message.type === 'roleInPlay' && event.displayRole?.toLowerCase() === 'alchemist') {
         return sentence(alchemistReceipt(message.role, person));
       }

@@ -81,8 +81,9 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const chosenVariant = option && variants.includes(form.plan.defaultVariantByOption[option.id] ?? '') ? form.plan.defaultVariantByOption[option.id] : variants[0];
   const valid = !!option && (!variants.length || !!chosenVariant);
   const tokenChoice = hasTokenPlanChoices(form.plan.options);
-  const slotChoice = tokenChoice && !hasCompactPlanChoices(form.plan.options);
   const receipt = option && informationContent(option.message, { id: action.id, channel: 'ability', messageType: option.message.type, sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: renderInformation(option.message, name) });
+  // A selected scalar is already its own preview. Keep the targets for paired answers.
+  const showPreview = !tokenChoice || (hasCompactPlanChoices(form.plan.options) && !!receipt?.playerIds.length);
   const reference = action.decision?.reference ?? action.cardReference;
   const role = roleName(action.roleId);
   const planEffects = informationPlanEffects(form, reference, option, chosenVariant, role, roleName, name);
@@ -100,7 +101,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
     {paginate && <nav className="information-plan__pagination" aria-label="信息候选分页"><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>上一页</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>下一页</button></div></nav>}
     {option && paginate && <p>已选信息：{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}
-    {!slotChoice && (receipt || example?.type === 'demonAmongTwo') && <><div className="information-plan__divider" />
+    {((showPreview && receipt) || example?.type === 'demonAmongTwo') && <><div className="information-plan__divider" />
       {receipt ? <InformationContent info={receipt} seats={snapshot.seats} showDescription={!!receipt.empty} />
         : example?.type === 'demonAmongTwo' && <ChoiceResultCard label="告知预览" seats={snapshot.seats}
           playerIds={example.players.map(player => snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat))}

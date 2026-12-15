@@ -180,7 +180,7 @@ it('accepts one target when the host specifies the full zero-to-two range', () =
     ...targetAction().decision!, min: 0, max: 2, candidates: [2, 3],
   } };
   const store = open(playerSnapshot({ myRole: { roleId: 'Seamstress', faction: 'good' }, myAction: action }));
-  fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
+  fireEvent.click(screen.getByRole('button', { name: '可选 0–2 名玩家' }));
   fireEvent.click(screen.getByRole('button', { name: /^2号，/ }));
   fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
   expect(store.commands).toEqual([{ type: 'submitAction', actionId: action.id, ids: ['s2'] }]);

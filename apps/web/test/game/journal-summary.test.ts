@@ -26,7 +26,7 @@ it('collapses only initial identity receipts for the storyteller while retaining
     journalEntry(4, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'monk', alignment: 'good' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.map(row => row.text)).toEqual(['所有玩家都拿到了身份。', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
+  expect(rows.map(row => row.text)).toEqual(['所有玩家都获知了身份。', '入夜了。', '1号收到的身份是僧侣，属于善良阵营。']);
   expect(rows[0]!.entries).toHaveLength(2);
   expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 1 })[0]!.text).toContain('你的角色是洗衣妇');
 });
@@ -53,7 +53,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(5, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows.at(-1)!.text).toBe('所有玩家都拿到了身份。');
+  expect(rows.at(-1)!.text).toBe('所有玩家都获知了身份。');
   expect(rows.at(-1)!.entries).toHaveLength(2);
   expect(rows.flatMap(row => row.entries)).toHaveLength(entries.length);
   const firstNight = [...entries,
@@ -61,7 +61,7 @@ it('still summarizes initial identities after a Drunk or Baron setup action', ()
     journalEntry(7, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
   ];
   const later = summarizeJournal(firstNight, { storyteller: true });
-  expect(later.filter(row => row.text === '所有玩家都拿到了身份。')).toHaveLength(1);
+  expect(later.filter(row => row.text === '所有玩家都获知了身份。')).toHaveLength(1);
   expect(later.at(-1)!.text).toContain('收到的身份是小恶魔');
   expect(later.flatMap(row => row.entries)).toHaveLength(firstNight.length);
 });
@@ -226,6 +226,57 @@ it('expands vote hands, consumed ghost votes and threshold inside combined nomin
   expect(storyRow!.text).toBe('2号提名7号，得3票（门槛3票）；1号、4号和5号举手赞成（4号消耗亡者票）。7号暂列处决候选。');
   const [selfRow] = summarizeJournal(entries, { selfSeat: 4 });
   expect(selfRow!.text).toContain('1号、你和5号举手赞成（你消耗亡者票）');
+});
+
+it('retains the public concealed-vote notice only when the tally is unavailable', () => {
+  const tally = journalEntry(1, { type: 'vote.settled', nominator: 6, nominee: 4, votes: 0, threshold: 4, tied: false, invalidated: false, result: 'rejected' });
+  const notice = journalEntry(2, { type: 'vote.completed', nominator: 6, nominee: 4, visibility: 'blind' });
+  const rows = summarizeJournal([tally, notice], { storyteller: true });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.entries).toHaveLength(2);
+  expect(rows[0]!.text).toContain('得0票');
+  expect(rows[0]!.text).not.toContain('结算保密');
+  expect(summarizeJournal([notice], { selfSeat: 6 })[0]!.text).toContain('结算保密');
+});
+
+it('links the Harpy instruction to the original pair even if a private receipt arrived first', () => {
+  const action = { actionId: 'madness', actorSeat: 7 };
+  const entries = [
+    journalEntry(1, { type: 'action.started', abilityKey: 'madness', role: 'harpy', mode: 'actual' }, action),
+    journalEntry(2, { type: 'choice.made', chooserSeat: 7, choiceKind: 'player', displayRole: 'harpy', selection: { seats: [3, 5] } }, action),
+    journalEntry(3, { type: 'information.received', recipientSeat: 3, displayRole: 'harpy', channel: 'ability',
+      actualMessage: { type: 'madnessAlignment', player: { seat: 5 }, alignment: 'evil' } }, action),
+    journalEntry(4, { type: 'action.resolved', role: 'harpy', abilityKey: 'madness', outcome: 'effective', targetSeat: 3 }, action),
+  ];
+  const rows = summarizeJournal([entries[1]!, entries[2]!, entries[0]!, entries[3]!], { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual(['7号鹰身女妖要求3号疯狂地证明5号属于邪恶阵营。']);
+  expect(summarizeJournal([entries[2]!], { selfSeat: 3 }).map(row => row.text)).toEqual(['你须疯狂地证明5号属于邪恶阵营。']);
+});
+
+it('orders authorized history before grouping without moving delivery cursors', () => {
+  const action = { actionId: 'balloon', actorSeat: 2 };
+  const dusk = journalEntry(1, { type: 'phase.changed', phase: 'night', stage: 'dusk' });
+  const start = journalEntry(2, { type: 'action.started', abilityKey: 'information', role: 'balloonist', mode: 'actual' }, action);
+  const receipt = journalEntry(3, { type: 'information.received', recipientSeat: 2, displayRole: 'balloonist', channel: 'ability',
+    actualMessage: { type: 'balloonistPlayer', player: { seat: 4 } } }, action);
+  const result = journalEntry(4, { type: 'action.resolved', role: 'balloonist', abilityKey: 'information', outcome: 'effective' }, action);
+  const delivered = [receipt, dusk, start, result];
+  const rows = summarizeJournal(delivered, { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual(['入夜了。', '2号气球驾驶员得知的玩家是4号。']);
+  expect(delivered.map(row => row.seq)).toEqual([3, 1, 2, 4]);
+  const player = summarizeJournal([{ ...receipt, seq: 1 }, { ...dusk, seq: 2 }], { selfSeat: 2 });
+  expect(player.map(row => row.text)).toEqual(['入夜了。', '你得知的玩家是4号。']);
+});
+
+it('keeps a public daytime death separate even when no intervening facts were visible', () => {
+  const phase = { day: 1, phase: 'day' } as const;
+  const entries = [
+    journalEntry(1, { type: 'phase.changed', phase: 'day', stage: 'dawn' }, phase),
+    journalEntry(2, { type: 'life.announced', seat: 3, alive: false, atDawn: false }, phase),
+  ];
+  const rows = summarizeJournal(entries, { selfSeat: 8 });
+  expect(rows[0]?.text).toBe('天亮了，昨夜无人死亡。');
+  expect(rows[1]?.text).toContain('3号死亡');
 });
 
 it('merges dawn announcements with night deaths and revivals, and marks peaceful dawns explicitly', () => {

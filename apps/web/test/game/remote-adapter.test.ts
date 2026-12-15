@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 it('action cards preserve three selections in one action and submit by card decision identity', async () => {
   const adapter = start(true);
-  const data = live([{ id: 'second-choice', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2, 3], min: 1, max: 1 }], true);
+  const data = live([{ id: 'second-choice', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2, 3], min: 1, max: 1, roles: [], pairs: [] }], true);
   const card = (index: number): ActionCardDto => ({ viewer: 'player', cardId: `choice-${index}`, actionId: 'visible-action', groupId: 'visible-group', stepIndex: index, eventId: `j${index}`, phaseKey: 'N1', displayRoleId: 'washerwoman', actorSeat: 1, revision: 1, canSubmit: false, family: 'target', stage: 'accepted', choiceOperation: 'kill', choiceIndex: index, choiceTotal: 4, content: { type: 'selection', seats: [index + 1], roles: [] } });
   data.game!.actionCards = [card(1), card(2), card(3), { ...card(4), cardId: 'current-card', stage: 'editing', canSubmit: true, decisionId: 'second-choice', content: { type: 'selection', seats: [], roles: [] } }];
   transport.receive(data);
@@ -60,7 +60,7 @@ it('carries required seats into action cards and sends only a complete ordered p
 
 it('action cards wait for an accepted receipt and use only the safe phase completion marker', async () => {
   const adapter = start(true);
-  const data = live([{ id: 'pick', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2], min: 1, max: 1 }], true);
+  const data = live([{ id: 'pick', kind: 'choose', type: 'choosePlayer', ownerSeat: 1, actorSeat: 1, candidates: [2], min: 1, max: 1, roles: [], pairs: [] }], true);
   const card: ActionCardDto = { viewer: 'player', cardId: 'card', actionId: 'visible-action', groupId: 'visible-group', stepIndex: 0, phaseKey: 'N1', actorSeat: 1, displayRoleId: 'washerwoman', revision: 0, canSubmit: true, decisionId: 'pick', family: 'target', stage: 'editing', content: { type: 'selection', seats: [], roles: [] } };
   data.game!.actionCards = [card]; transport.receive(data);
   let acknowledge!: (value: { accepted: true }) => void;

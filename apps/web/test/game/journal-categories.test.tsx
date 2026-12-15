@@ -32,7 +32,7 @@ it('collapses opening identities and unifies own action truth in LogsPanel after
   render(<LogsPanel snapshot={playerSnapshot({ phase: 'finished', journal })} />);
   const texts = journalSummaryTexts();
   expect(texts).toHaveLength(3);
-  expect(texts[0]).toBe('所有玩家都拿到了身份。');
+  expect(texts[0]).toBe('所有玩家都获知了身份。');
   expect(texts[1]).toBe('涡流在场，所有的镇民都会获得错误信息。');
   expect(texts[2]).toBe('1号 玩家1（占卜师）选择占卜2号 玩家2和3号 玩家3，得知他们之中没有恶魔。');
 });

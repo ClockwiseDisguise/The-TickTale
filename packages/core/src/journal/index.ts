@@ -246,7 +246,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         type: z.literal('life.changed'), seat, alive: z.boolean()
     }),
     z.strictObject({
-        type: z.literal('life.announced'), seat, alive: z.boolean()
+        type: z.literal('life.announced'), seat, alive: z.boolean(), atDawn: z.boolean().optional()
     }),
     z.strictObject({
         type: z.literal('effect.changed'), effectId: z.string().max(4096), targetSeat: seat, kind: z.enum([

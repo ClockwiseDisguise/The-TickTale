@@ -342,7 +342,8 @@ it('distinguishes a lost Virgin execution from the accepted nomination',()=>{
 });
 it('does not report deliberate self-drunkenness as impairment',()=>{
  open({type:'confirmation',reference:{action:'selfDrunk',targets:[1],drunk:true,impaired:false}},'Organgrinder');
- expect(screen.getByText('醉酒至黄昏')).toBeTruthy();
+ expect(screen.getByText('是').classList.contains('round-option')).toBe(true);
+ expect(document.body.textContent).toContain('街头风琴手是否选择醉酒至黄昏？');
  expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
 });
 it('keeps each assigned role next to the right player in assignment order',()=>{

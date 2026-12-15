@@ -34,7 +34,7 @@ const contentRoles = new Set(['artist', 'gossip', 'juggler', 'klutz', 'moonchild
 export function roleUsesContentReceipt(action: NightAction): boolean {
   return action.content?.type === 'statement' || !action.grantedByOther && contentRoles.has(normalize(action.roleId));
 }
-function hasEmptySubmission(action: NightAction): boolean {
+export function hasEmptySubmission(action: NightAction): boolean {
   return action.content?.type === 'selection' && !action.targets.length && !action.roleTargets.length && action.status !== 'skipped'
     && (acceptedStages.has(action.cardStage ?? '') || !action.cardStage && action.status === 'done');
 }
@@ -42,7 +42,7 @@ export function canPassSelection(decision: NightAction['decision']): boolean {
   return !!decision && allowsPlayerCount(decision, 0) && (decision.type !== 'chooseRole' || decision.allowNone);
 }
 
-type SelectionCopy = Partial<Pick<RolePresentation, 'waitingPrompt' | 'submittedPrompt' | 'passLabel' | 'emptyChoiceText'>> & {
+type SelectionCopy = Partial<Pick<RolePresentation, 'waitingPrompt' | 'submittedPrompt' | 'passLabel' | 'emptyChoiceText' | 'emptyOptionLabel'>> & {
   prompt?: string;
   toggle?: { on: string; off: string };
 };
@@ -74,14 +74,14 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     };
     return { prompt: roleChoice ? '请选择本次行动的角色。' : '请选择本次行动的玩家。',
       waitingPrompt: roleChoice ? '等待{actor}选择角色…' : '等待{actor}完成选择…',
-      submittedPrompt: '你本次提交的选择是：', passLabel: '本次不使用', emptyChoiceText: '你本次选择了不使用。' };
+      submittedPrompt: '你本次提交的选择是：', passLabel: '本次不使用', emptyChoiceText: '本次未使用能力。' };
   }
   const id = normalize(action.roleId);
   const base = presentationForRole(id);
   const copy: SelectionCopy = {
     prompt: roleChoice ? base?.rolePrompt : base?.targetPrompt,
     waitingPrompt: base?.waitingPrompt, submittedPrompt: base?.submittedPrompt,
-    passLabel: base?.passLabel, emptyChoiceText: base?.emptyChoiceText,
+    passLabel: base?.passLabel, emptyChoiceText: base?.emptyChoiceText, emptyOptionLabel: base?.emptyOptionLabel,
   };
   const night = action.round ?? (action.phaseKey?.startsWith('N') ? Number(action.phaseKey.slice(1)) : snapshot?.round);
   const question = decision?.prompt ?? action.trigger ?? '';
@@ -164,6 +164,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   if (viewer === 'player' && (decision?.kind === 'storyteller' || decision?.type === 'bluffs')) return '当前无需操作';
   if (action.grantedByOther) return viewer === 'player' ? '请完成本次选择。' : stripRolePrefix(decision?.prompt ?? action.trigger ?? '');
   if (viewer === 'storyteller') {
+    if (decision?.information?.value?.type === 'noExecutionToday') return '请确认送葬者本次收到的信息。';
     if (decision?.type === 'recognition') return decision.prompt;
     if (decision?.type === 'bluffs') {
       const source = normalize(decision.roleId ?? action.roleId);

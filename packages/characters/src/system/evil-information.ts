@@ -19,7 +19,7 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
   }, role => { suppressedBy = role; });
   if (!projected) {
     if (suppressedBy === 'poppygrower') await ctx.storyteller.decide({
-      type: 'freeform', prompt: '收到罂粟种植者影响，邪恶势力在本夜不会相认',
+      type: 'freeform', prompt: '罂粟种植者在场，今晚恶魔与爪牙不相认。',
       form: { type: 'confirmation' }, reference: { action: 'recognition-blocked', sourceRole: suppressedBy, manualConfirmation: true },
       schema: { parse(value: unknown) {
         if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1

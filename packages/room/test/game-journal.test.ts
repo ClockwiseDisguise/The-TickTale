@@ -139,6 +139,33 @@ describe('canonical journal delivery', () => {
     expect(replayed.entries.map(e => e.seq)).toEqual([...replayed.entries.map(e => e.seq)].sort((a,b) => a-b));
     game.close();
   });
+  it.each([false, true])('keeps the player card linked to its own event when the journal is revealed (pass=%s)', async passed => {
+    const { game, night } = await startWithImp(async ctx => {
+      await ctx.action.run('choice', async () => {
+        await ctx.choose.player({ prompt: 'Target', candidates: [{ seat: 1, alive: true }], optional: true });
+        ctx.action.resolve({ outcome: 'effective' });
+      });
+    });
+    try {
+      const viewer = { kind: 'player', seat: 5 } as const;
+      game.answer(game.pending[0]!.id, passed ? [] : [1]);
+      await night;
+      const read = () => {
+        const entry = allEntries(game, viewer).entries.find(e => e.event.type === (passed ? 'choice.passed' : 'choice.made'));
+        const cards = game.snapshot(viewer).actionCards?.filter(card => card.content.type === 'selection');
+        expect(entry).toBeDefined();
+        expect(cards).toHaveLength(1);
+        expect(cards![0]!.eventId).toBe(entry!.id);
+        return cards![0]!;
+      };
+      const before = read();
+      await game.dispatch({ type: 'forceEnd', winner: 'good', reason: 'replay' }, { kind: 'storyteller' });
+      const after = read();
+      expect(after.cardId).toBe(before.cardId);
+      expect(after.eventId).not.toBe(before.eventId);
+    } finally { game.close(); }
+  });
+
   it.each([false, true])('delivers accepted choice promptly and retains it after a later failure (pass=%s)', async passed => {
     const { game, night } = await startWithImp(async ctx => {
       await ctx.action.run('choice', async () => {

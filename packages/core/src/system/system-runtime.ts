@@ -54,6 +54,16 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
     const deliveryKey = plan.deliveryKey && `${state.dayNumber + 1}:${systemId}:${plan.deliveryKey}`;
     if (deliveryKey && state.systemDeliveries?.includes(deliveryKey)) return;
     let delivered = false;
+    // Both audiences run their own projection. Only the shared suppression
+    // notice is acknowledged once, never the actual deliveries.
+    let noticeKey: string | undefined;
+    function suppressed(role: string, notify?: (sourceRole: string) => void) {
+      if (!notify) return;
+      const key = `${state.dayNumber + 1}:${systemId}:suppressed:${plan.key}:${role}`;
+      if (state.systemDeliveries?.includes(key)) return;
+      notify(role);
+      noticeKey = key;
+    }
     const actionId = deps.nextActionId();
     let stepIndex = 0;
     let batch = 0;
@@ -82,7 +92,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
           const project = registry.get(player.role)?.recognition?.project;
           if (!project) continue;
           const result = project(buildContext(player), projected);
-          if (!result) { onSuppressed?.(player.role); return undefined; }
+          if (!result) { suppressed(player.role, onSuppressed); return undefined; }
           projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
         }
         if (deps.buildGrantedContext) {
@@ -90,7 +100,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
             const project = registry.get(grant.role)?.recognition?.project;
             if (!project) continue;
             const result = project(deps.buildGrantedContext(grant), projected);
-            if (!result) { onSuppressed?.(grant.role); return undefined; }
+            if (!result) { suppressed(grant.role, onSuppressed); return undefined; }
             projected = { ...structuredClone(result), recipientSeats: plan.recipientSeats };
           }
         }
@@ -118,6 +128,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
       },
     });
 
+    if (noticeKey) (state.systemDeliveries ??= []).push(noticeKey);
     if (deliveryKey && delivered) (state.systemDeliveries ??= []).push(deliveryKey);
     recordGameEvent(state, {
       audience: { kind: 'truth' }, actionId, actorSeat: plan.actorSeat, presentation: presentation(),

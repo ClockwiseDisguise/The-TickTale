@@ -1,4 +1,4 @@
-import { playerName, selectionNickname } from '../text/playerName';
+import { playerName } from '../text/playerName';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { RoomSnapshot } from '../model';
 import { isStoryteller } from '../model';
@@ -99,7 +99,7 @@ export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...
       const seat = snapshot.seats.find(seat => seat.id === id);
       return <>
         <PlayerToken seat={seat} role={seat ? visibleSeatRole(snapshot, seat) : undefined} avatars={!isStoryteller(snapshot)} />
-        {seat ? <span className="information-card__label">{playerName(seat.number, selectionNickname(seat.number, seat.name))}</span>
+        {seat ? <span className="information-card__label">{playerName(seat.number, seat.name)}</span>
           : <span className="sr-only">{count === 1 ? label : `第 ${index + 1} 名玩家`}</span>}
       </>;
     }} />;

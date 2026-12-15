@@ -23,6 +23,7 @@ export type ConfirmationPresentation = {
   targetSeats: number[];
   roleIds: string[];
   emptyChoiceText?: string;
+  optionLabel?: string;
   playerLabels?: string[];
   pairedRoles?: boolean;
   buttonLabel?: string;
@@ -65,7 +66,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'assignMinions': prompt = '请确认卡扎力选中的爪牙和各自的角色。'; break;
     case 'friend': prompt = `${name}选择了以下朋友：`; break;
     case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;
-    case 'selfDrunk': prompt = '街头风琴手今晚的选择是：'; break;
+    case 'selfDrunk': prompt = '街头风琴手是否选择醉酒至黄昏？'; break;
     case 'reveal': prompt = `${name}选择向该玩家展示守夜人身份：`; break;
     case 'summon': prompt = reference.storytellerTarget ? '请确认你选的玩家和召唤师选的恶魔角色：' : `${name}选择将该玩家变为以下恶魔角色：`; break;
     case 'liveOrDie': prompt = `${name}依次选择了以下三名玩家：`; break;
@@ -135,7 +136,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     : operation === 'transform' && typeof reference.originalTarget === 'number' ? '你最终选定的玩家和角色是：'
     : operation === 'learnAbility' && typeof reference.role === 'string' && isFormulaOnly(reference.role) ? '炼金术士看到的配方是：'
     : operation === 'recognition-blocked' ? '今晚恶魔与爪牙未相认。'
-    : operation === 'selfDrunk' ? '街头风琴手当晚的选择是：'
+    : operation === 'selfDrunk' ? '街头风琴手是否选择醉酒至黄昏？'
     : operation === 'settle-poison' ? `${name}昨晚下毒的目标是：`
     : operation === 'grantAbility' ? '已授予恶魔的能力：'
     : assignment ? '角色分配结果：'
@@ -146,10 +147,10 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     targetSeats: operation === 'accept-nomination' && targetSeats[0] === targetSeats[1] ? targetSeats.slice(0, 1) : targetSeats, roleIds,
     ...(assignment && targetSeats.length > 0 && roleIds.length === targetSeats.length ? { pairedRoles: true } : {}),
     ...(accusation ? { playerLabels: ['指认者', '被指认者'] } : {}),
-    ...(operation === 'charge' ? { emptyChoiceText: '蓄力' } : {}),
+    ...(operation === 'charge' ? { emptyChoiceText: '蓄力', optionLabel: '蓄力' } : {}),
     ...(operation === 'nightBenefit' ? { buttonLabel: '确认选择' } : {}),
     ...(operation === 'recognition-blocked' ? { emptyChoiceText: '今晚不相认' } : {}),
-    ...(operation === 'selfDrunk' ? { emptyChoiceText: reference.drunk ? '醉酒至黄昏' : '保持清醒' } : {}),
+    ...(operation === 'selfDrunk' ? { emptyChoiceText: reference.drunk ? '醉酒至黄昏' : '保持清醒', optionLabel: reference.drunk ? '是' : '否' } : {}),
     ...(['host', 'preach', 'rescue', 'assignMinions', 'reconfigure'].includes(operation) ? { buttonLabel: actionLabels[operation] } : {}),
     deathPreview: ['kill', 'settle-poison', 'assassinate', 'kill-character'].includes(operation),
   };

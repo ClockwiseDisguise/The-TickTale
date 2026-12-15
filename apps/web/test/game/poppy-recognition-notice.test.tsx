@@ -9,7 +9,7 @@ afterEach(cleanup);
 it('shows the Poppy suppression notice and lets the storyteller confirm it', () => {
   const base = targetAction('__minions');
   const action = { ...base, stage: 'decision' as const, decision: { ...base.decision!, kind: 'storyteller' as const,
-    type: 'confirmation' as const, prompt: '收到罂粟种植者影响，邪恶势力在本夜不会相认',
+    type: 'confirmation' as const, prompt: '罂粟种植者在场，今晚恶魔与爪牙不相认。',
     reference: { action: 'recognition-blocked', sourceRole: 'poppygrower', manualConfirmation: true } } };
   const send = vi.fn(() => true);
   render(<ActionCard action={action} snapshot={hostSnapshot()} send={send} host begin={() => {}} now={0} />);

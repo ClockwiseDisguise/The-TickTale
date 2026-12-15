@@ -159,7 +159,8 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, hist
 
   if (bluffsRec) {
     const bluffs = bluffsRec.actualMessage.bluffs;
-    return `${subject(bluffsRec.recipientSeat, start?.system ? undefined : start?.role, reader)}得知，${bluffs.length ? `伪装角色是${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
+    const role = start?.system ? rolesAt(history, reader, entries[0]!.seq).get(bluffsRec.recipientSeat) : start?.role;
+    return `${subject(bluffsRec.recipientSeat, role, reader)}得知，${bluffs.length ? `伪装角色是${bluffs.map(journalRoleName).join('、')}` : '未获提供伪装角色'}。`;
   }
   return entries.map(entry => compactEntry(entry, reader)).join('');
 }
@@ -254,6 +255,12 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     return `${askPrefix}，${simulated ? '参考答案是' : '本应得到'}「${artistAnswerLabel(reference.answer)}」。${reason ? `${reason}，` : ''}实际告知「${artistAnswerLabel(message.answer)}」。`;
   }
 
+  if (message.type === 'balloonistPlayer' && (!reference || vortox || !impaired)) {
+    return `${who}得知的玩家是${seatName(message.player.seat, reader)}。`;
+  }
+  if (message.type === 'madnessAlignment') {
+    return `${who}须疯狂地证明${seatName(message.player.seat, reader)}属于${factionName(message.alignment)}阵营。`;
+  }
   const actual = informationText(message, owner, reader);
   const sameTargets = selectedMessageTargets(matchingChoices, message);
   const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
@@ -547,6 +554,11 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
 
   const choiceEvents = entries.flatMap(entry =>
     entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' ? [entry.event] : []);
+  const instruction = eventsOf(entries, 'information.received').find(item => item.actualMessage.type === 'madnessAlignment');
+  if (reader.storyteller && instruction?.actualMessage.type === 'madnessAlignment' && start) {
+    const { player, alignment } = instruction.actualMessage;
+    return `${actorWho}要求${seatName(instruction.recipientSeat, reader)}疯狂地证明${seatName(player.seat, reader)}属于${factionName(alignment)}阵营。`;
+  }
   if (start?.abilityKey === 'madness' && !choiceEvents.length && result && reader.selfSeat === undefined) {
     const targetName = result?.targetSeat !== undefined ? seatName(result.targetSeat, reader) : actorWho;
     return result?.outcome === 'scheduled'
@@ -804,11 +816,18 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
 
     // 1. Dawn phase change + consecutive dawn life announcements:
     const previousFirst = previous.entries[0]!;
-    if (row.entries.length === 1 && event.type === 'life.announced'
+    if (row.entries.length === 1 && event.type === 'life.announced' && event.atDawn !== false
       && previousFirst.event.type === 'phase.changed' && previousFirst.event.stage === 'dawn'
       && previous.entries.every((item, idx) => idx === 0 || item.event.type === 'life.announced')) {
       const mergedEntries = [...previous.entries, ...row.entries];
       combined[combined.length - 1] = makeRow(mergedEntries, renderDawnRow(mergedEntries, reader));
+      continue;
+    }
+
+    // A concealed tally has a public receipt as well as a private result.
+    if (reader.storyteller && event.type === 'vote.completed' && prior.event.type === 'vote.settled'
+      && prior.event.nominee === event.nominee && prior.event.nominator === event.nominator) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
       continue;
     }
 
@@ -821,7 +840,7 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
         && entry.day === current.day && entry.phase === current.phase
         && entry.event.nominator === event.nominator && entry.event.nominee === event.nominee;
       const merge = matches(adjacent?.entries[0]);
-      const separate = reader.settlement && !merge && combined.some(item => matches(item.entries[0]));
+      const separate = (reader.settlement || reader.storyteller) && !merge && combined.some(item => matches(item.entries[0]));
       if (cast || merge || separate) {
         const joined = [...row.entries];
         if (cast) joined.unshift(...combined.pop()!.entries);
@@ -942,15 +961,34 @@ function storytellerEntries(entries: readonly JournalEntry[], settlement: boolea
   return entries.flatMap(item => executionAtDeath.get(item.id) ?? (removed.has(item.id) ? [] : [item]));
 }
 
-/** Input order is delivery order. Correlation never changes or sorts the authoritative journal. */
+/** Presentation only. Page offsets and player-visible sequence numbers stay in delivery order. */
+function timeline(entries: readonly JournalEntry[], reader: JournalReader): JournalEntry[] {
+  if (reader.storyteller) return [...entries].sort((a, b) => a.seq - b.seq);
+  // A private receipt can reach its player before the public phase transition.
+  // Move only the phase boundary, never infer the order of other private events.
+  const boundary = (entry: JournalEntry) => entry.event.type === 'phase.changed'
+    && (entry.event.stage === 'dawn' || entry.event.stage === 'dusk');
+  const rows = [...entries];
+  let first = 0;
+  for (let i = 0; i < rows.length; ++i) {
+    const entry = rows[i]!;
+    if (entry.day !== rows[first]!.day || entry.phase !== rows[first]!.phase) first = i;
+    if (i > first && boundary(entry)) {
+      rows.splice(i, 1);
+      rows.splice(first, 0, entry);
+    }
+  }
+  return rows;
+}
 export function summarizeJournal(entries: readonly JournalEntry[], reader: JournalReader = {}, history = entries): JournalSummary[] {
   // Older implicit deliveries kept their causal ID only in the presentation.
   const correlate = (entry: JournalEntry): JournalEntry => !entry.actionId && entry.presentation
     ? { ...entry, actionId: entry.presentation.actionId } : entry;
   const source = entries;
+  entries = timeline(entries, reader);
   if (reader.storyteller) entries = storytellerEntries(entries, !!reader.settlement);
   entries = entries.map(correlate);
-  history = history === source ? entries : history.map(correlate);
+  history = history === source ? entries : timeline(history, reader).map(correlate);
   // Opening identities are sent once per seat before the first night begins.
   // Keep subsequent changes (including changes during night one) as distinct receipts.
   const openingIdentities = new Set<string>();

@@ -26,6 +26,9 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; ref: ActionPresentationRef }>();
   const seen = new Set<string>();
   const delivered = new Set<string>();
+  // The same receipt has a seat-local ID during play and a canonical ID after reveal.
+  // Keep the latter off the serialized player card until the journal changes scope.
+  const revealedEventIds = new WeakMap<Card, string>();
   const completions = new Map<PhaseKey, PhaseCompletion>();
   const ownActions = new Map<number, Map<string, string>>();
 
@@ -283,6 +286,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       Object.assign(card, choicePresentationFor(event));
       if (event.grantedByOther) card.grantedByOther = true;
       if (eventId) card.eventId = eventId;
+      revealedEventIds.set(card, entry.id);
       update(card, content, completions.has(card.phaseKey) ? 'completed' : 'accepted');
     } else if (event.type === 'information.received') {
       const message = event.actualMessage;
@@ -292,6 +296,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const card = build(`information:${entry.id}`, ref, clock, { type: 'information', message: structuredClone(message) },
         { ...(roleId ? { roleId } : {}) }, seat);
       if (eventId) card.eventId = eventId;
+      revealedEventIds.set(card, entry.id);
       update(card, card.content, 'delivered');
     } else if (event.type === 'grimoire.display') {
       const content: CardContent = { type: 'grimoireReceipt', completed: event.state === 'ended' };
@@ -300,6 +305,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const existing = playerCards(seat).get(key);
       const card = existing ?? build(key, ref, clock, content, { roleId: perceived(seat) }, seat);
       if (eventId) card.eventId = eventId;
+      revealedEventIds.set(card, entry.id);
       update(card, content, event.state === 'ended' ? 'completed' : 'delivered');
     }
   }
@@ -312,12 +318,18 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   return {
     opened, answered, groupSettled, observe, delivered: deliveredToPlayer, complete,
     sealedWindowFor(cardId: string) { return sealedWindow.get(cardId); },
-    project(viewer: { kind: 'storyteller' } | { kind: 'player'; seat: number }): readonly ActionCard[] {
+    project(viewer: { kind: 'storyteller' } | { kind: 'player'; seat: number; revealed?: boolean }): readonly ActionCard[] {
       const records = viewer.kind === 'storyteller' ? truth : playerCards(viewer.seat);
       // Snapshot carries the current window; earlier authorized facts remain in journal pagination.
       // A disguise choice is actionable only until answered. Its ruling remains
       // in the journal and the private identity is delivered separately.
-      return structuredClone([...records.values()].filter(card => !dealingChoices.has(card.cardId) || card.canSubmit).slice(-200));
+      const window = [...records.values()].filter(card => !dealingChoices.has(card.cardId) || card.canSubmit).slice(-200);
+      return structuredClone(viewer.kind === 'player' && viewer.revealed
+        ? window.map(card => {
+          const eventId = revealedEventIds.get(card);
+          return eventId ? { ...card, eventId } : card;
+        })
+        : window);
     },
     presentationFor(id: string, player: boolean): ActionPresentationRef | undefined {
       const pair = decisions.get(id); const card = player ? pair?.own : pair?.truth;

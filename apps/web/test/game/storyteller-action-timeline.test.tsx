@@ -59,6 +59,15 @@ function chosen(id = 'choice', stepIndex = 1, patch: Partial<NightAction> = {}):
     cardFamily: 'target', decisionKind: 'choose', decisionType: 'choosePlayer',
     stage: 'complete', status: 'done', canAnswer: false, cardStage: 'accepted', targets: ['s2', 's3'], ...patch };
 }
+it('folds an explicit negative answer into the confirmation even when its subject is the actor', () => {
+  const choice = chosen('choice', 0, { roleId: 'Organgrinder', targets: [], content: { type: 'selection', seats: [], roles: [] } });
+  const confirmation = chosen('confirm', 1, { roleId: 'Organgrinder', targets: [], decisionKind: 'storyteller',
+    decisionType: 'confirmation', cardReference: { action: 'selfDrunk', targets: [1], drunk: false } });
+  const timeline = composeStorytellerTimeline([choice, confirmation], hostSnapshot().seats);
+  expect(timeline.map(row => row.sourceIds)).toEqual([['choice', 'confirm']]);
+  expect(confirmationPresentation(timeline[0]!.action).optionLabel).toBe('否');
+});
+
 const message = { type: 'demonAmongTwo' as const, players: [{ seat: 2 }, { seat: 3 }] as [{ seat: number }, { seat: number }], yes: false };
 function editor(patch: Partial<NightAction> = {}): NightAction {
   return chosen('information-question', 4, { cardFamily: 'value', decisionKind: 'storyteller', decisionType: 'information',

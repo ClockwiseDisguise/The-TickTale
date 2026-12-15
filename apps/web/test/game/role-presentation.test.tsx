@@ -38,9 +38,20 @@ it('uses safe descriptions for hidden sources and granted choices', () => {
   expect(view.container.innerHTML).not.toMatch(/疯子|Lunatic/);
 });
 
+it('centers an unused limited ability without a choice token or a dangling prompt', () => {
+  const action: NightAction = { ...targetAction('Engineer'), decision: undefined, stage: 'complete', status: 'done', cardStage: 'accepted', content: { type: 'selection', seats: [], roles: [] } };
+  const view = render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
+  expect(screen.getByText('你今晚保留了能力。').closest('.action-shell__waiting')).toBeTruthy();
+  expect(view.container.querySelector('.action-shell__orb, .round-option')).toBeNull();
+  expect(view.container.textContent).not.toContain('你今晚的选择是');
+});
+
 it('only calls an explicit accepted empty Po choice charging, without inferring it from skipping', () => {
   const action: NightAction = { ...targetAction('Po'), stage: 'complete', status: 'done', cardStage: 'accepted', content: { type: 'selection', seats: [], roles: [] } };
   expect(roleEmptyChoiceText(action, 'player')).toBe('你今晚选择了蓄力。');
+  const accepted = render(<ActionCard action={{ ...action, decision: undefined }} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
+  expect(screen.getByText('本次蓄力').classList.contains('round-option')).toBe(true);
+  accepted.unmount();
   expect(roleEmptyChoiceText({ ...action, cardStage: 'skipped', status: 'skipped', content: { type: 'status', key: 'history.skipped' } }, 'player')).toBe('当前无需操作');
   const view = render(<ActionCard action={{ ...action, cardStage: 'skipped', status: 'skipped', content: { type: 'status', key: 'history.skipped' }, result: '因能力失效跳过' }} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
   expect(screen.getByRole('status').textContent).toBe('当前无需操作');

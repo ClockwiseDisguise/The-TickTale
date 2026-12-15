@@ -228,7 +228,7 @@ describe('game loop', () => {
       ['life.announced', 'public'],
     ]);
     expect(state.journal.entries[0]).toMatchObject({ day: 2, phase: 'day' });
-    expect(state.journal.entries[1]!.event).toEqual({type:'life.announced',seat:2,alive:false});
+    expect(state.journal.entries[1]!.event).toEqual({type:'life.announced',seat:2,alive:false,atDawn:true});
   });
 
   it('ends at dawn without entering daytime but still announces the night death', async () => {
@@ -262,7 +262,7 @@ describe('game loop', () => {
     expect(h.gateway.closed).toBe(true);
     expect(dawned).toEqual([]);
     expect(state.journal.entries.map((entry) => entry.event.type)).toEqual(['life.announced','game.ended']);
-    expect(state.journal.entries[0]!.event).toEqual({type:'life.announced',seat:1,alive:false});
+    expect(state.journal.entries[0]!.event).toEqual({type:'life.announced',seat:1,alive:false,atDawn:false});
   });
 
   it('ends the day with execution and dusk, then opens the night on a later command', async () => {
@@ -525,7 +525,7 @@ describe('game loop', () => {
           { seat: 4, role: 'immortal' },
         ],
       }],
-      ['life.announced','public',{type:'life.announced',seat:2,alive:false}],
+      ['life.announced','public',{type:'life.announced',seat:2,alive:false,atDawn:false}],
     ]);
   });
 

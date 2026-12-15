@@ -81,6 +81,8 @@ function matchesReceipt(previous: NightAction, receipt: NightAction): boolean {
 
 function referenceTargets(action: NightAction, seats: readonly Pick<Seat, 'id' | 'number'>[]): string[] | undefined {
   const reference = record(action.decision?.reference ?? action.cardReference);
+  // A self target can encode the subject of a yes/no question even for “no”.
+  if (reference.action === 'selfDrunk' && reference.drunk === false) return [];
   const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target]
     : reference.action === 'host' && typeof reference.targetSeat === 'number' ? [reference.targetSeat] : undefined;
   return values?.every(value => typeof value === 'number')

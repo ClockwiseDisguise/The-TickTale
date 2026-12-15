@@ -301,7 +301,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
     transitionPhase(state, 'enterDay');
     recordGameEvent(state,{audience:{kind:'public'},event:{type:'phase.changed',phase:state.phase,stage:'dawn'}});
-    announcePublicLifecycle();
+    announcePublicLifecycle(true);
     await bus.emit({ type: 'dawn' });
     return result(checkpoints);
   };
@@ -689,7 +689,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
    * 重放桌面标记（开局全活），再按座位序补上差的那些。幂等 —— 没有差的
    * 就不写条目，所以重复调用安全。
    */
-  function announcePublicLifecycle(): void {
+  function announcePublicLifecycle(atDawn = false): void {
     const publiclyAlive = new Set(state.players.map((player) => player.seat));
     for (const entry of state.journal.entries) {
       if (entry.audience.kind !== 'public') {
@@ -711,9 +711,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
 
     for (const player of state.players) {
       if (!isAliveForRules(player) && publiclyAlive.has(player.seat)) {
-        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:false}});
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',atDawn,seat:player.seat,alive:false}});
       } else if (isAliveForRules(player) && !publiclyAlive.has(player.seat)) {
-        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',seat:player.seat,alive:true}});
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'life.announced',atDawn,seat:player.seat,alive:true}});
       }
     }
   }

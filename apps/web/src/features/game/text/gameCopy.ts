@@ -8,6 +8,6 @@ export const GAME_COPY = {
     confirm: '确认',
   },
   journal: {
-    initialIdentitiesDealt: '所有玩家都拿到了身份。',
+    initialIdentitiesDealt: '所有玩家都获知了身份。',
   },
 };

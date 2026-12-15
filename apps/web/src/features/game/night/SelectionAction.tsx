@@ -7,7 +7,7 @@ import { selectionReady, type BeginSelection } from '../selection/types';
 import { playerName } from '../text/playerName';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { useActionDraft } from './useActionDraft';
-import { ChoiceResultCard, DemonBluffsCard, InformationCard, OptionResult } from './NightInformation';
+import { ChoiceResultCard, DemonBluffsCard, EmptySelectionResult, InformationCard, OptionResult } from './NightInformation';
 import { ActionFrame } from './ActionFrame';
 import { canPassSelection, playerSelectionCopy, roleActionPrompt } from '../actions/rolePresentation';
 import { RoundOptions } from './RoundOptions';
@@ -61,14 +61,14 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
       ...(paired ? { ids: draft.picks, roleIds: roleDraft.picks }
         : players ? { ids: draft.picks, ...(playerCount !== undefined ? { roleIds: [] } : {}) } : { roleIds: draft.picks }),
     }))}><Check size={16} />{submitLabel}</button>;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={paired ? decision.prompt : prompt}
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={draft.submittedPicks?.length === 0 && !toggle && !copy?.emptyOptionLabel ? null : paired ? decision.prompt : prompt}
     title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
     {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1
       && <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles?.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
     {draft.submittedPicks && toggle ? <InformationCard label="已选答案"><OptionResult text={draft.submittedPicks.length ? '是' : '否'} /></InformationCard> : draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={paired ? roleDraft.picks : players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
-      {!draft.submittedPicks.length && <p>{emptyText}</p>}
+      {!draft.submittedPicks.length && <EmptySelectionResult text={emptyText} optionLabel={copy?.emptyOptionLabel} />}
     </> : <>
       {paired ? <div className="information-plan__slot-row">
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks} count={1} requiredIds={requiredIds}

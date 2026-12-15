@@ -1422,7 +1422,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const writePaused = declarationInProgress && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
       const blindHostGroups = new Set(isStoryteller ? gateway.pending().filter(decision => decision.group?.visibility === 'sealed' && decision.ownerSeat === 0).map(decision => decision.group!.id) : []);
       const actionCards = isStoryteller || seat !== null
-        ? cardState.project(isStoryteller ? { kind: 'storyteller' } : { kind: 'player', seat: seat! }).map(card => {
+        ? cardState.project(isStoryteller ? { kind: 'storyteller' } : { kind: 'player', seat: seat!, revealed: !!baseline?.journal.revealed }).map(card => {
           const pending = decisions.find(({ decision }) => {
             const ref = (decision.question as { presentation?: { actionId: string; stepIndex: number } }).presentation;
             return ref?.actionId === card.actionId && ref.stepIndex === card.stepIndex;

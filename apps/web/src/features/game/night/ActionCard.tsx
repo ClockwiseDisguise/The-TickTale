@@ -9,7 +9,7 @@ import { PairInformationAction } from './PairInformationAction';
 import { DirectTargetAction } from './DirectTargetAction';
 import { FortuneTellerAction } from './FortuneTellerAction';
 import { nightActionName } from './actionNames';
-import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, InformationCard, InformationContent, OptionResult } from './NightInformation';
+import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, EmptySelectionResult, InformationCard, InformationContent, OptionResult } from './NightInformation';
 import type { Command, NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../selection/types';
@@ -25,7 +25,7 @@ import { SubjectiveInformationAction } from '../actions/SubjectiveInformationAct
 import { InformationPlanAction } from '../actions/InformationPlanAction';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { RoleListInformationAction } from '../actions/RoleListInformationAction';
-import { isPendingSlot, roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
+import { hasEmptySubmission, isPendingSlot, playerSelectionCopy, roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { confirmationPresentation, storytellerInformationState } from '../actions/actionReferenceCopy';
 import { ActionIcon } from './ActionIcon';
@@ -152,6 +152,8 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const seatFor = (id: string) => snapshot.seats.find(seat => seat.id === id || String(seat.number) === id);
   const rows = deliveries?.map(({ recipientId, information }) => ({ recipientId, text: information.text, roleId: information.roleId, targets: undefined }))
     ?? parallelChoices?.map(({ actorId, text, targets }) => ({ recipientId: actorId, roleId: undefined, text, targets }));
+  const submittedEmpty = copyViewer === 'player' && hasEmptySubmission(action);
+  const emptyCopy = submittedEmpty ? playerSelectionCopy(action, snapshot) : undefined;
   const choice = rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
     {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
@@ -177,6 +179,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '已查看魔典' : '正在查看魔典')} seats={snapshot.seats} /></p></div>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)
       ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
+    : emptyCopy ? <EmptySelectionResult text={emptyCopy.emptyChoiceText ?? roleEmptyChoiceText(action, copyViewer)} optionLabel={emptyCopy.emptyOptionLabel} />
     : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
     : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot) : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
@@ -187,11 +190,11 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : null;
   const promptNode = <>{abilityLead}<GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
-  const noContent = !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
+  const noContent = !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement' && content?.type !== 'grimoireReceipt';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
-  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };

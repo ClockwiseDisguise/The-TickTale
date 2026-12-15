@@ -33,6 +33,8 @@ it('侍女只在预计醒来改变结果时说明，玩家侧看不到依据', (
   const props = { action, send: () => true, begin: () => {}, now: 0 };
   const view = render(<ActionCard {...props} host snapshot={hostSnapshot()} />);
   expect(screen.getByLabelText('特殊提示').textContent).toContain('预计今晚稍后');
+  expect(screen.getByRole('button', { name: '1', pressed: true })).toBeTruthy();
+  expect(view.container.querySelector('.information-plan__divider')).toBeNull();
   view.rerender(<ActionCard {...props} host={false} snapshot={playerSnapshot()} />);
   expect(view.container.textContent).toBe('');
 });
