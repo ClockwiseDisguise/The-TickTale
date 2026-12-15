@@ -47,8 +47,7 @@
 .clock-lobby[data-content-entered=true] .clock-deck__arrival, .clock-lobby[data-content-entered=true] .clock-lobby__welcome > p, .clock-lobby[data-content-entered=true] .clock-lobby__welcome h1 > span { animation: none; }
 .clock-deck__perspective { position: absolute; inset: 0; perspective: 1200px; transform-style: preserve-3d; pointer-events: none; }
 .clock-deck__perspective > .clock-story { pointer-events: auto; }
-.clock-story { --offset: 0; --distance: 0; position: absolute; top: 14px; left: calc(50% - var(--card-width) / 2); width: var(--card-width); height: 350px; overflow: hidden; border: 0; border-radius: 4px; background: #172a33; box-shadow: 0 20px 34px #040c1466; backface-visibility: hidden; transform-origin: center; will-change: transform; transform: translate3d(calc(var(--offset) * var(--stride)), calc(var(--distance) * 20px), calc(var(--distance) * -110px)) rotateY(calc(var(--offset) * -17deg)) scale(calc(1 - var(--distance) * .08)); opacity: clamp(.22, calc(1 - var(--distance) * .45), 1); filter: blur(calc(var(--distance) * .7px)); }
-.clock-story { container-type: inline-size; }
+.clock-story { position: absolute; top: 14px; left: calc(50% - var(--card-width) / 2); width: var(--card-width); height: 350px; overflow: hidden; border: 0; border-radius: 4px; background: #172a33; box-shadow: 0 20px 34px #040c1466; backface-visibility: hidden; transform-origin: center; will-change: transform; container-type: inline-size; }
 .clock-story__art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .clock-story__art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #06152230 0%, #09172318 15%, #0e1d29b8 48%, #0d1b28fa 78%); }
 .clock-story__scene { width: 100%; height: 100%; object-fit: cover; object-position: 63% 46%; }
@@ -125,6 +124,7 @@
 @keyframes clock-face-arrive { from { transform: translate(var(--clock-enter-x, 36px), var(--clock-enter-y, 0px)); } to { transform: translate(0, 0); } }
 @keyframes clock-hand-arrive { from { transform: rotate(112deg); } to { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: no-preference) {
+  .clock-dial__rotor[data-rotating] { will-change: transform; }
   .clock-dial[data-entered=true][data-login-turn] > .clock-dial__hand-arrival {
     animation: clock-login-turn 2300ms cubic-bezier(.295,0,.545,1) both;
     animation-play-state: var(--clock-ambient-play-state, paused);
@@ -325,5 +325,4 @@
   .clock-dial__hand { transform: rotate(var(--hand-bearing)); }
   .clock-story__bottom button { transition: none; }
   .clock-story { will-change: auto; }
-  .clock-dial__rotor { will-change: auto; }
 }

@@ -210,6 +210,9 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
   const { simulate } = setup();
   const lobby = screen.getByRole('main');
   const card = document.querySelector<HTMLElement>('[data-clock-card="1"]')!;
+  const nextCard = document.querySelector<HTMLElement>('[data-clock-card="2"]')!;
+  const centered = card.style.transform;
+  const preview = nextCard.style.transform;
   fireEvent.wheel(lobby, { deltaY: 200 });
   act(() => vi.advanceTimersByTime(80));
   const fractional = Number(lobby.getAttribute('data-position'));
@@ -218,9 +221,12 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
   const deflection = Math.abs(handDeflection());
   expect(deflection).toBeGreaterThan(0);
   expect(deflection).toBeLessThan(2);
-  expect(card.style.getPropertyValue('--offset')).not.toBe('0');
+  expect(card.style.transform).not.toBe(centered);
+  expect(nextCard.style.transform).not.toBe(preview);
+  expect(nextCard.style.transform).not.toBe(centered);
   expect(document.querySelector('[data-clock-card="1"]')).toBe(card);
   settle();
+  expect(nextCard.style.transform).toBe(centered);
   expect(Number(lobby.getAttribute('data-position'))).toBe(2);
   expect(document.querySelector<HTMLElement>('.clock-dial__rotor')!.style.transform).toBe('rotate(60deg)');
   expect(handDeflection()).toBe(0);
