@@ -202,7 +202,7 @@ html[data-theme=dark] .single-player-tasks li button{
  &:enabled:is(:hover,:focus-visible){background:var(--frame-raised)}
  &:focus-visible{outline:2px solid var(--frame-metal);outline-offset:-3px}
 }
-html[data-theme=dark] :is(.about-hero,.clock-story,.welcome-night__frame,.welcome-lobby){
+html[data-theme=dark] :is(.about-hero,.welcome-night__frame,.welcome-lobby){
  background-color:var(--panel-surface)
 }
 html[data-theme=dark] .about-hero__art::after{

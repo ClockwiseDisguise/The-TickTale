@@ -107,8 +107,6 @@ html[data-theme] .clock-navigation button[aria-selected=true],html[data-theme] .
 html[data-theme] .clock-navigation .clock-navigation__arrow,html[data-theme] .clock-resume{border-color:var(--stroke)}
 html[data-theme] .clock-lobby .clock-navigation button:focus-visible{outline-color:var(--metal)}
 html[data-theme] .clock-story{box-shadow:0 14px 25px var(--shadow);border-radius:7px}
-html[data-theme] .clock-story__scene{filter:saturate(.68)}
-html[data-theme] .clock-story__art::after{background:linear-gradient(180deg,#17202229,#17202226 20%,#152027bb 48%,#192227fa 78%)}
 html[data-theme] .clock-story__bottom button{background:#efd39e;color:#31271a}
 html[data-theme] .clock-story__bottom button:hover{background:#ffe8b6}
 /* Daylight lobby. Keep the illustration clear at the right and the copy on paper. */

@@ -2,15 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { ClockLobby } from '../../src/features/lobby/ClockLobby';
+import { applyTheme } from '../../src/shared/theme';
 import type { UserProfile } from '../../src/shared/types';
-import '../../src/styles/base.css';
-import '../../src/styles/account.css';
-import '../../src/styles/fonts.css';
-import '../../src/styles/fonts-text-400.css';
-import '../../src/styles/fonts-text-500.css';
-import '../../src/styles/atmosphere.css';
-import '../../src/styles/mobile.css';
-import '../../src/styles/layouts/index.css';
+import '../../src/styles/app.css';
+
+applyTheme();
 
 // Presentation-only identity: this preview never writes a session or calls auth APIs.
 const profile: UserProfile = { id: 'clock-preview', username: 'preview', displayName: '旅人', email: '', createdAt: 0 };
