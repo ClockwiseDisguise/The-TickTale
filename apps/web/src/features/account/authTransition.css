@@ -1,9 +1,10 @@
 /* The live clock stays on the new root. Only the departing content gets a snapshot. */
 :root[data-auth-transition]::view-transition-old(root) { animation: none; opacity: 0; }
 :root[data-auth-transition]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-:root[data-auth-transition=register] .auth-scene:not(.auth-scene--register) .auth-form-body,
-:root[data-auth-transition=login] .auth-scene--register .auth-form-body,
-:root[data-auth-transition=clock] .auth-form-body,
+/* Name the scroll container itself so overflow is clipped in the snapshot. */
+:root[data-auth-transition=register] .auth-scene:not(.auth-scene--register),
+:root[data-auth-transition=login] .auth-scene--register,
+:root[data-auth-transition=clock] .auth-scene,
 :root[data-auth-transition=return] .clock-lobby__content { view-transition-name: auth-departure; }
 :root[data-auth-transition]::view-transition-old(auth-departure) { animation: auth-depart 200ms ease-in both; }
 :root[data-auth-transition=login]::view-transition-old(auth-departure) { --exit-offset: 28px; }
@@ -13,7 +14,7 @@
   animation: auth-reveal 360ms 140ms ease backwards;
 }
 @media (max-width: 900px) {
-  /* The stage has the same dimensions on both pages. Its vertical offset follows the content. */
+  /* Both pages name the stage; the group animates it as the layout moves. */
   :root:is([data-auth-transition=clock], [data-auth-transition=return]) .clock-stage { view-transition-name: mobile-clock; }
   :root[data-auth-transition]::view-transition-group(mobile-clock) { animation-duration: 440ms; animation-timing-function: ease-out; }
   :root[data-auth-transition]::view-transition-old(mobile-clock) { animation: none; opacity: 0; }

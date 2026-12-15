@@ -137,11 +137,11 @@ export const ClockDial = memo(function ClockDial({ vertical = false, atZero = fa
             stroke={major ? '#fff0bf' : 'var(--clock-metal)'} strokeWidth={major ? 6 : index % 5 === 0 ? 4 : 2.6} />;
         })}
         {Array.from({ length: 12 }, (_, index) => {
-          const label = atZero && index === 0 ? '0' : ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
+          const label = atZero && index === 0 ? 'N' : ROMAN_NUMBERS[entryNumbers[index % entryNumbers.length]!];
           // Place each numeral opposite the turn that brings it upright under the hand.
           const rotation = index * (vertical ? 30 : -30);
           return <g key={index} transform={`rotate(${rotation}) translate(${vertical ? '0 -837' : '-837 0'})`}>
-            {index === 0 && !atZero && <text textAnchor="middle" dominantBaseline="central" className="clock-dial__departing-zero">0</text>}
+            {index === 0 && !atZero && <text textAnchor="middle" dominantBaseline="central" className="clock-dial__departing-zero">N</text>}
             <text textAnchor="middle" dominantBaseline="central" className="clock-dial__numeral">{label}</text>
             <path d="M -5 77 L 0 70 L 5 77 L 0 84 Z" fill="var(--clock-copper)" />
           </g>;
