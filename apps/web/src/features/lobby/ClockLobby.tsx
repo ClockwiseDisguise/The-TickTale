@@ -115,7 +115,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     {profile ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
         <p>欢迎回来，{profile.displayName}</p>
-        <h1><span className="clock-heading__lead">每一次钟响，<span className="clock-heading__desktop-join">都是</span></span><br /><span className="clock-heading__end"><span className="clock-heading__mobile-join">都是</span>新故事的开端。</span></h1>
+        <h1><span className="clock-heading__lead">钟声浸染鲜红，</span><br /><span className="clock-heading__end">故事开场</span></h1>
         <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
       </div>
 
