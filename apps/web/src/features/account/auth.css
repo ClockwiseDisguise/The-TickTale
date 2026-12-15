@@ -14,7 +14,7 @@
 .clock-lobby--auth .clock-stage { pointer-events: none; touch-action: auto; }
 .clock-lobby--auth .auth-illustration::before { opacity: .12; }
 .auth-title { font-family: var(--font-display); font-weight: 900; line-height: 1.36; letter-spacing: .025em; color: var(--clock-paper); }
-.auth-title span { color: var(--clock-accent); font-size: .88em; }
+.auth-scene--register .auth-title span { color: var(--clock-accent); font-size: .88em; }
 .auth-form-wrap { transition: width 440ms cubic-bezier(.2,.7,.2,1); }
 .auth-form { grid-template-columns: minmax(0, 1fr); }
 .auth-form .field__hint, .auth-form .field__error, .auth-privacy { font-size: .8125rem; }

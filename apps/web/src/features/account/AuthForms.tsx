@@ -8,6 +8,7 @@ import type { Notify } from '../../shared/ui/useToast';
 import { takeAuthNotice } from '../../shared/authNotice';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
+import { ClockHeading } from '../lobby/ClockHeading';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
 export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, notify }: {
@@ -113,9 +114,9 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     <div className="auth-form-wrap">
       <div className="auth-form-body" key={registration ? 'register' : 'login'}>
         {registration && <button className="back-link" type="button" disabled={busy} onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
-        <h1 className="auth-title">{registration ? '写下你的名字，' : '钟声响起，'}<br />
-          <span>{registration ? '今夜，为你留座。' : '故事从你开始。'}</span>
-        </h1>
+        {registration
+          ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
+          : <ClockHeading className="auth-title" />}
         <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
         {configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>

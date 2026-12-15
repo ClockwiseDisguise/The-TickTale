@@ -82,7 +82,8 @@ html[data-theme=dark] .single-player-actor:not(.is-selected) .single-player-acto
  font-weight:var(--reading-weight)
 }
 /* Keep the illustrated dial and the light navigation independent of reading ink. */
-html[data-theme=dark] .clock-lobby:not(.clock-lobby--auth){--hot:#ffd16a}
+html[data-theme=dark] .clock-lobby:not(.clock-lobby--auth),
+html[data-theme=dark] .auth-title.clock-heading{--hot:#ffd16a;--clock-accent:var(--hot)}
 html[data-theme=dark] .clock-stage{--clock-numeral:#f3ebdb}
 html[data-theme=dark] .clock-dial__hand{color:#f3ebdb}
 html[data-theme=dark] body :is(.about-hero,.welcome-scene,.welcome-lobby,.clock-story){

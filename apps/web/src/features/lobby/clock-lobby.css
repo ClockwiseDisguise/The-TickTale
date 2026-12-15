@@ -286,10 +286,8 @@
   .clock-lobby__welcome > p:first-child {
     padding-right: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem;
   }
-  .clock-lobby__welcome h1 {
-    font-size: clamp(1.625rem, 8vw, 2.125rem); line-height: 1.25; letter-spacing: .055em;
-    margin-block: 14px 10px;
-  }
+  .clock-lobby .clock-heading { font-size: clamp(1.625rem, 8vw, 2.125rem); line-height: 1.25; letter-spacing: .055em; }
+  .clock-lobby__welcome h1 { margin-block: 14px 10px; }
   .clock-lobby__intro { max-width: 25em; font-size: .8125rem; line-height: var(--phone-reading-line); }
   .clock-deck {
     --card-width: clamp(min(248px, 84vw), 73vw, 360px);
@@ -347,7 +345,8 @@
   .clock-lobby__footer > button { font-size: .75rem; }
 }
 @media (max-width: 600px) and (max-height: 700px) {
-  .clock-lobby__welcome h1 { font-size: clamp(1.5rem, 7.5vw, 1.75rem); margin-block: 9px 7px; }
+  .clock-lobby .clock-heading { font-size: clamp(1.5rem, 7.5vw, 1.75rem); }
+  .clock-lobby__welcome h1 { margin-block: 9px 7px; }
   .clock-lobby__content:has(.clock-resume) .clock-lobby__intro { display: none; }
 }
 @container (max-width: 360px) {

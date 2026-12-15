@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock3, Compass, Feather, ScrollText, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { ClockDial } from './ClockDial';
+import { ClockHeading } from './ClockHeading';
 import { CLOCK_RIM_EXTENT } from './ClockRingArtwork';
 import { useClockCarousel } from './useClockCarousel';
 import { playLobbyExit } from './lobbyExit';
@@ -115,7 +116,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     {profile ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
         <p>欢迎回来，{profile.displayName}</p>
-        <h1><span className="clock-heading__lead">钟声浸染鲜红，</span><br /><span className="clock-heading__end">故事开场</span></h1>
+        <ClockHeading />
         <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
       </div>
 
