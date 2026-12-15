@@ -233,8 +233,12 @@
 :is(.admin-page, .settings-page) .admin-filters { gap: 12px; }
 :is(.admin-page, .settings-page) .form-grid { gap: 12px; }
 @media (max-width: 900px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr); gap: 0;
+    border: 1px solid var(--panel-edge, var(--line)); border-radius: 8px;
+  }
   .settings-navigation { position: static; }
+  .settings-layout > .settings-body { border: 0; border-radius: 0 0 8px 8px; }
 }
 @media (max-width: 600px) {
   .settings-body { padding: 12px; }

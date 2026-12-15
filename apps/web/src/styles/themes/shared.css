@@ -254,13 +254,13 @@ html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-positio
 
 @media (max-width: 900px) {
   html body .account-main .motion-tabs {
-    --tab-accent: #e1ba80;
+    --tab-accent: var(--metal);
     padding-inline: 0; border-radius: 8px 8px 0 0;
   }
   html body .account-main .motion-tabs > button[aria-selected=true] {
-    background: var(--day-sheet, var(--frame-raised)); border-radius: 8px 8px 0 0;
+    background: var(--panel-surface, var(--surface-tint)); color: var(--ink1);
+    border-radius: 8px 8px 0 0;
   }
-  html body .account-main .friends-tabs > button[aria-selected=true] { background: var(--surface-tint); }
   .game-app .motion-tabs { --tab-accent: var(--metal); }
   html body .game-app[data-sky] .motion-tabs > button[aria-selected=true] { background: var(--sheet); }
   html[data-theme=dark] body .game-app[data-sky=day] .motion-tabs > button[aria-selected=true] { background: var(--day-sheet); }
