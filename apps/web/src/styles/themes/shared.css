@@ -14,7 +14,7 @@ html body dialog.modal[data-period=day]{
 
 html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),
 html body dialog.modal[data-period=day]{
- --well:#fffdf5;--panel-edge:var(--tone-line);--label-gold:var(--metal);--inactive-text:var(--ink3);--inactive-edge:var(--stroke);
+ --panel-surface:var(--sheet);--well:#fffdf5;--panel-edge:var(--tone-line);--label-gold:var(--metal);--inactive-text:var(--ink3);--inactive-edge:var(--stroke);
  --minion-ink:var(--red);--townsfolk-ink:var(--link);--outsider-ink:var(--jade);
 }
 

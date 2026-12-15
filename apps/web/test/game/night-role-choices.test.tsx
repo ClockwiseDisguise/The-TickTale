@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { roleActionPrompt, roleWaitingText } from '../../src/features/game/actions/rolePresentation';
@@ -9,6 +9,26 @@ import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
+
+it('keeps the player and role side by side for a paired choice and submits them together', () => {
+  const action = targetAction('Gambler');
+  action.decision = { ...action.decision!, roleId: 'gambler', min: 1, max: 1, roles: ['imp'], prompt: '请选择玩家和角色。' };
+  action.targetCount = 1;
+  action.eligibleRoles = ['Imp'];
+  let picker!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  const view = render(<ActionCard action={action} snapshot={playerSnapshot()} begin={value => { picker = value; }} send={send} host={false} now={0} />);
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  fireEvent.click(screen.getByText('请选择 1 个角色'));
+  act(() => picker.complete(['Imp']));
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByText('请选择 1 名玩家'));
+  act(() => picker.complete(['s2']));
+  expect(view.container.querySelector('.selection-choice__hint')).toBeNull();
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s2'], roleIds: ['Imp'] });
+  expect(view.container.querySelectorAll('.action-shell__choice .information-token')).toHaveLength(2);
+});
 
 function roleQuestion(roleId: string, candidate: string, optional: boolean, prompt = ''): NightAction {
   const base = targetAction(roleId);
@@ -20,7 +40,7 @@ function roleQuestion(roleId: string, candidate: string, optional: boolean, prom
 it.each([
   ['保持清醒', { ids: [] }], ['醉至黄昏', { ids: ['s1'] }],
   ['提前召唤', { roleIds: ['Pukka'] }], ['等到明晚', { roleIds: [] }],
-] as const)('requires an explicit %s choice and submits only the corresponding permitted value', (label, payload) => {
+] as const)('requires an explicit %s choice and submits only the corresponding permitted value', (_label, payload) => {
   const base = targetAction('Organgrinder');
   const action: NightAction = 'ids' in payload
     ? { ...base, eligiblePlayers: ['s1'], targetCount: 1,
@@ -32,18 +52,19 @@ it.each([
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
   expect(submit.disabled).toBe(true);
   expect(screen.queryByRole('button', { name: /名玩家|个角色/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: ('ids' in payload ? payload.ids.length : payload.roleIds.length) ? '是' : '否' }));
+  const answer = ('ids' in payload ? payload.ids.length : payload.roleIds.length) ? '是' : '否';
+  fireEvent.click(screen.getByRole('button', { name: answer }));
   expect(begin).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(submit);
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ...payload });
-  expect(view.container.querySelector('.action-shell__choice')?.textContent).toBe(label);
+  expect(view.container.querySelector('.action-shell__choice .round-option')?.textContent).toBe(answer);
   if ('ids' in payload) {
     const receipt: NightAction = { ...action, stage: 'complete', status: 'done', cardStage: 'accepted', decision: undefined,
       targets: [...payload.ids], content: { type: 'selection', seats: payload.ids.length ? [1] : [], roles: [] } };
     const snapshot = playerSnapshot({ myRole: { roleId: action.roleId, faction: 'evil' }, myAction: receipt });
     view.rerender(<MyRolePanel room={{ ...room, viewer: 'player' }} snapshot={snapshot} begin={begin} send={send} now={0} />);
-    expect(screen.getByRole('tabpanel').querySelector('.action-shell__choice')?.textContent).toBe(label);
+    expect(screen.getByRole('tabpanel').querySelector('.action-shell__choice .round-option')?.textContent).toBe(answer);
   }
 });
 

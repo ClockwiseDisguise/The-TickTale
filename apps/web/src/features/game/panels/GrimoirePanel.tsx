@@ -1,5 +1,7 @@
 import { useDeadlinePassed, type RoomTime } from '../roomTime';
-import { useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { Modal } from '../../../shared/ui/Modal';
+import { RoundOptions } from '../night/RoundOptions';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { NightAction, RoomSnapshot } from '../model';
 import { isStoryteller, remoteWriteBlocked } from '../model';
@@ -27,6 +29,17 @@ export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapsh
   </section>;
 }
 
+type DisplayPlayers = NonNullable<DecisionDto['grimoire']>['players'];
+export type GrimoirePreview = {
+  decisionId: string;
+  players: DisplayPlayers;
+  open(seat: number): void;
+};
+export const GrimoireEditor = createContext<{
+  preview(value: GrimoirePreview | undefined): void;
+  showTable(): void;
+} | null>(null);
+
 /** One decision-local draft, discarded when the approval card unmounts. */
 export function GrimoirePreparation({ decision, snapshot, send, begin, action, now }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; action?: NightAction; now?: RoomTime }) {
   const form = decision.grimoire!;
@@ -38,35 +51,83 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
   const maskedSeats = form.players.filter(row => hiddenTokens.includes(row.seat)).map(row => row.seat);
   const submission = useActionSubmission(current,snapshot);
   const blocked = submission.blocked || !decision.canAnswer;
+  const board = useContext(GrimoireEditor);
+  const preview = board?.preview;
+  const [editing, open] = useState<number>();
+  const tableButton = useRef<HTMLButtonElement>(null);
+  const [selecting, setSelecting] = useState(false);
+  const row = players.find(player => player.seat === editing);
+  // Let the table render the local draft only while this exact card is mounted.
+  const mask = maskedSeats.join(',');
+  useLayoutEffect(() => {
+    if (!form.editable || !preview || blocked) return;
+    const hidden = new Set(mask.split(',').map(Number));
+    preview({ decisionId: decision.id, open, players: players.map(p => hidden.has(p.seat)
+      ? { ...p, role: null, perceivedRole: null, alignment: null } : p) });
+    return () => preview(undefined);
+  }, [preview, form.editable, mask, players, decision.id, blocked]);
+  const chooseRole: BeginSelection = request => {
+    setSelecting(true);
+    // The modal unmounts while picking. Keep the selection attached to its live action.
+    begin({ ...request, trigger: tableButton.current ?? request.trigger, finishOnPick: true,
+      complete(ids) { if (ids.length) request.complete(ids); setSelecting(false); },
+      cancel() { request.cancel?.(); setSelecting(false); },
+    });
+  };
   const validRoles = players.every(row => row.role !== null && form.roles.includes(row.role) &&
     (form.perceptionRoles?.[row.role] !== undefined ? row.perceivedRole !== null && form.perceptionRoles![row.role]!.includes(row.perceivedRole) : row.perceivedRole === null));
   const edit = (seat: number, patch: Partial<typeof players[number]>) => setPlayers(rows => rows.map(row => row.seat === seat ? { ...row, ...patch } : row));
-  return <ActionFrame action={current} snapshot={snapshot} now={now} submitted={submission.submitted} contentMode={form.editable ? 'editor' : 'standard'}
+  return <ActionFrame action={current} snapshot={snapshot} now={now} submitted={submission.submitted} contentMode="standard"
     specialEffects={form.editable || maskedSeats.length ? <ul className="action-shell__effect-list">
       {form.editable && <li>本次查看能力受到干扰，可以修改展示内容。</li>}
       {!!maskedSeats.length && <li>玩家看不到{maskedSeats.map(seat => `${seat}号`).join('、')}的角色、认知角色和阵营。</li>}
     </ul> : undefined}
     footer={<button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)} onClick={() => submission.submit(() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } }))}>确认行动</button>}>
-    {form.editable ? <div className="game-stack">{players.map(row => <fieldset key={row.seat} className="game-section" disabled={blocked}><legend>{row.seat} 号</legend>
-      {maskedSeats.includes(row.seat) ? <p>角色和阵营已遮挡</p> : <>
-      <div className="information-tokens grimoire-role-choices">
-        <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={decision.id} roleField="role" disabled={blocked || !form.editable}
-          onCancel={() => edit(row.seat, { role: row.role, perceivedRole: row.perceivedRole })}
-          onChange={ids => edit(row.seat, { role: ids[0] ?? '', perceivedRole: form.perceptionRoles?.[ids[0] ?? ''] ? form.perceptionRoles[ids[0] ?? '']![0] ?? null : null })} />
-        {row.role !== null && form.perceptionRoles?.[row.role] !== undefined && <RoleSelection snapshot={snapshot} begin={begin} eligible={form.perceptionRoles?.[row.role] ?? []} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号认知角色`} decisionId={decision.id} roleField="perceivedRole" disabled={blocked || !form.editable}
-          onCancel={() => edit(row.seat, { perceivedRole: row.perceivedRole })}
-          onChange={ids => edit(row.seat, { perceivedRole: ids[0] ?? null })} />}
+    <div className="action-shell__waiting">
+      <span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span>
+      {form.editable ? board
+        ? <button ref={tableButton} type="button" className="button button--secondary" disabled={blocked} onClick={board.showTable}>在圆桌上编辑展示魔典</button>
+        : <div className="button-row">{players.map(p => <button key={p.seat} type="button" onClick={() => open(p.seat)}>编辑{p.seat}号</button>)}</div>
+        : <p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示魔典`} seats={snapshot.seats} /></p>}
+    </div>
+    {form.editable && row && !selecting && !blocked && <Modal period="night" title={`展示魔典 · ${row.seat}号`} onClose={() => open(undefined)}
+      footer={<div className="seat-note-dialog__footer">
+        <button type="button" className="button button--ghost" onClick={() => edit(row.seat, form.players.find(p => p.seat === row.seat)!)}>恢复原样</button>
+        <button type="button" className="button button--primary" onClick={() => open(undefined)}>完成</button>
+      </div>}>
+      <div className="seat-note-dialog">
+        {maskedSeats.includes(row.seat) ? <p>角色和阵营已遮挡</p> : <>
+          <div className="information-tokens grimoire-role-choices">
+            <RoleSelection snapshot={snapshot} begin={chooseRole} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={current.id} roleField="role" disabled={blocked || !form.editable}
+              onCancel={() => edit(row.seat, { role: row.role, perceivedRole: row.perceivedRole })}
+              onChange={ids => edit(row.seat, { role: ids[0] ?? '', perceivedRole: form.perceptionRoles?.[ids[0] ?? ''] ? form.perceptionRoles[ids[0] ?? '']![0] ?? null : null })} />
+            {row.role !== null && form.perceptionRoles?.[row.role] !== undefined && <RoleSelection snapshot={snapshot} begin={chooseRole} eligible={form.perceptionRoles?.[row.role] ?? []} selected={row.perceivedRole ? [row.perceivedRole] : []} label={`${row.seat}号认知角色`} decisionId={current.id} roleField="perceivedRole" disabled={blocked || !form.editable}
+              onCancel={() => edit(row.seat, { perceivedRole: row.perceivedRole })}
+              onChange={ids => edit(row.seat, { perceivedRole: ids[0] ?? null })} />}
+          </div>
+          <RoundOptions label={`${row.seat}号阵营`} options={[{ id:'good', label:'善良', alignment:'good' }, { id:'evil', label:'邪恶', alignment:'evil' }]}
+            selected={row.alignment ?? undefined} onChange={id => edit(row.seat, { alignment: id === 'good' ? 'good' : 'evil' })} />
+        </>}
+        <div className="seat-note-dialog__toggles">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => {
+          const label = {alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key];
+          return <button key={key} type="button" className={`seat-note-pill seat-note-pill--status${row[key] ? ' is-active' : ''}`}
+            aria-label={`${row.seat}号${label}`} aria-pressed={row[key]} onClick={() => edit(row.seat, { [key]: !row[key] })}>{label}</button>;
+        })}</div>
       </div>
-      <label className="field"><span>阵营</span><select aria-label={`${row.seat}号阵营`} value={row.alignment ?? ''} onChange={event => edit(row.seat, { alignment: event.target.value as 'good' | 'evil' })}><option value="good">善良</option><option value="evil">邪恶</option></select></label>
-      </>}
-      <div className="button-row">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => <label key={key}><input type="checkbox" aria-label={`${row.seat}号${{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}`} checked={row[key]} onChange={event => edit(row.seat, { [key]: event.target.checked })}/>{{alive:'存活',drunk:'醉酒',poisoned:'中毒',deadVoteAvailable:'死亡票可用'}[key]}</label>)}</div>
-    </fieldset>)}</div> : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示魔典`} seats={snapshot.seats} /></p></div>}
+    </Modal>}
   </ActionFrame>;
 }
 
 /** Reuses seat rendering, without ever changing viewer identity or write authority. */
-export function grimoireTable(snapshot: RoomSnapshot): RoomSnapshot {
-  const rows = snapshot.network.connection === 'connected' ? snapshot.grimoire?.players : undefined;
+export function grimoireTable(snapshot: RoomSnapshot, preview?: GrimoirePreview): RoomSnapshot {
+  if (snapshot.network.connection !== 'connected') return snapshot;
+  if (preview && isStoryteller(snapshot)) {
+    const decision = snapshot.queue.find(action => action.decision?.id === preview.decisionId)?.decision;
+    if (decision?.canAnswer && decision.actorSeat && decision.grimoire?.editable) {
+      snapshot = { ...snapshot, grimoire: { state: 'viewing', actorSeat: decision.actorSeat, players: preview.players } };
+    }
+  }
+  const rows = snapshot.grimoire?.players;
   if (!rows || snapshot.grimoire?.state !== 'viewing') return snapshot;
   return { ...snapshot, seats: snapshot.seats.map(seat => {
     const row = rows.find(player => player.seat === seat.number);

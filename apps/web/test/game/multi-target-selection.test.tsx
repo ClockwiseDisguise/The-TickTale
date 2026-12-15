@@ -25,6 +25,18 @@ it('leaves the sole enabled round option unselected until a click or explicit se
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
+it('shows the requested count under empty slots and removes it once the picks are complete', () => {
+  const props = { snapshot: playerSnapshot(), begin: vi.fn(), onChange: vi.fn(), eligible: ['s1','s2'], count: 2, label: '查验对象' };
+  const view = render(<PlayerSelection {...props} />);
+  expect(screen.getByText('请选择 2 名玩家')).toBeTruthy();
+  view.rerender(<PlayerSelection {...props} selected={['s1']} />);
+  expect(screen.getByText('请再选 1 名玩家')).toBeTruthy();
+  view.rerender(<PlayerSelection {...props} selected={['s1','s2']} />);
+  expect(view.container.querySelector('.selection-choice__hint')).toBeNull();
+  view.rerender(<RoleSelection {...props} eligible={['Imp']} count={1} />);
+  expect(screen.getByText('请选择 1 个角色')).toBeTruthy();
+});
+
 it('streams partial and empty drafts in pick order while rejecting malformed replacements', () => {
   let request!: Parameters<BeginSelection>[0];
   const onChange = vi.fn();

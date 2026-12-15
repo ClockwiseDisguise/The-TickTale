@@ -1,14 +1,13 @@
 import type { NightContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { choosePlayerAndRole, confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { characterName, defineCharacter } from '../define-character.js';
 
 async function gamble(ctx: NightContext): Promise<void> {
   return ctx.action.run('gamble', async () => {
-    const target = await ctx.choose.player({
-      prompt: '赌徒：选择一名玩家，然后猜测他的角色；猜错时你会死亡',
+    const { target, role: guess } = await choosePlayerAndRole(ctx.choose, {
+      prompt: '赌徒：选择一名玩家并猜测其角色。',
       candidates: ctx.players.map(playerRef),
-    });
-    const guess = await ctx.choose.role({
+    }, {
       prompt: '赌徒：猜测该玩家的角色',
       candidates: ctx.scriptRoles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })),
     });

@@ -32,7 +32,7 @@ export function hasCompactPlanChoices(options: readonly InformationOption[]): bo
   return options.length <= 20 && options.every(option => compactLabel(option.message) !== undefined);
 }
 export function hasTokenPlanChoices(options: readonly InformationOption[]): boolean {
-  if (hasCompactPlanChoices(options)) return true;
+  if (hasCompactPlanChoices(options) || options.every(({message}) => message.type === 'villageIdiotAlignment')) return true;
   const messages = options.filter(option => !absent(option.message));
   return !!messages.length && messages.every(option => !!picks(option.message))
     && new Set(messages.map(option => option.message.type)).size === 1;
@@ -52,6 +52,17 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
   }), [options]);
   if (options.every(option => compactLabel(option.message) !== undefined)) return <RoundOptions compact label="实际告知"
     options={options.map(option => ({ id: option.id, label: compactLabel(option.message)! }))} selected={selected?.id} disabled={disabled} onChange={onChange} />;
+  if (options[0]?.message.type === 'villageIdiotAlignment') {
+    const target = options[0].message.player.seat;
+    const id = snapshot.seats.find(seat => seat.number === target)?.id ?? String(target);
+    return <div className="information-plan__slots">
+      <PlayerSelection snapshot={snapshot} begin={begin} count={1} eligible={[id]} selected={[id]}
+        label="查验对象" decisionId={decisionId} disabled onChange={() => {}} />
+      <RoundOptions label="告知阵营" selected={selected?.id} disabled={disabled} onChange={onChange}
+        options={options.flatMap(({id, message}) => message.type === 'villageIdiotAlignment'
+          ? [{ id, alignment: message.alignment, label: message.alignment === 'good' ? '善良' : '邪恶' }] : [])} />
+    </div>;
+  }
   if (!rows.length) return null;
   const template = rows[0]!.value;
   const count = template.players.length;

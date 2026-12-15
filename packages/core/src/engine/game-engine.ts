@@ -262,7 +262,14 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
           deps.onIdentityChanged?.(seat,known);
         }
       },
-      onNightProgress: deps.onNightProgress,
+      onNightProgress: progress => {
+        // Don't advertise a spent native ability as a future action. The hook
+        // remains scheduled so a later reset can still make it available.
+        if (progress.state === 'queued' && !progress.setup
+          && created.players.some(p => p.seat === progress.actorSeat && p.role === progress.roleId)
+          && pluginStates.get(progress.actorSeat)?.usesRemaining?.[progress.roleId] === 0) return;
+        deps.onNightProgress?.(progress);
+      },
       onNightScheduler: (scheduler) => {
         activeNightScheduler = scheduler;
       },

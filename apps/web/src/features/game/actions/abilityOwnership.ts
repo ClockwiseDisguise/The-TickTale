@@ -22,6 +22,7 @@ function canUseExtraAbility(ownerRoleId: string, abilityRoleId: string, knownExt
   if (ABILITY_GAINING_ROLES.has(normOwner)) return true;
   const owner = roleById(ownerRoleId);
   const ability = roleById(abilityRoleId);
+  if (normOwner === 'lunatic' && ability?.category === 'demon') return true;
   return owner?.category === 'demon' && (ability?.category === 'townsfolk' || ability?.category === 'outsider');
 }
 

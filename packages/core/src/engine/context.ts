@@ -1550,7 +1550,8 @@ function createChooseContext(
   async function openPlayerChoice(
     options: ChoosePlayerOptions,
     requested: PlayerCountRange,
-  ): Promise<readonly PlayerRef[]> {
+    paired?: ChooseRoleOptions,
+  ): Promise<{ targets: readonly PlayerRef[]; role?: Role }> {
     const policies = interactions?.();
     const legal = policies?.playerChoiceCandidates({ candidates: options.candidates, count: requested.max }) ?? options.candidates;
     const query = { chooserSeat: self.seat, candidates: legal, count: requested.max };
@@ -1579,25 +1580,34 @@ function createChooseContext(
         prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
         ...(reselect ? { reselect: true } : {}),
         candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
+        ...(paired && !review ? { pairedRoles: paired.candidates } : {}),
         ...(requiredSeats.length ? { requiredSeats } : {}),
         count: structuredClone(count),
       };
-      const picked = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[]>({
+      const answer = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[] | { targets: readonly PlayerRef[]; role: Role }>({
         kind: 'choose',
         ownerSeat: self.seat,
         id: nextDecisionId(),
         question,
         parse: (answer) => {
-          const targets = parsePlayerChoices(answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count);
+          const pair = question.pairedRoles && answer && typeof answer === 'object' && 'seats' in answer && 'role' in answer ? answer : undefined;
+          if (pair && (!Array.isArray(pair.seats) || !pair.seats.every(Number.isInteger) || typeof pair.role !== 'string'))
+            throw new EngineContextError('invalid paired player and role choice');
+          const targets = parsePlayerChoices(pair ? pair.seats : answer, candidates.map(({ seat, alive }) => ({ seat, alive })), count);
           if (!valid(targets)) throw new EngineContextError('choice violates an active constraint');
-          return targets;
+          return pair ? { targets, role: canonicalRole(pair.role, question.pairedRoles!) } : targets;
         },
       });
+      const picked = 'targets' in answer ? answer.targets : answer;
       if (review && !await review(question, picked)) { reselect = true; continue; }
       if (!valid(picked)) throw new EngineContextError('reviewed choice violates an active constraint');
       record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
       await observePlayerChoice(options, picked, selected);
-      return picked;
+      if ('targets' in answer) {
+        record('role', { role: answer.role.id }, nextPresentation?.(), choicePresentationFor(paired!, concealSource));
+        return answer;
+      }
+      return { targets: picked };
     }
   }
 
@@ -1611,7 +1621,7 @@ function createChooseContext(
     const count: PlayerCountRange = options.optional
       ? { min: 0, max: 1 }
       : { min: 1, max: 1 };
-    const picked = await openPlayerChoice(options, count);
+    const { targets: picked } = await openPlayerChoice(options, count);
     return picked[0];
   }
 
@@ -1627,7 +1637,7 @@ function createChooseContext(
       max: options.count,
       ...(options.optional && options.count > 1 ? { allowedCounts: [0, options.count] } : {}),
     };
-    const picked = await openPlayerChoice(options, count);
+    const { targets: picked } = await openPlayerChoice(options, count);
     return picked.length === 0 && options.optional ? undefined : picked;
   }
 
@@ -1673,7 +1683,12 @@ function createChooseContext(
     }
   }
 
-  return { player: choosePlayer, players: choosePlayers, role: chooseRole };
+  return { player: choosePlayer, players: choosePlayers, role: chooseRole,
+    async playerAndRole(player, role) {
+      const result = await openPlayerChoice(player, { min: 1, max: 1 }, role);
+      return { target: result.targets[0]!, role: result.role ?? await chooseRole(role) };
+    },
+  };
 }
 
 function parsePlayerChoices(

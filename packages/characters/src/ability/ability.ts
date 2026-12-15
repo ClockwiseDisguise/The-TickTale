@@ -1,6 +1,12 @@
 import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
+import type { ChooseContext, ChoosePlayerOptions, ChooseRoleOptions } from '@ticktale/core';
+
+export async function choosePlayerAndRole(choose: ChooseContext, player: ChoosePlayerOptions, role: ChooseRoleOptions) {
+  if (choose.playerAndRole) return choose.playerAndRole(player, role);
+  return { target: await choose.player(player), role: await choose.role(role) };
+}
 /** Trusted characters read real status; simulated abilities never produce effects. */
 export function impaired(ctx: Pick<PluginContext, 'ability' | 'self'>): boolean {
   if (ctx.ability.impaired !== undefined) return ctx.ability.impaired;

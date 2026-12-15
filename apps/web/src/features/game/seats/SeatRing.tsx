@@ -55,7 +55,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   const center = layout.positions.reduce((point, seat) => ({ x: point.x + seat.x / layout.positions.length, y: point.y + seat.y / layout.positions.length }), { x: 0, y: 0 });
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
-      {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">魔典查看中 · 只读</p>}
+      {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">{host ? '点击座位编辑本次展示的魔典' : '魔典查看中 · 只读'}</p>}
       <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
         {onOpenPublicClaim && <button type="button" className="table-public-claim-trigger" disabled={!!selection} onClick={onOpenPublicClaim}><Megaphone size={14} aria-hidden="true" /><span>发表公开声明</span></button>}
       </div>

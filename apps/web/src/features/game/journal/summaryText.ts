@@ -13,7 +13,7 @@ export interface JournalReader {
 
 export const seatName = (seat: number, reader: JournalReader = {}) => {
   const nickname = reader.seatNames?.get(seat);
-  return playerName(seat, reader.settlement && nickname?.replaceAll(' ', '') === '玩家' + seat ? undefined : nickname);
+  return playerName(seat, nickname?.replaceAll(' ', '') === '玩家' + seat ? undefined : nickname);
 };
 export const factionName = (alignment: 'good' | 'evil') => alignment === 'good' ? '善良' : '邪恶';
 export const sentence = (text: string) => `${text.replace(/[。]+$/u, '')}。`;
@@ -21,6 +21,10 @@ export function joinList(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   if (items.length === 2) return `${items[0]}和${items[1]}`;
   return `${items.slice(0, -1).join('、')}和${items.at(-1)}`;
+}
+export function groupAnswer(value: unknown, reader: JournalReader): string | undefined {
+  return typeof value === 'number' ? seatName(value, reader) : typeof value === 'string'
+    ? ({ join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
 }
 export const joinNames = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => seatName(seat, reader)));
 export const joinSubjects = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => subject(seat, undefined, reader)));
@@ -320,7 +324,10 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       }
     }
     case 'declaration.resolved': return `${name(event.actor)}对${name(event.target)}的猎手声明已结算，${event.died ? `${name(event.target)}死亡` : '什么也没发生'}。`;
-    case 'group-choice.resolved': return `${event.seat === 0 ? '说书人' : name(event.seat)}已完成群体选择${event.value === undefined ? '（未选择）' : `：${String(event.value)}`}。`;
+    case 'group-choice.resolved': {
+      const value = groupAnswer(event.value, reader);
+      return `${event.seat === 0 ? '说书人' : name(event.seat)}${value ? '选择' + value : event.value === undefined ? '未选择' : '已选择'}。`;
+    }
     case 'nomination.made': return `${subject(event.nominator, undefined, reader)}提名了${name(event.nominee)}。`;
     case 'vote.completed': return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}的投票已完成，结算保密。`;
     case 'vote.handsShown': return `处决${name(event.nominee)}的公开举手中，${voteCastClause(event, reader)}。`;

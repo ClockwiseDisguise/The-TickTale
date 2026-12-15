@@ -4,8 +4,9 @@ import type { GameInformation } from '@ticktale/core';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { informationContent, journalRoleName, renderInformation } from '../journal/journalRendering';
+import { RoundOptions } from '../night/RoundOptions';
 import { ActionFrame } from '../night/ActionFrame';
-import { InformationContent } from '../night/NightInformation';
+import { ChoiceResultCard, InformationContent } from '../night/NightInformation';
 import { useActionSubmission } from '../night/useActionDraft';
 import { playerName } from '../text/playerName';
 import { GameText } from '../text/GameText';
@@ -69,7 +70,10 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   if (filter) return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted}
     description={`这次把${name(filter.targetSeat)}视为什么${filter.reading === 'alignment' ? '阵营' : '身份'}？`}
     footer={<button className="button button--primary" disabled={submission.blocked || candidateIndex === undefined} onClick={() => candidateIndex !== undefined && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: filter.planId, revision: filter.revision, queryId: filter.queryId, candidateIndex } }))}>确认行动</button>}>
-    <fieldset className="action-radio-list"><legend>本次判断</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{filter.reading === 'alignment' ? candidate.alignment === 'good' ? '视为善良' : '视为邪恶' : filter.reading === 'team' ? teamName[candidate.team] : `${roleName(candidate.role)} · ${teamName[candidate.team]}`}</span></label>)}</fieldset>
+    {filter.reading === 'alignment' ? <RoundOptions label="本次判断" disabled={submission.blocked}
+      options={filter.candidates.map((candidate,index) => ({ id: String(index), alignment: candidate.alignment, label: candidate.alignment === 'good' ? '善良' : '邪恶' }))}
+      selected={candidateIndex === undefined ? undefined : String(candidateIndex)} onChange={id => setCandidate(Number(id))} />
+      : <fieldset className="action-radio-list"><legend>本次判断</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{filter.reading === 'team' ? teamName[candidate.team] : `${roleName(candidate.role)} · ${teamName[candidate.team]}`}</span></label>)}</fieldset>}
   </ActionFrame>;
   if (!form) return null;
   const option = form.plan.options.find(option => option.id === optionId);
@@ -90,14 +94,18 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}>确认发送</button>}>
     <div className="action-plan-choice">
-    {tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
+    {form.plan.options.length === 1 && !tokenChoice && option ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
     {paginate && <label className="field"><span>搜索告知信息</span><input type="search" value={search} disabled={submission.blocked} placeholder="按玩家、角色或信息内容搜索" onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}
     <fieldset className="action-radio-list"><legend>实际告知</legend>{visible.map(({option:value,label}) => <label key={value.id}><input type="radio" name={`${action.id}:message`} disabled={submission.blocked} checked={option?.id === value.id} onChange={() => setOption(value.id)} /><span>{label}</span></label>)}</fieldset>
     {paginate && <nav className="information-plan__pagination" aria-label="信息候选分页"><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>上一页</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>下一页</button></div></nav>}
     {option && paginate && <p>已选信息：{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}
-    {!slotChoice && <><div className="information-plan__divider" />
-    {receipt ? <InformationContent info={receipt} seats={snapshot.seats} showDescription={!!receipt.empty} /> : <p className="muted">选择后预览本次告知的信息。</p>}</>}
+    {!slotChoice && (receipt || example?.type === 'demonAmongTwo') && <><div className="information-plan__divider" />
+      {receipt ? <InformationContent info={receipt} seats={snapshot.seats} showDescription={!!receipt.empty} />
+        : example?.type === 'demonAmongTwo' && <ChoiceResultCard label="告知预览" seats={snapshot.seats}
+          playerIds={example.players.map(player => snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat))}
+          roleIds={[]} messageType={example.type} awaitingValue />}
+    </>}
     </div>
   </ActionFrame>;
 }

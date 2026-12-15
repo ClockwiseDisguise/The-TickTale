@@ -1,5 +1,5 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { choosePlayerAndRole, confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { adjudicateMadness, sourceActive } from '../ability/snv-conditions.js';
 import { characterName, defineCharacter } from '../define-character.js';
 
@@ -9,10 +9,11 @@ const records = (ctx: PluginContext) => (ctx.state.cerenovus as readonly Madness
 async function brainwash(ctx: NightContext): Promise<void> {
   if (!sourceActive(ctx)) return;
   await ctx.action.run('madness', async () => {
-    const target = await ctx.choose.player({ prompt: '洗脑师：选择一名玩家', candidates: ctx.players.map(playerRef) });
     const candidates = new Set(ctx.interactions.characterCandidates({purpose:'madness-role',
       candidates:ctx.scriptRoles.filter(role => role.team === 'townsfolk' || role.team === 'outsider').map(role => role.id)}));
-    const role = await ctx.choose.role({ prompt: '洗脑师：选择本次允许的疯狂角色', candidates: ctx.scriptRoles.filter(role => candidates.has(role.id)).map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
+    const { target, role } = await choosePlayerAndRole(ctx.choose,
+      { prompt: '请选择一名玩家和明天要疯狂扮演的角色。', candidates: ctx.players.map(playerRef) },
+      { prompt: '洗脑师：选择本次允许的疯狂角色', candidates: ctx.scriptRoles.filter(role => candidates.has(role.id)).map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
     await confirmAction(ctx, { action: 'madness', targets: [target.seat], role: role.id, impaired: impaired(ctx) });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
     const untilDawn = ctx.nightNumber + 1;

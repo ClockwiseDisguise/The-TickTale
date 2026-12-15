@@ -1381,15 +1381,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       let view = visibleState
         ? projectGameView(visibleState, viewer, { playerKnowledge: knowledge, withJournal: false, publicAlive })
         : null;
-      // Maladies take effect during a night action, before the whole night is
-      // committed. Refresh only authorized status fields; life, roles and the
-      // journal retain their existing publication boundaries.
+      // Only the storyteller sees live identity and status changes. Life and
+      // journal publication still follow the normal phase boundary.
       if (view?.kind === 'storyteller') {
         view = { ...view, players: view.players.map(player => {
           const current = engine.state.players.find(item => item.seat === player.seat);
           if (!current) return player;
           const { drunk, poisoned } = statusOf(current);
-          return { ...player, status: { drunk, poisoned } };
+          return { ...player, role: current.role, alignment: current.alignment, status: { drunk, poisoned } };
         }) };
       }
       const display = grimoire.view(viewer, actorId);

@@ -7,6 +7,21 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
+it('previews both fortune teller targets before the storyteller selects an answer', () => {
+  const action = targetAction('Fortuneteller');
+  action.decision = { ...action.decision!, kind: 'storyteller', type: 'informationPlan', ownerSeat: undefined,
+    informationPlan: { type: 'informationPlan', registrationVariants: [], plan: { id: 'plan', revision: 1, actionId: action.id,
+      options: [true, false].map(yes => ({ id: String(yes), registrationVariantIds: [],
+        message: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes } })),
+      defaultVariantByOption: {} } } };
+  render(<ActionCard action={action} host snapshot={hostSnapshot()} send={vi.fn()} begin={() => {}} now={0} />);
+  expect(screen.getByLabelText('告知预览').querySelectorAll('.information-token')).toHaveLength(3);
+  expect(screen.queryByText(/选择后预览/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '是' }));
+  expect(screen.getByText('有')).toBeTruthy();
+  expect(screen.queryByText('待选择')).toBeNull();
+});
+
 const effects = () => screen.getByLabelText('特殊提示').textContent;
 const none = '当前行动不受任何特殊效果影响';
 const count = (count: number) => ({ type: 'evilNeighborCount' as const, count });

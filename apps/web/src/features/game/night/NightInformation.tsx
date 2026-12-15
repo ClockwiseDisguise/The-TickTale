@@ -14,8 +14,13 @@ import { RoleName } from '../text/GameText';
 
 function ValueToken({ value, messageType }: { value?: NightInformation['value']; messageType?: NightInformation['messageType'] }) {
   const labels = { clockwise: '顺时针', counterclockwise: '逆时针', good: '善良方占优', evil: '邪恶方占优', neither: '双方均不占优' };
+  if (value === 'good' || value === 'evil') return <><AlignmentToken alignment={value} /><span className="information-card__label">{labels[value]}</span></>;
   const booleanLabel = messageType === 'sameAlignment' ? value ? '相同' : '不同' : messageType && ['demonAmongTwo', 'demonVoted', 'minionNominated'].includes(messageType) ? value ? '有' : '无' : value ? '是' : '否';
   return <span className={`information-token information-token--value game-seat${typeof value === 'string' ? ' action-shell__value-text' : ''}${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? booleanLabel : typeof value === 'string' ? labels[value] : value}</span>;
+}
+
+export function OptionResult({ text }: { text: string }) {
+  return <span className={`information-token information-token--value game-seat round-option${text.length > 2 ? ' round-option--labelled' : ''}`}>{text}</span>;
 }
 
 export function InformationCard({ label, children, description, className = '' }: { label: string; children?: ReactNode; description?: string; className?: string }) {
@@ -85,7 +90,7 @@ export function InformationContent({ info, seats, showDescription = true }: { in
     {info.recognition && <InformationCard label="邪恶互认">{[
       { label: (info.recognition.demonIds?.length ?? 0) > 1 ? '恶魔候选' : '恶魔', ids: info.recognition.audience === 'demon' ? [] : info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : []) },
       { label: '爪牙', ids: info.recognition.minionIds },
-    ].flatMap(group => group.ids.map(id => <InformationPlayer key={`${group.label}:${id}`} id={id} seats={seats} roleLabel={group.label} />))}{info.recognition.audience === 'minions' && !(info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : [])).length && <p>没有恶魔</p>}</InformationCard>}
+    ].flatMap(group => group.ids.map(id => <InformationPlayer key={`${group.label}:${id}`} id={id} seats={seats} roleLabel={group.label} />))}{info.recognition.audience === 'minions' && !(info.recognition.demonIds ?? (info.recognition.demonId ? [info.recognition.demonId] : [])).length && <p>本次未展示恶魔</p>}</InformationCard>}
     {!info.recognition && !(info.messageType === 'demonBluffs' && info.roleIds?.length) && (hasTokens || description) &&
       <InformationCard label={label} description={description}>
         {hasTokens && <>

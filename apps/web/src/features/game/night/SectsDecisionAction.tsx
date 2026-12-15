@@ -58,7 +58,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     description={savantPrompt ?? (ruling ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
     title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? rulingLabel : '告知信息'} footer={footer}>
     {dreamer && <>
-      <p>目标：{dreamer.targetSeat}号</p>
+      <ChoiceResultCard label="查验目标" playerIds={[String(dreamer.targetSeat)]} roleIds={[]} seats={snapshot.seats} />
       <RoleSelection snapshot={snapshot} begin={begin} eligible={goodRoles} selected={goodRoles.includes(good) ? [good] : []}
         decisionId={action.id} label="选择善良角色" disabled={blocked} onCancel={() => { setGood(good); setEvil(evil); }}
         onChange={([id]) => { setGood(id ?? ''); if (!dreamer.pairs.some(pair => pair.goodRole === id && pair.evilRole === evil)) setEvil(''); }} />

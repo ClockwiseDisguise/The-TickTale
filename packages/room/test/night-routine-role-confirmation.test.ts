@@ -6,6 +6,9 @@ import { createTestRandom, createTestRegistry } from './test-kit.js';
 
 const storyteller = { kind: 'storyteller' } as const;
 const cases = [
+  ...['gambler', 'cerenovus', 'pithag'].map(role => ({
+    role, answers: [{ seats: [2], role: 'washerwoman' }], day: role === 'cerenovus' ? 0 : 1,
+  })),
   { role: 'ogre', answers: [[2]], day: 0 },
   { role: 'philosopher', answers: ['washerwoman'], day: 0 },
   { role: 'organgrinder', answers: [[1]], day: 0 },
@@ -62,6 +65,12 @@ it.each(cases.flatMap(entry => [true, false].map(confirm => ({ ...entry, confirm
   try {
     for (const answer of answers) {
       await expect.poll(() => game.pending[0]?.kind).toBe('choose');
+      if (typeof answer === 'object' && 'seats' in answer) {
+        const pending = game.pending[0]!;
+        expect(pending.question).toMatchObject({ type: 'choosePlayer', pairedRoles: expect.arrayContaining([expect.objectContaining({ id: answer.role })]) });
+        expect(() => game.answer(pending.id, { seats: [2], role: 'not-in-script' })).toThrow();
+        expect(game.pending[0]?.id).toBe(pending.id);
+      }
       game.answer(game.pending[0]!.id, answer);
     }
     if (!confirm) {

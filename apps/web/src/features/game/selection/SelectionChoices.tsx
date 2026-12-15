@@ -75,12 +75,21 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
     });
   }
 
+  const unit = kind === 'players' ? '名玩家' : '个角色';
+  const maximum = Math.min(count, candidates.length);
+  const counts = allowedCounts?.filter(n => n > 0 && n <= maximum);
+  const hint = disabled || !maximum || maximum < min || picks.length >= maximum || counts?.length === 0 ? undefined
+    : picks.length ? (picks.length < min ? `请再选 ${min - picks.length} ${unit}` : undefined)
+    : counts ? `请选择 ${counts.join(' 或 ')} ${unit}`
+    : min === maximum ? `请选择 ${maximum} ${unit}`
+    : min === 0 ? `最多可选 ${maximum} ${unit}` : `请选择 ${min}–${maximum} ${unit}`;
   return <button type="button" className="information-card selection-choice" aria-label={label} aria-describedby={descriptionId} disabled={disabled || candidates.length < min} onClick={event => choose(event.currentTarget)}>
     <span id={descriptionId} className="information-card__items">{Array.from({ length: min < count && !allowedCounts ? Math.min(count, Math.max(1, min, picks.length + 1)) : count }, (_, index) => {
       const id = picks[index];
       const stateClass = id ? ' selection-choice__slot--selected' : !disabled && candidates.length > 0 && candidates.length >= min ? ' selection-choice__slot--eligible' : '';
       return <span key={index} className={`information-card__item selection-choice__slot${stateClass}`}>{renderToken(id, index)}</span>;
     })}</span>
+    {hint && <span className="selection-choice__hint">{hint}</span>}
   </button>;
 }
 

@@ -159,6 +159,11 @@ export function createNightScheduler(
   });
 
   const enqueue = (action: ScheduledAction): void => {
+    // A planner may also offer the ordinary hook to cover mid-game acquisition.
+    // Only suppress that exact duplicate, never distinct reactions at the same time.
+    if (action.kind === 'inserted' && !action.setup && queue.some(({ action: other }) =>
+      other.kind === 'role' && other.owner.seat === action.owner.seat && other.order === action.order
+      && other.granted?.id === action.granted?.id && other.role === action.role && other.run === action.run)) return;
     const entry = { action, seq: nextSeq++ };
     queue.push(entry);
     report(entry, 'queued');

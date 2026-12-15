@@ -9,7 +9,7 @@ import { PairInformationAction } from './PairInformationAction';
 import { DirectTargetAction } from './DirectTargetAction';
 import { FortuneTellerAction } from './FortuneTellerAction';
 import { nightActionName } from './actionNames';
-import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, InformationContent } from './NightInformation';
+import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, InformationCard, InformationContent, OptionResult } from './NightInformation';
 import type { Command, NightAction, RoomSnapshot } from '../model';
 import { remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../selection/types';
@@ -47,7 +47,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
       : <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), ...(Array.isArray(reference.demons) ? { demonIds: reference.demons.map(player => String((player as { seat: number }).seat)) } : {}), ...(reference.audience === 'demon' || reference.audience === 'minions' ? { audience: reference.audience } : {}), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
     footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>确认发送</button>;
   } else if (decision?.type === 'chooseAlignment') {
-    choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良' }, { id: 'evil', label: '邪恶' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
+    choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良', alignment: 'good' }, { id: 'evil', label: '邪恶', alignment: 'evil' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
     footer = <button className="button button--primary" disabled={blocked || !alignment} onClick={() => submit(alignment)}>确认行动</button>;
   } else choice = <p role="status">此行动暂不支持当前界面，请刷新到最新版本。</p>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} footer={footer}>{choice}</ActionFrame>;
@@ -81,14 +81,14 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const content = action.content;
   const specialAction = action.roleId.startsWith('__');
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
-  const noticeLabel = info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : info.messageType === 'alignment' ? '阵营变更' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
+  const noticeLabel = info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : info.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' ? '阵营变更' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
   const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
   const informationRoleId = info && ['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '__recognition'
     : info?.messageType === 'demonBluffs' ? '__bluffs'
-    : info?.messageType === 'alignment' && info.alignment ? `__alignment_${info.alignment}`
+    : info?.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' && info.alignment ? `__alignment_${info.alignment}`
     : undefined;
   const headerRoleId = informationRoleId ?? (action.roleId === '__bluffs' ? action.queueRoleId ?? action.roleId : abilityOwnership.headerRoleId);
   const headerTone = ['__recognition', '__minions', '__demon', '__bluffs'].includes(action.roleId) || noticeLabel === '邪恶互认' || noticeLabel === '伪装角色'
@@ -98,7 +98,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const headerTitle = specialAction ? wrapTone(nightActionName(action))
     : displayInformation?.sourceLabel ? wrapTone(displayInformation.sourceLabel)
     : noticeLabel ? wrapTone(noticeLabel)
-    : displayRole ? <RoleName id={displayRole.id} /> : (info ? '收到的信息' : '行动记录');
+    : displayRole ? <RoleName id={displayRole.id} /> : (info ? '收到的信息' : action.choiceContext ?? '行动记录');
   const headerSourceLabel = storytellerActor ? '说书人' : source ? playerName(source.number, source.name) : undefined;
   const header = <div className="action-shell__role">{snapshot.viewer === 'storyteller' && source && <Avatar profile={{ displayName: source.name ?? playerName(source.number), avatar: source.avatar }} size={56} />}{specialAction || informationRoleId ? <ActionIcon roleId={headerRoleId} size={56} /> : displayRole && <RoleIcon role={displayRole} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && headerSourceLabel && <span className="action-shell__source" title={headerSourceLabel}>{headerSourceLabel}</span>}</div></div>;
   const liveGrimoire = content?.type === 'grimoireReceipt' && !content.completed && snapshot.grimoire?.id
@@ -150,11 +150,10 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer' || isPendingSlot(action));
   const deliveries = copyViewer === 'storyteller' ? action.parallelDeliveries : undefined;
   const seatFor = (id: string) => snapshot.seats.find(seat => seat.id === id || String(seat.number) === id);
-  const rows = deliveries?.map(({ recipientId, information }) => ({ recipientId, text: information.text, roleId: information.roleId }))
-    ?? parallelChoices?.map(({ actorId, text, targets }) => ({ recipientId: actorId, roleId: undefined,
-      text: text ?? targets.map(id => { const seat = seatFor(id); return seat ? playerName(seat.number, seat.name) : id; }).join('、') }));
+  const rows = deliveries?.map(({ recipientId, information }) => ({ recipientId, text: information.text, roleId: information.roleId, targets: undefined }))
+    ?? parallelChoices?.map(({ actorId, text, targets }) => ({ recipientId: actorId, roleId: undefined, text, targets }));
   const choice = rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
-    {rows.map(({ recipientId, text, roleId }) => {
+    {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
       const role = roleId && roleById(roleId);
       return <li key={recipientId}>
@@ -164,7 +163,9 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
         </span>
         <span className="action-deliveries__message">
           {role && <RoleIcon role={role} size={40} />}
-          <span><GameText text={text} seats={snapshot.seats} /></span>
+          {parallelChoices && text ? <OptionResult text={text} />
+            : targets?.length ? <ChoiceResultCard playerIds={targets} roleIds={[]} seats={snapshot.seats} />
+            : <span><GameText text={text ?? ''} seats={snapshot.seats} /></span>}
         </span>
       </li>;
     })}
@@ -172,8 +173,8 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.empty && !info!.recognition && !info!.playerIds.length && !info!.roleIds?.length && !info!.roleId && !info!.alignment && info!.value === undefined)} />
-    : content?.type === 'statement' ? <p>{content.text}</p>
-    : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '你已完成今晚的魔典查看' : '你正在查看今晚的魔典')} seats={snapshot.seats} /></p></div>
+    : content?.type === 'statement' ? <InformationCard label="已选答案"><OptionResult text={content.text} /></InformationCard>
+    : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '已查看魔典' : '正在查看魔典')} seats={snapshot.seats} /></p></div>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)
       ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
     : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
@@ -186,11 +187,11 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : null;
   const promptNode = <>{abilityLead}<GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
-  const noContent = !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
+  const noContent = !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement' && content?.type !== 'grimoireReceipt';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
-  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? promptNode : choice,
+  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };

@@ -11,6 +11,7 @@
 .game-text--outsider{color:var(--faction-outsider)}
 .game-text--minion{color:var(--faction-minion)}
 .game-text--demon{color:var(--faction-demon)}
+.game-text--victory{color:var(--gold);font-weight:600}
 .game-text--seat,.game-text--quantity{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
 .game-text--warning{color:var(--warning)}
 .game-text--poisoned{color:var(--game-evil-text,var(--danger))}

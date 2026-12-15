@@ -3,7 +3,7 @@ import { playerName } from './text/playerName';
 import { RoleName } from './text/GameText';
 import { canPick, selectionReady } from './selection/types';
 import { GameSky, useSkyPhase } from './room/GameSky';
-import { grimoireTable } from './panels/GrimoirePanel';
+import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -145,13 +145,15 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     !!declarationReview.review || privateDeclarationProcessing || (!!publicDeclaration && !publicDeclaration.result && !publicDeclaration.interrupted)
   );
   // In the simulator, identity switching and pending tasks must stay accessible during review.
-  const publicDeclarationOpen = !storytellerDeclarationInline && (
+  const publicDeclarationOpen = snapshot.phase === 'day' && !storytellerDeclarationInline && (
     !!declarationPublication.presentation || !!publicDeclaration?.result || !!publicDeclaration?.interrupted
     || declarationReview.outcome?.allowed === false
     || (!simulation && (!!publicDeclaration || !!declarationReview.review || !!declarationReview.outcome))
   );
   const viewRoom = { ...room, viewer: snapshot.viewer };
-  const tableSnapshot = grimoireTable(snapshot);
+  const [preview, setPreview] = useState<GrimoirePreview>();
+  const tableSnapshot = grimoireTable(snapshot, preview);
+  const editingGrimoire = host && preview && tableSnapshot.grimoire?.players === preview.players ? preview : undefined;
   const phaseSky = useSkyPhase(snapshot.phase);
   const sky = phaseSky;
   const now = useMemo(() => createRoomTime(clock()), [clock]);
@@ -487,7 +489,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       cancel: () => { setNoteSeatId(seat.id); } },
     { panel: 'static' });
   }
-  function seatClick(seat: Seat) { if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); else if (seatNotesActive) setNoteSeatId(seat.id); }
+  function seatClick(seat: Seat) { if (editingGrimoire) return editingGrimoire.open(seat.number); if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); else if (seatNotesActive) setNoteSeatId(seat.id); }
   useEffect(() => () => cancelAnimationFrame(navigationFrame.current ?? 0), []);
   useLayoutEffect(() => {
     if (selection && !selectionSourceAvailable(snapshot)) finishSelection();
@@ -692,7 +694,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   </div> : undefined;
   const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
 
-  return <div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
+  return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={roomTitle} snapshot={snapshot} now={now}
       control={roomHeadingControl} details={<>{roomMeta}{roomStatus}</>} settings={settings}
       onOpenRoomSettings={canOpenHeaderSettings ? () => showDynamic('settings') : undefined}
@@ -730,7 +732,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
               seatNotes={seatNotes.notes}
               onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setPublicClaimOpen(true) : undefined}
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
-              onManage={seat => snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
+              onManage={seat => editingGrimoire ? editingGrimoire.open(seat.number) : snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
               aiSeats={canManageAiSeats ? { pick: chooseAiSeat, fill: () => send({ type: 'fillAiSeats' }), clear: () => send({ type: 'clearAiSeats' }) } : undefined}
               onTransferHost={roomManagement && snapshot.isRoomHost
@@ -825,5 +827,5 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
       picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
     {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
-  </div>;
+  </div></GrimoireEditor.Provider>;
 }

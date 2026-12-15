@@ -117,11 +117,16 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     if (!cards) return;
     const question = decision.question as Source & { type?: string };
     let content = cards.truth.content;
+    if (question.type === 'choosePlayer' && answer && typeof answer === 'object' && 'seats' in answer
+      && Array.isArray(answer.seats) && 'role' in answer && typeof answer.role === 'string')
+      content = { type: 'selection', seats: [...answer.seats], roles: [answer.role] };
     if (question.type === 'choosePlayer' && Array.isArray(answer)) content = { type: 'selection',
       seats: answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat), roles: [],
       ...(question.prompt ? { prompt: question.prompt } : {}) };
     if (question.type === 'chooseRole') content = { type: 'selection', seats: [], roles: typeof answer === 'string' ? [answer] : [],
       ...(question.prompt ? { prompt: question.prompt } : {}) };
+    if (question.type === 'chooseAlignment' && (answer === 'good' || answer === 'evil'))
+      content = { type: 'information', message: { type: 'alignment', alignment: answer } };
     if (question.type === 'chooseOption') {
       const option = (question as Source & { options?: readonly { id: string; label: string }[] }).options?.find(option => option.id === answer);
       content = { type: 'statement', text: option?.label ?? String(answer) };

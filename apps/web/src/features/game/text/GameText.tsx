@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
 import { playerName } from './playerName';
 
-type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
+type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'victory' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
 export const roleTone = (category?: Category): 'good' | 'evil' | undefined =>
   category === 'townsfolk' || category === 'outsider' ? 'good' : category === 'minion' || category === 'demon' ? 'evil' : undefined;
 
@@ -29,7 +29,7 @@ const words = new Map<string, Tone>([
   ['未死亡', 'muted'], ['没有死亡', 'muted'], ['免于死亡', 'positive'], ['免死', 'positive'],
   ['无人被处决', 'muted'], ['未触发处决', 'muted'], ['不予处决', 'muted'],
   ['死亡', 'warning'], ['处决', 'warning'],
-  ['复活', 'positive'], ['生效', 'positive'], ['获胜', 'positive'],
+  ['复活', 'positive'], ['生效', 'positive'], ['获胜', 'victory'],
 ]);
 const roleKinds = new Map<string, Category>([
   ['镇民', 'townsfolk'], ['外来者', 'outsider'], ['爪牙', 'minion'], ['恶魔', 'demon'],

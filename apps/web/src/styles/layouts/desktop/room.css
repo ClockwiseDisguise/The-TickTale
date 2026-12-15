@@ -17,8 +17,7 @@
 .settlement-toolbar select { padding:9px 12px; min-height:44px; min-width:160px; }
 .settlement-related { padding:8px 12px; margin:0 0 12px; border-radius:6px; font-size:.875rem; }
 .settlement-footer { padding-top:16px; }
-.settlement-review .journal-row-content { padding:8px 12px; border-radius:6px; }
-.settlement-review .journal-row { gap:4px; padding-bottom:10px; }
+
 .journal-locate { min-height:44px; padding:8px 0; font-size:.8125rem; }
 .room-entry-page { padding-top: 27px; padding-bottom: 50px; }
 .room-entry-layout { max-width: 980px; margin: 70px auto 50px; display: grid; grid-template-columns: 1fr 1fr; gap: 85px; align-items: start; }

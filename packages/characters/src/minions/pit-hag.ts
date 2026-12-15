@@ -1,4 +1,4 @@
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { choosePlayerAndRole, confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { characterName, defineCharacter } from '../define-character.js';
 import { creationCandidates } from '../interactions/leviathan/creation.js';
 
@@ -10,8 +10,9 @@ export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
       await ctx.action.run('transform', async () => {
         const roles = creationCandidates(ctx);
         if (!roles.length || !ctx.players.length) return;
-        const target = await ctx.choose.player({ prompt: '请选择一名要变更角色的玩家。', candidates: ctx.players.map(playerRef) });
-        const role = await ctx.choose.role({ prompt: '请选择希望对方变成的角色。', candidates: roles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
+        const { target, role } = await choosePlayerAndRole(ctx.choose,
+          { prompt: '请选择一名玩家和要变成的角色。', candidates: ctx.players.map(playerRef) },
+          { prompt: '请选择希望对方变成的角色。', candidates: roles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
         const duplicate = ctx.players.some(player => player.role === role.id)
           && !ctx.interactions.allowsDuplicateRole({ target, role: role.id });
         const redirect = !duplicate && ctx.ability.active && !impaired(ctx);

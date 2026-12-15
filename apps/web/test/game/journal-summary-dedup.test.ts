@@ -2,6 +2,17 @@ import { expect, it } from 'vitest';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalEntry } from '../fixtures/journal';
 
+it.each([true, false])('shows a single death for an execution, then keeps a later revival (settlement: %s)', settlement => {
+  const metadata = { phase: 'day' as const, day: 1 };
+  const rows = summarizeJournal([
+    journalEntry(1, { type: 'death.resolved', seat: 6, outcome: 'killed', sourceSeat: 5, tags: ['execution'], preventedBy: [] }, metadata),
+    journalEntry(2, { type: 'life.announced', seat: 6, alive: false }, metadata),
+    journalEntry(3, { type: 'execution.resolved', seat: 6, died: true }, metadata),
+    journalEntry(4, { type: 'life.announced', seat: 6, alive: true }, metadata),
+  ], { storyteller: true, settlement });
+  expect(rows.map(row => row.text)).toEqual([expect.stringContaining('处决'), expect.stringMatching(/复活|存活/)]);
+});
+
 it.each([true, false])('combines legacy bluff selection and delivery (action start: %s)', withStart => {
   const action = { actionId: 'summoner-bluffs', actorSeat: 13 };
   const entries = [

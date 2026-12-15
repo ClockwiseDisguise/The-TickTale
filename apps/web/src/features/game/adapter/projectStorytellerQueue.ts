@@ -29,6 +29,14 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   const used = new Set(identityCards.map(card => card.id));
   // decision-action entries are a legacy fallback for unscheduled decisions, not additional planned slots.
   const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
+  // Storyteller-owned abilities may run at several points in one night.
+  // Keep one tab, but retain the separate action ids and every decision.
+  const virtualGroups = new Map<string, string>();
+  for (const slot of scheduled) {
+    if (slot.actorSeat !== 0 || slot.setup) continue;
+    const first = scheduled.find(other => other.actorSeat === 0 && !other.setup && other.roleId === slot.roleId);
+    if (first && first !== slot) virtualGroups.set(slot.id, first.id);
+  }
   // A pre-setup assignment can precede the scheduled demon bluff send.
   const assignments = current.filter(card => card.choiceOperation === 'assign' && !scheduled.some(s => s.id === card.groupId));
   for (const card of current) {
@@ -98,5 +106,8 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.
   result.push(...current.filter(card => !used.has(card.id) && (card.decision || round !== 1 || card.roleId !== uiRole('drunk'))));
-  return result;
+  return result.map(card => {
+    const groupId = card.groupId && virtualGroups.get(card.groupId);
+    return groupId ? { ...card, groupId } : card;
+  });
 }

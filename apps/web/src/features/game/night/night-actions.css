@@ -61,6 +61,7 @@
 .selection-choice__slot > span:last-child { overflow-wrap: anywhere; font-size: 0.875rem; }
 .information-slot .selection-choice { margin-block: 0; }
 .grimoire-role-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 0; }
+.grimoire-role-choices > :only-child { grid-column: 1 / -1; }
 .information-clear { border: 0; background: transparent; color: var(--muted); min-height: 28px; padding: 2px 12px; font-size: 0.8125rem; }
 .information-clear:hover { color: var(--text); }
 .night-information { width: 100%; max-width: 720px; margin-inline: auto; }
@@ -105,6 +106,7 @@
 .round-options--compact .round-option.information-token { --information-token-size: 44px; font-size: 1.125rem; }
 .round-options--compact .round-option:disabled { filter: grayscale(1); opacity: .35; }
 .information-card .information-token--pending { font-size: .875rem; }
+.selection-choice__hint { display: block; margin-top: 8px; text-align: center; font-size: .875rem; line-height: 1.4; color: var(--muted); }
 .information-card.selection-choice { display: block; color: var(--text); cursor: pointer; }
 .information-card.selection-choice:disabled { cursor: default; opacity: .6; }
 .information-card.selection-choice .information-card__items { display: flex; }

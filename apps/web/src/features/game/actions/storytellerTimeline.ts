@@ -329,11 +329,11 @@ export function storytellerTimelineGroups(timeline: readonly StorytellerTimeline
       const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, secretSeats);
       const ownerRole = ownerRoleId ? roleById(ownerRoleId) : undefined;
       const abilityRole = ownerRole ? roleById(item.roleId) : undefined;
-      const label = item.queueLabel ?? ownerRole?.name ?? nightActionName(item);
+      const label = item.queueLabel ?? (ownerRole && abilityRole ? `${ownerRole.name}·${abilityRole.name}` : ownerRole?.name)
+        ?? (!roleById(item.roleId) && item.choiceContext ? item.choiceContext : nightActionName(item));
       const roleId = item.queueRoleId ?? ownerRole?.id ?? item.roleId;
-      const titleSuffix = abilityRole ? `（使用${abilityRole.name}能力）` : '';
       group = { id, label, roleId,
-        title: `${label}${titleSuffix}${actorTitle ? ` · ${actorTitle}` : ''}`, cards: [] };
+        title: `${label}${actorTitle ? ` · ${actorTitle}` : ''}`, cards: [] };
       groups.push(group);
     }
     group.cards.push(card);

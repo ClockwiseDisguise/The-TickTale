@@ -452,7 +452,7 @@ html[data-theme=dark]:root body{
 
 /* A paper action card sits inside the existing charcoal room and timeline. */
 html[data-theme=dark]:root body .action-card.action-shell{
- --tone-scheme:light;--sheet:#fffaf0;--raised:#f5edda;--alt:#eee1c7;--over:#f5e4c4;--active:#f1dfbc;
+ --tone-scheme:light;--well:#fffdf5;--sheet:#fffaf0;--raised:#f5edda;--alt:#eee1c7;--over:#f5e4c4;--active:#f1dfbc;
  --ink1:#2c261f;--ink2:#493e31;--ink3:#63533e;
  --tone-line:#cbbda2;--stroke:#977f5d;--metal:#80521e;--hot:#724314;--label-gold:#774a1a;--rim:#ae8c54;
  --link:#0b5396;--jade:#006047;--red:#ac331c;--demon:#730e0b;

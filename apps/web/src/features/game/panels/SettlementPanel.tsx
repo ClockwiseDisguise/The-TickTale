@@ -46,7 +46,7 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   return <Modal title="终局揭晓" dismissible={false} onClose={() => undefined}
     footer={<button className="button button--primary" onClick={acknowledge}>查看结算<Check size={16} /></button>}>
     <div className={`game-result game-result--${snapshot.winner}`}>
-      <Trophy size={52} strokeWidth={1} /><h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜！</h2>
+      <Trophy size={52} strokeWidth={1} /><h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营</span>获胜！</h2>
       <p>{snapshot.winnerReason}</p>
       {hereticInverted && <p className="settlement-heretic-note">异端分子在场：本局原胜负阵营已对调</p>}
       {snapshot.selfSeatId && selfOutcome && <p>你的阵营：{faction === 'good' ? '善良' : '邪恶'} · {selfOutcome.individual ? `个人裁定：${selfOutcome.won ? '获胜' : '落败'}` : selfOutcome.won ? '获胜' : '落败'}</p>}
@@ -88,7 +88,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
     <header className={`settlement-heading settlement-heading--${snapshot.winner}`}>
       <Trophy size={30} strokeWidth={1.25} aria-hidden="true" />
       <div>
-        <h2>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营获胜</h2>
+        <h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营</span>获胜</h2>
         <p>{snapshot.winnerReason}</p>
         {hereticInverted && <span className="settlement-badge settlement-badge--heretic">异端分子反转</span>}
       </div>

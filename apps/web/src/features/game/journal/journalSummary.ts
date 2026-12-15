@@ -2,7 +2,7 @@ import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core
 import { journalRoleName } from './journalRendering';
 import {
   abilityNames, abilityLabel, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
-  factionName, informationText, joinNames, joinSubjects, registrationClause,
+  factionName, informationText, groupAnswer, joinNames, joinSubjects, registrationClause,
   seatName, sentence, subject, voteSettledText, type JournalReader,
 } from './summaryText';
 import { GAME_COPY } from '../text/gameCopy';
@@ -117,7 +117,14 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, star
 
   // Keep each recipient's authorized candidate list; another audience may have a different projection.
   if (receipts.some(item => item.actualMessage.type === 'teamRecognition')) {
-    return receipts.map(item => `${subject(item.recipientSeat, undefined, reader)}得知，${informationText(item.actualMessage, item.recipientSeat, reader, item.displayRole)}。`).join('');
+    const byMessage = new Map<string, number[]>();
+    for (const item of receipts) {
+      const text = informationText(item.actualMessage, item.recipientSeat, reader, item.displayRole);
+      const seats = byMessage.get(text) ?? [];
+      if (!seats.includes(item.recipientSeat)) seats.push(item.recipientSeat);
+      byMessage.set(text, seats);
+    }
+    return [...byMessage].map(([text, seats]) => `${joinNames(seats, reader)}得知，${text}。`).join('');
   }
 
   const actorSeat = entries.find(entry => entry.actorSeat !== undefined)?.actorSeat ?? evilRec?.recipientSeat ?? bluffsRec?.recipientSeat;
@@ -481,6 +488,19 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   }
 
   const actorSeat = actionActor(entries, history);
+  if (reader.storyteller) {
+    const assignments = eventsOf(entries, 'identity.changed');
+    if (start?.abilityKey === 'assignMinions' && assignments.length && result?.outcome === 'effective') {
+      const details = assignments.map(change => `${seatName(change.seat, reader)}由${journalRoleName(change.before)}变为${journalRoleName(change.after)}`);
+      return `${subject(actorSeat, start.role, reader)}分配爪牙，${details.join('，')}。`;
+    }
+    const grants = eventsOf(entries, 'information.received').flatMap(item => item.actualMessage.type === 'abilityGrant'
+      ? [{ ...item.actualMessage, seat: item.recipientSeat }] : []);
+    const giver = grants.find(item => item.direction === 'given');
+    const receiver = grants.find(item => item.direction === 'received');
+    if (giver && receiver && grants.length === 2 && giver.role === receiver.role)
+      return `${subject(giver.seat, start?.role, reader)}将${journalRoleName(giver.role)}的能力授予${seatName(receiver.seat, reader)}。`;
+  }
   const { who: actorWho, roleOverride } = actorSubjectWithSource(actorSeat, start?.role, start, reader);
   const resultEntry = entries.find(entry => entry.event === result);
   const malady = historicalMalady(history, actorSeat, (resultEntry ?? entries.at(-1))!.seq);
@@ -697,7 +717,8 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     const choiceAlreadyDescribed = choiceEmitted && ['effective', 'passed'].includes(result.outcome);
     if (!pukkaCombined && !choiceAlreadyDescribed && (!concrete || result.outcome === 'ineffective' || result.outcome === 'scheduled')) {
       let text = compactEntry(resultEntry!, reader);
-      if (malady) text = text.replace('（醉酒或中毒）', `（当时${malady}）`);
+      if (start?.mode === 'simulated') text = text.replace('（醉酒或中毒）', '（模拟能力）');
+      else if (malady) text = text.replace('（醉酒或中毒）', `（当时${malady}）`);
       parts.push(text);
     }
   }
@@ -745,6 +766,26 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       continue;
     }
 
+    if (reader.storyteller && event.type === 'information.received' && event.actualMessage.type === 'identity'
+      && previous.entries.some(item => item.event.type === 'action.started' && item.event.abilityKey === 'assignMinions')
+      && previous.entries.some(item => item.event.type === 'identity.changed' && item.event.seat === event.recipientSeat
+        && event.actualMessage.type === 'identity' && item.event.after === event.actualMessage.role)) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
+      continue;
+    }
+    if (reader.storyteller && event.type === 'execution.resolved' && event.died
+      && previous.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'immediateExecution')
+      && eventsOf(previous.entries, 'action.resolved').some(result => result.targetSeat === event.seat)) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text.replace(/被处决。$/u, '被处决并死亡。'));
+      continue;
+    }
+    if (reader.storyteller && prior.event.type === 'nomination.made'
+      && row.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'immediateExecution')
+      && row.entries.some(item => item.event.type === 'action.started' && item.event.role === 'virgin')
+      && eventsOf(row.entries, 'action.resolved').some(result => prior.event.type === 'nomination.made' && result.targetSeat === prior.event.nominator)) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], row.text);
+      continue;
+    }
     // Public delivery may split a single multi-target action into many rows.
     if (reader.settlement && event.type === 'death.resolved' && event.sourceSeat !== null && event.outcome === 'killed'
       && !event.bypassedPreventions?.length && current.actionId && current.actionId === prior.actionId
@@ -855,7 +896,7 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
  * describe one transition. A revival or a new phase starts a new sequence.
  * Never look outside the authorized entries, or rewrite the original journal.
  */
-function settlementEntries(entries: readonly JournalEntry[]) {
+function storytellerEntries(entries: readonly JournalEntry[], settlement: boolean) {
   const removed = new Set<string>();
   const changes = new Map<number, JournalEntry[]>();
   const executionAtDeath = new Map<string, JournalEntry>();
@@ -865,8 +906,8 @@ function settlementEntries(entries: readonly JournalEntry[]) {
     if (period !== phase) { changes.clear(); phase = period; }
     const event = entry.event;
     if (event.type === 'rule.applied' && event.rule === 'system-information-requested'
-      || event.type === 'ruling.made' && event.rule === 'freeform' && event.abilityKey === 'decision' && event.answer === true
-      || event.type === 'privateState.changed' && event.state === 'ended' && event.key === 'protection') {
+      || settlement && event.type === 'ruling.made' && event.rule === 'freeform' && event.abilityKey === 'decision' && event.answer === true
+      || settlement && event.type === 'privateState.changed' && event.state === 'ended' && event.key === 'protection') {
       removed.add(entry.id);
       continue;
     }
@@ -902,7 +943,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const correlate = (entry: JournalEntry): JournalEntry => !entry.actionId && entry.presentation
     ? { ...entry, actionId: entry.presentation.actionId } : entry;
   const source = entries;
-  if (reader.settlement && reader.storyteller) entries = settlementEntries(entries);
+  if (reader.storyteller) entries = storytellerEntries(entries, !!reader.settlement);
   entries = entries.map(correlate);
   history = history === source ? entries : history.map(correlate);
   // Opening identities are sent once per seat before the first night begins.
@@ -953,7 +994,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
-    if (reader.settlement && entry.event.type === 'group-choice.resolved' && entry.event.visibility === 'public')
+    if (entry.event.type === 'group-choice.resolved' && (reader.storyteller || reader.settlement && entry.event.visibility === 'public'))
       return `public-group:${entry.day}:${entry.phase}:${entry.event.groupId}`;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
 
@@ -1035,12 +1076,14 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
         ? { storyteller: reader.storyteller, settlement: reader.settlement, seatNames: reader.seatNames }
         : reader;
+      if (reader.storyteller && group.some(item => item.event.type === 'ruling.made')
+        && group.every(({event}) => event.type === 'action.started' || event.type === 'action.resolved' && event.outcome === 'effective'
+          || event.type === 'ruling.made' && event.rule === 'freeform' && event.abilityKey === 'decision' && event.answer === true)) continue;
       if (key.startsWith('public-group:')) {
         const choices = eventsOf(group, 'group-choice.resolved');
         const answers = choices.filter(item => item.value !== undefined);
         const parts = answers.map(item => {
-          const value = typeof item.value === 'number' ? seatName(item.value, reader) : typeof item.value === 'string'
-            ? ({ join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string, string>)[item.value] : undefined;
+          const value = groupAnswer(item.value, reader);
           return seatName(item.seat, reader) + (value ? '选择' + value : '已选择');
         });
         if (answers.length < choices.length) parts.push(`${choices.length - answers.length}人未选择`);

@@ -77,7 +77,7 @@ it('action cards send the selected information plan IDs and keep filtering separ
  expect(send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:item.id,answer:{planId:'plan',revision:4,optionId:'answer-zero',registrationVariantId:'unchanged'}});
  cleanup();
  const filter=open({type:'informationPlanFilter',informationPlanFilter:{type:'informationPlanFilter',planId:'plan',revision:5,queryId:'query',targetSeat:2,reading:'alignment',candidates:[{seat:2,role:'imp',team:'demon',alignment:'evil'}]}});
- fireEvent.click(screen.getByRole('radio'));expect(filter.send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
+ fireEvent.click(screen.getByRole('button',{name:'邪恶'}));expect(filter.send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(filter.send).toHaveBeenCalledExactlyOnceWith({type:'answer',actionId:filter.item.id,answer:{planId:'plan',revision:5,queryId:'query',candidateIndex:0}});
 });
 it('large information plans paginate and search every legal option while preserving the selected preview', () => {
@@ -407,7 +407,8 @@ it('confirms and announces a triggered Mayor victory', () => {
 
 it('impaired role information edits only the role while retaining the fixed queried player',()=>{
  const value={type:'playerRole',player:{seat:2,alive:true},role:'empath'};const {send,item,selection}=open({type:'information',information:{type:'information',shape:'role',field:'role',editable:true,targets:[2],roles:['empath','imp'],value}});
- expect(screen.getByText('本次目标：2号 玩家2')).toBeTruthy();
+ expect(screen.getByLabelText('本次目标').querySelector('.information-token')).toBeTruthy();
+ expect(screen.getByLabelText('本次目标').textContent).toContain('2号');
  expect(screen.queryByRole('button',{name:'小恶魔'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/选择告知角色/}));
  expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Empath','Imp']});
@@ -418,9 +419,10 @@ it('impaired role information edits only the role while retaining the fixed quer
 
 it('alignment-only registration retains right-panel alternatives without choosing the fixed role',()=>{
  const allowed=[{role:'imp',team:'demon' as const,alignment:'evil' as const},{role:'imp',team:'demon' as const,alignment:'good' as const}];const {send,item,selection}=open({type:'registerPlayer',registration:{player:2,allowed}});
- expect(screen.queryByRole('button',{name:/选择视作的角色/})).toBeNull();fireEvent.click(screen.getByRole('radio',{name:'善良'}));
+ expect(screen.queryByRole('button',{name:/选择视作的角色/})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'善良'}));
  expect(selection()).toBeUndefined();expect(send).not.toHaveBeenCalled();
- expect((screen.getByRole('radio',{name:'善良'}) as HTMLInputElement).checked).toBe(true);
+ expect(screen.getByRole('button',{name:'善良'}).getAttribute('aria-pressed')).toBe('true');
+ expect(screen.getByRole('button',{name:'善良'}).querySelector('img')?.getAttribute('src')).toBe('/grimoire/good.png');
  expect(screen.getByText('小恶魔')).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:allowed[1]});
 });

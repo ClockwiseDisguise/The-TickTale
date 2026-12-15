@@ -190,7 +190,7 @@ export const votingSchema = z.strictObject({
   && new Set(vote.ballots.map(ballot => ballot.seat)).size === vote.ballots.length
   && vote.ballots.every(ballot => vote.order.includes(ballot.seat)), 'inconsistent voting snapshot');
 export const roleActionSchema = z.strictObject({
-  id: z.string().max(200), night: z.number().int().positive(), actorSeat: seatSchema, roleId: identifierSchema,
+  id: z.string().max(200), night: z.number().int().positive(), actorSeat: z.union([seatSchema, z.literal(0)]), roleId: identifierSchema,
   state: z.enum(['queued', 'running', 'completed', 'skipped', 'choosing', 'submitted', 'received']),
   targets: z.array(seatSchema).max(20), roleTargets: z.array(identifierSchema).max(200), results: z.array(z.json()).optional(),
   setup: z.strictObject({ kind: z.enum(['minionRecognition', 'demonRecognition', 'demonBluffs']), recipientSeats: z.array(seatSchema).max(20) }).optional(),

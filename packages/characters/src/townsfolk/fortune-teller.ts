@@ -37,7 +37,7 @@ async function ensureRedHerring(ctx: PluginContext): Promise<void> {
     return;
   const [picked] = await ctx.storyteller.decide({
     type: 'choosePlayer',
-    prompt: '占卜师：选择一名善良玩家作为干扰项（他会始终被你视为恶魔）',
+    prompt: '占卜师：选择一名善良玩家作为干扰项。',
     candidates,
     count: {
       min: 1, max: 1

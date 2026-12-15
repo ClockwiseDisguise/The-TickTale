@@ -8,7 +8,11 @@
 .action-shell__prompt > div { width: 100%; max-height: 100%; }
 .action-shell > .action-shell__choice.game-stack, .game-app .action-shell > .action-shell__choice.game-stack { height: var(--action-choice-height); min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 12px; padding: 14px 16px; overflow: auto; border: 1px solid color-mix(in srgb, var(--line) 50%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface)); }
 .action-shell__choice > * { flex-shrink: 0; }
+.action-shell__choice { text-align: center; }
 .action-shell__choice > p { margin: 0; }
+.action-shell__choice :is(textarea, input, .action-deliveries, .action-statement-list, .action-radio-list) { text-align: start; }
+.action-shell__choice .action-deliveries__message { justify-content: center; text-align: center; }
+.action-shell__choice .action-deliveries__message .information-token { width: 44px; height: 44px; font-size: .875rem; }
 .action-deliveries { padding: 0; margin: 0; list-style: none; }
 .action-deliveries > li { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 0; }
 .action-deliveries > li + li { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
@@ -189,6 +193,7 @@
   background: color-mix(in srgb, var(--surface) 82%, var(--surface-raised));
   color: var(--text); font: inherit; line-height: 1.55; caret-color: var(--gold);
 }
+.action-shell :is(textarea, input)::placeholder { color: var(--muted); opacity: 1; }
 .action-shell textarea { min-height: 4.5em; max-height: 15em; resize: vertical; field-sizing: content; }
 .action-shell :is(textarea, input[type="text"], input[type="search"]):focus-visible {
   outline: 2px solid var(--gold); outline-offset: 1px;

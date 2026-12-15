@@ -114,7 +114,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   return <ActionFrame action={action} snapshot={snapshot} now={now} title={title} eventTitle={nomination ? '确认提名' : undefined} description={prompt} submitted={submission.submitted} className="typed-decision-action" footer={footer} specialEffects={specialEffects}>
     {confirmation ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
       : form ? <>
-        {!resultPreview && form.targets.length > 0 && <p>本次目标：{form.targets.map(seat => seatName(snapshot, seat)).join('、')}</p>}
+        {!resultPreview && form.targets.length > 0 && <ChoiceResultCard label="本次目标" playerIds={form.targets.map(String)} roleIds={[]} seats={snapshot.seats} />}
         {form.shape === 'none' ? <InformationContent info={informationContent(form.value as GameInformation,{id:action.id,channel:'ability',messageType:form.value.type as GameInformation['type'],sourceRoleId:action.roleId,round:snapshot.round,playerIds:[],text:renderInformation(form.value as GameInformation,seat=>seatName(snapshot,seat))})} seats={snapshot.seats} />
           : form.shape === 'role' && form.editable ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles}
             selected={typeof selected === 'string' ? [selected] : []} label="选择告知角色" decisionId={action.id}
@@ -154,8 +154,11 @@ function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked
   if (roles.length === 0 || alignmentOnly) {
     const selected = allowed.find(option => selectedOption && option.role === selectedOption.role && option.team === selectedOption.team && option.alignment === selectedOption.alignment);
     return render(<>
-      {alignmentOnly && roles[0] && <p>{roleName(snapshot,roles[0])}</p>}
-      <fieldset className="action-radio-list"><legend>{alignmentOnly ? '这次视为哪个阵营？' : '这次视为'}</legend>{allowed.map((option,index)=><label key={index}><input type="radio" name={`${decisionId}:registration`} checked={selected === option} disabled={blocked} onChange={() => setSelectedOption(option)} /><span>{alignmentOnly ? option.alignment === 'good' ? '善良' : '邪恶' : label(option)}</span></label>)}</fieldset>
+      {alignmentOnly && roles[0] && <ChoiceResultCard label="登记角色" playerIds={[]} roleIds={[journalRoleId(roles[0])]} seats={snapshot.seats} />}
+      {alignmentOnly ? <RoundOptions label="这次视为哪个阵营？" disabled={blocked}
+        options={allowed.map((option,index) => ({ id: String(index), alignment: option.alignment, label: option.alignment === 'good' ? '善良' : '邪恶' }))}
+        selected={selected && String(allowed.indexOf(selected))} onChange={id => setSelectedOption(allowed[Number(id)]!)} />
+        : <fieldset className="action-radio-list"><legend>这次视为</legend>{allowed.map((option,index)=><label key={index}><input type="radio" name={`${decisionId}:registration`} checked={selected === option} disabled={blocked} onChange={() => setSelectedOption(option)} /><span>{label(option)}</span></label>)}</fieldset>}
     </>, <button className="button button--primary button--wide" data-selection-submit disabled={blocked || !selected} onClick={() => selected && submit(selected)}><Check size={16} aria-hidden="true" />确认行动</button>);
   }
   const matches = allowed.filter(option => option.role === selectedRole);

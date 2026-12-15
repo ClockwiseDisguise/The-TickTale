@@ -123,7 +123,7 @@ function storytellerControls({ snapshot, send, confirm }: VotingProps) {
   const execute = () => {
     const body = snapshot.candidateId ? `确认处决 ${nameOf(snapshot, snapshot.candidateId)}？` : '确认今天无人被处决？';
     const submit = () => send({ type: 'execute' });
-    if (confirm) confirm('确认处决', body, submit);
+    if (confirm) confirm(snapshot.candidateId ? '确认处决' : '今日无人被处决', body, submit);
     else submit();
   };
   switch (snapshot.dayStage) {
@@ -137,7 +137,7 @@ function storytellerControls({ snapshot, send, confirm }: VotingProps) {
     </>;
     case 'debate': return <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'startVote' })}>开始投票</button>;
     case 'vote': return <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'advanceVote' })}>确认计票</button>;
-    case 'execution': return <button className="button button--danger" disabled={blocked} onClick={execute}>确认处决</button>;
+    case 'execution': return <button className="button button--danger" disabled={blocked} onClick={execute}>{snapshot.candidateId ? '确认处决' : '确认无人被处决'}</button>;
     case 'complete': return <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'night' })}><Moon size={16} />进入夜晚</button>;
     default: return null;
   }

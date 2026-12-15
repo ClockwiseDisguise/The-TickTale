@@ -143,7 +143,9 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
       ...(question.choiceIndex !== undefined ? { choiceIndex: question.choiceIndex } : {}),
       ...(question.choiceTotal !== undefined ? { choiceTotal: question.choiceTotal } : {}),
     } : {}),
-    roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
+    roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates)
+      : type === 'choosePlayer' && decision.kind === 'choose' ? roles(question.pairedRoles)
+      : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,
     ...(type === 'information' ? { information: form } : {}),
     ...(type === 'subjectiveInformation' ? { subjectiveInformation: form } : {}),

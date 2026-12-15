@@ -46,10 +46,11 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     return { id: `${action.playerId}:${state}`, night: action.night, actorSeat: action.actorSeat, roleId: action.perceivedRole, state };
   }
   function progress(event: NightProgress) {
-    if (event.actorSeat <= 0) return;
+    // Seat zero owns scheduled storyteller abilities. It has no player ledger.
+    if (event.actorSeat < 0) return;
     const previous = actions.get(event.id);
     if (previous) { previous.state = event.state; return; }
-    actions.set(event.id, { ...event, identityRevision: identityRevisions.get(event.actorSeat) ?? 0, perceivedRole: perceived(event.actorSeat) ?? event.roleId,
+    actions.set(event.id, { ...event, identityRevision: identityRevisions.get(event.actorSeat) ?? 0, perceivedRole: (event.actorSeat ? perceived(event.actorSeat) : undefined) ?? event.roleId,
       targets: [], roleTargets: [], results: [], visible: false, decisionIds: [] });
   }
   function opened(decision: PendingDecision, night: number) {
@@ -83,7 +84,12 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       const question = decision.question as { type?: string; roleId?: string };
       const displayRole = question.roleId;
       if (!displayRole) return;
-      if (question.type === 'choosePlayer' && Array.isArray(answer)) {
+      if (question.type === 'choosePlayer' && answer && typeof answer === 'object' && 'seats' in answer
+        && Array.isArray(answer.seats) && 'role' in answer && typeof answer.role === 'string') {
+        action.targets = [...answer.seats];
+        action.roleTargets = [answer.role];
+        pendingChoices.push({ action, displayRole, kind: 'player' }, { action, displayRole, kind: 'role' });
+      } else if (question.type === 'choosePlayer' && Array.isArray(answer)) {
         action.targets = answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat);
         pendingChoices.push({ action, displayRole, kind: 'player' });
       } else if (question.type === 'chooseRole') {

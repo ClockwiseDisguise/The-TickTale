@@ -50,6 +50,7 @@ export interface PlayerChoiceOrigin extends ChoicePresentation {
 
 export interface ChoosePlayerQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
   readonly type: 'choosePlayer';
+  readonly pairedRoles?: readonly Role[];
   readonly prompt: string;
   readonly candidates: readonly PlayerRef[];
   readonly requiredSeats?: readonly number[];

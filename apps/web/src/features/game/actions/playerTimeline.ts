@@ -1,7 +1,6 @@
 import type { NightAction } from '../model';
 import type { NightInformation } from '../night/types';
 import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
-import { organGrinderChoice } from './roleCopy';
 
 export type PlayerTimelineItem = {
   id: string;
@@ -36,7 +35,7 @@ export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): Pla
     // The self target encodes an answer. Keep the original card and its targets, but show the intended choice.
     if (action?.roleId === 'Organgrinder' && action.stage === 'complete' && !action.grantedByOther && !action.information
       && action.content?.type === 'selection' && (action.cardStage === 'accepted' || action.cardStage === 'completed')) {
-      const text = action.targets.length ? organGrinderChoice.on : organGrinderChoice.off;
+      const text = action.targets.length ? '是' : '否';
       merged.set(item.id, { ...item, action: { ...action, content: { type: 'statement', text } } });
       continue;
     }

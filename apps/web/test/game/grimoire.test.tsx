@@ -6,10 +6,13 @@ import { GameRoom } from '../../src/features/game/GameRoom';
 import { GrimoirePreparation, GrimoireControls, grimoireTable } from '../../src/features/game/panels/GrimoirePanel';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { type BeginSelection } from '../../src/features/game/selection/types';
-import { networkSnapshot, room, hostSnapshot, playerSnapshot } from '../fixtures/snapshots';
+import { networkSnapshot, room, hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_status:'connected'|'disconnected')=>{},request:vi.fn()}));
 vi.mock('../../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
-beforeEach(()=>{sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
+beforeEach(()=>{
+ Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+ Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+ sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it.each(['drunk','test-mask'])('renders authorized perception and consumed vote independently of role %s, then clears both',role=>{
  const snapshot=playerSnapshot({grimoire:{state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:2,role,perceivedRole:'washerwoman',alignment:'good',alive:false,drunk:true,poisoned:false,deadVoteAvailable:false}]}});
@@ -59,13 +62,23 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  const snapshot=hostSnapshot(); const send=vi.fn();
  const decision:import('@ticktale/protocol').DecisionDto={id:'prepare-spy',kind:'storyteller',type:'grimoire',prompt:'向 4 号展示魔典',actorSeat:4,roleId:'spy',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
   grimoire:{type:'grimoire',editable:true,roles:['washerwoman','imp','drunk'],perceivedRoles:['washerwoman','librarian'],perceptionRoles:{drunk:['washerwoman','librarian']},players:[{seat:1,role:'imp',alignment:'evil',alive:false,drunk:true,poisoned:true,perceivedRole:null,deadVoteAvailable:true}]}};
+ const preview = {decisionId: decision.id, open: vi.fn(), players: decision.grimoire!.players.map(p => ({...p,role:'washerwoman'}))};
+ const active = hostSnapshot({queue:[{...targetAction('Spy'),id:'grimoire-card', decision}]});
+ const originalSeat = {...active.seats[0]};
+ const table = grimoireTable(active, preview);
+ expect(table.seats[0]?.revealedRole).toBe('Washerwoman');
+ expect(active.seats[0]).toEqual(originalSeat);
+ expect(grimoireTable(active, {...preview,decisionId:'expired'})).toBe(active);
+ expect(grimoireTable(playerSnapshot(),preview).grimoire).toBeUndefined();
  let request: Parameters<BeginSelection>[0] | undefined;
  const begin: BeginSelection = value => { request = value; };
  const {rerender}=render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={send} begin={begin}/>);
+ expect(screen.queryByRole('button',{name:'1号角色'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'编辑1号'}));
  fireEvent.click(screen.getByRole('button',{name:'1号角色'}));
  expect(request).toMatchObject({kind:'roles',count:1,eligible:['Washerwoman','Imp','Drunk']});
  act(()=>request!.complete(['Washerwoman']));
- fireEvent.change(screen.getByLabelText('1号阵营'),{target:{value:'good'}});
+ fireEvent.click(screen.getByRole('button',{name:'善良'}));
  fireEvent.click(screen.getByLabelText('1号存活'));fireEvent.click(screen.getByLabelText('1号醉酒'));fireEvent.click(screen.getByLabelText('1号中毒'));
  rerender(<GrimoirePreparation decision={{...decision}} snapshot={{...snapshot}} send={send} begin={begin}/>);
  expect(screen.getByRole('button',{name:'1号角色'}).textContent).toContain('洗衣妇');
@@ -83,6 +96,7 @@ it('edits prepared seats with typed controls and preserves the decision draft th
  act(()=>request!.complete(['Washerwoman']));
  expect(screen.getByRole('button',{name:'1号认知角色'}).textContent).toContain('洗衣妇');
  fireEvent.click(screen.getByLabelText('1号死亡票可用'));
+ fireEvent.click(screen.getByRole('button',{name:'完成'}));
  fireEvent.click(screen.getByRole('button',{name:'确认行动'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:'prepare-spy',answer:{confirmed:true,players:[{seat:1,role:'drunk',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:false}]}});
 });
@@ -97,10 +111,14 @@ it('shows the authoritative mask without offering edits to undisclosed token fie
  const send = vi.fn();
  render(<GrimoirePreparation decision={decision} snapshot={hostSnapshot()} send={send} begin={() => {}} />);
  expect(screen.getByText(/玩家看不到1号的角色/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'编辑2号'}));
+ expect(screen.getByRole('button', { name: '2号角色' })).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'完成'}));
+ fireEvent.click(screen.getByRole('button',{name:'编辑1号'}));
  expect(screen.queryByLabelText('1号阵营')).toBeNull();
  expect(screen.queryByRole('button', { name: '1号角色' })).toBeNull();
- expect(screen.getByRole('button', { name: '2号角色' })).toBeTruthy();
  fireEvent.click(screen.getByLabelText('1号中毒'));
+ fireEvent.click(screen.getByRole('button',{name:'完成'}));
  fireEvent.click(screen.getByRole('button', { name: '确认行动' }));
  expect(send.mock.calls[0]?.[0].answer.players[0]).toMatchObject({ seat: 1, poisoned: true });
 });
@@ -132,6 +150,7 @@ it('edits perception declared by an arbitrary role using its own two candidates'
  const decision:import('@ticktale/protocol').DecisionDto={id:'arbitrary-display',kind:'storyteller',type:'grimoire',prompt:'展示',actorSeat:4,roleId:'test-reader',canAnswer:true,candidates:[],min:1,max:1,roles:[],pairs:[],allowNone:false,
  grimoire:{type:'grimoire',editable:true,roles:['test-mask'],perceivedRoles:['washerwoman','librarian'],perceptionRoles:{'test-mask':['washerwoman','librarian']},players:[{seat:1,role:'test-mask',alignment:'good',alive:true,drunk:false,poisoned:false,perceivedRole:'washerwoman',deadVoteAvailable:true}]}};
  render(<GrimoirePreparation decision={decision} snapshot={snapshot} send={vi.fn()} begin={value=>{request=value;}}/>);
+ fireEvent.click(screen.getByRole('button',{name:'编辑1号'}));
  fireEvent.click(screen.getByRole('button',{name:'1号认知角色'}));
  expect(request?.eligible).toEqual(['Washerwoman','Librarian']);
  act(()=>request!.complete(['Librarian']));
