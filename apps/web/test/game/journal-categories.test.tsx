@@ -15,7 +15,7 @@ it('renders a correlated summary without exposing raw facts', () => {
   ];
   render(<LogsPanel snapshot={hostSnapshot({ journal })} />);
   expect(document.querySelectorAll('.journal-row')).toHaveLength(1);
-  expect(journalSummaryTexts()).toContain('5号（投毒者）对2号的毒已施加。');
+  expect(journalSummaryTexts()).toContain('5号 玩家5（投毒者）对2号 玩家2的毒已施加。');
   expect(screen.queryByText(/poison-effect/)).toBeNull();
 });
 
@@ -23,7 +23,7 @@ it('collapses opening identities and unifies own action truth in LogsPanel after
   const action = { actionId: 'div-1', actorSeat: 1 };
   const journal = [
     journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'fortuneteller', alignment: 'good' } }),
-    journalEntry(2, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 2, channel: 'setup', actualMessage: { type: 'identity', role: 'vortox', alignment: 'evil' } }),
     journalEntry(3, { type: 'action.started', role: 'fortuneteller', abilityKey: 'divination', mode: 'actual' }, action),
     journalEntry(4, { type: 'choice.made', chooserSeat: 1, displayRole: 'fortuneteller', choiceKind: 'player', selection: { seats: [2, 3] } }, action),
     journalEntry(5, { type: 'information.received', recipientSeat: 1, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes: false } }, action),
@@ -31,7 +31,8 @@ it('collapses opening identities and unifies own action truth in LogsPanel after
   ];
   render(<LogsPanel snapshot={playerSnapshot({ phase: 'finished', journal })} />);
   const texts = journalSummaryTexts();
-  expect(texts).toHaveLength(2);
-  expect(texts[0]).toBe('已向所有玩家分发身份。');
-  expect(texts[1]).toContain('受涡流影响，实际告知「没有恶魔」');
+  expect(texts).toHaveLength(3);
+  expect(texts[0]).toBe('所有玩家都拿到了身份。');
+  expect(texts[1]).toBe('涡流在场，所有的镇民都会获得错误信息。');
+  expect(texts[2]).toBe('1号 玩家1（占卜师）选择占卜2号 玩家2和3号 玩家3，得知他们之中没有恶魔。');
 });

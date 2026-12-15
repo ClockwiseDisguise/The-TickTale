@@ -66,7 +66,7 @@ it('opens a revealed player history from the real room table, keeping full actio
   fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
   const panel = screen.getByRole('tabpanel', { name: '本局结算' });
   expect(within(panel).getByText('自以为是共情者')).toBeTruthy();
-  expect(journalSummaryTexts(panel).some(text => text.includes('1号（酒鬼）以共情者身份得知'))).toBe(true);
+  expect(journalSummaryTexts(panel).some(text => text.includes('1号 玩家1（酒鬼）以共情者身份得知'))).toBe(true);
   expect(within(panel).queryByText(/4票/)).toBeNull();
   expect(screen.getByRole('button', { name: /^1号，/ }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(within(panel).getByRole('button', { name: '查看全局回顾' }));
@@ -79,7 +79,7 @@ it('shows a concise ballot row without a locate action or a second list of voter
   expect(within(panel).queryByRole('button', { name: /在圆桌上查看/ })).toBeNull();
   const ballot = journalSummaryTexts(panel).filter(text => text.includes('4票'));
   expect(ballot).toHaveLength(1);
-  expect(ballot[0]).not.toMatch(/举手赞成|玩家2/);
+  expect(ballot[0]).toBe('2号 玩家2提名7号 玩家7，得4票（门槛3票）。7号 玩家7暂列处决候选。');
 });
 
 it('folds notifications into the same death but keeps protection, revival and subsequent death', () => {

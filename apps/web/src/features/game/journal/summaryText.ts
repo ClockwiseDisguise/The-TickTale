@@ -1,6 +1,7 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
+import { organGrinderChoice } from '../actions/roleCopy';
 import { alchemistReceipt } from '@ticktale/characters/reference';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
 
@@ -9,12 +10,10 @@ export interface JournalReader {
   storyteller?: boolean;
   settlement?: boolean;
   seatNames?: ReadonlyMap<number, string>;
+  seatRoles?: ReadonlyMap<number, string>;
 }
 
-export const seatName = (seat: number, reader: JournalReader = {}) => {
-  const nickname = reader.seatNames?.get(seat);
-  return playerName(seat, nickname?.replaceAll(' ', '') === '玩家' + seat ? undefined : nickname);
-};
+export const seatName = (seat: number, reader: JournalReader = {}) => playerName(seat, reader.seatNames?.get(seat));
 export const factionName = (alignment: 'good' | 'evil') => alignment === 'good' ? '善良' : '邪恶';
 export const sentence = (text: string) => `${text.replace(/[。]+$/u, '')}。`;
 export function joinList(items: readonly string[]): string {
@@ -67,7 +66,8 @@ export function informationText(message: GameInformation, recipient?: number, re
   switch (message.type) {
     case 'secretWord': case 'secretPhrase': case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
-    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
+    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
@@ -150,6 +150,10 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   const actor = actorOverride ?? subject(event.chooserSeat, event.displayRole, reader);
   const who = event.choiceContext ? `${event.choiceContext} · ${actor}` : actor;
   const roleName = journalRoleName(event.displayRole);
+  if (roleName === '街头风琴手' && event.choiceKind === 'player') {
+    const drunk = event.type === 'choice.made' && 'seats' in event.selection && event.selection.seats.includes(event.chooserSeat);
+    return `${who}选择${drunk ? organGrinderChoice.on : organGrinderChoice.off}`;
+  }
   if (event.type === 'choice.passed') {
     if (roleName === '珀') return `${who}选择本夜不袭击并蓄力`;
     if (roleName === '哲学家') return `${who}选择暂不使用能力`;
@@ -363,6 +367,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     }
     case 'action.started': return `${who}开始${event.mode === 'simulated' ? '模拟' : ''}${abilityLabel(event.abilityKey)}。`;
     case 'action.resolved': {
+      if (event.reason === 'vortox') return '';
       if (event.abilityKey === 'madness') {
         return event.outcome === 'scheduled'
           ? `${who}的疯狂效果触发，${target || '目标玩家'}将被立即处决。`
@@ -373,7 +378,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       const reasonLabel = event.reason === 'notTownsfolk'
         ? (event.role === 'virgin' ? '提名者未被视为镇民' : '目标未被视为镇民')
         : event.reason ? ({
-            impaired: '醉酒或中毒', simulated: '模拟能力', vortox: '受涡流影响',
+            impaired: '醉酒或中毒', simulated: '模拟能力',
             abilityGained: '已获得角色能力', notDemon: '目标未被视为恶魔', notDead: '目标并非死亡状态',
           }[event.reason] ?? event.reason) : '';
       const reason = reasonLabel ? `（${reasonLabel}）` : '';

@@ -1,8 +1,9 @@
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from './journalRendering';
+import { rolesAt, teamRecognitionText } from './journalOpening';
 import {
   abilityNames, abilityLabel, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
-  factionName, informationText, groupAnswer, joinNames, joinSubjects, registrationClause,
+  factionName, informationText, groupAnswer, joinList, joinNames, joinSubjects, registrationClause,
   seatName, sentence, subject, voteSettledText, type JournalReader,
 } from './summaryText';
 import { GAME_COPY } from '../text/gameCopy';
@@ -99,7 +100,7 @@ function shortMessageLabel(
   return informationText(message, owner, reader);
 }
 
-function recognitionSummary(entries: JournalEntry[], reader: JournalReader, start = eventOf(entries, 'action.started')): string {
+function recognitionSummary(entries: JournalEntry[], reader: JournalReader, history: readonly JournalEntry[], start = eventOf(entries, 'action.started')): string {
   const receipts = eventsOf(entries, 'information.received');
   const evilRec = receipts.find((item): item is EventOf<'information.received'> & { actualMessage: Extract<EventOf<'information.received'>['actualMessage'], { type: 'evilRecognition' }> } =>
     item.actualMessage.type === 'evilRecognition');
@@ -117,6 +118,7 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, star
 
   // Keep each recipient's authorized candidate list; another audience may have a different projection.
   if (receipts.some(item => item.actualMessage.type === 'teamRecognition')) {
+    if (reader.storyteller) return teamRecognitionText(receipts, rolesAt(history, reader, entries[0]!.seq), reader);
     const byMessage = new Map<string, number[]>();
     for (const item of receipts) {
       const text = informationText(item.actualMessage, item.recipientSeat, reader, item.displayRole);
@@ -140,16 +142,19 @@ function recognitionSummary(entries: JournalEntry[], reader: JournalReader, star
 
   if (evilRec) {
     const demonSeat = evilRec.actualMessage.demon.seat;
-    const demonRole = start?.role && !start.system ? `（${journalRoleName(start.role)}）` : '';
+    const roles = rolesAt(history, reader, entries[0]!.seq);
+    if (start?.role && !start.system && !roles.has(demonSeat)) roles.set(demonSeat, start.role);
+    const label = (seat: number) => {
+      const role = roles.get(seat);
+      return seatName(seat, reader) + (role ? `（${journalRoleName(role)}）` : '');
+    };
     const minions = evilRec.actualMessage.minions.map(player => player.seat);
-    const demonClause = `${seatName(demonSeat, reader)}${demonRole}是恶魔`;
-    const minionClause = minions.length ? `爪牙为${joinNames(minions, reader)}` : '本局没有爪牙';
-    const bluffClause = bluffsRec
-      ? (bluffsRec.actualMessage.bluffs.length
-          ? `；恶魔获知伪装角色：${bluffsRec.actualMessage.bluffs.map(journalRoleName).join('、')}`
-          : '；未提供伪装角色')
-      : '';
-    return `${minions.length ? '邪恶阵营完成互认：' : ''}${demonClause}，${minionClause}${bluffClause}。`;
+    const mutual = minions.length && [demonSeat, ...minions].every(seat =>
+      receipts.some(item => item.recipientSeat === seat && item.actualMessage.type === 'evilRecognition'));
+    const team = mutual ? `${joinList([demonSeat, ...minions].map(label))}互认`
+      : `${label(demonSeat)}是恶魔，${minions.length ? `爪牙是${joinList(minions.map(label))}` : '本局没有爪牙'}`;
+    const bluffs = bluffsRec?.actualMessage.bluffs;
+    return bluffs?.length ? `${team}，恶魔可以伪装成${bluffs.map(journalRoleName).join('、')}。` : `${team}。`;
   }
 
   if (bluffsRec) {
@@ -231,19 +236,16 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const reference = result?.referenceMessage;
   const malady = historicalMalady(history, owner, receiptEntry.seq);
   const vortox = result?.reason === 'vortox';
-  const impaired = simulated || !!malady || vortox || result?.outcome === 'ineffective';
-  const reason = vortox
-    ? (malady ? `受涡流影响（且当时${seatName(owner, reader)}${malady}）` : '受涡流影响')
-    : simulated ? '此次模拟行动'
+  const impaired = simulated || !!malady || result?.outcome === 'ineffective';
+  const reason = simulated ? '此次模拟行动'
     : malady ? `当时${seatName(owner, reader)}${malady}`
     : impaired ? '本次能力失效' : '';
 
   if (message.type === 'artistAnswer') {
     const askPrefix = `${who}私下提问「${message.question}」`;
     const normal = `${askPrefix}，得知答案是「${artistAnswerLabel(message.answer)}」。`;
-    if (!sameOwner || reader.selfSeat === owner) return normal;
+    if (!sameOwner || reader.selfSeat === owner || vortox) return normal;
     if (!reference || reference.type !== 'artistAnswer') {
-      if (vortox) return `受涡流影响，${normal}`;
       return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
     }
     const same = reference.answer === message.answer;
@@ -264,9 +266,8 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     normal = `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
   }
   // A receipt sent to a different seat has no relationship to the actor's reference result.
-  if (!sameOwner || reader.selfSeat === owner) return normal.replace('，得知，', '，得知');
+  if (!sameOwner || reader.selfSeat === owner || vortox) return normal.replace('，得知，', '，得知');
   if (!reference) {
-    if (vortox) return `受涡流影响，${normal}`;
     return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
   }
   const expected = informationText(reference, owner, reader);
@@ -285,7 +286,6 @@ function impairmentCauseText(
 ): string {
   if (start?.mode === 'simulated' || result?.reason === 'simulated') return '因属于模拟行动';
   if (malady) return `因当时${malady}`;
-  if (result?.reason === 'vortox') return '受涡流影响';
   if (result?.reason === 'impaired') return '因醉酒或中毒';
   return '因能力失效';
 }
@@ -484,7 +484,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
       : `开始处理${label}。`;
   }
   if (start?.abilityKey === 'recognition' || start?.abilityKey.startsWith('recognition:') || entries.some(entry => entry.event.type === 'information.received' && ['evilRecognition','teamRecognition','demonBluffs'].includes(entry.event.actualMessage.type))) {
-    return recognitionSummary(entries, reader, ownStart ?? (start?.system ? start : undefined));
+    return recognitionSummary(entries, reader, history, ownStart ?? (start?.system ? start : undefined));
   }
 
   const actorSeat = actionActor(entries, history);
@@ -773,6 +773,11 @@ function combineAdjacentRows(rows: JournalSummary[], reader: JournalReader, hist
       combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
       continue;
     }
+    if (reader.storyteller && event.type === 'game.ended' && previous.entries.length === 1 && previous.entries.some(item =>
+      item.event.type === 'rule.applied' && item.event.winner === event.winner && item.event.rule === event.reason)) {
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
+      continue;
+    }
     if (reader.storyteller && event.type === 'execution.resolved' && event.died
       && previous.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'immediateExecution')
       && eventsOf(previous.entries, 'action.resolved').some(result => result.targetSeat === event.seat)) {
@@ -968,6 +973,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const recognitionActions = new Set<string>();
   const mutualRecognitionActions = new Set<string>();
   const systemActions = new Set<string>();
+  const demonRecipients = new Map<string, number>();
+  const bluffRecipients = new Map<string, number>();
   const redHerringSetups = new Map<string, JournalEntry>();
   for (const entry of entries) {
     if (entry.actionId && entry.event.type === 'setup.applied' && entry.event.rule === 'redHerring'
@@ -986,11 +993,16 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
     }
     if (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs'].includes(entry.event.actualMessage.type)) {
       recognitionActions.add(entry.actionId);
+      const { actualMessage, recipientSeat } = entry.event;
+      if (actualMessage.type === 'teamRecognition' && actualMessage.audience === 'demon')
+        demonRecipients.set(entry.actionId, recipientSeat);
+      if (actualMessage.type === 'demonBluffs') bluffRecipients.set(entry.actionId, recipientSeat);
       if (entry.event.actualMessage.type !== 'demonBluffs') mutualRecognitionActions.add(entry.actionId);
     }
   }
 
   let segment = 0;
+  const demonBatches = new Map<string, string>();
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
@@ -1013,6 +1025,19 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       const personal = reader.selfSeat !== undefined && !reader.storyteller && ownerOf(entry) === reader.selfSeat;
 
       if (systemActions.has(entry.actionId)) {
+        // The engine delivers each side and bluffs separately. Correlate only delivered
+        // receipts within the same trigger and public timeline segment.
+        if (reader.storyteller && recognitionActions.has(entry.actionId)) {
+          const scope = `team:${segment}:${entry.day}:${entry.phase}`;
+          if (mutualRecognitionActions.has(entry.actionId)) {
+            const key = `${scope}:${meta?.abilityKey}`;
+            const demon = demonRecipients.get(entry.actionId);
+            if (demon !== undefined) demonBatches.set(`${scope}:${demon}`, key);
+            return key;
+          }
+          const batch = demonBatches.get(`${scope}:${bluffRecipients.get(entry.actionId)}`);
+          if (batch) return batch;
+        }
         return `system-information:${segment}:${entry.actionId}`;
       }
 
@@ -1022,9 +1047,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
         ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type) ||
         (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs'].includes(entry.event.actualMessage.type))
       )) {
-        const isBluffOnly = entry.event.type === 'information.received' && entry.event.actualMessage.type === 'demonBluffs';
         const bluffOnlyAction = recognitionActions.has(entry.actionId) && !mutualRecognitionActions.has(entry.actionId);
-        if (!personal && meta?.role !== 'lunatic' && !isBluffOnly && !bluffOnlyAction) {
+        if (!personal && meta?.role !== 'lunatic' && !bluffOnlyAction) {
           return `recognition:${segment}:${entry.day}:${entry.phase}`;
         }
         return personal ? `recognition:${segment}:${entry.actionId}:seat${reader.selfSeat}` : `recognition:${segment}:${entry.actionId}`;
@@ -1074,7 +1098,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       emitted.add(key);
       const group = groups.get(key)!;
       const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
-        ? { storyteller: reader.storyteller, settlement: reader.settlement, seatNames: reader.seatNames }
+        ? { ...reader, selfSeat: undefined }
         : reader;
       if (reader.storyteller && group.some(item => item.event.type === 'ruling.made')
         && group.every(({event}) => event.type === 'action.started' || event.type === 'action.resolved' && event.outcome === 'effective'
@@ -1097,5 +1121,21 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       rows.push(makeRow([entry], isSystemEntry(entry) ? actionSummary([entry], history, reader) : compactEntry(entry, reader)));
     }
   }
-  return combineAdjacentRows(rows.filter(row => row.text.trim()), reader, history);
+  const combined = combineAdjacentRows(rows.filter(row => row.text.trim()), reader, history);
+  if (reader.storyteller) {
+    const start = history.find(item => item.event.type === 'game.started');
+    const anchor = openingIdentities.values().next().value ?? start?.id;
+    const index = combined.findIndex(row => row.id === anchor);
+    if (index >= 0) {
+      const opening = combined[index]!.entries[0]!;
+      const roles = rolesAt(history, reader, opening.seq);
+      if ([...roles.values()].some(role => role.toLowerCase() === 'vortox')) {
+        combined.splice(index + 1, 0, {
+          id: opening.id + ':vortox', entries: [start ?? opening], categories: ['process'],
+          text: '涡流在场，所有的镇民都会获得错误信息。',
+        });
+      }
+    }
+  }
+  return combined;
 }

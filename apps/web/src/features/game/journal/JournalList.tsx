@@ -19,7 +19,12 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   onSelectEntries?: (entries: readonly JournalEntry[]) => void;
 }) {
   if (!entries.length) return <p className="empty-log">暂无记录</p>;
-  const summaries = summarizeJournal(entries, { ...reader, seatNames: new Map(seats.filter(seat => seat.name).map(seat => [seat.number, seat.name!])) }, history);
+  const summaries = summarizeJournal(entries, {
+    ...reader,
+    seatNames: new Map(seats.filter(seat => seat.name).map(seat => [seat.number, seat.name!])),
+    seatRoles: reader.seatRoles ?? (reader.storyteller
+      ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),
+  }, history);
   const groups: { id: string; day: number; phase: JournalEntry['phase']; title: string; rows: JournalSummary[] }[] = [];
   for (const row of summaries) {
     const entry = row.entries[0]!;

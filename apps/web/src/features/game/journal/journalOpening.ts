@@ -1,0 +1,70 @@
+import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
+import { journalRoleName } from './journalRendering';
+import { joinList, seatName, type JournalReader } from './summaryText';
+
+type Receipt = Extract<JournalEvent, { type: 'information.received' }>;
+type Team = Extract<GameInformation, { type: 'teamRecognition' }>;
+
+/** Reconstruct the real roster at the event. A deal may describe a perceived role. */
+export function rolesAt(history: readonly JournalEntry[], reader: JournalReader, seq: number) {
+  const roles = new Map<number, string>();
+  if (!reader.storyteller) return roles;
+  for (const { event, actorSeat } of history) {
+    if (event.type === 'setup.applied' && event.rule === 'disguise' && actorSeat !== undefined)
+      roles.set(actorSeat, event.role);
+    if (event.type === 'information.received' && event.channel === 'setup'
+      && event.actualMessage.type === 'identity' && !roles.has(event.recipientSeat))
+      roles.set(event.recipientSeat, event.actualMessage.role);
+  }
+  for (const [seat, role] of reader.seatRoles ?? []) roles.set(seat, role);
+  const changed = new Set<number>();
+  for (const { event, seq: at } of history) {
+    if (event.type !== 'identity.changed') continue;
+    if (at <= seq || !changed.has(event.seat)) roles.set(event.seat, at <= seq ? event.after : event.before);
+    changed.add(event.seat);
+  }
+  return roles;
+}
+
+export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<number, string>, reader: JournalReader) {
+  const label = (seat: number) => {
+    const role = roles.get(seat);
+    return seatName(seat, reader) + (role ? `（${journalRoleName(role)}）` : '');
+  };
+  const names = (seats: number[]) => joinList(seats.map(label));
+  const shown = (players: Team['minions']) => names(players.map(player => player.seat));
+  const teams = receipts.flatMap(({ recipientSeat, actualMessage }) => actualMessage.type === 'teamRecognition'
+    ? [{ seat: recipientSeat, message: actualMessage }] : []);
+  const recipients = (audience: Team['audience']) => [...new Set(teams.filter(t => t.message.audience === audience).map(t => t.seat))];
+  const demons = recipients('demon');
+  const minions = recipients('minions');
+  const matches = (players: Team['minions'], seats: number[]) =>
+    players.length === seats.length && seats.every(seat => players.some(player => player.seat === seat));
+
+  const parts: string[] = [];
+  if (demons.length && minions.length && teams.every(({ message }) =>
+    !message.groupRole && matches(message.minions, minions) &&
+    (message.audience === 'demon' || matches(message.demons, demons)))) {
+    parts.push(`${names([...demons, ...minions])}互认`);
+  } else {
+    // A Magician, Legion or an incomplete delivery can give each side a different view.
+    const views = new Map<string, number[]>();
+    for (const { seat, message } of teams) {
+      const view = message.groupRole === 'legion' ? `认出了同组的军团玩家${shown(message.demons)}`
+        : message.audience === 'demon'
+          ? message.minions.length ? `看到的爪牙候选是${shown(message.minions)}` : '没有看到爪牙'
+          : message.demons.length ? `看到的恶魔候选是${shown(message.demons)}` : '没有看到恶魔';
+      const seats = views.get(view) ?? [];
+      if (!seats.includes(seat)) seats.push(seat);
+      views.set(view, seats);
+    }
+    for (const [view, seats] of views) parts.push(names(seats) + view);
+  }
+  for (const { recipientSeat, actualMessage } of receipts) {
+    if (actualMessage.type !== 'demonBluffs' || !actualMessage.bluffs.length) continue;
+    const role = roles.get(recipientSeat);
+    const who = demons.length === 1 && role ? journalRoleName(role) : label(recipientSeat);
+    parts.push(`${who}可以伪装成${actualMessage.bluffs.map(journalRoleName).join('、')}`);
+  }
+  return parts.join('，') + '。';
+}
