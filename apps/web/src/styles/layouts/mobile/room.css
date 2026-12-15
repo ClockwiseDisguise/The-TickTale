@@ -105,13 +105,12 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-tabs--table > button {
   position: relative;
   min-width: 0;
-  min-height: 36px;
-  padding: 3px 8px;
+  min-height: 44px;
+  padding: 3px 4px;
   border-radius: 0;
   font-size: .75rem;
   white-space: nowrap;
 }
-.game-tabs--table > button:after { display: none; }
 .game-panel-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 4px 10px; font-size: .75rem; }
 .game-panel-summary > div { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 .game-panel-summary dd { margin: 0; font-variant-numeric: tabular-nums; }

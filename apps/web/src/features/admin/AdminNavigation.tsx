@@ -1,5 +1,8 @@
+import { useState } from 'react';
+import { Modal } from '../../shared/ui/Modal';
 import { SelectionRail } from '../../shared/ui/SelectionRail';
-import { BookUser, BugPlay, CircleUserRound, Cpu, DoorOpen, FileClock, Layers, MessageCircleHeart, Server, UserRoundCog } from 'lucide-react';
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { BookUser, BugPlay, Check, CircleUserRound, Cpu, DoorOpen, FileClock, Layers, LayoutGrid, MessageCircleHeart, Server, UserRoundCog } from 'lucide-react';
 
 const groups = [
   { label: '用户与权限', items: [{ id: 'accounts', label: '账号管理', Icon: BookUser }, { id: 'admission', label: '注册准入', Icon: UserRoundCog }] },
@@ -8,19 +11,39 @@ const groups = [
   { label: 'AI 与系统', items: [{ id: 'traces', label: 'AI 调试', Icon: BugPlay }, { id: 'aiPresets', label: 'AI 预设', Icon: Cpu }, { id: 'status', label: '服务器状态', Icon: Server }] },
 ] as const;
 export type AdminTab = typeof groups[number]['items'][number]['id'];
+const modules = groups.flatMap(group => [...group.items]);
 
 export function adminTabFromHash(hash: string): AdminTab | undefined {
   const [page, segment] = (hash.slice(1).split('?')[0] ?? '').split('/');
-  return page === 'admin' ? groups.flatMap(group => [...group.items]).find(item => item.id === segment)?.id : undefined;
+  return page === 'admin' ? modules.find(item => item.id === segment)?.id : undefined;
 }
 
-export function AdminNavigation({ tab, onChange }: { tab: AdminTab; onChange(tab: AdminTab): void }) {
+type NavigationProps = { tab: AdminTab; onChange(tab: AdminTab): void };
+
+function ModulePicker({ tab, onChange }: NavigationProps) {
+  const [open, setOpen] = useState(false);
+  const current = modules.find(item => item.id === tab)!;
+  return <>
+    <button type="button" className="admin-module-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      <current.Icon size={18} aria-hidden="true" /><strong id={`admin-tab-${tab}`}>{current.label}</strong>
+      <LayoutGrid size={16} aria-hidden="true" />切换模块
+    </button>
+    {open && <Modal title="切换管理模块" onClose={() => setOpen(false)}>
+      {groups.map(group => <section className="admin-module-group" key={group.label}>
+        <h3>{group.label}</h3>
+        {group.items.map(({ id, label, Icon }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined}
+          onClick={() => { setOpen(false); onChange(id); }}>
+          <Icon size={17} aria-hidden="true" /><span>{label}</span>{tab === id && <Check size={16} aria-hidden="true" />}
+        </button>)}
+      </section>)}
+    </Modal>}
+  </>;
+}
+
+export function AdminNavigation({ tab, onChange }: NavigationProps) {
+  const compact = useViewportMatch(compactViewportQuery);
+  if (compact) return <nav className="admin-navigation" aria-label="后台管理导航"><ModulePicker tab={tab} onChange={onChange} /></nav>;
   return <nav className="admin-navigation" aria-label="后台管理导航">
-    <label className="admin-navigation__mobile field"><span className="field__label">管理模块</span>
-      <select value={tab} onChange={event => onChange(event.target.value as AdminTab)}>
-        {groups.map(group => <optgroup key={group.label} label={group.label}>{group.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>)}
-      </select>
-    </label>
     <div className="admin-navigation__groups" role="tablist" aria-label="后台管理模块" aria-orientation="vertical" onKeyDown={event => {
       if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));

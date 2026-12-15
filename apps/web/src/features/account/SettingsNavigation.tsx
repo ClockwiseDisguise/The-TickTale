@@ -1,5 +1,7 @@
 import { KeyRound, Palette, ShieldCheck, WandSparkles } from 'lucide-react';
+import { MotionTabs } from '../../shared/motion';
 import { SelectionRail } from '../../shared/ui/SelectionRail';
+import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 
 export const SETTINGS_TABS = [
   { id: 'appearance', label: '外观', Icon: Palette },
@@ -17,12 +19,13 @@ export function settingsTabFromHash(hash: string): SettingsTab | undefined {
 }
 
 export function SettingsNavigation({ tab, onChange }: { tab: SettingsTab; onChange(tab: SettingsTab): void }) {
+  const compact = useViewportMatch(compactViewportQuery);
+  const tabs = SETTINGS_TABS.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`settings-tab-${id}`}
+    tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={tab === id ? `settings-panel-${id}` : undefined} onClick={() => onChange(id)}>
+    <Icon size={17} aria-hidden="true" /><span>{label}</span>
+  </button>);
   return <nav className="settings-navigation" aria-label="设置导航">
-    <label className="settings-navigation__mobile field"><span className="field__label">设置分类</span>
-      <select value={tab} onChange={event => onChange(event.target.value as SettingsTab)}>
-        {SETTINGS_TABS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-      </select>
-    </label>
+    {compact ? <MotionTabs activeKey={tab} label="设置分类" className="profile-tabs settings-tabs">{tabs}</MotionTabs> :
     <div className="settings-navigation__list" role="tablist" aria-label="设置分类" aria-orientation="vertical" onKeyDown={event => {
       if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -33,10 +36,7 @@ export function SettingsNavigation({ tab, onChange }: { tab: SettingsTab; onChan
       buttons[next]?.focus(); buttons[next]?.click();
     }}>
       <SelectionRail activeKey={tab} selector={'[role="tab"][aria-selected="true"]'} className="settings-navigation__indicator" />
-      {SETTINGS_TABS.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`settings-tab-${id}`}
-        tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={tab === id ? `settings-panel-${id}` : undefined} onClick={() => onChange(id)}>
-        <Icon size={17} aria-hidden="true" /><span>{label}</span>
-      </button>)}
-    </div>
+      {tabs}
+    </div>}
   </nav>;
 }

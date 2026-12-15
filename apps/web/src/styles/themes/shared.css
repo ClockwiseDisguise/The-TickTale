@@ -227,7 +227,10 @@ html body .game-app[data-sky] .game-tabs > button.is-active{color:var(--ink1)}
 html body .game-app[data-sky] .game-tabs > button.is-active:focus-visible{outline-color:var(--metal)}
 html body .game-app[data-sky] .game-box__content{border-color:transparent;background:var(--sheet);color:var(--ink1)}
 html body .game-app[data-sky] .table-view{background:var(--sheet)}
-html body .game-app[data-sky] .game-box__content :is(.info-card,.script-role,.script-choice,.log-filters button,.queue-item,.allocation-counts>span,.selection-slot,.setup-readiness,.nomination-current,.chat-channels,.game-callout,.action-card,.action-card.action-shell){
+html[data-theme] body .game-app[data-sky] .setup-readiness .button--primary:disabled {
+  opacity: 1; background: var(--sheet); color: var(--inactive-text, var(--ink2)); border-color: var(--inactive-edge, var(--stroke));
+}
+html body .game-app[data-sky] .game-box__content :is(.info-card,.script-role,.script-choice,.log-filters button,.queue-item,.allocation-counts>span,.selection-slot,.nomination-current,.chat-channels,.game-callout,.action-card,.action-card.action-shell){
  background-color:var(--raised);border-color:var(--tone-line);color:var(--ink1)
 }
 html body .game-app[data-sky] .game-box__content :is(.script-role--selected,.script-choice.is-selected,.queue-item--active,.log-filters button.is-active,.selection-slot:hover,.script-choice:hover,.script-role:hover,.chat-channels button.is-active){background:var(--active);color:var(--hot);border-color:var(--rim)}
@@ -249,10 +252,17 @@ html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-op
 html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-options) .game-seat--selected:not(:disabled){background-color:var(--active);border-color:var(--mine);box-shadow:0 4px 11px var(--shadow);outline:2px solid var(--mine);outline-offset:3px}
 html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-position:is(:hover,:has(:focus-visible))>.game-seat:not(:disabled):not(.game-seat--selected){background-color:var(--over);border-color:var(--mine);box-shadow:0 6px 14px var(--shadow)}
 
-@media(max-width:800px){
- html body .account-main :is(.profile-tabs,.wiki-tabs){padding-inline:0}
-}
-@media (max-width: 767px) {
-  html body .profile-page > .profile-tabs,
-  html body .profile-page > .profile-tabs .tab-indicator { border-radius: 8px 8px 0 0; }
+@media (max-width: 900px) {
+  html body .account-main .motion-tabs {
+    --tab-accent: #e1ba80;
+    padding-inline: 0; border-radius: 8px 8px 0 0;
+  }
+  html body .account-main .motion-tabs > button[aria-selected=true] {
+    background: var(--day-sheet, var(--frame-raised)); border-radius: 8px 8px 0 0;
+  }
+  html body .account-main .friends-tabs > button[aria-selected=true] { background: var(--surface-tint); }
+  .game-app .motion-tabs { --tab-accent: var(--metal); }
+  html body .game-app[data-sky] .motion-tabs > button[aria-selected=true] { background: var(--sheet); }
+  html[data-theme=dark] body .game-app[data-sky=day] .motion-tabs > button[aria-selected=true] { background: var(--day-sheet); }
+  html[data-theme=dark] body .motion-tabs > button[aria-selected=true] { --tab-accent: #ffca55; }
 }

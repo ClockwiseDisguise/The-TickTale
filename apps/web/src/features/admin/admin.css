@@ -2,7 +2,6 @@
 .admin-identity { display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-size: .875rem; }
 .admin-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: start; gap: 24px; }
 .admin-navigation { position: sticky; top: 80px; }
-.admin-navigation__mobile { display: none; }
 .admin-navigation__groups { position: relative; display: grid; gap: 20px; }
 .admin-navigation__group > p { margin: 0 0 6px; padding-left: 12px; color: var(--subtle); font-size: .75rem; }
 .admin-navigation__group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; font-size: .875rem; transition: background-color var(--duration-fast), color var(--duration-fast); }
@@ -27,9 +26,21 @@
 @media (max-width: 900px) {
   .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .admin-navigation { position: static; }
-  .admin-navigation__groups { display: none; }
-  .admin-navigation__mobile { display: flex; flex-direction: row; align-items: center; gap: 12px; margin: 0; }
-  .admin-navigation__mobile > select { flex: 1; min-width: 0; }
+  .admin-module-trigger {
+    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 8px 12px;
+    border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--gold-bright); font-size: .8125rem;
+  }
+  .admin-module-trigger strong { margin-right: auto; color: var(--text); font-size: .9375rem; }
+  .admin-module-group { display: grid; grid-template-columns: max(5.5em, 29%) minmax(0, 1fr); font-size: .8125rem; }
+  .admin-module-group + .admin-module-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .admin-module-group > h3 { display: flex; align-items: center; margin: 0; font-size: inherit; color: var(--muted); }
+  .admin-module-group > button {
+    grid-column: 2; display: grid; grid-template-columns: 17px minmax(0, 1fr) 16px; align-items: center;
+    gap: 10px; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--text); text-align: left; font-size: .875rem;
+  }
+  .admin-module-group > button:is(:hover, :focus-visible) { background: var(--surface-raised); }
+  .admin-module-group > button[aria-current] { background: var(--active); color: var(--gold-bright); font-weight: 600; }
 }
 .admin-filters,
 .admin-page .archive-workspace > .archive-filters,

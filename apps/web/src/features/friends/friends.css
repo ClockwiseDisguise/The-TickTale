@@ -42,6 +42,7 @@
 .friends-loading { color: var(--muted); }
 .friends-load-error { padding: 16px; margin-bottom: 20px; border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); }
 .friend-count { font-variant-numeric: tabular-nums; font-size: .8125rem; color: var(--gold-bright); }
+.friends-tabs .friend-count { color: inherit; }
 .account-menu__panel .friend-entry .friend-count { margin-left: auto; }
 .account-menu__avatar { position: relative; display: inline-flex; flex-shrink: 0; }
 .account-menu__dot { position: absolute; top: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
@@ -51,8 +52,6 @@
   .friends-content { padding: 20px 16px; }
   .friends-toolbar { flex-direction: column; align-items: stretch; gap: 16px; }
   .friends-toolbar .field { width: 100%; }
-  .friends-tabs > button { flex-wrap: wrap; gap: 4px; padding: 10px 4px; font-size: .8125rem; }
-  .friends-tabs > button > svg { display: none; }
   .friend-row { flex-wrap: wrap; gap: 12px; }
   .friend-person { flex-basis: 100%; }
   .friend-row__detail { flex-basis: 100%; padding-left: 4px; }

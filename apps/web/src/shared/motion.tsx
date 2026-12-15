@@ -19,10 +19,12 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
     const measure = () => {
       const active = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!active) { marker.style.opacity = '0'; return; }
+      root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active ? 0 : -1; });
+      // Compact tabs paint their own selection. Hidden panels have no geometry either.
+      if (!marker.offsetParent) return;
       marker.style.width = `${active.offsetWidth}px`;
       marker.style.transform = `translateX(${active.offsetLeft}px)`;
       marker.style.opacity = '1';
-      root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active ? 0 : -1; });
       if (root.scrollWidth <= root.clientWidth + 1) return;
       const start = active.offsetLeft;
       const end = start + active.offsetWidth;

@@ -1,5 +1,20 @@
 /* Shared compact controls. Page geometry belongs to layouts/mobile/*.css. */
 @media (max-width: 900px) {
+  /* Equal tracks keep badges and changing text widths from moving the hit targets. */
+  .account-main .motion-tabs {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: clip;
+  }
+  .account-main .motion-tabs > button {
+    min-width: 0; min-height: 44px; padding: 7px 2px; gap: 5px; justify-content: center;
+    border: 0; white-space: nowrap; line-height: 1.4; font-size: .875rem;
+  }
+  .motion-tabs > .tab-indicator { display: none; }
+  .motion-tabs > button[role="tab"] { position: relative; transition: none; }
+  .motion-tabs > button[role="tab"]:focus-visible { outline-offset: -3px; }
+  .motion-tabs > button[aria-selected="true"]::after {
+    content: ''; display: block; position: absolute; bottom: 0; inset-inline: 0; margin-inline: auto;
+    width: min(44px, 50%); height: 3px; pointer-events: none; background: var(--tab-accent);
+  }
   :root { --mobile-header-height: 40px; }
   .app-header {
     flex: none; height: calc(var(--mobile-header-height) + env(safe-area-inset-top));
@@ -75,7 +90,7 @@
   .profile-heading, .friends-heading { margin: 10px 0 14px; }
   .profile-heading p, .friends-heading p { font-size: .8125rem; margin-top: 4px; }
   .profile-tabs { margin-bottom: 0; gap: 0; }
-  .profile-tabs > button { min-height: 40px; padding: 6px 8px; font-size: .8125rem; line-height: 1.4; gap: 5px; }
+  .account-main .motion-tabs > button { font-size: .8125rem; }
   .profile-tabs > button svg { width: 16px; height: 16px; }
   .profile-avatar-card {
     display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px;
@@ -94,8 +109,13 @@
   .profile-data > div { padding-block: 10px; }
   .profile-data small { margin-top: 3px; line-height: 1.5; }
   .account-main :is(.profile-details, .friends-content) h2 { font: 500 1.0625rem/1.45 var(--font-body); }
-  .friends-tabs > button { min-height: 40px; padding: 6px 4px; gap: 4px; font-size: .75rem; line-height: 1.4; }
-  .friends-tabs > button svg { width: 15px; height: 15px; }
+  .account-main :is(.friends-tabs, .settings-tabs) > button {
+    display: grid; grid-template-columns: 1fr 16px 1fr; grid-template-rows: 16px auto;
+    align-content: center; min-height: 56px; gap: 3px;
+  }
+  .account-main :is(.friends-tabs, .settings-tabs) > button > svg { grid-area: 1 / 2; width: 16px; height: 16px; }
+  .account-main :is(.friends-tabs, .settings-tabs) > button > span:first-of-type { grid-area: 2 / 1 / 3 / -1; }
+  .friends-tabs .friend-count { grid-area: 1 / 3; justify-self: start; font-size: .75rem; line-height: 16px; }
   .friends-content { padding: 16px 12px; min-height: 0; }
   .friend-row { padding-block: 10px; }
   .friends-content .friend-row__actions .button { min-height: 44px; }
