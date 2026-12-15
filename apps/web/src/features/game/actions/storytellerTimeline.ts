@@ -232,20 +232,22 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
     if (parent && a.decisionType === 'chooseOption' && a.choiceContext && a.content?.type === 'statement'
       && !a.decision && a.status === 'done' && a.actorId && parent.action.targets.includes(a.actorId)) {
       const seat = seats.find(s => s.id === a.actorId)?.number ?? a.actorId;
-      appendDetail(parent, item, seat + '号' + a.content.text);
+      appendOutcome(parent, item, seat + '号' + a.content.text);
       continue;
     }
     if (parent && death && typeof outcome.seat === 'number') {
       const who = outcome.seat + '号';
-      const effect = outcome.outcome === 'killed' ? who + '死亡。'
-        : outcome.outcome === 'prevented' ? who + '受到保护。' : who + '生死状态未改变。';
-      appendDetail(parent, item, effect);
+      if (outcome.outcome === 'prevented') {
+        appendOutcome(parent, item, undefined, a.effects?.length ? a.effects : [who + '受到保护。']);
+      } else {
+        appendOutcome(parent, item, who + (outcome.outcome === 'killed' ? '死亡' : '生死状态未改变'));
+      }
       continue;
     }
     if (parent && a.choiceContext && a.decisionKind === 'storyteller' && a.stage === 'complete'
       && a.content?.type === 'selection' && !a.decision && a.targets.length && a.actorId === parent.action.actorId) {
       const people = a.targets.map(id => (seats.find(s => s.id === id)?.number ?? id) + '号');
-      appendDetail(parent, item, a.choiceContext + '：' + people.join('、'));
+      appendOutcome(parent, item, a.choiceContext + '：' + people.join('、'));
       continue;
     }
     // Non-interactive bookkeeping stays in the journal. Never discard an open decision.
@@ -261,9 +263,13 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
   return result;
 }
 
-function appendDetail(parent: StorytellerTimelineItem, child: StorytellerTimelineItem, text: string) {
+/** Normal results go to the settlement footer. Only deviations belong in the effects panel. */
+function appendOutcome(parent: StorytellerTimelineItem, child: StorytellerTimelineItem, result?: string, effects = child.action.effects) {
   parent.sourceIds = [...parent.sourceIds, ...child.sourceIds];
-  parent.action = { ...parent.action, effects: [...new Set([...(parent.action.effects ?? []), text, ...(child.action.effects ?? [])])] };
+  parent.action = { ...parent.action,
+    ...(result ? { outcomes: [...(parent.action.outcomes ?? []), result] } : {}),
+    ...(effects?.length ? { effects: [...new Set([...(parent.action.effects ?? []), ...effects])] } : {}),
+  };
 }
 
 /** Both the tabs and the overview count planned actions, not their raw receipts. */

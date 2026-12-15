@@ -19,7 +19,8 @@ it('keeps an unanswered group member actionable and folds only finished replies 
     targets: [], cardStage:'waitingPlayer', status:'active', stage:'choose' });
   const timeline = composeStorytellerTimeline([attack, reply, waiting], hostSnapshot().seats);
   expect(timeline.map(item => item.sourceIds)).toEqual([['attack', 'reply'], ['next']]);
-  expect(timeline[0]!.action.effects).toContain('3号选择生');
+  expect(timeline[0]!.action.outcomes).toContain('3号选择生');
+  expect(timeline[0]!.action.effects ?? []).toEqual([]);
   expect(timeline[1]!.action).toBe(waiting);
 });
 
@@ -61,45 +62,51 @@ function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}
 }
 const seats = hostSnapshot().seats;
 
-it('keeps each deal-time actor in the deck, then attaches their choice to the matching first-night slot', () => {
-  const opening = (id: string, actorId: string, roleId: string, index: number) => chosen(id, index, {
-    preparation: true, phaseKey: 'N1', round: 1, groupId: 'deal', actionId: 'deal', actorId, roleId,
-    decisionKind: 'storyteller', targets: ['1'], content: { type: 'selection', seats: [1], roles: [] },
+it('keeps the choice and both private receipts as three steps in a single role tab', () => {
+  const pair = chosen('pair', 1, { actorId: 's4', roleId: 'Eviltwin', decisionKind: 'storyteller', targets: ['s2'] });
+  const reveal = (to: string, from: string, role: string) => receipt('for-' + to, to === 's4' ? 2 : 3, {
+    roleId: to === 's4' ? 'Eviltwin' : '', cardRecipientId: to,
+    information: { ...receipt().information!, messageType: 'playerRole', playerIds: [from], roleId: role },
   });
-  const done = opening('drunk-choice', '2', 'Villageidiot', 1);
-  const twin = opening('pair-choice', '4', 'Eviltwin', 2);
-  const pending: NightAction = { ...twin, targets: [], stage: 'decision', status: 'active', cardStage: 'editing',
-    canAnswer: true, targetCount: 1, eligiblePlayers: ['1', '2', '3'],
-    decision: { ...targetAction().decision!, id: 'pair-question', kind: 'storyteller', actorSeat: 4, ownerSeat: undefined,
-      roleId: 'eviltwin', candidates: [1, 2, 3], min: 1, max: 1 } };
-  const role = (id?: string) => id === 'eviltwin' ? 'Eviltwin' : 'Villageidiot';
-  const queue = projectStorytellerQueue({ actions: [] }, [done, pending], 1, role);
-  const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'starting', queue,
+  const own = reveal('s4', 's2', 'Savant');
+  const other = reveal('s2', 's4', 'Eviltwin');
+  const timeline = composeStorytellerTimeline([pair, own, other], seats);
+  expect(timeline.map(item => item.sourceIds)).toEqual([['pair'], ['for-s4'], ['for-s2']]);
+  expect(timeline.map(item => item.action.cardRecipientId)).toEqual([undefined, 's4', 's2']);
+  expect(timeline.flatMap(item => item.action.effects ?? [])).toEqual([]);
+  expect(storytellerTimelineGroups(timeline, seats).map(group => group.cards.length)).toEqual([3]);
+});
+
+it('shows the first night control after dealing, then one interactive twin slot alongside passive setup results', () => {
+  const done = chosen('drunk-choice', 1, { preparation: true, round: 1, actorId: '2', roleId: 'Villageidiot',
+    decisionKind: 'storyteller', targets: ['1'], content: { type: 'selection', seats: [1], roles: [] } });
+  const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'ready', queue: [done],
     seats: seats.map(seat => ({ ...seat, id: String(seat.number) })) });
   const props = { room, snapshot, send: vi.fn(() => true), begin: vi.fn(), now: 0, confirm: vi.fn() };
   const view = render(<DecisionsPanel {...props} />);
-  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '选择 1 名玩家' })).toBeTruthy();
-  expect(screen.queryByRole('tab', { name: '黎明结算' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '进入首夜' })).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: '村夫' }));
-  expect(screen.getByRole('tabpanel').textContent).toContain('醉酒');
-  fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
-  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
-  const settled = projectStorytellerQueue({ actions: [] }, [done, twin], 1, role);
-  view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, lifecycle: 'ready', queue: settled }} />);
-  expect(screen.getByRole('tabpanel').textContent).not.toContain('已告知');
+  expect(screen.queryByRole('tab')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '进入首夜' }));
   expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'night' });
 
-  const actions = [2, 3, 4].map(seat => ({ id: 'night:' + seat, night: 1, actorSeat: seat,
-    roleId: seat === 4 ? 'eviltwin' : 'villageidiot', state: 'queued' as const, targets: [], roleTargets: [] }));
-  const night = projectStorytellerQueue({ actions }, [done, twin], 1, role);
-  const groups = storytellerTimelineGroups(composeStorytellerTimeline(night), snapshot.seats);
+  const pending = chosen('pair-choice', 2, { groupId: 'night:4', actionId: 'night:4', actorId: '4', roleId: 'Eviltwin',
+    round: 1, decisionKind: 'storyteller', targets: [], stage: 'decision', status: 'active', cardStage: 'editing',
+    canAnswer: true, targetCount: 1, eligiblePlayers: ['1', '2', '3'],
+    decision: { ...targetAction().decision!, id: 'pair-question', kind: 'storyteller', actorSeat: 4, ownerSeat: undefined,
+      roleId: 'eviltwin', candidates: [1, 2, 3], min: 1, max: 1 } });
+  const actions = [4, 2, 3].map(seat => ({ id: 'night:' + seat, night: 1, actorSeat: seat,
+    roleId: seat === 4 ? 'eviltwin' : 'villageidiot', state: seat === 4 ? 'running' as const : 'queued' as const, targets: [], roleTargets: [] }));
+  const queue = projectStorytellerQueue({ actions }, [done, pending], 1, id => id === 'eviltwin' ? 'Eviltwin' : 'Villageidiot');
+  const groups = storytellerTimelineGroups(composeStorytellerTimeline(queue), snapshot.seats);
   expect(groups.map(group => [group.label, group.cards.map(card => card.id)])).toEqual([
-    ['村夫', ['drunk-choice', 'night:2']], ['村夫', ['night:3']], ['邪恶双子', ['pair-choice', 'night:4']],
+    ['邪恶双子', ['pair-choice']], ['村夫', ['drunk-choice', 'night:2']], ['村夫', ['night:3']],
   ]);
-  expect(night.find(card => card.id === 'pair-choice')?.actionId).toBe('deal');
+  view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, phase: 'night', lifecycle: 'running', queue }} />);
+  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '选择 1 名玩家' })).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('tab', { name: '村夫' })[0]!);
+  expect(screen.getByRole('tabpanel').textContent).toContain('醉酒');
+  fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
+  expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
 });
 
 it('keeps the original target and attaches an actual death as its consequence only in the same action', () => {
@@ -111,7 +118,18 @@ it('keeps the original target and attaches an actual death as its consequence on
   const items = composeStorytellerTimeline([choice, death, separate], seats);
   expect(items.map(item => item.sourceIds)).toEqual([['bet', 'loss'], ['other']]);
   expect(items[0]?.action.targets).toEqual(['s3']);
-  expect(items[0]?.action.effects?.join('')).toMatch(/2号.*死亡/);
+  expect(items[0]?.action.outcomes?.join('')).toMatch(/2号.*死亡/);
+  expect(items[0]?.action.effects ?? []).toEqual([]);
+  const snapshot = hostSnapshot({ queue: [choice, death] });
+  render(<DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
+  fireEvent.click(screen.getByRole('tab', { name: '赌徒' }));
+  expect(screen.getByRole('status').textContent).toContain('2号死亡');
+  expect(screen.queryByLabelText('特殊提示')?.textContent ?? '').not.toContain('死亡');
+  const protectedDeath = { ...death, cardActualResult: { type: 'death.resolved', outcome: 'prevented', seat: 2 },
+    effects: ['2号受到僧侣保护，本次不会死亡。'] };
+  const protectedChoice = composeStorytellerTimeline([choice, protectedDeath], seats)[0]!.action;
+  expect(protectedChoice.effects).toEqual(protectedDeath.effects);
+  expect(protectedChoice.outcomes ?? []).toEqual([]);
 });
 
 it('describes a group selection by its purpose even when the player also uses their personal power', () => {

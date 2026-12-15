@@ -72,6 +72,7 @@ async function prepare(ctx: PluginContext): Promise<void> {
 export const alchemist = defineCharacter('alchemist', '炼金术士', {
   team: 'townsfolk', firstNightOrder: 12,
   setup: {
+    initialization: 'firstNight',
     requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '你可以先为炼金术士选择一份配方。若开局没有恶魔，请现在选好。',
       candidates: alchemistSetupCandidates}],
     dynamic: (view, choices) => {

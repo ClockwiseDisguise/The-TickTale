@@ -30,8 +30,12 @@ export function defineCharacter(id: RoleId, name: string, definition: CharacterD
   if (idOwner !== undefined) {
     throw new Error(`角色名「${name}」已被 ${JSON.stringify(idOwner)} 注册`);
   }
+  // 普通能力默认在进入首夜后初始化。发牌期只有明确声明的认知身份可以提问。
+  const { hooks, setup } = definition;
   const plugin: CharacterPlugin = {
-    id, ...definition
+    id, ...definition,
+    ...(hooks.onSetup && !hooks.onDealIdentity
+      ? { setup: { initialization: 'beforeFirstNight' as const, ...setup } } : {}),
   };
   assertCharacterContract(plugin);
   nameById.set(id, name);

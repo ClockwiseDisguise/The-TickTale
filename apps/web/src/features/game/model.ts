@@ -26,6 +26,8 @@ export interface NightAction {
   cardId?: string; eventId?: string; groupId?: string; actionId?: string; parentActionId?: string; stepIndex?: number; revision?: number;
   phaseKey?: `N${number}` | `D${number}`;
   cardStage?: 'waitingPlayer' | 'editing' | 'submitting' | 'accepted' | 'awaitingRuling' | 'settled' | 'completed' | 'delivered' | 'skipped' | 'failed';
+  /** 说书人回看。正常结算与改变本次效果的因素分开呈现。 */
+  outcomes?: string[];
   effects?: string[]; information?: NightInformation; grantedByOther?: boolean;
   content?: CardContentDto;
 }

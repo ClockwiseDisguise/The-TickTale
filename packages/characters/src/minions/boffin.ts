@@ -41,6 +41,7 @@ async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
 
 export const boffin = defineCharacter('boffin', '科学怪人', {
   team: 'minion', firstNightOrder: 6,
+  setup: { initialization: 'firstNight' },
   hooks: {
     onSetup: ctx => synchronize(ctx, false),
     onFirstNight: async ctx => { const previous = record(ctx); await synchronize(ctx, false); await informGift(ctx, !!previous && previous.id === record(ctx)?.id); },

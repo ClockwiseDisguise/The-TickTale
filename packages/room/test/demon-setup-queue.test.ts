@@ -6,7 +6,7 @@ import { createGameSession } from '../src/game-session.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
 const host = { kind: 'storyteller' } as const;
-it.each([false, true])('identifies opening choices before the schedule, including deferred dealing (%s)', async deferred => {
+it.each([false, true])('pairs and informs both twins in one scheduled first-night decision (deferred=%s)', async deferred => {
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'twin-queue' as GameId,
     registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
   const roles = ['soldier', 'mayor', 'fool', deferred ? 'monk' : 'eviltwin', deferred ? 'kazali' : 'imp'];
@@ -19,33 +19,82 @@ it.each([false, true])('identifies opening choices before the schedule, includin
     return game.pending[0]!;
   };
   try {
+    await expect.poll(() => game.pending.length ? 'blocked' : game.snapshot(host).lifecycle).toBe('ready');
+    await started;
+    expect(game.snapshot(host).actionCards?.filter(card => card.displayRoleId === 'eviltwin')
+      .map(card => card.viewer === 'storyteller' && card.storytellerDetails.questionType)).toEqual(deferred ? [] : ['initialIdentity']);
+    night = game.dispatch({ type: 'enterNight' }, host);
     if (deferred) {
-      await started;
-      night = game.dispatch({ type: 'enterNight' }, host);
       game.answer((await next()).id, [4]);
       game.answer((await next()).id, 'eviltwin');
       game.answer((await next()).id, { confirmed: true }, true);
     }
     const decision = await next();
     const current = game.snapshot(host).actionCards!.find(card => card.decisionId === decision.id)!;
+    const slots = game.snapshot(host).actions.filter(action => action.roleId === 'eviltwin' && !action.setup);
+    expect(slots).toEqual([expect.objectContaining({ actorSeat: 4, state: 'running' })]);
     expect(actionCardSchema.parse(current)).toMatchObject({ displayRoleId: 'eviltwin', actorSeat: 4,
-      storytellerDetails: { preparation: true, questionType: 'choosePlayer' } });
+      groupId: slots[0]!.id, storytellerDetails: { questionType: 'choosePlayer' } });
+    expect(current).not.toHaveProperty('storytellerDetails.preparation');
     game.answer(decision.id, [1], true);
-    if (!deferred) {
-      await started;
-      night = game.dispatch({ type: 'enterNight' }, host);
-    }
-    const review = await next();
+    await expect.poll(() => game.state.journal.entries.flatMap(({ event }) =>
+      event.type === 'information.received' && event.actualMessage.type === 'playerRole'
+        ? [[event.recipientSeat, event.actualMessage.player.seat, event.actualMessage.role]] : []
+    )).toEqual([[4, 1, 'soldier'], [1, 4, 'eviltwin']]);
+    await night;
     const cards = game.snapshot(host).actionCards!;
-    expect(cards.find(card => card.cardId === current.cardId)).toMatchObject({ content: { seats: [1] },
-      storytellerDetails: { preparation: true } });
-    const reviewCard = cards.find(card => card.decisionId === review.id);
-    expect(reviewCard).toBeDefined();
-    expect(reviewCard).not.toHaveProperty('storytellerDetails.preparation');
+    expect(cards.find(card => card.cardId === current.cardId)).toMatchObject({ content: { seats: [1] } });
+    expect(game.pending).toHaveLength(0);
   } finally {
     game.close();
     await Promise.allSettled([started, night]);
   }
+});
+
+it.each([
+  ['lycanthrope', 'mayor', 'fool', 'eviltwin', 'imp'],
+  ['villageidiot', 'villageidiot', 'fool', 'boffin', 'imp'],
+  ['alchemist', 'mayor', 'fool', 'boffin', 'imp'],
+  ['puzzlemaster', 'mayor', 'fool', 'soldier', 'eviltwin', 'imp'],
+])('finishes dealing without a role action for %s and its peers', async (...roles) => {
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'deal-only' as GameId,
+    registry: createOfficialRegistry(), random: createTestRandom() });
+  const start = game.start({ gameId: game.gameId, script: { roles: [...new Set([...roles, 'poisoner', 'chef'])], minPlayers: 5, maxPlayers: 15 },
+    seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+  let night: Promise<unknown> | undefined;
+  try {
+    await expect.poll(() => game.pending.length ? 'blocked' : game.snapshot(host).lifecycle).toBe('ready');
+    await start;
+    expect(game.pending).toEqual([]);
+    night = game.dispatch({ type: 'enterNight' }, host);
+    await expect.poll(() => game.pending.length).toBe(1);
+    const first = roles[0] === 'alchemist' ? 'boffin' : roles[0];
+    expect(game.snapshot(host).actionCards?.find(card => card.decisionId === game.pending[0]!.id))
+      .toMatchObject({ displayRoleId: first, phaseKey: 'N1' });
+  } finally { game.close(); await Promise.allSettled([start, night]); }
+});
+
+it('waits for a borrowed ability’s own first-night slot after an Alchemist chooses it', async () => {
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'borrowed-twin' as GameId,
+    registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
+  const roles = ['alchemist', 'mayor', 'fool', 'barber', 'goblin', 'imp'];
+  await game.start({ gameId: game.gameId, script: { roles: [...roles, 'eviltwin'], minPlayers: 5, maxPlayers: 15 },
+    seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+  const night = game.dispatch({ type: 'enterNight' }, host);
+  try {
+    await expect.poll(() => game.pending.length).toBe(1);
+    game.answer(game.pending[0]!.id, 'eviltwin', true);
+    await expect.poll(() => game.pending.length).toBe(1);
+    const snapshot = game.snapshot(host);
+    const slot = snapshot.actions.find(action => action.roleId === 'eviltwin' && action.state === 'running');
+    expect(slot).toMatchObject({ actorSeat: 1 });
+    expect(snapshot.actionCards?.find(card => card.decisionId === game.pending[0]!.id))
+      .toMatchObject({ groupId: slot!.id, displayRoleId: 'eviltwin', storytellerDetails: { questionType: 'choosePlayer' } });
+    game.answer(game.pending[0]!.id, [5], true);
+    await expect.poll(() => game.state.journal.entries.filter(({event}) =>
+      event.type === 'information.received' && event.actualMessage.type === 'playerRole').length).toBe(2);
+    await night;
+  } finally { game.close(); await Promise.allSettled([night]); }
 });
 
 const demons = officialCharacters.filter(role => role.team === 'demon' && !role.setup?.virtual && !role.setup?.rules?.includes('majority-self'));

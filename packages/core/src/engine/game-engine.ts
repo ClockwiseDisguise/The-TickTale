@@ -84,7 +84,7 @@ export interface GameEngineDeps {
   /**
    * 发牌完成、首夜开始前回调一次：座位 → 该玩家应当看到的身份。
    *
-   * 普通角色是真实角色与阵营；`hooks.onSetup` 返回覆盖值的角色（酒鬼等）
+   * 普通角色是真实角色与阵营；发牌钩子返回覆盖值的角色（酒鬼等）
    * 用覆盖值。宿主据此在首夜任何投影之前更新已送达身份 —— 角色分发在
    * 发牌阶段就已完成，不拖到首夜行动里。
    */
@@ -95,8 +95,8 @@ export interface GameEngineDeps {
  * 一局游戏的唯一门面（Architecture.md §9「引擎门面」）。
  *
  * - `start(request)` 校验开局配置、构造权威状态与按座位的插件状态容器，
- *   接上死亡管道、上下文工厂与主循环，然后发牌（跑各角色的 `onSetup` 并
- *   经 `onDealt` 交付认知身份）。在线房间以 `deferFirstNight` 停在待入夜，
+ *   接上死亡管道、上下文工厂与主循环，然后发牌，经 `onDealt` 交付认知身份。
+ *   在线房间以 `deferFirstNight` 停在待入夜，
  *   由说书人的 `enterNight` 跑首夜；其他宿主默认立即跑首夜。
  *   首夜抛错时引擎标记失败、封网关，不可重开。
  * - `dispatch(command)` 是命令的唯一入口：先过 `assertCommand`，再交给
@@ -231,7 +231,14 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       gateway,
       deathResolver,
       contexts,
-      beforeFirstNight: deferred ? async () => {
+      beforeFirstNight: async () => {
+        if (!deferred) {
+          for (const player of created.players) {
+            const plugin = registry.get(player.role)!;
+            if (plugin.setup?.initialization === 'beforeFirstNight') await plugin.hooks.onSetup?.(contexts.buildContext(player));
+          }
+          return;
+        }
         inPreSetup = true;
         try {
           for (const player of created.players) {
@@ -246,7 +253,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
           for (const player of created.players) if (dealtRoles.get(player.seat) !== player.role) choices.delete(player.seat);
         }
         created.setup.initialOutsiderCount = created.players.filter(player => registry.get(player.role)?.team === 'outsider').length;
-        const final = await dealIdentities(created,registry,contexts.buildContext,'onSetup',true);
+        const final = await dealIdentities(created, registry, contexts.buildContext, 'finalize');
         for (const [seat,known] of final) {
           const initial = dealt.get(seat)!;
           if (initial.role === known.role && initial.alignment === known.alignment) continue;
@@ -254,7 +261,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
           recordIdentity(created,seat,known);
           deps.onIdentityChanged?.(seat,known);
         }
-      } : undefined,
+      },
       onNightProgress: deps.onNightProgress,
       onNightScheduler: (scheduler) => {
         activeNightScheduler = scheduler;
@@ -272,7 +279,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         await registry.get(grant.role)?.hooks.onSetup?.(ctx);
         await ctx.interactions.onAbilityAcquired();
       }
-      dealt = await dealIdentities(created,registry,contexts.buildContext,deferred ? 'onDealIdentity' : 'onSetup');
+      dealt = await dealIdentities(created, registry, contexts.buildContext, deferred ? 'provisional' : 'deal');
       deps.onDealt?.(dealt);
       for (const [seat,known] of dealt) recordIdentity(created,seat,known);
       if (deps.deferFirstNight) {
@@ -447,8 +454,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
 }
 
 /**
- * 发牌：按座位序跑各角色的 `onSetup`，把返回的认知身份与默认真相收成
- * 一张表。说书人决策在这里同步等待 —— 发牌没完成不会进入首夜行动。
+ * 发牌只交付认知身份，首夜能力按声明的时机启用。
  */
 function recordIdentity(state: GameState, recipientSeat: number, known: PlayerKnownIdentity): void {
   recordGameEvent(state, {
@@ -461,8 +467,7 @@ async function dealIdentities(
   state: GameState,
   registry: CharacterRegistry,
   buildContext: ContextFactory['buildContext'],
-  hook: 'onDealIdentity' | 'onSetup',
-  resolveDefaultsAfterSetup = false,
+  stage: 'deal' | 'provisional' | 'finalize',
 ): Promise<ReadonlyMap<number, PlayerKnownIdentity>> {
   const identities = new Map<number, PlayerKnownIdentity>();
   for (const player of state.players) {
@@ -472,14 +477,18 @@ async function dealIdentities(
         `role ${player.role} of seat ${player.seat} is not registered`,
       );
     }
-    const known = await plugin.hooks[hook]?.(buildContext(player));
-    if (!known && resolveDefaultsAfterSetup) continue;
+    const timing = plugin.setup?.initialization;
+    const identityOnly = stage === 'provisional' || timing === 'firstNight'
+      || stage === 'deal' && timing === 'beforeFirstNight';
+    const setup = identityOnly ? plugin.hooks.onDealIdentity : plugin.hooks.onSetup;
+    const known = await setup?.(buildContext(player));
+    if (!known && stage === 'finalize') continue;
     identities.set(
       player.seat,
       known ?? { role: player.role, alignment: player.alignment },
     );
   }
-  if (resolveDefaultsAfterSetup) return new Map(state.players.map(player => [
+  if (stage === 'finalize') return new Map(state.players.map(player => [
     player.seat, identities.get(player.seat) ?? {role:player.role,alignment:player.alignment},
   ]));
   return identities;

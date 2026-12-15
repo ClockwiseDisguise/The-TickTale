@@ -123,7 +123,8 @@ it('keeps a generic deal-time decision actionable without offering first night e
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: true, lifecycle: 'starting', queue: [pairAction()] });
   const props = { snapshot, room, send: () => true, begin: () => {}, now: 0, confirm: () => {} };
   render(<DecisionsPanel {...props} />);
-  expect(screen.getByRole('tab', { name: '洗衣妇', selected: true })).toBeTruthy();
+  expect(screen.queryByRole('tablist', { name: '说书人行动队列' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: '开局行动' })).toBeNull();
   expect(screen.getByRole('button', { name: '选择 2 名玩家' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /进入首夜/ })).toBeNull();
   cleanup();

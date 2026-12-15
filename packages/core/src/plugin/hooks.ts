@@ -353,7 +353,7 @@ export type AbilityLostTrigger = (
 ) => Promise<void>;
 
 /**
- * 发牌时跑一次：开局建好状态之后、首夜调度之前，宿主按座位序调用。
+ * 认知身份与能力初始化共用签名。初始座位的调用时机由 setup.initialization 指定。
  *
  * 返回该玩家自己应当看到的身份；不返回则使用真实角色与阵营。认知覆盖
  * 角色（酒鬼等）在这里定下伪装，送达方拿到的就是玩家自己的认知身份，
@@ -491,9 +491,9 @@ export interface CharacterHooks {
   readonly onPreventDeath?: (ctx: PluginContext, intent: DeathIntent, phase: Phase) => boolean | Promise<boolean>;
   readonly onStatusChanged?: StatusChangedTrigger;
   readonly onNightResolve?: NightResolveTrigger;
-  /** 发牌时跑一次，在首夜调度之前；返回值就是该座位送达的认知身份。 */
+  /** 初始化能力。中途换角也经过此钩子。首夜自行初始化的角色在初始发牌时跳过它。 */
   readonly onSetup?: SetupTrigger;
-  /** Deliver an initial perceived identity in a deferred deal without activating this role. */
+  /** 仅处理发牌必须知道的认知身份，不能提前运行夜晚能力。 */
   readonly onDealIdentity?: SetupTrigger;
   readonly onPreSetup?: (ctx: PluginContext) => void | Promise<void>;
   readonly onFirstNight?: NightAction;

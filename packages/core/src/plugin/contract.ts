@@ -70,6 +70,7 @@ const NIGHT_HOOK_ORDERS: readonly (readonly [string, string])[] = [
 ];
 
 const SETUP_FIELDS: readonly string[] = ['noStartingDemon', 'deferDemonNeighbor', 'virtual', 'deferredMinionSetup', 'dynamic', 'maxInstances', 'seatTopology',
+  'initialization',
   'outsiderDelta',
   'minionDelta',
   'extraRoles',
@@ -413,6 +414,9 @@ function validateScheduling(
   if (!isRecord(plugin.hooks)) {
     return;
   }
+  if (isRecord(plugin.setup) && plugin.setup.initialization === 'firstNight' && typeof plugin.hooks.onFirstNight !== 'function') {
+    add(issues, `${path}.hooks.onFirstNight`, 'unscheduled-hook', 'firstNight initialization requires onFirstNight');
+  }
 
   for (const [hook, orderField] of NIGHT_HOOK_ORDERS) {
     if (typeof plugin.hooks[hook] !== 'function') {
@@ -546,6 +550,8 @@ function validateSetup(
     add(issues, path + '.' + field, 'invalid-setup', field + ' must be true');
   if (value.deferredMinionSetup !== undefined && value.deferredMinionSetup !== true)
     add(issues, path + '.deferredMinionSetup', 'invalid-setup', 'deferredMinionSetup must be true');
+  if (value.initialization !== undefined && value.initialization !== 'beforeFirstNight' && value.initialization !== 'firstNight')
+    add(issues, path + '.initialization', 'invalid-setup', 'unexpected ability initialization time');
   if (value.dynamic !== undefined && typeof value.dynamic !== 'function')
     add(issues, path + '.dynamic', 'invalid-setup', 'dynamic must be a pure function');
   if (value.maxInstances !== undefined && (typeof value.maxInstances !== 'number' || !Number.isSafeInteger(value.maxInstances) || value.maxInstances < 1 || value.maxInstances > 20))

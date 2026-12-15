@@ -1213,14 +1213,19 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           ...(input.allowStorytellerOverrideChoice ? { allowStorytellerOverrideChoice: true } : {}),
         });
         (state.grantedAbilities ??= []).push(grant);
-        const setupIdentity = await registry.get(grant.role)?.hooks.onSetup?.(buildGrantedContext(grant,{setupDependencies:options.setupDependencies}));
+        const grantedPlugin = registry.get(grant.role);
+        // The scheduler enqueues a newly granted first-night ability, even when its
+        // usual order has already passed. Do not prompt inside the granter as well.
+        const scheduled = state.phase === 'night' && deps.onAbilityGranted && grantedPlugin?.setup?.initialization === 'firstNight';
+        const setupIdentity = scheduled ? undefined
+          : await grantedPlugin?.hooks.onSetup?.(buildGrantedContext(grant,{setupDependencies:options.setupDependencies}));
         if (setupIdentity && !grant.hiddenFromOwner && grant.seat !== STORYTELLER_SEAT) {
           const targetOwner = findPlayer(state, grant.seat);
           if (targetOwner) await buildContext(targetOwner).informPlayer({ seat: targetOwner.seat, alive: targetOwner.alive }, { type: 'identity', ...setupIdentity });
         }
         await buildGrantedContext(grant,{setupDependencies:options.setupDependencies}).interactions.onAbilityAcquired();
         if (state.phase === 'night') {
-          const planner = registry.get(grant.role)?.hooks.onNightSchedule;
+          const planner = grantedPlugin?.hooks.onNightSchedule;
           const grantControl = deps.activeNightControl?.(grant.seat, grant.role, grant) ?? (night !== NO_NIGHT ? night : undefined);
           if (planner && grantControl) {
             const grantCtx = buildGrantedContext(grant);

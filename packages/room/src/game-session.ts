@@ -645,10 +645,11 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (decision && form && question.actorSeat !== undefined) {
         grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability);
       }
-      if (decision && engine.state.phase === 'night') actionState.opened(decision, engine.state.dayNumber + 1);
+      if (decision && operation !== 'start' && engine.state.phase === 'night') actionState.opened(decision, engine.state.dayNumber + 1);
       if (decision) cardState.opened(decision, {
         phase: engine.state.phase, day: engine.state.dayNumber,
-        preparation: !firstNightScheduled && engine.state.phase === 'night' && engine.state.dayNumber === 0,
+        dealing: operation === 'start',
+        preparation: operation === 'enterNight' && !firstNightScheduled && engine.state.dayNumber === 0,
       });
       if (decision) routine.opened(decision);
       observeOpened();
@@ -722,7 +723,16 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       finally { for (const recipientSeat of recipients) pendingInformation.delete(publicationId(batchId, recipientSeat)); }
     },
-    onNightProgress: progress => { firstNightScheduled = true; actionState.progress(progress); changed(); },
+    onNightProgress: progress => {
+      // Deferred assignments publish new identities just before the first slot.
+      // Record their revisions before the ledger binds slots to the old identities.
+      if (!firstNightScheduled) {
+        captureDeliveries();
+        firstNightScheduled = true;
+      }
+      actionState.progress(progress);
+      changed();
+    },
     registry: deps.registry, gateway, random: deps.random,
     onDealt: identities => {
       for (const [seat, identity] of identities) rememberIdentity(seat, identity);

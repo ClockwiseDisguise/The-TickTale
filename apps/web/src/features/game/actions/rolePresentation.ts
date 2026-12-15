@@ -195,7 +195,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
     switch (normalize(action.roleId)) {
       case 'fortuneteller':
       case 'lycanthrope': return presentation.hostTargetPrompt;
-      case 'eviltwin': return '请选择一名与邪恶双子阵营相反的玩家，成为另一名双子。';
+      case 'eviltwin': return '选择一名对立阵营的玩家，双方将得知彼此的角色。';
       default: return stripRolePrefix(decision.prompt);
     }
   }
@@ -238,6 +238,7 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     if (action.grantedByOther && action.decisionType === 'chooseRole') return action.roleTargets.length ? '选择的角色：' : '未选择角色。';
     if (action.choiceOperation === 'assign') return '角色分配结果：';
     if (action.choiceContext && !action.grantedByOther) return action.choiceContext + '：';
+    if (action.decisionKind === 'storyteller' && action.decisionType === 'choosePlayer' && normalize(action.roleId) === 'eviltwin') return '选定的对立双子：';
     if (action.preparation && (action.decisionType === 'choosePlayer' || action.decisionType === 'chooseRole'))
       return presentation?.preparationResult ?? (action.decisionType === 'choosePlayer' ? '开局选定的玩家：' : '开局选定的角色：');
     if (action.choiceOperation === 'exchange') return hasEmptySubmission(action) ? '恶魔选择不交换角色。' : '恶魔选择交换角色：';

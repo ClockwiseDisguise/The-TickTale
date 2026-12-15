@@ -166,6 +166,10 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const noContent = !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement' && content?.type !== 'grimoireReceipt';
-  const common = { header, prompt: waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? promptNode : choice, footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>{footer}</p> };
+  const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
+  const common = { header, prompt: waiting || choiceIsPrompt || noContent ? null : promptNode, choice: noContent ? promptNode : choice,
+    footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
+      {outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
+    </p> };
   return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} /> : <ActionCardShell {...common} viewer="player" />;
 }

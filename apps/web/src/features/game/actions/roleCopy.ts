@@ -258,7 +258,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     information: information('教父', '在场的外来者角色', '你得知在场的外来者角色有：'),
   }),
   mastermind: passive('主谋', '主谋的能力已触发：'),
-  eviltwin: informed(roleName('eviltwin'), '对立双子的身份', '你得知对立双子的身份是：', { preparationResult: '选定的对立双子：' }),
+  eviltwin: informed(roleName('eviltwin'), '对立双子的身份', '你得知对立双子的身份是：'),
   witch: active('女巫', '诅咒', '请选择一名要诅咒的玩家：'),
   cerenovus: active('洗脑师', '洗脑', '请选择一名今晚要洗脑的玩家：', {
     rolePrompt: '请选择其明天需要疯狂扮演的角色：',

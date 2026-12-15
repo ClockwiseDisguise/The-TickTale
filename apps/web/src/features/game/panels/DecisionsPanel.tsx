@@ -260,9 +260,10 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {preparing && !action && (snapshot.rolesDealt
       ? <FirstNightControl snapshot={snapshot} send={send} />
       : <EmptyState title="暂无待决策行动" description="分发角色后，待处理的行动会出现在这里。" icon={<Moon size={30} />} />)}
-    {(night || preparing && baseGroups.length > 0) && <>
+    {preparing && action && <ActionCard action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />}
+    {night && <>
       <div className="night-actions__heading">
-        <div className="night-actions__title-row"><h2>{preparing ? '开局行动' : '夜晚行动'}</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
+        <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
         {night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {nightDeck}

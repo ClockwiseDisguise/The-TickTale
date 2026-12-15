@@ -14,7 +14,7 @@ async function dealIdentity(ctx: PluginContext) {
   return {role: chosen.id, alignment: ctx.self.alignment};
 }
 export const hermit = defineCharacter('hermit', '隐士', {
-  team: 'outsider', setup: {outsiderDelta: [0, -1]},
+  team: 'outsider', setup: {outsiderDelta: [0, -1], initialization: 'beforeFirstNight'},
   hooks: {
     onDealIdentity: dealIdentity,
     onSetup: async ctx => {

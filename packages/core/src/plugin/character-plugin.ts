@@ -37,6 +37,9 @@ export interface SetupRequirement {
 }
 
 export interface SetupModifier {
+  /** 初始角色可在入夜后、排程前初始化被动效果，或由自己的首夜行动初始化。
+   * 两者发牌时都只调用 onDealIdentity。中途换角仍通过 onSetup 获得能力。 */
+  readonly initialization?: 'beforeFirstNight' | 'firstNight';
   /** Start with no seated Demon; the released slot returns to Townsfolk. */
   readonly noStartingDemon?: true;
   /** A no-Demon bag explicitly postpones demon-neighbor placement until its Demon exists. */
