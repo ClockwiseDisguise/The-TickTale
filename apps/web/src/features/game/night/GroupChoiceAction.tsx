@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { remoteWriteBlocked, type NightAction, type RoomSnapshot } from '../model';
@@ -9,7 +10,7 @@ import { PlayerSelection } from '../selection/SelectionChoices';
 import { useActionSubmission } from './useActionDraft';
 import { playerName } from '../text/playerName';
 
-type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number };
+type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime };
 
 function formatDraftValue(
   value: unknown,

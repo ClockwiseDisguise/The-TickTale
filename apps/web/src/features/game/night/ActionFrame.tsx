@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import type { ReactNode } from 'react';
 import { Moon } from 'lucide-react';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -15,7 +16,7 @@ import { GameText, RoleName } from '../text/GameText';
 
 /** Shared ownership, timing and feedback for role interaction cards. */
 export function ActionFrame({ action, snapshot, now, title, eventTitle, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
-  action: NightAction; snapshot: RoomSnapshot; now?: number; title?: string; eventTitle?: string; description?: string;
+  action: NightAction; snapshot: RoomSnapshot; now?: RoomTime; title?: string; eventTitle?: string; description?: string;
   submitted?: boolean; waiting?: string; className?: string; children: ReactNode; footer?: ReactNode; contentMode?: 'standard' | 'editor';
   specialEffects?: ReactNode; allowHostInspect?: boolean;
 }) {

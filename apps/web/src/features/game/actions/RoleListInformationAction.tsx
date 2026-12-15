@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import type { BeginSelection } from '../selection/types';
@@ -8,7 +9,7 @@ import { useActionDraft } from '../night/useActionDraft';
 
 /** A bounded role list avoids enumerating every possible subset on the server. */
 export function RoleListInformationAction({ action, snapshot, begin, send, now }: {
-  action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; now: number;
+  action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; now: RoomTime;
 }) {
   const form = action.decision!.roleListInformation!;
   const draft = useActionDraft(action, snapshot, form.allowedRoleIds, [], form.maxCount);

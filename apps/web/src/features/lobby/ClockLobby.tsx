@@ -75,7 +75,12 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     // Route chunks are only worth warming when an exit transition can actually run.
     if (!document.startViewTransition) return;
     const preload = entry.id === 'wiki' ? loadWikiPage : entry.id === 'simulation' ? loadSinglePlayerPage : undefined;
-    void preload?.().catch(() => { /* The destination keeps its own loading state as a fallback. */ });
+    if (!preload) return;
+    const warm = () => { void preload().catch(() => { /* The destination has its own loading state. */ }); };
+    if (window.innerWidth > 900) { warm(); return; }
+    // A swipe may cross several entries. Only warm the one the player settles on.
+    const timer = window.setTimeout(warm, 500);
+    return () => window.clearTimeout(timer);
   }, [entry.id]);
   function leave(action: () => void, route?: 'wiki' | 'single-player') {
     const element = stage.current;

@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { playerName } from '../text/playerName';
 import type { ReactNode } from 'react';
 import { roleById } from '../../../shared/roles/catalog';
@@ -17,7 +18,7 @@ type Props = {
   storytellerAction?: NightAction;
   send: SendCommand;
   begin: BeginSelection;
-  now: number;
+  now: RoomTime;
   onContinue(): void;
   interrupted?: boolean;
   picker?: ReactNode;

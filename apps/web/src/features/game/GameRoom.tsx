@@ -1,3 +1,4 @@
+import { createRoomTime } from './roomTime';
 import { playerName } from './text/playerName';
 import { RoleName } from './text/GameText';
 import { canPick, selectionReady } from './selection/types';
@@ -155,7 +156,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   const tableSnapshot = grimoireTable(snapshot);
   const phaseSky = useSkyPhase(snapshot.phase);
   const sky = phaseSky;
-  const [now, setNow] = useState(clock);
+  const now = useMemo(() => createRoomTime(clock()), [clock]);
   const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
   const speechHost = canEditAiSpeech(snapshot);
   const aiHostSettings = snapshot.storytellerKind === 'ai' && snapshot.isRoomHost;
@@ -551,8 +552,18 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       setSelection(value => value === selection ? { ...value, selected: current.selected } : value);
     }
   }, [snapshot, selection]);
-  useEffect(() => { if (!active) return; setNow(clock()); const timer = setInterval(() => { setNow(clock()); try { const result = adapter.dispatch({ type: 'tick' }); if (result) void result.catch(() => {}); } catch { /* A stale timer cannot mutate a completed session. */ } }, 500); return () => clearInterval(timer); }, [adapter, active, clock]);
-  useEffect(() => { if (active) setNow(clock()); }, [snapshot, active, clock]);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => {
+      now.update(clock());
+      try {
+        const result = adapter.dispatch({ type: 'tick' });
+        if (result) void result.catch(() => {});
+      } catch { /* A stale timer cannot mutate a completed session. */ }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [adapter, active, clock, now]);
+  useEffect(() => { if (active) now.update(clock()); }, [snapshot, active, clock, now]);
   useEffect(() => {
     const preserveChat = isCompactViewport && dynamicTab === 'chat' && mobileView === 'dynamic';
     if (previousPhase.current !== snapshot.phase) {

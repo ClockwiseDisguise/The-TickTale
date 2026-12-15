@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { playerName } from '../text/playerName';
 import type { BeginSelection } from '../selection/types';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -43,7 +44,7 @@ function informationValues(form: InformationForm): (number | boolean | string)[]
 }
 
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
-export function TypedDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: number }) {
+export function TypedDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: RoomTime }) {
   const [selection, setSelection] = useState<string | number | boolean>();
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};

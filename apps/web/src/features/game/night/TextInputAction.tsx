@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useId, useState, type ChangeEvent } from 'react';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
@@ -5,7 +6,7 @@ import { ActionFrame } from './ActionFrame';
 import { useActionSubmission } from './useActionDraft';
 
 export function TextInputAction({ action, snapshot, send, now }: {
-  action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: number;
+  action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime;
 }) {
   const [value, setValue] = useState('');
   const countId = useId();

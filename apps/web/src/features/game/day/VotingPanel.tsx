@@ -1,3 +1,4 @@
+import { useDeadlinePassed } from '../roomTime';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Hand, Moon } from 'lucide-react';
 import type { AskConfirm, PanelProps } from '../panels/types';
@@ -58,6 +59,7 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
 }
 
 function Ballot({ snapshot, send, now }: Pick<PanelProps, 'snapshot' | 'send' | 'now'>) {
+  const deadlinePassed = useDeadlinePassed(now, snapshot.deadline || undefined);
   const [deadVote, setDeadVote] = useState(false);
   const me = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const { nomination, butlerVote, dayPolicy } = snapshot;
@@ -70,7 +72,7 @@ function Ballot({ snapshot, send, now }: Pick<PanelProps, 'snapshot' | 'send' | 
   const maxVotes = dayPolicy?.maxVotesPerNomination ?? 1;
   const needsDeadVote = !me.alive && dayPolicy?.consumeDeadVote !== false;
   const deathConsent = deadVote || !!hand?.useDeadVote;
-  const expired = !snapshot.manualProgression && index === nomination.cursor && !!snapshot.deadline && snapshot.deadline <= now;
+  const expired = !snapshot.manualProgression && index === nomination.cursor && deadlinePassed;
   const blocked = confirmed || index < nomination.cursor || expired || snapshot.paused || remoteWriteBlocked(snapshot);
   const cannotRaise = blocked || !maxVotes || butlerVote?.unlocked === false || (needsDeadVote && (me.deadVoteUsed || !deathConsent));
 

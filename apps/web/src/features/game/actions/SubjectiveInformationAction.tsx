@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useState } from 'react';
 import type { GameInformation } from '@ticktale/core';
 import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
@@ -13,7 +14,7 @@ import { informationConstraint } from './informationEffects';
 
 const key = (message: GameInformation) => JSON.stringify(message);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-export function SubjectiveInformationAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: number; begin?: BeginSelection }) {
+export function SubjectiveInformationAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime; begin?: BeginSelection }) {
   const form = action.decision?.subjectiveInformation;
   const fisherman = action.decision?.fishermanAdvice;
   const kind = form?.references[0]?.type;

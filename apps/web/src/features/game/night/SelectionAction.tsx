@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { Check } from 'lucide-react';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
@@ -10,7 +11,7 @@ import { ActionFrame } from './ActionFrame';
 import { canPassSelection, playerSelectionCopy, roleActionPrompt } from '../actions/rolePresentation';
 import { RoundOptions } from './RoundOptions';
 
-export type SelectionActionProps = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number };
+export type SelectionActionProps = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime };
 
 /** One draft, permission and submission flow for single/multiple player and role choices. */
 export function SelectionAction({ action, snapshot, begin, send, now, playerCount }: SelectionActionProps & { playerCount?: number }) {

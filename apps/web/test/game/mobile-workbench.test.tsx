@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 })) {
+function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 }), clock = now) {
   const store = snapshotStore(snapshot);
   store.adapter.chat = {
     history: async () => ({ channel: 'public', entries: [], head: 0, hasMore: false }),
@@ -36,7 +36,7 @@ function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 })) {
     subscribe: () => () => {},
   };
   const view = render(<GameRoom room={{ ...room, viewer: snapshot.viewer }} adapterFactory={() => store.adapter}
-    onLeave={() => {}} onProfile={() => {}} now={now} />);
+    onLeave={() => {}} onProfile={() => {}} now={clock} />);
   return { ...view, ...store };
 }
 function navigation() { return within(screen.getByRole('navigation', { name: '房间主导航' })); }
@@ -68,6 +68,26 @@ it('retains Dreamer role selection through mobile panel switches and live snapsh
   fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
   expect(store.commands.filter(command => command.type === 'answer')).toEqual([{ type: 'answer', actionId: action.id,
     answer: { type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'empath', evilRole: 'imp' } }]);
+});
+
+it('updates the mobile countdown between snapshots and keeps simulation ticks running', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1_000);
+    const view = mount(playerSnapshot({ deadline: 3_000 }), Date.now);
+    const header = view.container.querySelector('.mobile-room-header')!;
+    expect(header.textContent).toContain('00:02');
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(header.textContent).toContain('00:01');
+    act(() => { vi.advanceTimersByTime(1_500); });
+    expect(header.textContent).toContain('00:00');
+    expect(view.commands.filter(command => command.type === 'tick')).toHaveLength(5);
+    act(() => { view.replace(playerSnapshot({ deadline: 8_500 })); });
+    expect(header.textContent).toContain('00:05');
+    view.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('offers five fixed player destinations and keeps phase/countdown visible while changing panels', async () => {

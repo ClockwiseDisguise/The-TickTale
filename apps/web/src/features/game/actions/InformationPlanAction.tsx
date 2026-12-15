@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useMemo, useState } from 'react';
 import type { GameInformation } from '@ticktale/core';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -46,7 +47,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
 }
 
 /** Each message and registration variant is selected from the same server-owned plan. */
-export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: number; begin: BeginSelection }) {
+export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime; begin: BeginSelection }) {
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
   // Older open plans may still contain an arbitrary default; keep their allowed options and IDs.

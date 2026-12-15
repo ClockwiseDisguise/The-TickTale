@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useId, useState } from 'react';
 import type { Command, NightAction, RoomSnapshot } from '../model';
 import type { BeginSelection } from '../selection/types';
@@ -14,7 +15,7 @@ import { playerName } from '../text/playerName';
 import { ROLES } from '../../../shared/roles/catalog';
 
 /** Storyteller-only bounded editors; truth labels never enter player messages. */
-export function SectsDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: number }) {
+export function SectsDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: RoomTime }) {
   const fieldId = useId();
   const [good, setGood] = useState('');
   const [evil, setEvil] = useState('');

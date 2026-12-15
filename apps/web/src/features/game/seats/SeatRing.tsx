@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Armchair, Check, Megaphone, Trophy, WifiOff } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
@@ -17,7 +18,7 @@ import type { SeatNotesMap } from './useSeatNotes';
 import { playerName } from '../text/playerName';
 
 export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes, onOpenPublicClaim }: {
-  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: number; avatars?: boolean; seatView?: SeatView | null;
+  snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: RoomTime; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
   compact?: boolean;
   onSeatViewChange?(view: SeatView): void;

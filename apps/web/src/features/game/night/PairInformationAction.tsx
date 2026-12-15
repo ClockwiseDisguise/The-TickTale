@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { Moon, Send } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -8,7 +9,7 @@ import type { SendCommand } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { ActionFrame } from './ActionFrame';
 
-export function PairInformationAction({ action, snapshot, host, begin, send, now }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; now?: number }) {
+export function PairInformationAction({ action, snapshot, host, begin, send, now }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; now?: RoomTime }) {
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked || snapshot.paused;
   const choice = action.informationChoice;

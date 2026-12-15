@@ -10,11 +10,6 @@ import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SE
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
 import { transitionAuth } from '../../features/account/authTransition';
-import { ProfilePage } from '../../features/account/ProfilePage';
-import { SettingsPage } from '../../features/account/SettingsPage';
-import { FriendsPage } from '../../features/friends/FriendsPage';
-import { AboutPage } from '../../features/about/AboutPage';
-import { WelcomePage } from '../../features/welcome/WelcomePage';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
 import { loadWikiPage } from '../../features/lobby/preloadPages';
 import { useLobbyView } from '../../features/lobby/lobbyView';
@@ -24,6 +19,11 @@ import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
 import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory';
 
+const ProfilePage = lazy(() => import('../../features/account/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const SettingsPage = lazy(() => import('../../features/account/SettingsPage').then(module => ({ default: module.SettingsPage })));
+const FriendsPage = lazy(() => import('../../features/friends/FriendsPage').then(module => ({ default: module.FriendsPage })));
+const AboutPage = lazy(() => import('../../features/about/AboutPage').then(module => ({ default: module.AboutPage })));
+const WelcomePage = lazy(() => import('../../features/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const WikiPage = lazy(() => loadWikiPage().then(module => ({ default: module.WikiPage })));
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
 const ScriptWorkshopPage = lazy(() => import('../../features/scripts/ScriptWorkshopPage').then(module => ({ default: module.ScriptWorkshopPage })));
@@ -203,21 +203,23 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const clockPage = page === 'lobby-2d' || (page === 'lobby' && !lobby3D);
   return <div className="account-shell">
     {(authPage || (profile && page !== 'welcome' && !lobby3D)) && <AppHeader profile={profile} onHome={() => navigate(authPage ? 'login' : 'lobby')} onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
-    {authPage || clockPage ? <LobbyHome profile={authPage ? null : profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume}
-      authForm={authPage && <AuthForm registration={page === 'register'} invitationParams={invitationParams} onLogin={login} onNavigate={next => transitionAuth(next, () => navigate(next))} notify={notify} />}
-    /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
-      {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
-      {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
-        onBack={goBack} onStay={() => finishWelcome('lobby')} />}
-      {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={goBack} /></Suspense>}
-      {page === 'identity' && <IdentityPage onNavigate={navigate} onBack={goBack} />}
-      {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
-      {page === 'scripts' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在进入剧本工坊…" fill /></main>}><ScriptWorkshopPage onHome={goBack} /></Suspense>}
-      {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
-      {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
-      {page === 'profile' && <ProfilePage profile={profile} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
-      {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} />}
-    </> : null}
+    <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在加载…" fill /></main>}>
+      {authPage || clockPage ? <LobbyHome profile={authPage ? null : profile} onNavigate={navigate} onEnterSinglePlayer={onEnterSinglePlayer} activeRoom={activeRoom} onResume={resume}
+        authForm={authPage && <AuthForm registration={page === 'register'} invitationParams={invitationParams} onLogin={login} onNavigate={next => transitionAuth(next, () => navigate(next))} notify={notify} />}
+      /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
+        {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
+        {page === 'welcome' && <WelcomePage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={profile.tutorialSeen !== true}
+          onBack={goBack} onStay={() => finishWelcome('lobby')} />}
+        {page === 'admin' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={profile} onHome={goBack} /></Suspense>}
+        {page === 'identity' && <IdentityPage onNavigate={navigate} onBack={goBack} />}
+        {page === 'friends' && <FriendsPage key={profile.id} profile={profile} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
+        {page === 'scripts' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在进入剧本工坊…" fill /></main>}><ScriptWorkshopPage onHome={goBack} /></Suspense>}
+        {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
+        {(page === 'create' || page === 'join') && <RoomForm key={page} creating={page === 'create'} profile={profile} onNavigate={navigate} onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
+        {page === 'profile' && <ProfilePage profile={profile} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
+        {page === 'settings' && <SettingsPage profile={profile} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} />}
+      </> : null}
+    </Suspense>
     {resumePrompt && activeRoom && <Modal title="对局尚未结束" onClose={stayInLobby} footer={<><button type="button" className="button button--ghost" onClick={stayInLobby}>留在大厅</button><button type="button" className="button button--primary" onClick={resume}>返回对局<ArrowRight size={16} /></button></>}><p>你有一场进行中的对局，是否立即返回？</p><p className="muted">{activeRoom.title} · 房间 {activeRoom.id}</p><p className="muted">暂留大厅不会退出房间，随时可重返对局。</p></Modal>}
     {logoutStep > 0 && <Modal title={logoutStep === 2 ? '确认离开未结束的对局？' : '确认退出登录？'} onClose={() => setLogoutStep(0)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutStep(0)}>取消</button><button type="button" className="button button--danger" onClick={() => activeRoom && logoutStep === 1 ? setLogoutStep(2) : logout()}><LogOut size={16} />确认</button></>}><p>{logoutStep === 2 ? '你正在对局中，此时登出将视为离线。确认退出？' : '确认退出当前账号？'}</p></Modal>}
   </div>;

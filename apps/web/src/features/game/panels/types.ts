@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import type { RoomEntry } from '../../../shared/types';
 import type { Command, RoomSnapshot } from '../model';
 import type { BeginSelection } from '../selection/types';
@@ -10,5 +11,5 @@ export interface PanelProps {
   snapshot: RoomSnapshot;
   send: SendCommand;
   begin: BeginSelection;
-  now: number;
+  now: RoomTime;
 }

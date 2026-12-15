@@ -1,3 +1,4 @@
+import { useDeadlinePassed, type RoomTime } from '../roomTime';
 import { useActionSubmission } from './useActionDraft';
 import { TypedDecisionAction } from './TypedDecisionAction';
 import { TextInputAction } from './TextInputAction';
@@ -30,7 +31,7 @@ import { confirmationPresentation, storytellerInformationState } from '../action
 import { ActionIcon } from './ActionIcon';
 import { GameText, RoleName } from '../text/GameText';
 
-type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: number };
+type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime };
 function ChoiceCard({ action, snapshot, send, now }: Props) {
   const decision = action.decision;
   const submission = useActionSubmission(action, snapshot);
@@ -100,9 +101,9 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const liveGrimoire = content?.type === 'grimoireReceipt' && !content.completed && snapshot.grimoire?.id
     && (snapshot.viewer !== 'storyteller' || String(snapshot.grimoire.actorSeat) === action.actorId) ? snapshot.grimoire : undefined;
   const grimoireBlocked = remoteWriteBlocked(snapshot);
+  const timedOut = useDeadlinePassed(now, liveGrimoire?.deadline);
   if (liveGrimoire) {
     const actorLabel = source ? playerName(source.number, source.name) : `${liveGrimoire.actorSeat}号`;
-    const timedOut = liveGrimoire.deadline !== undefined && now >= liveGrimoire.deadline;
     const isHost = snapshot.viewer === 'storyteller';
     const grimoirePrompt = isHost ? '等待玩家查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
     const grimoireBody = isHost

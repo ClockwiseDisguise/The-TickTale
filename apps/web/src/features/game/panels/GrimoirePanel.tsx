@@ -1,3 +1,4 @@
+import { useDeadlinePassed, type RoomTime } from '../roomTime';
 import { useState } from 'react';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -11,8 +12,9 @@ import { useActionSubmission } from '../night/useActionDraft';
 import { BookOpen } from 'lucide-react';
 import { GameText } from '../text/GameText';
 
-export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapshot; send: SendCommand; now: number }) {
+export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapshot; send: SendCommand; now: RoomTime }) {
   const display = snapshot.grimoire;
+  const timedOut = useDeadlinePassed(now, display?.deadline);
   if (!display) return null;
   const host = isStoryteller(snapshot), blocked = remoteWriteBlocked(snapshot);
   const command = (type: 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait') => send({ type, id: display.id });
@@ -21,12 +23,12 @@ export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapsh
     <p role="status">{display.state === 'awaiting' ? '等待说书人确认' : host ? '等待玩家查看完毕' : '说书人已准备好魔典'}</p>
     {!host && <button className="button button--primary" disabled={blocked || display.state === 'awaiting'} onClick={() => command(display.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen')}>{display.state === 'viewing' ? '收起' : '查看魔典'}</button>}
     {display.id && <button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireFinish')}>{host ? '结束展示' : '查看完毕'}</button>}
-    {host && display.id && <><p className="muted">{display.deadline !== undefined && now >= display.deadline ? '等待已超时，请继续等待或结束展示。' : '玩家未看完前不会推进下一行动。'}</p><button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireWait')}>继续等待</button></>}
+    {host && display.id && <><p className="muted">{timedOut ? '等待已超时，请继续等待或结束展示。' : '玩家未看完前不会推进下一行动。'}</p><button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireWait')}>继续等待</button></>}
   </section>;
 }
 
 /** One decision-local draft, discarded when the approval card unmounts. */
-export function GrimoirePreparation({ decision, snapshot, send, begin, action, now }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; action?: NightAction; now?: number }) {
+export function GrimoirePreparation({ decision, snapshot, send, begin, action, now }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; action?: NightAction; now?: RoomTime }) {
   const form = decision.grimoire!;
   const current: NightAction = action ?? {id:decision.id,actorId:String(decision.actorSeat ?? ''),roleId:snapshot.roles.find(role=>role.id===decision.roleId)?.icon ?? '',mode:'M3',stage:'decision',status:'active',decision,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[]};
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));

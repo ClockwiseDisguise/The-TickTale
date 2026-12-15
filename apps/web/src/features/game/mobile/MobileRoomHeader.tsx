@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, Dices } from 'lucide-react';
 import { AccountMenu, type AccountMenuProps } from '../../../app/shell/AppHeader';
@@ -6,7 +7,7 @@ import { Clock } from '../panels/Clock';
 import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 
 export function MobileRoomHeader({ title, snapshot, now, control, details, settings, account, onLeave, blocked, onOpenRoomSettings, roomSettingsActive }: {
-  title: string; snapshot: RoomSnapshot; now: number; control?: ReactNode; details: ReactNode; settings: ReactNode;
+  title: string; snapshot: RoomSnapshot; now: RoomTime; control?: ReactNode; details: ReactNode; settings: ReactNode;
   account?: AccountMenuProps; onLeave(): void; blocked: boolean;
   onOpenRoomSettings?(): void; roomSettingsActive?: boolean;
 }) {

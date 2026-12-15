@@ -1,3 +1,4 @@
+import { useRoomTime, type RoomTime } from '../roomTime';
 import type { CSSProperties, ReactNode } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -10,15 +11,16 @@ import type { BeginSelection } from '../selection/types';
 /** Private review and server-published ceremony share one entry point. */
 export function DeclarationFlowDialog({ snapshot, presentation, review, outcome, send, now, onContinue, processingAction, begin, picker }: {
   snapshot: RoomSnapshot; presentation?: RoomSnapshot['declarationPresentation']; review?: RoomSnapshot['pendingDeclarationReview'];
-  outcome?: RoomSnapshot['declarationReviewResult']; send: SendCommand; now: number; onContinue(): void;
+  outcome?: RoomSnapshot['declarationReviewResult']; send: SendCommand; now: RoomTime; onContinue(): void;
   processingAction?: NightAction; begin?: BeginSelection; picker?: ReactNode;
 }) {
+  const revealTime = useRoomTime(now, time => presentation?.stage === 'revealing' ? Math.min(time, presentation.revealAt) : 0);
   if (!presentation) return <DeclarationReviewDialog snapshot={snapshot} review={review} outcome={outcome} send={send} onContinue={onContinue} processingAction={processingAction} begin={begin} picker={picker} now={now} />;
-  const progress = Math.max(0, Math.min(1, (now - presentation.startedAt) / (presentation.revealAt - presentation.startedAt)));
+  const progress = Math.max(0, Math.min(1, (revealTime - presentation.startedAt) / (presentation.revealAt - presentation.startedAt)));
   return <Modal title="公开声明" dismissible={false} onClose={() => {}} footer={presentation.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration" data-publication-stage={presentation.stage}>
       <DeclarationSummary actor={presentation.actor} claim={presentation.claim} snapshot={snapshot} />
-      {presentation.stage === 'revealing' ? <div className="declaration-reveal" style={{ '--declaration-progress': progress } as CSSProperties}><span aria-hidden="true" /><p role="status">{now >= presentation.revealAt ? '正在同步结果…' : '正在揭示结果…'}</p></div>
+      {presentation.stage === 'revealing' ? <div className="declaration-reveal" style={{ '--declaration-progress': progress } as CSSProperties}><span aria-hidden="true" /><p role="status">{revealTime >= presentation.revealAt ? '正在同步结果…' : '正在揭示结果…'}</p></div>
         : <p className="game-callout" role="status">{presentation.resultText}</p>}
       {snapshot.network.connection !== 'connected' && <p role="status">连接中断，恢复后同步公开结果。</p>}
     </div>

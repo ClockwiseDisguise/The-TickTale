@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import { useEffect, useState } from 'react';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
@@ -21,7 +22,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
   processingAction?: NightAction;
   send: SendCommand;
   begin: BeginSelection;
-  now: number;
+  now: RoomTime;
 }) {
   const details = snapshot.declarationReviewDetails;
   const plan = details?.registrationPlan;

@@ -1,3 +1,4 @@
+import type { RoomTime } from '../roomTime';
 import type { ReactNode } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot } from '../model';
@@ -17,7 +18,7 @@ type Props = {
   processingAction?: NightAction;
   begin?: BeginSelection;
   picker?: ReactNode;
-  now?: number;
+  now?: RoomTime;
 };
 
 export function DeclarationReviewDialog({ snapshot, review, outcome, send, error, onContinue, processingAction, begin, picker, now = Date.now() }: Props) {
