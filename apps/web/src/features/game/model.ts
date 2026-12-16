@@ -76,7 +76,7 @@ export interface GameSnapshot {
   rolesDealt?: boolean;
   network: { connection: 'connecting' | 'connected' | 'disconnected'; busy: boolean; error?: string; commandFailure?: number; enabledRoleIds: string[] };
   interactionRules?: GameDto['interactionRules'];
-  script: ScriptDto | null; roles: RoleDto[]; setupChoices: { seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];
+  script: ScriptDto | null; roles: RoleDto[]; setupChoices: { kind?: 'seat'; seat: number; id: string; prompt: string; candidates: string[]; value?: string }[]; storytellerControl?: GameDto['storytellerControl'];
   nightInformation?: NightInformation[];
   actionHistory?: NightAction[];
   viewer: RoomEntry['viewer']; phase: Phase; dayStage: DayStage; round: number; scriptId: string; seats: Seat[]; selfSeatId?: string;

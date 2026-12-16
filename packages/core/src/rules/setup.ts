@@ -457,6 +457,7 @@ function scriptRequirementGaps(script: SetupScript, registry: CharacterRegistry)
     const character = registry.get(role);
     if (!character) continue;
     for (const requirement of character.setup?.requirements ?? []) {
+      if (requirement.kind === 'seat') continue;
       let candidates: readonly RoleId[];
       try {
         candidates = requirement.candidates({ scriptRoles: script.roles, seats: [], registry });

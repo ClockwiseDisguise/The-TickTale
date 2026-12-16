@@ -30,10 +30,18 @@ export interface SetupRequirement {
   readonly optional?: true;
   /** 稳定键，按座位存进 `choices`，例如酒鬼的 `'disguise'`。 */
   readonly id: string;
-  readonly kind: 'role';
+  readonly kind: 'role' | 'seat';
+  readonly applies?: (view: SetupCandidateView) => boolean;
   readonly prompt: string;
   /** 同步纯函数；返回空数组表示当前配置下无解。 */
   readonly candidates: (view: SetupCandidateView) => readonly RoleId[];
+}
+
+/** The editor, random dealer and validator must ask the same questions. */
+export function setupRequirements(role: RoleId, view: SetupCandidateView): readonly SetupRequirement[] {
+  const declared = view.registry.get(role)?.setup?.requirements;
+  if (!Array.isArray(declared)) return [];
+  return declared.filter(requirement => !requirement.applies || requirement.applies(view));
 }
 
 export interface SetupModifier {

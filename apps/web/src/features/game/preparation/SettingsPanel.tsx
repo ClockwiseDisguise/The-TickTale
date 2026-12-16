@@ -5,7 +5,7 @@ import { ChevronRight, Dices, Moon } from 'lucide-react';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
-import { RoleSelection } from '../selection/SelectionChoices';
+import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { hasSeatRoleChoice } from '../seats/perceivedRole';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
@@ -99,8 +99,9 @@ function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
   const blocked = remoteWriteBlocked(snapshot);
   const value = choice.value && choice.candidates.includes(choice.value) ? choice.value : undefined;
+  const Selection = choice.kind === 'seat' ? PlayerSelection : RoleSelection;
   return <div data-selection-form>
-    <RoleSelection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
+    <Selection snapshot={snapshot} begin={begin} eligible={choice.candidates} selected={value ? [value] : []}
       currentCandidates={state => isStoryteller(state) && state.phase === 'setup' && !state.rolesDealt
         ? state.setupChoices.find(item => item.seat === choice.seat && item.id === choice.id)?.candidates ?? [] : []}
       label={`${playerName(choice.seat, snapshot.seats.find(seat => seat.number === choice.seat)?.name)} · ${choice.prompt}`} disabled={blocked}

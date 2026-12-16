@@ -1,6 +1,7 @@
 import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { RandomSource } from '../ports/random-source.js';
+import { setupRequirements } from '../plugin/character-plugin.js';
 import { outsiderChoicesFromPresets, poolPlans, validateSetup } from './setup.js';
 import type { SetupScript, SetupSeatWithOutsiderAdjustment } from './setup.js';
 
@@ -24,7 +25,7 @@ export function randomSetupPresets(script: SetupScript, count: number, registry:
       const view = { seats: presets, scriptRoles: script.roles, registry };
       for (const preset of presets) {
         const choices: Record<string, RoleId> = {};
-        for (const requirement of registry.get(preset.role)?.setup?.requirements ?? []) {
+        for (const requirement of setupRequirements(preset.role, view)) {
           const candidates = requirement.candidates(view);
           if (candidates.length) choices[requirement.id] = preset.choices?.[requirement.id] ?? random.pick(candidates);
         }

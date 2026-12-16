@@ -8,7 +8,15 @@ import type { SetupModifier } from '@ticktale/core';
  * 不认识这些官方角色 id。初始认知、首夜选择与信息送达不属于此处。
  */
 export const characterSetupModifiers = {
-  bountyhunter: { rules: ['one-evil-townsfolk'] }, // 赏金猎人
+  bountyhunter: {
+    rules: ['one-evil-townsfolk'],
+    requirements: [{
+      id: 'evilTownsfolk', kind: 'seat', prompt: '请选择一名成为邪恶阵营的镇民',
+      applies: view => !view.seats.some(player => view.registry.get(player.role)?.setup?.deferredMinionSetup),
+      candidates: view => view.seats.filter(player => view.registry.get(player.role)?.team === 'townsfolk')
+        .map(player => String(player.seat)),
+    }],
+  },
   balloonist: { outsiderDelta: [0, 1] }, // 气球驾驶员，由宿主显式选择
   huntsman: { extraRoles: ['damsel'] }, // 巡山人
   choirboy: { extraRoles: ['king'] }, // 唱诗男孩（镇民）

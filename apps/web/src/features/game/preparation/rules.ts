@@ -1,5 +1,5 @@
 import { createCharacterRegistry, officialCharacters } from '@ticktale/characters';
-import { expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
+import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
 import type { CharacterRegistry, SetupPreset } from '@ticktale/core';
 import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from '@ticktale/protocol';
 
@@ -25,7 +25,8 @@ export function preparationChoices(draft: PreparationDraft, registry: CharacterR
     const options = outsiderAdjustmentAlternatives(preset.role, registry, view, preset.choices);
     return { ...preset,
       ...(options ? { outsiderAdjustmentOptions: [...options] } : {}),
-      requirements: (registry.get(preset.role)?.setup?.requirements ?? []).map(requirement => ({
+      requirements: setupRequirements(preset.role, view).map(requirement => ({
+        ...(requirement.kind === 'seat' ? { kind: 'seat' as const } : {}),
         id: requirement.id, prompt: requirement.prompt, candidates: [...requirement.candidates(view)],
         ...(preset.choices?.[requirement.id] ? { value: preset.choices[requirement.id] } : {}),
       })),

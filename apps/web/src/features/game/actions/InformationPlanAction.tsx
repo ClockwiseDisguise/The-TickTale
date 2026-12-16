@@ -37,7 +37,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
     case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
     case 'demonVoted': return `关于今天有无恶魔投票，要怎样回答${role}？`;
     case 'minionNominated': return `关于今天有无爪牙提名，要怎样回答${role}？`;
-    case 'evilNeighborPairs': return `要告诉${role}相邻的邪恶玩家有几对？`;
+    case 'evilNeighborPairs': return `要告诉${role}有几对相邻的邪恶玩家？`;
     case 'evilNeighborCount': return `要告诉${role}存活邻座中有几名邪恶玩家？`;
     case 'demonMinionDistance': return `要告诉${role}恶魔与最近爪牙的距离是多少？`;
     case 'deadEvilCount': return `要告诉${role}死亡玩家中有几名邪恶玩家？`;
@@ -84,6 +84,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const receipt = option && informationContent(option.message, { id: action.id, channel: 'ability', messageType: option.message.type, sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: renderInformation(option.message, name) });
   // A selected scalar is already its own preview. Keep the targets for paired answers.
   const showPreview = !tokenChoice || (hasCompactPlanChoices(form.plan.options) && !!receipt?.playerIds.length);
+  const previewOnly = form.plan.options.length === 1 && !!option && showPreview;
   const reference = action.decision?.reference ?? action.cardReference;
   const role = roleName(action.roleId);
   const planEffects = informationPlanEffects(form, reference, option, chosenVariant, role, roleName, name);
@@ -95,13 +96,13 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}>确认发送</button>}>
     <div className="action-plan-choice">
-    {form.plan.options.length === 1 && !tokenChoice && option ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
+    {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
     {paginate && <label className="field"><span>搜索告知信息</span><input type="search" value={search} disabled={submission.blocked} placeholder="按玩家、角色或信息内容搜索" onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}
     <fieldset className="action-radio-list"><legend>实际告知</legend>{visible.map(({option:value,label}) => <label key={value.id}><input type="radio" name={`${action.id}:message`} disabled={submission.blocked} checked={option?.id === value.id} onChange={() => setOption(value.id)} /><span>{label}</span></label>)}</fieldset>
     {paginate && <nav className="information-plan__pagination" aria-label="信息候选分页"><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>上一页</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>下一页</button></div></nav>}
     {option && paginate && <p>已选信息：{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}
-    {((showPreview && receipt) || example?.type === 'demonAmongTwo') && <><div className="information-plan__divider" />
+    {((showPreview && receipt) || example?.type === 'demonAmongTwo') && <>{!previewOnly && <div className="information-plan__divider" />}
       {receipt ? <InformationContent info={receipt} seats={snapshot.seats} showDescription={!!receipt.empty} />
         : example?.type === 'demonAmongTwo' && <ChoiceResultCard label="告知预览" seats={snapshot.seats}
           playerIds={example.players.map(player => snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat))}

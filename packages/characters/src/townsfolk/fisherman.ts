@@ -1,5 +1,5 @@
 import type { CharacterPlugin, GameInformation, PluginContext } from '@ticktale/core';
-import { forcedFalseInformation, impaired } from '../ability/ability.js';
+import { forcedFalseInformation, impaired, impairmentCause } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { validateFakeInfo } from '../validation/fake-info.js';
 import { actualDayUse, knowledgeWindow, privateVisitStages } from '../ability/day-knowledge.js';
@@ -30,7 +30,7 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
         truthPolicy === 'helpful' ? '建议必须有助本阵营获胜。' : truthPolicy === 'unhelpful' ? '涡流要求建议不能有助本阵营获胜，可以是无用建议。' : '醉酒或中毒时建议可好可坏。'}`,
       form: { type: 'fishermanAdvice', alignment: ctx.self.alignment, truthPolicy, maxLength: 4096 },
       schema,
-      reference: { alignment: ctx.self.alignment, truthPolicy },
+      reference: { alignment: ctx.self.alignment, truthPolicy, ...(truthPolicy === 'unrestricted' ? { impairment: impairmentCause(ctx) ?? null } : {}) },
     });
     if (!ctx.ability.active || !ctx.self.alive) return;
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, fisherman: 0 }; });

@@ -80,7 +80,7 @@ const SETUP_FIELDS: readonly string[] = ['noStartingDemon', 'deferDemonNeighbor'
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
 
-const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates', 'optional'];
+const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates', 'optional', 'applies'];
 
 /** 挡一下笔误写出来的大偏移 —— 5～15 人的局根本吃不下这么多。 */
 const MAX_ABS_SETUP_DELTA = 5;
@@ -685,12 +685,15 @@ function validateRequirements(
     } else {
       seen.add(requirement.id);
     }
-    if (requirement.kind !== 'role') {
-      add(issues, `${requirementPath}.kind`, 'invalid-setup-requirement', "requirement kind must be 'role'");
+    if (requirement.kind !== 'role' && requirement.kind !== 'seat') {
+      add(issues, `${requirementPath}.kind`, 'invalid-setup-requirement', "requirement kind must be 'role' or 'seat'");
     }
       if (requirement.optional !== undefined && requirement.optional !== true) add(issues, `${requirementPath}.optional`, 'invalid-setup-requirement', 'optional must be true');
     if (!isValidIdentifier(requirement.prompt)) {
       add(issues, `${requirementPath}.prompt`, 'invalid-setup-requirement', 'requirement prompt must be a non-empty trimmed string');
+    }
+    if (requirement.applies !== undefined && typeof requirement.applies !== 'function') {
+      add(issues, `${requirementPath}.applies`, 'invalid-setup-requirement', 'applies must be a function');
     }
     if (typeof requirement.candidates !== 'function') {
       add(issues, `${requirementPath}.candidates`, 'invalid-setup-requirement', 'requirement candidates must be a function');

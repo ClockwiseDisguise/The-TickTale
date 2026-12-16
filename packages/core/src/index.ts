@@ -300,7 +300,7 @@ export type {
   SetupRequirement,
   SetupRule,
 } from './plugin/character-plugin.js';
-export { SETUP_RULES } from './plugin/character-plugin.js';
+export { SETUP_RULES, setupRequirements } from './plugin/character-plugin.js';
 export { assertGameSetup, GameSetupError, validateGameSetup } from './rules/setup.js';
 export type {
   GameSetupInput,

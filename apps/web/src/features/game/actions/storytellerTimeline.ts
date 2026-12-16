@@ -4,7 +4,7 @@ import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
 import { playerName } from '../text/playerName';
 import { roleById } from '../../../shared/roles/catalog';
-import { resolveOwnerRoleId } from './abilityOwnership';
+import { isPerceivedOwner, resolveOwnerRoleId } from './abilityOwnership';
 
 export type StorytellerTimelineItem = {
   /** The first visible step stays mounted while the current command changes. */
@@ -263,6 +263,25 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
     const source = death && typeof outcome.sourceSeat === 'number'
       ? seats.find(seat => seat.number === outcome.sourceSeat)?.id ?? String(outcome.sourceSeat) : undefined;
     const parent = source && key ? anchors.get(JSON.stringify([key, source])) ?? anchor : anchor;
+    // A passive reaction to the selected target explains the original decision.
+    // Keep the separate identity receipt when the target actually changes team.
+    if (status && !a.decisionType && a.groupId && outcome.abilityKey === 'chosen' && outcome.outcome === 'effective'
+      && typeof outcome.targetSeat === 'number' && a.relatedEvents?.some(value => {
+        const effect = record(value);
+        return effect.type === 'effect.changed' && effect.targetSeat === outcome.targetSeat && effect.kind === 'drunk' && effect.state === 'active';
+      })) {
+      const chooser = seats.find(seat => seat.number === outcome.targetSeat)?.id ?? String(outcome.targetSeat);
+      const choice = result.findLast(({ action }) => action.groupId === a.groupId && action.phaseKey === a.phaseKey
+        && action.actorId === chooser && action.targets.includes(a.actorId));
+      if (choice) {
+        const actor = seats.find(seat => seat.id === a.actorId);
+        const target = actor ? `${actor.number}号` : `${a.actorId}号`;
+        const cause = `今晚首次选中${target}（${roleById(a.roleId)?.name ?? '目标'}），选择者醉酒，本次行动无效。`;
+        choice.action = { ...choice.action, effects: choice.action.effects?.filter(text => text !== '该玩家醉酒，这次行动不会生效。') };
+        appendOutcome(choice, item, undefined, [cause]);
+        continue;
+      }
+    }
     if (a.stage === 'complete' && !a.decision && a.status === 'done') {
       if (record(a.cardReference).action === 'accept-nomination') continue;
       if (status && !a.decisionType && a.actionId && a.relatedEvents?.some(e => record(e).type === 'identity.changed')
@@ -344,7 +363,7 @@ export function storytellerTimelineGroups(timeline: readonly StorytellerTimeline
       const actorTitle = item.actorId === '0' ? '说书人' : actor ? playerName(actor.number, actor.name) : undefined;
       const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, secretSeats);
       const ownerRole = ownerRoleId ? roleById(ownerRoleId) : undefined;
-      const abilityRole = ownerRole ? roleById(item.roleId) : undefined;
+      const abilityRole = ownerRole && !isPerceivedOwner(ownerRoleId) ? roleById(item.roleId) : undefined;
       const label = item.queueLabel ?? (ownerRole && abilityRole ? `${ownerRole.name}·${abilityRole.name}` : ownerRole?.name)
         ?? (!roleById(item.roleId) && item.choiceContext ? item.choiceContext : nightActionName(item));
       const roleId = item.queueRoleId ?? ownerRole?.id ?? item.roleId;

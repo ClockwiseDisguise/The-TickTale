@@ -20,10 +20,11 @@ export function informationConstraint(policy: unknown, message: GameInformation 
     return `涡流在场，这次必须给出错误的${numeric ? '数字' : '信息'}。`;
   }
   if (policy !== 'unrestricted' && policy !== 'malady') return;
-  const cause = impairment === 'poisoned' ? `${role}中毒，` : impairment === 'drunk' ? `${role}醉酒，`
+  const cause = impairment === 'poisoned' ? `${role}中毒，` : impairment === 'drunk' ? '该玩家醉酒，'
     : impairment === 'simulated' ? '该玩家并未真正拥有这项能力，' : '';
   if (message?.type === 'fishermanAdvice' || alignment) return `${cause}这条建议不必有助于${team}获胜。`;
   if (subjective) return `${cause}这次告知的答案可以与判断相同或不同。`;
+  if (impairment === 'drunk') return '该玩家醉酒，本次可以给出错误信息。';
   return `${cause}这次可以给出任意可选${numeric ? '数字' : '信息'}。`;
 }
 

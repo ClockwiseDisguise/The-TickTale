@@ -48,7 +48,17 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     draft.rolePresets = draft.rolePresets.flatMap(preset => {
       const id = previousIds[preset.seat - 1];
       const seat = id === undefined ? undefined : nextSeats.get(id);
-      return seat === undefined ? [] : [{ ...preset, seat }];
+      if (seat === undefined) return [];
+      const choices = { ...preset.choices };
+      for (const requirement of registry.get(preset.role)?.setup?.requirements ?? []) {
+        const value = choices[requirement.id];
+        if (requirement.kind !== 'seat' || !value) continue;
+        const target = previousIds[Number(value) - 1];
+        const next = target && nextSeats.get(target);
+        if (next) choices[requirement.id] = String(next);
+        else delete choices[requirement.id];
+      }
+      return [{ ...preset, seat, choices }];
     });
     draft.seatIds = [...nextIds];
     draft.seatCount = next.room.seatCount;

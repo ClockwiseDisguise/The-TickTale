@@ -76,11 +76,17 @@ export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<numb
     }
     for (const [view, seats] of views) parts.push(names(seats) + view);
   }
+  const bluffs = new Map<string, number[]>();
   for (const { recipientSeat, actualMessage } of receipts) {
-    if (actualMessage.type !== 'demonBluffs' || !actualMessage.bluffs.length) continue;
-    const role = roles.get(recipientSeat);
-    const who = demons.length === 1 && role ? journalRoleName(role) : label(recipientSeat);
-    parts.push(`${who}可以伪装成${actualMessage.bluffs.map(journalRoleName).join('、')}`);
+    if (actualMessage.type !== 'demonBluffs') continue;
+    const text = actualMessage.bluffs.length ? (teams.length ? '可以伪装成' : '得知，伪装角色是') + actualMessage.bluffs.map(journalRoleName).join('、') : '未获得伪装角色';
+    const seats = bluffs.get(text) ?? [];
+    if (!seats.includes(recipientSeat)) seats.push(recipientSeat);
+    bluffs.set(text, seats);
+  }
+  for (const [text, seats] of bluffs) {
+    const role = seats.length === 1 && demons.length === 1 && demons[0] === seats[0] ? roles.get(seats[0]!) : undefined;
+    parts.push((role ? journalRoleName(role) : names(seats)) + text);
   }
   return parts.join('，') + '。';
 }

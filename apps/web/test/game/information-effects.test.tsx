@@ -67,6 +67,21 @@ it('checks the delivered result on replay and does not copy the information pena
   expect(read()).toEqual([]);
 });
 
+it('names the Drunk as the actor and explains the perceived Chef role only to the storyteller', () => {
+  const action = { ...targetAction('Chef'), ownerRoleId: 'Drunk' };
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
+    reference: { reason: 'malady', impairment: 'drunk' }, informationPlan: { type: 'informationPlan', registrationVariants: [],
+      plan: { id: 'plan', actionId: action.id, revision: 1, defaultVariantByOption: {},
+        options: [0, 1].map(count => ({ id: String(count), message: { type: 'evilNeighborPairs', count }, registrationVariantIds: [] })) } } };
+  const props = { action, send: () => true, begin: () => {}, now: 0 };
+  const view = render(<ActionCard {...props} host snapshot={hostSnapshot()} />);
+  expect(screen.getByRole('heading').textContent).toBe('酒鬼');
+  expect(view.container.textContent).toContain('1号玩家以为自己是厨师。要告诉他有几对相邻的邪恶玩家？');
+  expect(effects()).toBe('该玩家醉酒，本次可以给出错误信息。');
+  view.rerender(<ActionCard {...props} host={false} snapshot={playerSnapshot()} />);
+  expect(view.container.textContent).not.toMatch(/酒鬼|醉酒|以为/);
+});
+
 it('keeps the Steward prompt neutral when Vortox requires false information', () => {
   const action = targetAction('Steward');
   action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
@@ -88,7 +103,8 @@ it('keeps Mathematician evidence beside the single ruling and out of player view
   expect(effects()).toBe(none);
   expect(screen.getByLabelText('计数依据').textContent).toMatch(/玩家2.*玩家3.*待裁定.*需核对保护效果/);
   fireEvent.click(screen.getByRole('radio', { name: '1 人' }));
-  expect(screen.getAllByText('1 人')).toHaveLength(1);
+  expect(screen.getAllByRole('radio', { name: '1 人', checked: true })).toHaveLength(1);
+  expect(screen.getByRole('radio', { name: '1 人' }).parentElement?.textContent).toBe('1');
   view.rerender(<ActionCard {...props} host={false} snapshot={playerSnapshot()} />);
   expect(view.container.textContent).toBe('');
 });

@@ -22,7 +22,6 @@ async function calculate(ctx: NightContext): Promise<void> {
     // abilities still require the storyteller's judgment; status flags alone are never evidence.
     const answer = await decideSubjectiveInformation(ctx, { label: '数学家', prompt: '数学家：自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？',
       references, defaultReference: truth, referenceContext: { reason: 'mathematician', candidates,
-        ...(ctx.ability.mode === 'simulated' ? { impairment: 'simulated' } : {}),
         evidence: JSON.parse(JSON.stringify(evidence)), uncertainty: JSON.parse(JSON.stringify(uncertainty)), truth } });
     await deliverSubjectiveInformation(ctx, answer, candidates);
   });

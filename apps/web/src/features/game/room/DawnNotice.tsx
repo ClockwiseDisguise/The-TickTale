@@ -62,12 +62,15 @@ export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, activ
 export function DawnDialog({ snapshot, onClose }: { snapshot: RoomSnapshot; onClose(): void }) {
   const { seats, dawn, journal } = snapshot;
   const deathIds = dawn?.deathIds ?? [];
+  const announcedDeath = journal.some(({ audience, day, phase, event }) =>
+    audience.kind === 'public' && day + 1 === dawn?.day && phase === 'night'
+    && event.type === 'life.announced' && event.atDawn === false && !event.alive);
   // Only public dawn announcements can reveal a revival, never the private night state.
   const revived = journal.flatMap(({ audience, day, event }) =>
     audience.kind === 'public' && day === dawn?.day && event.type === 'life.announced' && event.atDawn && event.alive
       ? [String(event.seat)] : []);
   return <Modal period="day" title={GAME_COPY.dawn.title} onClose={onClose} footer={<button className="button button--primary" onClick={onClose}>{GAME_COPY.dawn.confirm}</button>}>
-    {!deathIds.length && !revived.length && <p className="dawn-no-deaths dawn-receipt">{GAME_COPY.dawn.noDeaths}</p>}
+    {!deathIds.length && !revived.length && <p className="dawn-no-deaths dawn-receipt">{announcedDeath ? '昨夜没有其他人死亡' : GAME_COPY.dawn.noDeaths}</p>}
     {[
       { ids: deathIds, intro: GAME_COPY.dawn.deathsIntro, label: GAME_COPY.dawn.deathsLabel },
       { ids: revived, intro: GAME_COPY.dawn.revivalsIntro, label: GAME_COPY.dawn.revivalsLabel },

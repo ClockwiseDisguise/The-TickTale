@@ -1,6 +1,6 @@
 import type { Alignment } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
-import type { SetupCandidateView } from '../plugin/character-plugin.js';
+import { setupRequirements, type SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { deferredMinionCapacity, evaluateSetupRules, matchingVirtualSetups, resolveSetupParticipant } from './setup-character-rules.js';
@@ -197,9 +197,9 @@ function validateSetupChoices(
   };
   const seatsWithRoles = new Set<number>();
 
-  for (const { player, character } of participants) {
+  for (const { player } of participants) {
     seatsWithRoles.add(player.seat);
-    const requirements = character.setup?.requirements ?? [];
+    const requirements = setupRequirements(player.role, view);
     const declared = new Set(requirements.map((requirement) => requirement.id));
     const chosen = choicesBySeat.get(player.seat);
 

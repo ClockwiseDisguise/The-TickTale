@@ -40,6 +40,7 @@ export interface RoomStartConfiguration {
 
 /** 说书人配置面板里的单个准备期选择器。 */
 export interface RoomSetupRequirementView {
+  readonly kind?: 'seat';
   readonly id: string;
   readonly prompt: string;
   readonly candidates: readonly RoleId[];

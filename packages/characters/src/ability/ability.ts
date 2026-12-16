@@ -12,6 +12,12 @@ export function impaired(ctx: Pick<PluginContext, 'ability' | 'self'>): boolean 
   if (ctx.ability.impaired !== undefined) return ctx.ability.impaired;
   return ctx.ability.mode === 'simulated' || ctx.self.status.drunk || ctx.self.status.poisoned;
 }
+/** Describe the player's actual condition even when their perceived ability is simulated. */
+export function impairmentCause(ctx: Pick<PluginContext, 'ability' | 'self'>) {
+  if (ctx.self.status.drunk) return 'drunk';
+  if (ctx.self.status.poisoned) return 'poisoned';
+  return ctx.ability.mode === 'simulated' ? 'simulated' : undefined;
+}
 /** Vortox overrides malady freedom: the delivered Townsfolk information must be false. */
 export function forcedFalseInformation(ctx: PluginContext): boolean {
   return !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
@@ -184,9 +190,7 @@ export async function confirmAction(ctx: PluginContext, preview: JsonObject,
   options: string | { readonly prompt?: string } = {},
 ): Promise<void> {
   const { prompt = '请确认这次选择。' } = typeof options === 'string' ? { prompt: options } : options;
-  const impairment = preview.impaired === true
-    ? ctx.ability.mode === 'simulated' ? 'simulated' : ctx.self.status.poisoned ? 'poisoned' : ctx.self.status.drunk ? 'drunk' : undefined
-    : undefined;
+  const impairment = preview.impaired === true ? impairmentCause(ctx) : undefined;
   await ctx.storyteller.decide({
     type: 'freeform', prompt,
     form: { type: 'confirmation' }, reference: impairment ? { ...preview, impairment } : preview,

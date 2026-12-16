@@ -62,7 +62,7 @@ export const configurationSchema = z.strictObject({
   presetCandidates: z.array(z.strictObject({ seat: seatSchema, roles: z.array(identifierSchema).max(100) })).max(20).optional(),
   rolePresets: z.array(rolePresetSchema.extend({
     outsiderAdjustmentOptions: z.array(z.number().int()).optional(),
-    requirements: z.array(z.strictObject({ id: identifierSchema, prompt: z.string().max(8000), candidates: z.array(identifierSchema).max(100), value: identifierSchema.optional() })).max(100),
+    requirements: z.array(z.strictObject({ kind: z.literal('seat').optional(), id: identifierSchema, prompt: z.string().max(8000), candidates: z.array(identifierSchema).max(100), value: identifierSchema.optional() })).max(100),
   })).max(20),
   pendingChoices: z.array(z.strictObject({ seat: seatSchema, requirementId: identifierSchema, prompt: z.string().max(8000) })).max(100),
 });

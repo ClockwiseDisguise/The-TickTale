@@ -179,12 +179,16 @@ export function createSinglePlayerService(options: {
       : [hostView];
     const decisions = [...new Map(interactionViews.flatMap(view => view.game?.decisions ?? []).map(decision => [decision.id, decision])).values()];
     const tasks: SimulationState['tasks'] = decisions.map(decision => {
+      const actorSeat = decision.actorSeat ?? decision.ownerSeat;
+      const role = hostView.game?.players.find(player => player.seat === actorSeat)?.role;
+      const identity = role === 'drunk' ? '酒鬼' : role === 'marionette' ? '提线木偶' : undefined;
       const ownerId = decision.ownerSeat === undefined || decision.delegated ? sim.hostId
         : memberAt(decision.ownerSeat)?.accountId ?? sim.hostId;
       return {
         id: decision.id,
         actorId: ownerId,
-        label: label(ownerId, decision.prompt),
+        label: label(ownerId, identity && actorSeat && ownerId === sim.hostId && actorId === sim.hostId
+          ? `${actorSeat}号${identity} · ${decision.prompt}` : decision.prompt),
         panel: ownerId === sim.hostId ? 'decisions' : 'role',
       };
     });

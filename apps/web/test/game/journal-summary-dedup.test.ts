@@ -220,6 +220,37 @@ it('places the red herring setup before the divination summary from the same act
   expect(rows.flatMap(row => row.entries).map(entry => entry.id).sort()).toEqual(entries.map(entry => entry.id).sort());
 });
 
+it('attributes the Snitch bluffs to their actual source and groups only identical deliveries', () => {
+  const actionId = 'snitch-1';
+  const start = journalEntry(1, { type: 'action.started', role: 'snitch', abilityKey: 'recognition', mode: 'actual' }, { actionId, actorSeat: 8 });
+  const deliveries = [10, 11, 12].map((seat, i) => journalEntry(i + 2, { type: 'information.received', recipientSeat: seat,
+    channel: 'ability', actualMessage: { type: 'demonBluffs', bluffs: [seat === 12 ? 'soldier' : 'knight', 'maid', 'chef'] } },
+    { actionId, audience: { kind: 'seat', seat } }));
+  const text = summarizeJournal([start, ...deliveries], { storyteller: true })[0]!.text;
+  expect(text).toMatch(/8号告密者.*10号和11号.*骑士.*12号.*士兵/);
+  expect(summarizeJournal([deliveries[0]!], { selfSeat: 10 })[0]!.text).not.toMatch(/告密者|8号|11号|12号|士兵/);
+});
+
+it.each([false, true])('summarizes a choice interrupted by its public announcement without leaking the target (settlement %s)', settlement => {
+  const action = { actionId: 'fear-1', actorSeat: 11 };
+  const role = 'fearmonger', abilityKey = 'fear';
+  const notice = journalEntry(4, { type: 'ability.announced', text: '恐惧之灵选择了一名新玩家。' }, { audience: { kind: 'public' } });
+  const entries = [
+    journalEntry(1, { type: 'action.started', role, abilityKey, mode: 'actual' }, action),
+    journalEntry(2, { type: 'choice.made', chooserSeat: 11, displayRole: role, choiceKind: 'player', selection: { seats: [5] } }, action),
+    journalEntry(3, { type: 'ruling.made', role, abilityKey, rule: 'freeform', answer: true }, action),
+    notice,
+    journalEntry(5, { type: 'action.resolved', role, abilityKey, outcome: 'effective', targetSeat: 5 }, action),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true, settlement });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.entries).toEqual(entries);
+  const live = summarizeJournal([entries[1]!, notice], { storyteller: true });
+  expect(live.map(row => row.text)).toEqual(rows.map(row => row.text));
+  expect(rows[0]!.text).toMatch(/11号.*恐惧之灵.*选择了5号。$/);
+  expect(summarizeJournal([notice], { selfSeat: 6 }).map(row => row.text)).toEqual(['恐惧之灵选择了一名新玩家。']);
+});
+
 it.each([['witch', 'curse'], ['fearmonger', 'fear'], ['devilsadvocate', 'protect-execution'], ['poisoner', 'poison']])(
   'does not repeat a successful %s choice with an administrative completion', (role, abilityKey) => {
     const action = { actionId: `choice-${role}`, actorSeat: 6 };

@@ -34,16 +34,21 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
   const displayPlayer = (seat: number) => ({ seat, alive: ctx.players.find(player => player.seat === seat)?.alive ?? false });
   const demons = ctx.random.shuffle(legion ? projected.demons.filter(seat => ctx.players.find(p => p.seat === seat)?.role === 'legion') : projected.demons).map(displayPlayer);
   const displayedMinions = ctx.random.shuffle(projected.minions).map(displayPlayer);
+  // Only annotate seats already disclosed by the recognition projection.
+  const marionetteSeats = audience === 'demon' && !legion ? displayedMinions
+    .filter(({ seat }) => ctx.players.some(player => player.seat === seat && player.role === 'marionette'))
+    .map(player => player.seat) : [];
+  const labels = marionetteSeats.length ? { marionetteSeats } : {};
   await ctx.storyteller.decide({
     type: 'freeform', ...(legion ? { reference: { groupRole: 'legion' } } : {}), prompt: legion ? '请向军团展示同组玩家。' : `${poppyDied ? '罂粟种植者死亡。' : ''}${audience === 'minions' ? '请向爪牙展示恶魔与其他爪牙：' : '请向恶魔展示爪牙：'}`,
-    form: { type: 'recognition', audience, ...(demons[0] ? { demon: demons[0] } : {}), demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
+    form: { type: 'recognition', audience, ...labels, ...(demons[0] ? { demon: demons[0] } : {}), demons, minions: displayedMinions, recipientSeats: projected.recipientSeats },
     schema: { parse(value: unknown) {
       if (value !== true) throw new Error('confirm recognition before sending');
       return true;
     } },
   });
   await ctx.inform(projected.recipientSeats, {
-    type: 'teamRecognition', audience, ...(legion ? { groupRole: 'legion' as const } : {}),
+    type: 'teamRecognition', audience, ...labels, ...(legion ? { groupRole: 'legion' as const } : {}),
     demons: demons.map(player => ({ seat: player.seat })),
     minions: displayedMinions.map(player => ({ seat: player.seat })),
   });

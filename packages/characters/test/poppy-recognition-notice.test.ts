@@ -26,6 +26,20 @@ it.each(['minionRecognition', 'demonRecognition'] as const)('waits for confirmat
   } finally { gateway.close(); await work.catch(() => {}); }
 });
 
+it('shows the Marionette label only to the Demon and only on a disclosed Minion', async () => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 0, ['poisoner', 'marionette', 'imp', 'chef', 'monk', 'soldier', 'mayor'].map((role, i) => testPlayer(i + 1, { role })));
+  const host = createTestHost(state, registry, createStubDecisionGateway([true, true]));
+  const system = registry.systemAbilities!.find(item => item.id === 'system-evil-information')!;
+  for (const plan of system.plan(host.factory.systemView()).filter(item => item.key.startsWith('recognition:')))
+    await host.factory.runSystemAction(system.id, plan, plan.key);
+  const deliveries = state.journal.entries.flatMap(({event}) => event.type === 'information.received'
+    && event.actualMessage.type === 'teamRecognition' ? [event] : []);
+  expect(deliveries.map(row => row.recipientSeat)).toEqual([1, 3]);
+  expect(deliveries[0]!.actualMessage).not.toHaveProperty('marionetteSeats');
+  expect(deliveries[1]!.actualMessage).toMatchObject({ audience: 'demon', marionetteSeats: [2], minions: expect.arrayContaining([{seat: 2}]) });
+});
+
 it('asks once for a suppressed batch and still delivers both sides after the blocker dies', async () => {
   const registry = createOfficialRegistry();
   const state = testState('night', 0, ['poppygrower', 'poisoner', 'imp', 'chef', 'monk', 'soldier', 'mayor'].map((role, i) => testPlayer(i + 1, { role })));

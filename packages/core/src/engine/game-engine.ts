@@ -176,7 +176,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         break;
     }
 
-    const created = createInitialState(request, registry);
+    const created = createInitialState(request, registry, random);
     recordGameEvent(created,{audience:{kind:'public'},event:{type:'game.started'}});
     const deferred = created.players.some(player => registry.get(player.role)?.setup?.deferredMinionSetup);
     const dealtRoles = new Map(created.players.map(player => [player.seat,player.role]));
@@ -512,6 +512,7 @@ async function dealIdentities(
 function createInitialState(
   request: StartGameRequest,
   registry: CharacterRegistry,
+  random: RandomSource,
 ): GameState {
   const validated = assertValidSetup(
     {
@@ -532,6 +533,10 @@ function createInitialState(
   }
 
   const deferred = request.seats.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup);
+  const owner = !deferred && request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
+  const townsfolk = request.seats.filter(seat => registry.get(seat.role)?.team === 'townsfolk');
+  const evilSeat = owner && (Number(request.setupChoices?.get(owner.seat)?.evilTownsfolk)
+    || townsfolk.find(seat => seat.alignment === 'evil')?.seat || random.pick(townsfolk).seat);
   const players: Player[] = [...request.seats]
     .sort((left, right) => left.seat - right.seat)
     .map((seat) => {
@@ -539,7 +544,8 @@ function createInitialState(
       return {
         seat: seat.seat,
         role: seat.role,
-        alignment: initialAlignment(plugin!.team, deferred ? undefined : seat.alignment),
+        alignment: owner && plugin!.team === 'townsfolk' ? (seat.seat === evilSeat ? 'evil' : 'good')
+          : initialAlignment(plugin!.team, deferred ? undefined : seat.alignment),
         alive: true,
         votes: UNLIMITED_VOTES,
         status: { effects: [] },

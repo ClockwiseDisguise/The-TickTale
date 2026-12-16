@@ -13,7 +13,11 @@ export interface AbilityOwnership {
   headerRoleId: string;
   /** Set only when the actor is exercising another role's ability different from their original role. */
   usingAbilityRoleId?: string;
+  /** A perceived identity is never a borrowed ability. Storyteller only. */
+  perceivedRoleId?: string;
 }
+
+export const isPerceivedOwner = (roleId?: string) => ['drunk', 'marionette'].includes(normalize(roleId));
 
 function canUseExtraAbility(ownerRoleId: string, abilityRoleId: string, knownExtraRoles?: readonly string[]): boolean {
   const normAbility = normalize(abilityRoleId);
@@ -39,6 +43,7 @@ export function resolveOwnerRoleId(
     ? secretSeats.find(seat => seat.id === action.actorId)?.trueRole
     : selfRoleId);
   if (!ownerRoleId || !roleById(ownerRoleId) || normalize(ownerRoleId) === normalize(action.roleId)) return undefined;
+  if (secretSeats && isPerceivedOwner(ownerRoleId)) return ownerRoleId;
   if (!canUseExtraAbility(ownerRoleId, action.roleId, knownExtraRoles)) return undefined;
   return ownerRoleId;
 }
@@ -55,7 +60,7 @@ export function resolveAbilityOwnership(action: NightAction, snapshot: RoomSnaps
     ? undefined
     : [...(snapshot.myRole?.abilityRoleIds ?? []), ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : [])];
   const ownerRoleId = resolveOwnerRoleId(
-    historicalRole ? { ...action, ownerRoleId: historicalRole } : action,
+    historicalRole && !isStoryteller(snapshot) ? { ...action, ownerRoleId: historicalRole } : action,
     isStoryteller(snapshot) ? snapshot.secretSeats : undefined,
     isStoryteller(snapshot) ? undefined : snapshot.myRole?.roleId,
     knownExtraRoles,
@@ -63,6 +68,7 @@ export function resolveAbilityOwnership(action: NightAction, snapshot: RoomSnaps
   if (!ownerRoleId) return { headerRoleId: action.roleId };
   return {
     headerRoleId: ownerRoleId,
-    usingAbilityRoleId: roleById(action.roleId)?.id ?? action.roleId,
+    ...(isPerceivedOwner(ownerRoleId) && isStoryteller(snapshot)
+      ? { perceivedRoleId: action.roleId } : { usingAbilityRoleId: roleById(action.roleId)?.id ?? action.roleId }),
   };
 }

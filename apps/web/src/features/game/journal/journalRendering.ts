@@ -84,7 +84,7 @@ export function informationContent(message: GameInformation, base: NightInformat
       if (message.audience === 'demon' && (message.groupRole === 'legion' || base.sourceRoleId.toLowerCase() === 'legion')) {
         return { ...base, sourceRoleId: 'Legion', sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
       }
-      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, minionIds: message.minions.map(player => String(player.seat)) } };
+      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, ...(message.audience === 'demon' && message.marionetteSeats ? { marionetteIds: message.marionetteSeats.map(String) } : {}), minionIds: message.minions.map(player => String(player.seat)) } };
     }
     case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: message.minions.map(p => String(p.seat)) } };
     case 'demonBluffs': return { ...base, sourceLabel: '恶魔伪装', roleIds: message.bluffs.map(journalRoleId) };

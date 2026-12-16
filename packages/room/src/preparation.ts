@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, validateSetup } from '@ticktale/core';
+import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
@@ -93,16 +93,6 @@ export function setupChoices(room: Room): SetupChoices {
 }
 
 /**
- * 读取角色声明的准备期选择。注册表允许运行时注册，坏声明（`requirements`
- * 不是数组）不能让准备清单的读路径崩掉；`validateSetup` 会在同一角色上
- * 报 `invalid-character-contract`，这里只负责不炸。
- */
-function requirementsOf(role: RoleId, registry: CharacterRegistry): readonly SetupRequirement[] {
-  const declared: unknown = registry.get(role)?.setup?.requirements;
-  return Array.isArray(declared) ? declared as readonly SetupRequirement[] : [];
-}
-
-/**
  * 插件候选函数的运行时护栏：调用抛错或返回值不是数组时按“无候选”处理。
  * 说书人面板因此仍能渲染；开局校验会把空候选报成
  * `unsatisfiable-setup-requirement` / `invalid-character-contract`。
@@ -122,7 +112,7 @@ export function evaluateRequirementCandidates(
 function pendingChoices(room: Room, registry: CharacterRegistry): RoomPendingChoice[] {
   const view = setupCandidateView(room, registry);
   return sortedPresets(room).flatMap((preset) => {
-    const pending = requirementsOf(preset.role, registry)
+    const pending = setupRequirements(preset.role, view)
       .filter((requirement) => !requirement.optional && preset.choices?.[requirement.id] === undefined)
       .map((requirement) => ({
         seat: preset.seat,
@@ -213,10 +203,11 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
       ...(preset.choices ? { choices: { ...preset.choices } } : {}),
       ...(preset.outsiderAdjustment === undefined ? {} : { outsiderAdjustment: preset.outsiderAdjustment }),
       ...(options ? { outsiderAdjustmentOptions: [...options] } : {}),
-      requirements: requirementsOf(preset.role, registry).map((requirement) => {
+      requirements: setupRequirements(preset.role, view).map((requirement) => {
         const value = preset.choices?.[requirement.id];
         return {
           id: requirement.id,
+          ...(requirement.kind === 'seat' ? { kind: 'seat' as const } : {}),
           prompt: requirement.prompt,
           candidates: evaluateRequirementCandidates(requirement, view),
           ...(value !== undefined ? { value } : {}),

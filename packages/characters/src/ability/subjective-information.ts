@@ -1,5 +1,5 @@
 import type { GameInformation, JsonValue, PluginContext, SubjectiveInformationForm } from '@ticktale/core';
-import { forcedFalseInformation, impaired } from './ability.js';
+import { forcedFalseInformation, impaired, impairmentCause } from './ability.js';
 import { informationEqual, validateFakeInfo } from '../validation/fake-info.js';
 
 export interface SubjectiveAnswer {
@@ -42,9 +42,12 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
     if (!allowed.some(candidate => informationEqual(candidate, message))) throw new Error(`${options.label}：实际告知不符合当前能力约束`);
     return { reference, message };
   } };
+  const impairment = policy === 'unrestricted' ? impairmentCause(ctx) : undefined;
+  const reference = impairment ? { ...(options.referenceContext && typeof options.referenceContext === 'object'
+    && !Array.isArray(options.referenceContext) ? options.referenceContext : {}), impairment } : options.referenceContext;
   const answer = await ctx.storyteller.decide({ type: 'freeform',
     prompt: options.prompt ?? (opinion ? '哪一方占优？' : `${options.label}：请核定本次参考，并选择实际告知的信息`), form, schema,
-    ...(options.referenceContext ? { reference: options.referenceContext } : {}) });
+    ...(reference ? { reference } : {}) });
   return schema.parse(answer);
 }
 

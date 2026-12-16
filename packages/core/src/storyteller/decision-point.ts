@@ -102,6 +102,7 @@ export interface RecognitionForm {
   readonly audience: 'minions' | 'demon';
   readonly demon?: PlayerRef;
   readonly minions: readonly PlayerRef[];
+  readonly marionetteSeats?: readonly number[];
 }
 
 /** Storyteller-only editor. Every field except the selected value stays fixed. */

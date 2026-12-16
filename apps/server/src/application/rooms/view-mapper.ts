@@ -165,6 +165,6 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
       ...(storyteller && registration.comparedRole ? { comparedRole: registration.comparedRole } : {}) } } : {}),
     allowNone: type === 'chooseRole' ? question.optional === true : form.allowNone === true, ...(typeof form.noneType === 'string' ? { noneType: form.noneType } : {}),
     ...(storyteller && question.reference !== undefined ? { reference: question.reference } : {}),
-    ...(type === 'recognition' ? { reference: { audience: form.audience, ...((question.reference as {groupRole?: string} | undefined)?.groupRole === 'legion' ? {groupRole:'legion'} : {}), ...(form.demon ? { demon: form.demon } : {}), ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), minions: form.minions } } : {}),
+    ...(type === 'recognition' ? { reference: { audience: form.audience, ...((question.reference as {groupRole?: string} | undefined)?.groupRole === 'legion' ? {groupRole:'legion'} : {}), ...(form.demon ? { demon: form.demon } : {}), ...(form.demons ? {demons:form.demons} : {}), ...(form.recipientSeats ? {recipientSeats:form.recipientSeats} : {}), ...(form.audience === 'demon' && form.marionetteSeats ? { marionetteSeats: form.marionetteSeats } : {}), minions: form.minions } } : {}),
   });
 }

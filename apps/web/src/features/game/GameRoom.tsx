@@ -671,7 +671,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       case 'decisions':
         return snapshot.phase === 'finished'
           ? <EmptyState title="本局已结束" description="可前往日志复盘本局过程。" />
-          : <DecisionsPanel {...common} confirm={confirm}
+          : <DecisionsPanel key={simulation && isStoryteller(snapshot) ? `${focusPanel?.key}:${snapshot.queue.find(item => item.decision && item.status === 'active')?.decision?.id}` : undefined} {...common} confirm={confirm}
             declarationReview={storytellerDeclarationInline ? declarationReview.review : undefined}
             declarationProcessingAction={privateDeclarationProcessing ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined}
             legacyDeclarationAction={storytellerDeclarationInline ? declarationAction : undefined} />;
@@ -687,7 +687,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
       case 'role':
         return dealing
           ? <div className="game-panel-body"><EmptyState title="身份牌已送达" description="请在桌面中央翻开你的身份牌。" icon={<Moon size={38} />} /></div>
-          : <MyRolePanel {...common} />;
+          : <MyRolePanel key={focusPanel?.tab === 'role' ? focusPanel.key : undefined} {...common} />;
     }
   }
 
@@ -782,7 +782,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
         current={activeMobileView === 'table' ? 'table' : dynamicTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={snapshot.nightInformation ?? []}
+    {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
+      ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen'].includes(info.messageType))
+      : snapshot.nightInformation ?? []}
       phaseKey={`${snapshot.phase === 'day' ? 'D' : 'N'}${snapshot.round}`}
       storageKey={['ticktale.information-seen', room.id, snapshot.gameId, room.profile.id, snapshot.selfSeatId].join(':')}
       blocked={!!snapshot.myAction?.canAnswer || snapshot.phase === 'finished' || dealing || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat} onView={() => {

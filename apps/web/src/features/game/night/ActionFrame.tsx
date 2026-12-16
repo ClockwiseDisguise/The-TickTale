@@ -52,8 +52,12 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     ? presentationForRole(abilityOwnership.usingAbilityRoleId)?.targetPrompt
     : undefined;
   const rawPromptText = frozenPrompt ?? waitingPrompt ?? description ?? grantedPlayerPrompt ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
-  const promptText = stripRolePrefix(rawPromptText);
-  const abilityLead = !eventTitle && abilityOwnership.usingAbilityRoleId
+  const perceived = roleById(abilityOwnership.perceivedRoleId);
+  const body = stripRolePrefix(rawPromptText);
+  const promptText = perceived ? body.replaceAll(`告诉${perceived.name}`, '告诉他').replaceAll(`告知${perceived.name}`, '告知他') : body;
+  const abilityLead = !eventTitle && perceived
+    ? <span className="action-shell__ability-lead">{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</span>
+    : !eventTitle && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
   const reselect = snapshot.viewer === 'player' && action.decision?.reselect && !pending && !accepted;

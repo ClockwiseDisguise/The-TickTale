@@ -44,7 +44,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
   if (decision?.type === 'recognition') {
     choice = reference.groupRole === 'legion' && Array.isArray(reference.demons)
       ? <ChoiceResultCard seats={snapshot.seats} roleIds={[]} playerIds={reference.demons.map(p => String((p as {seat: number}).seat))} label="同组军团" />
-      : <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), ...(Array.isArray(reference.demons) ? { demonIds: reference.demons.map(player => String((player as { seat: number }).seat)) } : {}), ...(reference.audience === 'demon' || reference.audience === 'minions' ? { audience: reference.audience } : {}), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
+      : <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), ...(Array.isArray(reference.demons) ? { demonIds: reference.demons.map(player => String((player as { seat: number }).seat)) } : {}), ...(reference.audience === 'demon' || reference.audience === 'minions' ? { audience: reference.audience } : {}), ...(reference.audience === 'demon' && Array.isArray(reference.marionetteSeats) ? { marionetteIds: reference.marionetteSeats.map(String) } : {}), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
     footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>确认发送</button>;
   } else if (decision?.type === 'chooseAlignment') {
     choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良', alignment: 'good' }, { id: 'evil', label: '邪恶', alignment: 'evil' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
@@ -85,7 +85,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
-  const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
+  const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId || abilityOwnership.perceivedRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
   const informationRoleId = info && ['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '__recognition'
     : info?.messageType === 'demonBluffs' ? '__bluffs'
     : info?.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' && info.alignment ? `__alignment_${info.alignment}`
@@ -156,7 +156,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const message = content?.type === 'information' ? content.message : undefined;
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
-  const detailedText = info && ['savantStatements', 'lunaticChoice'].includes(info.messageType);
+  const detailedText = info?.messageType === 'savantStatements';
   const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
   const manualReview = action.cardReference && typeof action.cardReference === 'object' && 'manualConfirmation' in action.cardReference
     && action.cardReference.manualConfirmation === true;
@@ -200,7 +200,9 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot) : roleEmptyChoiceText(action, copyViewer)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';
   const actorLabel = storytellerActor ? '说书人' : source ? playerName(source.number, source.name) : '该玩家';
-  const abilityLead = !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId
+  const abilityLead = abilityOwnership.perceivedRoleId
+    ? <span className="action-shell__ability-lead">{source ? `${source.number}号玩家` : '该玩家'}以为自己是<RoleName id={abilityOwnership.perceivedRoleId} />。</span>
+    : !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorLabel}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
   const promptNode = <>{abilityLead}<GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} /></>;

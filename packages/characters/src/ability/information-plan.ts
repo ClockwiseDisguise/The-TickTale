@@ -2,7 +2,7 @@ import type {
   GameInformation, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm,
   PluginContext, RegisteredIdentity, RegistrationPlan, RegistrationPlanChoice,
 } from '@ticktale/core';
-import { forcedFalseInformation, impaired } from './ability.js';
+import { forcedFalseInformation, impaired, impairmentCause } from './ability.js';
 import { informationEqual } from '../validation/fake-info.js';
 
 export interface InformationOutcome {
@@ -210,7 +210,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   } };
   const constrained = (forced || malady) && rows.some(row => row.variants.some(id => !exemptVariants.has(id)));
   const reason = !constrained ? 'information' : forced ? 'vortox' : malady ? 'malady' : 'information';
-  const impairment = ctx.ability.mode === 'simulated' ? 'simulated' : ctx.self.status.poisoned ? 'poisoned' : ctx.self.status.drunk ? 'drunk' : undefined;
+  const impairment = impairmentCause(ctx);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
     reference: { reason, ...(options.actual ? { truth: options.actual } : {}),
       ...(reason === 'malady' && impairment ? { impairment } : {}),

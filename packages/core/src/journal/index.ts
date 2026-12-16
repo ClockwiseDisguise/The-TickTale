@@ -105,7 +105,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('noExecutionToday')
     }),
     z.strictObject({
-        type: z.literal('teamRecognition'), groupRole: z.literal('legion').optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref)
+        type: z.literal('teamRecognition'), groupRole: z.literal('legion').optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref), marionetteSeats:boundedArray(seat).optional()
     }), z.strictObject({
         type: z.literal('alignmentPlayers'), alignment, players: boundedArray(ref)
     }), z.strictObject({type:z.literal('roleInPlay'),role}), z.strictObject({

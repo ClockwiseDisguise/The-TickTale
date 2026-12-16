@@ -8,6 +8,21 @@ import { testPlayer, testState } from '../../../../packages/core/test/night-test
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalEntry } from '../fixtures/journal';
 
+it('keeps one global choice and one anonymous public notice when a Fearmonger changes target', async () => {
+  const state = testState('night', 0, ['princess', 'soldier', 'fearmonger'].map((role, index) =>
+    testPlayer(index + 1, { role, alignment: index === 2 ? 'evil' : 'good' })));
+  const registry = createCharacterRegistry(officialCharacters);
+  const host = createTestHost(state, registry, createStubDecisionGateway([[1], [1], [2]], { autoConfirm: true }));
+  for (const day of [0, 1, 2]) {
+    state.dayNumber = day;
+    await runNight(state, { registry, scheduler: createNightScheduler(state, registry), buildContext: role => host.factory.buildNightContext(role) });
+  }
+  const rows = summarizeJournal(state.journal.entries, { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual([1,1,2].map(target => `3号恐惧之灵选择了${target}号。`));
+  const personal = journalEntriesFor(state.journal, { kind: 'player', seat: 2 });
+  expect(summarizeJournal(personal, { selfSeat: 2 }).map(row => row.text)).toEqual(Array(2).fill('恐惧之灵选择了一名新玩家。'));
+});
+
 it('summarizes the actual charge and all three subsequent attacks once per night', async () => {
   const state = testState('night', 1, ['princess', 'virgin', 'slayer', 'klutz', 'goblin', 'po'].map((role, index) =>
     testPlayer(index + 1, { role, alignment: index >= 4 ? 'evil' : 'good' })));

@@ -144,6 +144,20 @@ it('Kazali retries an interaction-forbidden assignment without committing its re
   expect(engine.state.players[2]).toMatchObject({role: 'minion-b', alignment: 'evil'});
   expect(engine.state.journal.entries.filter(entry => entry.event.type === 'identity.changed')).toHaveLength(1);
 });
+it('deals exactly the selected Townsfolk an evil identity before the first night', async () => {
+  const registry = makeRegistry([bountyHunter, ...extra, { id: 'plain-2', team: 'townsfolk', hooks: {} }]);
+  const engine = createGameEngine({registry, deferFirstNight: true, gateway: createStubDecisionGateway([]),
+    random: {next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values}});
+  const seats = ['bountyhunter', 'plain', 'plain-2', 'minion-a', 'demon-a'].map((role, index) => ({seat: index + 1, role}));
+  const request = { gameId: 'hunter-deal' as GameId, script: { roles: seats.map(item => item.role), minPlayers: 5, maxPlayers: 15 },
+    seats, options: { spectatorVisibility: 'public' as const } };
+  await expect(engine.start({...request, setupChoices: new Map([[1, { evilTownsfolk: '4' }]])})).rejects.toThrow();
+  await engine.start({...request, setupChoices: new Map([[1, { evilTownsfolk: '3' }]])});
+  expect(engine.state.players.map(player => player.alignment)).toEqual(['good', 'good', 'evil', 'evil', 'evil']);
+  expect(engine.state.journal.entries.flatMap(({event}) => event.type === 'information.received' && event.recipientSeat === 3
+    && event.actualMessage.type === 'identity' ? [event.actualMessage.alignment] : [])).toEqual(['evil']);
+});
+
 it('a retained Bounty Hunter setup sends the final evil identity exactly once', async () => {
   const quietHunter: CharacterPlugin = {...bountyHunter, hooks: {onSetup: bountyHunter.hooks.onSetup}};
   const registry = makeRegistry([kazali, quietHunter, ...extra, ...['plain-2', 'plain-3'].map(id => ({id, team: 'townsfolk' as const, hooks: {}}))]);
