@@ -10,6 +10,7 @@ export interface JournalReader {
   storyteller?: boolean;
   settlement?: boolean;
   seatNames?: ReadonlyMap<number, string>;
+  seatCount?: number;
   seatRoles?: ReadonlyMap<number, string>;
   eventRoles?: ReadonlyMap<number, string>;
 }
@@ -279,9 +280,7 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
       ? journalRoleName(after.role)
       : [after.drunk ? '醉酒' : '清醒', after.poisoned ? '中毒' : '未中毒'].join('、');
   const purpose = event.query?.purpose === 'balloonistPrevious' ? '上次比较（当前登记）：' : event.query?.purpose === 'balloonistCandidate' ? '本次候选：' : '';
-  if (unchanged) {
-    return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}按原状态（${value}）参与判定。`;
-  }
+  if (unchanged) return '';
   if (inline) return `${purpose}本次查验中${targetWho}被视为${value}`;
   return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;
 }

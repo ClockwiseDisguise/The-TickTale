@@ -121,8 +121,14 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
     let current: Interaction | undefined;
     for (const action of lineage) {
       if (duplicatedSteps.has(action.stepIndex)) { current = undefined; continue; }
-      const kind = questionKind(action);
-      const type = questionType(action);
+      // A paired answer emits two selection records but opens only one
+      // decision. Its role record has no question of its own.
+      const pairedRole = !questionKind(action) && !questionType(action) && action.stage === 'complete'
+        && action.content?.type === 'selection' && action.roleTargets.length === 1 && !action.targets.length
+        && targetThenRole.has(action.roleId) && current?.choice === 'choosePlayer'
+        && current.action.stepIndex! + 1 === action.stepIndex;
+      const kind = pairedRole ? 'choose' : questionKind(action);
+      const type = pairedRole ? 'chooseRole' : questionType(action);
       if (current?.action.choiceOperation === 'assign' && current.action.stage === 'complete') {
         const previous = current.action;
         const assigned = previous.assignmentRoles ?? [];
@@ -207,12 +213,13 @@ function groupParallelChoices(items: StorytellerTimelineItem[]) {
   for (const window of windows.values()) {
     const first = window[0]!;
     if (window.length < 2 || new Set(window.map(item => item.action.actorId)).size !== window.length
-      || !window.every(({ action: a }) => a.actorId && a.stage === 'complete' && a.status === 'done' && !a.decision
+      || !window.every(({ action: a }) => a.actorId && a.stage === 'complete' && !a.decision
         && a.cardStage !== 'failed' && !a.effects?.length && !a.information && a.choiceContext === first.action.choiceContext
-        && (a.content?.type === 'statement' || a.content?.type === 'selection' && a.targets.length && !a.roleTargets.length))) continue;
+        && (a.status === 'skipped' && a.cardStage === 'skipped' && a.content?.type === 'status' && a.content.key === 'history.skipped'
+          || a.status === 'done' && (a.content?.type === 'statement' || a.content?.type === 'selection' && a.targets.length && !a.roleTargets.length)))) continue;
     first.sourceIds = window.flatMap(item => item.sourceIds);
     first.action = { ...first.action, parallelChoices: window.map(({ action: a }) => ({
-      actorId: a.actorId, text: a.content?.type === 'statement' ? a.content.text : undefined, targets: a.targets,
+      actorId: a.actorId, text: a.status === 'skipped' ? '未作答' : a.content?.type === 'statement' ? a.content.text : undefined, targets: a.targets,
     })) };
     for (const item of window.slice(1)) grouped.add(item);
   }

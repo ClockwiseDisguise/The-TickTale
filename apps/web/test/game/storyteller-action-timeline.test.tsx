@@ -89,6 +89,10 @@ it('groups finished parallel replies only inside one response window and preserv
   const second = answer('b', 2, 'pair');
   const active = { ...second, stage: 'choose' as const, status: 'active' as const, decision: targetAction().decision };
   expect(composeStorytellerTimeline([first, active], seats).map(x => x.action.id)).toEqual(['a', 'b']);
+  const timeout = { ...second, status: 'skipped' as const, cardStage: 'skipped' as const, content: { type: 'status' as const, key: 'history.skipped' as const } };
+  const ended = composeStorytellerTimeline([first, timeout], seats);
+  expect(ended).toHaveLength(1);
+  expect(ended[0]!.action.parallelChoices?.map(row => row.text)).toEqual(['石头', '未作答']);
   const result = composeStorytellerTimeline([first, second, answer('c', 3, 'other'), answer('d', 4), answer('e', 5)], seats);
   expect(result.map(x => x.sourceIds)).toEqual([['a', 'b'], ['c'], ['d'], ['e']]);
   render(<ActionCard action={result[0]!.action} host snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={0} />);
@@ -383,6 +387,17 @@ it('keeps each knife, required ruling and passive result independent within one 
   expect(items.map(item => item.id)).toEqual(['knife-1', 'death-1', 'knife-2', 'required-registration', 'protected']);
   expect(items[0]?.action.targets).toEqual(['s2']);
   expect(items[2]?.action.targets).toEqual(['s3']);
+});
+
+it('keeps a paired answer and its confirmation together without merging unrelated role choices', () => {
+  const pick = chosen('target', 1, { roleId: 'Gambler', targets: ['s2'] });
+  const role = chosen('role', 2, { roleId: 'Gambler', targets: [], roleTargets: ['Soldier'], decisionKind: undefined,
+    decisionType: undefined, content: { type: 'selection', seats: [], roles: ['soldier'] } });
+  const confirm = routine('review', 3, { roleId: 'Gambler', cardReference: { targets: [2], guessedRole: 'soldier' } });
+  const timeline = composeStorytellerTimeline([pick, role, confirm], seats);
+  expect(timeline.map(row => row.sourceIds)).toEqual([['target', 'role', 'review']]);
+  expect(timeline[0]!.action).toMatchObject({ id: 'review', targets: ['s2'], roleTargets: ['Soldier'] });
+  expect(composeStorytellerTimeline([pick, { ...role, actionId: 'other' }], seats)).toHaveLength(2);
 });
 
 it('continues a target then role choice on its first anchor while retaining the current command ID', () => {

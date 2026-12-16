@@ -76,6 +76,15 @@ function divination(yes = false): JournalEntry[] {
   ];
 }
 
+it('summarizes complete invitations without turning an incomplete record or a timeout into assent', () => {
+  const entries = ['join', 'decline', undefined, 'join'].map((value, index) => journalEntry(index + 1,
+    { type: 'group-choice.resolved', groupId: 'invite', visibility: 'public', seat: index + 1, value }));
+  const reader = { seatCount: 4 };
+  expect(summarizeJournal(entries.slice(0, 2), reader)[0]!.text).not.toMatch(/其余|所有/);
+  expect(summarizeJournal(entries, reader).map(row => row.text)).toEqual(['3号未作答，2号拒绝加入教派，其余玩家均同意。']);
+  expect(summarizeJournal(entries, { ...reader, storyteller: true })[0]!.entries).toHaveLength(4);
+});
+
 it('merges a player choice with the actual false receipt and keeps partial delivery readable', () => {
   const entries = personalJournalEntries(divination(), 5);
   expect(summarizeJournal(entries, { selfSeat: 5 }).map(row => row.text)).toEqual(['你选择占卜2号和7号，得知他们之中没有恶魔。']);
@@ -83,7 +92,7 @@ it('merges a player choice with the actual false receipt and keeps partial deliv
   expect(entries).toHaveLength(2);
 });
 
-it.each([false, true])('explains changed and retained information from historical poison, even after recovery: %s', yes => {
+it.each([false, true])('shows only the delivered information and historical poison, even after recovery: %s', yes => {
   const entries = divination(yes).map(entry => ({ ...entry, seq: entry.seq + 1, id: `j${entry.seq + 1}` }));
   const history = [
     journalEntry(1, { type: 'status.changed', seat: 5, before: { drunk: false, poisoned: false }, after: { drunk: false, poisoned: true } }),
@@ -93,9 +102,7 @@ it.each([false, true])('explains changed and retained information from historica
   const rows = summarizeJournal(entries, { storyteller: true }, history);
   expect(rows).toHaveLength(1);
   expect(rows[0]!.entries).toHaveLength(4);
-  expect(rows[0]!.text).toContain('5号中毒');
-  expect(rows[0]!.text).toContain(yes ? '仍按原结果告知' : '实际告知');
-  expect(rows[0]!.text).not.toContain('你改');
+  expect(rows[0]!.text).toBe(`5号占卜师中毒，选择占卜2号和7号，得知他们之中${yes ? '有' : '没有'}恶魔。`);
 });
 
 it('uses neutral impairment wording for older entries without status and identifies simulations', () => {
@@ -105,7 +112,8 @@ it('uses neutral impairment wording for older entries without status and identif
   entries[0] = journalEntry(1, { type: 'action.started', role: 'fortuneteller', sourceRole: 'drunk', abilityKey: 'divination', mode: 'simulated' }, { actorSeat: 5, actionId: 'divination' });
   const text = summarizeJournal(entries, { storyteller: true })[0]!.text;
   expect(text).toContain('5号酒鬼以占卜师身份选择占卜2号和7号');
-  expect(text).toContain('参考结果');
+  expect(text).toContain('得知他们之中没有恶魔');
+  expect(text).not.toMatch(/参考结果|本应|实际告知/);
 });
 
 it('keeps cross-recipient messages separate and never includes truth in personal history after reveal', () => {
@@ -156,7 +164,7 @@ it('summarizes unlinked Spy display lifecycles while preserving separate authori
 it('can correlate an older receipt without actor metadata when the action owner is explicit', () => {
   const entries = divination().map(entry => entry.event.type === 'information.received' ? { ...entry, actorSeat: undefined } : entry);
   expect(summarizeJournal(entries, { storyteller: true })).toHaveLength(1);
-  expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain('实际告知「没有恶魔」');
+  expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain('得知他们之中没有恶魔');
 });
 
 it('folds hands into the official tally without hiding an interrupted nomination', () => {

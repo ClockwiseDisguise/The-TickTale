@@ -55,7 +55,11 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
       && registrationOptions(role, registration, claim, snapshot, current?.journalSeq);
     if (ruling && registration) return <DeclarationRegistrationCard key={processingAction.id} action={processingAction}
       header={header} registration={registration} ruling={ruling} snapshot={snapshot} send={send} />;
-    return <ActionCard key={processingAction.id} action={processingAction} snapshot={snapshot} host send={send} begin={begin} now={now} />;
+    // The first pending voter owns the answer, not the public declaration.
+    const action = role && actor && processingAction.parallelChoiceId
+      ? { ...processingAction, roleId: role, actorId: snapshot.seats.find(seat => seat.number === actor)?.id ?? processingAction.actorId }
+      : processingAction;
+    return <ActionCard key={processingAction.id} action={action} snapshot={snapshot} host send={send} begin={begin} now={now} />;
   }
   const { note, result, options } = declarationRulings(snapshot, role, settling ? undefined : review?.claim);
   const blocked = submitted || remoteWriteBlocked(snapshot) || settling;

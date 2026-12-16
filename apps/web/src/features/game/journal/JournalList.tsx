@@ -21,6 +21,7 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   if (!entries.length) return <p className="empty-log">暂无记录</p>;
   const summaries = summarizeJournal(entries, {
     ...reader,
+    seatCount: seats.length,
     seatNames: new Map(seats.filter(seat => seat.name).map(seat => [seat.number, seat.name!])),
     seatRoles: reader.seatRoles ?? (reader.storyteller
       ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),

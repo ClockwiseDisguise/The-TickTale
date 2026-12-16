@@ -38,6 +38,22 @@ it('parallel group choices keep independent owners including host zero, validate
   expect(journalEntriesFor(state.journal, { kind: 'player', seat: 2 })).toEqual([]);
 });
 
+it('withholds public parallel results until everyone has answered or timed out', async () => {
+  const { ctx, gateway, state } = fixture();
+  const result = ctx.collectChoices({ seats: [1, 2, 3], mode: 'parallel', visibility: 'public', prompt: '入教',
+    questionFor: () => ({ type: 'option', options }) });
+  const [first, second, third] = gateway.pending();
+  gateway.answer(second!.id, 'life');
+  gateway.answer(first!.id, 'death');
+  await Promise.resolve();
+  const published = () => journalEntriesFor(state.journal, { kind: 'player', seat: 3 })
+    .flatMap(({ event }) => event.type === 'group-choice.resolved' ? [[event.seat, event.value]] : []);
+  expect(published()).toEqual([]);
+  gateway.abandon(third!.id);
+  await result;
+  expect(published()).toEqual([[1, 'death'], [2, 'life'], [3, undefined]]);
+});
+
 it('sequential beforeEach announces only the current owner before opening their private choice', async () => {
   const { ctx, gateway } = fixture(); const announced: number[] = [];
   const result = ctx.collectChoices({ seats: [2, 3], mode: 'sequential', visibility: 'sealed', prompt: '生死',

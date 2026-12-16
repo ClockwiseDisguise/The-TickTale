@@ -20,7 +20,7 @@ async function killCharacter(ctx: NightContext): Promise<void> {
       if ((await ctx.registration.identity(player, 'role', 'selectedRole')).role === chosen.id) matches.push(playerRef(player));
     }
     const targets = matches.length === 1 ? matches : await ctx.storyteller.decide({
-      type: 'choosePlayer', prompt: matches.length ? '奥赫：同角色有多名玩家，选择其中一名死亡' : '奥赫：所选角色不在场，由说书人选择死亡玩家',
+      type: 'choosePlayer', prompt: matches.length ? `奥赫：有多名玩家是${chosen.name}，请选择其中一名死亡。` : `奥赫选择了${chosen.name}，该角色不在场。请选择死亡玩家。`,
       choiceOperation: 'kill', choiceContext: '说书人选定的死亡目标',
       candidates: matches.length ? matches : ctx.players.map(playerRef),
       count: { min: 1, max: matches.length || !ctx.scriptRoles.some(role => role.team === 'demon' && MULTI_KILL_DEMONS.has(role.id)) ? 1 : ctx.players.length },

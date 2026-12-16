@@ -15,7 +15,7 @@ function ValueToken({ value, messageType }: { value?: NightInformation['value'];
   const labels = { clockwise: '顺时针', counterclockwise: '逆时针', good: '善良方占优', evil: '邪恶方占优', neither: '双方均不占优' };
   if (value === 'good' || value === 'evil') return <><AlignmentToken alignment={value} /><span className="information-card__label">{labels[value]}</span></>;
   const booleanLabel = messageType === 'sameAlignment' ? value ? '相同' : '不同' : messageType === 'demonAmongTwo' ? value ? '有' : '无' : value ? '是' : '否';
-  return <span className={`information-token information-token--value game-seat${typeof value === 'string' ? ' action-shell__value-text' : ''}${value === undefined ? ' game-seat--empty information-token--pending' : ''}`}>{value === undefined ? '待选择' : typeof value === 'boolean' ? booleanLabel : typeof value === 'string' ? labels[value] : value}</span>;
+  return <span className={`information-token information-token--value game-seat${typeof value === 'string' ? ' action-shell__value-text' : ''}`}>{typeof value === 'boolean' ? booleanLabel : typeof value === 'string' ? labels[value] : value}</span>;
 }
 
 export function OptionResult({ text }: { text: string }) {
@@ -43,7 +43,8 @@ export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, labe
     {roleIds.map(id => <div key={id} className="information-card__item" role="listitem">
       <CharacterToken roleId={id} /><span className="information-card__label"><RoleName id={id} fallback={id} /></span>
     </div>)}
-    {(awaitingValue || value !== undefined) && <div className="information-card__item" role="listitem"><ValueToken value={value} messageType={messageType} /></div>}
+    {value !== undefined ? <div className="information-card__item" role="listitem"><ValueToken value={value} messageType={messageType} /></div>
+      : awaitingValue && <div className="information-card__item" aria-hidden="true" />}
   </InformationCard>;
 }
 

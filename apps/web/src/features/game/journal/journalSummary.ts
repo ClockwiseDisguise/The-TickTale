@@ -85,19 +85,18 @@ function actorSubjectWithSource(
   return { who: subject(seat, displayRole ?? start?.role, reader), simulated };
 }
 
-function shortMessageLabel(
-  message: EventOf<'information.received'>['actualMessage'],
-  owner: number,
-  sameTargets: boolean,
-  reader: JournalReader,
-): string {
-  if (sameTargets) {
-    if (message.type === 'demonAmongTwo') return message.yes ? '有恶魔' : '没有恶魔';
-    if (message.type === 'sameAlignment') return message.yes ? '属于同一阵营' : '属于不同阵营';
-    if (message.type === 'dreamerRoles') return `${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
-    if (message.type === 'playerRole') return journalRoleName(message.role);
-  }
-  return informationText(message, owner, reader);
+/** The public sentence describes what was delivered. The reference stays in the underlying ruling. */
+function informationActor(entry: JournalEntry & { event: EventOf<'information.received'> }, sameOwner: boolean,
+  start: EventOf<'action.started'> | undefined, result: EventOf<'action.resolved'> | undefined,
+  history: readonly JournalEntry[], reader: JournalReader) {
+  const { recipientSeat, displayRole } = entry.event;
+  const actor = actorSubjectWithSource(recipientSeat, displayRole, start, reader, sameOwner);
+  if (!sameOwner || !reader.storyteller || reader.selfSeat === recipientSeat || entry.event.channel !== 'ability') return actor;
+  const state = historicalMalady(history, recipientSeat, entry.seq)
+    ?? (result?.outcome === 'ineffective' && result.reason !== 'vortox' && !actor.simulated ? '本次能力失效' : undefined);
+  if (!state) return actor;
+  const who = actor.who + state + '，';
+  return { ...actor, who, roleOverride: who };
 }
 
 function recognitionSummary(entries: JournalEntry[], reader: JournalReader, history: readonly JournalEntry[], start = eventOf(entries, 'action.started')): string {
@@ -224,7 +223,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
       return `${joinSubjects(recipients, reader)}得知，${journalRoleName(notice.role)}在场。`;
     }
     if (sameOwner) {
-      const { who, roleOverride } = actorSubjectWithSource(owner, ownReceipts[0]!.event.displayRole, start, reader, actorSeat === undefined || actorSeat === owner);
+      const { who, roleOverride } = informationActor(ownReceipts[0]!, actorSeat === undefined || actorSeat === owner, start, result, history, reader);
       const choiceEvents = entries.flatMap(entry =>
         (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') && entry.event.chooserSeat === owner ? [entry.event] : []);
       const prefix = combinedChoicesClause(choiceEvents, reader, roleOverride) ?? who;
@@ -249,35 +248,17 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   }
 
   const displayRole = receipt.displayRole;
-  const { who, roleOverride, simulated } = actorSubjectWithSource(owner, displayRole, start, reader, sameOwner);
+  const { who, roleOverride } = informationActor(receiptEntry, sameOwner, start, result, history, reader);
   const matchingChoices = entries.flatMap(entry =>
     entry.event.type === 'choice.made' && entry.event.chooserSeat === owner && (!displayRole || entry.event.displayRole === displayRole)
       ? [entry.event] : []);
   const prefix = matchingChoices.length ? combinedChoicesClause(matchingChoices, reader, roleOverride)! : who;
 
-  const reference = result?.referenceMessage;
-  const malady = historicalMalady(history, owner, receiptEntry.seq);
-  const vortox = result?.reason === 'vortox';
-  const impaired = simulated || !!malady || result?.outcome === 'ineffective';
-  const reason = simulated ? '此次模拟行动'
-    : malady ? `当时${seatName(owner, reader)}${malady}`
-    : impaired ? '本次能力失效' : '';
-
   if (message.type === 'fishermanAdvice') return `${who}收到建议「${message.advice.replace(/。$/u, '')}」。`;
   if (message.type === 'artistAnswer') {
-    const askPrefix = `${who}私下提问「${message.question}」`;
-    const normal = `${askPrefix}，得知答案是「${artistAnswerLabel(message.answer)}」。`;
-    if (!sameOwner || reader.selfSeat === owner || vortox) return normal;
-    if (!reference || reference.type !== 'artistAnswer') {
-      return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
-    }
-    const same = reference.answer === message.answer;
-    if (!impaired && same) return normal;
-    if (same) return `${askPrefix}。${reason}，仍按${simulated ? '参考' : '原'}结果告知「${artistAnswerLabel(message.answer)}」。`;
-    return `${askPrefix}，${simulated ? '参考答案是' : '本应得到'}「${artistAnswerLabel(reference.answer)}」。${reason ? `${reason}，` : ''}实际告知「${artistAnswerLabel(message.answer)}」。`;
+    return `${who}私下提问「${message.question}」，得知答案是「${artistAnswerLabel(message.answer)}」。`;
   }
-
-  if (message.type === 'balloonistPlayer' && (!reference || vortox || !impaired)) {
+  if (message.type === 'balloonistPlayer') {
     return `${who}得知的玩家是${seatName(message.player.seat, reader)}。`;
   }
   if (message.type === 'madnessAlignment') {
@@ -295,18 +276,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {
     normal = `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
   }
-  // A receipt sent to a different seat has no relationship to the actor's reference result.
-  if (!sameOwner || reader.selfSeat === owner || vortox) return normal.replace('，得知，', '，得知');
-  if (!reference) {
-    return malady && !simulated ? `${who}当时${malady}。${normal}` : normal;
-  }
-  const expected = informationText(reference, owner, reader);
-  const same = expected === actual;
-  const expectedLabel = shortMessageLabel(reference, owner, selectedMessageTargets(matchingChoices, reference), reader);
-  const actualLabel = shortMessageLabel(message, owner, sameTargets, reader);
-  if (!impaired && same) return normal.replace('，得知，', '，得知');
-  if (same) return `${sentence(prefix)}${reason}，仍按${simulated ? '参考' : '原'}结果告知「${actualLabel}」。`;
-  return `${prefix}，${simulated ? '参考结果是' : '本应得知'}「${expectedLabel}」。${reason ? `${reason}，` : ''}实际告知「${actualLabel}」。`;
+  return normal.replace('，得知，', '，得知');
 }
 
 function impairmentCauseText(
@@ -659,7 +629,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
       })
         .map(entry => compactEntry(entry, reader)),
     ];
-    return `${[...new Set(consequences)].join('')}${receipt}${misregistrations.join('')}`;
+    const impairedReceipt = entries.some(({ event, seq }) => event.type === 'information.received' && event.channel === 'ability'
+      && (actorSeat === undefined || event.recipientSeat === actorSeat) && historicalMalady(history, event.recipientSeat, seq));
+    return `${[...new Set(consequences)].join('')}${receipt}${impairedReceipt ? '' : misregistrations.join('')}`;
   }
 
   if (grimoire.length) {
@@ -1352,7 +1324,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
-    if (entry.event.type === 'group-choice.resolved' && (reader.storyteller || reader.settlement && entry.event.visibility === 'public'))
+    if (entry.event.type === 'group-choice.resolved' && (reader.storyteller || entry.event.visibility === 'public'))
       return `public-group:${entry.day}:${entry.phase}:${entry.event.groupId}`;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
 
@@ -1467,6 +1439,26 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       if (key.startsWith('public-group:')) {
         const choices = eventsOf(group, 'group-choice.resolved');
         const answers = choices.filter(item => item.value !== undefined);
+        const complete = choices.length === reader.seatCount && new Set(choices.map(item => item.seat)).size === choices.length;
+        if (choices.length > 1 && answers.length && answers.every(item => item.value === 'join' || item.value === 'decline')) {
+          const seats = (value?: string) => choices.filter(item => item.value === value).map(item => item.seat).sort((a, b) => a - b);
+          const joined = seats('join'), declined = seats('decline'), missing = seats();
+          const parts: string[] = [];
+          if (complete && missing.length > answers.length) {
+            if (joined.length) parts.push(joinNames(joined, reader) + '同意加入教派');
+            if (declined.length) parts.push(joinNames(declined, reader) + '拒绝加入教派');
+            parts.push('其余玩家未作答');
+          } else {
+            if (missing.length) parts.push(joinNames(missing, reader) + '未作答');
+            const majorityJoined = joined.length >= declined.length;
+            const [few, most] = majorityJoined ? [declined, joined] : [joined, declined];
+            if (few.length) parts.push(joinNames(few, reader) + (majorityJoined ? '拒绝加入教派' : '同意加入教派'));
+            const others = !complete ? joinNames(most, reader) : parts.length ? '其余玩家' : '所有玩家';
+            parts.push(others + (most.length > 1 ? '均' : '') + (majorityJoined ? '同意' : '拒绝') + (few.length ? '' : '加入教派'));
+          }
+          rows.push(makeRow(group, parts.join('，') + '。'));
+          continue;
+        }
         const parts = answers.map(item => {
           const value = groupAnswer(item.value, reader);
           return seatName(item.seat, reader) + (value ? '选择' + value : '已选择');
@@ -1488,6 +1480,17 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const combined = combineAdjacentRows(reader.storyteller ? foldProtectionRows(foldActionOutcomes(visible)) : visible, readerAt, history);
   if (reader.storyteller) {
     const start = history.find(item => item.event.type === 'game.started');
+    // Only opening composition changes precede the start. Keep identity choices
+    // and later role changes at their actual point in the game.
+    if (start && combined.some(row => row.id === start.id)) {
+      const adjustments = combined.filter(row => row.entries.some(({ day, phase, event }) =>
+        day === start.day && phase === start.phase && event.type === 'setup.applied'
+        && (event.rule === 'outsiderDelta' || event.countDelta !== undefined)));
+      if (adjustments.length) {
+        for (const row of adjustments) combined.splice(combined.indexOf(row), 1);
+        combined.splice(combined.findIndex(row => row.id === start.id), 0, ...adjustments);
+      }
+    }
     const anchor = openingIdentities.values().next().value ?? start?.id;
     const index = combined.findIndex(row => row.id === anchor);
     if (index >= 0) {

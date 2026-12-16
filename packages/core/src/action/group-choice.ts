@@ -56,7 +56,9 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
     ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
     ...(request.shareDrafts ? { shareDrafts: true } : {}), ...(request.mutableUntilDeadline ? { mutableUntilDeadline: true } : {}) };
   const choices = new Map<number, JsonValue | undefined>();
-  const deferResults = request.mode === 'parallel' && request.visibility === 'sealed';
+  // Publish a simultaneous round only once every answer is final. Mutable
+  // public drafts remain visible through the live group view.
+  const deferResults = request.mode === 'parallel';
   async function collect(seat: number) {
     if (deps.gateway.isGroupAbandoned?.(group.id)) { choices.set(seat, undefined); return; }
     if (request.beforeEach) await request.beforeEach(seat);

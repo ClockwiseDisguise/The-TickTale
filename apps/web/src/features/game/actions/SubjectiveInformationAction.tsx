@@ -71,7 +71,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     return <fieldset className="action-radio-list" aria-label={title}>{!players.length && <legend>{title}</legend>}{begin && players.length === values.length && players.length > 0
       ? <PlayerSelection snapshot={snapshot} begin={begin} count={1} eligible={players.map(value => id(value.player.seat))}
         selected={chosen ? [id(chosen.player.seat)] : []} label={`选择${title}`}
-        decisionId={`${action.id}:${title}`} disabled={submission.blocked} onChange={([selectedId]) => {
+        decisionId={action.id} disabled={submission.blocked} onChange={([selectedId]) => {
           const value = players.find(value => id(value.player.seat) === selectedId); if (value) onChange(key(value));
         }} />
       : values.map(value => <label key={key(value)}><input type="radio" name={`${action.id}:${title}`} checked={selected === key(value)} disabled={submission.blocked} onChange={() => onChange(key(value))} /><span>{label(value)}</span></label>)}</fieldset>;

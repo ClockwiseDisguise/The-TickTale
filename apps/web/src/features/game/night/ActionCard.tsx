@@ -180,7 +180,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
         </span>
         <span className="action-deliveries__message">
           {role && <RoleIcon role={role} size={40} />}
-          {parallelChoices && text ? <OptionResult text={text} />
+          {parallelChoices && text && text !== '未作答' ? <OptionResult text={text} />
             : targets?.length ? <ChoiceResultCard playerIds={targets} roleIds={[]} seats={snapshot.seats} />
             : <span><GameText text={text ?? ''} seats={snapshot.seats} /></span>}
         </span>
@@ -211,9 +211,9 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
-  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
-      {outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
+      {parallelChoices ? '已结算' : outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };
   return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} /> : <ActionCardShell {...common} viewer="player" />;
 }

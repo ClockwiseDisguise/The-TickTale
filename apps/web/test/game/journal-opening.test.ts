@@ -6,6 +6,22 @@ import { journalEntry } from '../fixtures/journal';
 const names = new Map([[7, '玩家 7'], [8, '阿钟'], [1, '小白']]);
 const reader = { storyteller: true, seatNames: names };
 const notice = '涡流在场，所有的镇民都会获得错误信息。';
+
+it('moves only opening composition adjustments ahead of the start and keeps the original evidence', () => {
+  const setup = { actorSeat: 7, actionId: 'adjust' };
+  const entries = [
+    journalEntry(1, { type: 'game.started' }),
+    journalEntry(2, { type: 'setup.applied', role: 'drunk', abilityKey: 'setup', rule: 'disguise', selectedRole: 'chef' }, { actorSeat: 1 }),
+    journalEntry(3, { type: 'action.started', role: 'baron', abilityKey: 'setup', mode: 'actual' }, setup),
+    journalEntry(4, { type: 'setup.applied', role: 'baron', abilityKey: 'setup', rule: 'outsiderDelta', countDelta: 2 }, setup),
+    journalEntry(5, { type: 'action.resolved', role: 'baron', abilityKey: 'setup', outcome: 'effective' }, setup),
+    journalEntry(6, { type: 'setup.applied', role: 'baron', abilityKey: 'setup', rule: 'outsiderDelta', countDelta: 2 }, { day: 1, actorSeat: 8 }),
+  ];
+  const rows = summarizeJournal(entries, reader);
+  expect(rows.map(row => row.text)).toEqual([expect.stringContaining('外来者数量增加2名'), '对局开始。',
+    expect.stringContaining('认知身份'), expect.stringContaining('外来者数量增加2名')]);
+  expect(rows[0]!.entries.map(e => e.seq)).toEqual([3, 4, 5]);
+});
 const opening = [
   journalEntry(1, { type: 'game.started' }),
   journalEntry(2, { type: 'information.received', recipientSeat: 7, channel: 'setup', actualMessage: { type: 'identity', role: 'organgrinder', alignment: 'evil' } }),

@@ -77,9 +77,11 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
   const validRoles = players.every(row => row.role !== null && form.roles.includes(row.role) &&
     (form.perceptionRoles?.[row.role] !== undefined ? row.perceivedRole !== null && form.perceptionRoles![row.role]!.includes(row.perceivedRole) : row.perceivedRole === null));
   const edit = (seat: number, patch: Partial<typeof players[number]>) => setPlayers(rows => rows.map(row => row.seat === seat ? { ...row, ...patch } : row));
+  const viewer = isStoryteller(snapshot) ? snapshot.secretSeats.find(seat => seat.id === current.actorId) : undefined;
+  const condition = viewer?.drunk && viewer.poisoned ? '玩家既醉酒又中毒' : viewer?.drunk ? '玩家醉酒' : viewer?.poisoned ? '玩家中毒' : '本次查看能力受到干扰';
   return <ActionFrame action={current} snapshot={snapshot} now={now} submitted={submission.submitted} contentMode="standard"
     specialEffects={form.editable || maskedSeats.length ? <ul className="action-shell__effect-list">
-      {form.editable && <li>本次查看能力受到干扰，可以修改展示内容。</li>}
+      {form.editable && <li>{condition}，可以修改展示内容。</li>}
       {!!maskedSeats.length && <li>玩家看不到{maskedSeats.map(seat => `${seat}号`).join('、')}的角色、认知角色和阵营。</li>}
     </ul> : undefined}
     footer={<button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)} onClick={() => submission.submit(() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } }))}>确认行动</button>}>

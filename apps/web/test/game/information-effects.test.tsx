@@ -15,10 +15,11 @@ it('previews both fortune teller targets before the storyteller selects an answe
         message: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes } })),
       defaultVariantByOption: {} } } };
   render(<ActionCard action={action} host snapshot={hostSnapshot()} send={vi.fn()} begin={() => {}} now={0} />);
-  expect(screen.getByLabelText('告知预览').querySelectorAll('.information-token')).toHaveLength(3);
-  expect(screen.queryByText(/选择后预览/)).toBeNull();
+  expect(screen.getByLabelText('告知预览').querySelectorAll('.information-token')).toHaveLength(2);
+  expect(screen.queryByText(/选择后预览|待选择/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '是' }));
   expect(screen.getByText('有')).toBeTruthy();
+  expect(screen.getByText('有').closest('.information-card')!.querySelectorAll('.information-token')).toHaveLength(3);
   expect(screen.queryByText('待选择')).toBeNull();
 });
 
