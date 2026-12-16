@@ -44,7 +44,9 @@ export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, labe
       <CharacterToken roleId={id} /><span className="information-card__label"><RoleName id={id} fallback={id} /></span>
     </div>)}
     {value !== undefined ? <div className="information-card__item" role="listitem"><ValueToken value={value} messageType={messageType} /></div>
-      : awaitingValue && <div className="information-card__item" aria-hidden="true" />}
+      : awaitingValue && <div className="information-card__item" aria-hidden="true">
+        {messageType === 'demonAmongTwo' && <span className="information-token game-seat game-seat--empty" />}
+      </div>}
   </InformationCard>;
 }
 
