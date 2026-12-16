@@ -452,7 +452,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     }
     case 'life.changed': case 'life.announced': return `${subject(event.seat, undefined, reader)}${event.alive ? '复活' : '死亡'}。`;
     case 'status.changed': return sentence(changedStatus(event, reader));
-    case 'effect.changed': return `${event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
+    case 'effect.changed': return event.prevented ? `${name(event.targetSeat)}免于${event.kind === 'drunk' ? '醉酒' : '中毒'}。` : `${event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader)}对${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒效果' : '毒'}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[event.state]}。`;
     case 'privateState.changed': {
       const label = event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人';
       return event.key === 'protection'

@@ -38,6 +38,7 @@ it('summarizes the actual charge and all three subsequent attacks once per night
   expect(rows[0]).toContain('蓄力');
   expect(rows[0]).not.toMatch(/后续|结算/);
   expect(rows[1]?.match(/死亡/g)).toHaveLength(1);
+  for (const seat of [1, 2, 3]) expect(rows[1]?.split(`${seat}号`)).toHaveLength(2);
 });
 
 it('distinguishes the absent role, the host ruling and the demon’s delegated exchange', async () => {

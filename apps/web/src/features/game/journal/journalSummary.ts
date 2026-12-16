@@ -338,7 +338,7 @@ function summarizeEffectsAndStatuses(
   // Group multi-target effects sharing the same source, role, kind, and state (e.g. Minstrel mass drunkenness).
   const groups = new Map<string, EventOf<'effect.changed'>[]>();
   for (const effect of effects) {
-    const key = `${effect.sourceSeat}:${effect.role}:${effect.kind}:${effect.state}`;
+    const key = `${effect.sourceSeat}:${effect.role}:${effect.kind}:${effect.prevented ? 'prevented' : effect.state}`;
     const list = groups.get(key) ?? [];
     list.push(effect);
     groups.set(key, list);
@@ -348,6 +348,10 @@ function summarizeEffectsAndStatuses(
     const first = group[0]!;
     const sourceWho = first.sourceSeat === null ? '说书人' : subject(first.sourceSeat, first.role, reader);
     const kindLabel = first.kind === 'drunk' ? '醉酒效果' : '毒';
+    if (first.prevented) {
+      out.push(`${joinNames(group.map(effect => effect.targetSeat), reader)}免于${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
+      continue;
+    }
     if (group.length === 1) {
       const target = first.targetSeat;
       const matchingStatus = statuses.find(s => s.seat === target);
@@ -513,6 +517,24 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const actorSeat = actionActor(entries, history);
   if (reader.storyteller) {
     const assignments = eventsOf(entries, 'identity.changed');
+    const mutation = start?.role ?? eventOf(entries, 'choice.made')?.displayRole;
+    if ((mutation === 'engineer' || mutation === 'pithag') && (!result || result.outcome === 'effective')) {
+      const deliveries = eventsOf(entries, 'information.received').flatMap(item =>
+        item.actualMessage.type === 'identity' ? [{ seat: item.recipientSeat, role: item.actualMessage.role }] : []);
+      const consistent = deliveries.every(item => assignments.some(change => change.seat === item.seat && change.after === item.role));
+      if (assignments.length && consistent) {
+        const before = new Map(reader.eventRoles);
+        for (const change of assignments) before.set(change.seat, change.before);
+        const prior = { ...reader, eventRoles: before };
+        const details = assignments.map(change => `${seatName(change.seat, prior)}变为${journalRoleName(change.after)}`);
+        return `${subject(actorSeat, mutation, prior)}更换角色，${details.join('，')}。`;
+      }
+      if (!assignments.length && deliveries.length) {
+        const details = deliveries.map(({ seat, role }) => reader.eventRoles?.get(seat) === role
+          ? seatName(seat, reader) : `${seatName(seat, reader)}（获知身份为${journalRoleName(role)}）`);
+        return `${subject(actorSeat, mutation, reader)}为${details.join('、')}更换了角色。`;
+      }
+    }
     if (start?.abilityKey === 'assignMinions' && assignments.length && result?.outcome === 'effective') {
       const details = assignments.map(change => `${seatName(change.seat, reader)}由${journalRoleName(change.before)}变为${journalRoleName(change.after)}`);
       return `${subject(actorSeat, start.role, reader)}分配爪牙，${details.join('，')}。`;
@@ -734,6 +756,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     if (delegatedAttack && deaths.length === attack.targets.length && deaths.every((death, index) =>
       death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
       parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);
+    } else if (reader.storyteller && commonDeath && firstDeath?.sourceSeat === actorSeat && attack?.kind === 'attack'
+      && !attack.selectedRole && deaths.length === chosenSeats.length && deaths.every((death, i) => death.seat === chosenSeats[i])) {
+      parts.push(`${actorWho}袭击了${joinNames(chosenSeats, reader)}，${deaths.length}人全部死亡。`);
     } else if (reader.storyteller && (attack && !attack.selectedRole || start?.abilityKey === 'assassinate') && chosenSeats.length === 1 && deaths.length === 1
       && firstDeath && firstDeath.seat === chosenSeats[0] && firstDeath.sourceSeat === actorSeat
       && !firstDeath.bypassedPreventions?.length && firstDeath.hostSeat === undefined
@@ -752,7 +777,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     }
     choiceEmitted = true;
   } else if (choiceClause && revivalParts.length === 1 && chosenSeats.length === 1 && entries.some(e => e.event.type === 'life.changed' && e.event.alive && e.event.seat === chosenSeats[0])) {
-    parts.push(`${choiceClause}，${seatName(chosenSeats[0]!, reader)}复活。`);
+    parts.push(`${actorWho}复活了${seatName(chosenSeats[0]!, reader)}。`);
     choiceEmitted = true;
   } else if (choiceClause) {
     const coveredSeats = new Set<number>([
@@ -1315,6 +1340,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   }
 
   const actors = new Map<string, number>();
+  const mutationActions = new Set<string>();
   const actionAbilities = new Map<string, { role: string; abilityKey: string; failed?: boolean }>();
   const recognitionActions = new Set<string>();
   const mutualRecognitionActions = new Set<string>();
@@ -1329,6 +1355,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   for (const entry of history) {
     if (!entry.actionId) continue;
     if (entry.event.type === 'action.started' && entry.event.system) systemActions.add(entry.actionId);
+    if (reader.storyteller && (entry.event.type === 'action.started' || entry.event.type === 'choice.made')
+      && ['engineer', 'pithag'].includes(entry.event.type === 'action.started' ? entry.event.role : entry.event.displayRole))
+      mutationActions.add(entry.actionId);
     if (entry.actorSeat !== undefined && (entry.event.type === 'action.started' || !actors.has(entry.actionId)
       && ['choice.made', 'choice.passed', 'ruling.made', 'action.resolved'].includes(entry.event.type))) actors.set(entry.actionId, entry.actorSeat);
     if ('abilityKey' in entry.event && 'role' in entry.event) {
@@ -1409,6 +1438,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
 
       // Group Cerenovus madness target notice & Exorcist Demon notice into the Storyteller's action summary:
       if (!personal && entry.event.type === 'information.received' && (
+        (mutationActions.has(entry.actionId) && entry.event.actualMessage.type === 'identity') ||
         (meta?.abilityKey === 'madness' && entry.event.actualMessage.type === 'madness') ||
         (meta?.abilityKey === 'exorcise' && !meta.failed && entry.event.actualMessage.type === 'playerRole')
       )) {

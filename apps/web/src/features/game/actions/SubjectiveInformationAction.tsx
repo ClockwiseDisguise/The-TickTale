@@ -103,10 +103,11 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
       {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '是' : '否'}</span></label>)}</fieldset>}
     </> : form ? <>
       {question?.type === 'artistAnswer' && <div><strong>本次问题</strong><p>{question.question}</p></div>}
-      {evidenceBySeat.size > 0 && <section aria-label="计数依据"><strong>已计入 {counted.size} 人，每人只计一次</strong>
+      {evidenceBySeat.size > 0 && <details className="action-count-evidence" aria-label="计数依据">
+        <summary>已计入 {counted.size} 人{evidenceBySeat.size > counted.size && `，另有 ${evidenceBySeat.size - counted.size} 人待核对`} · 计数依据</summary>
         <ul>{[...evidenceBySeat].sort(([a], [b]) => Number(counted.has(b)) - Number(counted.has(a)) || a - b).map(([seat, reasons]) =>
           <li key={seat}>{name(seat)} · {counted.has(seat) ? '已计入' : '待裁定'} · {[...reasons].join(' ')}</li>)}</ul>
-      </section>}
+      </details>}
       {options(form.references, referenceKey, value => { setReference(value); setMessage(''); }, referenceLabel)}
       {split && reference && options(messages, messageKey, setMessage, messageLabel)}
     </> : <p role="status">当前题型尚未提供合法选项，请刷新后重试。</p>}

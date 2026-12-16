@@ -173,6 +173,12 @@ describe('麻脸巫婆角色变化', () => {
     expect(h.player(3).alive).toBe(true);
     await h.ctx(2).nightDeathPolicy.resolve();
     expect(h.player(3).alive).toBe(false);
+    const action = h.state.journal.entries.find(entry => entry.event.type === 'action.started' && entry.event.role === 'pithag');
+    const death = h.state.journal.entries.find(entry => entry.event.type === 'death.resolved');
+    expect(action?.actionId).toBeTruthy();
+    expect(death?.presentation?.actionId).toBe(action?.actionId);
+    expect(death?.presentation?.groupId).toBe(action?.presentation?.groupId);
+    expect(death?.presentation?.stepIndex).toBeGreaterThan(h.state.arbitraryDeathSource!.presentation!.stepIndex);
     expect(h.state.journal.entries.find(entry => entry.event.type === 'death.resolved')?.event)
       .toMatchObject({ sourceSeat: 1, tags: [], seat: 3, outcome: 'killed' });
   });

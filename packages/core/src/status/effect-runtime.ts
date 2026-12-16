@@ -127,6 +127,7 @@ export function createEffectRuntime(
     const before = snapshot();
     const original = records();
     const draftRecords = new Map(original);
+    const prevented = new Set<EffectId>();
     const draftState = structuredClone(state);
     let draftSequence = sequence;
     let open = true;
@@ -152,7 +153,10 @@ export function createEffectRuntime(
         const id = `effect:${++draftSequence}` as EffectId;
         const abilityScope = protection.scopeFor?.(source, target);
         let effect = frozenEffect({ id, target, kind: input.kind, state: 'active', suspensions: [], source: { ...source, ...(input.key === undefined ? {} : { key: input.key }) }, tags: protection.tagsFor(source), ...(abilityScope ? { abilityScope } : {}) });
-        if (immune(effect)) effect = frozenEffect({ ...effect, state: 'ended' });
+        if (immune(effect)) {
+          prevented.add(id);
+          effect = frozenEffect({ ...effect, state: 'ended' });
+        }
         draftRecords.set(id, effect);
         return id;
       },
@@ -225,7 +229,10 @@ export function createEffectRuntime(
       for (;;) {
         const blocked = [...draftRecords.values()].filter(effect => effect.state !== 'ended' && immune(effect));
         if (!blocked.length) break;
-        for (const effect of blocked) draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
+        for (const effect of blocked) {
+          if (!original.has(effect.id)) prevented.add(effect.id);
+          draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
+        }
         stageEffects();
       }
     } catch (error) {
@@ -258,6 +265,7 @@ export function createEffectRuntime(
         facts.push({...metadata, event: {
           type: 'effect.changed', effectId: id, targetSeat: seat,
           kind: effect.kind, state: effect.state,
+          ...(prevented.has(id) ? { prevented: true as const } : {}),
           sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
           ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
           ...(effect.source.key ? {key: effect.source.key} : {}),

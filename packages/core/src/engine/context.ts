@@ -1083,14 +1083,18 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       if (!candidates.length) return;
       const chosen = await decide({
         type: 'choosePlayer', prompt: '请按顺序选择今晚额外死亡的玩家，也可以不选。',
+        presentation: policy.presentation,
         ...(sourceSeat === null ? {} : {actorSeat: sourceSeat}), roleId: policy.role,
         candidates, count: {min: 0, max: candidates.length},
       }).catch(error => {
         delete policy.extraDeathsResolved;
         throw error;
       });
+      // The death has its own journal entry, but remains a step of the originating action.
+      const origin = policy.presentation && actions.get(policy.presentation.actionId);
       for (const target of chosen) {
-        await submitDeath({target, source: policy.instanceId as AbilityRef, sourceSeat, tags: []});
+        await submitDeath({target, source: policy.instanceId as AbilityRef, sourceSeat, tags: [],
+          presentation: origin ? allocatePresentation(origin) : policy.presentation});
       }
     }
 
@@ -1249,7 +1253,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           if (state.phase !== 'night' || mode !== 'actual' || state.arbitraryDeathNight === nightNumber) return;
           // The first creation owns the ruling even if its source changes role or another Demon is created.
           state.arbitraryDeathNight = nightNumber;
-          state.arbitraryDeathSource = {seat: self.seat, role: ability.role, instanceId: identity.instanceId};
+          state.arbitraryDeathSource = {seat: self.seat, role: ability.role, instanceId: identity.instanceId, presentation: nextPresentation()};
         },
         resolve: resolveArbitraryDeaths,
       },

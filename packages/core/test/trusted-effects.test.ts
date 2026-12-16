@@ -39,6 +39,8 @@ describe('trusted status effects', () => {
     await factory.buildContext(state.players[1]!).update(draft => { draft.state.protected = true; });
     expect(ctx.effects.get(id)?.state).toBe('ended');
     expect(statusOf(state.players[1]!).poisoned).toBe(false);
+    expect(state.journal.entries.filter(entry => entry.event.type === 'effect.changed')
+      .map(({ event }) => 'prevented' in event && event.prevented)).toEqual([false, false]);
   });
 
   it('blocks harmful effects synchronously with immutable trusted source provenance', async () => {
@@ -57,6 +59,8 @@ describe('trusted status effects', () => {
     });
     expect(ctx.effects.get(id)?.state).toBe('ended');
     expect(statusOf(state.players[1]!).drunk).toBe(false);
+    expect(state.journal.entries.find(entry => entry.event.type === 'effect.changed')?.event)
+      .toMatchObject({ state: 'ended', prevented: true });
     await ctx.update(draft => draft.effects.resume(id, { reason: 'anything' }));
     expect(ctx.effects.get(id)?.state).toBe('ended');
   });

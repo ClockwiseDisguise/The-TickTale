@@ -103,6 +103,25 @@ it('keeps one final verdict for matching jinx claims from both roles', () => {
   expect(rows[0]!.text).toContain('第 5 天无人被处决，善良阵营获胜');
 });
 
+it('keeps the mapping and each prior role in one change while leaving private receipts separate', () => {
+  const action = { actionId: 'swap', actorSeat: 1 };
+  const changes = [
+    journalEntry(1, { type: 'action.started', role: 'engineer', abilityKey: 'reconfigure', mode: 'actual' }, action),
+    journalEntry(2, { type: 'identity.changed', seat: 7, before: 'goblin', after: 'assassin' }, action),
+    journalEntry(3, { type: 'identity.changed', seat: 8, before: 'pithag', after: 'poisoner' }, action),
+  ];
+  const deliveries = ['assassin', 'poisoner'].map((role, i) => journalEntry(4 + i, { type: 'information.received',
+    recipientSeat: 7 + i, channel: 'setup', actualMessage: { type: 'identity', role, alignment: 'evil' } }, { actionId: 'swap' }));
+  const end = journalEntry(6, { type: 'action.resolved', role: 'engineer', abilityKey: 'reconfigure', outcome: 'effective' }, action);
+  const rows = summarizeJournal([...changes, ...deliveries, end], reader);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.text).toMatch(/工程师.*哥布林.*变为刺客.*麻脸巫婆.*变为投毒者/);
+  expect(rows[0]!.entries).toHaveLength(6);
+  const self = summarizeJournal([deliveries[0]!], { selfSeat: 7 });
+  expect(self[0]!.text).toContain('刺客');
+  expect(self[0]!.text).not.toContain('投毒者');
+});
+
 it('keeps the original cause but only announces the transformed winner', () => {
   const phase = { day: 2, phase: 'day' } as const;
   const entries = [

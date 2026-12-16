@@ -254,7 +254,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             'drunk', 'poisoned'
         ]), state: z.enum([
             'active', 'suspended', 'ended'
-        ]), sourceSeat: seat.nullable(), role, key: z.string().max(4096).optional(), originActionId: z.string().max(4096).optional()
+        ]), prevented: z.literal(true).optional(), sourceSeat: seat.nullable(), role, key: z.string().max(4096).optional(), originActionId: z.string().max(4096).optional()
     }),
     z.strictObject({
         type: z.literal('status.changed'), seat, before: status, after: status

@@ -29,14 +29,21 @@ async function act(ctx: NightContext): Promise<void> {
         ctx.action.resolve({outcome: 'ineffective', reason: 'impaired'}); return;
       }
       const targets = first.team === 'minion' ? [...minions] : [...demons];
-      const mutations: {seat: number; nextRole: string}[] = [];
-      for (const role of roles) {
-        // 最后一个座位已由此前的分配确定，整组对应关系仍交给说书人确认。
-        const [target] = targets.length === 1 ? targets : await ctx.storyteller.decide({type: 'choosePlayer', prompt: `工程师：谁将变成${characterName(role.id) ?? role.name}？`, candidates: targets.map(playerRef), count: {min: 1, max: 1}});
+      // 一次按顺序选定座位。若所有目标都要换角，最后一人的角色已唯一确定。
+      const count = roles.length - Number(targets.length === roles.length);
+      const names = roles.map(role => characterName(role.id) ?? role.name);
+      const selected = count ? await ctx.storyteller.decide({
+        type: 'choosePlayer', candidates: targets.map(playerRef), count: {min: count, max: count},
+        prompt: `工程师：${count === 1 ? '请选择' : '请依次选择'}变成${names.slice(0, count).join('、')}的玩家。`
+          + (roles.length > count ? `另一名玩家变成${names[count]}。` : ''),
+      }) : [];
+      const last = targets.find(player => !selected.some(pick => pick.seat === player.seat));
+      const mutations = roles.map((role, index) => {
+        const target = selected[index] ?? last;
         if (!target) throw new Error('工程师：缺少换角座位');
-        mutations.push({seat: target.seat, nextRole: role.id}); targets.splice(targets.findIndex(player => player.seat === target.seat), 1);
-      }
-      await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
+        return {seat: target.seat, nextRole: role.id};
+      });
+      if (!count) await confirmAction(ctx, {action: 'reconfigure', targets: mutations.map(change => change.seat), roles: mutations.map(change => change.nextRole)});
       if (!ctx.ability.active || !ctx.self.alive || ctx.state.engineerUsed === true) return;
       if (impaired(ctx)) {
         await ctx.update(draft => {draft.state.engineerUsed = true;});

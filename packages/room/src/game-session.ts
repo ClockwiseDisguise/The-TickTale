@@ -1437,7 +1437,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const actionCards = isStoryteller || seat !== null
         ? cardState.project(isStoryteller ? { kind: 'storyteller' } : { kind: 'player', seat: seat!, revealed: !!baseline?.journal.revealed }).map(card => {
           const pending = decisions.find(({ decision }) => {
-            const ref = (decision.question as { presentation?: { actionId: string; stepIndex: number } }).presentation;
+            const ref = (decision.question as { presentation?: { actionId: string; stepIndex: number } }).presentation
+              ?? cardState.presentationFor(decision.id, !isStoryteller);
             return ref?.actionId === card.actionId && ref.stepIndex === card.stepIndex;
           });
           const { decisionId: _decisionId, ...readOnly } = card;
