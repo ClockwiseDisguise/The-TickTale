@@ -28,17 +28,29 @@ export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, activ
     setShown(null);
     if (!token || !active || blocked || acknowledged) return;
     let observer: MutationObserver | undefined;
+    let retry: number | undefined;
+    const afterBlur = () => {
+      window.clearTimeout(retry);
+      retry = window.setTimeout(present, 0);
+    };
+    function stop() {
+      document.removeEventListener('focusout', afterBlur);
+      window.clearTimeout(retry);
+      observer?.disconnect();
+    }
+    function present() {
+      if (document.querySelector('dialog[open], [data-modal-exit]')) return;
+      if (document.activeElement?.matches('textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable=true]')) return;
+      stop();
+      setShown(token);
+    }
     const timer = window.setTimeout(() => {
-      const present = () => {
-        if (document.querySelector('dialog[open], [data-modal-exit]')) return;
-        observer?.disconnect();
-        setShown(token);
-      };
+      document.addEventListener('focusout', afterBlur);
       observer = new MutationObserver(present);
       observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
       present();
     }, skyDelay());
-    return () => { window.clearTimeout(timer); observer?.disconnect(); };
+    return () => { window.clearTimeout(timer); stop(); };
   }, [token, active, blocked, acknowledged]);
   function acknowledge() {
     setShown(null); setSeen({ key: storageKey, day: id });

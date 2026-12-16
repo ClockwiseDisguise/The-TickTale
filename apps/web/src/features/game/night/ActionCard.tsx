@@ -156,11 +156,11 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const message = content?.type === 'information' ? content.message : undefined;
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
-  const detailedText = info && ['artistAnswer', 'savantStatements', 'fishermanAdvice', 'madness', 'lunaticChoice'].includes(info.messageType);
+  const detailedText = info && ['savantStatements', 'lunaticChoice'].includes(info.messageType);
   const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
   const manualReview = action.cardReference && typeof action.cardReference === 'object' && 'manualConfirmation' in action.cardReference
     && action.cardReference.manualConfirmation === true;
-  const confirmation = copyViewer === 'storyteller' && (action.decisionType === 'confirmation' || manualReview) && action.cardReference
+  const confirmation = copyViewer === 'storyteller' && (action.decisionType === 'confirmation' || action.decisionType === 'madness' || manualReview) && action.cardReference
     ? confirmationPresentation(action, source?.number) : undefined;
   const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer' || isPendingSlot(action));
   const deliveries = copyViewer === 'storyteller' ? action.parallelDeliveries : undefined;
@@ -189,6 +189,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   </ul> : ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
+    : message?.type === 'artistAnswer' && message.answer === 'unknown' ? <InformationCard label="已选答案"><OptionResult text="我不知道" /></InformationCard>
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.empty && !info!.recognition && !info!.playerIds.length && !info!.roleIds?.length && !info!.roleId && !info!.alignment && info!.value === undefined)} />
     : content?.type === 'statement' ? <InformationCard label="已选答案"><OptionResult text={content.text} /></InformationCard>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)

@@ -256,6 +256,7 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     const targetName = (id: string) => { const seat = snapshot?.seats.find(seat => seat.id === id || String(seat.number) === id); return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '本次目标'; };
     const targets = action.targets.map(targetName).join('、');
     const reference = confirmationPresentation(action);
+    if (reference.decisionAnswer !== undefined) return '是否处决该玩家？';
     if (reference.historyPrompt) return reference.historyPrompt;
     const id = normalize(action.roleId);
     if (id === 'moonchild' && action.decisionKind === 'storyteller' && action.decisionType === 'choosePlayer') return '说书人为月之子代选了以下玩家。';

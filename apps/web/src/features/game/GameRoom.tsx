@@ -280,7 +280,11 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
     const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
     const result = adapter.dispatch(bounded);
-    if (selection && ['submitAction', 'answer', 'resolve', 'nominate', 'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim', 'judgeMadness', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat'].includes(command.type)) finishSelection();
+    // Day abilities and declarations share the same picker lifecycle as night decisions.
+    if (selection && (command.intentId || [
+      'submitAction', 'answer', 'resolve', 'nominate', 'judgeMadness', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat',
+      'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim',
+    ].includes(command.type))) finishSelection();
     if (result && typeof result.then === 'function') {
       pendingWrite.current = true;
       void result.then(() => { onSuccess?.(); if (command.type === 'distribute') setDistributionOpen(false); })

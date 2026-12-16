@@ -12,7 +12,7 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
   return ctx.action.run('information', async () => {
     const references: GameInformation[] = (['yes', 'no', 'unknown'] as const).map(answer => ({ type: 'artistAnswer', question, answer }));
     const answer = await decideSubjectiveInformation(ctx, { label: '艺术家',
-      prompt: '艺术家：请裁定本次问题的真实答案，并选择实际告知；无法确定参考时选择“我不知道”', references,
+      prompt: '艺术家：请回答这名玩家的问题。', references,
       ...(forcedFalseInformation(ctx) ? { messages: references.filter(message => message.type === 'artistAnswer' && message.answer !== 'unknown') } : {}) });
     if (ctx.ability.active === false || !ctx.self.alive) return;
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, artist: 0 }; });

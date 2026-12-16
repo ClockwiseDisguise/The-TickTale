@@ -76,6 +76,19 @@ it('does not open an announcement for an inactive simulation identity', () => {
   game.view.rerender(<GameRoom {...game.props} active />); settleSky();
   expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
 });
+it('defers the dawn announcement until the player leaves the text field', () => {
+  open();
+  render(<textarea aria-label="私访问题" />);
+  const input = screen.getByLabelText('私访问题');
+  input.focus();
+  settleSky();
+  expect(document.activeElement).toBe(input);
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  input.blur();
+  settleSky();
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+});
+
 it('waits for another dialog to close before presenting the dawn announcement', async () => {
   const other = document.createElement('dialog'); other.open = true; document.body.append(other);
   open(); settleSky();

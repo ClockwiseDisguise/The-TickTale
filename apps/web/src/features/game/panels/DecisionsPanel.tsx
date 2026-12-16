@@ -66,7 +66,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const timeline = composeStorytellerTimeline(visibleQueue, snapshot.seats);
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
   const dawnReady = night && !waitingForNight && !snapshot.grimoire?.id;
-  const phraseTools = snapshot.storytellerPhraseTools ?? [];
+  const phraseTools = (snapshot.storytellerPhraseTools ?? []).filter(tool => snapshot.seats.some(seat => seat.id === tool.seatId && seat.alive));
 
   const nightPhraseGroups: DeckGroup<NightDeckCard>[] = phraseTools
     .filter(tool => tool.kind === 'yaggababble' && (snapshot.round > 1 && !tool.triggeredToday || (tool.triggeredToday ?? 0) > (tool.killsUsedToday ?? 0)))
@@ -162,7 +162,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
       return {
         id,
         label: tool.kind === 'mezepheles' ? '灵言师' : '牙噶巴卜',
-        title: tool.kind === 'mezepheles' ? '灵言师 · 记录秘密词触发' : '牙噶巴卜 · 记录短语与裁定死亡',
+        title: tool.kind === 'mezepheles' ? '灵言师 · 记录秘密词触发' : '牙噶巴卜 · 裁定死亡',
         roleId: tool.kind === 'mezepheles' ? 'Mezepheles' : 'Yaggababble',
         isStatic: true,
         ...(tool.kind === 'yaggababble' && remaining > 0 ? { badge: remaining } : {}),

@@ -22,6 +22,7 @@ export type ConfirmationPresentation = {
   actionLabel: string;
   targetSeats: number[];
   roleIds: string[];
+  decisionAnswer?: boolean;
   emptyChoiceText?: string;
   optionLabel?: string;
   playerLabels?: string[];
@@ -149,6 +150,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     : reference.ability === 'slayer' ? '猎手发动技能，已公布结果：' : prompt;
   return { prompt, historyPrompt, actionLabel: reference.ability === 'slayer' ? '猎手发动技能' : madnessRuling ? '疯狂处决裁定' : actionLabels[operation] ?? '能力结算',
     targetSeats: operation === 'accept-nomination' && targetSeats[0] === targetSeats[1] ? targetSeats.slice(0, 1) : targetSeats, roleIds,
+    ...(madnessRuling && executionDecision !== undefined ? { decisionAnswer: executionDecision } : {}),
     ...(assignment && targetSeats.length > 0 && roleIds.length === targetSeats.length ? { pairedRoles: true } : {}),
     ...(accusation ? { playerLabels: ['指认者', '被指认者'] } : {}),
     ...(operation === 'charge' ? { emptyChoiceText: '蓄力', optionLabel: '蓄力' } : {}),

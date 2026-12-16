@@ -51,7 +51,7 @@ export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, labe
 export function ConfirmationChoice({ presentation, seats }: { presentation: ConfirmationPresentation; seats: Seat[] }) {
   if (presentation.emptyChoiceText) return <EmptySelectionResult text={presentation.emptyChoiceText} optionLabel={presentation.optionLabel} />;
   const { targetSeats, roleIds, pairedRoles, playerLabels } = presentation;
-  return <ChoiceResultCard label="行动目标" seats={seats}
+  return <ChoiceResultCard label="行动目标" value={presentation.decisionAnswer} seats={seats}
     playerIds={targetSeats.map(number => seats.find(seat => seat.number === number)?.id ?? String(number))}
     playerLabels={pairedRoles ? roleIds.map(id => journalRoleName(id)) : playerLabels}
     roleIds={pairedRoles ? [] : roleIds.map(journalRoleId)} />;

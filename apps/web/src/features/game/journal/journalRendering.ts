@@ -58,13 +58,13 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'kingRole': return { ...base, roleId: journalRoleId(message.role) };
     case 'shugenjaDirection': return { ...base, value: message.direction };
     case 'generalAdvantage': return { ...base, value: message.advantage };
-    case 'fishermanAdvice': return base;
+    case 'fishermanAdvice': return { ...base, text: message.advice };
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
     case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
     case 'demonVoted': case 'minionNominated': return { ...base, value: message.yes };
     case 'sameAlignment': return { ...base, playerIds: message.players.map(player => String(player.seat)), value: message.yes };
     case 'demonKillerAmongTwo': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
-    case 'artistAnswer': return { ...base, value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
+    case 'artistAnswer': return { ...base, ...(message.answer === 'unknown' ? { text: '我不知道' } : {}), value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
     case 'savantStatements': return base;
     case 'madness': return { ...base, roleId: journalRoleId(message.role) };
     case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };

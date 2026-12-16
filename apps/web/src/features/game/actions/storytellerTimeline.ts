@@ -251,6 +251,7 @@ function groupDeliveries(items: StorytellerTimelineItem[]) {
  * targets and recipients intact, even when the person affected is someone else. */
 function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly Pick<Seat, 'id' | 'number'>[]) {
   const anchors = new Map<string, StorytellerTimelineItem>();
+  const batches = new Map<string, StorytellerTimelineItem>();
   const result: StorytellerTimelineItem[] = [];
   for (const item of items) {
     const a = item.action;
@@ -295,6 +296,19 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
         appendOutcome(parent, item, who + (outcome.outcome === 'killed' ? '死亡' : '生死状态未改变'));
       }
       continue;
+    }
+    // A direct ruling can have multiple death receipts without a preceding choice card.
+    if (key && death && !a.decisionType && a.status === 'done' && outcome.outcome === 'killed' && typeof outcome.seat === 'number') {
+      const batch = JSON.stringify([key, a.roleId, a.actorId, source]);
+      const target = seats.find(seat => seat.number === outcome.seat)?.id ?? String(outcome.seat);
+      const first = batches.get(batch);
+      if (first) {
+        appendOutcome(first, item);
+        first.action.targets = [...new Set([...first.action.targets, target])];
+        continue;
+      }
+      item.action = { ...a, targets: [target] };
+      batches.set(batch, item);
     }
     // Non-interactive bookkeeping stays in the journal. Never discard an open decision.
     if (status && !death && a.cardStage !== 'failed' && (a.relatedEvents?.length || a.cardStage === 'skipped')

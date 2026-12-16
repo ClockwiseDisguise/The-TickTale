@@ -256,6 +256,16 @@ it('shows the first night control after dealing, then one interactive twin slot 
   expect(screen.getByRole('tab', { name: '邪恶双子', selected: true })).toBeTruthy();
 });
 
+it('只合并一次直接裁定中的多名死者，保留分次裁定', () => {
+  const death = (seat: number, actionId: string) => chosen(String(seat), seat, { roleId: 'Yaggababble', actionId,
+    decisionKind: undefined, decisionType: undefined, cardFamily: 'result',
+    content: { type: 'status', key: 'history.settled', targets: [seat] },
+    cardActualResult: { type: 'death.resolved', outcome: 'killed', seat, sourceSeat: 5 } });
+  const items = composeStorytellerTimeline([death(1, 'a'), death(2, 'a'), death(3, 'b')], seats);
+  expect(items.map(item => item.sourceIds)).toEqual([['1', '2'], ['3']]);
+  expect(items[0]?.action.targets).toEqual(['s1', 's2']);
+});
+
 it('keeps the original target and attaches an actual death as its consequence only in the same action', () => {
   const choice = chosen('bet', 0, { roleId: 'Gambler', targets: ['s3'] });
   const death = chosen('loss', 1, { roleId: 'Gambler', targets: ['s2'], decisionKind: undefined, decisionType: undefined,
@@ -422,6 +432,11 @@ it('distinguishes a madness execution decision from an applied requirement and a
   const action = chosen('madness-ruling', 0, { roleId: 'Cerenovus', decisionKind: 'storyteller', decisionType: 'madness',
     cardReference: { action: 'madness', targets: [2], role: 'chef', evidence: '公开证据' } });
   expect(confirmationPresentation(action).actionLabel).toBe('疯狂处决裁定');
+  render(<ActionCard action={{ ...action, cardActualResult: { type: 'ruling.made', answer: false } }}
+    snapshot={hostSnapshot()} host begin={() => {}} send={() => true} now={0} />);
+  const targets = screen.getByRole('region', { name: '行动目标' });
+  expect(targets.textContent).toContain('2号');
+  expect(within(targets).getByText('否')).toBeTruthy();
   expect([
     { type: 'ruling.made', answer: false },
     { type: 'action.resolved', outcome: 'scheduled' },

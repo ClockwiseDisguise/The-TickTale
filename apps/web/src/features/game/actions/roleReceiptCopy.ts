@@ -77,11 +77,10 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'artistAnswer': {
       const answer = message?.type === 'artistAnswer' ? message.answer : yes === undefined ? 'unknown' : yes ? 'yes' : 'no';
       const answers = { yes: '是', no: '否', unknown: '我不知道' };
-      const refAnswer = reference.type === 'artistAnswer' && (reference.answer === 'yes' || reference.answer === 'no' || reference.answer === 'unknown') ? answers[reference.answer] : undefined;
-      if (viewer !== 'storyteller') return '你得到的回答是：';
       if (message?.type === 'artistAnswer') {
-        return refAnswer ? `艺术家提问「${message.question}」，已告知：${answers[answer]}（真实：${refAnswer}）。` : `艺术家提问「${message.question}」，已告知：${answers[answer]}。`;
+        return viewer === 'storyteller' ? `艺术家提问「${message.question}」，已告知：` : `你的问题「${message.question}」得到的回答是：`;
       }
+      if (viewer !== 'storyteller') return '你得到的回答是：';
       return `已向${actor}回答：${answers[answer]}。`;
     }
     case 'jugglerCount': return viewer === 'storyteller' ? `已告知${actor}：昨天共猜对 ${count} 组。` : `你得知昨天猜测正确的数量为 ${count}：`;
@@ -126,7 +125,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     // A bluff receipt does not expose whether its authorized roles were actually in play.
     case 'demonBluffs': return viewer === 'storyteller' ? `已向${actor}发送伪装角色：` : '你得知了以下伪装角色：';
     case 'lunaticChoice': return viewer === 'storyteller' ? `已向${actor}告知疯子的身份与选择：` : roles.length ? '你得知疯子的身份与今晚选择的角色：' : info.playerIds.length > 1 ? '你得知疯子的身份与今晚选择的目标：' : '你得知了疯子的身份：';
-    case 'madness': return viewer === 'storyteller' ? `已向${actor}发送疯狂要求：` : '你明天需要疯狂扮演以下角色（否则可能被处决）：';
+    case 'madness': return viewer === 'storyteller' ? `已向${actor}发送疯狂要求：` : '明天你须疯狂地证明自己是以下角色，否则可能被处决：';
     case 'madnessAlignment': return viewer === 'storyteller'
       ? `已告知${actor}：明天需要尽力证明${target}是邪恶的，否则两名玩家有可能死亡。`
       : `你明天需要尽力证明${target}是邪恶的，否则你们有可能死亡`;

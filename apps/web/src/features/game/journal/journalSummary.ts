@@ -183,6 +183,11 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const allReceipts = entries.filter((entry): entry is JournalEntry & { event: EventOf<'information.received'> } => {
     const { event } = entry;
     if (event.type !== 'information.received') return false;
+    if (reader.selfSeat === undefined && event.actualMessage.type === 'alignment') {
+      const { alignment } = event.actualMessage;
+      if (entries.some(({ event: other }) => other.type === 'alignment.changed'
+        && other.seat === event.recipientSeat && other.after === alignment)) return false;
+    }
     if (reader.selfSeat === undefined && event.channel === 'setup' && event.actualMessage.type === 'identity') {
       const recipient = event.recipientSeat;
       if (entries.some(other =>
@@ -253,6 +258,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     : malady ? `当时${seatName(owner, reader)}${malady}`
     : impaired ? '本次能力失效' : '';
 
+  if (message.type === 'fishermanAdvice') return `${who}收到建议「${message.advice.replace(/。$/u, '')}」。`;
   if (message.type === 'artistAnswer') {
     const askPrefix = `${who}私下提问「${message.question}」`;
     const normal = `${askPrefix}，得知答案是「${artistAnswerLabel(message.answer)}」。`;
@@ -275,6 +281,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const actual = informationText(message, owner, reader);
   const sameTargets = selectedMessageTargets(matchingChoices, message);
   const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
+    : message.type === 'villageIdiotAlignment' && sameTargets ? `对方属于${factionName(message.alignment)}阵营`
     : message.type === 'dreamerRoles' && sameTargets ? `对方是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`
     : message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
     : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}`
@@ -557,8 +564,11 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   if (start?.abilityKey === 'statement' && reader.selfSeat === undefined) {
     const ruling = eventOf(entries, 'ruling.made');
     if (ruling && typeof ruling.answer === 'boolean') {
+      const claim = eventOf(entries, 'public.claim');
+      if (claim?.claim.type === 'statement') return `${actorWho}声明「${claim.claim.text}」，说书人裁定为${ruling.answer ? '真' : '假'}。`;
       return `说书人裁定${actorWho}今日的公开声明为「${ruling.answer ? '真' : '假'}」。`;
     }
+    if (administrative && !ruling && (!result || result.outcome === 'effective')) return '';
   }
   if (start?.abilityKey === 'death' && start.role === 'gossip' && result && reader.selfSeat === undefined) {
     const deaths = eventsOf(entries, 'death.resolved');
@@ -608,7 +618,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   if (start?.abilityKey === 'madness' && choiceEvents.length && madnessReceipt?.actualMessage.type === 'madness' && reader.selfSeat !== madnessReceipt.recipientSeat) {
     const targetLabel = seatName(madnessReceipt.recipientSeat, reader);
     const madRole = journalRoleName(madnessReceipt.actualMessage.role);
-    return `${actorWho}使${targetLabel}需疯狂地证明自己是${madRole}（持续至第${madnessReceipt.actualMessage.untilDawn}天黎明）。`;
+    return `${actorWho}要求${targetLabel}疯狂地证明自己是${madRole}（持续至第${madnessReceipt.actualMessage.untilDawn}天黎明）。`;
   }
 
   // Exorcist effective wake suppression with cross-seat Demon notice:

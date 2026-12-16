@@ -82,7 +82,9 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (seats: readonly number[]) => joinNames(seats, reader);
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
-    case 'secretWord': case 'secretPhrase': case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'secretWord': return `秘密词是「${message.word}」`;
+    case 'secretPhrase': return `秘密短语是「${message.phrase}」`;
+    case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
     case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
@@ -323,7 +325,10 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
   const who = subject(entry.actorSeat, 'role' in event ? event.role : undefined, reader);
   const target = 'targetSeat' in event && event.targetSeat !== undefined ? name(event.targetSeat) : '';
   switch (event.type) {
-    case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语 ${event.count} 次。`;
+    case 'phrase.triggered': {
+      const what = event.phraseKey.startsWith('mezepheles.word:') ? '秘密词' : '秘密短语';
+      return `${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}说出了${what}${event.count > 1 ? `（${event.count}次）` : ''}。`;
+    }
     case 'information.rulingRecorded': return '已确认本次信息。';
     case 'interaction.applied': return renderJournalEntry(entry, name);
     case 'ability.announced': return sentence(event.text);
@@ -341,7 +346,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       switch (claim.type) {
         case 'slayer': return `${asRole('slayer')}向${name(claim.target)}开枪。`;
         case 'moonchild': return `${asRole('moonchild')}公开选择${name(claim.target)}。`;
-        case 'statement': return `${actor}声明「${claim.text}」。`;
+        case 'statement': return `${actor}声明「${claim.text.replace(/。$/u, '')}」。`;
         case 'roleGuess':
           if (reader.storyteller && claim.ability === 'damsel' && claim.guesses.length === 1) {
             return `${actor}公开猜测落难少女是${name(claim.guesses[0]!.target.seat)}。`;
