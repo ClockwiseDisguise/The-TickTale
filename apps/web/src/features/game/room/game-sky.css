@@ -60,14 +60,9 @@
 .game-app[data-sky] .room-heading__identity { border-radius: 8px; background: var(--surface-soft); }
 .game-app[data-sky] .room-heading__meta { border-radius: 8px; background: var(--surface-soft); }
 .game-app[data-sky] .table-view { background: var(--surface); }
-.game-app[data-sky] :is(.app-header, .game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) {
+.game-app[data-sky] :is(.game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) {
   transition: background-color 450ms ease, border-color 450ms ease, color 450ms ease;
 }
-.game-app[data-sky] .app-header { background: #142135; border-color: var(--line); color: var(--text); }
-.game-app[data-sky] .app-header :is(.brand__wordmark, .account-menu__trigger) { color: var(--text); }
-.game-app[data-sky] .app-header :is(.brand__subtitle, .header-note) { color: var(--muted); }
-.game-app[data-sky] .app-header .brand__divider { background: var(--line); }
-.game-app[data-sky] .account-menu__trigger:hover { background: var(--surface-raised); }
 .game-app[data-sky] .action-card { background: var(--surface-soft); border-color: var(--gold-soft); }
 .game-app[data-sky] .action-card .section-heading h3 { color: var(--gold-bright); }
 .game-app[data-sky] .game-clock > strong { color: var(--phase-light); }
@@ -99,5 +94,5 @@
 @media (prefers-reduced-motion: reduce) {
   .game-app[data-sky][data-phase] { --sky-duration: 0ms; }
   .game-sky__moon { transition-duration: 0ms; }
-  .game-app[data-sky][data-phase], .game-app[data-sky] :is(.app-header, .game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) { transition-duration: 0ms; }
+  .game-app[data-sky][data-phase], .game-app[data-sky] :is(.game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) { transition-duration: 0ms; }
 }
