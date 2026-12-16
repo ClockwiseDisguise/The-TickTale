@@ -1429,6 +1429,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           target,
           actionId: presentation.actionId,
           ...(killOptions?.originActionId ? {originActionId:killOptions.originActionId}:{}),
+          ...(killOptions?.hostSeat !== undefined ? {hostSeat:killOptions.hostSeat}:{}),
           source,
           sourceSeat: killOptions?.sourceSeat ?? (isStoryteller ? null : self.seat),
           tags,

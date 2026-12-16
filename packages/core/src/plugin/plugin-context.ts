@@ -87,6 +87,8 @@ export interface KillOptions {
      */
     readonly sourceSeat?: number;
     readonly originActionId?: string;
+    /** Host whose death caused this linked death. Truth journal only. */
+    readonly hostSeat?: number;
 }
 export type ActionResolution = Omit<Extract<JournalEvent, {
     type: 'action.resolved';

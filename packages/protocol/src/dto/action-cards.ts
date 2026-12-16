@@ -18,7 +18,7 @@ export const cardContentSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('information'), message: gameInformationSchema }),
   z.strictObject({ type: z.literal('statement'), text: z.string().max(8000) }),
   z.strictObject({ type: z.literal('status'), key: z.enum(CARD_STATUS_KEYS), targets: z.array(seatSchema).max(20).optional(), roles: z.array(identifierSchema).max(100).optional() }),
-  z.strictObject({ type: z.literal('grimoireReceipt'), displayedAt: timestampSchema.optional(), completed: z.boolean() }),
+  z.strictObject({ type: z.literal('grimoireReceipt'), displayedAt: timestampSchema.optional(), opened: z.boolean().optional(), completed: z.boolean() }),
 ]);
 export const storytellerCardDetailsSchema = z.strictObject({
   preparation: z.literal(true).optional(), parallelChoiceId: causalId.optional(),

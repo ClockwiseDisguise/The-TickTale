@@ -207,6 +207,8 @@ it.each(['death','role','day','night','ended','membership','incarnation','discar
  const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
  game.grimoireOperation('finish',id,{kind:'storyteller'});await night;
  expect(game.snapshot({kind:'player',seat:1},owner).grimoireCompleted).toBe(true);
+ expect(game.snapshot({kind:'player',seat:1},owner).actionCards?.find(card=>card.content.type==='grimoireReceipt')?.content)
+   .toMatchObject({completed:true,opened:false});
  if(boundary==='death') game.state.players[0]!.alive=false;
  if(boundary==='role') game.state.players[0]!.role='washerwoman';
  if(boundary==='day') game.state.phase='day';
@@ -226,6 +228,8 @@ it.each([false, true])('delivers only recipient lifecycle facts during an unfini
   const form=(decision.question as {form:import('@ticktale/core').GrimoireForm}).form;
   game.answer(decision.id,{confirmed:true,...(impaired?{players:form.players}:{})},true);
   const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
+  const displayCard = () => game.snapshot({kind:'storyteller'}).actionCards?.find(card=>card.content.type==='grimoireReceipt');
+  expect(displayCard()?.content).toMatchObject({completed:false,opened:false});
   game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
   const page=(seat:number)=>game.journalPage({kind:'player',seat},{afterOffset:0,epoch:game.snapshot({kind:'player',seat}).journalEpoch,limit:500});
   expect(game.busy).toBe(true);
@@ -235,6 +239,7 @@ it.each([false, true])('delivers only recipient lifecycle facts during an unfini
   expect(page(2).entries.some(e=>e.event.type==='grimoire.display')).toBe(false);
   const delivered=page(1).entries.map(e=>e.id);
   game.grimoireOperation('finish',id,{kind:'player',seat:1},owner);await night;
+  expect(displayCard()?.content).toMatchObject({completed:true,opened:true});
   expect(page(1).entries.slice(0,delivered.length).map(e=>e.id)).toEqual(delivered);
   expect(page(1).entries.filter(e=>e.event.type==='grimoire.display')).toHaveLength(3);
   const started=game.state.journal.entries.find(e=>e.event.type==='action.started'&&e.event.abilityKey==='grimoire');

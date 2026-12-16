@@ -83,6 +83,19 @@ it('waits for another dialog to close before presenting the dawn announcement', 
   await act(async () => { other.remove(); await Promise.resolve(); });
   expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
 });
+it('dismisses dawn on leaving chat, even when the transition is still pending', () => {
+  const { store } = open();
+  settleSky();
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+  act(() => store.replace({ ...dawn(), dayStage: 'execution' }));
+  settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  act(() => store.replace({ ...dawn(), round: 2, dawn: {day: 2, deathIds: []} }));
+  act(() => store.replace({ ...dawn(), round: 2, dayStage: 'nominations', dawn: {day: 2, deathIds: []} }));
+  settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+});
+
 it('ignores a previous day announcement while it is night', () => {
   open(hostSnapshot({ phase: 'night', round: 2, dawn: { day: 1, deathIds: ['s2'] } })); settleSky();
   expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();

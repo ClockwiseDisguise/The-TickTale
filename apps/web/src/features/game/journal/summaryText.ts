@@ -165,6 +165,10 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   const who = !event.choiceContext ? actor : roleName === '利维坦'
     ? `${actor}按与${event.choiceContext}的相克规则`
     : `${event.choiceContext} · ${actor}`;
+  if (event.choiceOperation === 'exchange') {
+    if (event.type === 'choice.passed') return `${who}选择不交换角色`;
+    if ('seats' in event.selection) return `${who}选择交换${joinList(event.selection.seats.map(name))}的角色`;
+  }
   if (roleName === '街头风琴手' && event.choiceKind === 'player') {
     const drunk = event.type === 'choice.made' && 'seats' in event.selection && event.selection.seats.includes(event.chooserSeat);
     return `${who}选择${drunk ? organGrinderChoice.on : organGrinderChoice.off}`;
@@ -395,7 +399,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
           : `经疯狂判定，${target || '目标玩家'}未被处决。`;
       }
       const action = abilityLabel(event.abilityKey);
-      const outcome = { effective: '已完成', ineffective: '无效', noChange: '未造成变化', passed: '已放弃', scheduled: '将在后续夜晚结算' }[event.outcome];
+      const scheduled = event.abilityKey === 'poison' ? '将在后续夜晚结算' : '尚待结算';
+      const outcome = { effective: '已完成', ineffective: '无效', noChange: '未造成变化', passed: '已放弃', scheduled }[event.outcome];
       const reasonLabel = event.reason === 'notTownsfolk'
         ? (event.role === 'virgin' ? '提名者未被视为镇民' : '目标未被视为镇民')
         : event.reason ? ({
@@ -416,6 +421,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
         return `${person}的死亡被${protections || '保护'}阻止。`;
       }
       if (event.outcome === 'noChange') return `针对${person}的行动未造成新的死亡。`;
+      if (event.hostSeat !== undefined) return `${person}因宿主${name(event.hostSeat)}死亡而一同死亡。`;
       if (event.sourceSeat === null && event.tags.includes('pierce') && !event.tags.includes('execution')) {
         return `${person}被说书人裁定死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}。`;
       }

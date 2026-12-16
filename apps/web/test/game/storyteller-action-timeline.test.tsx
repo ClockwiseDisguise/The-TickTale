@@ -36,6 +36,16 @@ it('replaces consecutive previews with the live delayed step, preserving both at
   expect(queue[0]?.parentActionId).toBe('previous-kill');
 });
 
+it('shows one forecast per owner and role but keeps a later independent decision', () => {
+  const slot = { night: 1, actorSeat: 2, roleId: 'King', targets: [], roleTargets: [], state: 'queued' as const };
+  const actions = [{ ...slot, id: 'announce' }, { ...slot, id: 'other', roleId: 'Chef', actorSeat: 4 },
+    { ...slot, id: 'learn' }, { ...slot, id: 'other-king', actorSeat: 5 }];
+  const project = (cards: NightAction[]) => projectStorytellerQueue({ actions }, cards, 1, id => id ?? '');
+  expect(project([]).map(c => c.id)).toEqual(['announce', 'other', 'other-king']);
+  const pending = { ...targetAction('King'), actorId: '2', round: 1, groupId: 'learn' };
+  expect(project([pending]).find(c => c.groupId === 'learn')?.decision).toBe(pending.decision);
+});
+
 it('carries only the open dusk decision into the next night', () => {
   const pending: NightAction = { ...targetAction('Mayor'), phaseKey: 'D3', round: 3 };
   const history = { ...pending, id: 'past', decision: undefined, status: 'done' as const };

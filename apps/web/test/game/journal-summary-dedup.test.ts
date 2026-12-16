@@ -2,6 +2,66 @@ import { expect, it } from 'vitest';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalEntry } from '../fixtures/journal';
 
+it.each([true, false])('keeps the exchange separate from the demon attack and never discloses its source to the chooser (%s)', storyteller => {
+  const action = { actorSeat: 4, actionId: 'swap' };
+  const choice = journalEntry(2, { type: 'choice.made', chooserSeat: 8, displayRole: 'ojo', choiceKind: 'player',
+    grantedByOther: true, choiceOperation: 'exchange', selection: { seats: [1, 2] } }, { ...action, actorSeat: 8, audience: {kind:'seat',seat:8} });
+  const entries = storyteller ? [
+    journalEntry(1, { type: 'action.started', role: 'barber', abilityKey: 'exchange', mode: 'actual' }, action), choice,
+  ] : [choice];
+  const text = summarizeJournal(entries, storyteller ? { storyteller } : { selfSeat: 8 }).map(row => row.text).join('');
+  expect(text).toContain('交换');
+  expect(text).not.toMatch(/袭击|杀害/);
+  expect(text.includes('理发师')).toBe(storyteller);
+});
+
+it('records the display actually opened even when the normal grimoire was replaced', () => {
+  const action = { actorSeat: 4, actionId: 'display' };
+  const rows = summarizeJournal([
+    journalEntry(1, { type: 'action.started', role: 'spy', abilityKey: 'grimoire', mode: 'actual' }, action),
+    journalEntry(2, { type: 'grimoire.display', state: 'authorized', recipientSeat: 4 }),
+    journalEntry(3, { type: 'action.resolved', role: 'spy', abilityKey: 'grimoire', outcome: 'ineffective' }, action),
+    journalEntry(4, { type: 'grimoire.display', state: 'opened', recipientSeat: 4 }),
+  ], { storyteller: true });
+  expect(rows.map(row => row.text)).toEqual(['4号查看了魔典。']);
+});
+
+it('does not forecast another night for an observation and joins matching deaths only', () => {
+  const watch = { actorSeat: 3, actionId: 'observation' };
+  const attack = { actorSeat: 8, actionId: 'attack' };
+  const rows = summarizeJournal([
+    journalEntry(1, { type: 'choice.made', chooserSeat: 3, displayRole: 'acrobat', choiceKind: 'player', selection: { seats: [2] } }, watch),
+    journalEntry(2, { type: 'action.resolved', role: 'acrobat', abilityKey: 'observe', outcome: 'scheduled' }, watch),
+    journalEntry(3, { type: 'choice.made', chooserSeat: 8, displayRole: 'po', choiceKind: 'player', selection: { seats: [1, 2, 4] } }, attack),
+    ...[1, 2, 4].map((seat, i) => journalEntry(4+i, { type: 'death.resolved', sourceSeat: 8, seat, outcome: 'killed', tags: ['demon-ability'] }, attack)),
+  ], { storyteller: true });
+  expect(rows[0]!.text).not.toMatch(/后续|结算/);
+  expect(rows[1]!.text.match(/死亡/g)).toHaveLength(1);
+});
+
+it('orders the linked deaths by life transitions even when the nested death settles first', () => {
+  const rows = summarizeJournal([
+    journalEntry(1, { type: 'life.changed', seat: 2, alive: false }),
+    journalEntry(2, { type: 'life.changed', seat: 1, alive: false }),
+    journalEntry(3, { type: 'death.resolved', seat: 1, sourceSeat: 1, hostSeat: 2, outcome: 'killed', tags: ['pierce'] }),
+    journalEntry(4, { type: 'death.resolved', seat: 2, sourceSeat: 5, outcome: 'killed', tags: [] }),
+  ], { storyteller: true });
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.text).toMatch(/^2号/);
+  expect(rows[1]!.text).toContain('宿主2号');
+});
+
+it('places an early scheduled action after the revival that makes its receipt possible', () => {
+  const action = { actorSeat: 4, actionId: 'learn' };
+  const rows = summarizeJournal([
+    journalEntry(1, { type: 'action.started', role: 'chef', abilityKey: 'learn', mode: 'actual' }, action),
+    journalEntry(2, { type: 'life.changed', seat: 4, alive: true }),
+    journalEntry(3, { type: 'information.received', recipientSeat: 4, channel: 'ability', actualMessage: { type: 'evilNeighborPairs', count: 1 } }, action),
+  ], { storyteller: true });
+  expect(rows[0]!.text).toContain('复活');
+  expect(rows[1]!.text).toContain('1');
+});
+
 it.each([true, false])('shows a single death for an execution, then keeps a later revival (settlement: %s)', settlement => {
   const metadata = { phase: 'day' as const, day: 1 };
   const rows = summarizeJournal([

@@ -192,7 +192,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   tealady: passive('茶艺师', '茶艺师保护了邻座，本次不会死亡：'),
   pacifist: passive('和平主义者', '和平主义者的能力已裁定：'),
   fool: passive('弄臣', '弄臣的首次免死已触发：'),
-  noble: informed('贵族', '三名玩家（其中恰有一名邪恶）', '你得知以下三名玩家中恰有一名邪恶玩家：', { hostTargetPrompt: '请选择告知贵族的三名玩家：' }),
+  noble: informed('贵族', '三名玩家', '你得知以下三名玩家中恰有一名邪恶玩家：', { hostTargetPrompt: '请选择告知贵族的三名玩家：' }),
   steward: informed('事务官', '一名善良玩家', '你得知以下玩家是善良的：', { hostTargetPrompt: '请选择告知事务官的一名善良玩家：' }),
   knight: informed('骑士', '两名不是恶魔的玩家', '你得知以下两名玩家都不是恶魔：', { hostTargetPrompt: '请选择告知骑士的两名非恶魔玩家：' }),
   shugenja: informed('修行者', '最近邪恶玩家所在的方向', '你得知最近的邪恶玩家在以下方向：'),

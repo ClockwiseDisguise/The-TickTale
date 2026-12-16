@@ -125,18 +125,33 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
       ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} />
       : <ActionCardShell {...common} viewer="player" />;
   }
+  if (content?.type === 'grimoireReceipt') {
+    const isHost = snapshot.viewer === 'storyteller';
+    const status = content.completed
+      ? content.opened === false ? '未查看，展示已结束' : isHost ? '玩家已查看' : '已查看'
+      : isHost ? '等待玩家查看' : '等待展示';
+    const receipt = { header, prompt: null, footer: null,
+      choice: <div className="action-shell__waiting">
+        <span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span>
+        <p role="status">{status}</p>
+      </div> };
+    return isHost
+      ? <ActionCardShell {...receipt} viewer="storyteller" hasEffects={!!action.effects?.length}
+          effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map(effect =>
+            <li key={effect}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} />
+      : <ActionCardShell {...receipt} viewer="player" />;
+  }
   const contentReceipt = roleUsesContentReceipt(action);
   const delivery = snapshot.viewer === 'storyteller' ? storytellerInformationState(action) : undefined;
   const hasOwnChoice = content?.type === 'selection' || content?.type === 'statement' || action.targets.length > 0 || action.roleTargets.length > 0;
-  if (copyViewer === 'player' && !info && !hasOwnChoice && content?.type !== 'grimoireReceipt') {
+  if (copyViewer === 'player' && !info && !hasOwnChoice) {
     return <ActionCardShell viewer="player" header={header} prompt={null}
       choice={<div className="action-shell__waiting"><p role="status">{roleEmptyChoiceText(action, 'player')}</p></div>} footer={null} />;
   }
   const nightCompleted = action.phaseKey?.startsWith('N') && (action.cardStage === 'completed' || snapshot.phaseCompletions?.some(completion => completion.phaseKey === action.phaseKey));
-  const playerFooter = info ? formatActionCopy('player.information.delivered') : content?.type === 'grimoireReceipt' ? content.completed ? '已查看' : '查看中'
+  const playerFooter = info ? formatActionCopy('player.information.delivered')
     : formatActionCopy(nightCompleted ? 'player.night.complete' : contentReceipt ? 'player.content.accepted' : 'player.accepted');
   const footer = snapshot.viewer === 'player' ? playerFooter
-    : content?.type === 'grimoireReceipt' ? (content.completed ? '已展示' : '展示中')
     : delivery?.footer ?? action.result ?? formatActionCopy(action.cardStage === 'delivered' ? 'history.sent' : action.cardStage === 'skipped' ? 'history.skipped' : action.cardStage === 'failed' ? 'history.failed' : action.cardStage === 'waitingPlayer' ? 'host.wait.submit' : 'history.settled');
   const message = content?.type === 'information' ? content.message : undefined;
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
@@ -176,7 +191,6 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.empty && !info!.recognition && !info!.playerIds.length && !info!.roleIds?.length && !info!.roleId && !info!.alignment && info!.value === undefined)} />
     : content?.type === 'statement' ? <InformationCard label="已选答案"><OptionResult text={content.text} /></InformationCard>
-    : content?.type === 'grimoireReceipt' ? <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={snapshot.viewer === 'storyteller' ? `本夜已向 ${source ? playerName(source.number, source.name) : '玩家'} 展示魔典` : (content.completed ? '已查看魔典' : '正在查看魔典')} seats={snapshot.seats} /></p></div>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)
       ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
     : emptyCopy ? <EmptySelectionResult text={emptyCopy.emptyChoiceText ?? roleEmptyChoiceText(action, copyViewer)} optionLabel={emptyCopy.emptyOptionLabel} />
@@ -192,7 +206,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
   const noContent = !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
-    && content?.type !== 'statement' && content?.type !== 'grimoireReceipt';
+    && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
   const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? action.choiceContext ?? '玩家选择' : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>

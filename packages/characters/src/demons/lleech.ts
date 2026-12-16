@@ -10,7 +10,7 @@ async function checkHost(ctx: PluginContext, event?: DeathEvent): Promise<void> 
   const host = ctx.players.find(p => p.seat === current.target);
   if (!host || (host.actualAlive ?? host.alive)) return;
   if (event && await ctx.interactions.interceptDeathLink(event)) return;
-  await ctx.kill(ctx.self, { tags: ['pierce'] });
+  await ctx.kill(ctx.self, { tags: ['pierce'], hostSeat: host.seat });
 }
 async function prepare(ctx: NightContext): Promise<void> {
   if (record(ctx) || !ctx.self.alive || !ctx.ability.active) return;

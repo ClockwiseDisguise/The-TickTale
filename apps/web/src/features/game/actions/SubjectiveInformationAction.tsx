@@ -60,6 +60,14 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     if (direct) return <RoundOptions label="占优方" options={values.flatMap(value => value.type === 'generalAdvantage'
       ? [{ id: key(value), label: {good: '善良', neither: '均势', evil: '邪恶'}[value.advantage], alignment: value.advantage }] : [])}
       selected={selected} disabled={submission.blocked} onChange={onChange} />;
+    if (kind === 'abilityMalfunctionCount') return <fieldset className="action-number-options" aria-label={title}>
+      <legend>{title}</legend>
+      <div>{values.map(value => value.type === 'abilityMalfunctionCount' && <label key={key(value)}>
+        <input type="radio" aria-label={label(value)} name={`${action.id}:${title}`} checked={selected === key(value)}
+          disabled={submission.blocked} onChange={() => onChange(key(value))} />
+        <span>{value.count}</span>
+      </label>)}</div>
+    </fieldset>;
     return <fieldset className="action-radio-list" aria-label={title}>{!players.length && <legend>{title}</legend>}{begin && players.length === values.length && players.length > 0
       ? <PlayerSelection snapshot={snapshot} begin={begin} count={1} eligible={players.map(value => id(value.player.seat))}
         selected={chosen ? [id(chosen.player.seat)] : []} label={`选择${title}`}

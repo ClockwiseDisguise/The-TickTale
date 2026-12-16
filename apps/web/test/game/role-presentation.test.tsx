@@ -69,6 +69,7 @@ it('uses the delivered message kind before the visible role for special notices'
   expect(roleReadOnlyPrompt({ ...lunatic, information: { ...lunatic.information!, roleIds: [] } }, 'player')).not.toMatch(/蓄力|没有选择|未行动/);
   render(<ActionCard action={{ ...targetAction('Spy'), stage: 'complete', status: 'done', cardStage: 'settled', content: { type: 'grimoireReceipt', completed: true } }} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
   expect(screen.getByRole('status').textContent).toBe('已查看');
+  expect(document.body.textContent?.match(/查看/g)).toHaveLength(1);
   expect(screen.queryByText('已提交')).toBeNull();
 });
 

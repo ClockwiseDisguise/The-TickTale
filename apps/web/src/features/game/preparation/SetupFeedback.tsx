@@ -39,6 +39,13 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], 
   const seat = issue.seat ? `${playerName(issue.seat, snapshot.seats.find(seat => seat.number === issue.seat)?.name)} · ` : '';
   if (issue.code === 'team-count-mismatch' && issue.team && issue.team in CATEGORY_NAMES) return `${CATEGORY_NAMES[issue.team as Category]}需要 ${issue.expected} 名，当前 ${issue.actual} 名`;
   if (issue.code === 'duplicate-role') return `${role}已达到人数上限，请更换角色`;
+  if (issue.code === 'missing-extra-role' && issue.role && isStoryteller(snapshot)) {
+    const id = snapshot.seats.find(item => item.number === issue.seat)?.id;
+    const owner = roleById(snapshot.secretSeats.find(item => item.id === id)?.presetRole)?.name;
+    const remedy = snapshot.script?.roles.includes(issue.role)
+      ? `请为另一名玩家预设${role}` : `请先将${role}加入剧本，再为另一名玩家预设该角色`;
+    return `${seat}${owner ?? '本局'}需要${role}在场。${remedy}。`;
+  }
   if (issue.code === 'setup-interaction-conflict' && isStoryteller(snapshot)) return issue.message;
   if (issue.code === 'setup-choice-required' || issue.code === 'invalid-setup-choice' || issue.code === 'unsatisfiable-setup-requirement') return `${seat}${role}的设置选项尚未完成，请重新选择`;
   if (issue.code === 'unknown-role' || issue.code === 'role-not-in-script') return `${seat}${role}不在当前可用剧本中，请更换`;

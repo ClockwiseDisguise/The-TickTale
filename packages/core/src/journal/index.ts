@@ -235,6 +235,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     }),
     z.strictObject({
         type: z.literal('death.resolved'),
+        hostSeat: seat.optional(),
         bypassedPreventions: boundedArray(z.strictObject({ seat: seat.nullable(), role })).optional(),
         seat, outcome: z.enum([
             'killed', 'prevented', 'noChange'

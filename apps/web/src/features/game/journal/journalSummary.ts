@@ -323,6 +323,7 @@ function deathOutcomeClause(
   if (death.outcome === 'noChange') {
     return inlineAfterChoice ? `${person}未因此死亡` : `针对${person}的行动未造成新的死亡`;
   }
+  if (death.hostSeat !== undefined) return `${person}因宿主${seatName(death.hostSeat, reader)}死亡而一同死亡`;
   if (inlineAfterChoice && death.sourceSeat === actorSeat) {
     return `${person}死亡${bypassed ? `（穿透了${bypassed}的保护）` : ''}`;
   }
@@ -475,6 +476,13 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const result = eventOf(entries, 'action.resolved');
   const system = start?.system || entries.some(isSystemEntry);
   const administrative = entries.every(entry => ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type));
+  // The access log records authorization, actual opening and expiry independently.
+  // An impaired ability changes what is shown, not whether the viewer opened it.
+  if (administrative && (start?.abilityKey ?? result?.abilityKey) === 'grimoire'
+    && history.some(item => item.event.type === 'grimoire.display' && item.event.recipientSeat === actionActor(entries, history)
+      && item.day === entries[0]!.day && item.phase === entries[0]!.phase)) return '';
+  if (administrative && result?.outcome === 'scheduled' && actionId && !ownStart
+    && history.some(item => item.actionId === actionId && item.event.type === 'choice.passed')) return '';
   if (administrative && actionId && (!result || result.outcome === 'effective')) {
     const receipts = history.filter((entry): entry is JournalEntry & { event: EventOf<'information.received'> } =>
       entry.actionId === actionId && entry.day === entries[0]!.day && entry.phase === entries[0]!.phase && entry.event.type === 'information.received');
@@ -636,14 +644,20 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   }
 
   const chosenSeats = choiceEvents.flatMap(item => item.type === 'choice.made' && 'seats' in item.selection ? item.selection.seats : []);
-  const choiceClause = combinedChoicesClause(choiceEvents, reader, roleOverride);
+  const exchange = choiceEvents.find(item => item.choiceOperation === 'exchange');
+  const source = reader.storyteller && exchange?.grantedByOther && start && actorSeat !== exchange.chooserSeat
+    ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
+  const choiceClause = source + (combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride) ?? '');
 
   const deaths = eventsOf(entries, 'death.resolved');
   const firstDeath = deaths[0];
-  if (reader.settlement && deaths.length > 1 && firstDeath && firstDeath.sourceSeat !== null
-    && deaths.every(d => d.sourceSeat === firstDeath.sourceSeat && d.outcome === 'killed' && !d.bypassedPreventions?.length)
+  const commonDeath = deaths.length > 1 && firstDeath && firstDeath.sourceSeat !== null
+    && new Set(deaths.map(d => d.seat)).size === deaths.length
+    && deaths.every(d => d.sourceSeat === firstDeath.sourceSeat && d.outcome === 'killed' && !d.bypassedPreventions?.length
+      && d.hostSeat === undefined && d.originActionId === firstDeath.originActionId && d.tags.join() === firstDeath.tags.join());
+  if ((reader.storyteller || reader.settlement) && commonDeath && firstDeath
     && entries.every(item => ['action.started', 'action.resolved', 'death.resolved'].includes(item.event.type))) {
-    return subject(firstDeath.sourceSeat, start?.role, reader) + '的能力导致' + joinNames(deaths.map(d => d.seat), reader) + '死亡。';
+    return subject(firstDeath.sourceSeat ?? undefined, start?.role, reader) + '的能力导致' + joinNames(deaths.map(d => d.seat), reader) + '死亡。';
   }
   const effectAndStatusParts = summarizeEffectsAndStatuses(entries, reader);
   const privateStateParts = summarizePrivateStates(entries, reader);
@@ -694,7 +708,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
       parts.push(`${choiceClause}，猜测错误，${seatName(actorSeat, reader)}死亡。`);
     } else {
-      const deathClauses = deaths.map(death => deathOutcomeClause(death, actorSeat, reader, true));
+      const deathClauses = commonDeath && firstDeath?.sourceSeat === actorSeat
+        ? [joinNames(deaths.map(d => d.seat), reader) + '死亡']
+        : deaths.map(death => deathOutcomeClause(death, actorSeat, reader, true));
       parts.push(`${choiceClause}，${deathClauses.join('；')}。`);
     }
     choiceEmitted = true;
@@ -738,7 +754,8 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     const concrete = deaths.length > 0 || effectAndStatusParts.length > 0 || privateStateParts.length > 0
       || identityParts.length > 0 || setupParts.length > 0 || ruleParts.length > 0 || revivalParts.length > 0;
     const pukkaCombined = result.outcome === 'scheduled' && result.abilityKey === 'poison' && effectAndStatusParts.length === 1;
-    const choiceAlreadyDescribed = choiceEmitted && ['effective', 'passed'].includes(result.outcome);
+    const choiceAlreadyDescribed = choiceEmitted && (['effective', 'passed'].includes(result.outcome)
+      || result.outcome === 'scheduled' && result.abilityKey === 'observe');
     if (!pukkaCombined && !choiceAlreadyDescribed && (!concrete || result.outcome === 'ineffective' || result.outcome === 'scheduled')) {
       let text = compactEntry(resultEntry!, reader);
       if (start?.mode === 'simulated') text = text.replace('（醉酒或中毒）', '（模拟能力）');
@@ -883,9 +900,10 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
       continue;
     }
     // Public delivery may split a single multi-target action into many rows.
-    if (reader.settlement && event.type === 'death.resolved' && event.sourceSeat !== null && event.outcome === 'killed'
+    if ((reader.storyteller || reader.settlement) && event.type === 'death.resolved' && event.sourceSeat !== null && event.outcome === 'killed'
       && !event.bypassedPreventions?.length && current.actionId && current.actionId === prior.actionId
       && [...previous.entries, ...row.entries].every(item => item.event.type === 'death.resolved'
+        && item.event.hostSeat === undefined && item.event.originActionId === event.originActionId && item.event.tags.join() === event.tags.join()
         && item.event.outcome === 'killed' && item.event.sourceSeat === event.sourceSeat && !item.event.bypassedPreventions?.length)) {
       const all = [...previous.entries, ...row.entries];
       combined[combined.length - 1] = makeRow(all, seatName(event.sourceSeat, reader) + '的能力导致'
@@ -1022,6 +1040,12 @@ function storytellerEntries(entries: readonly JournalEntry[], settlement: boolea
     changes.set(event.seat, records);
     const death = records.find(item => item.event.type === 'death.resolved');
     const execution = records.find(item => item.event.type === 'execution.resolved');
+    // Reactions can finish before the death that triggered them. Keep each
+    // resolved death at its own life transition, even when the chain unwinds in reverse.
+    if (!execution && death && records[0]?.event.type === 'life.changed') {
+      executionAtDeath.set(records[0].id, death);
+      removed.add(death.id);
+    }
     // Execution results arrive after death triggers have settled. Anchor their
     // summary to the original death, before any resulting chain, for this life only.
     if (execution && records[0] !== execution) {
@@ -1214,8 +1238,15 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
     const key = keys[index];
     if (key) {
       if (emitted.has(key)) continue;
-      emitted.add(key);
       const group = groups.get(key)!;
+      // A scheduler can start the envelope before the revival, change of role or
+      // status that enables the first actual decision. Keep the facts in order.
+      if (reader.storyteller && entry.event.type === 'action.started') {
+        const firstFact = group.find(item => item.event.type !== 'action.started');
+        if (firstFact && entries.some(item => item.seq > entry.seq && item.seq < firstFact.seq && item.actionId !== entry.actionId
+          && ['life.changed', 'identity.changed', 'status.changed', 'effect.changed'].includes(item.event.type))) continue;
+      }
+      emitted.add(key);
       const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
         ? { ...reader, selfSeat: undefined }
         : reader;

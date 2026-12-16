@@ -51,6 +51,7 @@ describe('Lleech', () => {
     const h = fixture(lleech, [[2]]); await h.first(); expect(h.status(2).poisoned).toBe(true);
     await h.kill(1, true); expect(h.player(1).alive).toBe(true);
     await h.kill(2); expect(h.player(1).alive).toBe(false);
+    expect(h.state.journal.entries.some(({event}) => event.type === 'death.resolved' && event.seat === 1 && event.hostSeat === 2)).toBe(true);
     expect(h.state.journal.entries.flatMap(e => e.event.type === 'life.changed' && !e.event.alive ? [e.event.seat] : [])).toEqual([2, 1]);
   });
   it('host poison pauses during drunkenness and death follows when the source recovers', async () => {

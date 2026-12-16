@@ -14,7 +14,7 @@ async function learnPlayers(ctx: NightContext): Promise<void> {
         all.push(message);
       }
     }
-    await planInformation(ctx, { prompt: '贵族：选择恰有一名邪恶玩家的三人组合', messages: all,
+    await planInformation(ctx, { prompt: '贵族：请选择要告知的三名玩家', messages: all,
       reads: ctx.players.map(player => ({ player, reading: 'alignment', purpose: 'firstNightInformation' })),
       evaluate: identities => all.filter(message => message.type === 'noblePlayers' && message.players.filter(player => identities.get(player.seat)!.alignment === 'evil').length === 1),
       consideredSeats: ctx.players.map(player => player.seat) });

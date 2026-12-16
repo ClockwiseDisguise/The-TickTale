@@ -93,6 +93,10 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
       break;
     }
     case 'kill': {
+      if (reference.requiresGoodRegistration) {
+        prompt = `${name}选择了以下玩家。仅在该玩家被视为善良时才尝试杀害。`;
+        break;
+      }
       const attackNumber = typeof reference.attackNumber === 'number' && Number.isSafeInteger(reference.attackNumber) && reference.attackNumber > 0 ? reference.attackNumber : undefined;
       prompt = attackNumber ? `${name}第 ${attackNumber} 次选择杀害：`
         : actorSeat !== undefined && targetSeats.length === 1 && targetSeats[0] === actorSeat ? `${name}选择杀害自己：` : `${name}选择杀害：`;
@@ -152,7 +156,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     ...(operation === 'recognition-blocked' ? { emptyChoiceText: '今晚不相认' } : {}),
     ...(operation === 'selfDrunk' ? { emptyChoiceText: reference.drunk ? '醉酒至黄昏' : '保持清醒', optionLabel: reference.drunk ? '是' : '否' } : {}),
     ...(['host', 'preach', 'rescue', 'assignMinions', 'reconfigure'].includes(operation) ? { buttonLabel: actionLabels[operation] } : {}),
-    deathPreview: ['kill', 'settle-poison', 'assassinate', 'kill-character'].includes(operation),
+    deathPreview: !reference.requiresGoodRegistration && ['kill', 'settle-poison', 'assassinate', 'kill-character'].includes(operation),
   };
 }
 

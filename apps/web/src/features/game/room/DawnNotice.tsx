@@ -19,7 +19,7 @@ function skyDelay() {
 
 export function useDawnNotice(snapshot: RoomSnapshot, viewerScope: string, active: boolean, blocked: boolean) {
   const storageKey = `ticktale.dawn-seen:${viewerScope}:${snapshot.gameId ?? snapshot.startedAt}`;
-  const id = snapshot.phase === 'day' && snapshot.dawn?.day === snapshot.round ? String(snapshot.dawn.day) : null;
+  const id = snapshot.phase === 'day' && snapshot.dayStage === 'chat' && snapshot.dawn?.day === snapshot.round ? String(snapshot.dawn.day) : null;
   const [seen, setSeen] = useState(() => ({ key: storageKey, day: readSeen(storageKey) }));
   const [shown, setShown] = useState<string | null>(null);
   const token = id === null ? null : `${storageKey}:${id}`;

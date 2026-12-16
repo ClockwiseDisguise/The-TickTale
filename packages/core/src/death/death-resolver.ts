@@ -158,6 +158,7 @@ export function createDeathResolver(
         presentation,
         event: {
           type: 'death.resolved',
+          ...(intent.hostSeat !== undefined ? { hostSeat: intent.hostSeat } : {}),
           ...(bypassedPreventions.length ? {
             bypassedPreventions: bypassedPreventions.map(prevention => ({
               seat: prevention.player.seat === STORYTELLER_SEAT ? null : prevention.player.seat,

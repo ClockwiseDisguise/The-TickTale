@@ -217,8 +217,10 @@ it('does not bind a later choice to an earlier optional choice that was passed',
 
 it('retains each accepted step and third-party delivery without exposing truth IDs or hidden progress', () => {
   const cards = createActionCardState(() => 'imp');
+  cards.observe(delivery(0, { type:'action.started', role:'barber', abilityKey:'exchange', mode:'actual' },
+    { audience: {kind:'truth'}, actorSeat: 5, actionId:'secret-barber-action' }));
   cards.opened({ id: 'barber-choice' as DecisionId, kind: 'choose', ownerSeat: 1, question: {
-    type: 'choosePlayer', actorSeat: 1, roleId: 'barber', grantedByOther: true, choiceOperation: 'exchange',
+    type: 'choosePlayer', actorSeat: 1, roleId: 'imp', grantedByOther: true, choiceOperation: 'exchange',
     presentation: { actionId: 'secret-barber-action', groupId: 'hidden-order', stepIndex: 0 },
   } }, { phase: 'night', day: 1 });
   const makeChoice = (seq: number, stepIndex: number, target: number) => delivery(seq,
@@ -244,6 +246,7 @@ it('retains each accepted step and third-party delivery without exposing truth I
   expect(own[3]?.displayRoleId).toBeUndefined();
   expect(JSON.stringify(own)).not.toMatch(/secret-|hidden-order|barber|storytellerDetails|questionKind|questionType/);
   expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({
+    actorSeat: 1, displayRoleId: 'barber',
     grantedByOther: true, choiceOperation: 'exchange',
     storytellerDetails: { questionKind: 'choose', questionType: 'choosePlayer' },
   });

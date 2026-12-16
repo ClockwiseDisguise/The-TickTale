@@ -116,10 +116,12 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       else result.push(...children);
     }
     else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) {
-      // Retain the first preview after a setup choice, but don't append an
-      // extra waiting card for a consecutive step already represented here.
-      if (placeholder.status !== 'waiting' || !result.some(card => !card.preparation && tabOf(card) === tabOf(placeholder)))
-        result.push(placeholder);
+      // A later conditional wake may be separated by unrelated seats. Suppress
+      // only its preview. Real decisions always keep their own scheduled slot.
+      const represented = result.some(card => !card.preparation &&
+        (tabOf(card) === tabOf(placeholder) || (card.actorId === placeholder.actorId && card.roleId === roleId
+          && card.phaseKey === placeholder.phaseKey && !card.queueRoleId)));
+      if (placeholder.status !== 'waiting' || !represented) result.push(placeholder);
     }
   }
   // Death triggers, independent rulings and new inserted actions still keep their actual records.

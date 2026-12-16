@@ -49,7 +49,7 @@ export type CardContent =
   | { readonly type: 'information'; readonly message: GameInformation }
   | { readonly type: 'statement'; readonly text: string }
   | { readonly type: 'status'; readonly key: CardStatusKey; readonly targets?: readonly number[]; readonly roles?: readonly string[] }
-  | { readonly type: 'grimoireReceipt'; readonly displayedAt?: number; readonly completed: boolean };
+  | { readonly type: 'grimoireReceipt'; readonly displayedAt?: number; readonly opened?: boolean; readonly completed: boolean };
 export interface StorytellerCardDetails {
   /** A choice made while dealing, before the first-night schedule exists. */
   readonly preparation?: true;

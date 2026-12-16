@@ -23,6 +23,7 @@ export interface DeathIntent {
   readonly replaceLethal?: () => Promise<void>;
   readonly actionId?: string;
   readonly originActionId?: string;
+  readonly hostSeat?: number;
   readonly target: PlayerRef;
   readonly source: AbilityRef;
 

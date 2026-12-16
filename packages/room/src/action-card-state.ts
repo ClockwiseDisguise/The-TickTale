@@ -87,7 +87,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const key = keyOf(ref);
     const selection: CardContent = { type: 'selection', seats: [], roles: [], ...(source.prompt ? { prompt: source.prompt } : {}) };
     // The player owns the command. Only the host gets the parent ability's identity.
-    const hostRole = source.systemId ? undefined : source.roleId ?? actions.get(ref.actionId)?.role;
+    const parentRole = actions.get(ref.actionId)?.role;
+    const hostRole = source.systemId ? undefined : source.grantedByOther && parentRole ? parentRole : source.roleId ?? parentRole;
     const host = truth.get(key) ?? build(key, ref, clock, selection, { ...source, roleId: hostRole });
     if (clock.dealing) dealingChoices.add(host.cardId);
     if (decision.group?.visibility === 'sealed' && decision.ownerSeat !== 0) sealedWindow.set(host.cardId, decision.group.id);
@@ -265,8 +266,12 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       }
     } else if (event.type === 'grimoire.display') {
       const phaseKey = phaseOf(clock);
-      const existing = [...truth.values()].findLast(card => card.phaseKey === phaseKey && card.content.type === 'grimoireReceipt');
-      if (existing) update(existing, { type: 'grimoireReceipt', completed: event.state === 'ended' }, event.state === 'ended' ? 'settled' : 'accepted');
+      const existing = [...truth.values()].findLast(card => card.phaseKey === phaseKey && card.actorSeat === event.recipientSeat
+        && card.viewer === 'storyteller' && card.storytellerDetails.questionType === 'grimoire'
+        && !(card.content.type === 'grimoireReceipt' && card.content.completed));
+      if (existing) update(existing, { type: 'grimoireReceipt', completed: event.state === 'ended',
+        opened: event.state === 'opened' || (existing.content.type === 'grimoireReceipt' && !!existing.content.opened) },
+        event.state === 'ended' ? 'settled' : 'accepted');
     }
   }
   function deliveredToPlayer(entry: JournalEntry, eventId?: string) {
@@ -299,10 +304,11 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       revealedEventIds.set(card, entry.id);
       update(card, card.content, 'delivered');
     } else if (event.type === 'grimoire.display') {
-      const content: CardContent = { type: 'grimoireReceipt', completed: event.state === 'ended' };
       const phaseKey = phaseOf(clock);
       const key = `grimoire:${phaseKey}`;
       const existing = playerCards(seat).get(key);
+      const content: CardContent = { type: 'grimoireReceipt', completed: event.state === 'ended',
+        opened: event.state === 'opened' || (event.state !== 'authorized' && existing?.content.type === 'grimoireReceipt' && !!existing.content.opened) };
       const card = existing ?? build(key, ref, clock, content, { roleId: perceived(seat) }, seat);
       if (eventId) card.eventId = eventId;
       revealedEventIds.set(card, entry.id);
