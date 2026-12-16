@@ -396,6 +396,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const stopped = await acceptDay(state, request, { bus, gateway, policies });
     // A listener may have caught an error after the death pipeline partially committed.
     assertNominationDeathSettled();
+    // Nomination listeners can change life before the ballot. Publish at this
+    // day boundary so both voters and the next dawn see the correct baseline.
+    announcePublicLifecycle();
     const checkpoints: WinCheckpoint[] = [];
     // The nomination fact bounds the complete delivery, including listeners from a previous attempt.
     for (let i = state.journal.entries.length - 1; i >= 0; i--) {

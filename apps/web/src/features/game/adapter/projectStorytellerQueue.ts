@@ -111,9 +111,16 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
           actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String) });
       }
     } else if (children.length) {
-      if (placeholder.status === 'active' && !children.some(card => ['active', 'delegated'].includes(card.status)))
-        result.push(...children.slice(0, -1), { ...children.at(-1)!, status: 'active' });
-      else result.push(...children);
+      // A triggered ability can require a different player to act during this
+      // wake. Keep all its steps together without promoting passive deliveries.
+      const triggers = new Set(children.flatMap(card =>
+        card.parentActionId && card.actionId && card.actorId !== placeholder.actorId
+          && (card.decision || card.decisionKind) ? [card.actionId] : []));
+      const steps = children.map(card => card.actionId && triggers.has(card.actionId)
+        ? { ...card, groupId: card.actionId } : card);
+      if (placeholder.status === 'active' && !steps.some(card => ['active', 'delegated'].includes(card.status)))
+        result.push(...steps.slice(0, -1), { ...steps.at(-1)!, status: 'active' });
+      else result.push(...steps);
     }
     else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) {
       // A later conditional wake may be separated by unrelated seats. Suppress

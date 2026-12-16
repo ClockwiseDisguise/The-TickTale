@@ -15,6 +15,21 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 
 afterEach(cleanup);
 
+it('keeps a death decision and its delivery beside the attack without promoting a passive notice', () => {
+  const actions = [{ id: 'attack', night: 1, actorSeat: 1, roleId: 'Imp', state: 'running' as const, targets: [], roleTargets: [] }];
+  const parent = { groupId: 'attack', round: 1, actorId: '1', roleId: 'Imp', actionId: 'kill' };
+  const child = { ...parent, actorId: '2', roleId: 'Sage', parentActionId: 'kill', actionId: 'learn' };
+  const passive = { ...child, decisionKind: undefined, decisionType: undefined };
+  const queued = projectStorytellerQueue({ actions }, [
+    chosen('kill', 0, parent), chosen('notice', 0, { ...passive, actionId: 'notice' }),
+    chosen('ask', 0, { ...child, decisionKind: 'storyteller' }), chosen('sent', 1, passive),
+  ], 1, id => id ?? '');
+  expect(queued.map(card => [card.id, card.groupId])).toEqual([
+    ['kill', 'attack'], ['notice', 'attack'], ['ask', 'learn'], ['sent', 'learn'],
+  ]);
+  expect(queued[2]?.parentActionId).toBe('kill');
+});
+
 it('replaces consecutive previews with the live delayed step, preserving both attacks and another owner', () => {
   const slot = { night: 3, actorSeat: 8, roleId: 'Shabaloth', targets: [], roleTargets: [] };
   const actions = [

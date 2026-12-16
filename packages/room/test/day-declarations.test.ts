@@ -87,6 +87,10 @@ it.each([true, false])('keeps the Gossip ruling private and applies it with appr
     }
     await night;
     expect(game.state.players[1]?.alive).toBe(!statementTruth);
+    expect(game.snapshot(actor).declarationPresentation).toBeUndefined();
+    await game.dispatch({type:'enterDay'}, host);
+    expect(game.snapshot(actor).declarationPresentation).toBeUndefined();
+    expect(game.state.journal.entries.filter(entry => entry.event.type === 'public.claim')).toHaveLength(1);
   } finally { game.close(); }
 });
 
@@ -248,7 +252,7 @@ it('公开表现死亡者不能通过普通声明受理区分真实生死', asyn
     game.state.players[0]!.votes = 1;
   });
   try {
-    expect(game.state.journal.entries).toContainEqual(expect.objectContaining({ audience: {kind: 'public'}, event: {type: 'life.announced', seat: 1, alive: false} }));
+    expect(game.state.journal.entries).toContainEqual(expect.objectContaining({ audience: {kind: 'public'}, event: {type: 'life.announced', seat: 1, alive: false, atDawn: true} }));
     await expect(game.dispatch({ type: 'publicClaim', intentId: 'dead-gossip', claim: { type: 'custom', tag: 'gossip', text: '测试声明' } }, actor)).rejects.toThrow('死亡玩家');
     expect(game.snapshot(host).pendingDeclarationReview).toBeUndefined();
   } finally { game.close(); }

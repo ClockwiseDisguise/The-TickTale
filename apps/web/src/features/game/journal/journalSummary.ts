@@ -4,7 +4,7 @@ import { journalReaders, rolesAt, teamRecognitionText } from './journalOpening';
 import {
   abilityNames, abilityLabel, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
   factionName, informationText, groupAnswer, joinList, joinNames, joinSubjects, registrationClause,
-  seatName, selfProtection, sentence, subject, voteSettledText, type JournalReader,
+  seatName, seatShowsRole, selfProtection, sentence, subject, voteSettledText, type JournalReader,
 } from './summaryText';
 import { GAME_COPY } from '../text/gameCopy';
 
@@ -230,6 +230,9 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const owner = receipt.recipientSeat;
   const sameOwner = actorSeat === undefined ? receiptEntry.actorSeat === undefined || receiptEntry.actorSeat === owner : actorSeat === owner;
   const message = receipt.actualMessage;
+  if (message.type === 'nightwatchmanKnown' && seatShowsRole(reader, message.player.seat, 'nightwatchman')) {
+    return `${seatName(message.player.seat, reader)}向${seatName(owner, reader)}表明了身份。`;
+  }
   if (message.type === 'identity' || message.type === 'abilityGrant' || ['evilRecognition', 'teamRecognition'].includes(message.type) || message.type === 'demonBluffs'
     || message.type === 'roleInPlay' && receipt.displayRole?.toLowerCase() === 'alchemist') {
     return compactEntry(receiptEntry, reader);
@@ -418,6 +421,12 @@ function summarizeEffectsAndStatuses(
 function summarizePrivateStates(entries: readonly JournalEntry[], reader: JournalReader): string[] {
   const states = eventsOf(entries, 'privateState.changed');
   if (!states.length) return [];
+  const [ended, active] = states;
+  if (states.length === 2 && ended?.key === 'master' && ended.state === 'ended'
+    && active?.key === 'master' && active.state === 'active' && ended.ownerSeat === active.ownerSeat && ended.role === active.role) {
+    const verb = ended.targetSeat === active.targetSeat ? '继续选择' : '改选';
+    return [`${subject(active.ownerSeat, active.role, reader)}${verb}${seatName(active.targetSeat, reader)}为主人。`];
+  }
   const groups = new Map<string, EventOf<'privateState.changed'>[]>();
   for (const item of states) {
     const key = `${item.ownerSeat}:${item.role}:${item.key}:${item.state}`;
@@ -600,7 +609,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     : undefined;
   if (start?.abilityKey === 'exorcise' && result?.outcome === 'effective' && crossPlayerRoleReceipt && reader.selfSeat !== crossPlayerRoleReceipt.recipientSeat) {
     const targetLabel = seatName(crossPlayerRoleReceipt.recipientSeat, reader);
-    return `${actorWho}选择了${targetLabel}，${targetLabel}本夜不会因恶魔能力醒来，并获知${seatName(actorSeat!, reader)}是驱魔人。`;
+    return `${actorWho}对${targetLabel}驱魔。对方得知了驱魔人的身份，本夜不会因恶魔能力醒来。`;
   }
 
   const receipt = receivedSummary(entries, history, reader);
@@ -713,6 +722,10 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     if (delegatedAttack && deaths.length === attack.targets.length && deaths.every((death, index) =>
       death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
       parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);
+    } else if (reader.storyteller && attack && !attack.selectedRole && chosenSeats.length === 1 && deaths.length === 1
+      && firstDeath?.outcome === 'killed' && firstDeath.seat === chosenSeats[0] && firstDeath.sourceSeat === actorSeat
+      && !firstDeath.bypassedPreventions?.length && firstDeath.hostSeat === undefined) {
+      parts.push(`${choiceClause}，${firstDeath.seat === actorSeat ? '自己' : '对方'}死亡。`);
     } else if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
       parts.push(`${choiceClause}，猜测错误，${seatName(actorSeat, reader)}死亡。`);
     } else {

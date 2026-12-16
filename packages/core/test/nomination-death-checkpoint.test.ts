@@ -53,6 +53,8 @@ describe.each([false, true])('nomination with acceptOnly=%s', acceptOnly => {
     const result = await h.engine.dispatch(command);
     expect(result.ended).toBe(false);
     expect(result.checkpoints.map(cp => cp.trigger)).toEqual(kills ? ['death'] : []);
+    const announced = h.engine.state.journal.entries.filter(entry => entry.event.type === 'life.announced');
+    expect(announced.map(entry => entry.event)).toEqual(kills ? [{ type: 'life.announced', seat: 2, alive: false, atDawn: false }] : []);
     if (acceptOnly) {
       expect(h.ballotCount()).toBe(0);
       await h.engine.dispatch({ type: 'startVote', actor: storyteller, token: h.engine.state.dayState.acceptedNomination!.token });

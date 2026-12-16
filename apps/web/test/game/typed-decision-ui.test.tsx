@@ -70,6 +70,14 @@ it('unsupported freeform decisions expose no JSON editor or executable fallback'
  expect(screen.queryByRole('button',{name:/确认发送|提交答复/})).toBeNull();
  expect(send).not.toHaveBeenCalled();
 });
+it('asks to confirm a fixed empty execution result without asking for a role', () => {
+  const message = { type: 'noExecutionToday' as const };
+  open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'empty',revision:1,actionId:'action',
+    options:[{id:'none',message,registrationVariantIds:[]}],defaultOptionId:'none',defaultVariantByOption:{}},registrationVariants:[]}}, 'Undertaker');
+  expect(document.querySelector('.action-shell__prompt')?.textContent).toBe('请确认送葬者本次收到的信息。');
+  expect(screen.getByText('今天没有玩家死于处决。')).toBeTruthy();
+  expect(screen.getByRole('button', {name:'确认发送'})).toBeTruthy();
+});
 it('action cards send the selected information plan IDs and keep filtering separate', () => {
  const message={type:'evilNeighborCount' as const,count:0};
  const {send,item}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'plan',revision:4,actionId:'action',options:[{id:'answer-zero',message,registrationVariantIds:['unchanged']}],defaultOptionId:'answer-zero',defaultVariantByOption:{'answer-zero':'unchanged'}},registrationVariants:[{id:'unchanged',changes:[]}]}});

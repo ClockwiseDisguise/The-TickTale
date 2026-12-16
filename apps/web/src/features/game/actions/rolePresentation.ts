@@ -164,7 +164,9 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   if (viewer === 'player' && (decision?.kind === 'storyteller' || decision?.type === 'bluffs')) return '当前无需操作';
   if (action.grantedByOther) return viewer === 'player' ? '请完成本次选择。' : stripRolePrefix(decision?.prompt ?? action.trigger ?? '');
   if (viewer === 'storyteller') {
-    if (decision?.information?.value?.type === 'noExecutionToday') return '请确认送葬者本次收到的信息。';
+    const options = decision?.informationPlan?.plan.options;
+    if (decision?.information?.value?.type === 'noExecutionToday'
+      || options?.length === 1 && options[0]?.message.type === 'noExecutionToday') return '请确认送葬者本次收到的信息。';
     if (decision?.type === 'recognition') return decision.prompt;
     if (decision?.type === 'bluffs') {
       const source = normalize(decision.roleId ?? action.roleId);

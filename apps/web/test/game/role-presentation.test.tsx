@@ -7,6 +7,15 @@ import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshot
 import type { NightAction } from '../../src/features/game/model';
 afterEach(cleanup);
 
+it.each([['Empath', 'evilNeighborCount', 2, '2'], ['Towncrier', 'minionNominated', false, '否']] as const)(
+  'shows the received scalar once for %s', (role, messageType, value, label) => {
+    const action: NightAction = { ...targetAction(role), stage: 'complete', status: 'done', cardStage: 'delivered',
+      information: { id: 'notice', channel: 'ability', messageType, sourceRoleId: role, round: 1, playerIds: [], value, text: label } };
+    const view = render(<ActionCard action={action} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
+    expect(view.container.querySelector('.information-token--value')?.textContent).toBe(label);
+    expect(view.container.querySelector('.action-shell__prompt')?.textContent).not.toContain(label === '否' ? '没有' : label);
+  });
+
 it('keeps player protection receipts independent of internal result and night progress', () => {
   const action: NightAction = { ...targetAction('Monk'), stage: 'complete', status: 'done', cardStage: 'accepted', phaseKey: 'N1', targets: ['s2'], content: { type: 'selection', seats: [2], roles: [] }, trigger: '保护已生效，目标未死亡', result: '真实中毒，保护失败', effects: ['内部结算：保护未建立'] };
   const snapshot = playerSnapshot();

@@ -11,6 +11,21 @@ const normalized = (id: string) => id.replaceAll('-', '').toLowerCase();
 export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller', snapshot?: RoomSnapshot): string | undefined {
   const info = action.information;
   if (!info) return undefined;
+  // The token already displays the received value. Give it a question or
+  // caption, including in the storyteller's read-only view.
+  if (info.value !== undefined && !info.playerIds.length) {
+    switch (info.messageType) {
+      case 'evilNeighborPairs': return '相邻邪恶玩家的对数';
+      case 'evilNeighborCount': return '相邻存活玩家中的邪恶人数';
+      case 'demonMinionDistance': return '恶魔与最近爪牙之间的距离';
+      case 'deadEvilCount': return '死亡玩家中的邪恶人数';
+      case 'jugglerCount': return '昨天猜对的数量';
+      case 'abilityMalfunctionCount': return '因其他角色而能力异常的人数';
+      case 'shugenjaDirection': return '最近的邪恶玩家所在方向';
+      case 'minionNominated': return '今天是否有爪牙发起提名？';
+      case 'demonVoted': return '今天是否有恶魔投票？';
+    }
+  }
   const name = (id: string) => {
     const seat = snapshot?.seats.find(seat => seat.id === id || String(seat.number) === id);
     return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '该玩家';

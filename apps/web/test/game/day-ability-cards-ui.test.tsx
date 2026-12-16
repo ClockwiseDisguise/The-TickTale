@@ -5,6 +5,7 @@ import { ownDayAbilityKinds } from '../../src/features/game/day/DayAbilityCard';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
+import { journalEntry } from '../fixtures/journal';
 
 const playerRoom = { ...fixtureRoom, viewer: 'player' as const, profile: { ...fixtureRoom.profile, id: 'p1' } };
 
@@ -13,6 +14,18 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('retains only the player’s own published target after spending their declaration', () => {
+  const snapshot = playerSnapshot({ phase: 'day', round: 2, myRole: { roleId: 'Klutz', faction: 'good' },
+    usedDeclarationsToday: ['custom'], journal: [1, 2].map(seat => journalEntry(seat, {
+      type: 'public.claim', seat, claim: { type: 'custom', tag: 'klutz', text: String(seat + 1) },
+    }, { day: 2, phase: 'day' })) });
+  render(<MyRolePanel room={playerRoom} snapshot={snapshot} send={vi.fn()} begin={vi.fn()} now={0} />);
+  const panel = screen.getByRole('tabpanel');
+  expect(panel.textContent).toContain('2号');
+  expect(panel.textContent).not.toContain('3号');
+  expect(panel.querySelector('button')).toBeNull();
+});
 
 it('uses private receipts when the journal has not loaded and honors renewed charges', () => {
   const snapshot = playerSnapshot({ phase: 'day', round: 2, myRole: { roleId: 'Artist', faction: 'good' },

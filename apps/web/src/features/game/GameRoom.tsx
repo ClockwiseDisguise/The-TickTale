@@ -136,9 +136,10 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   // 进房即预取聊天气泡/牌背素材目录，聊天首开不跳动，发牌首帧也不会先回落内置卡背。
   useEffect(() => { prefetchBubbleThemes(); prefetchCardBacks(); }, []);
   const host = isStoryteller(snapshot);
-  const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, `${room.id}:${room.profile.id}`);
+  const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}`;
+  const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
-  const declarationPublication = useDeclarationPresentation(snapshot, `${room.id}:${room.profile.id}`);
+  const declarationPublication = useDeclarationPresentation(snapshot, declarationScope);
   const privateDeclarationProcessing = host && snapshot.declarationReviewDetails?.stage === 'settling';
   // Storyteller reviews and settles declarations inline in the daytime ActionDeck instead of a blocking modal.
   const storytellerDeclarationInline = host && !declarationPublication.presentation && (

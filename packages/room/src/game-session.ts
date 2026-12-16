@@ -583,6 +583,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
 
   const source = deps.gateway ?? createDecisionGateway();
   const declarationPresentation = createDeclarationPresentation(now, changed);
+  let declarationDay: number | undefined;
   const answeredDecisions = new Map<DecisionId, { decision: PendingDecision; answer: string }>();
   function canonicalAnswer(value: unknown): string {
     const normalize = (item: unknown): unknown => Array.isArray(item) ? item.map(normalize)
@@ -1053,6 +1054,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         && entry.event.actor === actor.seat && entry.event.intentId === intentId);
       const resultText = definition.resultText?.(claim, resolution?.event.type === 'declaration.resolved' && resolution.event.died) ?? '';
       if (presentation) pendingDeclaration = { actor: actor.seat, ...presentation, intentId };
+      if (declarationDay !== engine.state.dayNumber) declarationResult = undefined;
+      declarationDay = engine.state.dayNumber;
       await declarationPresentation.reveal(intentId, actor.seat, claim, resultText);
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
@@ -1464,13 +1467,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
             ...(declarationRegistrationPlan ? {registrationPlan:structuredClone(declarationRegistrationPlan)} : {}),
             ...(actual ? { remaining: actual.remaining } : {}) };
         })() } : {}),
-        ...(declarationPresentation.current ? { declarationPresentation: declarationPresentation.current } : {}),
+        ...(engine.state.phase === 'day' && declarationDay === engine.state.dayNumber && declarationPresentation.current ? { declarationPresentation: declarationPresentation.current } : {}),
         ...(() => {
           const result = isStoryteller ? lastDeclarationReviewResult : seat === null ? undefined : declarationReviewResults.get(seat);
           return result?.day === engine.state.dayNumber ? { declarationReviewResult: { ...result } } : {};
         })(),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
-        ...(declarationResult ? { declarationResult } : {}),
+        ...(engine.state.phase === 'day' && declarationDay === engine.state.dayNumber && declarationResult ? { declarationResult } : {}),
         ...(seat !== null ? { usedDeclarationsToday: [...declarationUses.entries()]
           .filter(([key, use]) => use.day === engine.state.dayNumber && key.startsWith(`${seat}:`)
             && (use.execution === undefined || use.execution === baseline?.journal.entries.findLast(entry =>

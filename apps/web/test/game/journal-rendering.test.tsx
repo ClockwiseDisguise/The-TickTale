@@ -5,6 +5,21 @@ import { JOURNAL_EVENT_NAMES, informationReceipt, ownInformationEntries, persona
 import { compactEntry, informationText } from '../../src/features/game/journal/summaryText';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
+it('shortens only role labels that already match the information shown to the storyteller', () => {
+  const seatNames = new Map([[1, '甲'], [2, '乙']]);
+  const seatRoles = new Map([[1, 'Nightwatchman'], [2, 'Klutz']]);
+  const viewer = { storyteller: true, seatNames, seatRoles };
+  const note = journalEntry(1, { type: 'information.received', recipientSeat: 2, channel: 'ability',
+    actualMessage: { type: 'nightwatchmanKnown', player: { seat: 1 } } }, { actorSeat: 1, actionId: 'notice' });
+  const claim = journalEntry(2, { type: 'public.claim', seat: 2, claim: { type: 'custom', tag: 'klutz', text: '1' } });
+  expect(summarizeJournal([note], viewer)[0]?.text).toContain('（守夜人）向2号 乙（呆瓜）表明了身份');
+  expect(summarizeJournal([claim], viewer)[0]?.text).toContain('（呆瓜）公开选择');
+  expect(summarizeJournal([claim], { selfSeat: 1, seatNames })[0]?.text).toContain('以呆瓜身份');
+  const message = { type: 'executedRole', player: { seat: 2 }, role: 'klutz' } as const;
+  expect(informationText(message, 1, { ...viewer, eventRoles: seatRoles })).toContain('死于处决的是2号 乙（呆瓜）');
+  expect(informationText({ ...message, role: 'spy' }, 1, { ...viewer, eventRoles: seatRoles })).toContain('（呆瓜）是间谍');
+});
+
 const cases: Array<[JournalEvent, string]> = [
   [{ type: 'group-choice.resolved', groupId: 'group', seat: 2, visibility: 'public', value: 'join' }, '2号'],
   [{ type: 'phrase.triggered', player: 2, phraseKey: 'secret', channel: 'public', count: 1, intentId: 'intent' }, '2号'],

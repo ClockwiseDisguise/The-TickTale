@@ -14,6 +14,12 @@ export interface JournalReader {
   eventRoles?: ReadonlyMap<number, string>;
 }
 
+/** UI seat labels and engine events use different spellings of the same role ID. */
+export function seatShowsRole(reader: JournalReader, seat: number, role: string) {
+  const shown = reader.storyteller && reader.eventRoles?.get(seat);
+  return !!shown && journalRoleId(shown) === journalRoleId(role);
+}
+
 export function seatName(seat: number, reader: JournalReader = {}) {
   const name = playerName(seat, reader.seatNames?.get(seat));
   const role = reader.storyteller && reader.eventRoles?.get(seat);
@@ -88,7 +94,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'artistAnswer': return `问题「${message.question}」的答案是「${artistAnswerLabel(message.answer)}」`;
     case 'savantStatements': return `第一条「${message.statements[0]}」，第二条「${message.statements[1]}」`;
     case 'jugglerCount': return `公开猜测中有${message.count}次正确`;
-    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是杀死${isSelf ? '你' : name(recipient)}的恶魔`;
+    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是杀死${isSelf ? '你' : '自己'}的恶魔`;
     case 'madness': return isSelf
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
@@ -107,7 +113,8 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'demonAmongTwo': return `${names(message.players.map(player => player.seat))}中${message.yes ? '有' : '没有'}恶魔`;
     case 'balloonistPlayer': return `${isSelf ? '你' : name(recipient)}得知的玩家是${name(message.player.seat)}`;
     case 'playerRole': return `${name(message.player.seat)}的角色是${journalRoleName(message.role)}`;
-    case 'executedRole': return `今天死于处决的${name(message.player.seat)}是${journalRoleName(message.role)}`;
+    case 'executedRole': return seatShowsRole(reader, message.player.seat, message.role)
+      ? `今天死于处决的是${name(message.player.seat)}` : `今天死于处决的${name(message.player.seat)}是${journalRoleName(message.role)}`;
     case 'noTownsfolk': return '没有可告知的镇民';
     case 'noOutsiders': return '场上没有外来者';
     case 'noMinions': return '没有可告知的爪牙';
@@ -328,9 +335,11 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'public.claim': {
       const claim = event.claim;
       const actor = subject(event.seat, undefined, reader);
+      const asRole = (role: string) => seatShowsRole(reader, event.seat, role)
+        ? actor : `${actor}以${journalRoleName(role)}身份`;
       switch (claim.type) {
         case 'slayer': return `${actor}声明以猎手身份向${name(claim.target)}开枪。`;
-        case 'moonchild': return `${actor}以月之子身份公开选择${name(claim.target)}。`;
+        case 'moonchild': return `${asRole('moonchild')}公开选择${name(claim.target)}。`;
         case 'statement': return `${actor}声明「${claim.text}」。`;
         case 'roleGuess':
           if (reader.storyteller && claim.ability === 'damsel' && claim.guesses.length === 1) {
@@ -341,9 +350,9 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
         case 'custom': {
           if (claim.tag.startsWith('alchemist-')) return renderJournalEntry(entry, seat => seat === event.seat ? actor : name(seat));
           const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
-          if (klutzSeat !== undefined) return `${actor}以呆瓜身份公开选择${name(klutzSeat)}。`;
-          if (claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) return `${actor}以精神病患者身份公开选择杀害${name(Number(claim.text))}。`;
-          if (claim.tag === 'cultleader') return `${actor}以异教领袖身份邀请所有玩家加入教派。`;
+          if (klutzSeat !== undefined) return `${asRole('klutz')}公开选择${name(klutzSeat)}。`;
+          if (claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) return `${asRole('psychopath')}公开选择杀害${name(Number(claim.text))}。`;
+          if (claim.tag === 'cultleader') return `${asRole('cultleader')}邀请所有玩家加入教派。`;
           if (claim.tag === 'goblin') return `${actor}公开宣称自己是哥布林。`;
           if (claim.tag === 'gossip' && claim.text) return `${actor}公开造谣「${claim.text}」。`;
           return `${actor}声明「${claim.tag}」${claim.text === undefined ? '' : `并称「${claim.text}」`}。`;
@@ -464,6 +473,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'rule.applied':
       if (event.rule === 'system-information-requested') return '';
       if (event.rule === 'appearedDead') return `${who}触发假死，在场面上表现为死亡。`;
+      if (event.rule === 'ballotAdjusted' && event.role === 'butler' && event.targetSeat === entry.actorSeat
+        && event.votesBefore && event.votesAfter === 0) return `主人未投票，${who}的举手不计票。`;
       if (event.rule === 'ballotAdjusted') return event.votesBefore === undefined || event.votesAfter === undefined
         ? `因${who}的能力，本轮${target ? `${target}的` : ''}票重已调整。`
         : `因${who}的能力，本轮${target}的票由${event.votesBefore}票改为${event.votesAfter}票。`;

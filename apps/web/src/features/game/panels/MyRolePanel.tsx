@@ -16,7 +16,10 @@ import type { DeckGroup } from '../actions/useActionDeck';
 import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
 import { DayAbilityCard, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
-type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind };
+import { DeclarationSummary } from '../day/DeclarationContent';
+import { declarationRole, type DeclarationClaim } from '../day/declarations';
+
+type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: DeclarationClaim };
 
 const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1) * 2 + (key.startsWith('D') ? 1 : 0);
 
@@ -81,6 +84,17 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     } });
   }
   const cards: RoleDeckItem[] = composePlayerTimeline(timeline);
+  // Only the actor's published choices belong in their own read-only history.
+  for (const { id, day, event } of snapshot.journal) {
+    if (event.type !== 'public.claim' || event.seat !== selfSeat || nativeEventIds.has(id)) continue;
+    const claim = event.claim;
+    const declaration: DeclarationClaim = claim.type === 'roleGuess'
+      ? { ...claim, guesses: claim.guesses.map(({ target, role }) => ({ target: target.seat, role })) }
+      : claim.type === 'teamGuess'
+        ? { ...claim, guesses: claim.guesses.map(({ target, team }) => ({ target: target.seat, team })) }
+        : claim;
+    if (declarationRole(declaration)) cards.push({ id: `claim:${id}`, phaseKey: `D${day}`, declaration });
+  }
   if (snapshot.phase === 'day') {
     for (const kind of ownDayAbilityKinds(snapshot)) {
       cards.push({ id: `dayAbility:${currentPhase}:${kind}`, phaseKey: currentPhase, dayAbility: kind });
@@ -125,6 +139,8 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
+        if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" header={null} prompt={null} footer={null}
+          choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={snapshot} />} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;
         if (info) return <ActionCard action={{ id: item.id, eventId: info.eventId, phaseKey: item.phaseKey, actionId: info.actionId,
