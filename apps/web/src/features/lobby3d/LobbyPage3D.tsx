@@ -10,8 +10,10 @@ import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry,
 import { EntryGlyph } from './glyphs';
 import { loadIconCanvases } from './iconTextures';
 import { createWheelScene, type WheelScene } from './scene';
+import { createInscription } from './inscription';
 import './lobby3d.css';
 
+const INSCRIPTION = '钟声响起，故事即将开始。';
 const ICON_IDS = [...INNER_SLOTS, ...OUTER_SLOTS];
 const NO_ICONS = new Map<Lobby3DEntryId, HTMLCanvasElement>();
 
@@ -44,6 +46,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const [hovered, setHovered] = useState<Lobby3DEntryId | null>(null);
   const sceneRef = useRef<WheelScene | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const inscriptionRef = useRef<HTMLCanvasElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const openedRef = useRef(false);
@@ -91,6 +94,8 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
           outer: entries.outer.map(entry => entry?.id ?? null),
         },
         icons: sceneIcons,
+        drawInscription: inscriptionRef.current && !reducedMotion
+          ? createInscription(inscriptionRef.current, INSCRIPTION) : undefined,
         compact,
         reducedMotion,
         onHover: setHovered,
@@ -172,6 +177,15 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   return <main className={pageClass}>
     <div className="lobby3d-stage" ref={hostRef} aria-hidden="true" />
     <div className="lobby3d-stars" aria-hidden="true" />
+    {!compact && !failed && <>
+      <div className="lobby3d-stars lobby3d-stars--far" aria-hidden="true" />
+      <div className={`lobby3d-inscription${reducedMotion ? ' is-written' : ''}`} hidden={!!selected}>
+        <canvas ref={inscriptionRef} width="480" height="144" aria-hidden="true" />
+        <span>{INSCRIPTION}</span>
+        <button type="button" onClick={() => openEntry(entryMap.get('play')!)}>开始游戏</button>
+      </div>
+      {!selected && !hovered && <div className="lobby3d-phases" aria-hidden="true">✦　✧　◐　✧　✦</div>}
+    </>}
     <header className="lobby3d-topbar">
       <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
       <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onWelcome={() => onNavigate('welcome')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />

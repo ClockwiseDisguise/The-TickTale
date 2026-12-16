@@ -21,26 +21,14 @@ export type AxisStarsMaterial = MaterialWithUniforms<{
   uColor: THREE.Color;
 }>;
 
-export type SweepMaterial = MaterialWithUniforms<{
-  u_theta: number;
-  u_intensity: number;
-  u_rim: number;
-  u_core: number;
-  u_halo: number;
-  u_tail: number;
-}>;
-
 export type IconMaterial = MaterialWithUniforms<{
   u_texture: THREE.Texture;
   u_opacity: number;
   u_spin: number;
   u_rhombusOpacity: number;
-  u_borderWidth: number;
+  u_flash: number;
+  u_ornament: boolean;
   u_borderColor: THREE.Color;
-  u_borderSmoothness: number;
-  u_borderRadius: number;
-  u_rhombusSize: number;
-  u_rhombusOffset: number;
   u_backgroundColor: THREE.Color;
 }>;
 
@@ -53,7 +41,7 @@ export function createStarRingMaterial({ opacity, pixelRatio, size = 10 }: { opa
       glowIntensity: { value: 1.8 },
       glowSpeed: { value: 1.73 },
       fixedGlowRadius: { value: 0.08 },
-      gradientGlowRadius: { value: 0.15 },
+      gradientGlowRadius: { value: 0.205 },
       pixelRatio: { value: pixelRatio },
     },
     vertexShader: /* glsl */ `
@@ -69,7 +57,7 @@ export function createStarRingMaterial({ opacity, pixelRatio, size = 10 }: { opa
         vFrequency = frequency;
         vColor = color;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = size * pixelRatio;
+        gl_PointSize = size * pixelRatio * clamp(4.3 / -mvPosition.z, 0.65, 1.65);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -88,11 +76,11 @@ export function createStarRingMaterial({ opacity, pixelRatio, size = 10 }: { opa
         float len = length(coord);
         if (len > 0.5) discard;
         float fixedGlow = step(len, fixedGlowRadius);
-        float gradientGlow = 1.0 - smoothstep(fixedGlowRadius, fixedGlowRadius + gradientGlowRadius, len);
+        float gradientGlow = exp(-len * len / (gradientGlowRadius * gradientGlowRadius));
         float glowAnimation = sin(time * glowSpeed * vFrequency + vOffset) * 0.5 + 0.5;
         gradientGlow *= glowAnimation * glowIntensity;
         float brightness = (sin(time * vFrequency + vOffset) + 1.0) / 2.0;
-        vec3 finalColor = vColor * brightness * (fixedGlow + gradientGlow);
+        vec3 finalColor = vColor * brightness * (fixedGlow * .84 + gradientGlow);
         gl_FragColor = vec4(finalColor, opacity);
       }
     `,
@@ -116,14 +104,14 @@ export function createAxisStarsMaterial(pixelRatio: number): AxisStarsMaterial {
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = 3.0 * pixelRatio;
+        gl_PointSize = 1.2 * pixelRatio;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float opacity;
       void main() {
-        gl_FragColor = vec4(uColor, opacity);
+        gl_FragColor = vec4(uColor, 0.38 * opacity);
       }
     `,
     transparent: true,
@@ -131,53 +119,38 @@ export function createAxisStarsMaterial(pixelRatio: number): AxisStarsMaterial {
   }) as AxisStarsMaterial;
 }
 
-// A comet of light riding the outer rim: bright head plus a decaying tail, with a
-// thin core line and a soft halo so the sweep reads on the textured ring.
-export function createSweepMaterial(rim: number): SweepMaterial {
+// Screen-space sky keeps the clouds stationary while the dial rises.
+export function createSkyMaterial(clouds: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    uniforms: {
-      u_theta: { value: 0 },
-      u_intensity: { value: 0 },
-      u_rim: { value: rim },
-      u_core: { value: 0.009 },
-      u_halo: { value: 0.05 },
-      u_tail: { value: 0.3 },
-    },
+    uniforms: { clouds: { value: clouds }, night: { value: 0 } },
+    depthWrite: false,
+    depthTest: false,
     vertexShader: /* glsl */ `
-      varying vec2 v_p;
+      varying vec2 vUv;
       void main() {
-        v_p = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0., 1.);
       }
     `,
     fragmentShader: /* glsl */ `
-      precision highp float;
-      uniform float u_theta;
-      uniform float u_intensity;
-      uniform float u_rim;
-      uniform float u_core;
-      uniform float u_halo;
-      uniform float u_tail;
-      varying vec2 v_p;
-      const float PI = 3.14159265;
-      const float TAU = 6.28318531;
+      varying vec2 vUv;
+      uniform sampler2D clouds;
+      uniform float night;
       void main() {
-        float r = length(v_p);
-        float d = mod(atan(v_p.y, v_p.x) - u_theta + PI, TAU) - PI;
-        float head = exp(-pow(d / u_tail, 2.0));
-        float trail = d < 0.0 ? exp(d / (u_tail * 2.5)) : 0.0;
-        float core = exp(-pow((r - u_rim) / u_core, 2.0));
-        float halo = exp(-pow((r - u_rim) / u_halo, 2.0));
-        float glow = (head + trail * 0.5) * (core + 0.45 * halo) + 0.06 * halo;
-        glow *= u_intensity;
-        vec3 color = mix(vec3(0.66, 0.82, 1.0), vec3(1.0), head);
-        gl_FragColor = vec4(color * glow, glow);
+        vec2 p = vec2(vUv.x, 1. - vUv.y);
+        vec3 mist = texture2D(clouds, vec2(.47 + p.x * .44, .72 - p.y * .38)).rgb;
+        float west = exp(-4. * length(p - vec2(.04, .34)));
+        float dust = texture2D(clouds, .15 + .65 * vUv).r;
+        float band = exp(-55. * pow(abs(p.y + p.x * .91 - 1.64), 2.));
+        vec3 sky = mix(vec3(.095,.153,.318), vec3(.008,.018,.045), night);
+        sky *= 1. - .56 * p.x;
+        sky += west * (vec3(.052,.04,.14) + mist * vec3(.035,.035,.08));
+        sky += vec3(.19,.09,.32) * band * (.6 + dust * 3.) * (1. - .48 * night);
+        sky += mist * (.099 - .055 * night);
+        gl_FragColor = vec4(sky, 1.);
       }
     `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  }) as SweepMaterial;
+  });
 }
 
 export function createIconMaterial(texture: THREE.Texture, empty = false): IconMaterial {
@@ -187,12 +160,9 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
       u_opacity: { value: 1 },
       u_spin: { value: 0 },
       u_rhombusOpacity: { value: 0 },
-      u_borderWidth: { value: empty ? 0.02 : 0.01 },
+      u_flash: { value: 0 },
+      u_ornament: { value: empty },
       u_borderColor: { value: new THREE.Color(empty ? '#8a8299' : '#c9c5c5') },
-      u_borderSmoothness: { value: 0.01 },
-      u_borderRadius: { value: 0.1 },
-      u_rhombusSize: { value: 0.1 },
-      u_rhombusOffset: { value: 0.9 },
       u_backgroundColor: { value: new THREE.Color(empty ? '#0b0812' : '#1e1e25') },
     },
     vertexShader: /* glsl */ `
@@ -214,19 +184,18 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
       uniform float u_opacity;
       uniform float u_spin;
       uniform float u_rhombusOpacity;
-      uniform float u_borderWidth;
+      uniform float u_flash;
+      uniform bool u_ornament;
       uniform vec3 u_borderColor;
-      uniform float u_borderSmoothness;
-      uniform float u_borderRadius;
-      uniform float u_rhombusSize;
-      uniform float u_rhombusOffset;
       uniform vec3 u_backgroundColor;
 
       void main() {
-        vec2 st = v_uv * 2.0 - 1.0;
-        float radius = 1.0 - u_borderRadius;
-        float circleDist = length(st) - radius;
-        bool isInBorder = abs(circleDist) < u_borderWidth;
+        // The outer half of the quad is reserved for the ignition halo.
+        vec2 st = (v_uv * 2.0 - 1.0) * 2.0;
+        float r = length(st);
+        float aa = max(fwidth(r), .005);
+        float disc = 1. - smoothstep(1. - aa, 1. + aa, r);
+        float rim = 1. - smoothstep(.009, .009 + aa, abs(r - .97));
 
         // Only the diamonds spin; the ring and glyph stay put, so rotate the
         // sampling space instead of the quad.
@@ -235,41 +204,40 @@ export function createIconMaterial(texture: THREE.Texture, empty = false): IconM
         vec2 spun = mat2(cs, sn, -sn, cs) * st;
 
         vec2 rhombusPositions[4];
-        rhombusPositions[0] = vec2(0.0, u_rhombusOffset);
-        rhombusPositions[1] = vec2(0.0, -u_rhombusOffset);
-        rhombusPositions[2] = vec2(u_rhombusOffset, 0.0);
-        rhombusPositions[3] = vec2(-u_rhombusOffset, 0.0);
+        rhombusPositions[0] = vec2(0.0, 1.0);
+        rhombusPositions[1] = vec2(0.0, -1.0);
+        rhombusPositions[2] = vec2(1.0, 0.0);
+        rhombusPositions[3] = vec2(-1.0, 0.0);
 
         float diamondDist = 1e3;
         for (int i = 0; i < 4; i++) {
           vec2 q = spun - rhombusPositions[i];
-          diamondDist = min(diamondDist, abs(q.x) + abs(q.y) - u_rhombusSize);
+          diamondDist = min(diamondDist, abs(q.x) + abs(q.y) - 0.1);
         }
 
         float diamondCore = (1.0 - smoothstep(-0.004, 0.004, diamondDist)) * u_rhombusOpacity;
         float diamondHalo = exp(-max(diamondDist, 0.0) * 10.0) * u_rhombusOpacity;
 
-        // Premultiplied additive accumulation: alpha stays 1 so the halo can
-        // spill past the rim without being scaled by the panel's opacity.
-        vec3 accum = u_borderColor * (diamondCore + diamondHalo * 0.75);
-
-        if (isInBorder) {
-          accum += u_borderColor * u_opacity;
-        } else if (circleDist <= 0.0) {
-          vec4 text_color = texture2D(u_texture, v_uv);
-          text_color.a -= 0.2;
-          if (text_color.a < 0.2) {
-            accum += u_backgroundColor * u_opacity;
-          } else {
-            accum += text_color.rgb * text_color.a * u_opacity;
-          }
+        float ink = texture2D(u_texture, st * .6 + .5).a;
+        if (u_ornament) {
+          // Inactive slots carry an engraved compass rose.
+          float a = atan(st.y, st.x + .00001);
+          float point = .21 + .45 * pow(abs(cos(4. * a)), 6.);
+          ink = .58 * (1. - smoothstep(point - aa, point + aa, r));
+          ink += .46 * (1. - smoothstep(.01, .01 + aa, abs(r - .45)));
         }
-
-        if (accum.r + accum.g + accum.b < 0.003) discard;
-        gl_FragColor = vec4(accum, 1.0);
+        vec3 silver = vec3(.66,.65,.71) * (.84 + st.y * .15);
+        vec3 badge = mix(u_backgroundColor + .04 * pow(r, 5.), silver, ink);
+        badge += rim * u_borderColor * .72;
+        badge += u_flash * vec3(.19,.14,.32) * (1. + ink);
+        float diamond = diamondCore + diamondHalo * .54;
+        float halo = u_flash * exp(-4. * max(0., r - 1.)) * (1. - smoothstep(1.6, 2., r));
+        vec3 color = mix(vec3(.48,.39,.86), badge, disc) + u_borderColor * diamond;
+        float alpha = max(disc, max(halo * .72, diamond));
+        gl_FragColor = vec4(color, u_opacity * alpha);
       }
     `,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    depthWrite: false,
   }) as IconMaterial;
 }
