@@ -62,7 +62,7 @@ export interface DayAbilityKnowledgeContext extends DayAbilityKnowledgeInput {
 export interface DayAbilityActualStatus {
   readonly eligible: boolean;
   readonly remaining: number;
-  readonly reviewEffect?: string;
+  readonly prepareReviewEffect?: () => string | undefined | Promise<string | undefined>;
 }
 export interface DayDeclarationPresentation {
   readonly ability: string;
@@ -83,8 +83,8 @@ export interface DayDeclarationDefinition {
   /** Public procedure runs for every lawful declaration, including a bluff and an approved request. */
   readonly perform?: (ctx: PluginContext, claim: PublicClaim) => Promise<void>;
   readonly statementRuling?: boolean;
-  /** Storyteller-only preview. Must be pure even when the snapshot is requested repeatedly. */
-  readonly reviewEffect?: (ctx: PluginContext, claim: PublicClaim) => string | undefined;
+  /** Read-only preview prepared once for this declaration, visible only to the storyteller. */
+  readonly reviewEffect?: (ctx: PluginContext, claim: PublicClaim) => string | undefined | Promise<string | undefined>;
   readonly registrationReview?: (ctx: PluginContext, claim: PublicClaim, status: DayAbilityActualStatus | undefined) => DeclarationRegistrationReview | undefined;
   readonly presentation?: (claim: PublicClaim) => DayDeclarationPresentation | undefined;
   readonly resultText?: (claim: PublicClaim, died: boolean) => string;

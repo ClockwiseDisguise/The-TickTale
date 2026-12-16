@@ -30,7 +30,7 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
       && !(player.alive && deps.registry.get(player.role)?.hooks.passive?.persistentDeathImmunity)) continue;
     const hooks = deps.registry.get(player.role)?.hooks;
     if (!hooks) continue;
-    if (hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
+    if (hooks.passive?.deathPreview || hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
       if (!hooks.passive.deathPreview) needsRuling = true;
       else {
         const result = hooks.passive.deathPreview(await deps.buildContext(player), intent, state.phase);
@@ -47,7 +47,7 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
       if (!hooks) continue;
       if (!grantedAbilityPresent(state, deps.registry, grant) && !(grant.mode === 'actual' && hooks.passive?.persistentDeathImmunity
         && grantedAbilityPresent(state, deps.registry, grant, new Set(), true))) continue;
-      if (hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
+      if (hooks.passive?.deathPreview || hooks.passive?.deathImmunity || hooks.passive?.persistentDeathImmunity) {
         if (!hooks.passive.deathPreview) needsRuling = true;
         else {
           const result = hooks.passive.deathPreview(await deps.buildGrantedContext(grant), intent, state.phase);

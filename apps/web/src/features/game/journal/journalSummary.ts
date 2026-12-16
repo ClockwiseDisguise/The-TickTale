@@ -546,6 +546,10 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const malady = historicalMalady(history, actorSeat, (resultEntry ?? entries.at(-1))!.seq);
   const cause = impairmentCauseText(start, result, malady);
 
+  // A mandatory pass records a timing constraint, not a choice to decline.
+  if (start?.abilityKey === 'pass' && result?.outcome === 'passed'
+    && eventOf(entries, 'attack.declared')?.kind === 'pass' && !eventOf(entries, 'choice.passed')) return '';
+
   // Special self-contained mechanical actions (Storyteller / Revealed view):
   if (start?.abilityKey === 'surviveFirstDeath' && result?.outcome === 'effective' && reader.selfSeat === undefined) {
     return `${actorWho}触发首次免死，暗中保持存活并在场面上表现为死亡。`;
@@ -726,7 +730,7 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     if (delegatedAttack && deaths.length === attack.targets.length && deaths.every((death, index) =>
       death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
       parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);
-    } else if (reader.storyteller && attack && !attack.selectedRole && chosenSeats.length === 1 && deaths.length === 1
+    } else if (reader.storyteller && (attack && !attack.selectedRole || start?.abilityKey === 'assassinate') && chosenSeats.length === 1 && deaths.length === 1
       && firstDeath && firstDeath.seat === chosenSeats[0] && firstDeath.sourceSeat === actorSeat
       && !firstDeath.bypassedPreventions?.length && firstDeath.hostSeat === undefined
       && (firstDeath.outcome === 'killed' || firstDeath.outcome === 'prevented' && firstDeath.preventedBy?.length
@@ -849,6 +853,31 @@ function redirectedAttack(attack: JournalEntry[], redirect: JournalEntry[], read
   return `${attacker}袭击了${target}，${result}。`;
 }
 
+// A prevention can be recorded just before the death or after its action
+// envelope. Link only adjacent, matching results with no other consequences.
+function foldProtectionRows(rows: JournalSummary[]): JournalSummary[] {
+  const output: JournalSummary[] = [];
+  for (const row of rows) {
+    const last = output.at(-1);
+    const a = last?.entries[0];
+    const b = row.entries[0]!;
+    if (last && a && a.day === b.day && a.phase === b.phase) {
+      const [effect, detail] = eventOf(last.entries, 'death.resolved') ? [last, row] : [row, last];
+      const death = eventOf(effect.entries, 'death.resolved');
+      const result = eventOf(detail.entries, 'action.resolved');
+      if (death?.outcome === 'prevented' && result?.outcome === 'effective' && result.targetSeat === death.seat
+        && death.preventedBy?.some(p => p.role === result.role && p.seat === detail.entries[0]?.actorSeat)
+        && detail.entries.every(({ event }) => event.type === 'action.started' || event.type === 'action.resolved'
+          || event.type === 'rule.applied' && event.rule === 'abilityConsumed' || event.type === 'ruling.made')) {
+        output[output.length - 1] = makeRow([...detail.entries, ...effect.entries], effect.text);
+        continue;
+      }
+    }
+    output.push(row);
+  }
+  return output;
+}
+
 function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => JournalReader, history: readonly JournalEntry[]): JournalSummary[] {
   const combined: JournalSummary[] = [];
   for (const row of rows) {
@@ -915,7 +944,33 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
         continue;
       }
     }
-    if (reader.storyteller && event.type === 'execution.resolved' && !event.died && previous.entries.length === 1
+    if (reader.storyteller && event.type === 'execution.resolved' && event.died
+      && previous.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'appearedDead'
+        && item.event.targetSeat === event.seat)) {
+      const initial = combined.at(-2);
+      const transition = initial?.entries.length === 1 ? initial.entries[0] : undefined;
+      const includeTransition = transition?.day === current.day && transition.phase === current.phase
+        && transition.event.type === 'life.changed' && !transition.event.alive && transition.event.seat === event.seat;
+      const facts = combined.splice(includeTransition ? -2 : -1).flatMap(item => item.entries);
+      combined.push(makeRow([...facts, ...row.entries], `${seatName(event.seat, reader)}被处决，首次死亡后仍然存活，对外显示为死亡。`));
+      continue;
+    }
+    if (reader.storyteller && prior.event.type === 'public.claim' && prior.event.claim.type === 'custom'
+      && prior.event.claim.tag === 'psychopath') {
+      const [death, extra] = eventsOf(row.entries, 'death.resolved');
+      if (!extra && death?.seat === Number(prior.event.claim.text) && death.sourceSeat === prior.event.seat
+        && row.entries.every(({ event }) => ['death.resolved', 'action.started', 'action.resolved', 'ruling.made', 'rule.applied'].includes(event.type))
+        && !death.bypassedPreventions?.length && death.hostSeat === undefined
+        && (death.outcome === 'killed' || death.outcome === 'prevented' && death.preventedBy?.length === 1
+          && death.preventedBy[0]!.seat === death.seat)) {
+        const outcome = death.outcome === 'killed' ? '对方死亡' : '对方凭自身能力免于死亡';
+        combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text.replace(/。$/u, '') + '，' + outcome + '。');
+        continue;
+      }
+    }
+    if (reader.storyteller && event.type === 'execution.resolved' && !event.died
+      && eventsOf(previous.entries, 'death.resolved').length === 1
+      && previous.entries.every(({ event }) => ['death.resolved', 'action.started', 'action.resolved', 'rule.applied', 'ruling.made'].includes(event.type))
       && prior.event.type === 'death.resolved' && prior.event.outcome === 'prevented' && prior.event.tags.includes('execution')
       && prior.event.seat === event.seat && prior.event.preventedBy?.length) {
       const protection = prior.event.preventedBy.length === 1 && prior.event.preventedBy[0]!.seat === event.seat
@@ -952,6 +1007,7 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
     // 1. Dawn phase change + consecutive dawn life announcements:
     const previousFirst = previous.entries[0]!;
     if (row.entries.length === 1 && event.type === 'life.announced' && event.atDawn !== false
+      && (event.atDawn || !previous.entries.some(item => item.event.type === 'life.announced' && item.event.atDawn))
       && previousFirst.event.type === 'phase.changed' && previousFirst.event.stage === 'dawn'
       && previous.entries.every((item, idx) => idx === 0 || item.event.type === 'life.announced')) {
       const mergedEntries = [...previous.entries, ...row.entries];
@@ -1325,7 +1381,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       rows.push(makeRow([entry], isSystemEntry(entry) ? actionSummary([entry], history, reader) : compactEntry(entry, reader)));
     }
   }
-  const combined = combineAdjacentRows(rows.filter(row => row.text.trim()), readerAt, history);
+  const visible = rows.filter(row => row.text.trim());
+  const combined = combineAdjacentRows(reader.storyteller ? foldProtectionRows(visible) : visible, readerAt, history);
   if (reader.storyteller) {
     const start = history.find(item => item.event.type === 'game.started');
     const anchor = openingIdentities.values().next().value ?? start?.id;

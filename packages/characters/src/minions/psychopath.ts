@@ -5,6 +5,14 @@ import {actualDayUse} from '../ability/day-knowledge.js';
 export const psychopath = defineCharacter('psychopath', '精神病患者', {
   team: 'minion',
   dayAbilities: {declarations: [{id: 'psychopath', matches: claim => claim.type === 'custom' && claim.tag === 'psychopath',
+    reviewEffect: async (ctx, claim) => {
+      if (claim.type !== 'custom' || impaired(ctx)) return;
+      const target = ctx.players.find(player => player.seat === Number(claim.text));
+      if (!target?.alive) return;
+      const preview = await ctx.preview.death(target);
+      if (preview.protected) return preview.reasons.some(reason => reason.sourceSeat === target.seat)
+        ? '目标会凭自身能力免于死亡。' : '目标受到保护，本次不会死亡。';
+    },
     stages: ['chat'], quota: {key: 'psychopath', limit: 1}, validate: (claim, exists) => {
       if (claim.type !== 'custom' || !/^\d+$/.test(claim.text ?? '') || !exists(Number(claim.text))) throw new Error('精神病患者：必须选择一名玩家');
     }}],
@@ -19,8 +27,9 @@ export const psychopath = defineCharacter('psychopath', '精神病患者', {
       const target = ctx.players.find(p => p.seat === Number(event.claim.type === 'custom' ? event.claim.text : undefined));
       if (!target) return;
       await ctx.action.run('publicKill', async () => {
-        const result = await ctx.kill(target);
-        for (const died of result.actuallyDied) await ctx.announceLife(died);
+        // Publish with the declaration at the day checkpoint so the player
+        // journal cannot release a death before the action that caused it.
+        await ctx.kill(target);
       });
     },
     onBeforeExecutionDeath: async (ctx, event) => {

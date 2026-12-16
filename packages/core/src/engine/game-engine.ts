@@ -420,8 +420,8 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         const ctx = entry.buildContext();
         const result = getActualDayAbility(ctx, registry, declaration.id);
         if (result !== undefined) {
-          const reviewEffect = result.eligible ? declaration.reviewEffect?.(ctx, claim) : undefined;
-          return reviewEffect ? { ...result, reviewEffect } : result;
+          const reviewEffect = result.eligible && declaration.reviewEffect;
+          return reviewEffect ? { ...result, prepareReviewEffect: () => reviewEffect(ctx, claim) } : result;
         }
       }
       return undefined;

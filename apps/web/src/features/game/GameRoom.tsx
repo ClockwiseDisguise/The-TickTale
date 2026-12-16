@@ -136,7 +136,7 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   // 进房即预取聊天气泡/牌背素材目录，聊天首开不跳动，发牌首帧也不会先回落内置卡背。
   useEffect(() => { prefetchBubbleThemes(); prefetchCardBacks(); }, []);
   const host = isStoryteller(snapshot);
-  const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}`;
+  const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}:${snapshot.dayStage}`;
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
   const declarationPublication = useDeclarationPresentation(snapshot, declarationScope);

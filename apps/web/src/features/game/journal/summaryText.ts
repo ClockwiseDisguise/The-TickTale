@@ -85,7 +85,8 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'secretWord': case 'secretPhrase': case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
-    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'shugenjaDirection': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
+    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;

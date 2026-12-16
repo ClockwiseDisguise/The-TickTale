@@ -1414,7 +1414,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           && entry.event.type === 'life.announced' && entry.event.seat === player.seat)?.event;
         const alive = isAliveForRules(player);
         if (latest?.type === 'life.announced' && latest.alive === alive) return;
-        const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: player.seat, alive } });
+        const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: player.seat, alive, atDawn: false } });
         deps.onPublicAnnouncement?.(entry);
       },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),

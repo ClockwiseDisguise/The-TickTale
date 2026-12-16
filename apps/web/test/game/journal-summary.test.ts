@@ -182,6 +182,25 @@ it('does not merge declarations with different targets or intents, and folds a m
   expect(summarizeJournal([claim, journalEntry(2, { ...result.event as Extract<typeof result.event, { type: 'declaration.resolved' }>, intentId: 'other' })])).toHaveLength(2);
 });
 
+it('separates an apparent execution from a later actual death in the storyteller review', () => {
+  const save = { actorSeat: 3, actionId: 'appear' };
+  const entries = [
+    journalEntry(1, { type: 'life.changed', seat: 3, alive: false }),
+    journalEntry(2, { type: 'action.started', role: 'zombuul', abilityKey: 'surviveFirstDeath', mode: 'actual' }, save),
+    journalEntry(3, { type: 'life.changed', seat: 3, alive: true }, save),
+    journalEntry(4, { type: 'rule.applied', role: 'zombuul', rule: 'appearedDead', targetSeat: 3, abilityKey: 'surviveFirstDeath' }, save),
+    journalEntry(5, { type: 'action.resolved', role: 'zombuul', abilityKey: 'surviveFirstDeath', outcome: 'effective' }, save),
+    journalEntry(6, { type: 'death.resolved', sourceSeat: null, seat: 3, tags: ['execution'], outcome: 'killed' }),
+    journalEntry(7, { type: 'execution.resolved', seat: 3, died: true }),
+    journalEntry(8, { type: 'life.announced', seat: 3, alive: false, atDawn: false }),
+    journalEntry(9, { type: 'death.resolved', seat: 3, sourceSeat: 4, outcome: 'killed', tags: ['pierce'] }, { day: 5 }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true, settlement: true });
+  expect(rows).toHaveLength(2);
+  expect(rows[0]?.text).toContain('仍然存活');
+  expect(rows[1]?.text).toContain('死亡');
+});
+
 it('connects the shot by intent across a Scarlet Woman succession without swallowing that change', () => {
   const entries = [
     journalEntry(1, { type: 'public.claim', seat: 1, claim: { type: 'slayer', target: 2, intentId: 'shot' } }),

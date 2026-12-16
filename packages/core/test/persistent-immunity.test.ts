@@ -34,5 +34,5 @@ it('public life announcements use rule-visible life and never resurrect a regist
   const host = createTestHost(state, registry);
   const ctx = host.factory.buildContext(state.players[0]!);
   await ctx.announceLife(state.players[0]!); await ctx.announceLife(state.players[0]!);
-  expect(state.journal.entries.filter(entry => entry.event.type === 'life.announced').map(entry => entry.event)).toEqual([{type: 'life.announced', seat: 1, alive: false}]);
+  expect(state.journal.entries.filter(entry => entry.event.type === 'life.announced').map(entry => entry.event)).toEqual([{type: 'life.announced', seat: 1, alive: false, atDawn: false}]);
 });

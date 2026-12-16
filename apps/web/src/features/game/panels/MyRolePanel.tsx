@@ -108,7 +108,10 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     if (!phaseCards.length && index <= phaseIndex(currentPhase)) phaseCards.push({ id: `empty:${id}`, phaseKey: id, idle: true });
     return { id, label, title: label, disabled: index > phaseIndex(currentPhase), cards: phaseCards };
   });
-  const currentItem = cards.find(item => action && (action.decision || action.phaseKey === currentPhase) && (item.id === action.id || item.sourceIds?.includes(action.id))) ?? cards.findLast(item => item.phaseKey === currentPhase);
+  const currentItem = cards.find(item => action && (action.decision || action.phaseKey === currentPhase)
+    && (item.id === action.id || item.sourceIds?.includes(action.id)))
+    ?? cards.find(item => item.phaseKey === currentPhase && item.dayAbility)
+    ?? cards.findLast(item => item.phaseKey === currentPhase);
   const faction = snapshot.myRole?.faction ?? 'good';
   const extraAbilities = [...new Set([
     ...(snapshot.myRole?.abilityRoleIds ?? []),

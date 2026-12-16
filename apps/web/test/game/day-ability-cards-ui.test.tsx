@@ -15,6 +15,16 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('opens the refreshed native day ability ahead of a shared minion guess', () => {
+  const base = playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2, myRole: { roleId: 'Psychopath', faction: 'evil' } });
+  const snapshot = { ...base, script: { ...base.script!, roles: ['Psychopath', 'Damsel'] } };
+  expect(ownDayAbilityKinds(snapshot)).toEqual(['Psychopath', 'DamselGuess']);
+  render(<MyRolePanel room={playerRoom} snapshot={snapshot} send={vi.fn()} begin={vi.fn()} now={0} />);
+  expect(screen.getByRole('button', { name: '选择击杀目标' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '下一张' }));
+  expect(screen.getByRole('button', { name: '选择猜测的落难少女' })).toBeTruthy();
+});
+
 it('retains only the player’s own published target after spending their declaration', () => {
   const snapshot = playerSnapshot({ phase: 'day', round: 2, myRole: { roleId: 'Klutz', faction: 'good' },
     usedDeclarationsToday: ['custom'], journal: [1, 2].map(seat => journalEntry(seat, {

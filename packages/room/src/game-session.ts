@@ -277,6 +277,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   let activeDeclarationReview: DeclarationReview | undefined;
   let declarationReviewStage: 'preparing' | 'review' | 'settling' = 'review';
   let declarationRegistrationPlan: RegistrationPlan | undefined;
+  let declarationReviewEffect: string | undefined;
   const declarationReviewResults = new Map<number, DeclarationReviewResult>();
   let lastDeclarationReviewResult: DeclarationReviewResult | undefined;
   const declarationUses = new Map<string, {day: number; units: number; execution?: number}>();
@@ -584,6 +585,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const source = deps.gateway ?? createDecisionGateway();
   const declarationPresentation = createDeclarationPresentation(now, changed);
   let declarationDay: number | undefined;
+  let declarationStage: SessionDayStage | undefined;
   const answeredDecisions = new Map<DecisionId, { decision: PendingDecision; answer: string }>();
   function canonicalAnswer(value: unknown): string {
     const normalize = (item: unknown): unknown => Array.isArray(item) ? item.map(normalize)
@@ -1008,6 +1010,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     pendingDeclarationReview = review;
     activeDeclarationReview = review;
     declarationRegistrationPlan = undefined;
+    declarationReviewEffect = undefined;
     declarationReviewStage = 'review';
     phaseDeadline = undefined; changed();
     let preparationFailed: (error: unknown) => void;
@@ -1023,13 +1026,19 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     };
     try {
       const preparation = engine.prepareDeclarationReview(request);
-      if (preparation) {
+      const effect = engine.getDayDeclarationStatus(actor.seat, claim)?.prepareReviewEffect?.();
+      if (preparation || effect instanceof Promise) {
         declarationReviewStage = 'preparing';
-        void preparation.then(plan => {
+        void Promise.all([preparation, effect]).then(([plan, note]) => {
           if (disposed || activeDeclarationReview !== review) return;
-          declarationRegistrationPlan = plan; declarationReviewStage = 'review'; changed(); automate();
+          declarationRegistrationPlan = plan;
+          declarationReviewEffect = note;
+          declarationReviewStage = 'review'; changed(); automate();
         }).catch(error => preparationFailed(error));
-      } else automate();
+      } else {
+        declarationReviewEffect = effect;
+        automate();
+      }
     } catch (error) { preparationFailed!(error); }
     const promise: Promise<RoomCommandResult> = verdict.then(async allowed => {
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
@@ -1054,8 +1063,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         && entry.event.actor === actor.seat && entry.event.intentId === intentId);
       const resultText = definition.resultText?.(claim, resolution?.event.type === 'declaration.resolved' && resolution.event.died) ?? '';
       if (presentation) pendingDeclaration = { actor: actor.seat, ...presentation, intentId };
-      if (declarationDay !== engine.state.dayNumber) declarationResult = undefined;
+      if (declarationDay !== engine.state.dayNumber || declarationStage !== dayStage) declarationResult = undefined;
       declarationDay = engine.state.dayNumber;
+      declarationStage = dayStage;
       await declarationPresentation.reveal(intentId, actor.seat, claim, resultText);
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
@@ -1463,17 +1473,17 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           return { id:review.id, actor:review.actor, day:review.day, stage:declarationReviewStage,
             ability: engine.getDayDeclaration(review.claim).id,
             actualRole: actor.role, ...statusOf(actor), eligible: actual?.eligible ?? false,
-            ...(actual?.reviewEffect && declarationReviewStage === 'review' ? { reviewEffect: actual.reviewEffect } : {}),
+            ...(declarationReviewEffect && declarationReviewStage === 'review' ? { reviewEffect: declarationReviewEffect } : {}),
             ...(declarationRegistrationPlan ? {registrationPlan:structuredClone(declarationRegistrationPlan)} : {}),
             ...(actual ? { remaining: actual.remaining } : {}) };
         })() } : {}),
-        ...(engine.state.phase === 'day' && declarationDay === engine.state.dayNumber && declarationPresentation.current ? { declarationPresentation: declarationPresentation.current } : {}),
+        ...(engine.state.phase === 'day' && declarationStage === dayStage && declarationDay === engine.state.dayNumber && declarationPresentation.current ? { declarationPresentation: declarationPresentation.current } : {}),
         ...(() => {
           const result = isStoryteller ? lastDeclarationReviewResult : seat === null ? undefined : declarationReviewResults.get(seat);
           return result?.day === engine.state.dayNumber ? { declarationReviewResult: { ...result } } : {};
         })(),
         ...(pendingDeclaration ? { pendingDeclaration } : {}),
-        ...(engine.state.phase === 'day' && declarationDay === engine.state.dayNumber && declarationResult ? { declarationResult } : {}),
+        ...(engine.state.phase === 'day' && declarationStage === dayStage && declarationDay === engine.state.dayNumber && declarationResult ? { declarationResult } : {}),
         ...(seat !== null ? { usedDeclarationsToday: [...declarationUses.entries()]
           .filter(([key, use]) => use.day === engine.state.dayNumber && key.startsWith(`${seat}:`)
             && (use.execution === undefined || use.execution === baseline?.journal.entries.findLast(entry =>

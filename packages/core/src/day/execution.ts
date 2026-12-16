@@ -155,7 +155,7 @@ export async function executeSeat(
     }, {executionDied: died, executionPrivate: state.phase === 'night'}, progress?.after);
 
     for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {
-      recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false} });
+      recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false,atDawn:false} });
     }
     if (progress) progress.finished = true;
   }

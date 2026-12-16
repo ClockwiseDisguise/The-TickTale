@@ -3,7 +3,7 @@ import { type GameId, type RoomId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
-import { slayer, klutz, moonchild, spy, recluse, gossip } from '../../characters/src/index.js';
+import { fool, psychopath, slayer, klutz, moonchild, spy, recluse, gossip } from '../../characters/src/index.js';
 
 async function registrationDay(role: 'slayer' | 'klutz' | 'moonchild') {
   let now = 1000;
@@ -51,6 +51,36 @@ async function review(game: ReturnType<typeof createGameSession>, allow = true, 
     clocks.get(game)!(2250); game.tick();
   }
 }
+
+it('previews first-death protection privately and publishes the next daytime death after its declaration', async () => {
+  let now = 1000;
+  const registry = createTestRegistry();
+  registry.register(fool);
+  registry.register(psychopath);
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'public-kill' as GameId, registry, random: createTestRandom(), now: () => now });
+  clocks.set(game, ms => { now += ms; });
+  const roles = ['psychopath', 'fool', 'washerwoman', 'librarian', 'imp'];
+  await game.start({ gameId: game.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
+    seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+  for (const day of [1, 2]) {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const work = game.dispatch({ type: 'publicClaim', claim: { type: 'custom', tag: 'psychopath', text: '2' }, intentId: 'day' + day }, actor);
+    await expect.poll(() => game.snapshot(host).declarationReviewDetails?.stage).toBe('review');
+    expect(game.snapshot(host).declarationReviewDetails?.reviewEffect).toBe(day === 1 ? '目标会凭自身能力免于死亡。' : undefined);
+    expect(game.snapshot(actor).declarationReviewDetails).toBeUndefined();
+    expect(game.state.players[1]?.alive).toBe(true);
+    await review(game);
+    await work;
+    expect(game.state.players[1]?.alive).toBe(day === 1);
+    await game.dispatch({ type: 'nominations' }, host);
+    expect(game.snapshot(actor).declarationPresentation).toBeUndefined();
+  }
+  const records = game.state.journal.entries.filter(entry => entry.day === 2 &&
+    (entry.event.type === 'public.claim' || entry.event.type === 'life.announced'));
+  expect(records.map(entry => entry.event.type)).toEqual(['public.claim', 'life.announced']);
+  expect(records[1]?.event).toMatchObject({ seat: 2, alive: false, atDawn: false });
+});
 
 it.each([true, false])('keeps the Gossip ruling private and applies it with approval (truth=%s)', async statementTruth => {
   const registry = createTestRegistry();

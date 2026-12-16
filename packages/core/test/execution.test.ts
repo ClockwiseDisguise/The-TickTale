@@ -73,7 +73,7 @@ describe('execution settlement', () => {
       ['life.changed','truth',{type:'life.changed',seat:2,alive:false}],
       ['death.resolved','truth',{type:'death.resolved',seat:2,outcome:'killed',tags:['execution'],sourceSeat:null}],
       ['execution.resolved', 'public', {type:'execution.resolved', seat: 2,died:true }],
-      ['life.announced', 'public', {type:'life.announced', seat: 2,alive:false }],
+      ['life.announced', 'public', {type:'life.announced', seat: 2,alive:false,atDawn:false }],
     ]);
   });
 
