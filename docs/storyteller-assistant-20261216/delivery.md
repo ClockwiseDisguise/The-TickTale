@@ -23,12 +23,15 @@
 
 | 原组件 | 线下增量 |
 | --- | --- |
-| `GameRoom` 的两组 `MotionTabs`、[MobileRoomNav](../../apps/web/src/features/game/mobile/MobileRoomNav.tsx) | 保留原有静态与动态 Tab、待办红点、阶段导航、窄屏抽屉和底栏。侧栏待办定位到说书人已有面板。发起行动和遮屏是操作，均不占新 Tab |
-| [SettingsPanel](../../apps/web/src/features/game/preparation/SettingsPanel.tsx)、[RoomMembersPanel](../../apps/web/src/features/game/room/RoomMembersPanel.tsx) | 原剧本、配比胶囊、发牌、排座、阶段控制继续使用。给虚拟座位补昵称，沿用演练对房间管理的限制 |
+| `GameRoom` 的两组 `MotionTabs`、[MobileRoomNav](../../apps/web/src/features/game/mobile/MobileRoomNav.tsx) | 线下模式隐藏身份侧栏及其抽屉。左栏保留全部三项和原有顺序，右栏与底栏按阶段筛选。待办红点、回看和选人返回路径继续使用。保留白天提名与夜间黎明卡的阶段操作 |
+| [SettingsPanel](../../apps/web/src/features/game/preparation/SettingsPanel.tsx) | 原剧本、配比胶囊、发牌与阶段控制继续使用。局中设置可从房间标题打开，沿用原面板。将可打开的面板与常驻 Tab 分开判断，避免设置被判定为无效 Tab。返回时若阶段已变，定位当前可用面板 |
+| [RoomMembersPanel](../../apps/web/src/features/game/room/RoomMembersPanel.tsx) | 复用原成员行和排座操作，给本局虚拟玩家增加昵称编辑。开局后仅锁定排座。隐藏邀请、转让、AI 管理和在线人数分类，保留已落座人数 |
 | [SeatRing](../../apps/web/src/features/game/seats/SeatRing.tsx)、[ScriptInfo](../../apps/web/src/features/game/room/ScriptInfo.tsx)、[MobileSelectionDock](../../apps/web/src/features/game/mobile/MobileSelectionDock.tsx) | 走原 `begin`、候选校验与选择来源恢复，沿用头像、昵称和数量提示。选择器完成只回填当前草稿 |
 | [ActionDeck](../../apps/web/src/features/game/actions/ActionDeck.tsx)、[ActionCardShell](../../apps/web/src/features/game/actions/ActionCardShell.tsx) | 保留行动 Tab、组内翻卡、常驻工具、当前定位与回看。代录选择和说书人裁决共用已有卡壳，切步骤时保留锁定结果 |
 | [PublicClaimModal](../../apps/web/src/features/game/day/PublicClaimModal.tsx)、[GroupChoiceAction](../../apps/web/src/features/game/night/GroupChoiceAction.tsx) | 声明复用原角色 Tab、对应表单和日间弹窗。通过代录授权明确发言者，不能直接套用依赖当前玩家身份的入口条件。群体题扩展原选择控件，保留各席答案 |
 | [GrimoirePanel](../../apps/web/src/features/game/panels/GrimoirePanel.tsx)、[SeatNoteDialog](../../apps/web/src/features/game/seats/SeatNoteDialog.tsx)、[SettlementPanel](../../apps/web/src/features/game/panels/SettlementPanel.tsx) | 魔典展示沿用授权副本和座位编辑。主持备注与玩家推测分开保存。结算仍走原面板和日志列表 |
+
+**本局昵称**　服务端校验操作者是本局主持人、目标是本局虚拟成员。按对局和成员标识保存昵称，沿用已有昵称校验。座号、角色、昵称都不能作为玩家标识。保存后更新成员、座位和待办显示，不重建决策或投票，不改账号资料。日志与回看按同一成员标识取本局昵称，保留事件当时的座号、角色和可见范围。只更新结构化玩家引用，不替换玩家原话、备注或已发送的信息。
 
 **切换与恢复**　桌面切换动态 Tab 时部分面板会卸载，模拟模式下待办变化也可能重建决策面板。将代录草稿和回看位置保存在当前说书人会话中，按对局、决策和步骤区分。沿用现有窄屏保留与选择来源恢复。返回时先校验任务是否仍有效。切换 Tab 不发送操作，不跨身份保留私密展示。浏览器多标签页分别维护浏览位置，受理结果由同一服务端会话决定。
 
@@ -98,6 +101,7 @@
 | 14 | 手机窄屏与平板横屏检查数字、阵营图标、是否、昵称、博学者输入焦点、光暗弹窗、保留能力和遮屏返回 | U1–U7 |
 | 15 | 开局配比、互认、涡流、醉毒、连锁死亡、复活和终局合句正确。标题、获胜色和条数复用日志，无相关座位 | L1–L10 |
 | 16 | 双击、批量提交中断、重连和两个窗口同时提交。无重复消耗次数、计票、死亡、发信或重复待办 | Q1、Q2、U6、P3 |
-| 17 | 桌面两栏、手机底栏、行动队列和声明角色 Tab 与原助手对照。博学者输入中查日志再返回，选角色后定位原卡，切页不提交、不丢草稿。另一窗口已处理则只读 | Q1、U2、U6、P3 |
+| 17 | 桌面和手机均能从准备走到结算，局中无侧栏也可推进、打开设置和返回。切换日志保留博学者草稿。行动和声明角色 Tab 不变。另一窗口已处理则只读 | Q1、U2、U6、P3 |
+| 18 | 开局前改名并换座，局中重名、清空、取消、保存失败及恢复上局。改名后当前选择、投票、事件当时角色、玩家原话与账号资料不变，无新行动或日志。核对手机「圆桌 → 成员」 | U2、P1、L6 |
 
 执行时按允许的剧本与相克约束拆分对照，不强塞同一局。说书人端看见结果不能代替玩家展示权限验证。所有 P 类泄露、错误胜负、重复结算和流程阻断都必须先解决。
