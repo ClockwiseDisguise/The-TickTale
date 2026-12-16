@@ -45,7 +45,7 @@ export interface WheelSceneOptions {
 }
 
 export interface WheelScene {
-  activate(id: Lobby3DEntryId): void;
+  activate(id: Lobby3DEntryId): { x: number; y: number } | undefined;
   reset(): void;
   destroy(): void;
 }
@@ -515,6 +515,11 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
 
     galaxy.rotation.set(readTween('galaxy.x', now, galaxy.rotation.x), readTween('galaxy.y', now, galaxy.rotation.y), readTween('galaxy.z', now, galaxy.rotation.z));
     galaxy.position.z = readTween('galaxy.depth', now, galaxy.position.z);
+    // Match the CSS emblem centre at 39% of the viewport (34% on compact screens).
+    const collapse = galaxy.position.z / -2;
+    const offset = compact ? 0.32 : 0.22;
+    galaxy.position.x = -wheelRoot.position.x * collapse;
+    galaxy.position.y = (offset * (baseCameraZ + 2) / camera.projectionMatrix.elements[5]! - wheelRoot.position.y) * collapse;
     starRings.forEach((ring, index) => {
       const rank = starRings.length - 1 - index; // outermost ring appears first
       const start = INTRO.starAt + rank * INTRO.starStep;
@@ -574,16 +579,19 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     renderer.setAnimationLoop(tick);
   };
 
-  function activate(_id: Lobby3DEntryId) {
+  function activate(id: Lobby3DEntryId) {
     if (mode === 'collapsing' || mode === 'detail') return;
     const now = performance.now() / 1000;
     mode = 'collapsing';
     modeAt = now;
+    const node = iconNodes.find(item => item.id === id);
+    const position = node && new THREE.Vector3().setFromMatrixPosition(node.mesh.matrixWorld).project(camera);
     iconRoot.visible = false;
     clearHover();
     speedBurstUntil = now + 1;
     if (!reducedMotion) pulseStart = now;
     slideGalaxy('collapsed', now);
+    if (position) return { x: position.x * 50, y: -position.y * 50 };
   }
 
   function reset() {

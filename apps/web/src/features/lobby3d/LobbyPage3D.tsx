@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -7,7 +7,7 @@ import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { notify } from '../../shared/ui/useToast';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
-import { EntryGlyph } from './glyphs';
+import { EntryGlyph, glyphSvg } from './glyphs';
 import { loadIconCanvases } from './iconTextures';
 import { createWheelScene, type WheelScene } from './scene';
 import { createInscription } from './inscription';
@@ -42,15 +42,15 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const [failed, setFailed] = useState(false);
   const fallbackAnnounced = useRef(false);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
-  const [cardVisible, setCardVisible] = useState(false);
+  const [origin, setOrigin] = useState<{ x: number; y: number }>();
   const [hovered, setHovered] = useState<Lobby3DEntryId | null>(null);
   const sceneRef = useRef<WheelScene | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const inscriptionRef = useRef<HTMLCanvasElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const openedRef = useRef(false);
-  const cardTimer = useRef<number | null>(null);
+  const openedRef = useRef<Lobby3DEntryId | null>(null);
+  const currentButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (compact || icons) return;
@@ -61,21 +61,13 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   const openEntry = useCallback((entry: Lobby3DEntry) => {
     if (openedRef.current) return;
-    openedRef.current = true;
+    openedRef.current = entry.id;
     const active = document.activeElement;
     returnFocus.current = active instanceof HTMLElement ? active : null;
     setHovered(null);
     setSelected(entry);
-    if (compact) {
-      setCardVisible(true);
-      return;
-    }
-    sceneRef.current?.activate(entry.id);
-    cardTimer.current = window.setTimeout(() => {
-      cardTimer.current = null;
-      setCardVisible(true);
-    }, 1500);
-  }, [compact]);
+    setOrigin(sceneRef.current?.activate(entry.id));
+  }, []);
 
   const openRef = useRef(openEntry);
   useEffect(() => { openRef.current = openEntry; }, [openEntry]);
@@ -113,6 +105,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       return;
     }
     sceneRef.current = scene;
+    if (openedRef.current) scene.activate(openedRef.current);
     return () => {
       if (sceneRef.current === scene) sceneRef.current = null;
       scene.destroy();
@@ -121,38 +114,42 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   const closeDialog = useCallback(() => {
     if (!openedRef.current) return;
-    openedRef.current = false;
-    if (cardTimer.current !== null) {
-      window.clearTimeout(cardTimer.current);
-      cardTimer.current = null;
-    }
+    openedRef.current = null;
     setSelected(null);
-    setCardVisible(false);
-    if (!compact) sceneRef.current?.reset();
+    sceneRef.current?.reset();
     const target = returnFocus.current;
     returnFocus.current = null;
     // The entry list is still inert until this update commits; defer focus past it.
     if (target) window.setTimeout(() => { if (document.contains(target)) target.focus(); }, 0);
-  }, [compact]);
-
-  useEffect(() => () => {
-    if (cardTimer.current !== null) window.clearTimeout(cardTimer.current);
   }, []);
+
+  const index = available.findIndex(entry => entry.id === selected?.id);
+  const adjacent = useCallback((delta: number) =>
+    available[(index + delta + available.length) % available.length]!, [available, index]);
+
+  useEffect(() => {
+    if (selected && index < 0) closeDialog();
+  }, [selected, index, closeDialog]);
 
   useEffect(() => {
     if (!selected) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key === 'Escape') closeDialog();
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') setSelected(adjacent(-1));
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') setSelected(adjacent(1));
+      else return;
       event.preventDefault();
-      closeDialog();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected, closeDialog]);
+  }, [selected, closeDialog, adjacent]);
 
   useEffect(() => {
-    if (cardVisible) ctaRef.current?.focus();
-  }, [cardVisible]);
+    if (!selected || index < 0) return;
+    openedRef.current = selected.id;
+    currentButton.current?.scrollIntoView?.({ block: 'nearest' });
+    ctaRef.current?.focus({ preventScroll: true });
+  }, [selected, index]);
 
   const run = useCallback((entry: Lobby3DEntry) => {
     closeDialog();
@@ -191,7 +188,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onWelcome={() => onNavigate('welcome')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>
 
-    <nav className="lobby3d-entrynav" aria-label="星空大厅入口" inert={selected !== null}>
+    <nav className="lobby3d-entrynav" aria-label="星空大厅入口" hidden={!!selected} inert={selected !== null}>
       <p className="lobby3d-entrynav__title">星空大厅入口</p>
       <ul>
         {available.map(entry => <li key={entry.id} className={`lobby3d-entrynav__item lobby3d-entrynav__item--${entry.ring}`}>
@@ -207,17 +204,42 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
     {loading && <div className="lobby3d-loading"><LoadingDots label="正在点亮星环…" /></div>}
 
-    {cardVisible && selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title">
-      <header className="lobby3d-detail__head">
-        <EntryGlyph id={selected.id} size={32} />
-        <div className="lobby3d-detail__heading">
-          <span className="eyebrow">{selected.ring === 'inner' ? '主入口' : '快捷入口'}</span>
+    {selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title"
+      style={{ '--start-x': (origin?.x ?? 0) + 'vw', '--start-y': (origin?.y ?? 0) + 'vh' } as CSSProperties}>
+      <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}><X size={16} />返回星环</button>
+      <div className="lobby3d-seal" aria-hidden="true">
+        <div className="lobby3d-seal__orbit" />
+        <div key={selected.id} className="lobby3d-seal__light"><div className="lobby3d-seal__mark" style={emblemStyle(selected.id)} /></div>
+      </div>
+      <div className="lobby3d-caption">
+        <div key={selected.id} aria-live="polite">
           <h2 id="lobby3d-detail-title">{selected.title}</h2>
+          <p>{selected.description}</p>
         </div>
-        <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}><X size={16} /></button>
-      </header>
-      <p>{selected.description}</p>
-      <button type="button" ref={ctaRef} className="button button--primary lobby3d-detail__cta" onClick={() => run(selected)}>{selected.cta}<ArrowRight size={17} /></button>
+        <button type="button" ref={ctaRef} className="lobby3d-detail__cta" onClick={() => run(selected)}>{selected.cta}</button>
+      </div>
+      <nav className="lobby3d-rail" aria-label="切换大厅入口">
+        <button type="button" aria-label="上一入口" onClick={() => setSelected(adjacent(-1))}><ChevronUp /></button>
+        <div>
+          {available.map(entry => <button type="button" key={entry.id} aria-current={entry.id === selected.id}
+            ref={entry.id === selected.id ? currentButton : undefined}
+            onClick={() => setSelected(entry)}>{entry.title}</button>)}
+        </div>
+        <button type="button" aria-label="下一入口" onClick={() => setSelected(adjacent(1))}><ChevronDown /></button>
+      </nav>
+      <nav className="lobby3d-dock" aria-label="相邻入口">
+        {[-2, -1, 0, 1, 2].map(offset => {
+          const entry = adjacent(offset);
+          return <button type="button" key={entry.id} title={entry.title} aria-label={entry.title}
+            aria-current={offset === 0} onClick={() => setSelected(entry)}>
+            <span style={emblemStyle(entry.id)} />
+          </button>;
+        })}
+      </nav>
     </section>}
   </main>;
+}
+
+function emblemStyle(id: Lobby3DEntryId): CSSProperties {
+  return { mask: 'url("data:image/svg+xml,' + encodeURIComponent(glyphSvg(id)) + '") center / contain no-repeat' };
 }
