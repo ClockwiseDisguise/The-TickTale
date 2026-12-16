@@ -252,7 +252,9 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
   }, [publicDeclarationOpen]);
   const showPublicClaimEntry = canOpenPublicClaim(snapshot);
   useEffect(() => { if (!showPublicClaimEntry) setPublicClaimOpen(false); }, [showPublicClaimEntry]);
-  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active, publicDeclarationOpen || publicClaimOpen || !!confirmation || distributionOpen || !!managedSeat || !!viewedMember);
+  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active,
+    storytellerDeclarationInline || !!selection || publicDeclarationOpen || publicClaimOpen
+    || !!confirmation || distributionOpen || !!managedSeat || !!viewedMember);
   const preparing = isPreparing(snapshot);
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
   function canManageAiSeatsIn(state: RoomSnapshot) {

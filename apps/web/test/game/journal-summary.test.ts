@@ -182,6 +182,35 @@ it('does not merge declarations with different targets or intents, and folds a m
   expect(summarizeJournal([claim, journalEntry(2, { ...result.event as Extract<typeof result.event, { type: 'declaration.resolved' }>, intentId: 'other' })])).toHaveLength(2);
 });
 
+it('connects the shot by intent across a Scarlet Woman succession without swallowing that change', () => {
+  const entries = [
+    journalEntry(1, { type: 'public.claim', seat: 1, claim: { type: 'slayer', target: 2, intentId: 'shot' } }),
+    journalEntry(2, { type: 'action.started', role: 'slayer', abilityKey: 'shot', mode: 'actual' }, { actionId: 'a', actorSeat: 1 }),
+    journalEntry(3, { type: 'rule.applied', role: 'slayer', abilityKey: 'shot', rule: 'abilityConsumed' }, { actionId: 'a', actorSeat: 1 }),
+    journalEntry(4, { type: 'death.resolved', seat: 2, sourceSeat: 1, tags: [], outcome: 'killed' }, { actionId: 'a', actorSeat: 1 }),
+    journalEntry(5, { type: 'identity.changed', seat: 3, before: 'scarletwoman', after: 'imp' }),
+    journalEntry(6, { type: 'action.resolved', role: 'slayer', abilityKey: 'shot', outcome: 'effective', targetSeat: 2 }, { actionId: 'a', actorSeat: 1 }),
+    journalEntry(7, { type: 'declaration.resolved', actor: 1, target: 2, ability: 'slayer', intentId: 'shot', died: true }),
+    journalEntry(8, { type: 'life.announced', seat: 2, alive: false }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows.map(row => row.entries.map(entry => entry.seq))).toEqual([[1, 2, 3, 4, 6, 7], [5]]);
+  expect(rows[0]?.text).toContain('开枪，对方死亡');
+  expect(rows[1]?.text).toContain('红唇女郎');
+});
+
+it('explains an execution that did not kill with its matching protection', () => {
+  const entries = [
+    journalEntry(1, { type: 'death.resolved', seat: 2, sourceSeat: null, tags: ['execution'], outcome: 'prevented',
+      preventedBy: [{ seat: 1, role: 'devilsadvocate' }] }),
+    journalEntry(2, { type: 'execution.resolved', seat: 2, died: false }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.text).toContain('被处决，因1号魔鬼代言人的保护未死亡');
+  expect(summarizeJournal(entries.slice(1), { selfSeat: 2 })[0]?.text).not.toContain('魔鬼代言人');
+});
+
 it('retains independent consequences and all five category facets when summarizing an action', () => {
   const entries = [
     journalEntry(1, { type: 'action.started', role: 'poisoner', abilityKey: 'poison', mode: 'actual' }, { actionId: 'poison', actorSeat: 5 }),

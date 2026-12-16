@@ -88,14 +88,14 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'demonKillerAmongTwo': return viewer === 'storyteller' ? `已告知${actor}：杀死贤者的恶魔在${targets}之中。` : '你得知杀死你的恶魔在以下两名玩家之中：';
     case 'balloonistPlayer': return viewer === 'storyteller' ? `已告知${actor}：${target}。` : '你今晚得知的玩家是：';
     case 'wokeCount': return viewer === 'storyteller' ? `已告知${actor}：所选两人中有 ${count} 人因自身能力醒来。` : `你得知${targets || '所选两名玩家'}中因自身能力醒来的人数为 ${count}：`;
-    case 'noblePlayers': return told(`${targets}中恰有一名邪恶玩家`);
-    case 'stewardPlayer': return told(`${target}是善良玩家`);
-    case 'knightPlayers': return told(`${targets}都不是恶魔`);
+    case 'noblePlayers': return told('以下三名玩家中恰有一名邪恶玩家');
+    case 'stewardPlayer': return told('以下玩家是善良玩家');
+    case 'knightPlayers': return told('以下两名玩家都不是恶魔');
     case 'shugenjaDirection': return told(`最近的邪恶玩家在${info.value === 'clockwise' ? '顺时针' : info.value === 'counterclockwise' ? '逆时针' : '该'}方向`);
     case 'generalAdvantage': return info.value === 'good' || info.value === 'evil' || info.value === 'neither' ? told(info.value === 'good' ? '善良方占优' : info.value === 'evil' ? '邪恶方占优' : '双方均不占优') : undefined;
-    case 'highPriestessPlayer': return viewer === 'storyteller' ? `已告知${actor}：应当与${target}交谈。` : `你得知今天应当与${target}交谈：`;
+    case 'highPriestessPlayer': return viewer === 'storyteller' ? `已建议${actor}与以下玩家交谈：` : '今天应当与以下玩家交谈：';
     case 'kingRole': return told(`${role(info.roleId)}仍在场并存活`);
-    case 'choirboyDemon': return told(`${target}是杀死国王的恶魔`);
+    case 'choirboyDemon': return told('以下玩家是杀死国王的恶魔');
     case 'fishermanAdvice': return viewer === 'storyteller' ? `已向${actor}发送行动建议：` : '你获得的行动建议是：';
     case 'identity': return viewer === 'storyteller' ? `已告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
     case 'alignment': return info.alignment ? viewer === 'storyteller' ? `已告知${actor}阵营变更为${info.alignment === 'evil' ? '邪恶' : '善良'}阵营。` : '你的阵营变更为：' : undefined;
@@ -130,8 +130,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'madnessAlignment': return viewer === 'storyteller'
       ? `已告知${actor}：明天需要尽力证明${target}是邪恶的，否则两名玩家有可能死亡。`
       : `你明天需要尽力证明${target}是邪恶的，否则你们有可能死亡`;
-    case 'nightwatchmanKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是守夜人。` : `你得知${target}是守夜人：`;
-    case 'kingKnown': return viewer === 'storyteller' ? `已告知${actor}：${target}是国王。` : `你得知${target}是国王：`;
+    case 'nightwatchmanKnown': return told('以下玩家是守夜人');
+    case 'kingKnown': return told('以下玩家是国王');
     case 'noTownsfolk': return viewer === 'storyteller' ? `已告知${actor}：没有可告知的镇民。` : '你得知场上没有可告知的镇民。';
     case 'noOutsiders': return viewer === 'storyteller' ? `已告知${actor}：场上没有外来者。` : '你得知场上没有外来者。';
     case 'noMinions': return viewer === 'storyteller' ? `已告知${actor}：场上没有爪牙。` : '你得知场上没有爪牙。';

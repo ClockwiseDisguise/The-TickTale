@@ -338,7 +338,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       const asRole = (role: string) => seatShowsRole(reader, event.seat, role)
         ? actor : `${actor}以${journalRoleName(role)}身份`;
       switch (claim.type) {
-        case 'slayer': return `${actor}声明以猎手身份向${name(claim.target)}开枪。`;
+        case 'slayer': return `${asRole('slayer')}向${name(claim.target)}开枪。`;
         case 'moonchild': return `${asRole('moonchild')}公开选择${name(claim.target)}。`;
         case 'statement': return `${actor}声明「${claim.text}」。`;
         case 'roleGuess':

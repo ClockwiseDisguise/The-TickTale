@@ -308,6 +308,10 @@ function impairmentCauseText(
   return '因能力失效';
 }
 
+function protectionNames(death: EventOf<'death.resolved'>, reader: JournalReader) {
+  return death.preventedBy?.map(p => p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader)).join('、');
+}
+
 function deathOutcomeClause(
   death: EventOf<'death.resolved'>,
   actorSeat: number | undefined,
@@ -315,7 +319,7 @@ function deathOutcomeClause(
   inlineAfterChoice: boolean,
 ): string {
   const person = seatName(death.seat, reader);
-  const protections = death.preventedBy?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
+  const protections = protectionNames(death, reader);
   const bypassed = death.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
   if (death.outcome === 'prevented') {
     if (death.preventedBy?.length === 1 && death.preventedBy[0]!.seat === death.seat) {
@@ -723,9 +727,13 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
       death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
       parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);
     } else if (reader.storyteller && attack && !attack.selectedRole && chosenSeats.length === 1 && deaths.length === 1
-      && firstDeath?.outcome === 'killed' && firstDeath.seat === chosenSeats[0] && firstDeath.sourceSeat === actorSeat
-      && !firstDeath.bypassedPreventions?.length && firstDeath.hostSeat === undefined) {
-      parts.push(`${choiceClause}，${firstDeath.seat === actorSeat ? '自己' : '对方'}死亡。`);
+      && firstDeath && firstDeath.seat === chosenSeats[0] && firstDeath.sourceSeat === actorSeat
+      && !firstDeath.bypassedPreventions?.length && firstDeath.hostSeat === undefined
+      && (firstDeath.outcome === 'killed' || firstDeath.outcome === 'prevented' && firstDeath.preventedBy?.length
+        && firstDeath.preventedBy.every(p => p.seat !== firstDeath.seat))) {
+      const result = firstDeath.outcome === 'killed' ? `${firstDeath.seat === actorSeat ? '自己' : '对方'}死亡`
+        : `${protectionNames(firstDeath, reader)}阻止了这次死亡`;
+      parts.push(`${choiceClause}，${result}。`);
     } else if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
       parts.push(`${choiceClause}，猜测错误，${seatName(actorSeat, reader)}死亡。`);
     } else {
@@ -907,6 +915,15 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
         continue;
       }
     }
+    if (reader.storyteller && event.type === 'execution.resolved' && !event.died && previous.entries.length === 1
+      && prior.event.type === 'death.resolved' && prior.event.outcome === 'prevented' && prior.event.tags.includes('execution')
+      && prior.event.seat === event.seat && prior.event.preventedBy?.length) {
+      const protection = prior.event.preventedBy.length === 1 && prior.event.preventedBy[0]!.seat === event.seat
+        ? journalRoleName(prior.event.preventedBy[0]!.role) : protectionNames(prior.event, reader);
+      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries],
+        `${seatName(event.seat, reader)}被处决，因${protection}的保护未死亡。`);
+      continue;
+    }
     if (reader.storyteller && event.type === 'execution.resolved' && event.died
       && previous.entries.some(item => item.event.type === 'rule.applied' && item.event.rule === 'immediateExecution')
       && eventsOf(previous.entries, 'action.resolved').some(result => result.targetSeat === event.seat)) {
@@ -968,12 +985,28 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
       }
     }
 
-    // 3. Slayer claim + resolution + matching death announcement:
-    if (event.type === 'declaration.resolved' && prior.event.type === 'public.claim' && prior.event.claim.type === 'slayer'
-      && prior.event.claim.intentId === event.intentId && prior.event.seat === event.actor && prior.event.claim.target === event.target) {
-      const text = `${previous.text}${event.died ? `${seatName(event.target, reader)}死亡。` : '什么也没发生。'}`;
-      combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], text);
-      continue;
+    // A death may trigger a change of role before the public outcome arrives.
+    // Match the declaration by intent, leaving independent consequences in place.
+    if (event.type === 'declaration.resolved' && event.ability === 'slayer') {
+      const index = combined.findLastIndex(({ entries: [first] }) => first?.phase === current.phase && first.day === current.day
+        && first.event.type === 'public.claim' && first.event.claim.type === 'slayer'
+        && first.event.claim.intentId === event.intentId && first.event.seat === event.actor && first.event.claim.target === event.target);
+      const claim = combined[index];
+      if (claim && claim.entries.length === 1) {
+        const hit = combined[index + 1];
+        const deaths = hit && eventsOf(hit.entries, 'death.resolved');
+        const death = deaths?.[0];
+        const linked = reader.storyteller && event.died && hit && deaths?.length === 1 && death?.outcome === 'killed'
+          && death.seat === event.target && death.sourceSeat === event.actor && !death.bypassedPreventions?.length
+          && hit.entries.every(({ event: fact }) => fact.type === 'death.resolved'
+            || fact.type === 'rule.applied' && fact.rule === 'abilityConsumed' && fact.abilityKey === 'shot'
+            || (fact.type === 'action.started' || fact.type === 'action.resolved') && fact.abilityKey === 'shot');
+        const facts = linked ? combined.splice(index + 1, 1)[0]!.entries : [];
+        const text = claim.text.replace(/。$/u, '') + (event.died
+          ? event.actor === event.target ? '，自己死亡。' : '，对方死亡。' : '，无事发生。');
+        combined[index] = makeRow([...claim.entries, ...facts, ...row.entries], text);
+        continue;
+      }
     }
     if (event.type === 'life.announced' && !event.alive &&
       ((prior.event.type === 'execution.resolved' && prior.event.died && prior.event.seat === event.seat) ||

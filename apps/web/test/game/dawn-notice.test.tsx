@@ -83,6 +83,17 @@ it('waits for another dialog to close before presenting the dawn announcement', 
   await act(async () => { other.remove(); await Promise.resolve(); });
   expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
 });
+it('keeps a delayed dawn notice out of an inline declaration review', () => {
+  const { store } = open();
+  act(() => store.replace({ ...dawn(), pendingDeclarationReview: { id: 'shot', actor: 1, day: 1,
+    claim: { type: 'slayer', target: 2, intentId: 'shot' } } }));
+  settleSky();
+  expect(screen.queryByRole('dialog', { name: '天亮了' })).toBeNull();
+  act(() => store.replace(dawn()));
+  settleSky();
+  expect(screen.getByRole('dialog', { name: '天亮了' })).toBeTruthy();
+});
+
 it('dismisses dawn on leaving chat, even when the transition is still pending', () => {
   const { store } = open();
   settleSky();
