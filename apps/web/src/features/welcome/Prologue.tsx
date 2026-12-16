@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import './prologue.css';
 
 const chapters = [
@@ -79,30 +78,9 @@ function Vignette({ chapter }: { chapter: number }) {
   </svg>;
 }
 
-function chime() {
-  if (!window.AudioContext) return;
-  const audio = new AudioContext();
-  const now = audio.currentTime;
-  [220, 440, 594, 914].forEach((frequency, i) => {
-    const tone = audio.createOscillator();
-    const gain = audio.createGain();
-    tone.frequency.value = frequency;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(.06 / (i + 1), now + .015);
-    gain.gain.exponentialRampToValueAtTime(.0001, now + 2.4);
-    tone.connect(gain).connect(audio.destination);
-    if (!i) tone.onended = () => void audio.close();
-    tone.start(now);
-    tone.stop(now + 2.5);
-  });
-}
-
-export function Prologue({ onEnter, onSkip, firstVisit }: {
-  onEnter(): void; onSkip(): void; firstVisit: boolean;
-}) {
+export function Prologue({ onEnter }: { onEnter(): void }) {
   const [active, setActive] = useState<number | null>(null);
   const [seen, setSeen] = useState<number[]>([]);
-  const [muted, setMuted] = useState(false);
   const [entering, setEntering] = useState(false);
   const points = useRef<(HTMLButtonElement | null)[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -121,7 +99,6 @@ export function Prologue({ onEnter, onSkip, firstVisit }: {
     setSeen(visited);
     if (visited.length < chapters.length) return;
     setEntering(true);
-    if (!muted) { try { chime(); } catch { /* 音频不可用时仍允许入座。 */ } }
     timer.current = window.setTimeout(onEnter, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1350);
   }
 
@@ -138,19 +115,12 @@ export function Prologue({ onEnter, onSkip, firstVisit }: {
           onClick={() => setActive(i)}><span aria-hidden="true">✦</span>{name}</button>)}
       </div>
       <p role="status">点击星光，探索钟楼的秘密　{seen.length} / 3</p>
-      <div className="prologue-actions">
-        <button type="button" className="text-button" onClick={onSkip}>{firstVisit ? '跳过向导' : '进入大厅'}</button>
-        <button type="button" className="button button--primary" onClick={onEnter}>开始向导<ArrowRight size={16}/></button>
-        <button type="button" className="text-button" aria-label={muted ? '开启钟声' : '关闭钟声'} onClick={() => setMuted(!muted)}>
-          {muted ? <VolumeX size={18}/> : <Volume2 size={18}/>}
-        </button>
-      </div>
     </div>
     {active !== null && <button type="button" className="prologue-story" autoFocus onClick={close}
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
       <Vignette chapter={active}/>
       <strong>{chapters[active]!.line}</strong>
-      <span>{seen.length === 2 && !seen.includes(active) ? '敲钟入座' : '返回钟楼'}</span>
+      <span>{seen.length === 2 && !seen.includes(active) ? '进入圆桌' : '返回钟楼'}</span>
     </button>}
   </section>;
 }

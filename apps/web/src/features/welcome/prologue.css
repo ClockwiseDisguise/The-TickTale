@@ -51,8 +51,6 @@
 }
 .prologue-star[data-seen="true"] span { color: #c39662; animation: none; text-shadow: none; }
 .prologue-star:is(:hover, :focus-visible) span { scale: 1.24; color: #fff; }
-.prologue-actions { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; }
-.prologue-actions .text-button { width: 72px; padding: 0; min-height: 40px; justify-content: center; color: #d5dced; }
 .welcome-layout--origin:has(.prologue-story) { overflow: hidden; }
 .prologue:has(.prologue-story) .prologue-content { display: none; }
 .prologue-story {
@@ -82,7 +80,7 @@
 .prologue[data-entering="true"] .tower-door { transform-box: fill-box; transform-origin: left; animation: open-door .65s ease-in both; }
 .prologue[data-entering="true"] .tower-door--right { transform-origin: right; }
 .prologue[data-entering="true"] .prologue-tower { animation: tower-enter 1.35s ease-in both; }
-.prologue[data-entering="true"] :is(h1,p,button,.prologue-actions) { opacity: 0; }
+.prologue[data-entering="true"] :is(h1,p,button) { opacity: 0; }
 @keyframes story-reveal { from { opacity: 0; } }
 @keyframes star-breathe { from { transform: scale(.8); } to { transform: scale(1.1); } }
 @keyframes mask-turn { from { transform: rotateY(95deg); } }
@@ -93,8 +91,6 @@
 @media (max-width: 480px) {
   .prologue-map { margin-top: 48px; }
   .prologue-star:nth-of-type(1) { top: -10px; }
-  .prologue-actions { gap: 6px; }
-  .prologue-actions .button { padding-inline: 8px; }
   .prologue-star { padding-inline: 4px; }
   .prologue-content > p { font-size: .8rem; }
 }

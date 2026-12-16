@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WelcomePage } from '../../src/features/welcome/WelcomePage';
 import { TourStage } from '../../src/features/welcome/TourStage';
 import type { ProfileTransport } from '../../src/features/account/profileTransport';
@@ -59,16 +59,25 @@ function renderWelcome(locked = false) {
 }
 
 const next = () => screen.getByRole('button', { name: /下一步/ });
-const openTable = () => fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
+function openTable() {
+  vi.useFakeTimers();
+  try {
+    for (const name of ['死亡', '身份', '昼夜']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      fireEvent.click(screen.getByRole('button', { name: /返回钟楼|进入圆桌/ }));
+    }
+    act(() => { vi.advanceTimersByTime(1400); });
+  } finally {
+    vi.useRealTimers();
+  }
+}
 function spotlightNext(times: number) { for (let i = 0; i < times; i += 1) fireEvent.click(next()); }
 
-it('introduces the game and keeps only the lobby entry and the back link', () => {
+it('only shows the stars and the back link on replay', () => {
   const handlers = renderWelcome();
   expect(screen.getByRole('heading', { name: '欢迎来到钟楼。' })).toBeTruthy();
 
-  expect(screen.queryByRole('button', { name: '开始游戏' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '进入大厅' }));
-  expect(handlers.onStay).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: /进入大厅|开始向导|钟声|跳过向导/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
   expect(handlers.onBack).toHaveBeenCalledOnce();
 });
@@ -184,13 +193,21 @@ it('shows a failed appearance save outside the guide card without adding a succe
   expect((screen.getByRole('radio', { name: /花边信纸/ }) as HTMLButtonElement).disabled).toBe(false);
 });
 
-it('allows first-time visitors to skip from the prologue and spotlight', () => {
+it('locks all exits for a first visit until lobby selection', () => {
   const handlers = renderWelcome(true);
-  fireEvent.click(screen.getByRole('button', { name: '跳过向导' }));
-  expect(handlers.onStay).toHaveBeenCalledOnce();
+  expect(screen.getAllByRole('button')).toHaveLength(3);
   openTable();
+  expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
   fireEvent.keyDown(document, { key: 'Escape' });
-  expect(handlers.onStay).toHaveBeenCalledTimes(2);
+  spotlightNext(6);
+  for (let i = 0; i < 3; i++) {
+    expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
+    fireEvent.click(next());
+  }
+  expect(handlers.onStay).not.toHaveBeenCalled();
+  expect(handlers.onBack).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
+  expect(handlers.onStay).toHaveBeenCalledOnce();
 });
 
 it('counts distinct stars, restores keyboard focus and enters after all three', async () => {
@@ -199,7 +216,7 @@ it('counts distinct stars, restores keyboard focus and enters after all three', 
   for (const name of ['死亡', '死亡', '身份', '昼夜']) {
     const point = screen.getByRole('button', { name: new RegExp(name) });
     fireEvent.click(point);
-    const story = screen.getByRole('button', { name: /返回钟楼|敲钟入座/ });
+    const story = screen.getByRole('button', { name: /返回钟楼|进入圆桌/ });
     if (name === '死亡') {
       fireEvent.keyDown(story, { key: 'Escape' });
       expect(document.activeElement).toBe(point);

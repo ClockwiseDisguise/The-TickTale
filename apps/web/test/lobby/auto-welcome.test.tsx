@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
-it.each(['完成', '跳过'])('records the first visit on %s and stays in the lobby after remount', async (action) => {
+it('requires three stars and the full guide before recording completion', async () => {
   const unseen = { ...profile };
   let marked = false;
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
@@ -37,22 +37,21 @@ it.each(['完成', '跳过'])('records the first visit on %s and stays in the lo
   render(<App />);
   await screen.findByRole('heading', { name: '欢迎来到钟楼。' }, { timeout: 5000 });
   expect(location.hash).toBe('#welcome');
-  expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /开始向导|跳过向导/ })).toBeNull();
   expect(document.querySelector('.app-header')).toBeNull();
   expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
   expect(screen.queryByRole('button', { name: '进入大厅' })).toBeNull();
 
   expect(marked).toBe(false);
-  if (action === '跳过') {
-    fireEvent.click(screen.getByRole('button', { name: '跳过向导' }));
-  } else {
-    fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
-    for (let i = 0; i < 9; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
-    await screen.findByRole('heading', { name: '钟楼已为你留好座位' }, { timeout: 5000 });
-    expect(marked).toBe(false);
-
-    fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
+  for (const name of ['死亡', '身份', '昼夜']) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: /返回钟楼|进入圆桌/ }));
   }
+  await screen.findByRole('heading', { name: '圆桌与座位' }, { timeout: 5000 });
+  for (let i = 0; i < 9; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+  await screen.findByRole('heading', { name: '钟楼已为你留好座位' }, { timeout: 5000 });
+  expect(marked).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
   await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
   expect(screen.getByRole('banner')).toBeTruthy();
   expect(location.hash).toBe('#lobby');
