@@ -15,6 +15,8 @@ const INTRO = {
 } as const;
 const INTERACTIVE_AT = 3;
 const ICON_ORBIT_SPEED = 0.06;
+// The continuous inner stroke of circle-C.png is 533 px from its center.
+const OUTER_TRACK_RADIUS_UV = 533 / 1428;
 // Icons fade back in as the collapsed dial slides home; they finish just before the
 // resetting mode hands control back at 2.5s.
 const ICON_FADE_DELAY = 0.8;
@@ -73,7 +75,7 @@ interface IconNode {
   mesh: THREE.Mesh;
   material: IconMaterial;
   angle: number;
-  radius: number;
+  radius: () => number;
   ignitionOrder: number;
   scale: number;
   spin: number;
@@ -173,7 +175,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   scene.add(sky);
   addStarRing(background, 0.6, 3.0, 300, 0.65, new THREE.Color(0xffffff), 2);
 
-  // Linework and billboards share the rising anchor but collapse separately.
+  // The wheel rises as a unit before the dial settles into its resting tilt.
   const wheelRoot = new THREE.Group();
   scene.add(wheelRoot);
 
@@ -209,10 +211,11 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     return { mesh, speed };
   }
 
+  const outerTrack = addDecorativePlane('circle-C.png', 4.5, 0.64, -0.08);
   const circles = [
     addDecorativePlane('circle-A.png', 2.4, 1.15, 0.05),
     addDecorativePlane('circle-G.png', 3.9, 0.89, 0.1),
-    addDecorativePlane('circle-C.png', 4.5, 0.64, -0.08),
+    outerTrack,
     addDecorativePlane('circle-B.png', 4.5, 0.64, -0.08),
     addDecorativePlane('circle-D.png', 5.5, 0.28, -0.07, { opacity: 0.94, duration: 1.84 }),
   ];
@@ -252,13 +255,12 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   emptyTexture.needsUpdate = true;
 
   const iconRoot = new THREE.Group();
-  iconRoot.rotation.set(TILT[0], TILT[1], TILT[2]);
-  wheelRoot.add(iconRoot);
+  galaxy.add(iconRoot);
   const iconGeometry = track(new THREE.PlaneGeometry(0.34, 0.34));
   const iconNodes: IconNode[] = [];
   const nodeById = new Map<Lobby3DEntryId, IconNode>();
 
-  function addIconRing(ids: readonly (Lobby3DEntryId | null)[], radius: number, phase: number, first: number) {
+  function addIconRing(ids: readonly (Lobby3DEntryId | null)[], radius: () => number, z: number, phase: number, first: number) {
     const offset = iconNodes.length;
     ids.forEach((id, index) => {
       const canvas = id ? options.icons.get(id) : undefined;
@@ -269,7 +271,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       }
       const material = track(createIconMaterial(texture, !id));
       const mesh = new THREE.Mesh(iconGeometry, material);
-      mesh.position.z = 0.125;
+      mesh.position.z = z;
       mesh.renderOrder = 20;
       iconRoot.add(mesh);
       const node: IconNode = {
@@ -292,8 +294,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   }
 
   if (!compact) {
-    addIconRing(options.entries.outer, 1.9, -0.75, 6);
-    addIconRing(options.entries.inner, 0.89, 0.32, 0);
+    addIconRing(options.entries.outer, () => outerTrack.mesh.scale.x * OUTER_TRACK_RADIUS_UV, outerTrack.mesh.position.z, -0.75, 6);
+    addIconRing(options.entries.inner, () => 0.89, 0.125, 0.32, 0);
   }
 
   const normalBorder = new THREE.Color('#c9c5c5');
@@ -511,24 +513,6 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       for (const item of ringItems) item.mesh.rotation.z += item.speed * 0.6 * delta;
     }
 
-    const iconFade = readTween('icons.fade', now, 1);
-    iconNodes.forEach(node => {
-      const angle = node.angle + orbitAngle;
-      node.mesh.position.x = Math.cos(angle) * node.radius;
-      node.mesh.position.y = Math.sin(angle) * node.radius;
-      node.scale = readTween(node.key, now, node.scale);
-      // Ignite from the lower left around the perimeter, then the inner ring.
-      const age = elapsed - INTRO.iconAt - node.ignitionOrder * INTRO.iconStep;
-      const flash = reducedMotion ? 0 : Math.sin(Math.PI * clamp01(age / INTRO.iconDur)) ** 2;
-      node.mesh.scale.setScalar(node.scale * (1 + 0.24 * flash));
-      node.material.uniforms.u_flash.value = flash;
-      node.material.uniforms.u_opacity.value = introEase(age, 0, 0.21) * iconFade;
-      node.spin = readTween(`${node.key}.spin`, now, node.spin);
-      node.material.uniforms.u_spin.value = node.spin;
-      node.rhombus = readTween(`${node.key}.rhombus`, now, node.rhombus);
-      node.material.uniforms.u_rhombusOpacity.value = node.rhombus;
-    });
-
     galaxy.rotation.set(readTween('galaxy.x', now, galaxy.rotation.x), readTween('galaxy.y', now, galaxy.rotation.y), readTween('galaxy.z', now, galaxy.rotation.z));
     galaxy.position.z = readTween('galaxy.depth', now, galaxy.position.z);
     starRings.forEach((ring, index) => {
@@ -544,6 +528,27 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       if (introActive) entry.material.opacity = entry.baseOpacity * introEase(elapsed, entry.delay, 0.18);
       entry.material.opacity = readTween(`deco.${index}`, now, entry.material.opacity);
     });
+
+    // Use the current track scale even while the dial grows during the intro.
+    const iconFade = readTween('icons.fade', now, 1);
+    iconNodes.forEach(node => {
+      const angle = node.angle + orbitAngle;
+      const radius = node.radius();
+      node.mesh.position.x = Math.cos(angle) * radius;
+      node.mesh.position.y = Math.sin(angle) * radius;
+      node.scale = readTween(node.key, now, node.scale);
+      // Ignite from the lower left around the perimeter, then the inner ring.
+      const age = elapsed - INTRO.iconAt - node.ignitionOrder * INTRO.iconStep;
+      const flash = reducedMotion ? 0 : Math.sin(Math.PI * clamp01(age / INTRO.iconDur)) ** 2;
+      node.mesh.scale.setScalar(node.scale * (1 + 0.24 * flash));
+      node.material.uniforms.u_flash.value = flash;
+      node.material.uniforms.u_opacity.value = introEase(age, 0, 0.21) * iconFade;
+      node.spin = readTween(`${node.key}.spin`, now, node.spin);
+      node.material.uniforms.u_spin.value = node.spin;
+      node.rhombus = readTween(`${node.key}.rhombus`, now, node.rhombus);
+      node.material.uniforms.u_rhombusOpacity.value = node.rhombus;
+    });
+
     backing.material.opacity = satellite.material.opacity;
     if (introActive) axisMaterial.uniforms.opacity.value = introEase(elapsed, INTRO.axisAt, INTRO.axisDur);
     axisMaterial.uniforms.opacity.value = readTween('axis', now, axisMaterial.uniforms.opacity.value);
@@ -560,21 +565,6 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     const sway = reducedMotion ? 0 : 0.2 * clamp01((elapsed - 3) / 2);
     camera.position.set(Math.sin(elapsed * 0.2) * 0.1 * sway, Math.cos(elapsed * 0.17) * 0.06 * sway, cameraZ);
 
-    // The reference crops the far left slot. Keep live buttons just inside
-    // the viewport even as the orbit crosses that edge.
-    if (iconRoot.visible && !compact) {
-      iconRoot.updateWorldMatrix(true, true);
-      camera.updateMatrixWorld();
-      for (const node of iconNodes) {
-        if (!node.id) continue;
-        projected.setFromMatrixPosition(node.mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-        const limit = -projected.z / camera.projectionMatrix.elements[0]! - 0.115;
-        if (Math.abs(projected.x) <= limit) continue;
-        projected.x = Math.sign(projected.x) * limit;
-        projected.applyMatrix4(camera.matrixWorld);
-        node.mesh.position.copy(iconRoot.worldToLocal(projected));
-      }
-    }
     renderer.render(scene, camera);
   }
 
