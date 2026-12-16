@@ -647,7 +647,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const exchange = choiceEvents.find(item => item.choiceOperation === 'exchange');
   const source = reader.storyteller && exchange?.grantedByOther && start && actorSeat !== exchange.chooserSeat
     ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
-  const choiceClause = source + (combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride) ?? '');
+  const choice = combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
+  const attack = eventOf(entries, 'attack.declared');
+  const delegatedAttack = reader.storyteller && attack?.selectedRole && attack.targets.length
+    && eventsOf(entries, 'ruling.made').some(ruling => ruling.rule === 'choosePlayer' && Array.isArray(ruling.answer)
+      && ruling.answer.length === attack.targets.length && ruling.answer.every((seat, index) => seat === attack.targets[index]));
+  const choiceClause = choice && source + choice + (delegatedAttack ? `，说书人指定${joinNames(attack.targets, reader)}为目标` : '');
 
   const deaths = eventsOf(entries, 'death.resolved');
   const firstDeath = deaths[0];
@@ -705,7 +710,10 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const parts: string[] = [];
   let choiceEmitted = false;
   if (choiceClause && deaths.length > 0) {
-    if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
+    if (delegatedAttack && deaths.length === attack.targets.length && deaths.every((death, index) =>
+      death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
+      parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);
+    } else if (result?.abilityKey === 'gamble' && deaths.length === 1 && deaths[0]!.seat === actorSeat && deaths[0]!.outcome === 'killed') {
       parts.push(`${choiceClause}，猜测错误，${seatName(actorSeat, reader)}死亡。`);
     } else {
       const deathClauses = commonDeath && firstDeath?.sourceSeat === actorSeat

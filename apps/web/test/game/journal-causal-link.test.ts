@@ -8,6 +8,39 @@ import { testPlayer, testState } from '../../../../packages/core/test/night-test
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { journalEntry } from '../fixtures/journal';
 
+it('summarizes the actual charge and all three subsequent attacks once per night', async () => {
+  const state = testState('night', 1, ['princess', 'virgin', 'slayer', 'klutz', 'goblin', 'po'].map((role, index) =>
+    testPlayer(index + 1, { role, alignment: index >= 4 ? 'evil' : 'good' })));
+  const registry = createCharacterRegistry(officialCharacters);
+  const host = createTestHost(state, registry, createStubDecisionGateway([[], [1], [2], [3]], { autoConfirm: true }));
+  for (const day of [1, 2]) {
+    state.dayNumber = day;
+    await runNight(state, { registry, scheduler: createNightScheduler(state, registry), buildContext: role => host.factory.buildNightContext(role) });
+  }
+  expect(state.players.filter(player => !player.alive).map(player => player.seat)).toEqual([1, 2, 3]);
+  const rows = summarizeJournal(state.journal.entries, { storyteller: true }).map(row => row.text);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain('蓄力');
+  expect(rows[0]).not.toMatch(/后续|结算/);
+  expect(rows[1]?.match(/死亡/g)).toHaveLength(1);
+});
+
+it('distinguishes the absent role, the host ruling and the demon’s delegated exchange', async () => {
+  const state = testState('night', 1, ['princess', 'virgin', 'slayer', 'barber', 'goblin', 'ojo'].map((role, index) =>
+    testPlayer(index + 1, { role, alignment: index >= 4 ? 'evil' : 'good' })));
+  const registry = createCharacterRegistry(officialCharacters);
+  const host = createTestHost(state, registry, createStubDecisionGateway(['king', [4], [1, 2]], { autoConfirm: true }));
+  await runNight(state, { registry, scheduler: createNightScheduler(state, registry), buildContext: role => host.factory.buildNightContext(role) });
+  expect(state.players.slice(0, 2).map(player => player.role)).toEqual(['virgin', 'princess']);
+  const rows = summarizeJournal(state.journal.entries, { storyteller: true }).map(row => row.text);
+  expect(rows[0]).toMatch(/奥赫.*国王.*说书人.*4号/);
+  expect(rows[1]).toMatch(/理发师.*6号.*交换.*1号.*2号/);
+  const personal = journalEntriesFor(state.journal, { kind: 'player', seat: 6 });
+  const own = summarizeJournal(personal, { selfSeat: 6 }).map(row => row.text).join('');
+  expect(own).toContain('交换');
+  expect(own).not.toMatch(/理发师|说书人|4号|贞洁者|公主/);
+});
+
 it('joins an actual Imp attack to the Mayor substitution', async () => {
   const state = testState('night', 1, ['princess', 'mayor', 'soldier', 'goblin', 'imp'].map((role, index) =>
     testPlayer(index + 1, { role, alignment: index >= 3 ? 'evil' : 'good' })));
