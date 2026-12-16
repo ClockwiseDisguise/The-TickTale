@@ -16,15 +16,75 @@
 .lobby3d-stars {
   position: absolute;
   top: 13vh;
-  left: 1vw;
+  left: -1.5vw;
   z-index: 2;
-  width: clamp(96px, 8vw, 140px);
+  width: clamp(82px, 8vw, 155px);
   aspect-ratio: 129 / 353;
   background: url('/lobby3d/stars-10x4.webp') top left / 100% auto no-repeat;
   opacity: 0.65;
   -webkit-mask-image: linear-gradient(135deg, #000 30%, transparent 85%);
   mask-image: linear-gradient(135deg, #000 30%, transparent 85%);
   pointer-events: none;
+}
+
+.lobby3d-stars--far {
+  inset: auto -0.7vw -8vh auto;
+  transform: rotate(180deg);
+  opacity: 0.46;
+}
+.lobby3d-inscription {
+  position: absolute;
+  z-index: 3;
+  left: 9.2vw;
+  top: 17vh;
+  font: 600 clamp(12px, 1.12vw, 20px)/1.3 "Songti SC", SimSun, serif;
+  color: #e1def0;
+  pointer-events: none;
+  text-shadow: 0 0 8px #b0a3eb66;
+}
+.lobby3d-inscription canvas {
+  position: absolute;
+  width: 15em;
+  height: 4.5em;
+  left: -1.5em;
+  top: -1.6em;
+}
+.lobby3d-inscription:not(.is-written) :is(span, button),
+.lobby3d-inscription.is-written canvas { visibility: hidden; }
+.lobby3d-inscription button,
+.lobby3d-phases {
+  display: block;
+  color: #e1def0;
+  background: #05051788;
+  border: 1px solid #dad3ff55;
+  border-radius: 99px;
+  box-shadow: inset 0 0 6px #bcb4fd26, 0 0 10px #7771ff17;
+}
+.lobby3d-inscription button {
+  pointer-events: auto;
+  font: inherit;
+  font-size: 0.87em;
+  padding: 0.28em 0.55em;
+  margin-top: 1.6em;
+  cursor: pointer;
+  animation: lobby3d-reveal 360ms ease-out both;
+}
+.lobby3d-inscription button::before,
+.lobby3d-inscription button::after { content: '✦'; margin: 0 0.5em; font-size: 0.8em; }
+.lobby3d-inscription button:hover { background: #393064; border-color: #ddd5ff; }
+.lobby3d-phases {
+  position: absolute;
+  left: 50%;
+  bottom: 1.6vh;
+  transform: translateX(-50%);
+  opacity: 0.68;
+  padding: 0.1em 1.5em;
+  font-size: clamp(9px, 0.8vw, 14px);
+  pointer-events: none;
+}
+@keyframes lobby3d-reveal {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .lobby3d-topbar {
@@ -258,6 +318,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lobby3d-detail { animation: none; }
+  .lobby3d-detail, .lobby3d-inscription button { animation: none; }
   .lobby3d-hover { transition: none; }
 }
