@@ -178,7 +178,8 @@ function GameWorkspace({ room, onLeave, onProfile, onSettings, onFriends, onLogo
     if (isCompactViewport) setRetainedTabs(previous => previous.includes(dynamicTab) ? previous : [...previous, dynamicTab]);
   }, [isCompactViewport, dynamicTab]);
   const appliedFocus = useRef<number | undefined>(undefined);
-  const [avatars, setAvatars] = useState(() => snapshot.phase !== 'finished' && snapshot.viewer !== 'storyteller');
+  const [avatarPreference, setAvatars] = useState<boolean>();
+  const avatars = avatarPreference ?? (!simulation && snapshot.viewer !== 'storyteller' && snapshot.phase !== 'finished');
   const [seatView, setSeatView] = useState<SeatView | null>(null);
   const [noteSeatId, setNoteSeatId] = useState<string | null>(null);
   const seatNotesActive = !isStoryteller(snapshot) && (snapshot.phase === 'night' || snapshot.phase === 'day');
