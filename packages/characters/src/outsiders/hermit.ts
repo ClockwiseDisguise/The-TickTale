@@ -13,15 +13,34 @@ async function dealIdentity(ctx: PluginContext) {
   await ctx.update(draft => {draft.state.hermitDisguise = chosen.id;});
   return {role: chosen.id, alignment: ctx.self.alignment};
 }
+function inheritedOutsiders(roles: readonly {id: string; team?: string}[]) {
+  return roles.filter(role => role.team === 'outsider' && role.id !== 'hermit' && role.id !== 'drunk');
+}
+
 export const hermit = defineCharacter('hermit', '隐士', {
   team: 'outsider', setup: {outsiderDelta: [0, -1], initialization: 'beforeFirstNight'},
+  dayAbilities: {
+    project: view => {
+      const inherited = inheritedOutsiders(view.scriptRoles ?? []).map(({id}) =>
+        view.project({role: id, entries: view.entries, origin: view.origin}));
+      const vote = inherited.find(part => part.vote)?.vote;
+      return {
+        abilities: inherited.flatMap(part => part.abilities),
+        declarationRemaining: Object.assign({}, ...inherited.map(part => part.declarationRemaining)),
+        ...(vote ? {vote} : {}),
+      };
+    },
+  },
   hooks: {
     onDealIdentity: dealIdentity,
     onSetup: async ctx => {
       if (ctx.state.hermitInitialized) return dealIdentity(ctx);
       await ctx.update(draft => {draft.state.hermitInitialized = true;});
-      for (const role of ctx.scriptRoles.filter(role => role.team === 'outsider' && role.id !== 'hermit' && role.id !== 'drunk')) {
-        await ctx.grantAbility!({role: role.id, impairmentMode: 'owner', persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(role.id), hiddenFromOwner: true});
+      const disguised = ctx.scriptRoles.some(role => role.id === 'drunk');
+      for (const role of inheritedOutsiders(ctx.scriptRoles)) {
+        // A known Hermit needs the real ability prompt and private receipt. Never deliver a second disguise.
+        await ctx.grantAbility!({role: role.id, impairmentMode: 'owner', persistAfterGranterDeath: true,
+          persistAfterOwnerDeath: continuesAfterDeath(role.id), hiddenFromOwner: disguised || role.id === 'lunatic'});
       }
       const identity = await dealIdentity(ctx);
       if (identity) await ctx.grantAbility!({role: identity.role, mode: 'simulated', hiddenFromOwner: true, persistAfterGranterDeath: true});

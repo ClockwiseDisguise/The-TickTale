@@ -285,6 +285,15 @@ it.each([['informationPlan','value'],['informationPlanFilter','review']] as cons
   expect(cards.project({kind:'player',seat:1})).toEqual([]);
 });
 
+it('keeps the target in a storyteller-only result without a separate choice step', () => {
+  const cards = createActionCardState(() => 'hermit');
+  const source = { actionId: 'declaration', actorSeat: 1, audience: { kind: 'truth' as const } };
+  cards.observe(delivery(1, { type: 'action.started', role: 'klutz', abilityKey: 'claim', mode: 'actual' }, source));
+  cards.observe(delivery(2, { type: 'action.resolved', role: 'klutz', abilityKey: 'claim', outcome: 'effective', targetSeat: 3 }, source));
+  expect(cards.project({ kind: 'storyteller' })).toMatchObject([{ ownerRoleId: 'hermit', content: { type: 'status', targets: [3] } }]);
+  expect(cards.project({ kind: 'player', seat: 1 })).toEqual([]);
+});
+
 it('retains the actual affected seats and recorded facts for automatic passive results', () => {
   const cards = createActionCardState(() => 'minstrel');
   const source = { actionId: 'passive-action', actorSeat: 1, audience: { kind: 'truth' as const } };

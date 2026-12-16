@@ -1,4 +1,5 @@
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
+import { verdictReasonText } from '@ticktale/characters/journal-text';
 import { journalRoleName } from './journalRendering';
 import { journalReaders, rolesAt, teamRecognitionText } from './journalOpening';
 import {
@@ -1005,6 +1006,7 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
     if ((reader.storyteller || reader.settlement) && event.type === 'game.ended') {
       let start = combined.length;
       let verdict: string | undefined;
+      let transformed = false;
       while (start > 0) {
         const candidate = combined[start - 1]!;
         const entry = candidate.entries[0]!;
@@ -1012,6 +1014,14 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
         const fact = entry.event;
         if (fact.type === 'rule.applied' && fact.winner === event.winner && fact.rule === event.reason) {
           verdict ??= candidate.text;
+          transformed ||= fact.abilityKey === 'winTransform';
+        } else if (transformed && fact.type === 'rule.applied' && fact.abilityKey === 'winClaim'
+          && fact.winner && fact.winner !== event.winner) {
+          const cause = verdictReasonText(fact.rule, fact.winner);
+          if (!cause) break;
+          verdict = `${cause}。${verdict}`;
+          start--;
+          break;
         } else if (!verdict || fact.type !== 'interaction.applied' || fact.stage !== 'winCondition') break;
         start--;
       }

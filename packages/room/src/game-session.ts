@@ -854,7 +854,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     };
   }
   function knownAbilities(seat: number) {
-    return knownDayAbilityProjection({registry: deps.registry, seat, role: knowledge.get(seat)?.role,
+    return knownDayAbilityProjection({registry: deps.registry, scriptRoles, seat, role: knowledge.get(seat)?.role,
       day: engine.state.dayNumber, publiclyAlive: publicAlive.get(seat) ?? true,
       identityOrigin: knownIdentityOrigins.get(seat),
       voteVisibility: voting?.visibility,

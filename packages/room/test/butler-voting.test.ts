@@ -1,14 +1,14 @@
 import { nominateForTest, reviewDeclarationForTest } from './day-test-helpers.js';
 import { expect, it } from 'vitest';
 import { statusOf, type AccountId, type GameId, type RoomId } from '@ticktale/core';
-import { butler } from '../../characters/src/index.js';
+import { butler, hermit } from '../../characters/src/index.js';
 import { createGameSession } from '../src/index.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
 const storyteller = { kind: 'storyteller' } as const;
 const owner = { kind: 'player', seat: 1 } as const;
 
-async function setup(options: { impaired?: boolean; noChoice?: boolean; master?: number } = {}) {
+async function setup(options: { useHermit?: boolean; impaired?: boolean; noChoice?: boolean; master?: number } = {}) {
   let now = 1000;
   const registry = createTestRegistry();
   registry.register(options.noChoice ? { id: 'butler', team: 'outsider', hooks: {} } : butler);
@@ -17,8 +17,10 @@ async function setup(options: { impaired?: boolean; noChoice?: boolean; master?:
   } });
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'butler-game' as GameId,
     registry, random: createTestRandom(), now: () => now });
-  const roles = ['butler', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
-  await game.start({ gameId: game.gameId, script: { roles, minPlayers: 6, maxPlayers: 6 },
+  if (options.useHermit) registry.register(hermit);
+  const roles = [options.useHermit ? 'hermit' : 'butler', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  await game.start({ gameId: game.gameId, outsiderChoices: options.useHermit ? new Map([[1, 0]]) : undefined,
+    script: { roles: options.useHermit ? [...roles, 'butler'] : roles, minPlayers: 6, maxPlayers: 6 },
     seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
   const night = game.dispatch({ type: 'enterNight' }, storyteller);
   if (!options.noChoice) {
@@ -43,8 +45,8 @@ async function setup(options: { impaired?: boolean; noChoice?: boolean; master?:
   return { game, vote, finish, time: (value: number) => { now = value; } };
 }
 
-it('latches the first accepted raise, counts Butler after master lowers, and resets the next vote', async () => {
-  const { game, vote, finish } = await setup();
+it.each([false, true])('Hermit=%s latches the first accepted raise, counts Butler after master lowers, and resets the next vote', async useHermit => {
+  const { game, vote, finish } = await setup({ useHermit });
   const first = await vote();
   expect(game.snapshot(owner).butlerVote).toEqual({ master: 2, unlocked: false });
   expect(() => game.setVote(1, first.id, true, false)).toThrow();

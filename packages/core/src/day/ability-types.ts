@@ -42,6 +42,8 @@ export interface KnownDayAbilityProjection {
   readonly vote?: {readonly master: number | null; readonly unlocked: boolean};
 }
 export interface DayAbilityKnowledgeInput {
+  /** Public script only. Never use the actual dealt roles to infer a player's abilities. */
+  readonly scriptRoles?: readonly { readonly id: string; readonly team?: string }[];
   /** Frozen only once a ballot opens. */
   readonly voteVisibility?: import('./policy.js').VoteVisibility;
   readonly seat: number;

@@ -103,6 +103,22 @@ it('keeps one final verdict for matching jinx claims from both roles', () => {
   expect(rows[0]!.text).toContain('第 5 天无人被处决，善良阵营获胜');
 });
 
+it('keeps the original cause but only announces the transformed winner', () => {
+  const phase = { day: 2, phase: 'day' } as const;
+  const entries = [
+    journalEntry(1, { type: 'rule.applied', role: 'vortox', abilityKey: 'winClaim', rule: 'vortox-no-execution', winner: 'evil' }, phase),
+    journalEntry(2, { type: 'rule.applied', role: 'heretic', abilityKey: 'winTransform', rule: 'heretic-inverted', winner: 'good' }, phase),
+    journalEntry(3, { type: 'game.ended', winner: 'good', reason: 'heretic-inverted' }, phase),
+  ];
+  for (const view of [reader, { settlement: true }]) {
+    const rows = summarizeJournal(entries, view);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.entries).toEqual(entries);
+    expect(rows[0]!.text).toMatch(/涡流.*无人被处决.*异端分子.*反转.*善良阵营获胜/);
+    expect(rows[0]!.text.match(/获胜/gu)).toHaveLength(1);
+  }
+});
+
 it('reports the same victory once while keeping the rule and public verdict', () => {
   const phase = { day: 1, phase: 'day' } as const;
   const rule = journalEntry(1, { type: 'rule.applied', role: 'vortox', abilityKey: 'win', rule: 'vortox-no-execution', winner: 'evil' }, phase);

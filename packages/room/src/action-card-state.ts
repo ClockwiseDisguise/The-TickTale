@@ -258,7 +258,10 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const steps = [...truth.values()].filter(card => card.actionId === entry.actionId);
       const matching = steps.filter(card => !['delivered', 'skipped'].includes(card.stage));
       // An action summary does not replace a step outcome or create a second receipt.
-      if (!steps.length && event.outcome !== 'passed') matching.push(build(key, ref, clock, { type: 'status', key: 'history.settled' }, source));
+      if (!steps.length && event.outcome !== 'passed') {
+        matching.push(build(key, ref, clock, { type: 'status', key: 'history.settled',
+          ...(event.targetSeat !== undefined ? { targets: [event.targetSeat] } : {}) }, source));
+      }
       for (const card of matching) {
         if (card.content.type === 'status' && card.viewer === 'storyteller' && card.storytellerDetails.actualResult) continue;
         update(card, card.content, event.outcome === 'passed' ? 'skipped' : 'settled');
