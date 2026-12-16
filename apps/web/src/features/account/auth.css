@@ -23,8 +23,9 @@
 .auth-scene .auth-form .field input[name] { border-color: #637683; }
 .auth-form input[name]:focus-visible { outline: 1px solid var(--clock-accent); outline-offset: 0; }
 .auth-form .field__label { color: var(--clock-paper); }
+.auth-form input { line-height: 1.4; }
 .auth-captcha { display: grid; align-items: end; }
-.auth-captcha input[name=captcha], .auth-captcha .captcha-image { height: 46px; }
+.auth-captcha .captcha-image { height: 46px; }
 .auth-captcha .captcha-image { display: grid; place-items: center; border-radius: 4px; background: #293044; overflow: hidden; }
 .captcha-image img { width: 100%; height: 100%; object-fit: contain; }
 .auth-captcha .refresh-button { height: 46px; padding: 0; }

@@ -11,7 +11,7 @@
 .auth-form { gap: 20px; }
 .auth-captcha { grid-template-columns: 1fr min(40%, 150px) 40px; gap: 10px; }
 .auth-scene .auth-submit { min-height: 48px; margin-top: 8px; font-size: 1rem; }
-.auth-form input { height: 46px; }
+.auth-form input { min-height: 46px; }
 .auth-switch { margin-top: 22px; }
 .auth-scene--register .back-link { margin-bottom: 12px; }
 .auth-scene--register .auth-title { font-size: clamp(2rem, 2.7vw, 2.85rem); margin-bottom: 22px; }

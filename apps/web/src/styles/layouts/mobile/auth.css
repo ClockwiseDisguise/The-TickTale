@@ -23,13 +23,16 @@
 .auth-scene--register .auth-form-pair { display: grid; gap: 12px; }
 .auth-form .field { gap: 5px; }
 .auth-form .field__label { font-size: .875rem; }
-.auth-form input { font-size: 16px; }
+.auth-form input { font-size: 16px; min-height: 46px; }
 .auth-captcha { grid-template-columns: minmax(0, 1fr) min(40%, 150px) 40px; gap: 8px; }
 .auth-scene .auth-submit { min-height: 46px; font-size: .9375rem; margin-top: 6px; }
 .auth-switch { margin-top: 10px; }
 .auth-switch .text-button { min-height: 44px; }
 @media (min-width: 601px) {
   .auth-scene--register .auth-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .auth-captcha .captcha-image, .auth-captcha .refresh-button { height: 44px; }
 }
 @media (max-width: 360px) {
   .auth-scene { padding-inline: 14px; }
