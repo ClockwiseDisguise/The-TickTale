@@ -1,44 +1,88 @@
-import { spawn } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
+import { existsSync, readdirSync, watch } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const serverRequire = createRequire(path.join(root, 'apps/server/package.json'));
-const webRequire = createRequire(path.join(root, 'apps/web/package.json'));
-const children = [
-  spawn(process.execPath, [serverRequire.resolve('tsx/cli'), 'watch', 'src/main.ts'], { cwd: path.join(root, 'apps/server'), stdio: 'inherit', windowsHide: true }),
-  spawn(process.execPath, [path.join(path.dirname(webRequire.resolve('vite/package.json')), 'bin/vite.js'), '--host', '127.0.0.1'], { cwd: path.join(root, 'apps/web'), stdio: 'inherit', windowsHide: true }),
+const serverDir = path.join(root, 'apps/server');
+const webDir = path.join(root, 'apps/web');
+const packages = path.join(root, 'packages');
+const sources = [
+  path.join(serverDir, 'src'),
+  ...readdirSync(packages, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => path.join(packages, entry.name, 'src'))
+    .filter(existsSync),
+  path.join(packages, 'persistence/migrations'),
 ];
-let stopping;
-async function terminateTree(child) {
-  if (!child.pid) return;
-  if (process.platform === 'win32') {
-    // tsx watch owns a second Node process: terminate the owned tree, not only the watcher.
-    await new Promise(resolve => {
-      const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-      killer.once('error', resolve); killer.once('exit', resolve);
-    });
-  } else {
-    child.kill('SIGTERM');
-    await new Promise(resolve => {
-      if (child.exitCode !== null || child.signalCode !== null) { resolve(); return; }
-      const timeout = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, 5000);
-      child.once('exit', () => { clearTimeout(timeout); resolve(); });
-    });
-  }
-}
+
+let stopping = false;
+let restarting = false;
+let timer;
+let backend;
+let web;
+const watchers = [];
+
 function stop(code = 0) {
-  if (stopping) return stopping;
-  process.exitCode = code;
-  stopping = Promise.allSettled(children.map(terminateTree)).then(() => { if (process.connected) process.disconnect(); });
-  return stopping;
+  if (code) process.exitCode = code;
+  if (stopping) return;
+  stopping = true;
+  clearTimeout(timer);
+  for (const watcher of watchers) watcher.close();
+  if (backend?.connected) backend.disconnect();
+  if (web?.exitCode === null && !web.signalCode) web.kill();
+  if (process.connected) process.disconnect();
 }
-for (const child of children) {
-  child.on('error', error => { console.error(error.message); void stop(1); });
-  child.on('exit', code => { void stop(code ?? 0); });
+
+function fail(error) {
+  console.error(error.message);
+  stop(1);
 }
-process.on('SIGINT', () => { void stop(); });
-process.on('SIGTERM', () => { void stop(); });
-process.on('message', message => { if (message === 'shutdown') void stop(); });
-console.log('Ticktale: http://127.0.0.1:5173 (backend 8787)');
+
+function startServer() {
+  // Fork the actual server so closing IPC asks it to flush PGlite even on
+  // Windows, where child.kill('SIGTERM') terminates Node immediately.
+  backend = fork('src/main.ts', ['--dev-ipc'], {
+    cwd: serverDir, execArgv: ['--import', 'tsx'], windowsHide: true,
+  });
+  backend.once('error', fail);
+  backend.once('exit', (code, signal) => {
+    backend = undefined;
+    if (stopping || signal || code !== 0) {
+      stop(code ?? (signal === 'SIGINT' ? 0 : 1));
+      return;
+    }
+    if (!restarting) return stop();
+    restarting = false;
+    startServer();
+  });
+}
+
+function scheduleRestart() {
+  if (stopping || restarting) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    restarting = true;
+    if (backend.connected) backend.disconnect();
+  }, 150);
+}
+
+process.on('SIGINT', () => stop());
+process.on('SIGTERM', () => stop());
+process.on('message', message => { if (message === 'shutdown') stop(); });
+process.on('disconnect', () => stop());
+
+for (const source of sources) {
+  watchers.push(watch(source, { recursive: true }, scheduleRestart).on('error', fail));
+}
+if (!process.argv.includes('--server-only')) {
+  const webRequire = createRequire(path.join(webDir, 'package.json'));
+  const vite = path.join(path.dirname(webRequire.resolve('vite/package.json')), 'bin/vite.js');
+  web = spawn(process.execPath, [vite, '--host', '127.0.0.1'], {
+    cwd: webDir, stdio: 'inherit', windowsHide: true,
+  });
+  web.once('error', fail);
+  web.once('exit', code => { if (!stopping) stop(code ?? 0); });
+}
+startServer();

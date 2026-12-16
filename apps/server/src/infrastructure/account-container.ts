@@ -22,6 +22,7 @@ import {
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from './env.js';
 import { ConfigurationError } from './env.js';
+import { lockPgliteDirectory } from './pglite-lock.js';
 import { createSubjectDigest } from './admission/subject-digest.js';
 import { createUstcQqProofAdmissionPlugin } from './admission/ustc-qq-proof.js';
 import { createDatabaseRecordRepositories, createMemoryRecordRepositories } from './record-repositories.js';
@@ -143,8 +144,16 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
 
   if (config.storage === 'pglite') {
     const { createPgliteDatabase, migratePgliteDatabase } = await import('@ticktale/persistence/pglite');
-    const { client, db } = createPgliteDatabase({ dataDir: config.dataDir });
+    const unlock = config.dataDir ? await lockPgliteDirectory(config.dataDir) : undefined;
+    let handle: ReturnType<typeof createPgliteDatabase> | undefined;
+    let closing: Promise<void> | undefined;
+    const close = () => closing ??= (async () => {
+      try { await handle?.client.close(); }
+      finally { unlock?.(); }
+    })();
     try {
+      handle = createPgliteDatabase({ dataDir: config.dataDir });
+      const { db } = handle;
       const records = createDatabaseRecordRepositories(db);
       const invitationCodeRepository = createPostgresInvitationCodeRepository(db);
       const { invitationCodes, admissionPlugins } = composeAdmissions(
@@ -154,7 +163,6 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       logger.warn(config.dataDir
         ? `TICKTALE_STORAGE=pglite: local database at ${config.dataDir}; sessions are kept in memory`
         : 'TICKTALE_STORAGE=pglite: in-process database; accounts and sessions are lost on restart');
-      let closed = false;
       return {
         ...createAccountServices(
           createPostgresAccountRepository(db),
@@ -179,14 +187,10 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           },
         ),
         storage: 'pglite',
-        async close() {
-          if (closed) return;
-          closed = true;
-          await client.close();
-        },
+        close,
       };
     } catch (error) {
-      await client.close();
+      await close();
       throw error;
     }
   }

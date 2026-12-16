@@ -85,6 +85,8 @@ describe('account HTTP API with the in-process PGlite database', () => {
     try {
       const first = await createAccountContainer(cfg, silentLogger);
       try {
+        // A second server or account CLI must fail before it can touch the live WAL.
+        await expect(createAccountContainer(cfg, silentLogger)).rejects.toThrow('PGlite 数据目录已被占用');
         await first.admissions.setEnabled('open', false, 'admin-1' as AccountId);
         expect(await first.admissions.effective()).toEqual([]);
       } finally { await first.close(); }
