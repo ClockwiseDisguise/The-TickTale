@@ -36,6 +36,7 @@ it('strikes the bell, falls into night, then greets dawn', () => {
   act(() => { vi.advanceTimersByTime(800); });
   expect(screen.getByRole('status').textContent).toContain('入夜');
 
+  fireEvent.click(screen.getByRole('button', { name: '查验 2、7 号' }));
   fireEvent.click(screen.getByRole('button', { name: '迎接天亮' }));
   const status = screen.getByRole('status').textContent ?? '';
   expect(status).toContain('天亮');
@@ -67,4 +68,18 @@ it('drops a pending bell timer when unmounted', () => {
   view.unmount();
   expect(vi.getTimerCount()).toBe(0);
   act(() => { vi.advanceTimersByTime(2000); });
+});
+
+it.each([['举手', '达到门槛'], ['不举手', '无人被处决']])('resolves a practice vote with %s', (choice, result) => {
+  render(<Scene />);
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  click('敲响钟声');
+  act(() => { vi.advanceTimersByTime(800); });
+  click('查验 3、5 号');
+  click('迎接天亮');
+  click('提名 5 号');
+  click(choice);
+  expect(screen.getByRole('status').textContent).toContain(result);
+  click('再练一次');
+  expect(screen.getByRole('status').textContent).toContain('黄昏');
 });

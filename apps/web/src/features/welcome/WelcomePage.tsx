@@ -1,3 +1,4 @@
+import { Prologue } from './Prologue';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Bot, Compass, SunMoon, Medal, Skull, BookMarked, UserRound, UsersRound, Vote } from 'lucide-react';
 import { FirstNightScene, type NightStage } from './FirstNightScene';
@@ -53,7 +54,6 @@ const LOBBY_CARDS: readonly { view: LobbyView; title: string; body: string; imag
   { view: '3d', title: '星空大厅', body: '入口随星环排布的沉浸式大厅。', image: '/compact/lobby3d.webp' },
 ];
 
-/** locked：首次进入（未读完教程）的强制向导，除走完最后一步外不提供任何出口。 */
 export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBack, locked = false }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
   onStay(): void; onBack(): void;
@@ -82,20 +82,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
 
   function panel() {
     switch (step) {
-      case 'origin': return <section className="welcome-panel welcome-origin">
-        <p className="eyebrow">BLOOD ON THE CLOCKTOWER</p>
-        <h1 tabIndex={-1} className="welcome-panel__title welcome-panel__title--hero">欢迎来到钟楼。</h1>
-        <p className="welcome-panel__lead">《血染钟楼》是一款围绕身份、信息与推理展开的阵营桌游。众人围坐圆桌，1 名说书人掌握全局，其余玩家秘密扮演镇民、外来者、爪牙或恶魔。</p>
-        <p className="welcome-panel__lead">夜晚角色暗中行动，白天众人公开讨论、提名与投票。死亡并不会令你退场，收到的信息也未必为真——倾听、试探与判断缺一不可。</p>
-        <ul className="welcome-tags" aria-label="游戏信息">
-          <li>5–15 人</li><li>1 名说书人</li><li>约 30–60 分钟</li>
-        </ul>
-        <p className="welcome-arrival__note">钟声将响，静候入座。</p>
-        <div className="welcome-panel__actions">
-          <button type="button" className="button button--primary" onClick={() => setStep('table')}>开始向导<ArrowRight size={17} /></button>
-          {!locked && <button type="button" className="button button--ghost" onClick={onStay}>进入大厅</button>}
-        </div>
-      </section>;
+      case 'origin': return <Prologue onEnter={() => setStep('table')} onSkip={onStay} firstVisit={locked} />;
       case 'table': return <section className="welcome-panel welcome-table-step">
         <div className="welcome-table-step__heading">
           <p className="eyebrow">THE TABLE</p>
@@ -103,7 +90,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
         </div>
         <StagePreview profile={profile} panel={spot.panel} />
         <Spotlight rootRef={layoutRef} spots={SPOTS} index={spotIndex} onIndex={setSpotIndex}
-          onNextStep={() => setStep('night')} onPrevStep={() => setStep('origin')} onSkip={locked ? undefined : onStay} />
+          onNextStep={() => setStep('night')} onPrevStep={() => setStep('origin')} onSkip={onStay} />
       </section>;
       case 'night': return <section className="welcome-panel">
         <p className="eyebrow">NIGHT AND DAY</p>
@@ -143,7 +130,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       case 'ready': return <section className="welcome-panel">
         <p className="eyebrow">READY</p>
         <h1 tabIndex={-1} className="welcome-panel__title">钟楼已为你留好座位</h1>
-        <p className="welcome-panel__lead">规则与界面已悉数了解，现在可以入座开启你的第一局。</p>
+        <p className="welcome-panel__lead">选择你喜欢的大厅，开启第一局。</p>
         <div className="welcome-ready__checks">
           <p><Medal size={16} aria-hidden="true" />了解善良与邪恶阵营的胜负条件</p>
           <p><Compass size={16} aria-hidden="true" />熟悉夜晚行动与白天提名投票流程</p>
@@ -190,7 +177,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
         {middle && <nav className="welcome-panel__nav" aria-label="向导操作">
           {prev && <button type="button" className="button button--small back-button" onClick={() => setStep(prev)}><ArrowLeft size={15} />上一步</button>}
           {next && <button type="button" className="button button--primary button--small" onClick={() => setStep(next)}>下一步<ArrowRight size={15} /></button>}
-          {!locked && <button type="button" className="text-button welcome-panel__skip" onClick={onStay}>跳过向导</button>}
+          <button type="button" className="text-button welcome-panel__skip" onClick={onStay}>跳过向导</button>
         </nav>}
       </div>
     </div>

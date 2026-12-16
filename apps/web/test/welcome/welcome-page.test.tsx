@@ -184,31 +184,29 @@ it('shows a failed appearance save outside the guide card without adding a succe
   expect((screen.getByRole('radio', { name: /花边信纸/ }) as HTMLButtonElement).disabled).toBe(false);
 });
 
-it('locks every exit until the first-visit guide reaches the last step', () => {
+it('allows first-time visitors to skip from the prologue and spotlight', () => {
   const handlers = renderWelcome(true);
-  expect(screen.getByRole('button', { name: /开始向导/ })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '进入大厅' })).toBeNull();
-
-  openTable();
-  expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(handlers.onStay).not.toHaveBeenCalled();
-  expect(screen.getByRole('heading', { name: '读懂这张桌子' })).toBeTruthy();
-
-  spotlightNext(6);
-  expect(screen.getByRole('heading', { name: '昼夜交替，钟声为界' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '跳过向导' })).toBeNull();
-
-  fireEvent.click(next());
-  fireEvent.click(next());
-  expect(screen.getByRole('heading', { name: '一起入座' })).toBeTruthy();
-
-  fireEvent.click(next());
-  expect(screen.getByRole('heading', { name: '钟楼已为你留好座位' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /星空大厅/ }));
-  expect(localStorage.getItem('ticktale.lobby.view')).toBe('3d');
+  fireEvent.click(screen.getByRole('button', { name: '跳过向导' }));
   expect(handlers.onStay).toHaveBeenCalledOnce();
+  openTable();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(handlers.onStay).toHaveBeenCalledTimes(2);
+});
+
+it('counts distinct stars, restores keyboard focus and enters after all three', async () => {
+  stubMotion(true);
+  renderWelcome(true);
+  for (const name of ['死亡', '死亡', '身份', '昼夜']) {
+    const point = screen.getByRole('button', { name: new RegExp(name) });
+    fireEvent.click(point);
+    const story = screen.getByRole('button', { name: /返回钟楼|敲钟入座/ });
+    if (name === '死亡') {
+      fireEvent.keyDown(story, { key: 'Escape' });
+      expect(document.activeElement).toBe(point);
+      expect(screen.getByText(/1 \/ 3/)).toBeTruthy();
+    } else fireEvent.click(story);
+  }
+  expect(await screen.findByRole('heading', { name: '圆桌与座位' })).toBeTruthy();
 });
 
 it('keeps back and skip available between steps', () => {

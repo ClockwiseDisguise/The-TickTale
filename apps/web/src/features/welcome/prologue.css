@@ -1,0 +1,103 @@
+.welcome-page[data-step="origin"] {
+  background: radial-gradient(ellipse at center, #162b4b44, #030914ed 85%), url('/lobby3d/space-purple-dream.webp') center / cover, #091424;
+}
+.welcome-page[data-step="origin"] .welcome-page__atmosphere { display: none; }
+.welcome-page[data-step="origin"] .welcome-layout { scrollbar-gutter: auto; }
+.prologue { text-align: center; color: #d2dcea; }
+.prologue .welcome-panel__title {
+  font-size: clamp(28px, 5vh, 52px);
+  letter-spacing: .14em;
+  margin: 0;
+  padding-left: 1em;
+  text-shadow: 0 2px 18px #030a18;
+}
+.prologue-content > p { margin: 10px 0; font-size: .875rem; letter-spacing: .08em; }
+.prologue-map {
+  width: min(100%, clamp(320px, 60dvh, 760px));
+  aspect-ratio: 1.12;
+  position: relative;
+  margin: 38px auto 0;
+}
+.prologue-tower {
+  height: 100%;
+  filter: drop-shadow(0 0 25px #90bdfa47);
+  transform-origin: 50% 74%;
+}
+.prologue-star {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  width: max-content;
+  display: grid;
+  justify-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: #ffedc7;
+  letter-spacing: .18em;
+  font: 1rem var(--font-display);
+  text-shadow: 0 1px 6px #000;
+  padding: 6px 12px;
+}
+.prologue-star:nth-of-type(1) { left: 50%; top: 0; }
+.prologue-star:nth-of-type(2) { left: 11%; top: 68%; }
+.prologue-star:nth-of-type(3) { left: 89%; top: 68%; }
+.prologue-star span {
+  font: 38px/1 Georgia, serif;
+  letter-spacing: 0;
+  color: white;
+  text-shadow: 0 0 8px #ffd092, 0 0 22px #fcb556, 0 0 34px #ff945a;
+  animation: star-breathe 2s ease-in-out infinite alternate;
+}
+.prologue-star[data-seen="true"] span { color: #c39662; animation: none; text-shadow: none; }
+.prologue-star:is(:hover, :focus-visible) span { scale: 1.24; color: #fff; }
+.prologue-actions { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; }
+.prologue-actions .text-button { width: 72px; padding: 0; min-height: 40px; justify-content: center; color: #d5dced; }
+.welcome-layout--origin:has(.prologue-story) { overflow: hidden; }
+.prologue:has(.prologue-story) .prologue-content { display: none; }
+.prologue-story {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(12px, 4vh, 40px);
+  overflow: auto;
+  background: radial-gradient(ellipse, #16233aaa, #020610e6);
+  color: #ffe7ba;
+  border: none;
+  cursor: pointer;
+  animation: story-reveal .45s ease-out both;
+}
+.prologue-story strong { font: clamp(18px, 2vw, 28px)/1.8 var(--font-display); letter-spacing: .1em; }
+.prologue-story span { color: #c8d3e3; letter-spacing: .2em; font-size: 14px; }
+.prologue-story span::before, .prologue-story span::after { content: '◇'; margin: 0 14px; color: #bb9660; }
+.prologue-print { width: min(90%, 58vh, 520px); flex-shrink: 0; filter: drop-shadow(0 0 10px #f4c27c44); }
+.print-mask { transform-origin: center; animation: mask-turn 1.4s ease-out; }
+.print-sky { transform-origin: center; animation: sky-turn 5s ease-in-out infinite alternate; }
+.print-ghost { animation: ghost-rise 2.2s ease-in-out infinite alternate; }
+.prologue[data-entering="true"] .tower-door { transform-box: fill-box; transform-origin: left; animation: open-door .65s ease-in both; }
+.prologue[data-entering="true"] .tower-door--right { transform-origin: right; }
+.prologue[data-entering="true"] .prologue-tower { animation: tower-enter 1.35s ease-in both; }
+.prologue[data-entering="true"] :is(h1,p,button,.prologue-actions) { opacity: 0; }
+@keyframes story-reveal { from { opacity: 0; } }
+@keyframes star-breathe { from { transform: scale(.8); } to { transform: scale(1.1); } }
+@keyframes mask-turn { from { transform: rotateY(95deg); } }
+@keyframes sky-turn { to { transform: rotate(180deg); } }
+@keyframes ghost-rise { from { transform: translateY(12px); } to { transform: translateY(-12px); } }
+@keyframes open-door { to { transform: scaleX(.04); } }
+@keyframes tower-enter { 65% { opacity: 1; } to { transform: scale(7); opacity: 0; } }
+@media (max-width: 480px) {
+  .prologue-map { margin-top: 48px; }
+  .prologue-star:nth-of-type(1) { top: -10px; }
+  .prologue-actions { gap: 6px; }
+  .prologue-actions .button { padding-inline: 8px; }
+  .prologue-star { padding-inline: 4px; }
+  .prologue-content > p { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prologue * { animation: none !important; }
+}
