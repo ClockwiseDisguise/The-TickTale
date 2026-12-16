@@ -41,6 +41,24 @@ it('tracks touch movement on the next frame and only eases after release', () =>
   expect(selected().textContent).toBe('说书助手');
 });
 
+it('keeps the login dial rim and pointer tip in view as the space below the form shrinks', () => {
+  vi.stubGlobal('innerWidth', 400);
+  render(<LobbyHome profile={null} onResume={() => {}} onNavigate={() => {}} />);
+  const stage = document.querySelector<HTMLElement>('.clock-stage')!;
+  const dial = stage.querySelector<HTMLElement>('.clock-stage__dial')!;
+  const measure = vi.spyOn(stage, 'getBoundingClientRect');
+  for (const height of [320, 160, 104]) {
+    measure.mockReturnValue(new DOMRect(0, 0, 400, height));
+    fireEvent.resize(window);
+    const diameter = parseFloat(dial.style.width);
+    const top = parseFloat(dial.style.top);
+    expect(parseFloat(dial.style.left) + diameter / 2).toBeCloseTo(200);
+    // The outer trim extends 3.2% beyond the face, and the hand starts 12% down.
+    expect(top - diameter * .032).toBeGreaterThanOrEqual(0);
+    expect(top + diameter * .12).toBeLessThan(height);
+  }
+});
+
 it.each([
   { dx: -120, direction: -1, numeral: 'II', entry: '说书助手' },
   { dx: 120, direction: 1, numeral: 'IV', entry: '剧本工坊' },

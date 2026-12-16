@@ -1,21 +1,17 @@
-/* Auth pages pin the dial to the viewport bottom; only the form area scrolls. */
+/* Keep the entire form in document flow. Only the dial uses leftover space. */
 .clock-lobby.clock-lobby--auth {
   display: flex; flex-direction: column;
-  height: calc(100dvh - var(--mobile-header-height) - env(safe-area-inset-top));
-  min-height: 0; overflow: hidden;
+  min-height: calc(100dvh - var(--mobile-header-height) - env(safe-area-inset-top));
 }
-.clock-lobby--auth .auth-scene {
-  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+.clock-lobby--auth .auth-scene { flex: none; margin-block: auto; }
+.clock-lobby--auth .clock-stage {
+  flex: 1 0 max(104px, 18vw); margin-top: 0;
+  height: auto; max-height: max(320px, calc(50vw + 20px));
 }
-.clock-lobby--auth .auth-scene::-webkit-scrollbar { display: none; }
-.clock-lobby--auth .auth-form-wrap { flex: none; margin-block: auto; }
-.clock-lobby--auth .clock-stage { flex: none; margin-top: 0; height: min(max(320px, calc(50vw + 20px)), 40dvh); }
 
-/* The same lower half-dial follows the content on both screens. */
 .auth-scene { width: 100%; padding: 0 max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
 .auth-form-wrap { max-width: 500px; margin-inline: auto; }
-.auth-title { margin: 0; min-height: 144px; display: flex; flex-direction: column; justify-content: center; font-size: clamp(1.5rem, 6vw, 2.25rem); }
+.auth-title { margin: 0; min-height: clamp(96px, 17dvh, 144px); display: flex; flex-direction: column; justify-content: center; font-size: clamp(1.5rem, 6vw, 2.25rem); }
 .auth-title br { display: none; }
 .auth-scene--register .auth-title { min-height: 100px; font-size: clamp(1.375rem, 5.7vw, 2rem); }
 .auth-form { gap: 16px; }
@@ -41,7 +37,6 @@
   .auth-captcha { gap: 4px; }
 }
 @media (max-height: 650px) {
-  .auth-title { min-height: 118px; }
   .auth-scene--register .auth-title { min-height: 84px; }
   .auth-form { gap: 12px; }
 }
