@@ -95,7 +95,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
     if (selectedRole || selectedScript || window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={wikiRoleSectionFromHash(hash)} onBack={() => openTab('roles')} onHome={onHome} />;
+  if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={wikiRoleSectionFromHash(hash)} onBack={() => openTab('roles')} onHome={onHome} onOpenRole={openRole} />;
   if (selectedScript) return <ScriptWikiPage key={selectedScript.id} script={selectedScript} favorites={favorites} onOpenRole={openRole} onBack={() => openTab('scripts')} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
@@ -121,7 +121,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
       {tab === 'scripts' ? <ScriptWikiIndex favorites={favorites} onOpenScript={openScript} />
-      : article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
+      : article ? <RuleWikiArticle article={article} onOpenRole={openRole} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
         <div className="wiki-toolbar">
           <div className="wiki-search-box">
             <label className="sr-only" htmlFor={searchId}>搜索角色</label>

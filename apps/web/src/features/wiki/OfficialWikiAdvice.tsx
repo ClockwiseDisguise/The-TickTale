@@ -4,12 +4,12 @@ import { KNOWLEDGE_VERSION, readFull, readRoleDocument, type FullSection, type P
 import type { Role } from '../../shared/roles/catalog';
 import { WikiText } from './WikiText';
 
-function ListItem({ item, roleId }: { item: RoleWikiListItem; roleId: string }) {
-  if (typeof item === 'string') return <li><WikiText text={item} currentRoleId={roleId} /></li>;
+function ListItem({ item, roleId, onOpenRole }: { item: RoleWikiListItem; roleId: string; onOpenRole?: (roleId: string) => void }) {
+  if (typeof item === 'string') return <li><WikiText text={item} currentRoleId={roleId} onOpenRole={onOpenRole} /></li>;
   return <li>
-    <WikiText text={item.text} currentRoleId={roleId} />
+    <WikiText text={item.text} currentRoleId={roleId} onOpenRole={onOpenRole} />
     {item.children.length > 0 && <ul>
-      {item.children.map((child, idx) => <li key={idx}><WikiText text={child} currentRoleId={roleId} /></li>)}
+      {item.children.map((child, idx) => <li key={idx}><WikiText text={child} currentRoleId={roleId} onOpenRole={onOpenRole} /></li>)}
     </ul>}
   </li>;
 }
@@ -27,7 +27,7 @@ export function RoleFlavor({ role }: { role: Role }) {
   return <blockquote className="wiki-role-flavor">{flavor}</blockquote>;
 }
 
-export function OfficialWikiAdvice({ role, section }: { role: Role; section: Purpose }) {
+export function OfficialWikiAdvice({ role, section, onOpenRole }: { role: Role; section: Purpose; onOpenRole?: (roleId: string) => void }) {
   const [data, setData] = useState<FullSection | null | undefined>();
   useEffect(() => {
     let active = true;
@@ -41,9 +41,9 @@ export function OfficialWikiAdvice({ role, section }: { role: Role; section: Pur
   if (data.status === 'absent') return <p className="muted">本节暂未收录正文。</p>;
   return <div className="wiki-official-advice" data-source-revision={data.source.revisionId}>
     {data.blocks.map((block, index) => {
-      if (block.kind === 'list') return <ul key={index}>{block.items.map((item, i) => <ListItem key={i} item={item} roleId={role.id} />)}</ul>;
+      if (block.kind === 'list') return <ul key={index}>{block.items.map((item, i) => <ListItem key={i} item={item} roleId={role.id} onOpenRole={onOpenRole} />)}</ul>;
       const Tag = block.kind === 'heading' ? 'h3' : 'p';
-      return <Tag key={index}><WikiText text={block.text} currentRoleId={role.id} /></Tag>;
+      return <Tag key={index}><WikiText text={block.text} currentRoleId={role.id} onOpenRole={onOpenRole} /></Tag>;
     })}
   </div>;
 }

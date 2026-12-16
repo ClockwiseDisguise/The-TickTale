@@ -3,19 +3,19 @@ import type { RuleArticle, RuleBlock } from '@ticktale/content/knowledge/full';
 import { WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
 import { WikiText } from './WikiText';
 
-function RuleList({ block }: { block: Extract<RuleBlock, { kind: 'list' }> }) {
+function RuleList({ block, onOpenRole }: { block: Extract<RuleBlock, { kind: 'list' }>; onOpenRole?: (roleId: string) => void }) {
   const Tag = block.ordered ? 'ol' : 'ul';
   return <Tag className="wiki-article__list">
     {block.items.map((item, index) => <li key={index} style={item.depth > 0 ? { marginLeft: `${item.depth * 1.4}em` } : undefined}>
-      <WikiText text={item.text} />
-      {item.details?.map((detail, detailIndex) => <p key={detailIndex} className="wiki-article__detail"><WikiText text={detail} /></p>)}
+      <WikiText text={item.text} onOpenRole={onOpenRole} />
+      {item.details?.map((detail, detailIndex) => <p key={detailIndex} className="wiki-article__detail"><WikiText text={detail} onOpenRole={onOpenRole} /></p>)}
     </li>)}
   </Tag>;
 }
 
 const headingId = (articleId: string, index: number) => `wiki-article-${articleId}-${index}`;
 
-export function RuleWikiArticle({ article }: { article: RuleArticle }) {
+export function RuleWikiArticle({ article, onOpenRole }: { article: RuleArticle; onOpenRole?: (roleId: string) => void }) {
   const headings = article.blocks.flatMap((block, index) => block.kind === 'heading'
     ? [{ id: headingId(article.id, index), level: block.level, text: block.text }]
     : []);
@@ -33,8 +33,8 @@ export function RuleWikiArticle({ article }: { article: RuleArticle }) {
             const Tag = block.level === 2 ? 'h3' : 'h4';
             return <Tag key={index} id={headingId(article.id, index)}>{block.text}</Tag>;
           }
-          if (block.kind === 'list') return <RuleList key={index} block={block} />;
-          return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><WikiText text={block.text} /></p>;
+          if (block.kind === 'list') return <RuleList key={index} block={block} onOpenRole={onOpenRole} />;
+          return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><WikiText text={block.text} onOpenRole={onOpenRole} /></p>;
         })}
       </div>
       {headings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">

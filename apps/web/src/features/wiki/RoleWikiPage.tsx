@@ -17,8 +17,8 @@ function focusSection(section: WikiRoleSection) {
   heading?.focus({ preventScroll: true });
 }
 
-export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
-  role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void;
+export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRole }: {
+  role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void; onOpenRole?: (roleId: string) => void;
 }) {
   const role = { ...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id) };
   const source = ROLE_WIKI_SOURCES[role.id];
@@ -55,7 +55,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
       <div className="wiki-role-hero__body">
         <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts || '实验性角色'}</p>
         <h1>{role.name}</h1>
-        <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} /></p>
+        <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} onOpenRole={onOpenRole} /></p>
         <RoleFlavor key={role.id} role={role} />
       </div>
     </header>
@@ -73,7 +73,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
             {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor, source?.revisionId)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>原文<ExternalLink size={13} aria-hidden="true" /></a>}
           </div>
 
-          <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} />
+          <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} onOpenRole={onOpenRole} />
           {role.id === 'Moonchild' && item.id === 'overview' && (
             <p className="wiki-article__note">本站对局中，若月之子在白天结束前未完成公开选择，由说书人代选一名存活玩家。</p>
           )}

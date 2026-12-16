@@ -37,6 +37,17 @@ it('keeps references to other roles inside the local wiki and supports browser h
   await screen.findByRole('heading', { name: '洗衣妇', level: 1 });
 });
 
+it('returns to the previous role page with the back button after following a role reference', async () => {
+  openWiki();
+  fireEvent.click(screen.getByRole('button', { name: '查看洗衣妇的百科详情' }));
+  const link = (await screen.findAllByRole('link', { name: '图书管理员' }))[0]!;
+  fireEvent.click(link);
+  await screen.findByRole('heading', { name: '图书管理员', level: 1 });
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  await screen.findByRole('heading', { name: '洗衣妇', level: 1 });
+  expect(location.hash).toBe('#wiki/Washerwoman');
+});
+
 it('filters by name and folds punctuation in search', () => {
   openWiki();
   const search = screen.getByLabelText(/搜索角色/);
