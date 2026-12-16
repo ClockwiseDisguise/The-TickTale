@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -15,6 +15,7 @@ import './lobby3d.css';
 
 const INSCRIPTION = '钟声响起，故事即将开始。';
 const ICON_IDS = [...INNER_SLOTS, ...OUTER_SLOTS];
+const PUSH_MS = 720;
 const NO_ICONS = new Map<Lobby3DEntryId, HTMLCanvasElement>();
 
 export interface LobbyPage3DProps {
@@ -42,6 +43,8 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const [failed, setFailed] = useState(false);
   const fallbackAnnounced = useRef(false);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
+  const [pushStart, setPushStart] = useState<number | null>(null);
+  const entering = pushStart !== null;
   const [origin, setOrigin] = useState<{ x: number; y: number }>();
   const [hovered, setHovered] = useState<Lobby3DEntryId | null>(null);
   const sceneRef = useRef<WheelScene | null>(null);
@@ -115,6 +118,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const closeDialog = useCallback(() => {
     if (!openedRef.current) return;
     openedRef.current = null;
+    setPushStart(null);
     setSelected(null);
     sceneRef.current?.reset();
     const target = returnFocus.current;
@@ -132,7 +136,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   }, [selected, index, closeDialog]);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || entering) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeDialog();
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') setSelected(adjacent(-1));
@@ -142,7 +146,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected, closeDialog, adjacent]);
+  }, [selected, entering, closeDialog, adjacent]);
 
   useEffect(() => {
     if (!selected || index < 0) return;
@@ -168,10 +172,25 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     }
   }, [closeDialog, onNavigate, onEnterSimulation, onResume]);
 
-  const loading = !compact && !icons && !failed;
-  const pageClass = ['lobby3d-page', compact ? 'is-compact' : '', failed ? 'is-fallback' : ''].filter(Boolean).join(' ');
+  function enter(entry: Lobby3DEntry) {
+    if (entering) return;
+    if (reducedMotion) return run(entry);
+    const start = performance.now();
+    sceneRef.current?.pushThrough(start, PUSH_MS);
+    setPushStart(start);
+  }
 
-  return <main className={pageClass}>
+  useEffect(() => {
+    if (pushStart === null || !selected || index < 0) return;
+    const remaining = reducedMotion ? 0 : pushStart + PUSH_MS - performance.now();
+    const timer = window.setTimeout(() => run(selected), remaining);
+    return () => window.clearTimeout(timer);
+  }, [pushStart, selected, index, reducedMotion, run]);
+
+  const loading = !compact && !icons && !failed;
+  const pageClass = ['lobby3d-page', compact ? 'is-compact' : '', failed ? 'is-fallback' : '', entering ? 'is-entering' : ''].filter(Boolean).join(' ');
+
+  return <main className={pageClass} inert={entering} style={{ '--push-duration': PUSH_MS + 'ms' } as CSSProperties}>
     <div className="lobby3d-stage" ref={hostRef} aria-hidden="true" />
     <div className="lobby3d-stars" aria-hidden="true" />
     {!compact && !failed && <>
@@ -206,7 +225,9 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
     {selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title"
       style={{ '--start-x': (origin?.x ?? 0) + 'vw', '--start-y': (origin?.y ?? 0) + 'vh' } as CSSProperties}>
-      <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}><X size={16} />返回星环</button>
+      <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}>
+        <img src="/lobby3d/back.png" width="32" height="32" alt="" />返回星环
+      </button>
       <div className="lobby3d-seal" aria-hidden="true">
         <div className="lobby3d-seal__orbit" />
         <div key={selected.id} className="lobby3d-seal__light"><div className="lobby3d-seal__mark" style={emblemStyle(selected.id)} /></div>
@@ -216,7 +237,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
           <h2 id="lobby3d-detail-title">{selected.title}</h2>
           <p>{selected.description}</p>
         </div>
-        <button type="button" ref={ctaRef} className="lobby3d-detail__cta" onClick={() => run(selected)}>{selected.cta}</button>
+        <button type="button" ref={ctaRef} className="lobby3d-detail__cta" onClick={() => enter(selected)}>{selected.cta}</button>
       </div>
       <nav className="lobby3d-rail" aria-label="切换大厅入口">
         <button type="button" aria-label="上一入口" onClick={() => setSelected(adjacent(-1))}><ChevronUp /></button>

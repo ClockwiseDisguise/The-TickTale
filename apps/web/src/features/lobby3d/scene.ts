@@ -46,6 +46,7 @@ export interface WheelSceneOptions {
 
 export interface WheelScene {
   activate(id: Lobby3DEntryId): { x: number; y: number } | undefined;
+  pushThrough(startMs: number, durationMs: number): void;
   reset(): void;
   destroy(): void;
 }
@@ -458,6 +459,8 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   let extraSpeed = 1;
   let speedBurstUntil = -Infinity;
   let pulseStart: number | null = null;
+  const centre = new THREE.Vector3();
+  let push: { start: number; duration: number; from: THREE.Vector3 } | null = null;
   let mode: Mode = 'intro';
   let modeAt = 0;
 
@@ -569,6 +572,16 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     }
     const sway = reducedMotion ? 0 : 0.2 * clamp01((elapsed - 3) / 2);
     camera.position.set(Math.sin(elapsed * 0.2) * 0.1 * sway, Math.cos(elapsed * 0.17) * 0.06 * sway, cameraZ);
+    if (push) {
+      // Follow the moving centre even if the user confirms while the wheel is collapsing.
+      const t = clamp01((now - push.start) / push.duration);
+      centre.addVectors(wheelRoot.position, galaxy.position);
+      const depth = push.from.z - centre.z;
+      const remaining = depth - (depth + 1) * t * t;
+      // Reduce the projected offset to zero before crossing the plane.
+      camera.position.lerpVectors(centre, push.from, (1 - t) * clamp01(remaining / depth));
+      camera.position.z = centre.z + remaining;
+    }
 
     renderer.render(scene, camera);
   }
@@ -594,7 +607,12 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     if (position) return { x: position.x * 50, y: -position.y * 50 };
   }
 
+  function pushThrough(startMs: number, durationMs: number) {
+    push = { start: startMs / 1000, duration: durationMs / 1000, from: camera.position.clone() };
+  }
+
   function reset() {
+    push = null;
     if (mode !== 'collapsing' && mode !== 'detail') return;
     const now = performance.now() / 1000;
     mode = 'resetting';
@@ -621,5 +639,5 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     renderer.forceContextLoss();
   }
 
-  return { activate, reset, destroy };
+  return { activate, pushThrough, reset, destroy };
 }

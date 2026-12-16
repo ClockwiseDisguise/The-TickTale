@@ -127,8 +127,7 @@
 }
 .lobby3d-hover.is-visible { transform: translate(-50%, 0); opacity: 1; }
 
-.lobby3d-glyph { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; color: var(--gold-bright); }
-.lobby3d-glyph__accent { position: absolute; right: -2px; bottom: -2px; color: var(--gold); opacity: 0.9; }
+.lobby3d-glyph { flex-shrink: 0; color: var(--gold-bright); }
 
 /* Keyboard-accessible entry list: clipped until something inside receives focus. */
 .lobby3d-entrynav {
@@ -357,8 +356,45 @@
 @keyframes dial-change { from { opacity: .25; transform: translateY(6px) scale(.95); } }
 @keyframes dial-appear { from { opacity: 0; pointer-events: none; } to { opacity: 1; pointer-events: auto; } }
 @keyframes dial-turn { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lobby3d-page.is-entering {
+    --centre-shift: 11vh;
+  }
+  .lobby3d-page.is-entering :is(.lobby3d-topbar, .lobby3d-stars, .lobby3d-detail > :not(.lobby3d-seal)) {
+    animation: dial-dismiss 150ms ease-out both;
+  }
+  .lobby3d-page.is-entering .lobby3d-seal {
+    animation: dial-pass var(--push-duration) linear both;
+  }
+  .lobby3d-page.is-entering .lobby3d-seal__light {
+    animation: dial-dismiss 360ms ease-in both;
+  }
+  .lobby3d-page.is-entering::before, .lobby3d-page.is-entering::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 21;
+    background: radial-gradient(circle, #b9caff88, transparent 55%);
+    animation: dial-glow var(--push-duration) linear both;
+  }
+  .lobby3d-page.is-entering::after {
+    background: #060619;
+    animation-name: dial-cross;
+  }
+}
+@keyframes dial-dismiss { to { opacity: 0; } }
+@keyframes dial-pass {
+  0% { transform: none; }
+  35% { transform: translateY(calc(var(--centre-shift) * .35)) scale(1.35); }
+  65% { transform: translateY(calc(var(--centre-shift) * .8)) scale(2.6); opacity: 1; }
+  90%, 100% { transform: translateY(var(--centre-shift)) scale(7); opacity: 0; }
+}
+@keyframes dial-glow { 0%, 25% { opacity: 0; } 70%, 100% { opacity: 1; } }
+@keyframes dial-cross { 0%, 72% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes dial-sheen { 60%, 100% { background-position: 0 0, 19px 13px, -12px 17px, center, center; } }
 @media (max-width: 900px), (max-height: 560px) {
+  .lobby3d-page.is-entering { --centre-shift: 16vh; }
   .lobby3d-rail { display: none; }
   .lobby3d-caption { width: 94%; top: 55%; }
   .lobby3d-seal { inset: 0 0 32%; width: min(32vh, 60vw); }
