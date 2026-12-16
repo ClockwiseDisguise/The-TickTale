@@ -3,11 +3,7 @@ import './welcome-scene.css';
 
 export type NightStage = 'dusk' | 'night' | 'dawn';
 
-const stageText: Record<NightStage, { title: string; body: string }> = {
-  dusk: { title: '黄昏。', body: '所有人还醒着。' },
-  night: { title: '入夜。', body: '闭眼，只有能力在暗中行动。' },
-  dawn: { title: '天亮。', body: '昨夜的线索浮出水面。' },
-};
+const stageText = { dusk: '黄昏。', night: '入夜。', dawn: '天亮。' };
 
 function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,6 +24,10 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
   const timer = useRef<number | null>(null);
   const [struck, setStruck] = useState(0);
   const id = useId();
+  const [pair, setPair] = useState<string>();
+  const [nominee, setNominee] = useState<number>();
+  const [vote, setVote] = useState<boolean>();
+  const suspects = pair === '2、7' ? [2, 7] : [3, 5];
 
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
@@ -43,7 +43,7 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
     <div className="welcome-scene__sky" aria-hidden="true" />
     <div className="welcome-scene__night" aria-hidden="true" />
     <div className="welcome-scene__dawn">
-      <p className="welcome-panel__lead">开局前先熟悉昼夜流转：钟声提示何时闭眼、何时天明；入夜后，所有人秘密行动，轮到你时会收到专属行动卡。</p>
+      <p className="welcome-panel__lead">模拟对局 · 7 人存活 · 你是 1 号占卜师</p>
     </div>
     <div className="welcome-scene__glow" aria-hidden="true" />
     <div className={`welcome-bell${struck > 0 ? ' is-struck' : ''}`} aria-hidden="true">
@@ -79,13 +79,36 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
       </g>
     </svg>
     <div className="welcome-scene__caption" role="status" aria-live="polite">
-      <strong>{text.title}</strong>
-      <p>{text.body}</p>
-      {stage === 'dawn' && <p className="welcome-scene__quote">睁眼讨论，找出潜藏在人群中的恶魔。</p>}
+      <strong>{text}</strong>
+      {stage === 'dusk' && <p>敲钟入夜，试着用你的能力找出恶魔。</p>}
+      {stage === 'night' && <p>{pair
+        ? `你查验了 ${pair} 号。说书人回答“是”。其中可能有恶魔，也可能有被当作恶魔的善良玩家。`
+        : '选择一组玩家，查验其中是否有恶魔。'}</p>}
+      {stage === 'dawn' && <>
+        <p className="welcome-scene__quote">睁眼讨论，找出潜藏在人群中的恶魔。</p>
+        <p>{!nominee ? `你查验的两人都自称善良。你要提名谁？`
+          : vote === undefined ? `${nominee} 号已被提名。已有 3 票，处决需要 4 票。你是最后一位投票者。`
+          : vote ? `4 票，达到门槛。今天没有其他提名，${nominee} 号被处决。`
+          : '只有 3 票，未达门槛。今天没有其他提名，无人被处决。'}</p>
+      </>}
     </div>
     <div className="welcome-scene__actions">
       {stage === 'dusk' && <button type="button" className="button button--primary" onClick={strike} disabled={struck > 0}>敲响钟声</button>}
-      {stage === 'night' && <button type="button" className="button button--primary" onClick={() => onAdvance('dawn')}>迎接天亮</button>}
+      {stage === 'night' && (!pair ? ['2、7', '3、5'].map(value =>
+        <button type="button" className="button" key={value} onClick={() => setPair(value)}>查验 {value} 号</button>)
+        : <button type="button" className="button button--primary" onClick={() => onAdvance('dawn')}>迎接天亮</button>)}
+      {stage === 'dawn' && (!nominee ? suspects.map(number =>
+        <button type="button" className="button" key={number} onClick={() => setNominee(number)}>提名 {number} 号</button>)
+        : vote === undefined ? <>
+          <button type="button" className="button button--primary" onClick={() => setVote(true)}>举手</button>
+          <button type="button" className="button" onClick={() => setVote(false)}>不举手</button>
+        </> : <button type="button" className="button" onClick={() => {
+          setPair(undefined);
+          setNominee(undefined);
+          setVote(undefined);
+          setStruck(0);
+          onAdvance('dusk');
+        }}>再练一次</button>)}
     </div>
   </div>;
 }

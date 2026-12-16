@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
-it('opens a locked guide for an unseen account and marks it seen only after finishing', async () => {
+it.each(['完成', '跳过'])('records the first visit on %s and stays in the lobby after remount', async (action) => {
   const unseen = { ...profile };
   let marked = false;
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
@@ -42,17 +42,26 @@ it('opens a locked guide for an unseen account and marks it seen only after fini
   expect(screen.queryByRole('button', { name: '返回上一页' })).toBeNull();
   expect(screen.queryByRole('button', { name: '进入大厅' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
-  for (let i = 0; i < 9; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
-  await screen.findByRole('heading', { name: '钟楼已为你留好座位' }, { timeout: 5000 });
   expect(marked).toBe(false);
+  if (action === '跳过') {
+    fireEvent.click(screen.getByRole('button', { name: '跳过向导' }));
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: /开始向导/ }));
+    for (let i = 0; i < 9; i += 1) fireEvent.click(screen.getByRole('button', { name: /下一步/ }));
+    await screen.findByRole('heading', { name: '钟楼已为你留好座位' }, { timeout: 5000 });
+    expect(marked).toBe(false);
 
-  fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
+    fireEvent.click(screen.getByRole('button', { name: /经典大厅/ }));
+  }
   await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
   expect(screen.getByRole('banner')).toBeTruthy();
   expect(location.hash).toBe('#lobby');
   expect(marked).toBe(true);
   expect(JSON.parse(sessionStorage.getItem(SESSION_KEY)!).profile.tutorialSeen).toBe(true);
+  cleanup();
+  render(<App />);
+  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
+  expect(location.hash).toBe('#lobby');
 }, 15000);
 
 it('enters the guide after the first login instead of the lobby', async () => {
