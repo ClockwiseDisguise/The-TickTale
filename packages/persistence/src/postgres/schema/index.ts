@@ -4,7 +4,7 @@ export { aiPresets } from './ai-presets.js';
 export { avatarFrames } from './avatar-frames.js';
 export { bubbleThemes } from './bubble-themes.js';
 export { cardBacks } from './card-backs.js';
-export { customScriptRefs, customScripts } from './custom-scripts.js';
+export { accountScriptPreferences, customScriptRefs, customScripts } from './custom-scripts.js';
 export { accountAiSettings } from './ai-settings.js';
 export { invitationCodes } from './invitation-codes.js';
 export { friendRequests, friendships } from './friends.js';

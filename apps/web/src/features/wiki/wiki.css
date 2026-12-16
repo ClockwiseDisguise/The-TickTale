@@ -51,7 +51,7 @@
 .wiki-heading p { margin: 0; }
 
 /* Sticky tabs: keep translucent frosted scroll effect, flush left with toolbar */
-.wiki-tabs {
+.wiki-page .wiki-tabs {
   position: sticky;
   top: 60px;
   z-index: 20;
@@ -309,6 +309,31 @@
   line-height: 1.8;
 }
 
+.wiki-script { --wiki-tone: var(--gold-bright); }
+.wiki-script__preview {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.wiki-script__preview::after { content: ''; position: absolute; inset: 0; }
+.wiki-script__preview:focus-visible { outline: none; }
+.wiki-script__preview:focus-visible::after { outline: 2px solid var(--wiki-tone); outline-offset: -3px; border-radius: inherit; }
+.wiki-script .wiki-role__header { padding-right: 42px; }
+.wiki-script .script-favorite { position: absolute; top: 12px; right: 12px; }
+.wiki-script-error, .wiki-script-title { display: flex; align-items: center; gap: 12px; }
+.wiki-script-error { flex-wrap: wrap; color: var(--muted); }
+.wiki-script-title { margin-bottom: 10px; }
+.wiki-script-title h1 { margin: 0; }
+.wiki-script-page .script-info { padding: 12px 0 0; }
+.wiki-script-page .script-role:focus-visible { outline-offset: -2px; }
+.wiki-script-page .script-role:disabled { opacity: 1; }
+.wiki-script img, .wiki-script-page .wiki-role-hero > img { flex: none; object-fit: contain; }
+
 .wiki-empty { padding: 24px 0 32px; text-align: center; }
 .wiki-empty .empty-state { padding: 24px; }
 
@@ -448,12 +473,13 @@
   .wiki-role { padding: 14px; }
   .wiki-role-hero { align-items: flex-start; gap: 16px; }
   .wiki-role-hero h1 { font-size: 1.65rem; }
+  .wiki-script-page .wiki-role-hero > img { width: 48px; height: 48px; }
   .wiki-role-source { display: block; }
   .wiki-role-source .button { margin-top: 12px; }
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 120px; }
 }
 @media (max-width: 600px) {
-  .wiki-tabs { top: calc(40px + env(safe-area-inset-top)); }
+  .wiki-page .wiki-tabs { top: calc(40px + env(safe-area-inset-top)); }
   .wiki-role-layout { margin-top: 26px; }
   .wiki-role-contents { gap: 8px 18px; }
   .wiki-role-contents small { display: none; }
@@ -462,4 +488,8 @@
 }
 @media (max-width: 540px) {
   .wiki-article__body h3, .wiki-article__body h4 { scroll-margin-top: 112px; }
+}
+#root > .wiki-page .wiki-tabs { top: env(safe-area-inset-top, 0px); }
+@media (max-width: 380px) {
+  .wiki-page .wiki-tabs > button > span { display: none; }
 }

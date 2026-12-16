@@ -52,6 +52,7 @@ export type AccountErrorCode =
   | 'ai-preset-limit-reached'
   | 'invalid-script'
   | 'script-not-found'
+  | 'version-conflict'
   | 'script-forbidden'
   | 'script-limit-reached';
 

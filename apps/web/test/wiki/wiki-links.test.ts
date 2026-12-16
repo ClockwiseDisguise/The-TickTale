@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROLES, SCRIPTS } from '../../src/shared/roles/catalog';
 import { WIKI_ORIGIN, wikiSectionUrl, wikiTitle, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
-import { wikiRoleHash, wikiRoleIdFromHash, wikiTabFromHash, wikiTabHash, wikiUrl } from '../../src/features/wiki/wikiLinks';
+import { wikiRoleHash, wikiRoleIdFromHash, wikiScriptHash, wikiScriptIdFromHash, wikiTabFromHash, wikiTabHash, wikiUrl } from '../../src/features/wiki/wikiLinks';
 
 
 describe('wiki links', () => {
@@ -37,6 +37,16 @@ describe('wiki links', () => {
     expect(wikiRoleHash('Washerwoman')).toBe('#wiki/Washerwoman');
   });
 
+  it('keeps script links distinct from role and article links', () => {
+    expect(wikiTabHash('scripts')).toBe('#wiki/scripts');
+    expect(wikiRoleIdFromHash('#wiki/scripts')).toBeNull();
+    const hash = wikiScriptHash('精选/1');
+    expect(wikiTabFromHash(hash)).toBe('scripts');
+    expect(wikiRoleIdFromHash(hash)).toBeNull();
+    expect(wikiScriptIdFromHash(hash)).toBe('精选/1');
+    expect(wikiScriptIdFromHash('#wiki/scripts/%zz')).toBeNull();
+  });
+
   it('produces unique role-title urls, preserving explicitly untranslated role names', () => {
     const urls = ROLES.map(wikiSourceUrl);
     expect(new Set(urls).size).toBe(ROLES.length);
@@ -46,6 +56,6 @@ describe('wiki links', () => {
 
 const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
 
-it('ships a local avatar for every role in the three standard scripts', () => {
+it('ships a local avatar for every role in the playable scripts', () => {
   for (const id of new Set(SCRIPTS.flatMap(script => script.roles))) expect(existsSync(avatarDir + id + '.webp'), id).toBe(true);
 });

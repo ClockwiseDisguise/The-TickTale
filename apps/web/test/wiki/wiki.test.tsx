@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { WikiPage } from '../../src/features/wiki/WikiPage';
 import { App } from '../../src/app/App';
 import { profile } from '../fixtures/snapshots';
-import { ROLES, roleById } from '../../src/shared/roles/catalog';
+import { ROLES, roleById, WIKI_SCRIPTS } from '../../src/shared/roles/catalog';
 import { RoleIcon } from '../../src/shared/roles/RoleIcon';
 
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -108,6 +108,71 @@ it('restores a rule tab from a url hash', async () => {
   openWiki();
   expect(await screen.findByRole('heading', { name: '重要细节' })).toBeTruthy();
   expect(location.hash).toBe('#wiki/details');
+});
+
+it('reads a script and follows role links back to the script and index offline', async () => {
+  render(<WikiPage offline />);
+  fireEvent.click(screen.getByRole('tab', { name: /剧本图鉴/ }));
+  expect(location.hash).toBe('#wiki/scripts');
+  expect(screen.queryByRole('button', { name: /收藏/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '查看暗流涌动的剧本详情' }));
+  expect(screen.getByRole('heading', { name: '暗流涌动', level: 1 })).toBeTruthy();
+  expect(location.hash).toBe('#wiki/scripts/tb');
+  expect((await screen.findByRole('list', { name: '首夜行动顺序' }, { timeout: 5000 })).textContent).toContain('洗衣妇');
+  expect(screen.getByRole('list', { name: '其他夜晚行动顺序' }).textContent).toContain('小恶魔');
+  fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
+  expect(location.hash).toBe('#wiki/Washerwoman');
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  await screen.findByRole('heading', { name: '暗流涌动', level: 1 });
+  history.back();
+  await screen.findByRole('tab', { name: /剧本图鉴/, selected: true });
+  expect(location.hash).toBe('#wiki/scripts');
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('saves favorites from the index and confirms removing a pinned script from its preview', async () => {
+  const saves: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, options: RequestInit) => {
+    if (path !== '/api/scripts/preferences') throw new Error(`Unexpected request: ${path}`);
+    if (options.method === 'GET') return response({ favorites: ['afff'], pinned: ['afff'] });
+    if (options.method !== 'PUT') throw new Error(`Unexpected method: ${options.method}`);
+    const { previous, ...body } = JSON.parse(String(options.body));
+    expect(previous).toEqual(saves.at(-1) ?? { favorites: ['afff'], pinned: ['afff'] });
+    saves.push(body);
+    return response(body);
+  }));
+  history.replaceState({}, '', '#wiki/scripts');
+  openWiki();
+  fireEvent.click(await screen.findByRole('button', { name: '收藏暗流涌动' }));
+  await screen.findByRole('button', { name: '取消收藏暗流涌动' });
+  expect(location.hash).toBe('#wiki/scripts');
+  expect(saves).toEqual([{ favorites: ['afff', 'tb'], pinned: ['afff'] }]);
+  fireEvent.click(screen.getByRole('button', { name: '查看愚者欢宴的剧本详情' }));
+  expect(await screen.findByText('异端分子与男爵至多一者在场。', {}, { timeout: 5000 })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '取消收藏愚者欢宴' }));
+  expect(screen.getByRole('dialog').textContent).toContain('移出常用剧本');
+  expect(saves).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '确定' }));
+  await screen.findByRole('button', { name: '收藏愚者欢宴' });
+  expect(saves.at(-1)).toEqual({ favorites: ['tb'], pinned: [] });
+});
+
+it('keeps incomplete previews read-only and returns a deep link to the script index', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response({ favorites: [], pinned: [] })));
+  const partial = WIKI_SCRIPTS.find(script => script.name === '窃窃私语')!;
+  history.replaceState({}, '', `#wiki/scripts/${partial.id}`);
+  openWiki();
+  const missing = await screen.findByRole('button', { name: '失忆者：当前版本未收录此角色。' }, { timeout: 5000 });
+  expect(missing.hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: /收藏/ })).toBeNull();
+  expect(screen.getByRole('link', { name: '查看剧本来源' }).getAttribute('href')).toBe(partial.source);
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  expect(location.hash).toBe('#wiki/scripts');
+  expect(screen.queryByRole('button', { name: '收藏游园惊梦' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '查看游园惊梦的剧本详情' }));
+  await screen.findByRole('heading', { name: '游园惊梦', level: 1 });
+  expect(screen.queryByText(/\d+–\d+ 人/)).toBeNull();
+  expect(screen.queryByRole('list', { name: '首夜行动顺序' })).toBeNull();
 });
 
 it('keeps an experimental role readable through the existing avatar error fallback', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react';
-import { CATEGORY_NAMES, ROLES as GAME_ROLES, SCRIPTS } from '../../shared/roles/catalog';
+import { BASE_SCRIPTS, CATEGORY_NAMES, ROLES as GAME_ROLES, WIKI_SCRIPTS } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -9,8 +9,11 @@ import { MotionTabs } from '../../shared/motion';
 import { pushView, replaceView } from '../../shared/viewHistory';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
+import { ScriptWikiIndex } from './ScriptWikiIndex';
+import { ScriptWikiPage } from './ScriptWikiPage';
+import { useScriptPreferences } from '../scripts/useScriptPreferences';
 import { KNOWLEDGE_VERSION, readFull, wikiAbilityText, wikiRoleTitle, type RuleArticle } from '@ticktale/content/knowledge/full';
-import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
+import { wikiRoleHash, wikiRoleIdFromHash, wikiRoleSectionFromHash, wikiScriptHash, wikiScriptIdFromHash, wikiTabFromHash, wikiTabHash } from './wikiLinks';
 import type { WikiTab } from './wikiLinks';
 import './wiki.css';
 
@@ -18,21 +21,24 @@ const normalize = (value: string) => value.normalize('NFC').toLowerCase().replac
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
 const scriptLabelByRoleId = new Map<string, string>(
   GAME_ROLES.map(role => {
-    const label = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
+    const label = BASE_SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
     return [role.id, label || '实验性角色'];
   }),
 );
 const ROLES = GAME_ROLES.map(role => ({ ...role, name: wikiRoleTitle(role.id), text: wikiAbilityText(role.id) }));
 const isEvilCategory = (category: Category) => category === 'minion' || category === 'demon';
 
-export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void }) {
+export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void; onHome?(): void; offline?: boolean }) {
   const searchId = useId();
   const searchHintId = useId();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
-  const [tab, setTab] = useState<WikiTab>(() => wikiTabFromHash() ?? 'roles');
-  const [selectedId, setSelectedId] = useState<string | null>(() => wikiRoleIdFromHash());
-  const [roleSection, setRoleSection] = useState(() => wikiRoleSectionFromHash());
+  const [hash, setHash] = useState(() => location.hash);
+  const tab = wikiTabFromHash(hash) ?? 'roles';
+  const selectedId = wikiRoleIdFromHash(hash);
+  const scriptId = wikiScriptIdFromHash(hash);
+  const selectedScript = WIKI_SCRIPTS.find(script => script.id === scriptId);
+  const favorites = useScriptPreferences(tab === 'scripts' && !offline);
   const filtered = useMemo(() => {
     const needle = normalize(query);
     return ROLES.filter(role => (category === 'all' || role.category === category)
@@ -44,9 +50,9 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
   const selectedRole = ROLES.find(role => role.id === selectedId);
   const [articlesByTab, setArticlesByTab] = useState<Partial<Record<WikiTab, RuleArticle>>>({});
   const [failedArticle, setFailedArticle] = useState<string | null>(null);
-  const article = tab === 'roles' ? null : (articlesByTab[tab] ?? null);
+  const article = articlesByTab[tab];
   useEffect(() => {
-    if (tab === 'roles' || articlesByTab[tab]) return;
+    if (tab === 'roles' || tab === 'scripts' || articlesByTab[tab]) return;
     let active = true;
     setFailedArticle(null);
     void readFull(KNOWLEDGE_VERSION, tab, 'article').then(result => {
@@ -59,9 +65,7 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
 
   useEffect(() => {
     const sync = () => {
-      setSelectedId(wikiRoleIdFromHash());
-      setRoleSection(wikiRoleSectionFromHash());
-      setTab(wikiTabFromHash() ?? 'roles');
+      setHash(location.hash);
       window.scrollTo({ top: 0, behavior: 'instant' });
     };
     window.addEventListener('hashchange', sync);
@@ -74,40 +78,39 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
 
   function openRole(roleId: string) {
     pushView({ accountPage: 'wiki', roleId }, wikiRoleHash(roleId));
-    setTab('roles');
-    setSelectedId(roleId);
-    setRoleSection(null);
+    setHash(location.hash);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  // 无应用内上一页（深链/刷新）时的兜底：替换当前条目回到索引，避免与索引的“返回上一页”互相弹跳。
-  function backToIndex() {
-    replaceView({ accountPage: 'wiki' }, wikiTabHash('roles'));
-    setTab('roles');
-    setSelectedId(null);
+  function openScript(scriptId: string) {
+    pushView({ accountPage: 'wiki', scriptId }, wikiScriptHash(scriptId));
+    setHash(location.hash);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   // 切换百科顶部栏目只替换当前历史条目，避免“返回上一页”在几个 Tab 之间来回打转。
   function openTab(next: WikiTab) {
     replaceView({ accountPage: 'wiki', wikiTab: next }, wikiTabHash(next));
-    setTab(next);
-    setSelectedId(null);
-    if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'instant' });
+    setHash(location.hash);
+    if (selectedRole || selectedScript || window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={roleSection} onBack={backToIndex} onHome={onHome} />;
+  if (selectedRole) return <RoleWikiPage key={selectedRole.id} role={selectedRole} section={wikiRoleSectionFromHash(hash)} onBack={() => openTab('roles')} onHome={onHome} />;
+  if (selectedScript) return <ScriptWikiPage key={selectedScript.id} script={selectedScript} favorites={favorites} onOpenRole={openRole} onBack={() => openTab('scripts')} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
     {onBack && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
     <div className="wiki-heading">
       <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
       <h1>钟楼百科</h1>
-      <p className="muted">{`${ROLES.length} 个角色 · 三套基础剧本及实验性角色`}</p>
+      <p className="muted">{`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`}</p>
     </div>
     <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
       <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
         角色索引<span>{ROLES.length}</span>
+      </button>
+      <button type="button" role="tab" id="wiki-tab-scripts" aria-controls="wiki-panel" aria-selected={tab === 'scripts'} tabIndex={tab === 'scripts' ? 0 : -1} onClick={() => openTab('scripts')}>
+        剧本图鉴<span>{WIKI_SCRIPTS.length}</span>
       </button>
       <button type="button" role="tab" id="wiki-tab-rules" aria-controls="wiki-panel" aria-selected={tab === 'rules'} tabIndex={tab === 'rules' ? 0 : -1} onClick={() => openTab('rules')}>
         规则概要
@@ -117,7 +120,8 @@ export function WikiPage({ onBack, onHome }: { onBack?(): void; onHome?(): void 
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
-      {article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
+      {tab === 'scripts' ? <ScriptWikiIndex favorites={favorites} onOpenScript={openScript} />
+      : article ? <RuleWikiArticle article={article} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
         <div className="wiki-toolbar">
           <div className="wiki-search-box">
             <label className="sr-only" htmlFor={searchId}>搜索角色</label>

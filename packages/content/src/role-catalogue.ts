@@ -42,6 +42,7 @@ export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescript
 ));
 
 export { editionRoles } from './edition-roles.js';
+export { baseScriptIds, builtInScripts, type BuiltInScript } from './built-in-scripts.js';
 export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-09.1';
 
 const byId = new Map(allRoleDescriptions.map(row => [row.id.toLowerCase(), row]));

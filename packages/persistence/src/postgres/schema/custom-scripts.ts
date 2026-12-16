@@ -1,8 +1,18 @@
 import type { AccountId, RoleId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
 import { bigint, check, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { accounts } from './accounts.js';
 
 const SAFE_INTEGER = sql`9007199254740991`;
+
+/** 每个账号一行，数组保留用户排序。没有行时由服务层提供默认偏好。 */
+export const accountScriptPreferences = pgTable('account_script_preferences', {
+  accountId: text('account_id').$type<AccountId>().primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  favorites: text('favorites').array().notNull(),
+  pinned: text('pinned').array().notNull(),
+}, (table) => [
+  check('account_script_preferences_pins', sql`cardinality(${table.pinned}) <= 6 and ${table.pinned} <@ ${table.favorites}`),
+]);
 
 /**
  * 账号编排的自定义剧本本体。内容只存一份，账号通过 custom_script_refs 持有

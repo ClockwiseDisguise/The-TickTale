@@ -1,7 +1,8 @@
+import { baseScriptIds, builtInScripts } from '@ticktale/content/roles';
 import {
   createCustomScriptRequestSchema, customScriptListQuerySchema, customScriptListResponseSchema,
-  customScriptResponseSchema, importCustomScriptResponseSchema, updateCustomScriptRequestSchema,
-  type CreateCustomScriptRequest, type CustomScriptListQuery, type UpdateCustomScriptRequest,
+  customScriptResponseSchema, importCustomScriptResponseSchema, saveScriptPreferencesSchema, scriptPreferencesSchema, updateCustomScriptRequestSchema,
+  type CreateCustomScriptRequest, type CustomScriptListQuery, type SaveScriptPreferences, type UpdateCustomScriptRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import { authenticate, guardRateLimitKey, parseBody, pathIdentifier, sendJson, type RouteRequest } from '../context.js';
@@ -11,6 +12,7 @@ import type { RateLimiter } from '../rate-limit.js';
 
 const SCRIPT_ITEM = /^\/api\/scripts\/([^/]+)$/;
 const SCRIPT_IMPORT = /^\/api\/scripts\/([^/]+)\/import$/;
+const builtInIds = new Set<string>(builtInScripts.map(script => script.id));
 
 /** 只把分页字段转成数字；重复 query 参数按 400 拒绝，避免取值不确定。 */
 function queryObject(url: URL): Record<string, unknown> {
@@ -39,6 +41,20 @@ export async function handleScriptsRoutes(
   if (path !== '/api/scripts' && !path.startsWith('/api/scripts/')) return false;
   const actor = await authenticate(req, deps);
   guardRateLimitKey(limiter, `scripts:${actor.id}`);
+
+  if (path === '/api/scripts/preferences') {
+    if (method === 'GET') {
+      sendJson(res, 200, scriptPreferencesSchema.parse(await deps.customScripts.getPreferences(actor.id, baseScriptIds)));
+      return true;
+    }
+    if (method === 'PUT') {
+      const { previous, ...input } = parseScriptBody<SaveScriptPreferences>(saveScriptPreferencesSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      const saved = await deps.customScripts.savePreferences(actor.id, input, builtInIds, previous);
+      sendJson(res, 200, scriptPreferencesSchema.parse(saved));
+      return true;
+    }
+    return false;
+  }
 
   if (path === '/api/scripts' && method === 'GET') {
     const input = parseBody<CustomScriptListQuery>(customScriptListQuerySchema, queryObject(url));

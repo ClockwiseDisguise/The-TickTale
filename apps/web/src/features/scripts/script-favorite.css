@@ -1,0 +1,2 @@
+.icon-button.script-favorite { width: 40px; height: 40px; flex: none; }
+.icon-button.script-favorite[aria-pressed="true"] { color: var(--gold); }

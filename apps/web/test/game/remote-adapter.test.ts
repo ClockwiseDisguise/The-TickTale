@@ -1195,7 +1195,7 @@ it.each([0, 1])('submits numeric outsider adjustment %i without adding a script 
     });
   }
   render(createElement(Workbench));
-  const scriptChoices = within(screen.getByRole('heading', { name: '选择剧本' }).closest('section')!).getAllByRole('button');
+  const scriptChoices = within(screen.getByRole('group', { name: '常用剧本' })).getAllByRole('button');
   expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
   expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];

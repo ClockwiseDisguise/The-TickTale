@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
 import { officialCharacters } from '@ticktale/characters';
 import { normalizeRoleId, scriptInteractions } from '../../../shared/roles/scriptInteractions';
-import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role } from '../../../shared/roles/catalog';
+import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role, type ScriptPreset } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionIcon } from '../night/ActionIcon';
 import { FactionRoleName, roleTone } from '../text/GameText';
@@ -17,7 +17,22 @@ interface NightOrderNode {
   tone?: 'good' | 'evil';
 }
 
-export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, onToggleCategory }: { snapshot: RoomSnapshot; selection: Selection | null; choose(id: string): void; collapsedCategories?: Category[]; onToggleCategory?(category: Category): void }) {
+interface ScriptInfoSnapshot {
+  script: Pick<ScriptPreset, 'id' | 'name' | 'minPlayers' | 'maxPlayers' | 'roles'> | null;
+  roles: readonly (Role | Pick<RoomSnapshot['roles'][number], 'icon' | 'name' | 'team'>)[];
+  interactionRules?: RoomSnapshot['interactionRules'];
+}
+
+type ScriptInfoProps<T extends ScriptInfoSnapshot> = {
+  snapshot: T;
+  collapsedCategories?: Category[];
+  onToggleCategory?(category: Category): void;
+} & (
+  | { selection: Selection | null; choose(id: string): void; onOpenRole?: never }
+  | { selection?: never; choose?: never; onOpenRole(id: string): void }
+);
+
+export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, choose, collapsedCategories, onToggleCategory, onOpenRole }: ScriptInfoProps<T>) {
   const script = snapshot.script; const [localCollapsed, setLocalCollapsed] = useState<Category[]>([]);
   const [jinxesCollapsed, setJinxesCollapsed] = useState(false);
   const [orderCollapsed, setOrderCollapsed] = useState(false);
@@ -27,11 +42,12 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     else setLocalCollapsed(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category]);
   };
   const groupId = useId();
+  const availableRoles = useMemo(() => snapshot.roles.map(role => 'category' in role ? role : roleById(role.icon)
+    ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` }),
+  [snapshot.roles]);
   const nightOrder = useMemo(() => {
     if (!script) return { firstNight: [] as NightOrderNode[], otherNights: [] as NightOrderNode[] };
-    const scriptRoles = snapshot.roles
-      .filter(role => script.roles.includes(role.icon))
-      .map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
+    const scriptRoles = availableRoles.filter(role => script.roles.includes(role.id));
     const byKey = new Map(scriptRoles.map(role => [normalizeRoleId(role.id), role]));
     const firstNight: NightOrderNode[] = [{ id: '__recognition', label: '邪恶互认', order: 15, tone: 'evil' }];
     const otherNights: NightOrderNode[] = [];
@@ -48,15 +64,18 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
     firstNight.sort((a, b) => a.order - b.order);
     otherNights.sort((a, b) => a.order - b.order);
     return { firstNight, otherNights };
-  }, [script, snapshot.roles]);
+  }, [script, availableRoles]);
   const jinxes = useMemo(() => scriptInteractions(script?.roles ?? [], snapshot.interactionRules?.rules),
     [script, snapshot.interactionRules]);
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色与能力列表将在此展示。</p></div>;
-  const roles = snapshot.roles.filter(role => (script.roles.includes(role.icon) || (selection?.kind === 'roles' && selection.eligible.includes(role.icon)))).map(role => roleById(role.icon) ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` });
+  const roles = availableRoles.filter(role => script.roles.includes(role.id) || (selection?.kind === 'roles' && selection.eligible.includes(role.id)));
   const card = (role: Role) => {
-    const selecting = selection?.kind === 'roles'; const eligible = !selecting || canPick(selection, role.id); const selected = selection?.selected.includes(role.id);
-    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => selecting && choose(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>
-      <RoleIcon role={role} /><span className="script-role__identity"><strong><FactionRoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
+    const selecting = selection?.kind === 'roles';
+    const eligible = onOpenRole ? !!roleById(role.id) : !selecting || canPick(selection, role.id);
+    const selected = selection?.selected.includes(role.id);
+    const activate = selecting ? choose : onOpenRole;
+    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => activate?.(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>
+      <RoleIcon role={role.icon ? role : undefined} /><span className="script-role__identity"><strong><FactionRoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };
   const renderOrderRow = (label: string, items: NightOrderNode[]) => (
@@ -75,7 +94,7 @@ export function ScriptInfo({ snapshot, selection, choose, collapsedCategories, o
   const artwork = scriptById(script.id)?.icon ?? CUSTOM_SCRIPT_ICON;
   const jinxContentId = `${groupId}-jinxes`;
   const orderContentId = `${groupId}-night-order`;
-  return <div className="script-info"><div className="script-info__heading"><img src={artwork} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>
+  return <div className="script-info">{!onOpenRole && <div className="script-info__heading"><img src={artwork} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>}
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;

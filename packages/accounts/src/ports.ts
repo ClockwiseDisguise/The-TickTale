@@ -256,6 +256,11 @@ export interface CustomScriptRef {
   readonly createdAt: number;
 }
 
+export interface ScriptPreferencesRecord {
+  readonly favorites: readonly string[];
+  readonly pinned: readonly string[];
+}
+
 export interface CustomScriptListOptions {
   readonly offset: number;
   readonly limit: number;
@@ -297,6 +302,12 @@ export type UpdateCustomScriptResult =
  * 保证归零删除与写时复制不会互相踩踏。
  */
 export interface CustomScriptRepository {
+  /** 未设置时返回 undefined，显式清空后保留空数组。 */
+  getPreferences(accountId: AccountId): Promise<ScriptPreferencesRecord | undefined>;
+  /** 原子检查所有非内置收藏的持有权并整体替换。移除与写时复制在各自的事务内同步维护偏好。 */
+  savePreferences(
+    accountId: AccountId, preferences: ScriptPreferencesRecord, builtInIds: ReadonlySet<string>, previous?: ScriptPreferencesRecord,
+  ): Promise<'saved' | 'forbidden' | 'conflict'>;
   /** 当前账号持有引用的剧本，按更新时间倒序；refCount 为引用总量。 */
   listMine(accountId: AccountId, options: CustomScriptListOptions): Promise<readonly CustomScriptSummary[]>;
   /** 任意登录账号可按 id 读取，不要求持有引用。 */

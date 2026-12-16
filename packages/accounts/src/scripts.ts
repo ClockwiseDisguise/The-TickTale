@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccountId, RoleId } from '@ticktale/core';
 import { AccountError } from './errors.js';
 import type {
-  AccountRepository, CustomScriptRecord, CustomScriptRepository, CustomScriptSummary,
+  AccountRepository, CustomScriptRecord, CustomScriptRepository, CustomScriptSummary, ScriptPreferencesRecord,
 } from './ports.js';
 
 /** 单账号最多持有的剧本引用数（创建与导入都计入）；写时复制净引用数不变。 */
@@ -58,6 +58,10 @@ export interface CustomScriptServiceDeps {
 }
 
 export interface CustomScriptService {
+  getPreferences(accountId: AccountId, baseIds: readonly string[]): Promise<ScriptPreferencesRecord>;
+  savePreferences(
+    accountId: AccountId, preferences: ScriptPreferencesRecord, builtInIds: ReadonlySet<string>, previous?: ScriptPreferencesRecord,
+  ): Promise<ScriptPreferencesRecord>;
   /** 当前账号持有引用的剧本，按更新时间倒序。 */
   listMine(accountId: AccountId, input?: CustomScriptListInput): Promise<CustomScriptListPage>;
   /** 任意登录账号可按 id 查看，不要求持有引用。 */
@@ -104,6 +108,22 @@ export function createCustomScriptService(deps: CustomScriptServiceDeps): Custom
   }
 
   return {
+    async getPreferences(accountId, baseIds) {
+      return await deps.repository.getPreferences(accountId) ?? { favorites: [...baseIds], pinned: [...baseIds] };
+    },
+
+    async savePreferences(accountId, input, builtInIds, previous) {
+      const favorites = [...input.favorites];
+      const pinned = [...input.pinned];
+      const ids = new Set(favorites);
+      if (ids.size !== favorites.length || pinned.length > 6 || new Set(pinned).size !== pinned.length
+        || !pinned.every(id => ids.has(id))) throw invalidScript();
+      const status = await deps.repository.savePreferences(accountId, { favorites, pinned }, builtInIds, previous);
+      if (status === 'conflict') throw new AccountError('version-conflict', 'script preferences changed');
+      if (status === 'forbidden') throw new AccountError('script-forbidden', 'not holding this script');
+      return { favorites, pinned };
+    },
+
     async listMine(accountId, input = {}) {
       const offset = input.offset ?? 0;
       const limit = input.limit ?? 20;

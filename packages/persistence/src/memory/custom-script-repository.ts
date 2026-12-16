@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   CreateCustomScriptResult, CustomScriptRecord, CustomScriptRepository, CustomScriptSummary,
-  ImportCustomScriptResult, RemoveCustomScriptRefResult, UpdateCustomScriptInput, UpdateCustomScriptResult,
+  ImportCustomScriptResult, RemoveCustomScriptRefResult, ScriptPreferencesRecord, UpdateCustomScriptInput, UpdateCustomScriptResult,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 
@@ -14,6 +15,16 @@ const clone = (script: CustomScriptRecord): CustomScriptRecord => ({ ...script, 
 export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
   const scripts = new Map<string, CustomScriptRecord>();
   const refs = new Map<string, { scriptId: string; accountId: AccountId; createdAt: number }>();
+  const preferences = new Map<AccountId, ScriptPreferencesRecord>();
+
+  function replacePreference(accountId: AccountId, scriptId: string, copyId?: string) {
+    const current = preferences.get(accountId);
+    if (!current?.favorites.includes(scriptId)) return;
+    const replace = (ids: readonly string[]) => copyId === undefined
+      ? ids.filter(id => id !== scriptId)
+      : ids.map(id => id === scriptId ? copyId : id);
+    preferences.set(accountId, { favorites: replace(current.favorites), pinned: replace(current.pinned) });
+  }
 
   const countRefs = (scriptId: string): number => {
     let count = 0;
@@ -29,6 +40,17 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
     ({ script: clone(script), refCount: countRefs(script.id) });
 
   return {
+    async getPreferences(accountId) {
+      const current = preferences.get(accountId);
+      return current && structuredClone(current);
+    },
+    async savePreferences(accountId, input, builtInIds, previous) {
+      const current = preferences.get(accountId);
+      if (previous && current && !isDeepStrictEqual(previous, current)) return 'conflict';
+      if (input.favorites.some(id => !builtInIds.has(id) && !refs.has(keyOf(id, accountId)))) return 'forbidden';
+      preferences.set(accountId, structuredClone(input));
+      return 'saved';
+    },
     async listMine(accountId, options) {
       return [...refs.values()]
         .filter((ref) => ref.accountId === accountId)
@@ -60,6 +82,7 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
     async removeRef(scriptId, accountId): Promise<RemoveCustomScriptRefResult> {
       if (!scripts.has(scriptId)) return 'not-found';
       if (!refs.delete(keyOf(scriptId, accountId))) return 'absent';
+      replacePreference(accountId, scriptId);
       if (countRefs(scriptId) === 0) scripts.delete(scriptId);
       return 'removed';
     },
@@ -96,6 +119,7 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
       scripts.set(copy.id, copy);
       refs.delete(keyOf(input.scriptId, input.accountId));
       refs.set(keyOf(copy.id, input.accountId), { scriptId: copy.id, accountId: input.accountId, createdAt: input.updatedAt });
+      replacePreference(input.accountId, input.scriptId, copy.id);
       return { status: 'copied', script: clone(copy), refCount: 1 };
     },
     async hasRef(scriptId, accountId) {

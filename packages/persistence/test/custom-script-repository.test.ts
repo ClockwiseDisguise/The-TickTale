@@ -1,4 +1,4 @@
-import type { CustomScriptRecord } from '@ticktale/accounts';
+import type { CustomScriptRecord, CustomScriptRepository } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createInMemoryCustomScriptRepository, createPostgresCustomScriptRepository } from '../src/index.js';
@@ -21,7 +21,47 @@ const script = (id: string, overrides: Partial<CustomScriptRecord> = {}): Custom
 
 const LIMIT = 50;
 
+async function checkPreferenceLifecycle(repository: CustomScriptRepository) {
+  const alice = account('alice');
+  const bob = account('bob');
+  const builtIn = new Set(['tb', 'snv']);
+  const prefs = { favorites: ['tb', 'shared', 'snv'], pinned: ['snv', 'shared'] };
+  expect(await repository.getPreferences(alice)).toBeUndefined();
+  await repository.create(script('shared'), LIMIT);
+  expect(await repository.savePreferences(alice, prefs, builtIn)).toBe('saved');
+  const stale = { favorites: ['tb'], pinned: ['tb'] };
+  expect(await repository.savePreferences(alice, stale, builtIn, stale)).toBe('conflict');
+  expect(await repository.savePreferences(alice, prefs, builtIn, prefs)).toBe('saved');
+  expect(await repository.savePreferences(bob, prefs, builtIn)).toBe('forbidden');
+  expect(await repository.getPreferences(bob)).toBeUndefined();
+
+  await repository.importRef('shared', bob, 1_100, LIMIT);
+  expect(await repository.savePreferences(bob, prefs, builtIn)).toBe('saved');
+  const snapshot = await repository.getPreferences(bob);
+  Object.assign(snapshot!.favorites, { 0: 'mutated' });
+  expect(await repository.getPreferences(bob)).toEqual(prefs);
+
+  await repository.update({
+    scriptId: 'shared', accountId: bob, name: '副本', roles: ['imp'],
+    minPlayers: 5, maxPlayers: 6, updatedAt: 2_000, copyId: 'fork',
+  });
+  const fork = { favorites: ['tb', 'fork', 'snv'], pinned: ['snv', 'fork'] };
+  expect(await repository.savePreferences(bob, prefs, builtIn)).toBe('forbidden');
+  expect(await repository.getPreferences(bob)).toEqual(fork);
+  expect(await repository.getPreferences(alice)).toEqual(prefs);
+
+  await Promise.all([repository.removeRef('fork', bob), repository.savePreferences(bob, fork, builtIn)]);
+  expect(await repository.getPreferences(bob)).toEqual({ favorites: ['tb', 'snv'], pinned: ['snv'] });
+  const empty = { favorites: [], pinned: [] };
+  expect(await repository.savePreferences(bob, empty, builtIn)).toBe('saved');
+  expect(await repository.getPreferences(bob)).toEqual(empty);
+}
+
 describe('custom script repositories', () => {
+  it('maintains ordered preferences with in-memory references', async () => {
+    await checkPreferenceLifecycle(createInMemoryCustomScriptRepository());
+  });
+
   it('keeps the in-memory adapter consistent with the reference lifecycle', async () => {
     const repository = createInMemoryCustomScriptRepository();
     const original = script('script-1');
@@ -45,9 +85,20 @@ describe('custom script repositories', () => {
     let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
     beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
     beforeEach(async () => {
-      await database.client.exec('TRUNCATE TABLE custom_script_refs, custom_scripts');
+      await database.client.exec('TRUNCATE TABLE account_script_preferences, custom_script_refs, custom_scripts');
     });
     afterAll(async () => { await database?.client.close(); });
+
+    it('persists preferences through edits and removals, scoped to the account', async () => {
+      await database.client.exec(`
+        INSERT INTO accounts (id, username, email, display_name, password_hash, status, created_at)
+        VALUES ('alice', 'alice', 'alice@example.com', 'Alice', 'test', 'active', 1000),
+               ('bob', 'bob', 'bob@example.com', 'Bob', 'test', 'active', 1000)
+      `);
+      await checkPreferenceLifecycle(createPostgresCustomScriptRepository(database.db));
+      const reopened = createPostgresCustomScriptRepository(database.db);
+      expect((await reopened.getPreferences(account('alice')))?.pinned).toEqual(['snv', 'shared']);
+    });
 
     it('creates the script and the creator reference in one transaction', async () => {
       const repository = createPostgresCustomScriptRepository(database.db);

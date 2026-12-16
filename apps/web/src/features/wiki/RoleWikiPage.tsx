@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { OfficialWikiAdvice, RoleFlavor } from './OfficialWikiAdvice';
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
-import { CATEGORY_NAMES, SCRIPTS } from '../../shared/roles/catalog';
+import { BASE_SCRIPTS, CATEGORY_NAMES } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { roleSourceUrl, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
@@ -23,7 +23,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome }: {
   const role = { ...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id) };
   const source = ROLE_WIKI_SOURCES[role.id];
   const sourceUrl = roleSourceUrl(role.id);
-  const scripts = SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
+  const scripts = BASE_SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
     { id: 'overview', label: '角色简介', title: '角色简介', description: '定位与能力概述', anchor: source?.sections.overview },
     { id: 'examples', label: '范例', title: '范例', description: '典型对局结算举例', anchor: source?.sections.examples },

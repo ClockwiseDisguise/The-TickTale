@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { CustomScriptDto } from '@ticktale/protocol';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { CustomScriptDto, ScriptPreferences } from '@ticktale/protocol';
+import { publicRoleAssetId } from '@ticktale/content/roles';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
@@ -14,7 +16,21 @@ const script = (over: Partial<CustomScriptDto> = {}): CustomScriptDto => ({
   minPlayers: 5, maxPlayers: 15, creatorId: 'p1', creatorDisplayName: '夜行客', refCount: 1, derivedFromId: null,
   createdAt: 1, updatedAt: 1, held: true, ...over,
 });
-const library = (items: CustomScriptDto[]) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items }), { status: 200 })));
+beforeAll(mockDialogMethods);
+function library(items: CustomScriptDto[], prefs?: ScriptPreferences) {
+  const ids = ['tb', 'bmr', 'snv', ...items.map(item => item.id)];
+  let saved = prefs ?? { favorites: ids, pinned: ids.slice(0, 6) };
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
+    if (path !== '/api/scripts/preferences') return Response.json({ items });
+    if (init.method === 'PUT') {
+      const { previous, ...next } = JSON.parse(String(init.body));
+      if (JSON.stringify(previous) !== JSON.stringify(saved)) return Response.json({}, { status: 409 });
+      saved = next;
+    }
+    return Response.json(saved);
+  }));
+  return () => saved;
+}
 const hostPanel = (snapshot = hostSnapshot({ phase: 'setup' }), send = vi.fn(() => true)) => {
   render(<SettingsPanel snapshot={snapshot} room={room} send={send} begin={() => {}} now={0} confirm={(_title, _body, action) => action()} distribute={() => {}} />);
   return send;
@@ -38,6 +54,17 @@ it('marks the selected library script from the room snapshot', async () => {
   hostPanel({ ...base, scriptId: 'script-9', script: { id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Empath'], minPlayers: 5, maxPlayers: 15 } });
   expect((await screen.findByRole('button', { name: /鸦影镇/ })).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: /暗流涌动/ }).getAttribute('aria-pressed')).toBe('false');
+});
+
+it('can replace a room copy after a held script was edited under its existing id', async () => {
+  library([script()]);
+  const send = hostPanel(hostSnapshot({ phase: 'setup', scriptId: 'script-9', script: {
+    id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Butler'], minPlayers: 5, maxPlayers: 15,
+  } }));
+  const card = await screen.findByRole('button', { name: '鸦影镇' });
+  expect(card.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(card);
+  expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'script-9', roles: script().roles }) });
 });
 
 it('explains why a library script whose roles are unregistered or disabled cannot be chosen', async () => {
@@ -65,12 +92,77 @@ it('selects a library script for an AI host as well', async () => {
 it('explains an empty or unreadable library without hiding the built-in scripts', async () => {
   library([]);
   const { unmount } = render(<PublicSetupPanel snapshot={playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true })} send={() => true} />);
+  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
   expect(await screen.findByText('剧本库暂无剧本，可在剧本工坊新建或按 id 导入。')).toBeTruthy();
   unmount();
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('网络不可用'); }));
   render(<PublicSetupPanel snapshot={playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true })} send={() => true} />);
   expect(await screen.findByText('剧本库读取失败：网络不可用')).toBeTruthy();
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
+});
+
+it('persists reordering, limits quick picks to six and keeps removed scripts in favorites', async () => {
+  const pinned = ['tb', 'bmr', 'snv', 'ngj', 'afff', 'over-the-river'];
+  const favorites = [...pinned, 'script-9'];
+  const saved = library([script()], { favorites, pinned });
+  const send = hostPanel();
+  await screen.findByRole('button', { name: '无上愉悦' });
+  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
+  const add = screen.getByRole<HTMLButtonElement>('button', { name: '加入常用鸦影镇' });
+  expect(add.disabled).toBe(true);
+  fireEvent.keyDown(screen.getByRole('button', { name: /黯月初升，第2位/ }), { key: 'ArrowUp' });
+  const remove = screen.getByRole<HTMLButtonElement>('button', { name: '移出常用暗流涌动' });
+  await waitFor(() => expect(remove.disabled).toBe(false));
+  expect(saved().pinned.slice(0, 2)).toEqual(['bmr', 'tb']);
+  fireEvent.click(remove);
+  await waitFor(() => expect(add.disabled).toBe(false));
+  fireEvent.click(add);
+  await waitFor(() => expect(saved()).toEqual({ favorites, pinned: ['bmr', 'snv', 'ngj', 'afff', 'over-the-river', 'script-9'] }));
+  expect(send).not.toHaveBeenCalled();
+  cleanup();
+  hostPanel();
+  await screen.findByRole('button', { name: '鸦影镇' });
+  const quick = screen.getByRole('group', { name: '常用剧本' });
+  expect(within(quick).getAllByRole('button').map(node => node.textContent)).toEqual(['黯月初升', '梦殒春宵', '无上愉悦', '愚者欢宴', 'Over the River', '鸦影镇']);
+  expect(screen.getByText('当前剧本 · 暗流涌动')).toBeTruthy();
+});
+
+it('selects the entire official script from search without changing quick picks', async () => {
+  const saved = library([]);
+  const all = ROLES.map(role => ({ id: publicRoleAssetId(role.id), icon: role.id, team: role.category, name: role.name, enabled: true }));
+  const send = hostPanel(hostSnapshot({ phase: 'setup', roles: all }));
+  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '愉悦' } });
+  fireEvent.click(await screen.findByRole('button', { name: '选用无上愉悦' }));
+  expect(send).toHaveBeenCalledWith({ type: 'script', script: {
+    id: 'ngj', name: '无上愉悦', minPlayers: 5, maxPlayers: 6, roles: expect.arrayContaining([
+      'clockmaker', 'investigator', 'empath', 'chambermaid', 'artist', 'sage', 'drunk', 'klutz', 'scarlet-woman', 'baron', 'imp',
+    ]),
+  } });
+  expect(saved().pinned).toEqual(['tb', 'bmr', 'snv']);
+});
+
+it('refreshes on conflict instead of overwriting favorites saved from another page', async () => {
+  const saved = library([script()]);
+  hostPanel();
+  await screen.findByRole('button', { name: '鸦影镇' });
+  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
+  saved().favorites.push('ngj');
+  fireEvent.click(screen.getByRole('button', { name: '移出常用鸦影镇' }));
+  expect(await screen.findByText(/其他页面已修改/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: '加入常用无上愉悦' })).toBeTruthy();
+  expect(saved().pinned).toContain('script-9');
+});
+
+it('rolls back an unsuccessful write instead of presenting the new order as saved', async () => {
+  library([script()]);
+  hostPanel();
+  await screen.findByRole('button', { name: '鸦影镇' });
+  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('网络不可用'));
+  fireEvent.click(screen.getByRole('button', { name: '移出常用鸦影镇' }));
+  expect(await screen.findByText(/保存失败/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: '移出常用鸦影镇' })).toBeTruthy();
 });
 
 it('shows the custom script artwork and player range for an unknown script id', () => {

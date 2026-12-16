@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { ChevronRight, Plus } from 'lucide-react';
+import { publicRoleAssetId } from '@ticktale/content/roles';
+import type { CustomScriptDto, ScriptDto } from '@ticktale/protocol';
+import { BASE_SCRIPTS, CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { Modal } from '../../../shared/ui/Modal';
+import { notify } from '../../../shared/ui/useToast';
+import { ScriptFavoriteButton } from '../../scripts/ScriptFavoriteButton';
+import { useScriptPreferences } from '../../scripts/useScriptPreferences';
+import type { RoomSnapshot } from '../model';
+import { ScriptOrder } from './ScriptOrder';
+import './script-picker.css';
+
+type Option = ScriptDto & { icon: string; unavailable: string };
+type PickerProps = {
+  snapshot: RoomSnapshot;
+  mode: 'storyteller' | 'ai';
+  compact: boolean;
+  disabled: boolean;
+  library?: CustomScriptDto[];
+  libraryError: string;
+  onSelect(script: ScriptDto): void;
+};
+
+function scriptOptions({ snapshot, mode, library }: PickerProps): Option[] {
+  const enabled = snapshot.roles.filter(role => role.enabled);
+  const presets = SCRIPTS.map(({ id, name, icon, minPlayers, maxPlayers, roles: roster, kind }) => {
+    const roles = enabled.filter(role => roster.includes(role.icon)).map(role => role.id);
+    const available = mode === 'ai' ? roster.every(role => snapshot.network.enabledRoleIds.includes(role))
+      : kind === 'base' ? roles.length > 0 : roles.length === roster.length;
+    const unavailable = available ? '' : !roles.length ? `《${name}》的角色全部被禁用，无法选择。`
+      : `《${name}》包含已禁用的角色，无法选择。`;
+    return { id, name, icon, roles, minPlayers, maxPlayers, unavailable };
+  });
+  const custom = library?.map(({ id, name, roles, minPlayers, maxPlayers }) => ({
+    id, name, roles, minPlayers, maxPlayers, icon: CUSTOM_SCRIPT_ICON,
+    unavailable: roles.every(roleId => enabled.some(role => role.id === roleId)) ? ''
+      : `《${name}》包含当前版本未注册或已禁用的角色，无法选择。`,
+  }));
+  return [...presets, ...(custom ?? [])];
+}
+
+// 工坊独占的剧本可原地编辑。房间快照仍保留上一次选用时的角色和人数。
+function currentOption(script: RoomSnapshot['script'], byId: Map<string, Option>) {
+  if (!script) return;
+  const id = scriptById(script.id)?.id ?? script.id;
+  const option = byId.get(id);
+  if (!option || option.name !== script.name || option.minPlayers !== script.minPlayers || option.maxPlayers !== script.maxPlayers) return;
+  const roles = new Set(script.roles.map(publicRoleAssetId));
+  if (roles.size === option.roles.length && option.roles.every(role => roles.has(role))) return id;
+}
+
+export function ScriptPicker(props: PickerProps) {
+  const { snapshot, compact, disabled, library, libraryError, onSelect } = props;
+  const { preferences, saving, error, save, retry } = useScriptPreferences(true);
+  const [page, setPage] = useState<'all' | 'manage'>();
+  const [query, setQuery] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const options = scriptOptions(props);
+  const byId = new Map(options.map(option => [option.id, option]));
+  const selectedId = currentOption(snapshot.script, byId);
+  const pinned = preferences?.pinned ?? BASE_SCRIPTS.map(script => script.id);
+  const quick = pinned.flatMap(id => byId.get(id) ?? []);
+  const favorites = preferences?.favorites ?? [];
+  const otherFavorites = favorites.filter(id => !pinned.includes(id)).flatMap(id => byId.get(id) ?? []);
+  const matches = options.filter(option => (!favoritesOnly || favorites.includes(option.id))
+    && option.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const complete = quick.length === pinned.length;
+  function updatePins(ids: string[]) {
+    if (preferences && complete) save({ ...preferences, pinned: ids });
+  }
+  function showAll() {
+    setQuery('');
+    setFavoritesOnly(false);
+    setPage('all');
+  }
+  function choose({ icon, unavailable, ...script }: Option) {
+    if (unavailable) return notify(unavailable, 'info');
+    setPage(undefined);
+    if (script.id !== selectedId) onSelect(script);
+  }
+  const manageButton = <button type="button" className="text-button setup-tool" onClick={() => setPage('manage')}>管理常用</button>;
+  const allButton = <button type="button" className="text-button setup-tool" onClick={showAll}>全部剧本<ChevronRight size={14} /></button>;
+  const failure = <>
+    {error && <p className="muted" role="status">{error}<button type="button" className="text-button" onClick={retry}>重试</button></p>}
+    {libraryError && <p className="muted">剧本库读取失败：{libraryError}</p>}
+  </>;
+  return <>
+    <section className="game-section pick-quick">
+      <div className="section-heading">
+        <h3>{compact ? '剧本' : '选择剧本'}</h3>
+        <div className="button-row">{manageButton}{allButton}</div>
+      </div>
+      {!!quick.length && <div className="script-choices" role="group" aria-label="常用剧本">
+        {quick.map(option => <button key={option.id} type="button" title={option.name}
+          className={option.id === selectedId ? 'script-choice is-selected' : 'script-choice'}
+          aria-pressed={option.id === selectedId} aria-disabled={option.unavailable ? true : undefined}
+          disabled={disabled} onClick={() => choose(option)}>
+          <img src={option.icon} alt="" /><strong>{option.name}</strong>
+        </button>)}
+      </div>}
+      {!quick.length && <button type="button" className="text-button" onClick={() => setPage('manage')}>设置常用</button>}
+      {snapshot.script && !quick.some(option => option.id === selectedId) && <p className="muted">当前剧本 · {snapshot.script.name}</p>}
+      {snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
+        <p className="muted" role="status">本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</p>}
+      {!page && failure}
+    </section>
+    {page && <Modal title={page === 'manage' ? '管理常用' : '全部剧本'} onClose={() => setPage(undefined)}>
+      <div className="pick-dialog">
+        {failure}
+        {!library && !libraryError && <p className="muted">正在读取剧本库…</p>}
+        {page === 'manage' ? <>
+          <div className="section-heading">
+            <h3>拖动排序 · {pinned.length} / 6</h3>{allButton}
+          </div>
+          {preferences ? <>
+            <ScriptOrder scripts={quick} saving={saving || !complete} reorder={updatePins}
+              remove={id => updatePins(pinned.filter(item => item !== id))} />
+            {!complete && library && <p className="muted">剧本库已更新，请重新打开设置。</p>}
+            <p className="muted">{pinned.length === 6 ? '常用已满，移出后可从收藏添加。'
+              : otherFavorites.length ? '从收藏添加' : '可在「全部剧本」收藏更多剧本。'}</p>
+            {otherFavorites.map(option => <div className="pick-line" key={option.id}>
+              <img src={option.icon} alt="" /><span>{option.name}</span>
+              <button type="button" className="icon-button" aria-label={'加入常用' + option.name}
+                disabled={saving || !complete || pinned.length >= 6} onClick={() => updatePins([...pinned, option.id])}><Plus size={18} /></button>
+            </div>)}
+          </> : !error && <p className="muted">正在读取常用剧本…</p>}
+        </> : <>
+          <div className="button-row">
+            {[false, true].map(only => <button key={String(only)} type="button" aria-pressed={only === favoritesOnly}
+              className={'button button--small button--' + (only === favoritesOnly ? 'primary' : 'secondary')}
+              onClick={() => setFavoritesOnly(only)} disabled={only && !preferences}>{only ? '收藏' : '全部'}</button>)}
+            {manageButton}
+          </div>
+          <label className="field"><input type="search" placeholder="搜索剧本名" aria-label="搜索剧本名"
+            value={query} onChange={event => setQuery(event.target.value)} /></label>
+          {matches.length === 0 && <p className="muted">暂无匹配的剧本</p>}
+          {matches.map(option => <div className="pick-line" key={option.id}>
+            <img src={option.icon} alt="" />
+            <span>{option.name}<small className="muted">{option.minPlayers}–{option.maxPlayers} 人{option.unavailable && ' · 含不可用角色'}</small></span>
+            <ScriptFavoriteButton script={option} preferences={preferences} saving={saving} save={save} />
+            <button className="button button--small button--secondary" type="button"
+              aria-label={(option.id === selectedId ? '当前剧本' : '选用') + option.name}
+              aria-disabled={option.unavailable ? true : undefined} disabled={disabled || option.id === selectedId}
+              onClick={() => choose(option)}>{option.id === selectedId ? '当前' : '选用'}</button>
+          </div>)}
+          {!favoritesOnly && !query && library?.length === 0 && <p className="muted">剧本库暂无剧本，可在剧本工坊新建或按 id 导入。</p>}
+        </>}
+      </div>
+    </Modal>}
+  </>;
+}

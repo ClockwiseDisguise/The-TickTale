@@ -1,0 +1,63 @@
+.pick-quick { container-type: inline-size; }
+.pick-quick .button-row, .pick-dialog .button-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 14px; }
+.pick-quick .text-button, .pick-dialog .text-button { display: inline-flex; align-items: center; gap: 3px; font-size: .875rem; min-height: 32px; }
+.pick-quick .script-choices { gap: 6px; }
+.pick-quick .script-choice {
+  flex-direction: row; justify-content: flex-start; gap: 5px; min-width: 0; padding: 4px 8px; min-height: 56px;
+}
+.pick-quick .script-choice img { width: 44px; height: 44px; flex: none; }
+.pick-quick .script-choice strong {
+  font-size: .875rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pick-quick .script-choice.is-selected strong { font-weight: 500; }
+.pick-quick .script-choice.is-selected::after {
+  content: ""; position: absolute; pointer-events: none; height: 3px; bottom: 0; background: var(--frame-metal, #843b10);
+  width: min(38px, 46%); left: 50%; margin-left: max(-19px, -23%); border-radius: 2px 2px 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pick-quick .script-choice.is-selected::after { animation: pick-line .21s ease-out; }
+  @keyframes pick-line { from { transform: scaleX(.25); opacity: .4; } }
+}
+.pick-dialog { display: grid; gap: 10px; min-width: 0; }
+.pick-dialog .section-heading { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.pick-dialog .section-heading h3 { margin: 0; font-size: 1rem; }
+.pick-dialog .pick-line { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+.pick-dialog .pick-line span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.pick-dialog .pick-line small { display: block; font-size: .75rem; }
+.pick-line img { width: 40px; height: 40px; object-fit: contain; }
+.pick-line .icon-button { min-width: 40px; min-height: 40px; }
+@container (max-width: 395px) {
+  .pick-quick .script-choice { padding-inline: 2px; justify-content: center; gap: 2px; }
+  .pick-quick .script-choice img { width: 35px; height: 35px; }
+  .pick-quick .script-choice strong { font-size: 13px; }
+}
+@media (max-width: 900px) {
+  .game-app .settings-panel > .game-section.pick-quick { border-block: 1px solid var(--compact-rule); padding-block: 6px 10px; }
+  .pick-quick .section-heading { margin-bottom: 5px; }
+  .pick-quick .section-heading h3 { font-size: var(--compact-type); font-weight: 400; }
+  .pick-quick .script-choice { min-height: 49px; }
+  .pick-quick .script-choice strong { font-size: 13px; }
+  .pick-dialog .button-row { gap: 8px; }
+  .pick-dialog .text-button { font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .pick-quick .script-choice { flex-direction: column; }
+}
+
+.script-order__row { display:flex; align-items:center; height:56px; border-bottom:1px solid var(--line); position:relative; }
+.script-order__handle { display:flex; align-items:center; gap:10px; flex:1; height:100%; padding:0 6px; min-width:0; cursor:grab; touch-action:none; user-select:none; text-align:left; }
+.script-order__handle svg { color:var(--stroke); flex:none; }
+.script-order__row .script-order__handle { background:transparent; border:0; color:inherit; border-radius:4px; font:inherit; }
+.script-order__row:hover:not(.is-dragging) { background:color-mix(in srgb,var(--gold) 7%,transparent); }
+.script-order__row.is-dragging .script-order__handle svg { color:var(--gold); }
+.script-order__row .script-order__handle:focus-visible { outline:1px solid var(--gold); outline-offset:-3px; }
+.script-order__handle img { width:40px; height:40px; object-fit:contain; flex:none; }
+.script-order__handle span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.script-order__row .icon-button { min-width:42px; min-height:42px; }
+.script-order__row.is-dragging { z-index:1; border-radius:5px; background:color-mix(in srgb,var(--sheet) 95%,var(--ink1) 5%); border-color:transparent; box-shadow:0 4px 15px #070d1460,0 1px 3px #070d1430; }
+.script-order__row .script-order__handle:active { background:transparent; outline:none; }
+.script-order .script-order__row .script-order__handle { -webkit-tap-highlight-color:transparent; }
+.script-order__row.is-dragging .script-order__handle { cursor:grabbing; }
+@media (prefers-reduced-motion:no-preference) {
+  .script-order:has(.is-dragging) .script-order__row:not(.is-dragging) { transition:transform 150ms ease-out; }
+}

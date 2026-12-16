@@ -1,5 +1,6 @@
 import {
   customScriptListResponseSchema, customScriptResponseSchema, importCustomScriptResponseSchema,
+  scriptPreferencesSchema, type ScriptPreferences,
   type CreateCustomScriptRequest, type CustomScriptDto, type UpdateCustomScriptRequest,
 } from '@ticktale/protocol';
 import { http } from '../../shared/network';
@@ -9,6 +10,9 @@ const id = encodeURIComponent;
 const PAGE_LIMIT = 50;
 
 export const scriptsApi = {
+  preferences: async () => scriptPreferencesSchema.parse(await http('/scripts/preferences')),
+  savePreferences: async (next: ScriptPreferences, previous: ScriptPreferences) =>
+    scriptPreferencesSchema.parse(await http('/scripts/preferences', { ...next, previous }, 'PUT')),
   list: async (): Promise<CustomScriptDto[]> => (await customScriptListResponseSchema.parse(await http(`/scripts?offset=0&limit=${PAGE_LIMIT}`))).items,
   get: async (scriptId: string): Promise<CustomScriptDto> => (await customScriptResponseSchema.parse(await http(`/scripts/${id(scriptId)}`))).script,
   create: async (input: CreateCustomScriptRequest): Promise<CustomScriptDto> =>

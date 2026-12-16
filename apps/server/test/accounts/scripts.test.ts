@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import { builtInScripts } from '@ticktale/content/roles';
 import type { AccountId } from '@ticktale/core';
 import { captchaInput, createTestServer, PASSWORD } from '../support/server-fixture.js';
 
@@ -51,6 +52,46 @@ const errorCode = (result: CallResult): unknown =>
   (result.body?.error as { code?: unknown } | undefined)?.code;
 
 describe('custom script HTTP API', () => {
+  it('protects preferences and preserves an explicit empty list across logins', async () => {
+    const { login, call, server } = await start();
+    const path = '/api/scripts/preferences';
+    const defaults = { favorites: ['tb', 'bmr', 'snv'], pinned: ['tb', 'bmr', 'snv'] };
+    const empty = { favorites: [], pinned: [] };
+    expect((await call('', 'GET', path)).status).toBe(401);
+    expect((await call('', 'PUT', path, empty)).status).toBe(401);
+    const owner = await login('traveler');
+    const guest = await login('player1');
+    expect((await call(owner.cookie, 'GET', path)).body).toEqual(defaults);
+    const script = await server.services.customScripts.create(owner.id, {
+      name: '收藏测试', roles: ['imp'], minPlayers: 5, maxPlayers: 6,
+    });
+    for (const id of [script.id, 'missing']) {
+      const result = await call(guest.cookie, 'PUT', path, { favorites: ['tb', id], pinned: ['tb'] });
+      expect(result.status).toBe(403);
+      expect(errorCode(result)).toBe('script-forbidden');
+    }
+    const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    for (const body of [
+      { favorites: ['tb', 'tb'], pinned: [] },
+      { favorites: ['tb'], pinned: ['tb', 'tb'] },
+      { favorites: ['tb'], pinned: ['snv'] },
+      { favorites: seven, pinned: seven },
+      { ...empty, accountId: owner.id },
+    ]) {
+      const result = await call(guest.cookie, 'PUT', path, body);
+      expect(result.status).toBe(400);
+      expect(errorCode(result)).toBe('invalid-script');
+    }
+    expect((await call(guest.cookie, 'GET', path)).body).toEqual(defaults);
+    expect((await call(owner.cookie, 'PUT', path, { ...empty, previous: defaults })).body).toEqual(empty);
+    const stale = await call(owner.cookie, 'PUT', path, { ...defaults, previous: defaults });
+    expect(stale.status).toBe(409);
+    expect(errorCode(stale)).toBe('version-conflict');
+    const returning = await login('traveler');
+    expect((await call(returning.cookie, 'GET', path)).body).toEqual(empty);
+    expect((await call(guest.cookie, 'GET', path)).body).toEqual(defaults);
+  });
+
   it('creates, shares by id, forks on edit and removes references', async () => {
     const { login, call } = await start();
     const owner = await login('traveler');
@@ -146,9 +187,18 @@ describe('custom script HTTP API', () => {
       name: 'bad\u0007name', roles: ['imp'], minPlayers: 5, maxPlayers: 5,
     })).rejects.toMatchObject({ code: 'invalid-script' });
 
+    const favorites = builtInScripts.map(script => script.id);
     for (let index = 0; index < 50; index += 1) {
-      await server.services.customScripts.create(user.id, { name: `stored ${index}`, roles: ['imp'], minPlayers: 5, maxPlayers: 5 });
+      const item = await server.services.customScripts.create(user.id, {
+        name: `stored ${index}`, roles: ['imp'], minPlayers: 5, maxPlayers: 5,
+      });
+      favorites.push(item.id);
     }
+    // 内置与持有剧本可同时收藏，收藏数量不受自定义剧本引用上限影响。
+    const preferences = { favorites, pinned: [...favorites.slice(-3), ...favorites.slice(0, 3)].reverse() };
+    const path = '/api/scripts/preferences';
+    expect((await call(user.cookie, 'PUT', path, preferences)).body).toEqual(preferences);
+    expect((await call(user.cookie, 'GET', path)).body).toEqual(preferences);
     const overflow = await call(user.cookie, 'POST', '/api/scripts', {
       name: 'one more', roles: ['imp'], minPlayers: 5, maxPlayers: 5,
     });
