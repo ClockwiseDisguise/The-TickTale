@@ -28,6 +28,20 @@ const none = '当前行动不受任何特殊效果影响';
 const count = (count: number) => ({ type: 'evilNeighborCount' as const, count });
 const change = (seat: number) => ({ targetSeat: seat, reading: 'alignment' as const, role: 'custom', team: 'townsfolk' as const, alignment: 'evil' as const });
 
+it('offers an empty execution alongside selectable player and role tokens', () => {
+  const action = targetAction('Undertaker');
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
+    informationPlan: { type: 'informationPlan', registrationVariants: [], plan: { id: 'plan', revision: 1, actionId: action.id,
+      options: [{ id: 'none', registrationVariantIds: [], message: { type: 'noExecutionToday' } },
+        ...[1, 2].map(seat => ({ id: String(seat), registrationVariantIds: [],
+          message: { type: 'executedRole' as const, player: { seat }, role: 'chef' } }))], defaultVariantByOption: {} } } };
+  render(<ActionCard action={action} host snapshot={hostSnapshot()} send={vi.fn()} begin={() => {}} now={0} />);
+  expect(screen.getByRole('button', { name: '选择 1 名玩家' })).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /没有玩家死于处决|无人死于处决/ }));
+  expect(screen.getByRole('button', { name: '确认发送' }).hasAttribute('disabled')).toBe(false);
+});
+
 it('explains only the variant that will be submitted, clearing the explanation on reselect', () => {
   const action = targetAction('Empath');
   action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',

@@ -167,7 +167,8 @@ it('lets an impaired Fortune Teller switch the boolean result before sending it'
   const no = screen.getByRole('button', { name:'否' });
   expect(no.closest('.information-card')).toBe(yes.closest('.information-card'));
   const preview = screen.getByRole('region', { name:'待发送的信息' });
-  expect(within(preview).getByText('待选择')).toBeTruthy();
+  expect(within(preview).queryByText('待选择')).toBeNull();
+  expect(within(preview).getAllByRole('listitem')).toHaveLength(2);
   expect(yes.closest('.information-card')).not.toBe(preview);
   fireEvent.click(yes);
   expect(within(preview).getByText('有')).toBeTruthy();
@@ -277,7 +278,8 @@ it('shows a Chambermaid count together with the two chosen players before sendin
  const preview = screen.getByRole('region', { name: '待发送的信息' });
  expect(within(preview).getByText('玩家2')).toBeTruthy();
  expect(within(preview).getByText('玩家3')).toBeTruthy();
- expect(within(preview).getByText('待选择')).toBeTruthy();
+ expect(within(preview).queryByText('待选择')).toBeNull();
+  expect(within(preview).getAllByRole('listitem')).toHaveLength(2);
  fireEvent.click(screen.getByRole('button', { name: '0' }));
  expect(within(preview).getByText('0')).toBeTruthy();
  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));

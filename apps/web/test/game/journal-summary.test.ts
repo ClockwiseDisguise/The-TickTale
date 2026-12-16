@@ -167,6 +167,19 @@ it('can correlate an older receipt without actor metadata when the action owner 
   expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain('得知他们之中没有恶魔');
 });
 
+it('combines a Legion invalidation with its own nomination and vote without losing the casts', () => {
+  const entries = [
+    journalEntry(1, { type: 'nomination.made', nominator: 1, nominee: 2 }),
+    journalEntry(2, { type: 'rule.applied', role: 'legion', rule: 'nominationInvalidated', abilityKey: 'voteSettlement', targetSeat: 2 }, { actorSeat: 3 }),
+    journalEntry(3, { type: 'vote.cast', nominee: 2, casts: [{ voter: 4, inFavor: true, deadVoteConsumed: true }] }),
+    journalEntry(4, { type: 'vote.settled', nominator: 1, nominee: 2, votes: 0, threshold: 3, invalidated: true, tied: false, result: 'rejected' }),
+  ];
+  const rows = summarizeJournal(entries, { storyteller: true });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.text).toMatch(/1号提名2号.*4号.*亡者票.*军团.*作废/);
+  expect(rows[0]!.entries.map(e => e.seq)).toEqual([1, 2, 3, 4]);
+});
+
 it('folds hands into the official tally without hiding an interrupted nomination', () => {
   const journal = [
     journalEntry(1, { type: 'nomination.made', nominator: 1, nominee: 2 }),

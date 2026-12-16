@@ -298,8 +298,14 @@ export function voteSettledText(
   reader: JournalReader,
   cast?: Extract<JournalEvent, { type: 'vote.cast' }>,
   includeNomination = true,
+  legion = false,
 ): string {
   const name = (seat: number) => seatName(seat, reader);
+  if (legion) {
+    const lead = includeNomination ? `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}` : `对${name(event.nominee)}的提名`;
+    const hands = cast && !reader.settlement ? `，${voteCastClause(cast, reader)}` : '';
+    return `${lead}${hands}。军团在场，无善良玩家投赞成票，本次提名作废。`;
+  }
   const outcome = event.invalidated
     ? '本次提名作废'
     : event.tied

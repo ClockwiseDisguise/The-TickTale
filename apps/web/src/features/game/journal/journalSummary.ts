@@ -656,6 +656,11 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
   const choice = combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
   const attack = eventOf(entries, 'attack.declared');
+  if (attack?.kind === 'pass' && !choice && !result && entries.every(({ event }) =>
+    event.type === 'action.started' || event.type === 'attack.declared'
+    || event.type === 'ruling.made' && event.rule === 'choosePlayer' && Array.isArray(event.answer) && !event.answer.length)) {
+    return `${actorWho}本夜未袭击。`;
+  }
   const delegatedAttack = reader.storyteller && attack?.selectedRole && attack.targets.length
     && eventsOf(entries, 'ruling.made').some(ruling => ruling.rule === 'choosePlayer' && Array.isArray(ruling.answer)
       && ruling.answer.length === attack.targets.length && ruling.answer.every((seat, index) => seat === attack.targets[index]));
@@ -688,6 +693,14 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
 
   const hasConsequences = deaths.length > 0 || effectAndStatusParts.length > 0 || privateStateParts.length > 0
     || identityParts.length > 0 || setupParts.length > 0 || ruleParts.length > 0 || revivalParts.length > 0 || standaloneLifeDeaths.length > 0;
+
+  if (choiceClause && result?.abilityKey === 'master' && result.outcome === 'ineffective' && reader.storyteller
+    && entries.every(({ event }) => ['action.started', 'choice.made', 'action.resolved', 'ruling.made'].includes(event.type)
+      || event.type === 'privateState.changed' && event.key === 'master' && event.state === 'ended')) {
+    const expired = eventOf(entries, 'privateState.changed');
+    const previous = expired && !chosenSeats.includes(expired.targetSeat) ? `，原主人${seatName(expired.targetSeat, reader)}不再影响其投票` : '';
+    return `${choiceClause}，${cause}，本次选择无效${previous}。`;
+  }
 
   // Choice + ineffective with no state/death consequences -> single clean sentence:
   if (choiceClause && result?.outcome === 'ineffective' && !hasConsequences && reader.selfSeat === undefined) {
@@ -1090,17 +1103,23 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
     // between nomination and voting needs its cause to appear first.
     if (event.type === 'vote.settled') {
       const cast = prior.event.type === 'vote.cast' && prior.event.nominee === event.nominee ? prior.event : undefined;
-      const adjacent = combined.at(cast ? -2 : -1);
+      const priorVote = combined.at(cast ? -2 : -1);
+      const invalidation = priorVote?.entries.length === 1 ? eventOf(priorVote.entries, 'rule.applied') : undefined;
+      const legion = event.invalidated && invalidation?.rule === 'nominationInvalidated' && invalidation.role === 'legion'
+        && invalidation.targetSeat === event.nominee && priorVote?.entries[0]?.day === current.day
+        && priorVote.entries[0].phase === current.phase;
+      const adjacent = legion ? combined.at(cast ? -3 : -2) : priorVote;
       const matches = (entry?: JournalEntry) => entry?.event.type === 'nomination.made'
         && entry.day === current.day && entry.phase === current.phase
         && entry.event.nominator === event.nominator && entry.event.nominee === event.nominee;
       const merge = matches(adjacent?.entries[0]);
       const separate = (reader.settlement || reader.storyteller) && !merge && combined.some(item => matches(item.entries[0]));
-      if (cast || merge || separate) {
+      if (legion || cast || merge || separate) {
         const joined = [...row.entries];
         if (cast) joined.unshift(...combined.pop()!.entries);
+        if (legion) joined.unshift(...combined.pop()!.entries);
         if (merge) joined.unshift(...combined.pop()!.entries);
-        combined.push(makeRow(joined, voteSettledText(event, reader, cast, !separate)));
+        combined.push(makeRow(joined, voteSettledText(event, reader, cast, !separate, legion)));
         continue;
       }
     }

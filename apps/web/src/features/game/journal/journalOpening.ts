@@ -62,6 +62,9 @@ export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<numb
     !message.groupRole && matches(message.minions, minions) &&
     (message.audience === 'demon' || matches(message.demons, demons)))) {
     parts.push(`${names([...demons, ...minions])}互认`);
+  } else if (teams.length && teams.every(({ message }) => message.groupRole === 'legion'
+    && matches(message.demons, teams.map(team => team.seat)))) {
+    parts.push(`${names(teams.map(team => team.seat))}互认`);
   } else {
     // A Magician, Legion or an incomplete delivery can give each side a different view.
     const views = new Map<string, number[]>();

@@ -38,6 +38,11 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   const result: NightAction[] = [];
   // Dealing is confirmed through the existing preparation flow, not a second summary card.
   const used = new Set(identityCards.map(card => card.id));
+  // Legion has one collective night kill. Its other owners are fallback
+  // executors, not independent future choices. Preserve every real decision.
+  const collective = scheduled.filter(slot => !slot.setup && slot.roleId === 'legion');
+  const representative = collective.find(slot => !['queued', 'skipped'].includes(slot.state)
+    || current.some(card => card.groupId === slot.id)) ?? collective.find(slot => slot.state === 'queued');
   // Consecutive steps for the same owner and ability share a tab. Separate
   // actors, setup, and intervening night actions keep their own positions.
   const tabIds = new Map<string, string>();
@@ -123,6 +128,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       else result.push(...steps);
     }
     else if ((round !== 1 || summary.roleId !== 'drunk') && !['completed', 'received', 'skipped'].includes(summary.state)) {
+      if (placeholder.status === 'waiting' && collective.includes(summary) && representative !== summary) continue;
       // A later conditional wake may be separated by unrelated seats. Suppress
       // only its preview. Real decisions always keep their own scheduled slot.
       const represented = result.some(card => !card.preparation &&

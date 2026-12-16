@@ -20,7 +20,7 @@ function picks(message: GameInformation): Picks | undefined {
     default: return;
   }
 }
-const absent = (message: GameInformation) => ['noTownsfolk', 'noOutsiders', 'noMinions'].includes(message.type);
+const absent = (message: GameInformation) => ['noTownsfolk', 'noOutsiders', 'noMinions', 'noExecutionToday'].includes(message.type);
 const samePlayers = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every(seat => b.includes(seat));
 function compactLabel(message: GameInformation): string | undefined {
   if ('count' in message) return String(message.count);

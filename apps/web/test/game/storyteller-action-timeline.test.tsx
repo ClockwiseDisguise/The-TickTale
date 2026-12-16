@@ -316,6 +316,16 @@ it('groups bluff sending with the scheduled Demon action without sharing its cho
   expect(queue[1]?.status).toBe('active');
 });
 
+it('shows one upcoming collective kill without dropping independent players or live decisions', () => {
+  const slot = (actorSeat: number, roleId: string) => ({ id: 'slot-' + actorSeat, night: 2, roleId, actorSeat,
+    state: 'queued' as const, targets: [], roleTargets: [] });
+  const actions = [slot(1, 'legion'), slot(2, 'legion'), slot(3, 'villageidiot'), slot(4, 'villageidiot')];
+  const project = (cards: NightAction[]) => projectStorytellerQueue({ actions }, cards, 2, id => id ?? '');
+  expect(project([]).map(a => a.actorId)).toEqual(['1', '3', '4']);
+  const active: NightAction = { ...targetAction(), roleId: 'legion', groupId: 'slot-2', actorId: '2', round: 2, phaseKey: 'N2' };
+  expect(project([active]).map(a => a.actorId)).toEqual(['2', '3', '4']);
+});
+
 it('groups system-owned recognition across its real audiences and bluffs with the Demon ability', () => {
   const actions = [
     { id: 'minions', night: 1, actorSeat: 3, roleId: 'system-evil-information', state: 'completed' as const, targets: [], roleTargets: [], setup: { kind: 'minionRecognition' as const, recipientSeats: [3] } },
