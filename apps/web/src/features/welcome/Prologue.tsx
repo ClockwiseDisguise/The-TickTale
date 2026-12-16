@@ -17,11 +17,11 @@ function Tower() {
         <stop stopColor="#fff7da"/><stop offset=".67" stopColor="#b2c8dc"/><stop offset="1" stopColor="#617ba6"/>
       </radialGradient>
     </defs>
-    <g stroke="#f3d59a" fill="none">
+    <circle cx="200" cy="200" r="106" fill="url(#tower-moon)"/>
+    <g className="tower-ring" stroke="#f3d59a" fill="none">
       <circle cx="200" cy="200" r="155" opacity=".32"/>
       <circle cx="200" cy="200" r="136" opacity=".5" strokeDasharray="1 6" strokeWidth="4"/>
       <circle cx="200" cy="200" r="113" strokeWidth=".6"/>
-      <circle cx="200" cy="200" r="106" fill="url(#tower-moon)" stroke="none"/>
       {Array.from({length: 12}, (_, i) => <path key={i} transform={`rotate(${30*i} 200 200)`} d="M200 38v17m-3-10 3-5 3 5-3 5Z" />)}
     </g>
     <g stroke="#a69172" fill="url(#tower-stone)" strokeLinejoin="round">
