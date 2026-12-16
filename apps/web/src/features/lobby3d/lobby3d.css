@@ -49,7 +49,7 @@
   left: -1.5em;
   top: -1.6em;
 }
-.lobby3d-inscription:not(.is-written) :is(span, button),
+.lobby3d-inscription:is([inert], :not(.is-written)) :is(span, button),
 .lobby3d-inscription.is-written canvas { visibility: hidden; }
 .lobby3d-inscription button,
 .lobby3d-phases {

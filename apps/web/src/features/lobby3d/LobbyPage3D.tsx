@@ -195,7 +195,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     <div className="lobby3d-stars" aria-hidden="true" />
     {!compact && !failed && <>
       <div className="lobby3d-stars lobby3d-stars--far" aria-hidden="true" />
-      <div className={`lobby3d-inscription${reducedMotion ? ' is-written' : ''}`} hidden={!!selected}>
+      <div className={`lobby3d-inscription${reducedMotion ? ' is-written' : ''}`} inert={!!selected}>
         <canvas ref={inscriptionRef} width="480" height="144" aria-hidden="true" />
         <span>{INSCRIPTION}</span>
         <button type="button" onClick={() => openEntry(entryMap.get('play')!)}>开始游戏</button>

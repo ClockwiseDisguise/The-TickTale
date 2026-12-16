@@ -39,7 +39,7 @@ export interface WheelSceneOptions {
   icons: Map<Lobby3DEntryId, HTMLCanvasElement>;
   compact: boolean;
   reducedMotion: boolean;
-  drawInscription?: ((elapsed: number) => void) | undefined;
+  drawInscription?: ((elapsed: number, inDetail: boolean) => void) | undefined;
   onHover(id: Lobby3DEntryId | null): void;
   onPick(id: Lobby3DEntryId): void;
 }
@@ -502,7 +502,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
       mode = 'idle';
     }
 
-    options.drawInscription?.(elapsed);
+    options.drawInscription?.(elapsed, mode === 'collapsing' || mode === 'detail');
     skyMaterial.uniforms.night!.value = introEase(elapsed, 1.15, 1.65, sineInOut);
     const riseProgress = introEase(elapsed, INTRO.wheelAt, INTRO.wheelDur, sineInOut);
     wheelRoot.position.set(compact ? 0 : -0.24 * riseProgress,
