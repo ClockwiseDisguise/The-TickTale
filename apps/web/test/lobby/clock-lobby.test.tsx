@@ -43,7 +43,7 @@ it('tracks touch movement on the next frame and only eases after release', () =>
 
 it('keeps the login dial rim and pointer tip in view as the space below the form shrinks', () => {
   vi.stubGlobal('innerWidth', 400);
-  render(<LobbyHome profile={null} onResume={() => {}} onNavigate={() => {}} />);
+  render(<LobbyHome profile={null} activeRoom={null} onResume={() => {}} onNavigate={() => {}} />);
   const stage = document.querySelector<HTMLElement>('.clock-stage')!;
   const dial = stage.querySelector<HTMLElement>('.clock-stage__dial')!;
   const measure = vi.spyOn(stage, 'getBoundingClientRect');

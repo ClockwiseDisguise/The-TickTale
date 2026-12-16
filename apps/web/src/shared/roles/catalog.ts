@@ -36,13 +36,6 @@ export const BASE_SCRIPTS = SCRIPTS.filter(script => script.kind === 'base');
 /** 剧本库里的自定义剧本没有专属图标，统一使用这一张。 */
 export const CUSTOM_SCRIPT_ICON = '/compact/script-icon/custom-script.webp';
 
-function introduction(id: string, name: string, subtitle: string): ScriptPreset {
-  return {
-    id, name, subtitle, kind: 'official', source: wikiSource(name), icon: CUSTOM_SCRIPT_ICON,
-    minPlayers: 7, maxPlayers: 15, roles: [], previewOnly: true, previewNote: '暂未收录完整角色表，仅展示剧本简介。',
-  };
-}
-
 export const WIKI_SCRIPTS: readonly ScriptPreset[] = [
   ...SCRIPTS,
   {
@@ -51,9 +44,27 @@ export const WIKI_SCRIPTS: readonly ScriptPreset[] = [
     roles: ['Balloonist', 'Savant', 'Amnesiac', 'Fisherman', 'Artist', 'Cannibal', 'Mutant', 'Lunatic', 'Widow', 'Goblin', 'Leviathan'],
     previewOnly: true, previewNote: '当前版本暂不支持失忆者，仅供预览。',
   },
-  introduction('garden', '游园惊梦', '在有限的天数内梳理信息，找出隐藏的恶魔。'),
-  introduction('tomb', '无名之墓', '镇民能力强大，直接线索却很少，需要从行动结果推断身份。'),
-  introduction('haunted-house', '凶宅魅影', '多种角色会改变常规规则，适合熟悉角色交互的玩家。'),
+  {
+    id: 'garden', name: '游园惊梦', kind: 'official',
+    source: 'https://wiki.biligame.com/bloodontheclocktower/%E6%B8%B8%E5%9B%AD%E6%83%8A%E6%A2%A6', icon: CUSTOM_SCRIPT_ICON,
+    subtitle: '在有限的天数内梳理信息，找出隐藏的恶魔。', minPlayers: 7, maxPlayers: 15,
+    roles: ['Amnesiac', 'Atheist', 'Noble', 'Knight', 'Steward', 'Puzzlemaster', 'Snitch', 'Marionette', 'Leviathan', 'Riot'],
+    previewOnly: true, previewNote: '当前版本暂不支持失忆者、无神论者、暴乱，仅供预览。',
+  },
+  {
+    id: 'tomb', name: '无名之墓', kind: 'official',
+    source: 'https://wiki.biligame.com/bloodontheclocktower/%E6%97%A0%E5%90%8D%E4%B9%8B%E5%A2%93', icon: CUSTOM_SCRIPT_ICON,
+    subtitle: '镇民能力强大，直接线索却很少，需要从行动结果推断身份。', minPlayers: 7, maxPlayers: 15,
+    roles: ['Cannibal', 'Fisherman', 'Pixie', 'Insomniac', 'Golem', 'Boomdandy', 'Psychopath', 'Alhadikhia', 'Senator', 'Shugenja', 'Zealot', 'Summoner'],
+    previewOnly: true, previewNote: '当前版本暂不支持失眠者、参议员、狂热者，仅供预览。',
+  },
+  {
+    id: 'haunted-house', name: '凶宅魅影', kind: 'official',
+    source: 'https://wiki.biligame.com/bloodontheclocktower/%E5%87%B6%E5%AE%85%E9%AD%85%E5%BD%B1', icon: CUSTOM_SCRIPT_ICON,
+    subtitle: '多种角色会改变常规规则，适合熟悉角色交互的玩家。', minPlayers: 7, maxPlayers: 15,
+    roles: ['Lycanthrope', 'King', 'Choirboy', 'Magician', 'Poppygrower', 'Huntsman', 'Mole', 'Heretic', 'Politician', 'Damsel', 'Goblin', 'Legion', 'Beekeeper', 'Scholar', 'Hwisp'],
+    previewOnly: true, previewNote: '当前版本暂不支持内奸、养蜂人、学者、低语者，仅供预览。',
+  },
 ];
 
 /** Older server rooms use the full edition id; the artwork uses the catalogue id. */

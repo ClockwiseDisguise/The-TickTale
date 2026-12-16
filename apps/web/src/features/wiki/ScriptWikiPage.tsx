@@ -7,10 +7,24 @@ import { FavoriteError, scriptKinds, ScriptStar, type WikiFavorites } from './Sc
 
 const ScriptInfo = lazy(() => import('../game/room/ScriptInfo').then(module => ({ default: module.ScriptInfo })));
 
+const uncataloguedRoles: Record<string, Pick<Role, 'name' | 'category'>> = {
+  Amnesiac: { name: '失忆者', category: 'townsfolk' },
+  Atheist: { name: '无神论者', category: 'townsfolk' },
+  Insomniac: { name: '失眠者', category: 'townsfolk' },
+  Senator: { name: '参议员', category: 'minion' },
+  Zealot: { name: '狂热者', category: 'outsider' },
+  Mole: { name: '内奸', category: 'townsfolk' },
+  Beekeeper: { name: '养蜂人', category: 'townsfolk' },
+  Scholar: { name: '学者', category: 'townsfolk' },
+  Riot: { name: '暴乱', category: 'demon' },
+  Hwisp: { name: '低语者', category: 'demon' },
+};
+
 function previewRole(id: string): Role | undefined {
-  return roleById(id) ?? (id === 'Amnesiac'
-    ? { id, name: '失忆者', category: 'townsfolk', text: '当前版本未收录此角色。', icon: '' }
-    : undefined);
+  const role = roleById(id);
+  if (role) return role;
+  const preview = uncataloguedRoles[id];
+  return preview && { id, ...preview, icon: '', text: '当前版本未收录此角色。' };
 }
 
 export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }: {

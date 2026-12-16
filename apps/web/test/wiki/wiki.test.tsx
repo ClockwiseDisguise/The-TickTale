@@ -171,8 +171,15 @@ it('keeps incomplete previews read-only and returns a deep link to the script in
   expect(screen.queryByRole('button', { name: '收藏游园惊梦' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '查看游园惊梦的剧本详情' }));
   await screen.findByRole('heading', { name: '游园惊梦', level: 1 });
-  expect(screen.queryByText(/\d+–\d+ 人/)).toBeNull();
-  expect(screen.queryByRole('list', { name: '首夜行动顺序' })).toBeNull();
+  expect(screen.getByText(/7–15 人/)).toBeTruthy();
+  expect(screen.getByText('当前版本暂不支持失忆者、无神论者、暴乱，仅供预览。')).toBeTruthy();
+  for (const name of ['失忆者', '无神论者', '暴乱']) {
+    const missing = await screen.findByRole('button', { name: `${name}：当前版本未收录此角色。` }, { timeout: 5000 });
+    expect(missing.hasAttribute('disabled')).toBe(true);
+  }
+  expect(screen.getByRole('button', { name: '骑士：在你的首个夜晚，你会得知两名非恶魔玩家。' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '事务官：在你的首个夜晚，你会得知一名善良玩家。' })).toBeTruthy();
+  expect(screen.getByRole('list', { name: '首夜行动顺序' }).textContent).toContain('骑士');
 });
 
 it('keeps an experimental role readable through the existing avatar error fallback', () => {
@@ -180,6 +187,36 @@ it('keeps an experimental role readable through the existing avatar error fallba
   fireEvent.error(container.querySelector('img')!);
   expect(container.querySelector('img')).toBeNull();
   expect(container.textContent).toBe('事');
+});
+
+it('reads Tomb and Haunted House role lists from BWiki', async () => {
+  const cases = [
+    {
+      id: 'tomb', title: '无名之墓',
+      source: 'https://wiki.biligame.com/bloodontheclocktower/%E6%97%A0%E5%90%8D%E4%B9%8B%E5%A2%93',
+      note: '当前版本暂不支持失眠者、参议员、狂热者，仅供预览。',
+      missing: ['失眠者', '参议员', '狂热者'], present: /^食人族：/,
+    },
+    {
+      id: 'haunted-house', title: '凶宅魅影',
+      source: 'https://wiki.biligame.com/bloodontheclocktower/%E5%87%B6%E5%AE%85%E9%AD%85%E5%BD%B1',
+      note: '当前版本暂不支持内奸、养蜂人、学者、低语者，仅供预览。',
+      missing: ['内奸', '养蜂人', '学者', '低语者'], present: /^半兽人：/,
+    },
+  ];
+  for (const entry of cases) {
+    history.replaceState({}, '', `#wiki/scripts/${entry.id}`);
+    const view = render(<WikiPage />);
+    await screen.findByRole('heading', { name: entry.title, level: 1 });
+    expect(screen.getByRole('link', { name: '查看剧本来源' }).getAttribute('href')).toBe(entry.source);
+    expect(screen.getByText(entry.note)).toBeTruthy();
+    for (const name of entry.missing) {
+      const missing = await screen.findByRole('button', { name: `${name}：当前版本未收录此角色。` }, { timeout: 5000 });
+      expect(missing.hasAttribute('disabled')).toBe(true);
+    }
+    expect(screen.getByRole('button', { name: entry.present })).toBeTruthy();
+    view.unmount();
+  }
 });
 
 it('restores the wiki route after validating the login session', async () => {
