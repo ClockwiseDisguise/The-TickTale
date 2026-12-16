@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
 import { wikiSectionUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash, wikiRoleSectionFromHash } from '../../src/features/wiki/wikiLinks';
@@ -39,6 +39,31 @@ it('restores a reading section from a deep link and focuses its heading', async 
   const heading = screen.getByRole('heading', { name: '伪装成调查员' });
   await waitFor(() => expect(document.activeElement).toBe(heading));
   expect(heading.scrollIntoView).toHaveBeenCalled();
+});
+
+it('jumps to a section on the first table-of-contents click without resetting scroll', async () => {
+  history.replaceState({}, '', '#wiki/Investigator');
+  render(<WikiPage onHome={() => {}} />);
+  const scrollTo = vi.mocked(window.scrollTo);
+  scrollTo.mockClear();
+  const contents = screen.getByRole('navigation', { name: '本页目录' });
+  fireEvent.click(within(contents).getByRole('link', { name: /伪装建议/ }));
+  const heading = screen.getByRole('heading', { name: '伪装成调查员' });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(location.hash).toBe('#wiki/Investigator?section=bluff');
+  expect(heading.scrollIntoView).toHaveBeenCalled();
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it('returns to the top when browser history changes the wiki route', async () => {
+  history.replaceState({}, '', '#wiki');
+  history.pushState({}, '', '#wiki/Investigator');
+  render(<WikiPage onHome={() => {}} />);
+  const scrollTo = vi.mocked(window.scrollTo);
+  scrollTo.mockClear();
+  history.back();
+  await screen.findByRole('heading', { name: '钟楼百科' });
+  expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
 });
 
 it('preserves role routes while encoding reading sections and safe source anchors', () => {

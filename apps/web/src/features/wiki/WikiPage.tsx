@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react';
 import { BASE_SCRIPTS, CATEGORY_NAMES, ROLES as GAME_ROLES, WIKI_SCRIPTS } from '../../shared/roles/catalog';
@@ -34,6 +34,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
   const [hash, setHash] = useState(() => location.hash);
+  const hashRef = useRef(location.hash);
   const tab = wikiTabFromHash(hash) ?? 'roles';
   const selectedId = wikiRoleIdFromHash(hash);
   const scriptId = wikiScriptIdFromHash(hash);
@@ -63,10 +64,18 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   }, [tab, articlesByTab]);
   const clearFilters = () => { setQuery(''); setCategory('all'); };
 
+  function commitHash() {
+    hashRef.current = location.hash;
+    setHash(hashRef.current);
+  }
+
   useEffect(() => {
     const sync = () => {
-      setHash(location.hash);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      // 目录锚点跳转只改章节参数，且会同时触发 popstate 和 hashchange；仅在路由变化时回到顶部。
+      const nextRoute = location.hash.split('?')[0];
+      const previousRoute = hashRef.current.split('?')[0];
+      commitHash();
+      if (nextRoute !== previousRoute) window.scrollTo({ top: 0, behavior: 'instant' });
     };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
@@ -78,20 +87,20 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
 
   function openRole(roleId: string) {
     pushView({ accountPage: 'wiki', roleId }, wikiRoleHash(roleId));
-    setHash(location.hash);
+    commitHash();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function openScript(scriptId: string) {
     pushView({ accountPage: 'wiki', scriptId }, wikiScriptHash(scriptId));
-    setHash(location.hash);
+    commitHash();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   // 切换百科顶部栏目只替换当前历史条目，避免“返回上一页”在几个 Tab 之间来回打转。
   function openTab(next: WikiTab) {
     replaceView({ accountPage: 'wiki', wikiTab: next }, wikiTabHash(next));
-    setHash(location.hash);
+    commitHash();
     if (selectedRole || selectedScript || window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
