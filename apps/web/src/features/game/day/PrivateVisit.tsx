@@ -163,7 +163,7 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
   const status = used ? kind === 'Savant' ? '今天已收到两条消息' : '本局已使用这项能力'
     : visit && !failed ? '等说书人回复'
     : !available ? '请在公聊或等待提名时私访' : undefined;
-  return <div data-selection-form><ActionCardShell viewer="player"
+  return <div data-selection-form><ActionCardShell viewer="player" abilityRoleId={kind}
     header={<div className="action-shell__role">
       <RoleIcon role={header} size={56} />
       <div className="action-shell__identity"><h3><RoleName id={header?.id ?? kind} /></h3></div>

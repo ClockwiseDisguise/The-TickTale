@@ -34,7 +34,7 @@ it('retains only the player’s own published target after spending their declar
   const panel = screen.getByRole('tabpanel');
   expect(panel.textContent).toContain('2号');
   expect(panel.textContent).not.toContain('3号');
-  expect(panel.querySelector('button')).toBeNull();
+  expect(within(panel).getAllByRole('button')).toEqual([within(panel).getByRole('button', { name: '技能说明' })]);
 });
 
 it('uses private receipts when the journal has not loaded and honors renewed charges', () => {

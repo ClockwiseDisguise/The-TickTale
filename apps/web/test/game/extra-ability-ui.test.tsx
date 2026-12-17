@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { roleById } from '../../src/shared/roles/catalog';
 import { informationContent } from '../../src/features/game/journal/journalRendering';
 import type { NightAction } from '../../src/features/game/model';
 import { hostSnapshot, playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
@@ -47,6 +48,18 @@ it('keeps original role on player action card and prefixes gained ability lead-i
   const timeline = container.querySelector('.player-action-timeline') as HTMLElement;
   expect(within(timeline).getByRole('heading', { name: '哲学家' })).toBeTruthy();
   expect(timeline.querySelector('.action-shell__ability-lead')?.textContent).toBe('你正在使用共情者的能力，');
+  const trigger = within(timeline).getByRole('button', { name: '技能说明' });
+  fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+  const panel = within(timeline).getByRole('region', { name: '共情者技能说明' });
+  expect(panel.textContent).toContain(roleById('Empath')!.text);
+  fireEvent.click(trigger);
+  fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
+  expect(panel.isConnected).toBe(true);
+  fireEvent.keyDown(trigger, { key: 'Escape' });
+  expect(panel.isConnected).toBe(false);
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('keeps original role on storyteller queue tab and action card with actor ability lead-in copy', () => {
@@ -71,11 +84,13 @@ it('keeps original role on storyteller queue tab and action card with actor abil
   const { container } = render(
     <DecisionsPanel room={stRoom} snapshot={snapshot} send={() => true} begin={() => {}} now={0} confirm={() => {}} />,
   );
-  const tab = screen.getByRole('tab', { name: '哲学家' });
+  const tab = screen.getByRole('tab', { name: '哲学家·共情者' });
   expect(tab).toBeTruthy();
   fireEvent.click(tab);
   expect(screen.getByRole('heading', { name: '哲学家' })).toBeTruthy();
   expect(container.querySelector('.action-shell__ability-lead')?.textContent).toContain('正在使用共情者的能力，');
+  fireEvent.click(screen.getByRole('button', { name: '技能说明' }));
+  expect(screen.getByRole('region', { name: '共情者技能说明' }).textContent).toContain(roleById('Empath')!.text);
 });
 
 it('displays storyteller label for Plague Doctor seat-0 actions on queue tab and card', () => {

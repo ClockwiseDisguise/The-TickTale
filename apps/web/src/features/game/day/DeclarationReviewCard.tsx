@@ -54,7 +54,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
     const ruling = role && registration && registration.abilityRole === details.ability
       && registrationOptions(role, registration, claim, snapshot, current?.journalSeq);
     if (ruling && registration) return <DeclarationRegistrationCard key={processingAction.id} action={processingAction}
-      header={header} registration={registration} ruling={ruling} snapshot={snapshot} send={send} />;
+      header={header} role={role} registration={registration} ruling={ruling} snapshot={snapshot} send={send} />;
     // The first pending voter owns the answer, not the public declaration.
     const action = role && actor && processingAction.parallelChoiceId
       ? { ...processingAction, roleId: role, actorId: snapshot.seats.find(seat => seat.number === actor)?.id ?? processingAction.actorId }
@@ -77,7 +77,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
   }
 
   return <ActionCardShell viewer="storyteller" className="declaration-review"
-    header={header}
+    header={header} abilityRoleId={role}
     prompt={result ?? (claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null)}
     choice={claim && <DeclarationContent claim={claim} seats={snapshot.seats} />}
     hasEffects={!!note}
@@ -135,12 +135,13 @@ function registrationOptions(role: PublicClaimRoleId, { allowed, comparedRole, p
   }
 }
 
-function DeclarationRegistrationCard({ action, snapshot, send, header, registration, ruling }: {
+function DeclarationRegistrationCard({ action, snapshot, send, header, role, registration, ruling }: {
+  role: PublicClaimRoleId;
   action: NightAction; snapshot: RoomSnapshot; send: SendCommand; header: React.ReactNode; registration: Registration;
   ruling: { prompt: string; note?: string; options: RegistrationButton[] };
 }) {
   const submission = useActionSubmission(action, snapshot);
-  return <ActionCardShell viewer="storyteller" className="declaration-review" header={header} prompt={ruling.prompt}
+  return <ActionCardShell viewer="storyteller" className="declaration-review" header={header} abilityRoleId={role} prompt={ruling.prompt}
     choice={<ChoiceResultCard label="判定目标" playerIds={[String(registration.player)]} seats={snapshot.seats}
       roleIds={registration.comparedRole ? [journalRoleId(registration.comparedRole)] : []} />}
     hasEffects={!!ruling.note}

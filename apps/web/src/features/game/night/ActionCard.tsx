@@ -94,6 +94,8 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId || abilityOwnership.perceivedRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
+  const abilityRoleId = specialAction || noticeLabel || !displayRole ? undefined
+    : abilityOwnership.usingAbilityRoleId ?? abilityOwnership.perceivedRoleId ?? displayRole.id;
   const informationRoleId = info && ['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '__recognition'
     : info?.messageType === 'demonBluffs' ? '__bluffs'
     : info?.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' && info.alignment ? `__alignment_${info.alignment}`
@@ -125,6 +127,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
       : <div className="action-shell__footer-actions"><button type="button" className="button button--secondary" disabled={grimoireBlocked || liveGrimoire.state === 'awaiting'} onClick={() => send({ type: liveGrimoire.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen', id: liveGrimoire.id! })}>{liveGrimoire.state === 'viewing' ? '收起魔典' : '查看魔典'}</button><button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>查看完毕</button></div>;
     const common = {
       header,
+      abilityRoleId,
       prompt: <GameText text={grimoirePrompt} seats={snapshot.seats} />,
       choice: <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span><p><GameText text={grimoireBody} seats={snapshot.seats} /></p></div>,
       footer: grimoireFooter,
@@ -138,7 +141,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     const status = content.completed
       ? content.opened === false ? '未查看，展示已结束' : isHost ? '玩家已查看' : '已查看'
       : isHost ? '等待玩家查看' : '等待展示';
-    const receipt = { header, prompt: null, footer: null,
+    const receipt = { header, abilityRoleId, prompt: null, footer: null,
       choice: <div className="action-shell__waiting">
         <span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span>
         <p role="status">{status}</p>
@@ -153,7 +156,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const delivery = snapshot.viewer === 'storyteller' ? storytellerInformationState(action) : undefined;
   const hasOwnChoice = content?.type === 'selection' || content?.type === 'statement' || action.targets.length > 0 || action.roleTargets.length > 0;
   if (copyViewer === 'player' && !info && !hasOwnChoice) {
-    return <ActionCardShell viewer="player" header={header} prompt={null}
+    return <ActionCardShell viewer="player" header={header} abilityRoleId={abilityRoleId} prompt={null}
       choice={<div className="action-shell__waiting"><p role="status">{roleEmptyChoiceText(action, 'player')}</p></div>} footer={null} />;
   }
   const nightCompleted = action.phaseKey?.startsWith('N') && (action.cardStage === 'completed' || snapshot.phaseCompletions?.some(completion => completion.phaseKey === action.phaseKey));
@@ -233,7 +236,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
   const deliveryPrompt = live ? '请分别告知以下玩家' : '已分别告知以下玩家';
-  const common = { header, prompt: deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+  const common = { header, abilityRoleId, prompt: deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : (deliveries ? stepControls : showDelivery(action.cardRecipientId)) || <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {parallelChoices ? '已结算' : outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };

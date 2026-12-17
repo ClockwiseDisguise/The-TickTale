@@ -210,7 +210,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
           <Check size={16} />{submitLabel}
         </button>;
 
-  return <div data-selection-form><ActionCardShell viewer="player"
+  return <div data-selection-form><ActionCardShell viewer="player" abilityRoleId={abilityRoleId}
     header={<div className="action-shell__role">
       <RoleIcon role={headerRole} size={56} />
       <div className="action-shell__identity">

@@ -214,7 +214,7 @@ function MadnessRuling({ spec, snapshot, send, storageKey }: MadnessProps & { st
         </button>
       </div>;
 
-  return <ActionCardShell viewer="storyteller"
+  return <ActionCardShell viewer="storyteller" abilityRoleId={spec.enforcerRoleId}
     header={<div className="action-shell__role">
       <ActionIcon roleId={spec.enforcerRoleId} size={56} />
       <div className="action-shell__identity">
@@ -244,7 +244,7 @@ export function TinkerRulingCard({ seat, snapshot, send, confirm }: Pick<PanelPr
     });
   }
 
-  return <ActionCardShell viewer="storyteller"
+  return <ActionCardShell viewer="storyteller" abilityRoleId="Tinker"
     header={<div className="action-shell__role">
       <ActionIcon roleId="Tinker" size={56} />
       <div className="action-shell__identity">

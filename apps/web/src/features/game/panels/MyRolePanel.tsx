@@ -142,7 +142,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
-        if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" header={null} prompt={null} footer={null}
+        if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" abilityRoleId={declarationRole(item.declaration)} header={null} prompt={null} footer={null}
           choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={snapshot} />} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;
@@ -152,7 +152,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
         }} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const isCurrent = item.phaseKey === currentPhase;
         const message = isCurrent ? idle : snapshot.journalStatus?.loadingEarlier ? '正在加载本阶段记录…' : '本阶段无行动或信息。';
-        return <ActionCardShell viewer="player" header={<div className="action-shell__role"><RoleIcon role={role} size={56} /><div className="action-shell__identity"><h3><RoleName id={role.id} /></h3></div></div>}
+        return <ActionCardShell viewer="player" abilityRoleId={role.id} header={<div className="action-shell__role"><RoleIcon role={role} size={56} /><div className="action-shell__identity"><h3><RoleName id={role.id} /></h3></div></div>}
           prompt={null} footer={null}
           choice={<div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true">{item.phaseKey.startsWith('D') ? <Sun size={22} /> : <Moon size={22} />}</span><p role="status">{message}</p></div>} />;
       }} />

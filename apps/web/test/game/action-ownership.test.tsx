@@ -44,7 +44,7 @@ it.each([
   const item = action({ ...patch, canAnswer: false });
   render(<ActionCard {...props} action={{ ...item, canAnswer: false }} send={() => true} />);
   expect(within(document.querySelector('.action-shell__waiting') as HTMLElement).getByRole('status').textContent).toMatch(/等待.*完成选择/);
-  expect(screen.queryAllByRole('button')).toHaveLength(0);
+  expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: '技能说明' })]);
 });
 
 it('does not mistake an in-flight storyteller submission for waiting on a player', () => {
@@ -67,5 +67,5 @@ it('hides a pair information editor when its decision permission is revoked', ()
   const item = pairAction();
   render(<ActionCard {...props} action={{ ...item, canAnswer: false, decision: { ...item.decision!, canAnswer: false } }} send={() => true} />);
   expect(within(document.querySelector('.action-shell__waiting') as HTMLElement).getByRole('status').textContent).toMatch(/等待.*完成选择/);
-  expect(screen.queryAllByRole('button')).toHaveLength(0);
+  expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: '技能说明' })]);
 });

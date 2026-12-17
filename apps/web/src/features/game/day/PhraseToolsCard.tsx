@@ -33,7 +33,7 @@ export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps &
     }
   }
 
-  return <div data-selection-form><ActionCardShell viewer="storyteller"
+  return <div data-selection-form><ActionCardShell viewer="storyteller" abilityRoleId="Mezepheles"
     header={<div className="action-shell__role">
       <ActionIcon roleId="Mezepheles" size={56} />
       <div className="action-shell__identity">
@@ -69,7 +69,7 @@ export function YaggababbleToolCard({ tool, snapshot, begin, send }: PanelProps 
   const source = isStoryteller(snapshot) ? snapshot.secretSeats.find(seat => seat.id === tool.seatId) : undefined;
   const state = source?.poisoned ? '中毒' : source?.drunk ? '醉酒' : undefined;
   const disabled = blocked || !maximum || validTargets.length > maximum;
-  return <div data-selection-form><ActionCardShell viewer="storyteller"
+  return <div data-selection-form><ActionCardShell viewer="storyteller" abilityRoleId="Yaggababble"
     header={<div className="action-shell__role">
       <ActionIcon roleId="Yaggababble" size={56} />
       <div className="action-shell__identity">

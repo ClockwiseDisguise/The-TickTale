@@ -10,7 +10,29 @@
 }
 .action-card.action-shell--player { grid-template-rows: var(--action-header-height) var(--action-prompt-height) var(--action-choice-height) var(--action-footer-height); }
 .action-card.action-shell { --surface: var(--action-surface); --surface-soft: var(--action-surface-soft); --surface-raised: var(--action-surface-raised); --line: var(--action-line); --text: var(--action-text); --muted: var(--action-muted); --subtle: var(--action-subtle); --gold: var(--action-gold); --gold-bright: var(--action-gold-bright); --gold-soft: var(--action-gold-soft); --blue: var(--action-blue); --paper: var(--action-paper); --ink: var(--action-ink); --success: var(--action-success); --warning: var(--action-warning); }
-.action-shell__header { height: var(--action-header-height); min-height: 0; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
+.action-shell__header { height: var(--action-header-height); min-height: 0; display: flex; align-items: center; gap: 12px; min-width: 0; position: relative; }
+.ability-info { flex: none; display: grid; align-self: stretch; align-items: center; margin-left: auto; }
+.ability-info button {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+  background: transparent; color: var(--action-gold); cursor: pointer;
+}
+.ability-info button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--action-gold-bright); }
+.ability-info button:focus-visible { outline: 2px solid var(--action-gold-bright); outline-offset: -3px; border-radius: 50%; }
+.ability-info__panel {
+  position: absolute; z-index: 5; top: 100%; right: 0; width: min(320px, 100%);
+  max-height: min(50dvh, var(--action-choice-height) + var(--action-prompt-height)); overflow: auto;
+  padding: 10px 14px 14px; background: var(--action-surface-raised); color: var(--action-text);
+  border: 1px solid var(--action-gold-soft); border-radius: var(--radius); box-shadow: 0 8px 30px var(--shadow, #060d1e85);
+  font: 400 .9375rem/1.65 var(--font-body); overflow-wrap: anywhere;
+}
+.ability-info__heading { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--action-line); padding-bottom: 8px; }
+.ability-info__heading strong { color: var(--action-gold-bright); font-size: 1rem; }
+.ability-info__heading > span:last-of-type { color: var(--action-muted); font-size: .8125rem; flex: none; }
+.ability-info__heading button { margin: 0 -8px 0 auto; flex: none; }
+.ability-info__panel p { margin: 8px 0 0; }
+@media (pointer: coarse) {
+  .ability-info button { width: 44px; height: 44px; }
+}
 .action-shell__header h3, .game-app .action-card.action-shell .action-shell__header h3 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; line-height: 1.25; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-shell__header .action-card__ownership { min-width: 0; overflow-wrap: anywhere; }
 .action-shell__prompt { min-height: 0; display: flex; align-items: safe center; padding-block-start: 2px; overflow: auto; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
@@ -356,12 +378,13 @@
 /* At extreme zoom, keep the fixed header track readable within its actual width. */
 .action-card.action-shell { container: action-card / inline-size; }
 @container action-card (max-width: 240px) {
-  .action-shell__header { position: relative; gap: 6px; }
+  .action-shell__header { gap: 6px; }
   .action-shell__role { gap: 6px; }
   .action-shell__role > :is(.avatar, .role-icon) { width: 32px !important; height: 32px !important; flex: 0 0 32px; font-size: .75rem; }
   .game-app .action-card.action-shell .action-shell__header h3 { font-size: 1rem; }
   .action-shell__source { padding-right: 32px; font-size: .6875rem; }
   .action-shell__header > .game-clock { position: absolute; right: 0; bottom: 0; max-width: 32px; overflow: hidden; }
+  .action-shell__header > .game-clock:has(+ .ability-info) { right: 48px; margin: 0; }
   .action-shell__header > .game-clock strong { font-size: .625rem; }
 }
 .phrase-tool__row {

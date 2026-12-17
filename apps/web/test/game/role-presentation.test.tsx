@@ -45,6 +45,7 @@ it('uses safe descriptions for hidden sources and granted choices', () => {
   expect(roleReadOnlyPrompt({ ...passed, roleId: 'Po', grantedByOther: undefined, choiceOperation: 'kill', choiceIndex: 2, choiceTotal: 3, targets: ['s2'], content: { type: 'selection', seats: [2], roles: [] } }, 'storyteller')).toBe('珀第 2 次选择的杀害目标：');
   view.rerender(<ActionCard action={{ ...action, information: { ...action.information!, messageType: 'madness', sourceRoleId: 'Lunatic', sourceLabel: '疯子信息', text: '你需要疯狂证明自己是共情者。' } }} snapshot={playerSnapshot()} host={false} begin={() => {}} send={() => true} now={0} />);
   expect(view.container.innerHTML).not.toMatch(/疯子|Lunatic/);
+  expect(screen.queryByRole('button', { name: '技能说明' })).toBeNull();
 });
 
 it('centers an unused limited ability without a choice token or a dangling prompt', () => {
