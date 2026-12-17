@@ -91,6 +91,7 @@
 @media (prefers-reduced-motion: reduce) {
   .entry-card:hover, .entry-card:active, .identity-card:hover, .identity-card:active { transform: none; }
 }
+html[data-reduce-motion] .entry-card:hover, html[data-reduce-motion] .entry-card:active, html[data-reduce-motion] .identity-card:hover, html[data-reduce-motion] .identity-card:active { transform: none; }
 @media (max-width: 1050px) {
   .lobby-hero__copy { padding-inline: 28px; }
   .lobby-hero__art > img { object-position: 65% 50%; }

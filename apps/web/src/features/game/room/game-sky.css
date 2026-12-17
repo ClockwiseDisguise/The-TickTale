@@ -96,3 +96,4 @@
   .game-sky__moon { transition-duration: 0ms; }
   .game-app[data-sky][data-phase], .game-app[data-sky] :is(.game-box__content, .game-box__heading, .table-view, .game-tabs, .action-card, .chat-channels, .chat-message p) { transition-duration: 0ms; }
 }
+html[data-reduce-motion] .game-app[data-sky][data-phase] { --sky-duration: 0ms; }

@@ -1,9 +1,8 @@
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactPicker } from '../../shared/ui/CompactControls';
 import { BUILT_IN_CARD_BACK } from '../../shared/cardBack';
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { Camera, Frame, Layers, MessageSquare, Moon, Palette, Sun, UserRound } from 'lucide-react';
-import { theme } from '../../shared/theme';
+import { useRef, useState } from 'react';
+import { Camera, Frame, Layers, MessageSquare, UserRound } from 'lucide-react';
 import { HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { Notify } from '../../shared/ui/useToast';
@@ -13,8 +12,6 @@ import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
 import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
 import { CardBackOptions, cardBackSaveError } from './CardBackOptions';
 import { FramedAvatar } from './FramedAvatar';
-import { LobbyViewSettings } from './LobbyViewSettings';
-import { MascotSettings } from './MascotSettings';
 import type { ProfileTransport } from './profileTransport';
 import { listAvatarFrames, listBubbleThemes, listCardBacks } from './remoteTransport';
 import { useLiveCatalog } from './useLiveCatalog';
@@ -23,24 +20,6 @@ import { validateAvatar } from './validation';
 const loadFrames = async () => (await listAvatarFrames()).frames;
 const loadThemes = async () => (await listBubbleThemes()).themes;
 const loadCardBacks = async () => (await listCardBacks()).cardBacks;
-
-function ThemeSettings() {
-  const current = useSyncExternalStore(theme.subscribe, theme.read);
-  return <section className="settings-section settings-inline-row" aria-labelledby="settings-color-title">
-    <div className="settings-inline-row__copy">
-      <div className="settings-section__heading"><h3 id="settings-color-title"><Palette size={16} />界面主题</h3></div>
-      <p className="settings-section__note">仅保存在当前浏览器，不影响对局昼夜。</p>
-    </div>
-    <div className="theme-options" role="radiogroup" aria-labelledby="settings-color-title">
-      {([['light', '浅色', Sun], ['dark', '深色', Moon]] as const).map(([value, label, Icon]) =>
-        <label key={value}>
-          <input className="sr-only" type="radio" name="theme" value={value}
-            checked={current === value} onChange={() => theme.write(value)} />
-          <span><Icon size={16} aria-hidden="true" />{label}</span>
-        </label>)}
-    </div>
-  </section>;
-}
 
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
@@ -103,10 +82,9 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
 
   return <div className="settings-appearance">
     <div className="settings-panel-header">
-      <h2>外观设置</h2>
-      <p>自定义界面主题、头像、装扮素材与大厅偏好。</p>
+      <h2>装扮</h2>
+      <p>头像、头像框、气泡主题与卡背随账号保存，换设备登录后仍然生效。</p>
     </div>
-    <ThemeSettings />
     <section className="settings-section" aria-labelledby="settings-avatar-title">
       <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
       <div className="settings-avatar-row">
@@ -171,9 +149,6 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
           : <CardBackOptions cardBacks={cardBacks.items} selected={cardBackSelected} busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} />}
       </section>
     </CompactPicker>
-
-    <LobbyViewSettings />
-    <MascotSettings />
 
     {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} notify={notify}
       onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); }} />}

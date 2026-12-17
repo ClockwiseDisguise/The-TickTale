@@ -12,8 +12,11 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it('parses the settings tab from a deep link and ignores everything else', () => {
   expect(settingsTabFromHash('#settings/ai')).toBe('ai');
   expect(settingsTabFromHash('#settings/account')).toBe('account');
+  expect(settingsTabFromHash('#settings/dressup')).toBe('dressup');
+  expect(settingsTabFromHash('#settings/display')).toBe('display');
   expect(settingsTabFromHash('#settings')).toBeUndefined();
   expect(settingsTabFromHash('#settings/unknown')).toBeUndefined();
+  expect(settingsTabFromHash('#settings/appearance')).toBeUndefined();
   expect(settingsTabFromHash('#profile')).toBeUndefined();
 });
 
@@ -59,11 +62,12 @@ it('confirms a saved privacy choice in the selected option without sending a suc
   expect(notify).not.toHaveBeenCalled();
 });
 
-it('keeps the Live2D mascot preference in this browser from the appearance tab', () => {
+it('keeps the Live2D mascot preference in this browser from the display tab', () => {
   stubSettingsFetch();
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
 
-  expect(screen.getByRole('tab', { name: '外观' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: '装扮' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: '显示' }));
   expect(screen.getByRole('radio', { name: '关闭' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: '全局' }));
 
@@ -77,10 +81,11 @@ it('keeps the Live2D mascot preference in this browser from the appearance tab',
   expect(screen.getByRole('radio', { name: '模型 3' }).getAttribute('aria-checked')).toBe('true');
 });
 
-it('keeps the default lobby view preference in this browser from the appearance tab', () => {
+it('keeps the default lobby view preference in this browser from the display tab', () => {
   stubSettingsFetch();
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
 
+  fireEvent.click(screen.getByRole('tab', { name: '显示' }));
   expect(screen.getByRole('radio', { name: '经典大厅' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: '星空大厅' }));
 

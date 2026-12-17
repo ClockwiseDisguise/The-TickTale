@@ -467,6 +467,10 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
   .modal .button:not(:disabled):is(:hover, :focus-visible, :active) { transform: none; }
   .button:active:not(:disabled) { transform: none; }
 }
+html[data-reduce-motion] .script-role { transition: none; }
+html[data-reduce-motion] .modal[open], html[data-reduce-motion] .modal::backdrop, html[data-reduce-motion] .account-menu__panel { animation: none; }
+html[data-reduce-motion] .modal .button:not(:disabled):is(:hover, :focus-visible, :active) { transform: none; }
+html[data-reduce-motion] .button:active:not(:disabled) { transform: none; }
 @media (max-width: 600px) {
   .modal .button { min-height: 44px; padding-inline: 14px; }
   .modal__heading .icon-button { min-width: 44px; min-height: 44px; }
@@ -479,3 +483,4 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 @media (prefers-reduced-motion: reduce) {
   .tab-indicator, .entry-card__footer svg, .identity-card__action svg { transition: none; }
 }
+html[data-reduce-motion] .tab-indicator, html[data-reduce-motion] .entry-card__footer svg, html[data-reduce-motion] .identity-card__action svg { transition: none; }

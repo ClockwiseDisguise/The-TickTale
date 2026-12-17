@@ -1,10 +1,11 @@
-import { KeyRound, Palette, ShieldCheck, WandSparkles } from 'lucide-react';
+import { KeyRound, Monitor, ShieldCheck, Shirt, WandSparkles } from 'lucide-react';
 import { MotionTabs } from '../../shared/motion';
 import { SelectionRail } from '../../shared/ui/SelectionRail';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 
 export const SETTINGS_TABS = [
-  { id: 'appearance', label: '外观', Icon: Palette },
+  { id: 'dressup', label: '装扮', Icon: Shirt },
+  { id: 'display', label: '显示', Icon: Monitor },
   { id: 'privacy', label: '隐私', Icon: ShieldCheck },
   { id: 'ai', label: 'AI 说书人', Icon: WandSparkles },
   { id: 'account', label: '账号', Icon: KeyRound },

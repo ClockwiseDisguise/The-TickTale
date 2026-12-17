@@ -92,10 +92,12 @@
 @media (prefers-reduced-motion: reduce) {
   .seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled) { transform: none; }
 }
+html[data-reduce-motion] .seat-ring .seat-position:is(:hover, :has(:focus-visible)) > .game-seat:not(:disabled) { transform: none; }
 .seat-name { max-width: 110px; line-height: 1.5; }
 .seat-role { line-height: 1.5; }
 .table-status, .table-legend { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .game-seat:active:not(:disabled) { transform: none; }
 }
+html[data-reduce-motion] .game-seat:active:not(:disabled) { transform: none; }
 .seat-list-nomination { display: none; }

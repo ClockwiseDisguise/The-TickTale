@@ -27,7 +27,7 @@ export function MascotSettings() {
       <div className="settings-inline-row__copy">
         <div className="settings-section__heading"><h3 id="settings-mascot-title"><Flower size={16} />Live2D 看板娘</h3></div>
         <p className="settings-section__note">{MASCOT_DESCRIPTION[mode]}</p>
-        <p className="mascot-settings__note">支持拖动位置与右下角缩放；偏好仅保存在当前浏览器，开启系统减弱动效时自动隐藏。</p>
+        <p className="mascot-settings__note">支持拖动位置与右下角缩放；开启系统减弱动效或减少动态效果时自动隐藏。</p>
       </div>
       <div className="mascot-settings__controls">
         <div className="mascot-settings__row">

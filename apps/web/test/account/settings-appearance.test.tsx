@@ -8,6 +8,7 @@ import type { UserProfile } from '../../src/shared/types';
 import { profile } from '../fixtures/snapshots';
 import { clearToasts, notify } from '../../src/shared/ui/useToast';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
+import { installReduceMotion, prefersReducedMotion, REDUCE_MOTION_KEY, REDUCED_MOTION_QUERY } from '../../src/shared/motionPreference';
 
 const frames = [
   { id: 'frame_gold', name: '金边', url: '/api/avatar-frames/frame_gold/0123456789abcdef.png', disabled: false },
@@ -31,7 +32,11 @@ const cardBacks = [
   { id: 'back_old', name: '旧卡背', url: '/api/card-backs/back_old/0123456789abcdef.webp', width: 300, height: 420, disabled: true },
 ];
 
-afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup(); clearToasts(); vi.unstubAllGlobals(); vi.restoreAllMocks();
+  localStorage.removeItem(REDUCE_MOTION_KEY);
+  delete document.documentElement.dataset.reduceMotion;
+});
 
 function stubCatalogs(overrides: { frames?: unknown; themes?: unknown; cardBacks?: unknown } = {}) {
   const fetcher = vi.fn(async (path: string) => {
@@ -121,4 +126,41 @@ it('offers a retry when the frame catalog fails to load', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('暂时无法读取头像框列表');
   fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
   expect(await screen.findByRole('radio', { name: /金边/ })).toBeTruthy();
+});
+
+it('toggles the reduced motion preference and marks the document', () => {
+  stubCatalogs();
+  const stop = installReduceMotion();
+  try {
+    renderSettings(profile, vi.fn());
+    fireEvent.click(screen.getByRole('tab', { name: '显示' }));
+    const toggle = screen.getByRole('switch', { name: '减少动态效果' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(prefersReducedMotion()).toBe(false);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(localStorage.getItem(REDUCE_MOTION_KEY)).toBe('on');
+    expect(document.documentElement.dataset.reduceMotion).toBe('true');
+    expect(prefersReducedMotion()).toBe(true);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(localStorage.getItem(REDUCE_MOTION_KEY)).toBe('off');
+    expect(document.documentElement.dataset.reduceMotion).toBeUndefined();
+    expect(prefersReducedMotion()).toBe(false);
+  } finally {
+    stop();
+  }
+});
+
+it('treats the system reduced motion preference as always on', () => {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: query === REDUCED_MOTION_QUERY,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })));
+  localStorage.setItem(REDUCE_MOTION_KEY, 'off');
+  expect(prefersReducedMotion()).toBe(true);
 });

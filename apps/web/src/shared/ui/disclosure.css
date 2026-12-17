@@ -36,3 +36,4 @@
 @media (prefers-reduced-motion: reduce) {
   .game-disclosure::details-content, .game-disclosure__chevron { transition: none; }
 }
+html[data-reduce-motion] .game-disclosure::details-content, html[data-reduce-motion] .game-disclosure__chevron { transition: none; }

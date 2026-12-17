@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
+import { prefersReducedMotion } from './motionPreference';
 
 /** Preserve the current reading position when a shorter/loading tab replaces a panel. */
 export function preservePanelViewport(panel: HTMLElement | null) {
@@ -37,7 +38,7 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
       const { start, end, width } = positionTabIndicator(root, active, marker);
       if (root.scrollWidth <= root.clientWidth + 1) return;
       if (start >= root.scrollLeft - 1 && end <= root.scrollLeft + root.clientWidth + 1) return;
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const reduced = prefersReducedMotion();
       root.scrollTo({ left: Math.max(0, start - (root.clientWidth - width) / 2), behavior: reduced ? 'auto' : 'smooth' });
     };
     measure();
@@ -70,7 +71,7 @@ export function usePanelMotion(ref: RefObject<HTMLElement | null>, activeKey: st
     if (previous.current === activeKey) return;
     previous.current = activeKey;
     const element = ref.current;
-    if (activeKey === null || !element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (activeKey === null || !element?.animate || prefersReducedMotion()) return;
     const animations = Array.from(element.children)
       .filter(child => !child.hasAttribute('hidden'))
       .map(child => child.animate([{ opacity: .65 }, { opacity: 1 }], {

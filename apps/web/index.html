@@ -8,6 +8,7 @@
       // 在样式表加载前恢复外观，避免刷新时短暂显示另一套主题。
       try {
         if (localStorage.getItem('ticktale.theme') === 'light') document.documentElement.dataset.theme = 'light';
+        if (localStorage.getItem('ticktale.reduce-motion') === 'on') document.documentElement.dataset.reduceMotion = 'true';
       } catch {}
     </script>
     <meta name="description" content="The TickTale · 血染钟楼线上对局平台，支持好友联机与 AI 说书人。" />

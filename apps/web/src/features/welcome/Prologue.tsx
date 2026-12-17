@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 import './prologue.css';
 
 const chapters = [
@@ -99,7 +100,7 @@ export function Prologue({ onEnter }: { onEnter(): void }) {
     setSeen(visited);
     if (visited.length < chapters.length) return;
     setEntering(true);
-    timer.current = window.setTimeout(onEnter, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 1350);
+    timer.current = window.setTimeout(onEnter, prefersReducedMotion() ? 0 : 1350);
   }
 
   return <section className="prologue" data-entering={entering}>

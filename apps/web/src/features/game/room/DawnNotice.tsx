@@ -5,13 +5,14 @@ import { InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
 import { GAME_COPY } from '../text/gameCopy';
 import { playerName } from '../text/playerName';
+import { prefersReducedMotion } from '../../../shared/motionPreference';
 
 function readSeen(key: string) {
   try { return sessionStorage.getItem(key); } catch { return null; }
 }
 
 function skyDelay() {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+  if (prefersReducedMotion()) return 0;
   const value = getComputedStyle(document.querySelector('.game-app') ?? document.documentElement).getPropertyValue('--sky-duration').trim();
   const duration = value ? parseFloat(value) * (value.endsWith('ms') ? 1 : 1000) : 720;
   return (Number.isFinite(duration) ? duration : 720) + 80;

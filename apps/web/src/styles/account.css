@@ -142,6 +142,13 @@
   .theme-options { width: 100%; }
   .theme-options span { min-height: 44px; }
 }
+.settings-switch { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.settings-switch__track { display: block; width: 40px; height: 22px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); transition: background-color 160ms, border-color 160ms; }
+.settings-switch__thumb { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 160ms var(--ease-out), background-color 160ms; }
+.settings-switch[aria-checked='true'] .settings-switch__track { background: color-mix(in srgb, var(--surface) 78%, var(--gold)); border-color: var(--gold); }
+.settings-switch[aria-checked='true'] .settings-switch__thumb { transform: translateX(18px); background: var(--gold-bright); }
+.settings-switch:hover .settings-switch__track { border-color: var(--gold-bright); }
+.settings-switch:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .player-profile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; text-align: center; }
 .player-profile h3 { margin: 6px 0 0; font-family: var(--font-display); font-size: 1.25rem; }
 .player-profile__joined { margin: 10px 0 0; color: var(--subtle); font-size: 0.8125rem; }

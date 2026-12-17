@@ -64,6 +64,8 @@ pnpm build
 
 功能样式随页面或面板归档，例如 `features/game/night/night-actions.css`。全局主题位于 `styles/atmosphere.css`；本地字体来源与授权见 `public/fonts/README.md`。双面板、座位头像选项、死亡标记、跨面板选择后焦点/滚动恢复、黎明通知和减少动态效果支持保留。`shared/motion.tsx` 和 `shared/feedback.ts` 提供过渡与可降级反馈。
 
+设置页「外观」提供「减少动态效果」开关，偏好写入当前浏览器的 `localStorage`（`ticktale.reduce-motion`，默认 `off`），开启后等同系统减弱动效并在根节点设置 `data-reduce-motion`；系统已开启减弱动效时始终生效。`shared/motionPreference.ts` 统一提供 `prefersReducedMotion()` / `useReducedMotion()` 供脚本判断。
+
 `styles/mobile.css` 收拢手机端的顶栏、字号和间距，输入框保留 16px。900px 及以下内容面板改为整页滚动，投票历史也随页面展开，避免短面板或滚动边界阻断手势。600px 及以下提供圆桌/座位列表切换，10 座起默认列表，座位头像保持 48px；桌面继续使用环形座位与独立面板滚动。原生确认弹窗保留独立滚动与焦点约束。
 
 ## Live2D 看板娘

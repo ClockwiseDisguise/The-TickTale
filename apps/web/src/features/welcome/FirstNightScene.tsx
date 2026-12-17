@@ -1,17 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 import './welcome-scene.css';
 
 export type NightStage = 'dusk' | 'night' | 'dawn';
 
 const stageText = { dusk: '黄昏。', night: '入夜。', dawn: '天亮。' };
 
-function reducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 /** 与 CSS 的 --welcome-bell 同源；读不到时按 760ms 兜底，测试与减少动态都靠它。 */
 function bellDelay(el: HTMLElement | null): number {
-  if (reducedMotion()) return 0;
+  if (prefersReducedMotion()) return 0;
   const raw = el ? getComputedStyle(el).getPropertyValue('--welcome-bell').trim() : '';
   let ms = parseFloat(raw);
   if (!Number.isFinite(ms)) return 800;

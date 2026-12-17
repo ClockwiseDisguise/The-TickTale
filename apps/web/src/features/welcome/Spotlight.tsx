@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { TourPanel } from './TourStage';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 
 export interface Spot {
   id: string;
@@ -18,10 +19,6 @@ interface Rect { left: number; top: number; width: number; height: number }
 const HOLE_PADDING = 8;
 const CALLOUT_WIDTH = 320;
 const SHEET_QUERY = '(max-width: 900px)';
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /**
  * 聚焦式指引：按 data-tour 找到舞台元素，挖孔 + 浮动说明卡。
