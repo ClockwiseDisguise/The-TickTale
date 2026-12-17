@@ -95,3 +95,23 @@ it.each(['psychopath', 'vizier'])('%s 照看小怪宝时处决致死，只有红
     expect(game.state.demonHolderSeat).toBe(5);
   } finally { game.close(); }
 });
+
+it.each(['live', 'die'])('主谋延后哈迪寂亚胜负判定，第三名善良玩家选择 %s', async last => {
+  const room = await session(['mastermind', 'alhadikhia', 'soldier', 'slayer', 'virgin'], []);
+  const { game, answer, read } = room;
+  try {
+    for (const type of ['enterNight', 'enterDay'] as const) await game.dispatch({ type }, host);
+    await ballot(room, 2, [1, 2, 3, 4, 5]);
+    await game.dispatch({ type: 'execute' }, host);
+    await game.dispatch({ type: 'endDay' }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    for (const step of [[3, 4, 5], yes, 'live', 'live', last]) await answer(step);
+    await night;
+    const entries = game.journalPage({ kind: 'player', seat: 3 }, { afterOffset: 0, epoch: 'initial', limit: 500 }).entries;
+    expect(entries.some(({ event }) => event.type === 'group-choice.resolved' && event.seat === 5)).toBe(false);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const log = read().log;
+    expect(log.filter(row => row.includes('主谋能力生效'))).toHaveLength(1);
+    expect(log.join('')).toContain(last === 'live' ? '邪恶阵营获胜' : '善良阵营获胜');
+  } finally { game.close(); }
+});

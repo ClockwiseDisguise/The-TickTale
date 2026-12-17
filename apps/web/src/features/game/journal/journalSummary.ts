@@ -294,7 +294,12 @@ function impairmentCauseText(
 function protectionNames(death: EventOf<'death.resolved'>, reader: JournalReader) {
   if (death.tags.includes('demon-ability') && death.preventedBy?.length === 1
     && ['summoner', 'pithag'].includes(death.preventedBy[0]!.role)) return '说书人按造魔规则';
-  return death.preventedBy?.map(p => p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader)).join('、');
+  return death.preventedBy?.map(p => {
+    if (p.seat === null) return '说书人的' + journalRoleName(p.role);
+    if (p.role === 'princess' && seatShowsRole(reader, p.seat, 'cannibal'))
+      return seatName(p.seat, reader) + '继承的公主能力';
+    return subject(p.seat, p.role, reader);
+  }).join('、');
 }
 
 function deathOutcomeClause(
@@ -493,6 +498,18 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   }
   const result = eventOf(entries, 'action.resolved');
   const system = start?.system || entries.some(isSystemEntry);
+  if (reader.storyteller && start?.abilityKey === 'liveOrDie' && start.role === 'alhadikhia'
+    && result?.outcome === 'effective') {
+    const attempts = eventsOf(entries, 'death.resolved');
+    const batch = attempts.slice(-3);
+    const shield = batch[0]?.preventedBy?.find(source => source.role === 'princess');
+    if (shield && new Set(batch.map(death => death.seat)).size === 3
+      && batch.every(death => death.outcome === 'prevented' && death.preventedBy?.some(source =>
+        source.role === 'princess' && source.seat === shield.seat))) {
+      const prior = attempts.slice(0, -3).map(death => sentence(deathOutcomeClause(death, actionActor(entries, history), reader, false))).join('');
+      return `${prior}三人均存活，哈迪寂亚触发集体死亡。${protectionNames(batch[0]!, reader)}保护了${joinNames(batch.map(death => death.seat), reader)}。`;
+    }
+  }
   const administrative = entries.every(entry => ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type));
   // The access log records authorization, actual opening and expiry independently.
   // An impaired ability changes what is shown, not whether the viewer opened it.
@@ -865,6 +882,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     event.stage === 'alignmentChange' && event.ruleId === 'boffin-goon')) {
     effectAndStatusParts.push('恶魔不能因科学怪人授予的莽夫能力转为善良，阵营不变。');
   }
+  if (reader.storyteller && start?.role === 'vigormortis' && eventsOf(entries, 'interaction.applied').some(event =>
+    event.ruleId === 'mastermind-vigormortis' && event.stage === 'abilityRetention') && deaths.some(death => death.outcome === 'killed'))
+    effectAndStatusParts.push('死亡的主谋保留能力。');
   const privateStateParts = summarizePrivateStates(entries, reader);
   const identityParts = summarizeIdentityAndAlignment(entries, reader);
   const setupParts = entries.filter(entry => entry.event.type === 'setup.applied').map(entry => compactEntry(entry, reader));
@@ -1422,6 +1442,7 @@ function storytellerEntries(entries: readonly JournalEntry[], settlement: boolea
   const removed = new Set<string>();
   const changes = new Map<number, JournalEntry[]>();
   const takeovers = new Map<number, string>();
+  const trials = new Set<number>();
   const executionAtDeath = new Map<string, JournalEntry>();
   let phase = '';
   for (const entry of entries) {
@@ -1430,6 +1451,15 @@ function storytellerEntries(entries: readonly JournalEntry[], settlement: boolea
     const event = entry.event;
     if (event.type === 'identity.changed' || event.type === 'status.changed' || event.type === 'life.changed')
       takeovers.delete(event.seat);
+    // The link interception already explains the extra day. Repeated win
+    // evaluations are internal checks, including the check at the verdict.
+    if (event.type === 'interaction.applied' && event.stage === 'winCondition') {
+      if (event.ruleId === 'lleech-mastermind') removed.add(entry.id);
+      if (event.ruleId === 'al-hadikhia-mastermind') {
+        if (trials.has(entry.day)) removed.add(entry.id);
+        trials.add(entry.day);
+      }
+    }
     if (event.type === 'interaction.applied' && event.stage === 'winCondition' && entry.actorSeat !== undefined
       && (event.ruleId === 'preacher-summoner' || event.ruleId === 'summoner-courtier')) {
       if (takeovers.get(entry.actorSeat) === event.ruleId) removed.add(entry.id);

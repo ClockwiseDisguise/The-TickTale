@@ -90,6 +90,12 @@ const interactionStages: Readonly<Record<string, string>> = {
 };
 
 function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  if (event.ruleId === 'mastermind-vigormortis' && event.stage === 'abilityRetention')
+    return '亡骨魔杀死的主谋保留能力，亡骨魔死亡后仍然有效。';
+  if (event.ruleId === 'lleech-mastermind' && event.stage === 'interceptDeathLink')
+    return '痢蛭的宿主死于处决。主谋能力生效，痢蛭存活但失去能力，游戏进入额外一天。';
+  if (event.ruleId === 'al-hadikhia-mastermind' && event.stage === 'winCondition')
+    return '主谋能力生效。被处决的哈迪寂亚今晚选择三名玩家，只有三人均为善良且都选择生，邪恶阵营才获胜。';
   if (event.stage === 'winCondition' && (event.ruleId === 'preacher-summoner' || event.ruleId === 'summoner-courtier')) {
     const cause = event.ruleId === 'preacher-summoner' ? '被传教士选中' : '因侍臣醉酒';
     return `召唤师${cause}，说书人暂时代行召唤师能力，游戏继续。`;
