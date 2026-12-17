@@ -13,7 +13,7 @@ import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { ActionIcon } from '../night/ActionIcon';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../actions/storytellerTimeline';
-import type { DeckCursor, DeckGroup } from '../actions/useActionDeck';
+import { needsDecision, type DeckCursor, type DeckGroup } from '../actions/useActionDeck';
 import { DeclarationReviewCard } from '../day/DeclarationReviewCard';
 import { CLAIM_META, declarationRole } from '../day/declarations';
 import { journalRoleName } from '../journal/journalRendering';
@@ -127,7 +127,8 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const dawnEntries = snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round);
 
   const Deck = live ? LiveActionDeck : ActionDeck;
-  const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor} render={(item, controls) => {
+  const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor}
+    returnHint={needsDecision(action) ? '有行动待你决策' : undefined} render={(item, controls) => {
     if (item.kind === 'yaggababble') {
       return <YaggababbleToolCard {...props} tool={item.tool} />;
     }
@@ -253,8 +254,12 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
           ? { groupId: dayStaticGroups[0]!.id, cardId: dayStaticGroups[0]!.cards[0]!.id }
           : undefined;
 
+  const dayNeedsDecision = activeDayCard?.card.kind === 'declarationReview'
+    ? settlingDeclaration ? needsDecision(declarationProcessingAction) : !!declarationReview
+    : activeDayCard?.card.kind === 'action' && needsDecision(activeDayCard.card.action);
   const dayDeck = dayGroups.length > 0
-    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} render={(item, controls) => {
+    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor}
+        returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
         if (item.kind === 'madness') return <MadnessEnforcerCard spec={item.spec} snapshot={snapshot} send={send} />;
         if (item.kind === 'staticPhrase') {

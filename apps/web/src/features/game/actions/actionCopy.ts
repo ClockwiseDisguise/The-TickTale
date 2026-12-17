@@ -24,8 +24,8 @@ const copy = {
   'history.protected': '已保护',
   'history.noChange': '已结算',
   'host.delivery.pending': '等待送达',
-  'navigation.current': '回到当前行动 →',
-  'navigation.current.phase': '回到当前阶段 →',
+  'navigation.current': '回到当前行动',
+  'navigation.current.phase': '回到当前阶段',
 } as const;
 
 export type ActionCopyKey = keyof typeof copy;

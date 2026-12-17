@@ -199,10 +199,16 @@
 .action-deck__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-inline: contain; }
 .action-deck__toolbar::-webkit-scrollbar { display: none; }
 .action-deck__paging { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding: 2px 10px; gap: 6px; border: 1px solid color-mix(in srgb, var(--action-line) 55%, transparent); background: transparent; color: var(--action-muted); font-size: .8125rem; line-height: 1.4; white-space: nowrap; }
-.action-deck .action-deck__toolbar .button:not(:disabled):hover { border-color: var(--action-gold); color: var(--action-gold-bright); background: color-mix(in srgb, var(--action-surface-raised) 40%, transparent); }
+.action-deck .action-deck__toolbar .button { height: 28px; min-height: 28px; padding: 2px 10px; gap: 6px; font-size: .8125rem; line-height: 1.4; white-space: nowrap; }
+.action-deck .action-deck__toolbar .button:where(:not(.button--primary)) { border: 1px solid color-mix(in srgb, var(--action-line) 55%, transparent); background: transparent; color: var(--action-muted); }
+.action-deck .action-deck__toolbar .button:where(:not(.button--primary)):not(:disabled):hover { border-color: var(--action-gold); color: var(--action-gold-bright); background: color-mix(in srgb, var(--action-surface-raised) 40%, transparent); }
 .action-deck__index { min-width: 40px; color: var(--action-subtle); font-size: .8125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
-.action-deck .action-deck__toolbar .action-deck__return { flex: 0 0 auto; margin: 0; border-color: var(--action-gold); color: var(--action-gold-bright); background: transparent; }
+.action-deck .action-deck__toolbar .action-deck__return { flex: 0 0 auto; margin: 0; }
+.action-deck .action-deck__toolbar .action-deck__return.button--ghost { border-color: var(--action-gold); color: var(--action-gold-bright); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion]) .action-deck__return.button--primary svg { animation: action-return-arrow 700ms ease-in-out 2; }
+  @keyframes action-return-arrow { 50% { transform: translateX(3px); } }
+}
 .action-deck__body { min-width: 0; }
 .action-deck__content { min-width: 0; }
 .action-deck button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
@@ -283,8 +289,8 @@
   .game-app .action-deck--phases .action-deck__tabs [role="tab"] { font-size: .8125rem; font-weight: 400; color: var(--action-muted); background: transparent; border-radius: 0; }
   .game-app .action-deck--phases .action-deck__tabs [aria-selected="true"] { color: var(--action-gold-bright); background: transparent; }
   .action-deck--phases .action-deck__indicator::after { width: 28px; background: var(--action-gold-soft); }
-  .game-app .action-deck--phases .action-deck__toolbar .button { font-weight: 400; border-color: color-mix(in srgb, var(--action-line) 40%, transparent); background: transparent; }
-  .game-app .action-deck--phases .action-deck__toolbar .action-deck__return { color: var(--action-muted); }
+  .game-app .action-deck--phases .action-deck__toolbar .button:where(:not(.button--primary)) { font-weight: 400; border-color: color-mix(in srgb, var(--action-line) 40%, transparent); background: transparent; }
+  .game-app .action-deck--phases .action-deck__toolbar .action-deck__return.button--ghost { color: var(--action-muted); }
   .action-radio-list, .action-shell textarea { font-size: 1rem; }
   .game-app .action-card.action-shell {
     --action-header-height: 48px;

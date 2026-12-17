@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
 import { formatActionCopy } from './actionCopy';
 import { ActionIcon } from '../night/ActionIcon';
@@ -9,6 +9,7 @@ import { roleTone } from '../text/GameText';
 import './action-cards.css';
 
 export type ActionDeckProps<T> = {
+  returnHint?: string;
   groups: DeckGroup<T>[]; current?: DeckCursor; render(card: T, controls?: ReactNode): ReactNode; empty?: ReactNode; label?: string; onGroupChange?: (id: string) => void;
 };
 
@@ -17,7 +18,7 @@ export function ActionDeck<T extends { id: string }>(props: ActionDeckProps<T>) 
   return <ActionDeckView {...props} deck={deck} />;
 }
 
-export function ActionDeckView<T extends { id: string }>({ groups, current, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, pagingUnit }: ActionDeckProps<T> & {
+export function ActionDeckView<T extends { id: string }>({ groups, current, returnHint, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, pagingUnit }: ActionDeckProps<T> & {
   deck: ReturnType<typeof useActionDeck<T>>;
   footerControls?: ReactNode;
   pagingUnit?: 'card' | 'step';
@@ -82,6 +83,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, rend
   };
   const roleQueue = groups.some(group => group.roleId);
   const roleSteps = roleQueue && pagingUnit !== 'card';
+  const hint = deck.away && current ? returnHint : undefined;
   return <section className={`action-deck ${roleQueue ? 'action-deck--roles' : 'action-deck--phases'}`} aria-label={label} onFocusCapture={event => { if (event.target instanceof HTMLElement) focused.current = event.target; }}>
     <div className="action-deck__tabs-row">
       <button type="button" className="action-deck__scroll" aria-label="向左滑动" disabled={!edges.left} onClick={() => scrollTabs(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
@@ -117,7 +119,12 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, rend
         <span className="action-deck__index" aria-label={roleQueue ? '当前步骤与总步骤' : '当前张数与总张数'}>{deck.card ? deck.index + 1 : 0} / {deck.group?.cards.length ?? 0}</span>
         <button type="button" className="button button--secondary" disabled={!deck.group || deck.index >= deck.group.cards.length - 1} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index + 1]!.id })}>{roleSteps ? '下一步' : '下一张'}<ChevronDown size={14} aria-hidden="true" /></button>
       </nav>
-      <button type="button" className="button button--ghost action-deck__return" disabled={!deck.away || !current} onClick={() => { deck.returnToCurrent(); if (current) tabs.current.get(current.groupId)?.focus(); }}>{formatActionCopy(roleQueue ? 'navigation.current' : 'navigation.current.phase')}</button>
+      <button type="button" className={`button action-deck__return ${hint ? 'button--primary' : 'button--ghost'}`}
+        title={hint} aria-description={hint} disabled={!deck.away || !current}
+        onClick={() => { deck.returnToCurrent(); if (current) tabs.current.get(current.groupId)?.focus(); }}>
+        {formatActionCopy(roleQueue ? 'navigation.current' : 'navigation.current.phase')}
+        <ArrowRight size={14} aria-hidden="true" />
+      </button>
     </div>
     <div className="action-deck__body">
       <div className="action-deck__content">

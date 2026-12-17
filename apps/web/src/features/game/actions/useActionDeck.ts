@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type { NightAction } from '../model';
+
+export function needsDecision(action?: NightAction) {
+  return !!action?.decision?.canAnswer && action.canAnswer !== false
+    && (action.status === 'active' || action.status === 'delegated');
+}
 
 export type DeckCursor = { groupId: string; cardId: string };
 export type DeckGroup<T> = {

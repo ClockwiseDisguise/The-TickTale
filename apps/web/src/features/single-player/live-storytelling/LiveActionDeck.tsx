@@ -43,5 +43,6 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
     下一步<ChevronRight size={15} aria-hidden="true" />{nextLabel && <span>{nextLabel}</span>}
   </button>;
   return <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"
+    returnHint={pending.length ? '有信息待你展示' : props.returnHint}
     footerControls={selected?.delivery ? nextButton : undefined} />;
 }

@@ -12,7 +12,7 @@ import type { PanelProps } from './types';
 import { GameText, RoleName } from '../text/GameText';
 import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
-import type { DeckGroup } from '../actions/useActionDeck';
+import { needsDecision, type DeckGroup } from '../actions/useActionDeck';
 import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
 import { DayAbilityCard, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
@@ -140,7 +140,8 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     </div>}
     </div>
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
-      <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }} render={item => {
+      <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }}
+        returnHint={needsDecision(currentItem?.action) ? '有行动待你选择' : undefined} render={item => {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
         if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" abilityRoleId={declarationRole(item.declaration)} header={null} prompt={null} footer={null}
           choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={snapshot} />} />;

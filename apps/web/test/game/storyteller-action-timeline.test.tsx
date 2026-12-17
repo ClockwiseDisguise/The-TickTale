@@ -170,6 +170,7 @@ it('stops live follow on each delivery across roles and never submits a decision
   expect(screen.getByText('2 / 2')).toBeTruthy();
   fireEvent.click(button('上一张'));
   expect(back().disabled).toBe(false);
+  expect(back().getAttribute('aria-description')).toBe('有信息待你展示');
   fireEvent.click(back());
   expect(screen.getByText('2 / 2')).toBeTruthy();
   expect(back().disabled).toBe(true);
@@ -413,9 +414,13 @@ it('evolves the viewed Fortune Teller card through waiting, editing and delivery
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('2 / 2');
   fireEvent.click(screen.getByRole('button', { name: '上一步' }));
   const setupPanel = screen.getByRole('tabpanel');
+  const back = screen.getByRole('button', { name: '回到当前行动' });
+  expect(back.hasAttribute('aria-description')).toBe(false);
   view.rerender(<DecisionsPanel {...props} snapshot={hostSnapshot({ queue: [setup, chosen(), editor()] })} />);
   expect(screen.getByRole('tabpanel')).toBe(setupPanel);
-  fireEvent.click(screen.getByRole('button', { name: /回到当前行动/ }));
+  expect(back.getAttribute('aria-description')).toBe('有行动待你决策');
+  fireEvent.click(back);
+  expect(back.hasAttribute('aria-description')).toBe(false);
   expect(screen.getByRole('tabpanel')).toBe(panel);
   expect(screen.getByLabelText('当前步骤与总步骤').textContent).toBe('2 / 2');
   expect(within(panel).getByRole('region', { name: '待发送的信息' }).textContent).toContain('玩家2');
