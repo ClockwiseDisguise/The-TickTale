@@ -102,13 +102,22 @@ export function createInteractionContext(
       }
       return target;
     },
-    projectGrimoire(query) {
+    projectGrimoire(query, phase) {
       let players = query.players;
+      const masked: InteractionRule[] = [];
       for (const rule of registry.all()) {
         const result = rule.hooks.grimoireProjection?.(ctx,{...query,players});
-        if (result?.denied) return undefined;
-        if (result?.players) players = result.players;
+        if (result?.denied) {
+          if (phase === 'request') applied(rule, 'grimoireDenied');
+          return undefined;
+        }
+        if (result?.players) {
+          if (phase === 'request' && result.players.some((p, i) => p.role === null && players[i]?.role != null)) masked.push(rule);
+          players = result.players;
+        }
       }
+      // Rendering an existing authorization must never append another journal entry.
+      for (const rule of masked) applied(rule, 'grimoireMasked');
       return players;
     },
     characterCandidates(query) {

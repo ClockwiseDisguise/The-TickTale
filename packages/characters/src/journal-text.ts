@@ -89,6 +89,12 @@ const interactionStages: Readonly<Record<string, string>> = {
 };
 
 function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  if (event.stage === 'grimoireDenied' && ['spy-poppy-grower', 'widow-poppy-grower'].includes(event.ruleId)) {
+    return '罂粟种植者能力生效，' + (event.ruleId === 'spy-poppy-grower' ? '间谍' : '寡妇') + '不能查看魔典。';
+  }
+  if (event.stage === 'grimoireMasked' && ['magician-spy', 'magician-widow'].includes(event.ruleId)) {
+    return '为' + (event.ruleId === 'magician-spy' ? '间谍' : '寡妇') + '准备的魔典已隐藏恶魔和魔术师的身份与阵营。';
+  }
   const rule = interactionDescriptions.find(item => item.id === event.ruleId);
   const pair = rule?.participants.map(journalRoleName).join('与');
   const subject = interactionStages[event.stage];

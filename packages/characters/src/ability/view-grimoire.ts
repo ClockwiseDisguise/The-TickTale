@@ -8,7 +8,7 @@ export async function viewGrimoire(ctx: NightContext): Promise<void> {
   const players: GrimoireSeat[] = ctx.players.map(player => ({ seat: player.seat, role: player.role,
     alignment: player.alignment, alive: player.alive, drunk: player.status.drunk, poisoned: player.status.poisoned,
     perceivedRole: null, deadVoteAvailable: true }));
-  const preview = ctx.interactions.projectGrimoire({ observer: ctx.self.seat, abilityRole: ctx.ability.role, players });
+  const preview = ctx.interactions.projectGrimoire({ observer: ctx.self.seat, abilityRole: ctx.ability.role, players }, 'request');
   if (!preview) return;
   const hiddenTokenSeats = preview.filter(player => player.role === null).map(player => player.seat);
   await ctx.action.run('grimoire', async () => {

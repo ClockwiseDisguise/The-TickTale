@@ -32,9 +32,9 @@ async function refreshPoison(ctx: PluginContext): Promise<void> {
 
 async function firstNight(ctx: NightContext): Promise<void> {
   if (!ctx.self.alive || !ctx.ability.active || ctx.state.widowStarted && !ctx.state.widowCallPending) return;
+  if (!ctx.state.widowStarted) await viewGrimoire(ctx);
   await ctx.action.run('poison', async () => {
     if (!ctx.state.widowStarted) {
-      await viewGrimoire(ctx);
       if (!ctx.self.alive || !ctx.ability.active) { ctx.action.resolve({ outcome: 'ineffective', reason: 'abilityLost' }); return; }
       const target = await ctx.choose.player({ prompt: '寡妇：选择一名玩家，他持续中毒', candidates: ctx.players.map(playerRef) });
       if (!ctx.self.alive || !ctx.ability.active) { ctx.action.resolve({ outcome: 'ineffective', reason: 'abilityLost' }); return; }

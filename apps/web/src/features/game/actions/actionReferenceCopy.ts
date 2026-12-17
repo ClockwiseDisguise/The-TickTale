@@ -75,7 +75,11 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'convert': prompt = '灵言师的秘密词已被说出，请确认该玩家变为邪恶：'; break;
     case 'changeAlignment': prompt = `${name}将变为${reference.alignment === 'evil' ? '邪恶' : '善良'}阵营：`; break;
     case 'revealKing': prompt = '请向以下恶魔展示国王身份：'; break;
-    case 'introduceDamsel': prompt = '请告知以下爪牙，落难少女在场：'; break;
+    case 'introduceDamsel':
+      if (reference.impaired) return { actionLabel: '确认不发送', targetSeats: [], roleIds: [], deathPreview: false,
+        prompt: '落难少女能力失效，本次不向爪牙发送在场信息。', historyPrompt: '落难少女能力失效，未通知爪牙。',
+        buttonLabel: '确认不发送' };
+      prompt = '请告知以下爪牙，落难少女在场：'; break;
     case 'learnAbility':
       prompt = typeof reference.role === 'string' && isFormulaOnly(reference.role)
         ? '请向炼金术士展示这份配方，该角色原本的能力不会一并获得。' : `${name}将得知自己获得的能力：`;

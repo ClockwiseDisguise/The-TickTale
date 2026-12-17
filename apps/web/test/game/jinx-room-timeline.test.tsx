@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import type { GameId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createGameSession } from '../../../../packages/room/src/game-session';
 import { createOfficialRegistry } from '../../../../packages/characters/src/registry';
 import { createTestRandom } from '../../../../packages/room/test/test-kit';
@@ -11,14 +11,16 @@ import { projectSnapshot } from '../../src/features/game/adapter/projectSnapshot
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../../src/features/game/actions/storytellerTimeline';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { receiptCopy } from '../../src/features/game/actions/roleReceiptCopy';
+import { confirmationPresentation } from '../../src/features/game/actions/actionReferenceCopy';
 import { mapGameSnapshot } from '../../../server/src/application/rooms/view-mapper';
 import { networkSnapshot, room } from '../fixtures/snapshots';
 
 const host = { kind: 'storyteller' } as const;
 afterEach(cleanup);
 
-async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string }>) {
+async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string }>, owner?: AccountId) {
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'jinx' as GameId,
+    ...(owner ? { members: [{ accountId: owner, seat: 1 }] } : {}),
     registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
   const seats = roles.map((role, index) => ({ seat: index + 1, role }));
   await game.start({ gameId: game.gameId, script: { roles: [...roles, ...extra], minPlayers: 5, maxPlayers: 15 },
@@ -60,6 +62,51 @@ async function session(roles: string[], extra: string[], setupChoices?: Map<numb
 }
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
+
+it.each([['spy', 'magician'], ['widow', 'magician'], ['spy', 'poppygrower'], ['widow', 'poppygrower']])(
+  '%s 在 %s 生效时的魔典权限、落难少女中毒与通知顺序', async (role, blocker) => {
+    const owner = 'reader' as AccountId;
+    const player = { kind: 'player', seat: 1 } as const;
+    const { game, read, next, answer, own } = await session([role, blocker, 'slayer', 'virgin', 'imp', 'damsel'], [], undefined, owner);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    try {
+      await next();
+      const introduction = read().groups.find(group => group.label === '落难少女')!.cards.find(card => card.action.decision)!;
+      expect(confirmationPresentation(introduction.action)).toMatchObject({ targetSeats: [], buttonLabel: '确认不发送' });
+      await answer({ confirmed: true });
+      if (blocker === 'magician') {
+        await answer({ confirmed: true });
+        const display = game.snapshot(player, owner).grimoire!;
+        expect(display.state).toBe('ready');
+        game.grimoireOperation('open', display.id!, player, owner);
+        const rows = game.snapshot(player, owner).grimoire!.players!;
+        for (const seat of [2, 5]) expect(rows.find(row => row.seat === seat))
+          .toMatchObject({ role: null, alignment: null, perceivedRole: null });
+        expect(rows.find(row => row.seat === 6)).toMatchObject({ role: 'damsel', poisoned: true });
+        expect(game.snapshot({ kind: 'player', seat: 3 }).grimoire).toBeUndefined();
+        game.grimoireOperation('finish', display.id!, player, owner);
+        expect(game.snapshot(player, owner).grimoire?.players).toBeUndefined();
+      }
+      if (role === 'widow') {
+        await answer([3]);
+        await answer({ confirmed: true });
+        await answer([4]);
+      }
+      await night;
+      const { log } = read();
+      const masked = blocker === 'magician';
+      expect(log.filter(text => text.includes(masked ? '已隐藏恶魔和魔术师' : '不能查看魔典'))).toHaveLength(1);
+      expect(own(1, 'N1')).toEqual([
+        ...(masked ? [{ type: 'grimoireReceipt', opened: true, completed: true }] : []),
+        ...(role === 'widow' ? [{ type: 'selection', seats: [3], roles: [] }] : []),
+      ]);
+      expect(own(6, 'N1')).toEqual([]);
+      expect(own(4, 'N1')).toMatchObject(role === 'widow' ? [{ message: { type: 'roleInPlay', role: 'widow' } }] : []);
+      if (role === 'widow') expect(log.join('')).toMatch(/查看.*魔典.*对3号.*毒.*4号.*寡妇在场/);
+      const privateLog = game.journalPage(player, { afterOffset: 0, epoch: 'initial', limit: 500 });
+      expect(privateLog.entries.some(entry => entry.event.type === 'interaction.applied')).toBe(false);
+    } finally { game.close(); await night.catch(() => {}); }
+  });
 
 it.each([['farmer', '农夫'], ['banshee', '报丧女妖'], ['ravenkeeper', '守鸦人'], ['sage', '贤者']])(
   '利维坦命中 %s，分开回看选择与后续行动，恶魔不收到目标的私信', async (role, name) => {

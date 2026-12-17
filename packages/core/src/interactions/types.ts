@@ -145,7 +145,7 @@ export interface InteractionContext {
   interceptDeathLink(event: DeathEvent): Promise<boolean>;
   winCondition(event: WinCheckEvent): Promise<GameVerdict | 'defer' | null>;
   roleChangeTarget(query: { readonly target: PlayerRef; readonly role: RoleId }): Promise<PlayerRef>;
-  projectGrimoire(query: GrimoireProjectionQuery): readonly import('../storyteller/decision-point.js').GrimoireSeat[] | undefined;
+  projectGrimoire(query: GrimoireProjectionQuery, phase?: 'request'): readonly import('../storyteller/decision-point.js').GrimoireSeat[] | undefined;
   characterCandidates(query: {readonly purpose:string;readonly candidates:readonly RoleId[]}): readonly RoleId[];
   forecastWakes(): readonly number[];
   informationCandidates(query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;
