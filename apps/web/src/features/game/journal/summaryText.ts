@@ -41,7 +41,7 @@ export function joinList(items: readonly string[]): string {
 }
 export function groupAnswer(value: unknown, reader: JournalReader): string | undefined {
   return typeof value === 'number' ? seatName(value, reader) : typeof value === 'string'
-    ? ({ join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
+    ? ({ yes:'是', no:'否', join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
 }
 export const joinNames = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => seatName(seat, reader)));
 export const joinSubjects = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => subject(seat, undefined, reader)));

@@ -58,7 +58,7 @@ async function summon(ctx: NightContext): Promise<void> {
     }
     const seats = pairs.filter(pair => !selected || pair.roles.some(role => role.id === selected?.id)).map(pair => pair.target);
     const target = storytellerTarget
-      ? (await ctx.storyteller.decide({type: 'choosePlayer', prompt: `请选择一名玩家成为${selected?.name ?? '恶魔'}。`,
+      ? (await ctx.storyteller.decide({type: 'choosePlayer', choiceContext: '说书人指定的召唤对象', prompt: `请选择一名玩家成为${selected?.name ?? '恶魔'}。`,
         candidates: seats, count: {min: 1, max: 1}}))[0]!
       : await ctx.choose.player({prompt: early ? '请选择一名玩家成为普卡。' : '请选择一名玩家成为恶魔。', candidates: seats});
     const roles = pairs.find(pair => pair.target.seat === target.seat)!.roles;

@@ -1113,7 +1113,11 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         resolved: (seat, value, groupId) => {
           const event = { type: 'group-choice.resolved' as const, groupId, seat, visibility: request.visibility,
             ...(value !== undefined ? { value } : {}) };
-          const entry = recordGameEvent(state, { audience: request.visibility === 'public' ? { kind: 'public' }
+          // Link successive private questions to their invocation without sharing
+          // a group or extending any participant's audience.
+          const entry = recordGameEvent(state, {
+            ...(request.visibility === 'sealed' && request.mode === 'sequential' && activeAction ? { actionId: activeAction.id } : {}),
+            audience: request.visibility === 'public' ? { kind: 'public' }
             : seat === 0 ? { kind: 'truth' } : { kind: 'seat', seat }, event: journalEventSchema.parse(event) });
           if (request.visibility === 'public') deps.onPublicAnnouncement?.(entry);
         } }),

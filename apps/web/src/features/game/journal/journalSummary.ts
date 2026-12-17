@@ -516,7 +516,39 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
 
   const actorSeat = actionActor(entries, history);
   if (reader.storyteller) {
+    if (start?.abilityKey === 'caretaking' && start.role === 'lil-monsta') {
+      const replies = eventsOf(entries, 'group-choice.resolved');
+      if (replies.length) {
+        const parts = replies.map(({ seat, value }) => seatName(seat, reader)
+          + (value === 'yes' ? '接手照看小怪宝' : value === 'no' ? '拒绝照看小怪宝' : '未作答'));
+        const pick = eventsOf(entries, 'ruling.made').find(item => item.rule === 'choosePlayer')?.answer;
+        if (Array.isArray(pick) && typeof pick[0] === 'number') parts.push('说书人指定' + seatName(pick[0], reader) + '照看小怪宝');
+        return parts.join('，') + '。';
+      }
+    }
     const assignments = eventsOf(entries, 'identity.changed');
+    if (start?.abilityKey === 'plagueDoctorGrant') {
+      const rulings = eventsOf(entries, 'ruling.made');
+      const chosen = rulings.find(event => event.rule === 'chooseRole')?.answer;
+      if (typeof chosen === 'string' && ['baron', 'boomdandy', 'eviltwin', 'marionette'].includes(chosen)) {
+        const pick = rulings.find(item => item.rule === 'choosePlayer')?.answer;
+        const parts = [subject(actorSeat, start.role, reader) + '死亡后，说书人选择了' + journalRoleName(chosen)];
+        if (Array.isArray(pick) && !pick.length) parts.push('本次无人换角');
+        for (const change of assignments) {
+          const prior = { ...reader, eventRoles: new Map(reader.eventRoles).set(change.seat, change.before) };
+          parts.push(seatName(change.seat, prior) + '变为' + journalRoleName(change.after));
+        }
+        const partner = rulings.find(item => item.role === 'eviltwin' && item.rule === 'choosePlayer')?.answer;
+        if (Array.isArray(partner) && typeof partner[0] === 'number') parts.push('对立双子为' + seatName(partner[0], reader));
+        for (const { recipientSeat, actualMessage } of eventsOf(entries, 'information.received')) {
+          if (actualMessage.type === 'identity' && !assignments.some(change =>
+            change.seat === recipientSeat && change.after === actualMessage.role)) {
+            parts.push(seatName(recipientSeat, reader) + '获知的身份为' + journalRoleName(actualMessage.role));
+          }
+        }
+        return parts.join('，') + '。';
+      }
+    }
     const mutation = start?.role ?? eventOf(entries, 'choice.made')?.displayRole;
     if ((mutation === 'engineer' || mutation === 'pithag') && (!result || result.outcome === 'effective')) {
       const deliveries = eventsOf(entries, 'information.received').flatMap(item =>
@@ -527,6 +559,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
         for (const change of assignments) before.set(change.seat, change.before);
         const prior = { ...reader, eventRoles: before };
         const details = assignments.map(change => `${seatName(change.seat, prior)}变为${journalRoleName(change.after)}`);
+        if (mutation === 'pithag' && assignments.length === 1 && assignments[0]!.after === 'damsel'
+            && eventsOf(entries, 'interaction.applied').some(event => event.ruleId === 'pit-hag-damsel')) {
+          const original = eventsOf(entries, 'choice.made').find(item => item.choiceKind === 'player')?.selection;
+          if (original && 'seats' in original && original.seats[0] && original.seats[0] !== assignments[0]!.seat)
+            return `${subject(actorSeat, mutation, prior)}原选${seatName(original.seats[0], prior)}，说书人改为让${details[0]}。`;
+        }
         return `${subject(actorSeat, mutation, prior)}更换角色，${details.join('，')}。`;
       }
       if (!assignments.length && deliveries.length) {
@@ -677,7 +715,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const exchange = choiceEvents.find(item => item.choiceOperation === 'exchange');
   const source = reader.storyteller && exchange?.grantedByOther && start && actorSeat !== exchange.chooserSeat
     ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
-  const choice = combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
+  const summonTarget = reader.storyteller && start?.abilityKey === 'summon'
+    ? eventsOf(entries, 'ruling.made').find(ruling => ruling.rule === 'choosePlayer' && ruling.role === 'summoner')?.answer : undefined;
+  const summonRole = choiceEvents.length === 1 && choiceEvents[0]?.type === 'choice.made' ? choiceEvents[0].selection : undefined;
+  const choice = Array.isArray(summonTarget) && typeof summonTarget[0] === 'number' && summonRole && 'role' in summonRole
+    ? `${actorWho}选择了${journalRoleName(summonRole.role)}，说书人指定${seatName(summonTarget[0], reader)}为召唤对象`
+    : combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
   const attack = eventOf(entries, 'attack.declared');
   if (attack?.kind === 'pass' && !choice && !result && entries.every(({ event }) =>
     event.type === 'action.started' || event.type === 'attack.declared'
@@ -1355,6 +1398,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   for (const entry of history) {
     if (!entry.actionId) continue;
     if (entry.event.type === 'action.started' && entry.event.system) systemActions.add(entry.actionId);
+    if (reader.storyteller && entry.event.type === 'action.started' && entry.event.abilityKey === 'plagueDoctorGrant')
+      mutationActions.add(entry.actionId);
     if (reader.storyteller && (entry.event.type === 'action.started' || entry.event.type === 'choice.made')
       && ['engineer', 'pithag'].includes(entry.event.type === 'action.started' ? entry.event.role : entry.event.displayRole))
       mutationActions.add(entry.actionId);
@@ -1382,6 +1427,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
+    if (reader.storyteller && entry.event.type === 'group-choice.resolved' && entry.event.visibility === 'sealed'
+      && entry.actionId && actionAbilities.get(entry.actionId)?.abilityKey === 'caretaking')
+      return `${segment}:${entry.day}:${entry.phase}:${entry.actionId}:action`;
     if (entry.event.type === 'group-choice.resolved' && (reader.storyteller || entry.event.visibility === 'public'))
       return `public-group:${entry.day}:${entry.phase}:${entry.event.groupId}`;
     if (openingIdentities.has(entry.id)) return 'opening-identities';

@@ -353,8 +353,8 @@ export const rolePresentation: Record<string, RolePresentation> = {
   yaggababble: informed('牙噶巴卜', '秘密短语', '你得知的秘密短语是：', {
     hostTargetPrompt: '牙噶巴卜说出了秘密短语。谁会因此死亡？也可以不选。',
   }),
-  plaguedoctor: passive('瘟疫医生', '瘟疫医生死亡，说书人获得了一项爪牙能力：', {
-    hostRolePrompt: '瘟疫医生已死亡，请选择说书人获得的爪牙能力：',
+  plaguedoctor: passive('瘟疫医生', '瘟疫医生死亡，说书人选择了以下爪牙能力：', {
+    hostRolePrompt: '瘟疫医生死亡，请选择一个爪牙能力：',
   }),
   boffin: informed(roleName('boffin'), '恶魔获得的额外善良能力', '你得知恶魔额外获得了以下善良角色的能力：', {
     preparationResult: '为恶魔选定的能力：',
@@ -418,7 +418,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     hostPrompt: '街头风琴手今晚的选择是：',
     historyPrompt: '街头风琴手今晚的选择是：',
   }),
-  leviathan: passive('利维坦', '利维坦在场（第 5 天黄昏或累计 2 名善良玩家死于处决时邪恶获胜）：'),
+  leviathan: passive('利维坦', '利维坦在场（第 5 天黄昏或善良玩家累计被处决两次时邪恶获胜）：'),
   cultleader: passive('异教领袖', '异教领袖这次邀请的结果是：', {
     hostPrompt: '谁愿意加入异教领袖的教派？',
   }),

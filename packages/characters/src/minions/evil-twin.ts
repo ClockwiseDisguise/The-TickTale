@@ -43,15 +43,20 @@ async function refreshPair(ctx: PluginContext) {
     if (ctx.state.evilTwinStarted) await recognize(ctx);
     else if (record(ctx)) await pair(ctx);
 }
+async function firstRecognition(ctx: PluginContext) {
+    await ctx.update(d => { d.state.evilTwinStarted = true; });
+    await recognize(ctx, !!record(ctx));
+}
 export const evilTwin = defineCharacter('eviltwin', '镜像双子', {
     team: 'minion', firstNightOrder: 98,
     setup: { initialization: 'firstNight' },
     hooks: {
         onSetup: pair,
-        onFirstNight: async ctx => {
-            await ctx.update(d => { d.state.evilTwinStarted = true; });
-            await recognize(ctx, !!record(ctx));
-        },
+        onFirstNight: firstRecognition,
+        // A daytime replacement has no running night scheduler to wake it.
+        // Night replacements and revivals already use the scheduler's first wake.
+        onNightSchedule: view => view.nightNumber > 1 && !view.revived && view.self.role === 'eviltwin'
+            && !view.state.evilTwinStarted ? [{ order: 98, action: firstRecognition }] : [],
         onDeath: async (ctx, event) => { if (event.tags.includes('execution') && ctx.self.alignment === 'good' && !impaired(ctx) && record(ctx))
             await ctx.update(d => { (d.state.evilTwin as TwinRecord).executed = true; }); },
         onStatusChanged: refreshPair,

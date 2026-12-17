@@ -20,6 +20,7 @@ export interface NightAction {
   parallelChoiceId?: string;
   parallelChoices?: readonly { actorId: string; text?: string; targets: string[] }[];
   /** 只由说书人回看生成，每行保留该收件人实收的信息。 */
+  outsiderChanges?: readonly { target: string; role?: string; receipt?: NightAction }[];
   parallelDeliveries?: readonly { recipientId: string; information: NightInformation }[];
   cardFamily?: 'target' | 'value' | 'review' | 'editor' | 'result';
   preparation?: true; decisionKind?: 'choose' | 'storyteller'; decisionType?: string;

@@ -33,8 +33,8 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       && uiRole(item.roleId) === card.roleId && item.state !== 'queued' && item.state !== 'skipped');
     return slot ? { ...card, groupId: slot.id } : card;
   });
-  const identityCards = current.filter(card => card.decisionType === 'initialIdentity'
-    || round === 1 && !card.actorId && card.content?.type === 'information' && card.content.message.type === 'identity');
+  // A first-round replacement can also have no visible actor. Only skip the deal.
+  const identityCards = current.filter(card => card.decisionType === 'initialIdentity');
   const result: NightAction[] = [];
   // Dealing is confirmed through the existing preparation flow, not a second summary card.
   const used = new Set(identityCards.map(card => card.id));

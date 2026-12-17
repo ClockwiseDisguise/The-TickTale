@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import type { GameId, RoomId } from '@ticktale/core';
+import { createGameSession } from '../../../../packages/room/src/game-session';
+import { createOfficialRegistry } from '../../../../packages/characters/src/registry';
+import { createTestRandom } from '../../../../packages/room/test/test-kit';
+import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
+import { journalRoleId } from '../../src/features/game/journal/journalRendering';
+import { projectSnapshot } from '../../src/features/game/adapter/projectSnapshot';
+import { composeStorytellerTimeline, storytellerTimelineGroups } from '../../src/features/game/actions/storytellerTimeline';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { mapGameSnapshot } from '../../../server/src/application/rooms/view-mapper';
+import { networkSnapshot, room } from '../fixtures/snapshots';
+
+const host = { kind: 'storyteller' } as const;
+afterEach(cleanup);
+
+async function session(roles: string[], extra: string[]) {
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'jinx' as GameId,
+    registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
+  const seats = roles.map((role, index) => ({ seat: index + 1, role }));
+  await game.start({ gameId: game.gameId, script: { roles: [...roles, ...extra], minPlayers: 5, maxPlayers: 15 },
+    seats, options: { spectatorVisibility: 'public' } });
+  function read() {
+    const entries = [...game.journalPage(host, { afterOffset: 0, epoch: 'initial', limit: 500 }).entries];
+    const latest = { ...networkSnapshot(), game: mapGameSnapshot(game.snapshot(host)) };
+    const snapshot = projectSnapshot({ latest, room, local: undefined, isStoryteller: true, selfSeat: undefined,
+      uiRole: id => id ? journalRoleId(id) : '', drafts: { notices: {}, noticeVersions: {}, information: {}, bluffs: {} },
+      submitted: new Set(), accepted: new Set(), journal: { entries, epoch: 'initial' },
+      connectionState: 'connected', busy: false, error: undefined, now: () => 1000 });
+    if (!('queue' in snapshot)) throw new Error('Missing storyteller queue');
+    const timeline = composeStorytellerTimeline(snapshot.queue, snapshot.seats);
+    const groups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
+    const log = summarizeJournal(entries, { storyteller: true, seatNames: new Map(seats.map(({ seat }) => [seat, '玩家 ' + seat])) }).map(row => row.text);
+    return { snapshot, groups, log };
+  }
+  async function next() {
+    await expect.poll(() => game.pending.length, { interval: 5 }).toBe(1);
+    return game.pending[0]!;
+  }
+  async function answer(value: unknown) {
+    const task = await next();
+    game.answer(task.id, value, task.kind === 'storyteller');
+  }
+  const own = (seat: number, phase: string) => mapGameSnapshot(game.snapshot({ kind: 'player', seat }))!
+    .actionCards?.filter(card => card.phaseKey === phase).map(card => card.content);
+  return { game, read, next, answer, own };
+}
+
+const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
+it('新提线木偶只有一个合法邻座，玩家只收到认知身份', async () => {
+  const { game, answer, own, read, next } = await session(['plaguedoctor', 'slayer', 'soldier', 'goblin', 'virgin', 'leviathan'], ['marionette', 'saint']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer('marionette');
+    expect((await next()).question).toMatchObject({ type: 'chooseRole' });
+    await answer('saint');
+    await death;
+    expect(game.state.players[4]!.role).toBe('marionette');
+    expect(own(5, 'D1')).toEqual([{ type: 'information', message: { type: 'identity', role: 'saint', alignment: 'good' } }]);
+    expect(own(3, 'D1')).toEqual([]);
+    expect(read().log.join('')).toMatch(/5号.*贞洁者.*变为提线木偶.*获知的身份为圣徒/);
+  } finally { game.close(); }
+});
+
+it('说书人改选落难少女，玩家保留原选择，实际目标与公告分开发送', async () => {
+  const { game, answer, own, read } = await session(['pithag', 'soldier', 'slayer', 'virgin', 'leviathan'], ['damsel']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    await game.dispatch({ type: 'endDay' }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer({ seats: [2], role: 'damsel' });
+    await answer([3]);
+    await answer({ confirmed: true });
+    await answer({ confirmed: true });
+    await night;
+    const { log, groups } = read();
+    const cards = groups.find(group => group.label === '麻脸巫婆')!.cards;
+    expect(cards.map(item => item.action.targets)).toEqual([['2'], ['3'], []]);
+    expect(log.join('')).toMatch(/原选2号.*说书人改为让3号.*变为落难少女/);
+    expect(own(2, 'N2')).toEqual([]);
+    expect(own(3, 'N2')).toMatchObject([{ message: { role: 'damsel', type: 'identity' } }]);
+    expect(own(1, 'N2')).toMatchObject([{ seats: [2] }, { roles: ['damsel'] }, { message: { type: 'roleInPlay', role: 'damsel' } }]);
+  } finally { game.close(); }
+});
+
+it('罂粟种植者生效时，召唤师只选角色，目标由说书人指定', async () => {
+  const { game, answer, own, read } = await session(['summoner', 'soldier', 'slayer', 'virgin', 'poppygrower'], ['imp', 'leviathan']);
+  try {
+    for (const type of ['enterNight', 'enterDay', 'endDay', 'enterNight', 'enterDay', 'endDay'] as const)
+      await game.dispatch({ type }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer('leviathan');
+    await answer([2]);
+    await answer({ confirmed: true });
+    await night;
+    const { log, groups } = read();
+    const cards = groups.find(group => group.label === '召唤师')!.cards;
+    expect(cards).toHaveLength(3);
+    expect(cards[1]!.action.targets).toEqual(['2']);
+    expect(log.join('')).toMatch(/召唤师.*选择了利维坦.*说书人指定2号/);
+    expect(own(1, 'N3')).toEqual([{ type: 'selection', seats: [], roles: ['leviathan'] }]);
+    expect(own(2, 'N3')).toMatchObject([{ message: { role: 'leviathan', alignment: 'evil' } }]);
+  } finally { game.close(); }
+});
+
+it('白天变为双子后当夜仅向双方各告知一次，次夜不重复', async () => {
+  const { game, answer, own } = await session(base, ['eviltwin']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer('eviltwin');
+    await answer([2]);
+    await answer([5]);
+    await death;
+    expect(own(2, 'D1')).toMatchObject([{ message: { type: 'identity', role: 'eviltwin' } }]);
+    await game.dispatch({ type: 'endDay' }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer({ confirmed: true });
+    await night;
+    expect(own(2, 'N2')).toMatchObject([{ message: { type: 'playerRole', player: { seat: 5 }, role: 'goblin' } }]);
+    expect(own(5, 'N2')).toMatchObject([{ message: { type: 'playerRole', player: { seat: 2 }, role: 'eviltwin' } }]);
+    expect(own(3, 'N2')).toEqual([]);
+    await game.dispatch({ type: 'enterDay' }, host);
+    await game.dispatch({ type: 'endDay' }, host);
+    await game.dispatch({ type: 'enterNight' }, host);
+    expect(own(2, 'N3')).toEqual([]);
+    expect(own(5, 'N3')).toEqual([]);
+  } finally { game.close(); }
+});
+
+it.each(['scarlet-woman', 'fearmonger', 'goblin', 'spy'])('瘟疫医生转授 %s 给唯一爪牙，不改身份或重复询问', async role => {
+  const { game, read, answer, own } = await session([...base.slice(0, 4), 'assassin', 'imp'], [role]);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer(role);
+    await death;
+    const { groups, log } = read();
+    expect(game.state.players[4]!.role).toBe('assassin');
+    expect(own(5, 'D1')).toMatchObject([{ message: { type: 'abilityGrant', role, direction: 'received' } }]);
+    for (const seat of [1, 2, 3, 4, 6]) expect(own(seat, 'D1')).toEqual([]);
+    expect(groups.find(item => item.label === '瘟疫医生')?.cards).toHaveLength(2);
+    expect(log.filter(text => text.includes('获得'))).toEqual([expect.stringMatching(/5号.*刺客.*获得.*能力/)]);
+  } finally { game.close(); }
+});
+
+it('男爵明确空选时保留结果、不发送身份', async () => {
+  const { game, read, answer, own } = await session(base, ['baron', 'saint']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer('baron');
+    await answer([]);
+    await death;
+    const { groups, snapshot, log } = read();
+    const cards = groups.find(item => item.label === '瘟疫医生')!.cards;
+    expect(cards).toHaveLength(2);
+    const view = render(<ActionCard host action={cards[1]!.action} snapshot={snapshot} send={vi.fn()} begin={vi.fn()} now={0} />);
+    expect(view.container.textContent).toContain('本次没有人变为外来者');
+    expect(log.join('')).toContain('本次无人换角');
+    expect(own(2, 'D1')).toEqual([]);
+  } finally { game.close(); }
+});
+
+it.each([1, 2])('第 %i 天男爵逐人换角，保留单一操作入口、两张卡和独立收信', async day => {
+  const { game, read, next, answer, own } = await session(base, ['baron', 'saint', 'butler']);
+  const send = vi.fn(() => true);
+  const props = { host: true, send, begin: vi.fn(), now: 0 };
+  try {
+    for (let i = 1; i <= day; i++) {
+      if (i > 1) await game.dispatch({ type: 'endDay' }, host);
+      await game.dispatch({ type: 'enterNight' }, host);
+      await game.dispatch({ type: 'enterDay' }, host);
+    }
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer('baron');
+    await answer([2, 3]);
+    await answer('saint');
+    const pending = await next();
+    const before = read();
+    const group = before.groups.find(item => item.label === '瘟疫医生')!;
+    expect(group.cards).toHaveLength(2);
+    const action = group.cards[1]!.action;
+    expect(action.decision?.id).toBe(pending.id);
+    expect(action.eligibleRoles).toEqual(['Butler']);
+    const view = render(<ActionCard {...props} action={action} snapshot={before.snapshot} />);
+    expect(view.container.textContent).toContain('圣徒');
+    expect(send).not.toHaveBeenCalled();
+    const submit = view.getByRole('button', { name: '确认换角' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, roleIds: ['Butler'] });
+    await answer('butler');
+    await death;
+    const { groups, snapshot, log } = read();
+    const doctors = groups.filter(item => item.label === '瘟疫医生');
+    expect(doctors).toHaveLength(1);
+    expect(doctors[0]!.cards).toHaveLength(2);
+    const result = doctors[0]!.cards[1]!;
+    expect(result.id).toBe(group.cards[1]!.id);
+    view.rerender(<ActionCard {...props} action={result.action} snapshot={snapshot} />);
+    expect(view.getByLabelText('男爵换角').textContent).toMatch(/2号.*猎手.*圣徒.*3号.*士兵.*管家/);
+    expect(view.getAllByText('新身份已送达')).toHaveLength(2);
+    expect(view.queryByRole('button', { name: '确认换角' })).toBeNull();
+    expect(own(2, 'D' + day)).toMatchObject([{ message: { type: 'identity', role: 'saint' } }]);
+    expect(own(3, 'D' + day)).toMatchObject([{ message: { type: 'identity', role: 'butler' } }]);
+    expect(own(4, 'D' + day)).toEqual([]);
+    expect(log.filter(text => /男爵|圣徒|管家/.test(text))).toEqual([expect.stringMatching(/男爵.*2号.*猎手.*圣徒.*3号.*士兵.*管家/)]);
+  } finally { game.close(); }
+});
+
+it.each([true, false])('小怪宝依次私问，只有说书人可回看完整顺序，第二人接手 %s', async accepts => {
+  const { game, read, answer, own } = await session(['soldier', 'slayer', 'poppygrower', 'goblin', 'scarlet-woman'], ['lil-monsta']);
+  try {
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer('no');
+    await answer(accepts ? 'yes' : 'no');
+    if (!accepts) await answer([4]);
+    await night;
+    const { log } = read();
+    expect(log.filter(text => text.includes('小怪宝'))).toEqual([expect.stringMatching(accepts
+      ? /4号.*拒绝.*5号.*接手照看小怪宝/ : /4号.*拒绝.*5号.*拒绝.*说书人指定4号.*照看小怪宝/)]);
+    expect(game.state.demonHolderSeat).toBe(accepts ? 5 : 4);
+    expect(own(4, 'N1')).toEqual([{ type: 'statement', text: '否' }]);
+    expect(own(5, 'N1')).toEqual([{ type: 'statement', text: accepts ? '是' : '否' }]);
+  } finally { game.close(); }
+});

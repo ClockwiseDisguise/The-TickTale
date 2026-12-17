@@ -1,4 +1,5 @@
 import type { NightAction, Seat, SecretSeat } from '../model';
+import { composeJinxSteps } from './jinxTimeline';
 import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
 import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
@@ -148,9 +149,14 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
           continue;
         }
       }
-      if ((kind === 'choose' || kind === 'storyteller' && action.actorId === '0') && (type === 'choosePlayer' || type === 'chooseRole')) {
+      // Keep the player's proposal separate. Only the actual host selection
+      // can be joined to the subsequent review of that same target.
+      const hostTarget = kind === 'storyteller' && type === 'choosePlayer'
+        && (action.roleId === 'Pithag' || action.roleId === 'Summoner');
+      if ((kind === 'choose' || hostTarget || kind === 'storyteller' && action.actorId === '0') && (type === 'choosePlayer' || type === 'chooseRole')) {
         if (type === 'chooseRole' && targetThenRole.has(action.roleId) && current?.choice === 'choosePlayer'
-          && current.action.stage === 'complete' && !current.confirmed && !current.informationQuestion && current.action.targets.length) {
+          && questionKind(current.action) === kind && current.action.stage === 'complete'
+          && !current.confirmed && !current.informationQuestion && current.action.targets.length) {
           join(current, action); current.choice = 'chooseRole'; consumed.add(action.id);
         } else {
           current = items.get(action.id)!; current.choice = type;
@@ -194,7 +200,7 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
     }
   }
   const visible = actions.flatMap(action => consumed.has(action.id) ? [] : [items.get(action.id)!]);
-  return composeActionOutcomes(groupParallelChoices(groupDeliveries(visible)), seats);
+  return composeJinxSteps(composeActionOutcomes(groupParallelChoices(groupDeliveries(visible)), seats));
 }
 
 /** Only combine completed answers from the same parallel window. Never use a

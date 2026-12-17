@@ -1,3 +1,4 @@
+import { OutsiderRoleAction, OutsiderRows } from './OutsiderChanges';
 import { ShowInformation } from '../../single-player/live-storytelling/ShowInformation';
 import { messageKey } from '../actions/storytellerTimeline';
 import { useLive } from '../../single-player/live-storytelling/context';
@@ -61,6 +62,8 @@ export function ActionCard(props: Props) {
   const live = useLive();
   if (props.action.stage === 'complete') return <ReadOnlyAction {...props} />;
   const decision = props.action.decision;
+  if (props.host && props.action.outsiderChanges && decision?.type === 'chooseRole')
+    return <OutsiderRoleAction key={decision.id} {...props} />;
   if (live && decision?.group?.mode === 'parallel') return <GroupRecording key={decision.group.id} {...props} />;
   if (decision && (decision.type === 'chooseOption' || decision.group)) return <GroupChoiceAction key={decision.id} {...props} />;
   if (decision?.type === 'textInput') return <TextInputAction key={decision.id} {...props} />;
@@ -188,7 +191,8 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     return <ShowInformation seat={recipient.number} phaseKey={receipt.phaseKey} messageKey={messageKey(receipt.content.message)}
       stepControls={deliveries ? undefined : stepControls} />;
   };
-  const choice = rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
+  const changes = copyViewer === 'storyteller' && action.outsiderChanges;
+  const choice = changes ? <OutsiderRows action={action} snapshot={snapshot} /> : rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
     {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
       const role = roleId && roleById(roleId);
@@ -231,12 +235,12 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     : receiptPrompt;
   const promptNode = <>{abilityLead}<GameText text={prompt} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
-  const noContent = !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
+  const noContent = !changes && !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
   const deliveryPrompt = live ? '请分别告知以下玩家' : '已分别告知以下玩家';
-  const common = { header, abilityRoleId, prompt: deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+  const common = { header, abilityRoleId, prompt: changes ? (changes.length ? '男爵 · 换角结果' : null) : deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : (deliveries ? stepControls : showDelivery(action.cardRecipientId)) || <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {parallelChoices ? '已结算' : outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };
