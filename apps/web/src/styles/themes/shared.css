@@ -278,31 +278,21 @@ html[data-theme=light] {
   --seat-hover-glow: #ffda76e0;
   --seat-hover-halo: #dc922e87;
 }
-/* 浅色圆桌以文字标明提名双方，金色外圈只指示当前计票位置。 */
+/* 浅色圆桌保留纸张底色，提名用暖灰，计票用琥珀金。 */
 html[data-theme=light] .seat-ring {
   --paper: #fffaf0;
-  --seat-rim: #c4b592;
-  --seat-nomination-rim: #554d41;
-  --seat-counting-rim: #ad6400;
-  --seat-self-rim: #916217;
-  --seat-self-glow: #d699284d;
-  --seat-eligible-fill: #c2efd9;
-  --seat-eligible-rim: #14634b;
-  --seat-eligible-glow: #52bd8d7a;
-  --seat-eligible-halo: #40966f36;
+  --seat-rim: #b9a57a;
+  --seat-nomination-rim: #726755;
+  --seat-counting-rim: #a66b12;
+  --seat-self-rim: #92672c;
+  --seat-self-glow: #c599494d;
+  --seat-eligible-fill: #eaf5ed;
+  --seat-eligible-rim: #407763;
+  --seat-eligible-glow: #6ab29566;
+  --seat-eligible-halo: #589f822b;
   --seat-hover-rim: #9d722e;
   --seat-hover-glow: #e9bf706e;
   --seat-hover-halo: #d5a14636;
-}
-html[data-theme=light] .seat-ring .game-seat--me { --paper: #ffe09a; }
-html[data-theme=light] .seat-ring .game-seat--voting { outline-width: 3px; }
-html[data-theme=light] .game-box--selecting .seat-ring .game-seat--selected {
-  --paper: #f6fffa;
-  --seat-rim: #15563f;
-  outline-color: var(--seat-rim);
-}
-html[data-theme=light] .game-box--selecting .seat-ring .seat-selected {
-  display: grid; background: #15563f; color: white;
 }
 html[data-theme=light] .seat-ring .seat-monogram { color: var(--ink1); }
 html[data-theme=light] .seat-vote__count { color: var(--on-cta); }

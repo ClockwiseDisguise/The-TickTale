@@ -12,16 +12,6 @@
   box-shadow: 0 0 0 1px var(--rim-color), 0 2px 8px color-mix(in srgb, var(--rim-color) 24%, transparent);
 }
 .seat-ring .game-seat--voting { animation: none; outline: 2px solid var(--seat-counting-rim, var(--gold-bright)); outline-offset: 5px; }
-.seat-nomination-tag { display: none; }
-html[data-theme=light] .seat-ring .seat-nomination-tag {
-  display: block; position: absolute; left: 50%; top: -8px; transform: translateX(-50%);
-  padding: 0 5px; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap;
-  color: var(--seat-nomination-rim); background: var(--paper);
-  border: 1px solid var(--seat-nomination-rim); border-radius: 5px; pointer-events: none;
-}
-html[data-theme=light] .seat-ring .game-seat--nominee .seat-nomination-tag {
-  background: var(--seat-nomination-rim); color: #fffaf0;
-}
 .seat-ring .seat-vote { display: grid; place-items: center; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .seat-vote > img { width: 56%; height: 64%; object-fit: contain; filter: drop-shadow(0 2px 2px #0006); }
 .seat-ring .game-seat:has(.seat-vote) > :is(.role-icon, .seat-monogram, .seat-avatar-default, img) { opacity: .25; }
