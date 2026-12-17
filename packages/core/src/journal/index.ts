@@ -34,6 +34,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('abilityChoice'), role, players: boundedArray(ref) }),
     z.strictObject({ type: z.literal('alignment'), alignment }),
     z.strictObject({ type: z.literal('preacherChosen') }),
+    z.strictObject({ type: z.literal('permanentCaretaker') }),
     z.strictObject({ type: z.literal('secretWord'), word: z.string().min(1).max(200) }),
     z.strictObject({ type: z.literal('secretPhrase'), phrase: z.string().min(1).max(2000) }),
     z.strictObject({ type: z.literal('puzzlemasterDemon'), player: ref }),

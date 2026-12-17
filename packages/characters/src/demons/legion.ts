@@ -33,7 +33,7 @@ async function recognize(ctx:NightContext):Promise<void> {
       const demons = group.map(player => ({ seat: player.seat }));
       for (const player of group) {
         // Each recipient already knows their own Legion role. No other group is included.
-        await ctx.informAbilityPlayer(player, { type: 'teamRecognition', audience: 'demon', demons, minions: [] }, { revealSource: true });
+        await ctx.informAbilityPlayer(player, { type: 'teamRecognition', groupRole: 'legion', audience: 'demon', demons, minions: [] }, { revealSource: true });
         await ctx.informPlayer(player, { type: 'alignmentPlayers', alignment: 'good', players: good });
       }
       remaining=remaining.filter(player=>!group.some(chosen=>chosen.seat===player.seat));first=false;
@@ -56,10 +56,10 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
   onDeath:async(ctx,event)=>{
     if(!event.tags.includes('execution')||ctx.interactions.informationPrerequisite('legion.minstrel')!==true)return;
     await ctx.gameFlags.set('legion.minstrelUntil',ctx.clock.dayNumber+1);
-    for(const minstrel of ctx.abilityProviders('minstrel').filter(player=>player.alive)) {
+    for(const minstrel of ctx.abilityProviders('minstrel').filter(player=>player.alive && ctx.abilityIsEffective(player,'minstrel'))) {
       const reveal=await ctx.storyteller.decide(booleanRuling(
         `要告诉${minstrel.seat}号吟游诗人，被处决的${ctx.self.seat}号是军团吗？`, '告知', '不告知'));
-      if(reveal)await ctx.informAbilityPlayer(minstrel,{type:'roleInPlay',role:'legion'});
+      if(reveal)await ctx.informAbilityPlayer(minstrel,{type:'playerRole',player:{seat:ctx.self.seat},role:'legion'});
     }
   },
   onIdentityRegistrationOptions:options,
@@ -67,12 +67,6 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
     const allowed=options(ctx,event); if(allowed.length===1) return allowed[0]!;
     const answer=await ctx.storyteller.decide({type:'registerPlayer',...(event.query ? {registrationQuery:event.query} : {}),prompt:'军团：本次登记为恶魔或爪牙',player:ctx.self,allowed:allowed.map(identity=>({team:identity.team}))});
     return {...event.truth,team:answer.team??event.truth.team};
-  },
-  onChosen:async(ctx,event)=>{
-    if(event.role!=='preacher'||event.mode!=='actual'||!event.targets.some(target=>target.seat===ctx.self.seat)||ctx.interactions.informationPrerequisite('legion.preacher')!==true) return;
-    const reveal=await ctx.storyteller.decide(booleanRuling(
-      `要告诉${event.chooser.seat}号传教士，所选的${ctx.self.seat}号是军团吗？`, '告知', '不告知'));
-    if(reveal) await ctx.informAbilityPlayer(event.chooser,{type:'roleInPlay',role:'legion'});
   },
   passive:{
     effectImmunity:(ctx,intent)=>intent.target.seat===ctx.self.seat&&intent.source.role==='minstrel'&&ctx.interactions.informationPrerequisite('legion.minstrel')===true&&Number(ctx.gameFlags.get('legion.minstrelUntil')??-1)>=ctx.clock.dayNumber,

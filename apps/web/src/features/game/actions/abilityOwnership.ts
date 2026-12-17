@@ -4,7 +4,7 @@ import { isStoryteller, type NightAction, type RoomSnapshot, type SecretSeat } f
 const normalize = (id?: string) => (id ?? '').replaceAll('-', '').toLowerCase();
 const NON_ABILITY_NOTICES = new Set([
   'identity', 'alignment', 'evilRecognition', 'teamRecognition', 'demonBluffs',
-  'madness', 'kingKnown', 'nightwatchmanKnown', 'lunaticChoice', 'abilityState', 'preacherChosen', 'abilityGrant',
+  'madness', 'kingKnown', 'nightwatchmanKnown', 'lunaticChoice', 'abilityState', 'preacherChosen', 'permanentCaretaker', 'abilityGrant',
 ]);
 const ABILITY_GAINING_ROLES = new Set(['philosopher', 'alchemist', 'hermit', 'pixie', 'cannibal']);
 

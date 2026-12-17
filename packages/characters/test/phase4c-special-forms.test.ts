@@ -125,9 +125,9 @@ it('Magician makes Legion recognize in separate groups without revealing the Mag
   const messages=f.state.journal.entries.flatMap(entry=>entry.event.type==='information.received'?[entry.event.actualMessage]:[]);
   expect(messages.filter(message=>message.type==='alignmentPlayers')).toEqual(Array.from({length:3},()=>({type:'alignmentPlayers',alignment:'good',players:[{seat:5}]})));
   expect(messages.filter(message=>message.type==='teamRecognition')).toEqual([
-    {type:'teamRecognition',audience:'demon',demons:[{seat:1}],minions:[]},
-    {type:'teamRecognition',audience:'demon',demons:[{seat:2},{seat:3}],minions:[]},
-    {type:'teamRecognition',audience:'demon',demons:[{seat:2},{seat:3}],minions:[]},
+    {type:'teamRecognition',groupRole:'legion',audience:'demon',demons:[{seat:1}],minions:[]},
+    {type:'teamRecognition',groupRole:'legion',audience:'demon',demons:[{seat:2},{seat:3}],minions:[]},
+    {type:'teamRecognition',groupRole:'legion',audience:'demon',demons:[{seat:2},{seat:3}],minions:[]},
   ]);
 });
 it('starting Legion disables Engineer and Hatter and privately tells Engineer',async()=>{
@@ -148,7 +148,7 @@ it('Preacher cannot silence Legion and may receive its identity',async()=>{
   const f=fixture([legion,preacher],['legion','legion','legion','preacher','good-a'],[[1],true],1,preacherInteractions);
   await preacher.hooks.onNight!(f.bound(4));
   expect(f.ctx().ability.active).toBe(true);
-  expect(f.state.journal.entries.filter(entry=>entry.event.type==='information.received'&&entry.event.recipientSeat===4).map(entry=>entry.event)).toMatchObject([{actualMessage:{type:'roleInPlay',role:'legion'}}]);
+  expect(f.state.journal.entries.filter(entry=>entry.event.type==='information.received'&&entry.event.recipientSeat===4).map(entry=>entry.event)).toMatchObject([{actualMessage:{type:'playerRole',player:{seat:1},role:'legion'}}]);
 });
 it('Politician can register evil to Legion without changing actual alignment',async()=>{
   const legion=await role('legion');const {politician}=await import('../src/outsiders/politician.js');const {politicianInteractions}=await import('../src/interactions/politician/index.js');

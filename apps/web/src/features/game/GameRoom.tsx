@@ -843,7 +843,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
-      ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen'].includes(info.messageType))
+      ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))
       : snapshot.nightInformation ?? []}
       phaseKey={`${snapshot.phase === 'day' ? 'D' : 'N'}${snapshot.round}`}
       storageKey={['ticktale.information-seen', room.id, snapshot.gameId, room.profile.id, snapshot.selfSeatId].join(':')}

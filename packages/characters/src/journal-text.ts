@@ -89,6 +89,10 @@ const interactionStages: Readonly<Record<string, string>> = {
 };
 
 function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  if (event.stage === 'winCondition' && (event.ruleId === 'preacher-summoner' || event.ruleId === 'summoner-courtier')) {
+    const cause = event.ruleId === 'preacher-summoner' ? '被传教士选中' : '因侍臣醉酒';
+    return `召唤师${cause}，说书人暂时代行召唤师能力，游戏继续。`;
+  }
   if (event.stage === 'alignmentChange') {
     const restricted = {
       'pit-hag-goon': '莽夫', 'pit-hag-ogre': '食人魔', 'pit-hag-politician': '政客', 'pit-hag-cult-leader': '异教领袖',

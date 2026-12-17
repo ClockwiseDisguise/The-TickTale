@@ -693,6 +693,17 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
       return `${actorWho}选择${seatName(friend, reader)}作为朋友，${reason}，食人魔${changed ? '转为邪恶' : '阵营不变'}${informed ? '并获知自己的阵营' : ''}。`;
     }
   }
+  if (reader.storyteller && start?.abilityKey === 'fear') {
+    // A public announcement can split the resolution from the private choice.
+    const resolution = result ?? eventOf(history.filter(item => item.actionId === actionId), 'action.resolved');
+    const notified = eventsOf(entries, 'information.received').filter(item =>
+      item.actualMessage.type === 'abilityChoice' && item.actualMessage.role === 'fearmonger');
+    if (notified.length && resolution?.targetSeat !== undefined) {
+      const recipients = joinSubjects(notified.map(item => item.recipientSeat), reader);
+      const outcome = resolution.outcome === 'ineffective' ? '本次选择无效' : '维齐尔不能立即处决该玩家';
+      return `${actorWho}选择了${seatName(resolution.targetSeat, reader)}，${recipients}已获知目标。${outcome}。`;
+    }
+  }
   const silenced = eventsOf(entries, 'information.received').find(item => item.actualMessage.type === 'preacherChosen');
   if (reader.storyteller && silenced && actorSeat !== undefined)
     return `${actorWho}选中了${seatName(silenced.recipientSeat, reader)}，使其失去能力。`;
@@ -779,7 +790,11 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     const role = choiceEvents.flatMap(item => item.type === 'choice.made' && 'role' in item.selection ? [item.selection.role] : [])[0];
     if (early && choiceEvents.some(item => item.type === 'choice.passed'))
       return `${actorWho}本夜不提前召唤普卡，保留第三夜的召唤机会。`;
-    if (role && chosenSeats.length === 1) {
+    if (reader.storyteller && actorSeat === undefined && Array.isArray(summonTarget) && typeof summonTarget[0] === 'number') {
+      const selected = eventsOf(entries, 'ruling.made').find(ruling => ruling.rule === 'chooseRole')?.answer;
+      const demon = typeof selected === 'string' ? journalRoleName(selected) : early ? '普卡' : '恶魔';
+      choice = `说书人代行召唤师能力，选择让${seatName(summonTarget[0], reader)}成为${demon}`;
+    } else if (role && chosenSeats.length === 1) {
       choice = `${actorWho}选择让${seatName(chosenSeats[0]!, reader)}${early ? '提前' : ''}成为${journalRoleName(role)}`;
     } else if (role && Array.isArray(summonTarget) && typeof summonTarget[0] === 'number') {
       choice = `${actorWho}选择了${journalRoleName(role)}，说书人指定${seatName(summonTarget[0], reader)}为召唤对象`;
@@ -1373,12 +1388,21 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
 function storytellerEntries(entries: readonly JournalEntry[], settlement: boolean) {
   const removed = new Set<string>();
   const changes = new Map<number, JournalEntry[]>();
+  const takeovers = new Map<number, string>();
   const executionAtDeath = new Map<string, JournalEntry>();
   let phase = '';
   for (const entry of entries) {
     const period = entry.phase + entry.day;
     if (period !== phase) { changes.clear(); phase = period; }
     const event = entry.event;
+    if (event.type === 'identity.changed' || event.type === 'status.changed' || event.type === 'life.changed')
+      takeovers.delete(event.seat);
+    if (event.type === 'interaction.applied' && event.stage === 'winCondition' && entry.actorSeat !== undefined
+      && (event.ruleId === 'preacher-summoner' || event.ruleId === 'summoner-courtier')) {
+      if (takeovers.get(entry.actorSeat) === event.ruleId) removed.add(entry.id);
+      takeovers.set(entry.actorSeat, event.ruleId);
+      continue;
+    }
     if (event.type === 'rule.applied' && event.rule === 'system-information-requested'
       || settlement && event.type === 'ruling.made' && event.rule === 'freeform' && event.abilityKey === 'decision' && event.answer === true
       || settlement && event.type === 'privateState.changed' && event.state === 'ended' && event.key === 'protection') {
@@ -1557,7 +1581,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       const isRecognition = ((meta?.abilityKey === 'recognition' || meta?.abilityKey.startsWith('recognition:')) && !meta.failed) || recognitionActions.has(entry.actionId);
       if (isRecognition && (
         ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type) ||
-        (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs'].includes(entry.event.actualMessage.type))
+        (entry.event.type === 'information.received' && ['evilRecognition', 'teamRecognition', 'demonBluffs', 'alignmentPlayers'].includes(entry.event.actualMessage.type))
       )) {
         const bluffOnlyAction = recognitionActions.has(entry.actionId) && !mutualRecognitionActions.has(entry.actionId);
         if (!personal && meta?.role !== 'lunatic' && !bluffOnlyAction) {

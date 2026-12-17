@@ -57,6 +57,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'evilNeighborPairs': return viewer === 'storyteller' ? `已告知${actor}：相邻邪恶玩家有 ${count} 对。` : `你得知相邻邪恶玩家的对数为 ${count}：`;
     case 'evilNeighborCount': return viewer === 'storyteller' ? `已告知${actor}：邻座中邪恶玩家的数量为 ${count}。` : `你今晚得知了你的邻座中邪恶玩家的数量为 ${count}：`;
     case 'demonAmongTwo': return yes === undefined ? undefined : told(`${targets}中${yes ? '有' : '没有'}恶魔`);
+    case 'permanentCaretaker': return viewer === 'storyteller'
+      ? `已告知${actor}已接手小怪宝，将一直照看到游戏结束。` : info.text;
     case 'executedRole': return told(`今天被处决的${target}是${role(info.roleId)}`);
     case 'playerRole': return normalized(info.sourceRoleId) === 'eviltwin'
       ? viewer === 'storyteller' ? `已告知${actor}：对立双子${target}是${role(info.roleId)}。` : `你得知对立双子${target}是${role(info.roleId)}：`

@@ -47,7 +47,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'alignment': return { ...base, alignment: message.alignment };
     case 'secretWord': return { ...base, text: message.word };
     case 'secretPhrase': return { ...base, text: message.phrase };
-    case 'preacherChosen': return base;
+    case 'permanentCaretaker': case 'preacherChosen': return base;
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'villageIdiotAlignment': return { ...base, playerIds: [String(message.player.seat)], alignment: message.alignment };
     case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };

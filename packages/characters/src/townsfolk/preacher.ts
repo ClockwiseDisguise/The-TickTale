@@ -1,6 +1,8 @@
 import { defineCharacter } from '../define-character.js';
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { booleanRuling } from '../ability/storyteller-questions.js';
+
 interface Target { seat: number; role: string }
 const targets = (ctx: PluginContext) => ctx.state.preached as Target[] | undefined ?? [];
 async function act(ctx: NightContext): Promise<void> {
@@ -10,6 +12,12 @@ async function act(ctx: NightContext): Promise<void> {
     await confirmAction(ctx, { action: 'preach', targets: [target.seat], impaired: impaired(ctx) });
     if (impaired(ctx) || !ctx.ability.active || !ctx.self.alive) return;
     const identity = await ctx.registration.identity(target, 'team', 'selectedRole');
+    if (identity.role === 'legion' && ctx.interactions.informationPrerequisite('preacher.legion') === true) {
+      const reveal = await ctx.storyteller.decide(booleanRuling(
+        `要告诉${ctx.self.seat}号传教士，所选的${target.seat}号是军团吗？`, '告知', '不告知'));
+      if (reveal) await ctx.inform({ type: 'playerRole', player: { seat: target.seat }, role: 'legion' });
+      return;
+    }
     if (identity.team !== 'minion') return;
     const current = ctx.players.find(p => p.seat === target.seat)!;
     await ctx.silenceAbility(target);

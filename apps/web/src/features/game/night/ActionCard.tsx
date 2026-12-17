@@ -171,7 +171,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const self = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = copyViewer === 'player' && info?.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const detailedText = info?.messageType === 'savantStatements';
-  const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
+  const promptCoversReceipt = info && ['abilityGrant', 'roleInPlay', 'abilityChoice', 'alignmentPlayers', 'abilityState', 'preacherChosen', 'permanentCaretaker', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType);
   const manualReview = action.cardReference && typeof action.cardReference === 'object' && 'manualConfirmation' in action.cardReference
     && action.cardReference.manualConfirmation === true;
   const confirmation = copyViewer === 'storyteller' && (action.decisionType === 'confirmation' || action.decisionType === 'madness' || manualReview) && action.cardReference

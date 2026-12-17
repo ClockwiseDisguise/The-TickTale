@@ -85,6 +85,7 @@ export function informationText(message: GameInformation, recipient?: number, re
   switch (message.type) {
     case 'secretWord': return `秘密词是「${message.word}」`;
     case 'secretPhrase': return `秘密短语是「${message.phrase}」`;
+    case 'permanentCaretaker': return '已接手小怪宝，将一直照看到游戏结束';
     case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
@@ -282,6 +283,9 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
       : [after.drunk ? '醉酒' : '清醒', after.poisoned ? '中毒' : '未中毒'].join('、');
   const purpose = event.query?.purpose === 'balloonistPrevious' ? '上次比较（当前登记）：' : event.query?.purpose === 'balloonistCandidate' ? '本次候选：' : '';
   if (unchanged) return '';
+  const observer = event.query?.abilityRole;
+  if (beforeRole === 'politician' && event.reading === 'alignment' && (observer === 'legion' || observer === 'vizier'))
+    return `本次投票中，${journalRoleName(observer)}将${targetWho}视为${value}${inline ? '' : '。'}`;
   if (inline) return `${purpose}本次查验中${targetWho}被视为${value}`;
   return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;
 }

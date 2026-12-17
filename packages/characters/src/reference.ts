@@ -27,6 +27,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'abilityState': return message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
     case 'abilityChoice': return `你得知${roleName(message.role)}选择了${message.players.map(player => name(player.seat)).join('、')}。`;
     case 'alignment': return `你的阵营变为${faction(message.alignment)}。`;
+    case 'permanentCaretaker': return '你已接手小怪宝，将一直照看到游戏结束。';
     case 'preacherChosen': return '你被传教士选中，失去了能力。';
     case 'secretWord': return `你的秘密词是「${message.word}」。`;
     case 'secretPhrase': return `你的秘密短语是「${message.phrase}」。`;

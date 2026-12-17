@@ -77,8 +77,20 @@ export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<numb
       if (!seats.includes(seat)) seats.push(seat);
       views.set(view, seats);
     }
-    for (const [view, seats] of views) parts.push(names(seats) + view);
+    for (const [view, seats] of views) {
+      const group = teams.find(team => team.seat === seats[0])?.message;
+      if (group?.groupRole === 'legion' && matches(group.demons, seats))
+        parts.push(names(seats) + (seats.length === 1 ? '单独醒来' : '同组互认'));
+      else parts.push(names(seats) + view);
+    }
   }
+  const goodLists = new Map<string, number[]>();
+  for (const { recipientSeat, actualMessage } of receipts) {
+    if (actualMessage.type !== 'alignmentPlayers' || actualMessage.alignment !== 'good') continue;
+    const list = shown(actualMessage.players) || '无人';
+    goodLists.set(list, [...(goodLists.get(list) ?? []), recipientSeat]);
+  }
+  for (const [list, seats] of goodLists) parts.push(`${names(seats)}收到的善良玩家名单为${list}`);
   const bluffs = new Map<string, number[]>();
   for (const { recipientSeat, actualMessage } of receipts) {
     if (actualMessage.type !== 'demonBluffs') continue;
