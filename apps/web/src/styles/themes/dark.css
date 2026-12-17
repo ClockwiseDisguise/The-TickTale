@@ -303,12 +303,6 @@ html[data-theme=dark] :is(.game-seat,.seat-ring .seat-name){
  --paper:#fff1d7;--ink:#0d2c3f;--gold:#ffd071;--gold-bright:#ffe6a6;--gold-soft:#c29349;
  --text:#fffaf0;--muted:#d5e7f7;--blue:#b0dfff;--danger:#f4b2a4;--surface-soft:#142135
 }
-html[data-theme=dark] .action-card.action-shell .information-token.game-seat--empty{
- --surface-soft:var(--sheet);--muted:var(--ink2);border-color:var(--stroke)
-}
-html[data-theme=dark] .action-card.action-shell .information-token.game-seat:has(> :is(.seat-avatar-default,.seat-monogram,img)){
- box-shadow:none
-}
 /* The heading is paper in this variant. Give the selection controls the same
    foreground and background together, including in a detached mobile dock. */
 html[data-theme=dark]:root body :is(.selection-banner,.mobile-selection-banner,.mobile-selection-dock){

@@ -265,16 +265,26 @@ html body .game-app[data-sky] .game-box__content .game-callout--gold{color:var(-
 html body .game-app[data-sky] .game-box__content .chat-message p:not(.bubble-art){background:var(--raised);color:var(--ink1)}
 html body .game-app[data-sky] .game-box__content .chat-message--mine p:not(.bubble-art){background:color-mix(in srgb,var(--raised) 83%,var(--jade));color:var(--ink1)}
 html body .game-app[data-sky] .game-box__content .queue-number{background:var(--alt);color:var(--hot)}
-html:where([data-theme=light]) body :is(.game-app,.welcome-stage) .game-seat{background-color:var(--token);border-color:var(--ring);color:var(--portrait);box-shadow:0 4px 8px var(--shadow)}
-html:where([data-theme=light]) body :is(.game-app,.welcome-stage) .game-seat :is(.seat-avatar-default,.seat-monogram){color:var(--portrait)}
-html:where([data-theme=light]) body .game-app[data-sky] .game-seat--empty{background:transparent;border-color:var(--stroke);box-shadow:none}
-html:where([data-theme=light]) body .game-app[data-sky] .game-seat--dead{background-color:var(--alt);border-color:var(--dead-rim,var(--ink3));opacity:.7}
-html:where([data-theme=light]) body .game-app[data-sky] .game-seat--me{background-color:color-mix(in srgb,var(--token) 90%,var(--light));border-color:var(--mine);box-shadow:0 4px 16px #bb853c45}
-html:where([data-theme=light]) body .game-app[data-sky] .seat-name>span{color:var(--ink1)}
-html:where([data-theme=light]) body .game-app[data-sky] .seat-name em{color:var(--hot)}
-html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-options) .game-seat--eligible:not(:disabled):not(.game-seat--selected){background:color-mix(in srgb,var(--token) 88%,var(--jade));border-color:var(--jade);box-shadow:0 4px 10px var(--shadow)}
-html:where([data-theme=light]) body .game-app[data-sky] :is(.seat-ring,.round-options) .game-seat--selected:not(:disabled){background-color:var(--active);border-color:var(--mine);box-shadow:0 4px 11px var(--shadow);outline:2px solid var(--mine);outline-offset:3px}
-html:where([data-theme=light]) body .game-app[data-sky] .seat-ring .seat-position:is(:hover,:has(:focus-visible))>.game-seat:not(:disabled):not(.game-seat--selected){background-color:var(--over);border-color:var(--mine);box-shadow:0 6px 14px var(--shadow)}
+/* 复用圆桌的状态与动画，浅色纸面只调整描边和光晕的对比度。 */
+html[data-theme=light] {
+  --seat-rim: var(--ring);
+  --seat-empty-rim: var(--stroke);
+  --seat-self-rim: #a45916;
+  --seat-self-glow: #dc902674;
+  --seat-eligible-rim: #197968;
+  --seat-eligible-glow: #42c5aca6;
+  --seat-eligible-halo: #2aa78950;
+  --seat-hover-rim: #a56219;
+  --seat-hover-glow: #ffda76e0;
+  --seat-hover-halo: #dc922e87;
+}
+html[data-theme=light] .seat-vote__count { color: var(--on-cta); }
+html[data-theme] .action-card.action-shell .information-token.game-seat--empty{
+ --surface-soft:var(--sheet);--muted:var(--ink2);border-color:var(--stroke)
+}
+html[data-theme] .action-card.action-shell .information-token.game-seat:has(> :is(.seat-avatar-default,.seat-monogram,img)){
+ box-shadow:none
+}
 
 @media (max-width: 900px) {
   html body .account-main .motion-tabs {
