@@ -8,6 +8,7 @@ import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { pushView, replaceView } from '../shared/viewHistory';
 import { setAuthNotice } from '../shared/authNotice';
+import { prefersReducedMotion } from '../shared/motionPreference';
 import { notify } from '../shared/ui/useToast';
 import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
@@ -44,7 +45,7 @@ function hubPage(): HubPage {
 }
 
 function revealRoom(update: () => void) {
-  if (!document.startViewTransition || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { update(); return; }
+  if (!document.startViewTransition || prefersReducedMotion()) { update(); return; }
   const transition = document.startViewTransition(() => { flushSync(update); });
   void transition.finished.catch(() => { /* An interrupted visual transition still commits navigation. */ });
 }

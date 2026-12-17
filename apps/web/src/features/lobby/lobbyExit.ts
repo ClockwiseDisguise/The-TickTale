@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 
 const ROOT_VARS = ['--lobby-exit-x', '--lobby-exit-y', '--lobby-exit-r'] as const;
 
@@ -24,7 +25,7 @@ function nextFrame() {
  * from the dial centre while the dial and the chosen card fade out above it.
  */
 export function playLobbyExit(origin: { x: number; y: number }, update: () => void, lazyRoutePending?: () => boolean) {
-  if (!document.startViewTransition || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  if (!document.startViewTransition || prefersReducedMotion()) {
     update();
     return;
   }

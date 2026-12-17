@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { prefersReducedMotion } from '../../../shared/motionPreference';
 
 /** Shared title mask: its height follows the heading without covering the seat ring. */
 export function PanelBanner({ title, detail, actionLabel, actionIcon, extraAction, onAction, contentRef, measurementKey, label, compact = false, exiting = false, onExited }: {
@@ -27,7 +28,7 @@ export function PanelBanner({ title, detail, actionLabel, actionIcon, extraActio
   }, [contentRef, measurementKey, compact]);
   useEffect(() => {
     if (!exiting) return;
-    const timer = setTimeout(() => exitCallback.current?.(), window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    const timer = setTimeout(() => exitCallback.current?.(), prefersReducedMotion() ? 0 : 220);
     return () => clearTimeout(timer);
   }, [exiting]);
   return <div className={`selection-banner${compact ? ' selection-banner--compact' : ''}${exiting ? ' selection-banner--exiting' : ''}`} role="status" aria-label={label} aria-hidden={exiting || undefined} style={compact ? { height, minHeight: height } : { minHeight: height }} onAnimationEnd={event => { if (exiting && event.target === event.currentTarget) exitCallback.current?.(); }}>

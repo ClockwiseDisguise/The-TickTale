@@ -4,6 +4,7 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { BUILT_IN_CARD_BACK, BUILT_IN_CARD_BACK_SIZE } from '../../../shared/cardBack';
 import { useCardBacks } from '../../account/useCardBacks';
 import type { Faction, Seat } from '../model';
+import { prefersReducedMotion } from '../../../shared/motionPreference';
 
 // Keep in sync with the .deal-card__inner transform transition in deal.css.
 const FLIP_MS = 560;
@@ -12,7 +13,7 @@ type CardBackArt = { url: string; width: number; height: number };
 
 type Phase = 'dealing' | 'ready' | 'lifting' | 'flipping' | 'flipped' | 'closing';
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const reducedMotion = prefersReducedMotion;
 
 /** Deal clockwise starting from the player after the viewer, with the viewer last. */
 function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {

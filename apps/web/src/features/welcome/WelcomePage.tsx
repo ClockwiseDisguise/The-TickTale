@@ -10,6 +10,7 @@ import { PersonalizeStep } from './PersonalizeStep';
 import { Spotlight, type Spot } from './Spotlight';
 import { TourStage, type TourPanel } from './TourStage';
 import { setLobbyView, type LobbyView } from '../lobby/lobbyView';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 import './welcome.css';
 import './welcome-tour.css';
 
@@ -74,7 +75,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
     if (layoutRef.current) layoutRef.current.scrollTop = 0;
-    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = prefersReducedMotion();
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
     if (step === 'table') return;
     window.requestAnimationFrame(() => layoutRef.current?.querySelector<HTMLElement>('.welcome-panel__title')?.focus({ preventScroll: true }));

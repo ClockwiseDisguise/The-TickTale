@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from './motionPreference';
+
 type Feedback = 'press' | 'selection' | 'success' | 'error';
 const patterns: Record<Feedback, number | number[]> = {
   press: 18, selection: 12, success: [18, 35, 28], error: [30, 45, 20],
@@ -8,7 +10,7 @@ let lastFeedback = -Infinity;
 export function haptic(kind: Feedback = 'press') {
   if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function'
     || typeof window.matchMedia !== 'function'
-    || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    || prefersReducedMotion()
     || !window.matchMedia('(pointer: coarse)').matches) return;
   const now = performance.now();
   if (kind !== 'success' && kind !== 'error' && now - lastFeedback < 90) return;

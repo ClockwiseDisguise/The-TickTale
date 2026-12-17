@@ -129,6 +129,8 @@
   .welcome-bell__wave { display: none; }
   .welcome-scene__cutout, .welcome-scene__moon { transition-duration: .01ms; }
 }
+html[data-reduce-motion] .welcome-scene { --welcome-sky: .01ms; --welcome-bell: .01ms; }
+html[data-reduce-motion] .welcome-bell__wave { display: none; }
 .welcome-night__frame .welcome-scene { min-height: 350px; }
 .welcome-scene__actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; left: 12px; }
 .welcome-night__frame .welcome-scene__caption { padding: 20px 16px 78px; background: linear-gradient(transparent, #071021ef 30%); }

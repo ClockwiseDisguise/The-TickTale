@@ -363,3 +363,9 @@
   .clock-story__bottom button { transition: none; }
   .clock-story { will-change: auto; }
 }
+html[data-reduce-motion] .clock-deck__arrival, html[data-reduce-motion] .clock-lobby__welcome > p, html[data-reduce-motion] .clock-lobby__welcome h1 > span { animation: none; }
+html[data-reduce-motion] .clock-dial__face-arrival, html[data-reduce-motion] .clock-dial__hand-arrival { animation: none; }
+html[data-reduce-motion] .clock-dial__rim, html[data-reduce-motion] .clock-dial__texture, html[data-reduce-motion] .clock-dial__inner, html[data-reduce-motion] .clock-dial__subdial-hand { animation: none; }
+html[data-reduce-motion] .clock-dial__hand { transform: rotate(var(--hand-bearing)); }
+html[data-reduce-motion] .clock-story__bottom button { transition: none; }
+html[data-reduce-motion] .clock-story { will-change: auto; }

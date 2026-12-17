@@ -233,3 +233,5 @@
   .welcome-page { --welcome-swap: .01ms; --welcome-sky: .01ms; --welcome-bell: .01ms; }
   .welcome-layout { animation: none; }
 }
+html[data-reduce-motion] .welcome-page { --welcome-swap: .01ms; --welcome-sky: .01ms; --welcome-bell: .01ms; }
+html[data-reduce-motion] .welcome-layout { animation: none; }

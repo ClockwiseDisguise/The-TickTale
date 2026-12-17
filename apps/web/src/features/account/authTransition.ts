@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { prefersReducedMotion } from '../../shared/motionPreference';
 
 type AuthTransition = 'clock' | 'stars' | 'fade' | 'return' | 'register' | 'login';
 
@@ -7,7 +8,7 @@ type AuthTransition = 'clock' | 'stars' | 'fade' | 'return' | 'register' | 'logi
 export function transitionAuth(kind: AuthTransition, update: () => void) {
   const root = document.documentElement;
   if (!document.startViewTransition || document.hidden || root.dataset.authTransition
-    || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    || prefersReducedMotion()) {
     update();
     return;
   }

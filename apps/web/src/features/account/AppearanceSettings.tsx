@@ -2,8 +2,12 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { CompactPicker } from '../../shared/ui/CompactControls';
 import { BUILT_IN_CARD_BACK } from '../../shared/cardBack';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Camera, Frame, Layers, MessageSquare, Moon, Palette, Sun, UserRound } from 'lucide-react';
+import { Camera, Frame, Layers, MessageSquare, Moon, Palette, Sparkles, Sun, UserRound } from 'lucide-react';
 import { theme } from '../../shared/theme';
+import {
+  setReduceMotion,
+  useReduceMotionPreference,
+} from '../../shared/motionPreference';
 import { HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { Notify } from '../../shared/ui/useToast';
@@ -39,6 +43,20 @@ function ThemeSettings() {
           <span><Icon size={16} aria-hidden="true" />{label}</span>
         </label>)}
     </div>
+  </section>;
+}
+
+function MotionSettings() {
+  const enabled = useReduceMotionPreference() === 'on';
+  return <section className="settings-section settings-inline-row" aria-labelledby="settings-motion-title">
+    <div className="settings-inline-row__copy">
+      <div className="settings-section__heading"><h3 id="settings-motion-title"><Sparkles size={16} />减少动态效果</h3></div>
+      <p className="settings-section__note">开启后关闭页面过渡与动画；系统已开启减弱动效时始终生效。仅保存在当前浏览器。</p>
+    </div>
+    <button type="button" className="settings-switch" role="switch" aria-checked={enabled}
+      aria-labelledby="settings-motion-title" onClick={() => setReduceMotion(enabled ? 'off' : 'on')}>
+      <span className="settings-switch__track" aria-hidden="true"><span className="settings-switch__thumb" /></span>
+    </button>
   </section>;
 }
 
@@ -107,6 +125,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       <p>自定义界面主题、头像、装扮素材与大厅偏好。</p>
     </div>
     <ThemeSettings />
+    <MotionSettings />
     <section className="settings-section" aria-labelledby="settings-avatar-title">
       <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
       <div className="settings-avatar-row">

@@ -17,3 +17,4 @@
 .room-connection > .loading-state { min-block-size: 96px; padding-block: 12px; }
 @keyframes loading-dot-pulse { 0%, 70%, 100% { opacity: .35; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .loading-dots > i { animation: none; opacity: .75; } }
+html[data-reduce-motion] .loading-dots > i { animation: none; opacity: .75; }

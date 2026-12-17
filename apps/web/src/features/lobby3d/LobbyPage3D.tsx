@@ -6,6 +6,7 @@ import type { RoomEntry, UserProfile } from '../../shared/types';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { notify } from '../../shared/ui/useToast';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { useReducedMotion } from '../../shared/motionPreference';
 import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
 import { EntryGlyph, glyphSvg } from './glyphs';
 import { loadIconCanvases } from './iconTextures';
@@ -29,7 +30,7 @@ export interface LobbyPage3DProps {
 
 export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnterSimulation, onLogout }: LobbyPage3DProps) {
   const compact = useViewportMatch(compactViewportQuery);
-  const reducedMotion = useViewportMatch('(prefers-reduced-motion: reduce)');
+  const reducedMotion = useReducedMotion();
   const hasActiveRoom = activeRoom !== null;
   const isAdmin = profile.role === 'admin';
   const canSimulate = onEnterSimulation !== undefined;

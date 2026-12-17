@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { prefersReducedMotion, reduceMotion, REDUCED_MOTION_QUERY } from '../../shared/motionPreference';
 
 const modulo = (value: number, count: number) => ((value % count) + count) % count;
 const wrappedOffset = (value: number, count: number) => modulo(value + count / 2, count) - count / 2;
@@ -163,9 +164,9 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     };
   }, [compact, enabled, paint, root]);
   useEffect(() => {
-    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const media = window.matchMedia?.(REDUCED_MOTION_QUERY);
     const change = () => {
-      reduced.current = media?.matches ?? false;
+      reduced.current = prefersReducedMotion();
       if (reduced.current) {
         if (dial.current) delete dial.current.dataset.loginTurn;
         stopAnimation();
@@ -174,7 +175,8 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       }
     };
     change(); media?.addEventListener('change', change);
-    return () => media?.removeEventListener('change', change);
+    const unsubscribe = reduceMotion.subscribe(change);
+    return () => { media?.removeEventListener('change', change); unsubscribe(); };
   }, [paint, stopAnimation]);
 
   useEffect(() => {

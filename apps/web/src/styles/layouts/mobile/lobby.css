@@ -96,6 +96,7 @@
 @media (prefers-reduced-motion: reduce) {
   .entry-card:hover, .entry-card:active, .identity-card:hover, .identity-card:active { transform: none; }
 }
+html[data-reduce-motion] .entry-card:hover, html[data-reduce-motion] .entry-card:active, html[data-reduce-motion] .identity-card:hover, html[data-reduce-motion] .identity-card:active { transform: none; }
 .lobby-hero__copy { padding-inline: 28px; }
 .lobby-page { width: calc(100% - 48px); padding-top: 18px; }
 .lobby-hero { min-height: 390px; align-items: flex-start; }

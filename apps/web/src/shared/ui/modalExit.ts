@@ -1,7 +1,9 @@
+import { prefersReducedMotion } from '../motionPreference';
+
 /** Retain only an inert visual snapshot while React removes the live dialog. */
 export function animateModalExit(dialog: HTMLDialogElement) {
   if (!dialog.open || !dialog.isConnected || typeof dialog.animate !== 'function' ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    prefersReducedMotion()) return;
   const bounds = dialog.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const theme = dialog.closest<HTMLElement>('.game-app');
