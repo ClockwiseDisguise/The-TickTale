@@ -5,12 +5,15 @@
 .nomination-hand { transform-origin: 0 0; transition: transform 650ms cubic-bezier(.16, 1, .3, 1); filter: drop-shadow(0 1px 1px #101b2c66); }
 .nomination-actor { color: var(--blue); }
 .nomination-target { color: var(--danger); }
-/* 提名双方沿用同一圈金属边，长短指针区分身份。 */
-.seat-ring .seat-position > :is(.game-seat--nominator, .game-seat--nominee):not(.game-seat--eligible, .game-seat--selected, .game-seat--me) {
-  --rim-color: var(--seat-nomination-rim, var(--metal));
-  border-color: var(--rim-color);
-  box-shadow: 0 0 0 1px var(--rim-color), 0 2px 8px color-mix(in srgb, var(--rim-color) 24%, transparent);
+/* 自提时内圈沿用提名人色，外圈沿用被提名人色。计票仅替换外圈。 */
+.seat-ring .game-seat--nominator { --nomination-rim: var(--seat-nominator-rim, var(--blue)); }
+.seat-ring .game-seat--nominee { --nomination-rim: var(--seat-nominee-rim, var(--danger)); }
+.seat-ring :is(.game-seat--nominator, .game-seat--nominee) {
+  border-color: var(--nomination-rim);
+  outline: 1px solid var(--nomination-rim);
+  outline-offset: 3px;
 }
+.seat-ring .game-seat--nominator.game-seat--nominee { border-color: var(--seat-nominator-rim, var(--blue)); }
 .seat-ring .game-seat--voting { animation: none; outline: 2px solid var(--seat-counting-rim, var(--gold-bright)); outline-offset: 5px; }
 .seat-ring .seat-vote { display: grid; place-items: center; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .seat-vote > img { width: 56%; height: 64%; object-fit: contain; filter: drop-shadow(0 2px 2px #0006); }

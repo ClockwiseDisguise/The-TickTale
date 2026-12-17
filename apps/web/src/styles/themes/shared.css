@@ -278,21 +278,23 @@ html[data-theme=light] {
   --seat-hover-glow: #ffda76e0;
   --seat-hover-halo: #dc922e87;
 }
-/* 浅色圆桌保留纸张底色，提名用暖灰，计票用琥珀金。 */
+/* 浅色圆桌沿用深色的环距和光晕范围，避免纸面上出现黑色投影。 */
 html[data-theme=light] .seat-ring {
-  --paper: #fffaf0;
-  --seat-rim: #b9a57a;
-  --seat-nomination-rim: #726755;
-  --seat-counting-rim: #a66b12;
-  --seat-self-rim: #92672c;
-  --seat-self-glow: #c599494d;
-  --seat-eligible-fill: #eaf5ed;
-  --seat-eligible-rim: #407763;
-  --seat-eligible-glow: #6ab29566;
-  --seat-eligible-halo: #589f822b;
-  --seat-hover-rim: #9d722e;
-  --seat-hover-glow: #e9bf706e;
-  --seat-hover-halo: #d5a14636;
+  --paper: #fff9e9;
+  --seat-rim: #c3a772;
+  --seat-shadow: #7257221c;
+  --seat-nominator-rim: #21746e;
+  --seat-nominee-rim: #855279;
+  --seat-counting-rim: #ac7008;
+  --seat-self-rim: #c58f2d;
+  --seat-self-glow: #f1b44980;
+  --seat-eligible-fill: #e1fff3;
+  --seat-eligible-rim: #2cb491;
+  --seat-eligible-glow: #5be6bbc9;
+  --seat-eligible-halo: #30c9a27a;
+  --seat-hover-rim: #c6973c;
+  --seat-hover-glow: #ffdf81c9;
+  --seat-hover-halo: #ecb03b73;
 }
 html[data-theme=light] .seat-ring .seat-monogram { color: var(--ink1); }
 html[data-theme=light] .seat-vote__count { color: var(--on-cta); }

@@ -174,7 +174,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .game-clock > strong { color: var(--phase-light); font-family: var(--font-display); font-weight: 900; }
 .game-clock > span, .table-legend { color: var(--muted); }
 .game-clock--urgent > strong { color: var(--danger); }
-.game-seat { background: var(--paper); border: 2px solid var(--seat-rim, #cfad68); box-shadow: 0 4px 8px #06182333; color: var(--ink); }
+.game-seat { background: var(--paper); border: 2px solid var(--seat-rim, #cfad68); box-shadow: 0 4px 8px var(--seat-shadow, #06182333); color: var(--ink); }
 .game-seat:hover:not(:disabled) { border-color: #f1cc82; box-shadow: 0 5px 12px #06182366; }
 .game-seat--empty { background: var(--surface-soft); border-color: var(--seat-empty-rim, #a9bfbf); border-style: dashed; box-shadow: none; }
 .seat-empty-number { color: var(--muted); }
@@ -184,7 +184,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 :is(.seat-ring, .round-options) .game-seat--eligible:not(:disabled):not(.game-seat--selected) {
   background: var(--seat-eligible-fill, #e5fff5);
   border-color: var(--seat-eligible-rim, #a0ffe7);
-  box-shadow: 0 0 7px 2px var(--seat-eligible-glow, #8cffe6d9), 0 0 20px 5px var(--seat-eligible-halo, #52dfc6a6), 0 5px 12px #031a2660;
+  box-shadow: 0 0 7px 2px var(--seat-eligible-glow, #8cffe6d9), 0 0 20px 5px var(--seat-eligible-halo, #52dfc6a6), 0 5px 12px var(--seat-shadow, #031a2660);
 }
 .information-card.selection-choice .game-seat--empty {
   background: var(--surface-soft);
@@ -195,11 +195,11 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .round-options .game-seat--eligible:not(:disabled):not(.game-seat--selected):is(:hover, :focus-visible) {
   background: #fffbe9;
   border-color: var(--seat-hover-rim, #fff9df);
-  box-shadow: 0 0 8px 2px var(--seat-hover-glow, #fff4bfed), 0 0 24px 5px var(--seat-hover-halo, #ffd263c4), 0 10px 18px #031a2680;
+  box-shadow: 0 0 8px 2px var(--seat-hover-glow, #fff4bfed), 0 0 24px 5px var(--seat-hover-halo, #ffd263c4), 0 10px 18px var(--seat-shadow, #031a2680);
 }
 :is(.seat-ring, .round-options) .game-seat--selected:not(:disabled) {
   border-color: var(--seat-rim, #cfad68);
-  box-shadow: 0 4px 8px #06182333;
+  box-shadow: 0 4px 8px var(--seat-shadow, #06182333);
 }
 .seat-ring .seat-position:is(:hover, :has(:focus-visible)):has(> .game-seat:not(:disabled)) .seat-name > span { color: var(--gold-bright); }
 .seat-selected { background: #a85b1c; color: #fff8e1; }
