@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
@@ -25,7 +26,6 @@ beforeEach(() => {
     if (input === '/api/rooms/mine') return json({ activeRoom: null });
     if (input === '/api/friends/pending-count') return json({ requests: 0, invitations: 0 });
     if (input === '/api/single-player') return json({ state });
-    if (input === '/api/single-player?mode=live-storytelling') return json({ state });
     const operation = JSON.parse(String(init!.body)) as SimulationOperation;
     operations.push(operation);
     if (operation.type === 'advance') state = { ...state, clockNow: state.clockNow + operation.seconds * 1_000 };
@@ -45,7 +45,9 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   await act(async () => { await vi.dynamicImportSettled(); });
   fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
   fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
-  fireEvent.click(await screen.findByRole('button', { name: '模拟对局' }));
+  expect(screen.getByRole('button', { name: '说书辅助' })).toBeTruthy();
+  expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '模拟对局' }));
   await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('button', { name: '切换到说书人' });
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
@@ -90,10 +92,15 @@ it('only reveals the answer during a locked handoff and hides it on blur or revo
 
 it('opens the current live save directly without loading the simulation or switching actors', async () => {
   state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const requests = vi.fn(fetch);
+  vi.stubGlobal('fetch', requests);
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
+  expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
   fireEvent.click(await screen.findByRole('button', { name: '说书辅助' }));
   await screen.findByRole('tab', { name: '对局设置' });
+  expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
+    .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
   expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
   expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');
@@ -105,20 +112,18 @@ it('opens the current live save directly without loading the simulation or switc
   fireEvent.change(screen.getByLabelText('3号玩家昵称'), { target: { value: ' 秋山 ' } });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(operations).toContainEqual({ type: 'rename', memberId: 'p3', name: '秋山', expectedVersion: current.version }));
-  expect(reads).not.toContain('/api/single-player');
   expect(operations.some(operation => 'actorId' in operation && operation.actorId !== 'host')).toBe(false);
 });
 
-it('creates a live game on first entry only when no saved state exists', async () => {
+it('requests a live game only once on first entry under StrictMode', async () => {
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   const original = fetch;
   const created: unknown[] = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-    if (input === '/api/single-player?mode=live-storytelling') return json({ state: null });
     if (input === '/api/single-player') created.push(JSON.parse(String(init?.body)));
     return original(input, init);
   });
-  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  render(<StrictMode><SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} /></StrictMode>);
   await screen.findByRole('button', { name: '周末场 切换存档' });
   expect(created).toEqual([{ mode: 'live-storytelling' }]);
 });
@@ -171,7 +176,7 @@ it('uses the active version for copy and opens a blank game after deleting the l
       if (command.type === 'delete') return json({ state: null });
       return json({ state: { ...state, id: 'runtime-copy', liveSave: { ...current, id: 'save-c', name: '副本' } } });
     }
-    if (input === '/api/single-player') state = { ...state, id: 'runtime-new', liveSave: { ...current, id: 'save-b', name: '新局', version: 1 } };
+    if (input === '/api/single-player' && commands.at(-1)?.type === 'delete') state = { ...state, id: 'runtime-new', liveSave: { ...current, id: 'save-b', name: '新局', version: 1 } };
     return original(input, init);
   });
   render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);

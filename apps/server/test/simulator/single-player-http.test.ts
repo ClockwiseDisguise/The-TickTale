@@ -66,6 +66,9 @@ it('mounts authenticated simulation routes without creating public rooms or virt
     expect(restarted.state!.actors).toHaveLength(6);
     expect((await post(`/${state.id}`, cookie, { type: 'snapshot' })).status).toBe(404);
     const live = simulationResponseSchema.parse(await (await post('', cookie, { mode: 'live-storytelling' })).json()).state!;
+    const reopened = simulationResponseSchema.parse(await (await post('', cookie, { mode: 'live-storytelling' })).json()).state!;
+    expect(reopened.id).toBe(live.id);
+    expect(reopened.liveSave).toEqual(live.liveSave);
     const path = `/${live.id}`;
     expect((await post(path, cookie, { type: 'lock', pin: '0057' })).status).toBe(200);
     expect((await post(path, other, { type: 'unlock', password: PASSWORD })).status).toBe(403);

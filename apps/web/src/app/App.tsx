@@ -14,12 +14,11 @@ import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
 import { MascotLayer } from '../features/live2d/MascotLayer';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
-import { loadSinglePlayerPage } from '../features/lobby/preloadPages';
+import { SinglePlayerPage } from '../features/single-player/SinglePlayerPage';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { HubPage } from './shell/AccountLobby';
 
 const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
-const SinglePlayerPage = lazy(() => loadSinglePlayerPage().then(module => ({ default: module.SinglePlayerPage })));
 const loadGameRoom = () => import('../features/game/GameRoom');
 const GameRoom = lazy(() => loadGameRoom().then(module => ({ default: module.GameRoom })));
 const preloadGameRoom = () => { void loadGameRoom().catch(() => { /* Entering the room offers retry if loading fails. */ }); };

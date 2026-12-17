@@ -7,7 +7,7 @@ import { ClockHeading } from './ClockHeading';
 import { CLOCK_RIM_EXTENT } from './ClockRingArtwork';
 import { useClockCarousel } from './useClockCarousel';
 import { playLobbyExit } from './lobbyExit';
-import { isSinglePlayerPageReady, isWikiPageReady, loadSinglePlayerPage, loadWikiPage } from './preloadPages';
+import { isWikiPageReady, loadSimulationWorkspace, loadWikiPage } from './preloadPages';
 import './clock-lobby.css';
 import './lobby-exit.css';
 
@@ -73,9 +73,9 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   useEffect(() => {
-    // Route chunks are only worth warming when an exit transition can actually run.
-    if (!document.startViewTransition) return;
-    const preload = entry.id === 'wiki' ? loadWikiPage : entry.id === 'simulation' ? loadSinglePlayerPage : undefined;
+    // 说书助手选中时只预加载房间代码，不读取账号存档。
+    const preload = entry.id === 'simulation' ? loadSimulationWorkspace
+      : entry.id === 'wiki' && typeof document.startViewTransition === 'function' ? loadWikiPage : undefined;
     if (!preload) return;
     const warm = () => { void preload().catch(() => { /* The destination has its own loading state. */ }); };
     if (window.innerWidth > 900) { warm(); return; }
@@ -85,9 +85,10 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   }, [entry.id]);
   function leave(action: () => void, route?: 'wiki' | 'single-player') {
     const element = stage.current;
-    if (!element) { action(); return; }
+    // 让模式选择页立即可点，避免大厅转场遮住下一步操作。
+    if (!element || route === 'single-player') { action(); return; }
     const rect = element.getBoundingClientRect();
-    const lazyRoutePending = route === 'wiki' ? () => !isWikiPageReady() : route === 'single-player' ? () => !isSinglePlayerPageReady() : undefined;
+    const lazyRoutePending = route === 'wiki' ? () => !isWikiPageReady() : undefined;
     playLobbyExit({ x: rect.left + geometry.x, y: rect.top + geometry.y }, action, lazyRoutePending);
   }
   function keyboard(event: KeyboardEvent) {

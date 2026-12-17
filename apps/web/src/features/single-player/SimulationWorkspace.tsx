@@ -15,6 +15,7 @@ import { actorStorageKey, type SimulationSession } from './session';
 import { LiveProvider } from './live-storytelling/context';
 import { LiveSaveTitle } from './live-storytelling/LiveSaveTitle';
 import { notify } from '../../shared/ui/useToast';
+import './single-player.css';
 
 export default function SimulationWorkspace({ session, owner, onLeave, onReconnect, onSwitch }: {
   session: SimulationSession; owner: UserProfile; onLeave(): void; onReconnect(): void; onSwitch(state: SimulationState): void;
@@ -80,11 +81,12 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   useEffect(() => {
     if (restarting) return;
     const refresh = () => { if (document.visibilityState !== 'hidden') void session.refresh().catch(() => {}); };
-    refresh();
+    // 说书辅助进入时已有主持人的最新快照；模拟对局可能需要另一个玩家的视角。
+    if (!live) refresh();
     const timer = setInterval(refresh, 1_500);
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [session, state.id, selectedActorId, restarting]);
+  }, [session, state.id, selectedActorId, restarting, live]);
   function select(actorId: string, task = false, panel?: 'role' | 'decisions' | 'vote') {
     session.selectActor(actorId);
     setControlsOpen(false);

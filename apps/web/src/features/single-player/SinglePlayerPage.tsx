@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, BookOpen, BookOpenText, ShieldCheck, VenetianMask } from 'lucide-react';
 import { EntryCard } from '../../shared/ui/EntryCard';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -9,11 +9,10 @@ import { saveSession } from '../../shared/session';
 import { replaceView } from '../../shared/viewHistory';
 import type { UserProfile } from '../../shared/types';
 import { actorStorageKey, SimulationSession } from './session';
+import { loadSimulationWorkspace } from '../lobby/preloadPages';
 import { notify } from '../../shared/ui/useToast';
-import './single-player.css';
 
-const loadWorkspace = () => import('./SimulationWorkspace');
-const SimulationWorkspace = lazy(loadWorkspace);
+type WorkspaceView = Awaited<ReturnType<typeof loadSimulationWorkspace>>['default'];
 
 function savedActor(ownerId: string, state: SimulationState) {
   try { return sessionStorage.getItem(actorStorageKey(ownerId, state.id)) ?? state.hostId; } catch { return state.hostId; }
@@ -27,12 +26,12 @@ type Mode = 'choose' | 'manual' | 'live-storytelling';
 export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(): void; initialMode?: Mode }) {
   const [mode, setMode] = useState(initialMode);
   const live = mode === 'live-storytelling';
-  const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession }>();
+  const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  function enter(owner: UserProfile, state: SimulationState) {
+  function enter(owner: UserProfile, state: SimulationState, Workspace: WorkspaceView) {
     if (state.mode !== (live ? 'live-storytelling' : 'manual')) throw new Error('对局模式不匹配，请重新进入。');
-    setLoaded({ owner, session: new SimulationSession(state, execute, live ? state.hostId : savedActor(owner.id, state)) });
+    setLoaded({ owner, Workspace, session: new SimulationSession(state, execute, live ? state.hostId : savedActor(owner.id, state)) });
   }
   async function backToModes() {
     try { await loaded?.session.flushPreparation(); }
@@ -47,23 +46,29 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
   useEffect(() => {
     document.title = '说书助手 · The TickTale';
     if (loaded) return;
-    // 选择页先显示，房间和行动卡在后台加载。直接打开存档时与服务端恢复并行。
-    void loadWorkspace().catch(() => { /* lazy renders the route error if loading still fails. */ });
-    if (mode === 'choose') return;
+    if (mode === 'choose') {
+      void loadSimulationWorkspace().catch(() => { /* 进入对局时重试。 */ });
+      return;
+    }
     let active = true;
     setError('');
     void (async () => {
-      const [owner, response] = await Promise.all([
+      // 跳过已在本轮卸载的入口，避免 StrictMode 重复请求开局。
+      await Promise.resolve();
+      if (!active) return;
+      // POST 会优先恢复账号的当前存档，仅在没有存档时新建。
+      const [owner, response, { default: Workspace }] = await Promise.all([
         remoteCurrentProfile(),
-        http(live ? '/single-player?mode=live-storytelling' : '/single-player'),
+        live ? http('/single-player', { mode }) : http('/single-player'),
+        loadSimulationWorkspace(),
       ]);
       if (!active) return;
       saveSession(owner);
-      const current = simulationResponseSchema.parse(response);
-      const state = current.state ?? simulationResponseSchema.parse(await http('/single-player', { mode })).state;
+      let { state } = simulationResponseSchema.parse(response);
+      if (!state && !live) state = simulationResponseSchema.parse(await http('/single-player', { mode })).state;
       if (!active) return;
       if (!state) throw new Error('对局尚未创建，请重试');
-      enter(owner, state);
+      enter(owner, state, Workspace);
     })().catch(failure => {
       if (!active) return;
       setError(failure instanceof Error ? failure.message : '暂时无法打开说书助手');
@@ -87,14 +92,13 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
       </main>
     </div>;
   }
-  const loading = <main className="loading-screen"><LoadingDots label="正在准备说书助手…" /></main>;
-  if (!loaded && !error) return loading;
+  if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在准备说书助手…" /></main>;
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>说书助手</h1>
     <p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
       <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>
     </div>
   </main>;
-  return <Suspense fallback={loading}><SimulationWorkspace session={loaded.session} owner={loaded.owner} onLeave={live ? backToModes : onLeave}
-    onSwitch={state => enter(loaded.owner, state)} onReconnect={() => { setLoaded(undefined); setAttempt(value => value + 1); }} /></Suspense>;
+  return <loaded.Workspace session={loaded.session} owner={loaded.owner} onLeave={live ? backToModes : onLeave}
+    onSwitch={state => enter(loaded.owner, state, loaded.Workspace)} onReconnect={() => { setLoaded(undefined); setAttempt(value => value + 1); }} />;
 }
