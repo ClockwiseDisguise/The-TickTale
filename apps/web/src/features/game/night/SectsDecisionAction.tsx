@@ -9,7 +9,7 @@ import { renderInformation } from '../journal/journalRendering';
 import { useActionSubmission } from './useActionDraft';
 import { RoundOptions } from './RoundOptions';
 import { ChoiceResultCard } from './NightInformation';
-import { ActionFrame } from './ActionFrame';
+import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { hasTokenPlanChoices, InformationPlanChoice } from '../actions/InformationPlanChoice';
 import { playerName } from '../text/playerName';
 import { ROLES } from '../../../shared/roles/catalog';
@@ -46,13 +46,13 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const labels = { yes: '是', no: '否', unknown: '我不知道' };
   const rulingLabel = action.roleId.replaceAll('-', '').toLowerCase() === 'gossip' ? '声明真假裁定' : '是非裁定';
   const footer = dreamer ? <button className="button button--primary" data-selection-submit disabled={blocked || !dreamer.pairs.some(pair => pair.goodRole === good && pair.evilRole === evil)}
-    onClick={() => submitAnswer({ type: 'dreamerRoles', player: { seat: dreamer.targetSeat }, goodRole: good, evilRole: evil })}>确认发送</button>
+    onClick={() => submitAnswer({ type: 'dreamerRoles', player: { seat: dreamer.targetSeat }, goodRole: good, evilRole: evil })}><DeliveryLabel /></button>
     : savant ? <button className="button button--primary" disabled={blocked || !first.trim() || !second.trim() || (savant.truthPolicy === 'oneTrue' && truths[0] === truths[1])}
-      onClick={() => submitAnswer({ type: 'savantStatements', statements: [first.trim(), second.trim()], truths: savant.truthPolicy === 'bothFalse' ? [false, false] : truths })}>确认发送</button>
+      onClick={() => submitAnswer({ type: 'savantStatements', statements: [first.trim(), second.trim()], truths: savant.truthPolicy === 'bothFalse' ? [false, false] : truths })}><DeliveryLabel /></button>
     : artist ? <button className="button button--primary" disabled={blocked || !artist.answers.some(value => value === answer)}
-      onClick={() => submitAnswer({ type: 'artistAnswer', question: artist.question, answer })}>确认发送</button>
+      onClick={() => submitAnswer({ type: 'artistAnswer', question: artist.question, answer })}><DeliveryLabel /></button>
     : madness ? <button className="button button--primary" disabled={blocked || !['true', 'false'].includes(answer)} onClick={() => submitAnswer({ execute: answer === 'true' })}>确认行动</button>
-    : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}>确认发送</button>
+    : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}><DeliveryLabel /></button>
     : ruling ? <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认行动</button> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
     description={savantPrompt ?? (ruling ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}

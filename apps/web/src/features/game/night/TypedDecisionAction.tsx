@@ -14,7 +14,7 @@ import { ChoiceResultCard, ConfirmationChoice, InformationContent } from './Nigh
 import { RoleSelection } from '../selection/SelectionChoices';
 import { informationContent, journalRoleId, renderInformation } from '../journal/journalRendering';
 import type { GameInformation } from '@ticktale/core';
-import { ActionFrame } from './ActionFrame';
+import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { notify } from '../../../shared/ui/useToast';
 import { confirmationEffect } from '../actions/storytellerDetails';
 import { confirmationPresentation } from '../actions/actionReferenceCopy';
@@ -95,7 +95,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
     <button className="button button--primary button--wide" data-selection-submit disabled={blocked} onClick={() => submit({confirmed:true})}><Check size={16} aria-hidden="true" />{nomination ? '确认提名' : reference.action === 'mayor-victory' ? '确认宣布胜利' : reference.ability === 'slayer' ? '确认射击' : confirmation?.buttonLabel ?? '确认行动'}</button>
     </div>
     : form ? <button className="button button--primary button--wide" data-selection-submit disabled={blocked || (form.shape !== 'none' && selected === undefined)}
-      onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" />确认发送</button> : undefined;
+      onClick={() => submit(form.editable && form.shape !== 'none' && selected !== undefined ? { ...form.value, [form.field]: selected } : form.value)}><Send size={16} aria-hidden="true" /><DeliveryLabel /></button> : undefined;
   const [nominator, nominee] = confirmation?.targetSeats ?? [];
   const prompt = confirmation?.deathPreview && reference.state === 'needsRuling' && !reference.impaired
     ? '请确认本次死亡目标。'

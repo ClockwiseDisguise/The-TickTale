@@ -3,12 +3,13 @@ import { Check } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionCardShell } from '../actions/ActionCardShell';
-import { remoteWriteBlocked } from '../model';
+import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { NightInformation } from '../night/types';
 import { ChoiceResultCard } from '../night/NightInformation';
 import type { PanelProps } from '../panels/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { RoleName } from '../text/GameText';
+import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { useDaySubmission } from './useDaySubmission';
 import './public-declaration.css';
 
@@ -30,6 +31,11 @@ const visits = {
     prompt: '向说书人请教一条能帮助你所在阵营获胜的建议。', summary: '给你所在阵营的建议',
   },
 } as const;
+
+const recordingPrompt = {
+  Artist: '记录玩家提出的是非问题。', Puzzlemaster: '选择玩家猜测的醉酒对象。',
+  Savant: '记录博学者今天的私访。', Fisherman: '记录渔夫请求建议。',
+};
 
 export type PrivateVisitKind = keyof typeof visits;
 type Visit = { type: 'privateVisit'; key: typeof visits[PrivateVisitKind]['key']; text?: string; id?: string; intentId: string };
@@ -89,27 +95,35 @@ export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
 function VisitForm({ snapshot, send, begin, kind, storageKey, used, available }: Props & {
   kind: PrivateVisitKind; storageKey: string; used: boolean; available: boolean;
 }) {
-  const [question, setQuestion] = useState('');
-  const [target, setTarget] = useState('');
   const copy = visits[kind];
   const submission = useDaySubmission(`${storageKey}:${copy.key}`, snapshot, raw => readVisit(raw, copy.key), storageKey);
   const visit = submission.payload;
   useEffect(() => {
     if (used && visit) submission.clear();
   }, [used, visit]);
+  return <VisitFields snapshot={snapshot} begin={begin} kind={kind} used={used} available={available}
+    visit={visit} failed={submission.failed} submitVisit={request => submission.submit(request, () => send(request))} />;
+}
 
-  const header = roleById(snapshot.myRole?.roleId) ?? roleById(kind);
-  const blocked = used || !available || snapshot.paused || remoteWriteBlocked(snapshot);
+export function VisitFields({ snapshot, begin, kind, used, available = true, visit, failed, submitVisit, recording }: {
+  snapshot: RoomSnapshot; begin?: PanelProps['begin']; kind: PrivateVisitKind; used?: boolean; available?: boolean;
+  visit?: Visit; failed?: boolean; submitVisit(request: Visit): void; recording?: { onCancel(): void };
+}) {
+  const [question, setQuestion] = useState('');
+  const [target, setTarget] = useState('');
+  const copy = visits[kind];
+  const header = roleById(recording ? kind : snapshot.myRole?.roleId) ?? roleById(kind);
+  const blocked = !!used || !available || snapshot.paused || remoteWriteBlocked(snapshot);
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
   const ready = kind === 'Artist' ? !!question.trim() : kind !== 'Puzzlemaster' || seated.includes(target);
 
   function submit() {
-    if (blocked || (visit ? !submission.failed : !ready)) return;
+    if (blocked || (visit ? !failed : !ready)) return;
     const request: Visit = visit ?? {
       type: 'privateVisit', key: copy.key, intentId: crypto.randomUUID(),
       ...(kind === 'Artist' ? { text: question.trim() } : kind === 'Puzzlemaster' ? { id: target } : {}),
     };
-    submission.submit(request, () => send(request));
+    submitVisit(request);
   }
 
   const choice = used ? null : kind === 'Artist'
@@ -117,14 +131,37 @@ function VisitForm({ snapshot, send, begin, kind, storageKey, used, available }:
       : <label className="game-field"><span>提问内容</span>
           <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
         </label>
+    : kind === 'Puzzlemaster' && recording
+      ? <div className="live-seats" role="radiogroup" aria-label="选择猜测的醉酒玩家">
+          {snapshot.seats.filter(seat => seat.playerId).map(seat =>
+            <LiveSeatButton key={seat.id} seat={seat} role="radio" aria-checked={target === seat.id} disabled={blocked}
+              onClick={() => setTarget(seat.id)} />)}
+        </div>
     : kind === 'Puzzlemaster' && begin
       ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label="猜测的醉酒玩家" />
         : <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []}
             label="选择猜测的醉酒玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
       : null;
 
+  if (recording) return <section className="public-claim-card" aria-label={`${header?.name}私访`}>
+    <header className="public-claim-card__head">
+      <RoleIcon role={header} size={46} />
+      <div className="public-claim-card__title">
+        <h3>{header?.name}</h3>
+        <p className="public-claim-card__desc">{recordingPrompt[kind]}</p>
+      </div>
+    </header>
+    {choice}
+    <footer className="modal__footer">
+      <button type="button" className="button button--secondary" disabled={!available} onClick={recording.onCancel}>取消</button>
+      <button type="button" className="button button--primary" disabled={blocked || !ready} onClick={submit}>
+        <Check size={16} />记录私访
+      </button>
+    </footer>
+  </section>;
+
   const status = used ? kind === 'Savant' ? '今天已收到两条消息' : '本局已使用这项能力'
-    : visit && !submission.failed ? '等说书人回复'
+    : visit && !failed ? '等说书人回复'
     : !available ? '请在公聊或等待提名时私访' : undefined;
   return <div data-selection-form><ActionCardShell viewer="player"
     header={<div className="action-shell__role">
@@ -140,7 +177,7 @@ function VisitForm({ snapshot, send, begin, kind, storageKey, used, available }:
     footer={status ? <p role="status" className="action-shell__status--muted">{status}</p>
       : <button type="button" className="button button--primary button--wide" data-selection-submit
           disabled={blocked || (!visit && !ready)} onClick={submit}>
-          <Check size={16} />{submission.failed ? '重新提交' : copy.submit}
+          <Check size={16} />{failed ? '重新提交' : copy.submit}
         </button>}
   /></div>;
 }

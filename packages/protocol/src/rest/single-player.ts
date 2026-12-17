@@ -1,29 +1,80 @@
 import { z } from 'zod';
-import { snapshotSchema } from '../dto/game.js';
+import { gameSchema, snapshotSchema } from '../dto/game.js';
+import { startConfigurationSchema } from '../dto/preparation.js';
+import { seatSchema } from '../dto/room.js';
 import { clientRequestSchema } from '../envelope.js';
-import { identifierSchema } from '../schemas/common.js';
+import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const simulationActorSchema = z.strictObject({
-  id: identifierSchema, name: z.string().min(1).max(24), seat: z.number().int().min(1).max(20).nullable(), storyteller: z.boolean(),
+  id: identifierSchema, name: visibleTextSchema(24), seat: seatSchema.nullable(), storyteller: z.boolean(),
 });
-export const simulationModeSchema = z.enum(['manual', 'ai-storyteller']);
+export const simulationModeSchema = z.enum(['manual', 'ai-storyteller', 'live-storytelling']);
 export type SimulationMode = z.infer<typeof simulationModeSchema>;
 export const simulationCreateSchema = z.strictObject({ mode: simulationModeSchema.default('manual') });
+export const liveDraftSchema = startConfigurationSchema.extend({
+  script: startConfigurationSchema.shape.script.nullable(),
+  rolePresets: z.array(startConfigurationSchema.shape.rolePresets.element).max(20),
+  seatIds: z.array(identifierSchema).max(20).optional(),
+});
+export type LiveDraft = z.infer<typeof liveDraftSchema>;
+const saveName = z.string().trim().min(1).max(32).regex(/^[^\p{Cc}\p{Cf}]+$/u);
+const saveKey = { id: identifierSchema, version: z.number().int().positive() };
+export const liveSaveSummarySchema = z.strictObject({
+  ...saveKey, name: saveName, scriptName: z.string().nullable(), seatCount: seatSchema, phase: z.string(),
+  finished: z.boolean(), createdAt: z.number().int().nonnegative(), updatedAt: z.number().int().nonnegative(),
+});
+export type LiveSaveSummary = z.infer<typeof liveSaveSummarySchema>;
+export const liveSaveListSchema = z.strictObject({ items: z.array(liveSaveSummarySchema) });
+export const liveSaveCommandSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('new') }),
+  z.strictObject({ type: z.literal('open'), ...saveKey }),
+  z.strictObject({ type: z.literal('copy'), ...saveKey }),
+  z.strictObject({ type: z.literal('rename'), ...saveKey, name: saveName }),
+  z.strictObject({ type: z.literal('delete'), ...saveKey }),
+]);
+export type LiveSaveCommand = z.infer<typeof liveSaveCommandSchema>;
 export const simulationStateSchema = z.strictObject({
   id: identifierSchema,
   mode: simulationModeSchema.default('manual'),
   hostId: identifierSchema,
   actors: z.array(simulationActorSchema).max(64),
   snapshot: snapshotSchema,
+  liveSave: liveSaveSummarySchema.optional(),
+  liveDraft: liveDraftSchema.optional(),
+  liveLocked: z.boolean().optional(),
+  livePinSet: z.boolean().optional(),
+  liveGrantId: identifierSchema.optional(),
+  liveDay: z.array(z.strictObject({
+    self: gameSchema.shape.self.unwrap(), butlerVote: gameSchema.shape.butlerVote,
+  })).max(20).optional(),
   clockNow: z.number().int().nonnegative(),
   tasks: z.array(z.strictObject({ id: z.string().min(1).max(200), actorId: identifierSchema, label: z.string().max(200), panel: z.enum(['role', 'decisions', 'vote']).optional(), action: z.literal('progress').optional() })).max(100),
 });
+const pinSchema = z.string().regex(/^\d{4}$/);
+const version = { expectedVersion: z.number().int().positive().optional() };
 export const simulationOperationSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('prepare'), draft: liveDraftSchema, ...version }),
+  z.strictObject({ type: z.literal('lock'), pin: pinSchema.optional() }),
+  z.strictObject({ type: z.literal('unlock'), pin: pinSchema.optional(), password: z.string().min(1).max(256).optional() })
+    .refine(input => (input.pin === undefined) !== (input.password === undefined)),
   z.strictObject({ type: z.literal('snapshot'), actorId: identifierSchema.optional() }),
-  z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: clientRequestSchema }),
-  z.strictObject({ type: z.literal('advance'), seconds: z.number().int().min(1).max(600), actorId: identifierSchema.optional() }),
-  z.strictObject({ type: z.literal('progress'), taskId: z.string().min(1).max(200), actorId: identifierSchema.optional() }),
-  z.strictObject({ type: z.literal('restart') }),
+  z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: clientRequestSchema, expectedCursor: z.number().int().min(0).max(19).optional(), ...version }),
+  z.strictObject({ type: z.literal('act'), seat: seatSchema, request: clientRequestSchema, ...version,
+    expectedStage: z.strictObject({
+      day: z.number().int().positive(), stage: gameSchema.shape.dayStage.unwrap(),
+      voteId: z.string().min(1).max(200).optional(), cursor: z.number().int().min(0).max(20).optional(),
+    }).optional(),
+  }),
+  z.strictObject({ type: z.literal('rename'), ...version, memberId: identifierSchema, name: z.string().max(256)
+    .refine(value => !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
+    .transform(value => value.trim().normalize('NFC')).pipe(visibleTextSchema(24).or(z.literal(''))) }),
+  z.strictObject({ type: z.literal('reveal'), seat: seatSchema }),
+  z.strictObject({ type: z.literal('group'), ...version, answers: z.array(z.strictObject({
+    decisionId: z.string().min(1).max(200), answer: z.json(),
+  })).min(1).max(21) }),
+  z.strictObject({ type: z.literal('advance'), ...version, seconds: z.number().int().min(1).max(600), actorId: identifierSchema.optional() }),
+  z.strictObject({ type: z.literal('progress'), ...version, taskId: z.string().min(1).max(200), actorId: identifierSchema.optional() }),
+  z.strictObject({ type: z.literal('restart'), ...version }),
 ]);
 export const simulationResponseSchema = z.strictObject({ state: simulationStateSchema.nullable(), result: z.unknown().optional() });
 export type SimulationState = z.infer<typeof simulationStateSchema>;

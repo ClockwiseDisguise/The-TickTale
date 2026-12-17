@@ -17,7 +17,7 @@ describe('PostgreSQL account repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30000);
   beforeEach(async () => {
-    await database.client.exec('TRUNCATE TABLE account_ai_settings, account_script_preferences, accounts');
+    await database.client.exec('TRUNCATE TABLE account_ai_settings, account_script_preferences, story_saves, accounts');
     await database.client.exec('DELETE FROM bubble_themes');
     await database.client.exec('DELETE FROM card_backs');
   });

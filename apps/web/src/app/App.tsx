@@ -31,10 +31,12 @@ async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
   catch (error) { return { status: error instanceof HttpFailure && [401, 403, 404].includes(error.status) ? 'closed' : 'error' }; }
 }
 function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
-function routedSinglePlayer(): 'manual' | null {
+function routedSinglePlayer(): 'choose' | 'manual' | 'live-storytelling' | null {
   if (location.hash === '#simulation-modes') return 'manual';
   const route = location.hash.split('/');
-  return route[0] === '#single-player' && route.length <= 2 ? 'manual' : null;
+  if (route[0] !== '#single-player') return null;
+  if (route[1] === 'live-storytelling' && route.length <= 3) return 'live-storytelling';
+  return route.length === 1 ? 'choose' : route.length === 2 ? 'manual' : null;
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
@@ -198,7 +200,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {singlePlayer ? <SinglePlayerPage key={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
+    {singlePlayer ? <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
       pushView({ accountPage: 'friends' }, '#friends');
       setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
     }} onProfile={() => {
@@ -207,7 +209,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onSettings={() => {
       pushView({ accountPage: 'settings' }, '#settings');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer('manual'); pushView({ surface: 'single-player' }, '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer('choose'); pushView({ surface: 'single-player' }, '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
   </ErrorBoundary>;

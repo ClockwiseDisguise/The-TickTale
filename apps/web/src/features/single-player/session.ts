@@ -1,5 +1,7 @@
-import { PROTOCOL_VERSION, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto } from '@ticktale/protocol';
+import { PROTOCOL_VERSION, type LiveDraft, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto } from '@ticktale/protocol';
 import type { RemoteConnectionFactory } from '../game/adapter/createRemoteAdapter';
+
+export const actorStorageKey = (ownerId: string, id: string) => `ticktale.single-player.actor:${ownerId}:${id}`;
 
 type Execute = (id: string, operation: SimulationOperation) => Promise<SimulationResponse>;
 type Observer = { snapshot: (snapshot: SnapshotDto) => void; status: (status: 'connecting' | 'connected' | 'disconnected') => void };
@@ -18,11 +20,14 @@ export class SimulationSession {
   private appliedTicket = 0;
   private disposed = false;
   private clockReceivedAt: number;
+  private liveQueue = Promise.resolve();
+  private pendingDraft?: LiveDraft;
+  private conflict?: Error;
 
-  constructor(state: SimulationState, private readonly execute: Execute, selectedActorId = state.hostId, private readonly clientNow: () => number = Date.now) {
+  constructor(state: SimulationState, private readonly transport: Execute, selectedActorId = state.hostId, private readonly clientNow: () => number = Date.now) {
     this.clockReceivedAt = clientNow();
-    this.view = { state, selectedActorId: state.actors.some(actor => actor.id === selectedActorId) ? selectedActorId : state.hostId, restarting: false, error: '' };
-    this.snapshots.set(state.hostId, state.snapshot);
+    this.view = { state, selectedActorId: state.mode !== 'live-storytelling' && state.actors.some(actor => actor.id === selectedActorId) ? selectedActorId : state.hostId, restarting: false, error: '' };
+    if (!state.liveLocked) this.snapshots.set(state.hostId, state.snapshot);
   }
   getSnapshot = (): SimulationView => this.view;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -33,16 +38,100 @@ export class SimulationSession {
     this.listeners.forEach(listener => listener());
   }
   selectActor(actorId: string) {
+    if (this.view.state.mode === 'live-storytelling') return;
     if (!this.view.state.actors.some(actor => actor.id === actorId)) return;
     this.publish({ selectedActorId: actorId, error: '' });
   }
+  readPreparation = () => this.pendingDraft ?? this.view.state.liveDraft;
+  savePreparation = (draft: LiveDraft) => {
+    const { state } = this.view;
+    if (this.disposed || this.view.restarting || state.mode !== 'live-storytelling' || !state.liveSave || this.conflict) return;
+    this.pendingDraft = draft;
+    void this.flushPreparation().catch(() => { /* The workspace shows the failure and keeps the draft for retry. */ });
+  };
+  flushPreparation = (): Promise<void> => this.enqueueLive(async () => {});
+
+  // Reads share the queue so a poll cannot advance the editor's version between
+  // sending a write and receiving its acknowledgement.
+  private enqueueLive<T>(work: () => Promise<T>): Promise<T> {
+    const id = this.view.state.id;
+    const result = this.liveQueue.then(async () => {
+      if (this.disposed || id !== this.view.state.id) throw new Error('本局已更换');
+      if (this.conflict) throw this.conflict;
+      const draft = this.pendingDraft;
+      if (draft) {
+        try {
+          await this.send({ type: 'prepare', draft }, this.view.state.hostId);
+          if (this.pendingDraft === draft) this.pendingDraft = undefined;
+        } catch (error) {
+          if (!this.conflict) this.publish({ error: '开局配置尚未保存，将自动重试。' });
+          throw error;
+        }
+      }
+      return work();
+    });
+    this.liveQueue = result.then(() => {}, () => {});
+    return result;
+  }
+  runLiveSave<T extends SimulationResponse>(command: () => Promise<T>, renamingCurrent = false): Promise<T> {
+    return this.enqueueLive(async () => {
+      const current = this.view.state.liveSave;
+      const result = await command();
+      const { state } = result;
+      if (state && state.id === this.view.state.id) {
+        // Editing a different save must never silently adopt a newer version of this editor's draft.
+        if (current && state.liveSave && state.liveSave.version !== current.version
+          && !(renamingCurrent && state.liveSave.version === current.version + 1)) throw this.versionConflict();
+        this.accept(state, state.hostId, ++this.ticket);
+      }
+      return result;
+    });
+  }
+  private versionConflict(message = '这份存档已在其他页面或设备更新，请重新加载后继续。'): Error {
+    this.conflict = new Error(message);
+    this.publish({ error: this.conflict.message });
+    return this.conflict;
+  }
+  private async execute(id: string, operation: SimulationOperation) {
+    const { state } = this.view;
+    const version = state.liveSave?.version;
+    if (state.mode !== 'live-storytelling' || version === undefined) return this.transport(id, operation);
+    try {
+      if (operation.type === 'snapshot' || operation.type === 'lock' || operation.type === 'unlock' || operation.type === 'reveal') {
+        const response = await this.transport(id, operation);
+        const next = response.state?.liveSave;
+        if (next && next.version !== version) throw this.versionConflict();
+        return response;
+      }
+      return await this.transport(id, { ...operation, expectedVersion: version });
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && error.status === 404 && 'code' in error && error.code === 'room-not-found') {
+        throw this.versionConflict('当前对局已切换、删除或服务已重启，请重新加载最新存档。');
+      }
+      if (error instanceof Error && 'status' in error && error.status === 409
+        && (!('code' in error) || !error.code || error.code === 'version-conflict')) throw this.versionConflict();
+      throw error;
+    }
+  }
+  async live(operation: Extract<SimulationOperation, { type: 'rename' | 'act' | 'group' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
+    const { state } = this.view;
+    if (state.mode !== 'live-storytelling') throw new Error('请先进入说书辅助');
+    const result = await this.operation(operation, state.hostId);
+    if (this.disposed || this.view.restarting || state.id !== this.view.state.id) throw new Error('本局已更换');
+    return { state: this.view.state, result };
+  }
   private async operation(operation: SimulationOperation, actorId: string): Promise<unknown> {
     if (this.disposed || this.view.restarting) throw new Error('对局正在重新开始，请稍候');
+    if (this.view.state.mode === 'live-storytelling') return this.enqueueLive(() => this.send(operation, actorId));
+    return this.send(operation, actorId);
+  }
+  private async send(operation: SimulationOperation, actorId: string): Promise<unknown> {
     const generation = this.generation;
     const id = this.view.state.id;
     const ticket = ++this.ticket;
     try {
       const response = await this.execute(id, operation);
+      if (operation.type === 'prepare' && response.state?.id !== id) throw new Error('开局配置保存失败，请重新加载。');
       if (!this.disposed && generation === this.generation && response.state?.id === id) this.accept(response.state, actorId, ticket);
       return response.result;
     } catch (error) {
@@ -57,7 +146,19 @@ export class SimulationSession {
     }
   }
   private accept(state: SimulationState, actorId: string, ticket: number) {
+    // A locked projection deliberately omits the game. Never feed it to the
+    // workspace as a transition to setup, or the host's drafts would be lost.
+    if (state.liveLocked) {
+      if (ticket >= this.appliedTicket) {
+        this.actorTickets.set(actorId, ticket);
+        this.appliedTicket = ticket;
+        this.publish({ state, error: '' });
+      }
+      return;
+    }
     if (ticket >= (this.actorTickets.get(actorId) ?? -1)) {
+      // The first unlocked snapshot mounts the editor, which reads the draft synchronously.
+      if (this.view.state.liveLocked) this.view = { ...this.view, state };
       this.actorTickets.set(actorId, ticket);
       this.snapshots.set(actorId, state.snapshot);
       this.observers.get(actorId)?.forEach(observer => { observer.status('connected'); observer.snapshot(state.snapshot); });
@@ -86,6 +187,10 @@ export class SimulationSession {
   }
   async restart() {
     if (this.disposed || this.view.restarting) return;
+    if (this.view.state.mode === 'live-storytelling') return this.enqueueLive(() => this.restartNow());
+    return this.restartNow();
+  }
+  private async restartNow() {
     const id = this.view.state.id;
     const generation = ++this.generation;
     this.refreshes.clear();
@@ -124,5 +229,10 @@ export class SimulationSession {
       };
     };
   }
-  dispose() { this.disposed = true; this.generation++; this.observers.clear(); this.snapshots.clear(); this.listeners.clear(); }
+  dispose() {
+    this.observers.clear(); this.listeners.clear();
+    const finish = () => { this.disposed = true; this.generation++; this.snapshots.clear(); };
+    if (this.pendingDraft) void this.flushPreparation().then(finish, finish);
+    else finish();
+  }
 }

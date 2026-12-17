@@ -63,7 +63,7 @@ function matchesChoice(choice: NightAction, answer: NightAction, expected: strin
 }
 
 /** Stable comparison of actual messages; object property order is not semantic. */
-function messageKey(value: unknown): string {
+export function messageKey(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(messageKey).join(',')}]`;
   if (value && typeof value === 'object') return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${messageKey(item)}`).join(',')}}`;
   return JSON.stringify(value) ?? '';

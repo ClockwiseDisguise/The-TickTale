@@ -16,7 +16,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -93,6 +93,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     runtime = createApplication(container, config.cookieName, { ...appOptions, createRoomPlayer, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
+      storySaves: container.storySaves,
+      verifyOwner: (id, password) => container.verifyAccountPassword(id as AccountId, password),
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
       }),

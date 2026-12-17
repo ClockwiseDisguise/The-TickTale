@@ -135,6 +135,8 @@ export interface RoomSeatHistory {
 
 export interface RoomManagerDeps {
   readonly manualProgression?: boolean;
+  /** Only supplied by the isolated, virtual-seat storyteller runtime. */
+  readonly liveStorytelling?: { memberName(id: string): string | undefined };
   readonly repository: RoomRepository;
   readonly roomId: () => RoomId;
   readonly now: () => number;
@@ -339,6 +341,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     assertRoomCode(id);
     const room = await deps.repository.find(id);
     if (!room) throw new RoomError('room-not-found', 'room does not exist');
+    if (deps.liveStorytelling) {
+      const { memberName } = deps.liveStorytelling;
+      room.members = room.members.map(member => ({ ...member, displayName: memberName(member.accountId) ?? member.displayName }));
+    }
     return room;
   };
   /** 已结束（finished）的房间不占用玩家的单房间名额。 */
@@ -881,7 +887,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     stand: (id, actorId) => change(id, (room) => leaveSeat(room, actorId)),
     assignSeat: (id, actorId, targetId, seat) => change(id, (room) => {
       requireStoryteller(room, actorId);
-      requireHumanMember(room, targetId);
+      const member = requireHumanMember(room, targetId);
+      if (deps.liveStorytelling && member.seat !== seat) {
+        const displaced = room.members.find(candidate => candidate.seat === seat);
+        if (displaced) displaced.seat = member.seat;
+      }
       return takeSeat(room, targetId, seat);
     }),
     removeFromSeat: (id, actorId, targetId) => change(id, (room) => {
@@ -1115,6 +1125,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         throw new RoomError('invalid-player-count', `seat count must be between ${min} and ${max}`);
       }
       if (seatCount === room.seatCount) return false;
+      if (deps.liveStorytelling) {
+        for (const member of room.members) if (member.seat !== null && member.seat > seatCount) member.seat = null;
+      }
       const occupied = room.members
         .flatMap((member) => !member.ai && member.seat !== null && member.seat > seatCount ? [member.seat] : [])
         .sort((left, right) => left - right);
@@ -1176,6 +1189,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           onChange: () => notify(id),
           automatedHost: current.storyteller.kind === 'ai',
           manualProgression: deps.manualProgression,
+          liveStorytelling: !!deps.liveStorytelling,
           deliveryDelay: { ...prepared.deliveryDelay }, deliveryRandom: deps.deliveryRandom,
           confirmRoutineActions: prepared.confirmRoutineActions ?? true,
           script: { id: script.id, name: script.name, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },

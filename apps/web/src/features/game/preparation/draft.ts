@@ -21,12 +21,16 @@ const random: RandomSource = {
 
 /** Owns preparation only. Incoming room snapshots update occupancy and capability
  * limits, but never overwrite the storyteller's local script/role/time edits. */
-export function createPreparationDraft(initial: SnapshotDto, restored?: PreparationDraft) {
+export function createPreparationDraft(initial: SnapshotDto, restored?: PreparationDraft, liveStorytelling = false) {
   let latest = initial;
   let registry = preparationRegistry(initial.roles);
+  // Physical role cards and their choices follow the member when two live players swap places.
+  const liveSeatKeys = ({ room }: SnapshotDto) => Array.from({ length: room.seatCount }, (_, i) =>
+    room.members.find(member => member.seat === i + 1)?.accountId
+      ?? room.seatIds?.[i] ?? `seat-${i + 1}`);
   const draft: PreparationDraft = restored ? structuredClone(restored) : {
     seatCount: initial.room.seatCount,
-    seatIds: initial.room.seatIds ? [...initial.room.seatIds] : undefined,
+    seatIds: liveStorytelling ? liveSeatKeys(initial) : initial.room.seatIds ? [...initial.room.seatIds] : undefined,
     script: initial.setup.script ? structuredClone(initial.setup.script) : null,
     times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices, outsiderAdjustment }) => ({
@@ -43,7 +47,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     // Track the seats themselves, including empty seats and changes missed while
     // disconnected. Composition errors belong to inspect(), not to draft edits.
     const previousIds = draft.seatIds ?? Array.from({ length: draft.seatCount }, (_, i) => `seat-${i + 1}`);
-    const nextIds = next.room.seatIds ?? Array.from({ length: next.room.seatCount }, (_, i) => `seat-${i + 1}`);
+    const nextIds = liveStorytelling ? liveSeatKeys(next) : next.room.seatIds ?? Array.from({ length: next.room.seatCount }, (_, i) => `seat-${i + 1}`);
     const nextSeats = new Map(nextIds.map((id, i) => [id, i + 1]));
     draft.rolePresets = draft.rolePresets.flatMap(preset => {
       const id = previousIds[preset.seat - 1];

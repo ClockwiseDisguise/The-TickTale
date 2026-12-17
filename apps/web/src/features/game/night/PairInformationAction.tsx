@@ -7,7 +7,7 @@ import { useActionSubmission } from './useActionDraft';
 import type { BeginSelection } from '../selection/types';
 import type { SendCommand } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
-import { ActionFrame } from './ActionFrame';
+import { ActionFrame, DeliveryLabel } from './ActionFrame';
 
 export function PairInformationAction({ action, snapshot, host, begin, send, now }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; now?: RoomTime }) {
   const submission = useActionSubmission(action, snapshot);
@@ -19,7 +19,7 @@ export function PairInformationAction({ action, snapshot, host, begin, send, now
     {choice.noneSelected ? <InformationCard label="已提交信息" description={noneLabel} /> :
       <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label="已提交信息" />}
   </ActionFrame>;
-  const footer = host && action.stage === 'decision' && choice && <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} />确认发送</button>;
+  const footer = host && action.stage === 'decision' && choice && <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} /><DeliveryLabel /></button>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} className="pair-information-action" footer={footer}>
     {host && action.stage === 'decision' ? <>
       {action.canAdjust && <p className="game-callout">该玩家处于醉酒或中毒状态，请选择本次要告知他的信息。</p>}

@@ -65,6 +65,18 @@ it('mounts authenticated simulation routes without creating public rooms or virt
     expect(restarted.state!.id).not.toBe(state.id);
     expect(restarted.state!.actors).toHaveLength(6);
     expect((await post(`/${state.id}`, cookie, { type: 'snapshot' })).status).toBe(404);
+    const live = simulationResponseSchema.parse(await (await post('', cookie, { mode: 'live-storytelling' })).json()).state!;
+    const path = `/${live.id}`;
+    expect((await post(path, cookie, { type: 'lock', pin: '0057' })).status).toBe(200);
+    expect((await post(path, other, { type: 'unlock', password: PASSWORD })).status).toBe(403);
+    expect((await post(path, cookie, { type: 'unlock', password: 'not-correct' })).status).toBe(403);
+    const resumed = simulationResponseSchema.parse(await (await post(path, cookie, { type: 'unlock', password: PASSWORD })).json()).state!;
+    expect(resumed).toMatchObject({ liveLocked: false, livePinSet: false, id: live.id });
+    expect((await post(path, cookie, { type: 'lock' })).status).toBe(400);
+    await post(path, cookie, { type: 'lock', pin: '0071' });
+    for (let i = 0; i < 4; i++) expect((await post(path, cookie, { type: 'unlock', pin: '0000' })).status).toBe(403);
+    expect((await post(path, cookie, { type: 'unlock', pin: '0000' })).status).toBe(429);
+    expect((await post(path, cookie, { type: 'unlock', pin: '0071' })).status).toBe(429);
   } finally { await server.shutdown(); }
 }, 30_000);
 

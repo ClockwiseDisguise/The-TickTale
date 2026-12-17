@@ -3,8 +3,10 @@ import { Check, Megaphone, Plus, X } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
+import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
+import { VisitFields, type PrivateVisitKind } from './PrivateVisit';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
 export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
@@ -21,12 +23,17 @@ export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
     && scriptPublicClaimRoles(snapshot).length > 0;
 }
 
-export function PublicClaimModal({ snapshot, send, onClose }: {
+export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   snapshot: RoomSnapshot;
   send(command: Command): boolean;
   onClose(): void;
+  recording?: { name: string; visits: PrivateVisitKind[]; busy: boolean; error: string };
 }) {
-  const roles = useMemo(() => scriptPublicClaimRoles(snapshot), [snapshot]);
+  const privateOnly = !!recording?.visits.length;
+  const roles = useMemo(() => privateOnly ? [] : scriptPublicClaimRoles(snapshot), [privateOnly, snapshot]);
+  const [visit, setVisit] = useState<PrivateVisitKind | undefined>(() =>
+    roles.some(role => !unavailableReason(snapshot, role)) ? undefined : recording?.visits[0]);
+  const visiting = visit && recording?.visits.includes(visit);
   const [selectedRole, setSelectedRole] = useState<PublicClaimRoleId>(() => (
     roles.find(roleId => !unavailableReason(snapshot, roleId)) ?? roles[0] ?? 'Slayer'
   ));
@@ -62,7 +69,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
 
   const roleCatalog = roleById(selectedRole);
   const meta = CLAIM_META[selectedRole];
-  const reason = snapshot.paused ? '对局暂停中，请稍等。'
+  const reason = recording?.busy ? '正在记录…' : snapshot.paused ? '对局暂停中，请稍等。'
     : remoteWriteBlocked(snapshot) ? '请等连接恢复后再试。'
     : snapshot.pendingDeclaration || snapshot.pendingDeclarationReview ? '请等上一条声明结束。'
     : unavailableReason(snapshot, selectedRole);
@@ -80,6 +87,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
   };
 
   function selectRole(roleId: PublicClaimRoleId) {
+    setVisit(undefined);
     setSelectedRole(roleId);
     setTarget('');
   }
@@ -155,22 +163,30 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
       ? `${meta.submitLabel}（${teamGuesses.length}人）`
       : meta.submitLabel;
 
-  return <Modal period="day" title="发表公开声明" onClose={onClose} footer={<>
-    <button type="button" className="button button--secondary" onClick={onClose}>取消</button>
+  return <Modal period="day" title={recording ? `${recording.name} · ${visiting ? '私访' : '公开声明'}` : '发表公开声明'}
+    dismissible={!recording?.busy} onClose={onClose} footer={!visiting && <>
+    <button type="button" className="button button--secondary" disabled={recording?.busy} onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={!canSubmit} onClick={handleSubmit}>
-      <Megaphone size={15} aria-hidden="true" />{submitText}
+      <Megaphone size={15} aria-hidden="true" />{recording ? '记录声明' : submitText}
     </button>
   </>}>
-    <div className="public-claim-modal">
-      <div className="public-claim-roles" role="tablist" aria-label="选择公开声明角色">
+    <div className={recording ? 'public-claim-modal live-claim' : 'public-claim-modal'}>
+      {recording?.error && <p role="alert">{recording.error}</p>}
+      <div className="public-claim-roles" role="tablist" hidden={!!recording && roles.length + recording.visits.length === 1}
+        aria-label={privateOnly ? '选择私访角色' : '选择公开声明角色'}>
+        {recording?.visits.map(kind => <button key={kind} type="button" role="tab" aria-selected={visit === kind}
+          disabled={recording.busy} className={`public-claim-role${visit === kind ? ' is-active' : ''}`} onClick={() => setVisit(kind)}>
+          <RoleIcon role={roleById(kind)} size={28} />
+          <span className="public-claim-role__name">{roleById(kind)?.name}私访</span>
+        </button>)}
         {roles.map(roleId => {
           const role = roleById(roleId);
-          const active = roleId === selectedRole;
+          const active = !visiting && roleId === selectedRole;
           const used = usedToday(snapshot, roleId);
           const blocked = !!unavailableReason(snapshot, roleId);
           return <button key={roleId} type="button" role="tab" aria-selected={active}
             className={`public-claim-role${active ? ' is-active' : ''}${blocked ? ' is-unavailable' : ''}`}
-            onClick={() => selectRole(roleId)}>
+            disabled={recording?.busy} onClick={() => selectRole(roleId)}>
             <RoleIcon role={role} size={28} />
             <span className="public-claim-role__name">{role?.name ?? CLAIM_META[roleId].title}</span>
             {used && <span className="public-claim-role__tag">已用</span>}
@@ -178,7 +194,9 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
         })}
       </div>
 
-      <section className="public-claim-card" aria-label={meta.title}>
+      {visiting && visit && <VisitFields key={visit} snapshot={snapshot} recording={{ onCancel: onClose }} kind={visit}
+        available={!recording?.busy} submitVisit={send} />}
+      {!visiting && <section className="public-claim-card" aria-label={meta.title}>
         <header className="public-claim-card__head">
           <RoleIcon role={roleCatalog} size={46} />
           <div className="public-claim-card__title">
@@ -202,10 +220,14 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
           )}
           {singleTarget && (
             <div className="public-claim-section">
-              <div className="public-claim-seats" role="radiogroup" aria-label="选择目标玩家">
+              <div className={recording ? 'live-seats' : 'public-claim-seats'} role="radiogroup" aria-label="选择目标玩家">
                 {seats.map(seat => {
                   const disabled = !!reason || !eligibleSeatIds.has(seat.id);
                   const chosen = target === seat.id;
+                  if (recording) return <LiveSeatButton key={seat.id} seat={seat} role="radio" aria-checked={chosen}
+                    disabled={disabled} onClick={() => setTarget(chosen ? '' : seat.id)}>
+                    {!seat.alive && <small>已死亡</small>}
+                  </LiveSeatButton>;
                   return <button key={seat.id} type="button" role="radio" aria-checked={chosen}
                     disabled={disabled}
                     className={`public-claim-seat${chosen ? ' is-selected' : ''}${!seat.alive ? ' is-dead' : ''}`}
@@ -314,7 +336,7 @@ export function PublicClaimModal({ snapshot, send, onClose }: {
           {selectedRole === 'Goblin' && !reason && <p className="public-claim-callout">我是哥布林。</p>}
           {selectedRole === 'Cultleader' && !reason && <p className="public-claim-callout">请加入我的教派。</p>}
         </div>
-      </section>
+      </section>}
     </div>
   </Modal>;
 }

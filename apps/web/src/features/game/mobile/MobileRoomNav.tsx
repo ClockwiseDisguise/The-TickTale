@@ -12,7 +12,14 @@ const icons = {
   table: Users, role: UserRound, decisions: Gavel, settings: Dices, vote: Hand, chat: MessagesSquare, declaration: ScrollText, logs: ClipboardList, settlement: BookOpen,
 };
 
-function mobileRoomDestinations(snapshot: RoomSnapshot): { main: Destination[]; more?: RoomTab[] } {
+export function liveRoomTabs(snapshot: RoomSnapshot): RoomTab[] {
+  if (snapshot.phase === 'setup') return ['settings', 'decisions', 'logs'];
+  if (snapshot.phase === 'finished') return ['settlement', 'decisions', 'logs'];
+  return ['decisions', 'vote', 'logs'];
+}
+
+function mobileRoomDestinations(snapshot: RoomSnapshot, live: boolean): { main: Destination[]; more?: RoomTab[] } {
+  if (live) return { main: ['table', ...liveRoomTabs(snapshot)] };
   const host = isStoryteller(snapshot);
   if (snapshot.viewer === 'spectator') return { main: ['table', 'vote', 'chat', 'logs'] };
   if (snapshot.phase === 'finished') return { main: ['table', 'settlement', host ? 'decisions' : 'role', 'chat', 'logs'] };
@@ -28,11 +35,12 @@ function mobileRoomDestinations(snapshot: RoomSnapshot): { main: Destination[]; 
   return { main: ['table', 'role', 'vote', 'chat', 'logs'] };
 }
 
-export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect }: {
+export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect, live = false }: {
+  live?: boolean;
   snapshot: RoomSnapshot; current: Destination; unread: boolean; locked: boolean; panelId: string;
   onSelect(destination: Destination): void;
 }) {
-  const { main, more } = mobileRoomDestinations(snapshot);
+  const { main, more } = mobileRoomDestinations(snapshot, live);
   const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);

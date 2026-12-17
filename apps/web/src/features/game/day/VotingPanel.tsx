@@ -1,12 +1,16 @@
 import { useDeadlinePassed } from '../roomTime';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Hand, Moon } from 'lucide-react';
+import { ChevronRight, Hand, Moon, Vote } from 'lucide-react';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { isStoryteller, remoteWriteBlocked, type DayStage, type RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
 import { votingHistory } from './votingHistory';
+import { useLive } from '../../single-player/live-storytelling/context';
+import { dayBlocked, useLiveDay } from './LiveDayProvider';
+import { LiveBallot, LiveNomination } from './LiveVoting';
+import { LiveInitiative } from './LiveInitiative';
 
 function nameOf(snapshot: RoomSnapshot, id: string) {
   const seat = snapshot.seats.find(item => item.id === id);
@@ -117,7 +121,7 @@ function Ballot({ snapshot, send, now }: Pick<PanelProps, 'snapshot' | 'send' | 
 
 type VotingProps = PanelProps & { confirm?: AskConfirm; decisionCard?: ReactNode };
 
-function storytellerControls({ snapshot, send, confirm }: VotingProps) {
+function storytellerControls({ snapshot, send, confirm }: VotingProps, live: boolean) {
   const manual = snapshot.manualProgression;
   const blocked = snapshot.paused || remoteWriteBlocked(snapshot);
   const execute = () => {
@@ -133,7 +137,7 @@ function storytellerControls({ snapshot, send, confirm }: VotingProps) {
     </>;
     case 'nominations': return <>
       {!manual && <button className="button button--secondary" disabled={blocked} onClick={() => send({ type: 'lastCall' })}>最后提名（3 秒）</button>}
-      <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button>
+      <button className={live ? 'button button--ghost' : 'button button--primary'} disabled={blocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button>
     </>;
     case 'debate': return <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'startVote' })}>开始投票</button>;
     case 'vote': return <button className="button button--primary" disabled={blocked} onClick={() => send({ type: 'advanceVote' })}>确认计票</button>;
@@ -151,6 +155,10 @@ const timers: Partial<Record<DayStage, string>> = { chat: '公聊剩余', nomina
 
 export function VotingPanel(props: VotingProps) {
   const { snapshot, now, decisionCard } = props;
+  const live = useLive();
+  const day = useLiveDay();
+  const game = live?.state.snapshot.game;
+  const paused = !!game && dayBlocked(game);
   const host = isStoryteller(snapshot);
   const player = snapshot.viewer === 'player';
   const stage = snapshot.phase === 'day' ? snapshot.dayStage : null;
@@ -174,26 +182,34 @@ export function VotingPanel(props: VotingProps) {
   const showCandidate = !concealed && stage !== 'complete' && (candidate || history.length > 0 || stage === 'execution');
   const tallyLabel = nomination ? '本轮票数' : '上轮票数';
   const interrupted = snapshot.network.connection !== 'connected' ? '连接中断，正在重连。'
+    : live && paused ? voting ? '计票暂停' : '请处理当前行动'
     : snapshot.paused ? `${voting ? '投票' : '对局'}暂停 · 等待声明裁定` : null;
   const timer = !interrupted && !snapshot.manualProgression && snapshot.deadline && stage ? timers[stage] : null;
-  const notice = interrupted ? null
+  const notice = live && paused && voting && nomination?.cursor ? `已计至 ${nomination.order[nomination.cursor - 1]} 号。`
+    : interrupted || (live && voterId) ? null
     : voting && voterId ? myTurn ? '正在为你计票' : `正在计票 · ${nameOf(snapshot, voterId)}`
     : stage === 'accepting' ? host ? '请在「能力决策」中确认提名。' : '等待说书人确认提名'
     : stage === 'debate' ? '请提名双方发言。'
     : stage === 'execution' && !host ? '等待说书人宣布处决结果'
     : stage === 'complete' && snapshot.executedToday ? '今天已有人被处决。' : null;
-  const controls = host && stage ? storytellerControls(props) : null;
+  const controls = host && stage && !(live && (voting || paused || day?.busy)) ? storytellerControls(props, !!live) : null;
   const candidateRow = showCandidate && <div className={`voting-candidate${candidate ? ' voting-candidate--active' : ''}`} role="status" aria-label="当前处决候选">
     <strong>{candidate ? `待处决 · ${nameOf(snapshot, candidate)}${candidateVotes === undefined ? '' : ` · ${candidateVotes} 票`}` : '暂无人待处决'}</strong>
   </div>;
 
-  return <div className="game-panel-body voting-panel" data-stage={stage ?? 'closed'}>
+  return <div className="game-panel-body voting-panel" data-live={live ? true : undefined} data-stage={stage ?? 'closed'}>
     <header className="voting-heading">
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
         : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? stages[stage] : '暂未开放')}</span>}
+      {live && stage && <LiveInitiative snapshot={snapshot} begin={props.begin} />}
     </header>
     <section className="voting-session" aria-label="提名投票进程">
+      {live && stage === 'chat' && !interrupted && <div className="live-voting-start">
+        <Vote size={44} strokeWidth={1.2} aria-hidden="true" />
+        <strong>第 {snapshot.round} 天 · 自由讨论</strong>
+        <p>讨论结束后开放提名，依次记录提名人和被提名人。</p>
+      </div>}
       {blind && voting && <p className="voting-blind-banner" role="status">{host
         ? '本轮盲投，只有你能看到举手和票数。'
         : '本轮盲投，你看不到他人的举手和票数。'}</p>}
@@ -205,11 +221,11 @@ export function VotingPanel(props: VotingProps) {
           <strong className="nomination-target" title={nameOf(snapshot, pair.targetId)}><span className="sr-only">被提名者</span>{nameOf(snapshot, pair.targetId)}</strong>
         </div>}
       </>}
-      {!concealed && votes !== undefined && (voting || last) && <div className="voting-metrics">
+      {!concealed && votes !== undefined && (voting || last) && !(live && voting) && <div className="voting-metrics">
         <div><span>{tallyLabel}</span><output aria-label={tallyLabel} aria-live="off">{votes} 票</output></div>
         <div><span>处决门槛</span><strong>{nomination ? threshold : last?.threshold} <small>票</small></strong></div>
       </div>}
-      {voting && nomination && <div className="voting-progress">
+      {voting && nomination && !live && <div className="voting-progress">
         <progress aria-label="本轮计票进度" value={nomination.cursor} max={Math.max(1, nomination.order.length)} />
       </div>}
       {stage === 'execution' && candidateRow}
@@ -218,6 +234,9 @@ export function VotingPanel(props: VotingProps) {
       </div>}
       {player && stage === 'nominations' && <NominationForm key={`${snapshot.round}:${snapshot.selfSeatId}`} {...props} />}
       {player && voting && nomination && <Ballot key={`${snapshot.round}:${nomination.targetId}:${snapshot.selfSeatId}`} {...props} />}
+      {live && stage === 'nominations' && !paused && <LiveNomination key={snapshot.round} {...props} />}
+      {live && voting && nomination && <LiveBallot key={game?.voting?.id} snapshot={snapshot} />}
+      {live && stage && !voting && paused && <button className="button button--primary" onClick={() => live.focus('decisions')}>处理当前行动</button>}
       {controls && <div className="voting-action-controls">{controls}</div>}
     </section>
     {stage !== 'execution' && candidateRow}

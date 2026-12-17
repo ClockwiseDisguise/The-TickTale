@@ -15,7 +15,7 @@ export type HttpConfig = Pick<ServerConfig,
   | 'scriptsRateLimit'
 >;
 
-export interface HttpDependencies extends HttpConfig, AccountServices {
+export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'verifyAccountPassword'> {
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;
   readonly application?: Application;

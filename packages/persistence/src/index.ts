@@ -17,6 +17,7 @@ export { createPostgresGameStatsRepository } from './postgres/repositories/game-
 export { createPostgresInvitationCodeRepository } from './postgres/repositories/invitation-code-repository.js';
 export { createPostgresLlmRequestRepository } from './postgres/repositories/llm-request-repository.js';
 export { createPostgresRegistrationSubjectRepository } from './postgres/repositories/registration-subject-repository.js';
+export { createPostgresStorySaveRepository } from './postgres/repositories/story-save-repository.js';
 export { createInMemoryAccountRepository } from './memory/account-repository.js';
 export { createCachedAdmissionPluginStateRepository } from './memory/admission-plugin-state-cache.js';
 export { createInMemoryAdmissionPluginStateRepository } from './memory/admission-plugin-state-repository.js';
@@ -33,5 +34,7 @@ export { createInMemoryGameArchiveRepository } from './memory/game-archive-repos
 export { createInMemoryGameStatsRepository } from './memory/game-stats-repository.js';
 export { createInMemoryLlmRequestRepository } from './memory/llm-request-repository.js';
 export { createInMemorySessionStore } from './memory/session-store.js';
+export { createInMemoryStorySaveRepository } from './memory/story-save-repository.js';
+export { MAX_UNFINISHED_STORY_SAVES, type StorySave, type StorySaveRepository } from './story-save.js';
 export { createRedisSessionStore } from './redis/session-store.js';
 export type { RedisCommands, RedisSessionStoreOptions } from './redis/session-store.js';

@@ -52,12 +52,14 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   </Modal>;
 }
 
-export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClearSeat }: {
+export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClearSeat, live = false }: {
+  live?: boolean;
   snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void;
   selectedSeatId?: string;
   onClearSeat?(): void;
 }) {
   const phaseId = useId();
+  const [reviewOpen, setReviewOpen] = useState(!live || !!selectedSeatId);
   const [phaseFilter, setPhaseFilter] = useState(selectedSeatId ? 'all' : 'latest');
   const seat = snapshot.seats.find(item => item.id === selectedSeatId);
   const role = roleById(seat?.revealedRole);
@@ -94,7 +96,10 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
     <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>
       {selfOutcome && <span>你{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
     </div>
-    {individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label="个人胜负裁定">
+    {live && <button className="button button--primary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
+      {reviewOpen ? '收起完整复盘' : '查看完整复盘'}
+    </button>}
+    {reviewOpen && individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label="个人胜负裁定">
       {individualVerdicts.map(item => (
         <div key={item.seatNumber} className={`settlement-verdict-row settlement-verdict-row--${item.result}`}>
           <RoleIcon role={item.role} size={28} />
@@ -104,7 +109,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
       ))}
     </section>}
 
-    <section className="settlement-history" aria-label="终局回顾">
+    {reviewOpen && <section className="settlement-history" aria-label="终局回顾">
       {seat ? <div className="settlement-player">
         <RoleIcon role={role} size={64} />
         <div className="settlement-player__identity"><h3>{playerName(seat.number, seat.name ?? '玩家')}</h3>
@@ -114,18 +119,18 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
         <button type="button" className="text-button" onClick={onClearSeat}>查看全局回顾</button>
       </div> : <div className="settlement-history__heading"><h3>全局回顾</h3><p>点击圆桌上的玩家，查看其在本局中的相关记录。</p></div>}
 
-      <div className="settlement-toolbar"><label htmlFor={phaseId}>昼夜</label>
+      {!live && <div className="settlement-toolbar"><label htmlFor={phaseId}>昼夜</label>
         <select id={phaseId} value={phaseFilter} onChange={event => setPhaseFilter(event.target.value)}>
           <option value="latest">终局时刻</option><option value="all">全部昼夜</option>
           {phases.map(label => <option key={label} value={label}>{label}</option>)}
         </select>
-      </div>
+      </div>}
       {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
       {snapshot.journalStatus?.hasEarlier && <button className="button button--ghost" disabled={snapshot.journalStatus.loading} onClick={() => send({ type: 'loadHistory' })}>{snapshot.journalStatus.loading ? '正在加载历史…' : '加载更早记录'}</button>}
       {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label="正在同步回顾记录…" />}
       {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true, settlement: true }}
-        includeEntry={includeEntry} />}
-    </section>
-    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>返回大厅</button></footer>
+        includeEntry={live && !seat ? undefined : includeEntry} />}
+    </section>}
+    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{live ? '返回说书助手' : '返回大厅'}</button></footer>
   </div>;
 }

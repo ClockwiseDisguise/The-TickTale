@@ -119,6 +119,7 @@ interface InternalContextOptions extends ContextOptions {
 }
 
 export interface ContextFactoryDeps {
+  readonly groupImplicitActions?: boolean;
   readonly onWinCheck?: () => Promise<boolean>;
   /** Deliberate plugin announcements are immediately deliverable, including while a command is suspended. */
   readonly onPublicAnnouncement?: (entry: import('../journal/index.js').JournalEntry) => void;
@@ -862,8 +863,11 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         const parentActionId = runOptions?.parentActionId ?? parent?.id;
         const id = reservation?.actionKey === key && !reservedActionUsed ? reservation.actionId : `${state.gameId}:a${++actionSeq}`;
         if (id === reservation?.actionId) reservedActionUsed = true;
+        // Only an opted-in timeline combines a hook's initial question and its named actions.
+        const implicitGroup = deps.groupImplicitActions ? implicitAction?.groupId : undefined;
         activeAction = { id, key, ...(parentActionId ? { parentActionId } : {}),
-          groupId: (parentActionId ? actions.get(parentActionId)?.groupId : undefined) ?? parent?.groupId ?? options.groupId ?? id, nextStep: 0 };
+          groupId: (parentActionId ? actions.get(parentActionId)?.groupId : undefined) ?? parent?.groupId
+            ?? options.groupId ?? implicitGroup ?? id, nextStep: 0 };
         actions.set(id, activeAction);
         try {
           emitTruth({

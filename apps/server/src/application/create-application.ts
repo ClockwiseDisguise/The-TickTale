@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { AI_PLAYER_NICKNAMES } from '@ticktale/content/ai-nicknames';
 import { createLlmRequestRecorder } from './records/llm-request-recorder.js';
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
 import { publicError, type AccountEvent, type Application, type AuthorizedSeatEvent, type AuthorizedSeatHistory, type ChatEvent, type OperationFailure } from '@ticktale/communication';
@@ -34,6 +34,10 @@ export interface ApplicationOptions {
   /** Isolated simulation hosts own their clock and do not record ranked results. */
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
+  readonly liveStorytelling?: {
+    memberName(id: string): string | undefined;
+    saved?: { roomId: string; gameId: string; restoring(): boolean };
+  };
   readonly recordGame?: boolean;
   readonly simulationOwner?: { readonly id: string; readonly displayName: string };
   readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
@@ -59,6 +63,20 @@ function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
     self: { seat, role, alignment, remaining, dayPolicy }, players: game.players.map(({ seat, alive, deadVoteAvailable }) => ({ seat, alive, deadVoteAvailable })),
     voting: voting ? { nominator: voting.nominator, nominee: voting.nominee, threshold: voting.threshold, visibility: voting.visibility,
       ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, counted, votes })) } : null };
+}
+
+// 说书辅助的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
+// 用实例独有的密钥校验同一批虚拟玩家，不对每个座位重复计算用户口令哈希。
+function createSimulationRoomKeys() {
+  const secret = randomBytes(32);
+  const digest = (token: string) => createHmac('sha256', secret).update(token).digest();
+  return {
+    async hash(token: string) { return digest(token).toString('hex'); },
+    async verify(token: string, encoded?: string) {
+      const stored = Buffer.from(encoded ?? '', 'hex');
+      return stored.length === 32 && timingSafeEqual(digest(token), stored);
+    },
+  };
 }
 
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
@@ -102,11 +120,14 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
+  const saved = options.manualProgression && options.simulationOwner ? options.liveStorytelling?.saved : undefined;
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
     manualProgression: options.manualProgression,
-    roomId: () => String(randomInt(100000, 1_000_000)) as RoomId, now,
-    keys: createPasswordHasher(), joinThrottle: createInMemoryJoinThrottle(), registry, roleMetadata: id => catalogue.get(id),
-    random: options.random ?? createRandomSource(), gameId: () => randomUUID() as GameId,
+    liveStorytelling: options.manualProgression && options.simulationOwner ? options.liveStorytelling : undefined,
+    roomId: () => (saved?.roomId ?? String(randomInt(100000, 1_000_000))) as RoomId, now,
+    keys: saved ? createSimulationRoomKeys() : createPasswordHasher(),
+    joinThrottle: createInMemoryJoinThrottle(), registry, roleMetadata: id => catalogue.get(id),
+    random: options.random ?? createRandomSource(), gameId: () => (saved?.gameId ?? randomUUID()) as GameId,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
     personas, aiAvatarIds: AI_AVATAR_IDS, aiNicknames: AI_PLAYER_NICKNAMES,
@@ -114,7 +135,8 @@ export function createApplication(services: AccountServices, cookieName: string,
     beforeGameStarted: async (room, gameId) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
-      await archive.start(room, gameId);
+      // 恢复同一局时不要把历史操作作为另一场新对局再次归档。
+      if (!saved?.restoring()) await archive.start(room, gameId);
     },
     onGameStarted: (room, gameId, scriptRoleIds, aiSpeech) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');

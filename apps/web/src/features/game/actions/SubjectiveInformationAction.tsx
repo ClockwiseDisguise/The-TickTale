@@ -5,7 +5,7 @@ import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { journalRoleName, renderInformation } from '../journal/journalRendering';
 import { RoundOptions } from '../night/RoundOptions';
-import { ActionFrame } from '../night/ActionFrame';
+import { ActionFrame, DeliveryLabel } from '../night/ActionFrame';
 import { useActionSubmission } from '../night/useActionDraft';
 import type { BeginSelection } from '../selection/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
@@ -97,7 +97,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const impairment = evidence.impairment ?? (actor?.poisoned ? 'poisoned' : actor?.drunk ? 'drunk' : undefined);
   const note = direct && form?.policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(fisherman?.truthPolicy ?? form?.policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
   const specialEffects = note ? <p><GameText text={note} seats={snapshot.seats} /></p> : undefined;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} description={description} specialEffects={specialEffects} contentMode={fisherman ? 'editor' : 'standard'} footer={<button className="button button--primary" disabled={submission.blocked || !ready} data-selection-submit onClick={submit}>确认发送</button>}>
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} description={description} specialEffects={specialEffects} contentMode={fisherman ? 'editor' : 'standard'} footer={<button className="button button--primary" disabled={submission.blocked || !ready} data-selection-submit onClick={submit}><DeliveryLabel /></button>}>
     {fisherman ? <>
       <label className="game-field"><span>给渔夫的建议</span><textarea rows={3} maxLength={fisherman.maxLength} value={advice} disabled={submission.blocked} onChange={event => setAdvice(event.target.value)} /></label>
       {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '是' : '否'}</span></label>)}</fieldset>}

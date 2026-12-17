@@ -6,6 +6,7 @@ export type RolePresentation = {
   contentMode: 'standard' | 'editor';
   name: string;
   targetPrompt?: string;
+  liveTarget?: { count: number; prompt: string };
   rolePrompt?: string;
   playerPrompt?: string;
   submittedPrompt?: string;
@@ -64,11 +65,14 @@ export const rolePresentation: Record<string, RolePresentation> = {
   chef: informed('厨师', '相邻邪恶玩家的对数', '你得知相邻邪恶玩家的对数为：'),
   empath: informed('共情者', '左右邻座中邪恶玩家的数量', '你今晚得知了邻座中邪恶玩家的数量为：'),
   fortuneteller: active('占卜师', '占卜', '请选择两名要占卜的玩家：', {
+    liveTarget: { count: 2, prompt: '请指两名玩家。' },
     information: information('占卜师', '所选两人中是否有恶魔', '你得知这两人中是否有恶魔：', '这两人中是否有恶魔？'),
     hostTargetPrompt: '请选择一名善良玩家作为占卜师的干扰项。',
   }),
   undertaker: informed('送葬者', '今天被处决玩家的角色', '你得知今天被处决的玩家及其角色：'),
-  monk: active('僧侣', '保护', '请选择一名除你以外要保护的玩家：'),
+  monk: active('僧侣', '保护', '请选择一名除你以外要保护的玩家：', {
+    liveTarget: { count: 1, prompt: '请指除自己外的一名玩家。' },
+  }),
   ravenkeeper: active('守鸦人', '查验', '请选择一名玩家，得知其角色：', {
     submittedPrompt: '你选择了查验这名玩家：',
     waitingPrompt: '等待{actor}选择要查验的玩家…',
@@ -151,6 +155,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     hostTargetPrompt: '请指定水手本次共饮中的醉酒者：',
   }),
   chambermaid: active('侍女', '查验', '请选择除自己以外的两名存活玩家：', {
+    liveTarget: { count: 2, prompt: '请指除自己外的两名存活玩家。' },
     submittedPrompt: '你今晚选择了这两名玩家：',
     hostPrompt: '侍女选择了：',
     waitingPrompt: '等待{actor}选择两名存活玩家…',
@@ -164,6 +169,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
     hostTargetPrompt: '请从旅店老板选择的两名玩家中指定一人醉酒：',
   }),
   gambler: active('赌徒', '猜测角色', '请选择一名要猜测角色的玩家：', {
+    liveTarget: { count: 1, prompt: '请指一名玩家，并猜测其角色。' },
     rolePrompt: '请猜测这名玩家的角色：',
     submittedPrompt: '你今晚猜测了这名玩家的角色：',
     hostPrompt: '赌徒猜测了这名玩家的角色：',
@@ -244,7 +250,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
   moonchild: passive('月之子', '月之子公开选择了：', { targetPrompt: '请选择一名存活玩家：', submittedPrompt: '你公开选择了这名玩家：' }),
   tinker: passive('修补匠', '你对修补匠生死的决定是：'),
   snitch: passive('告密者', '告密者已向爪牙发送伪装角色：'),
-  poisoner: active('投毒者', '下毒', '请选择一名玩家，使其今晚和明天白天中毒：'),
+  poisoner: active('投毒者', '下毒', '请选择一名玩家，使其今晚和明天白天中毒：', {
+    liveTarget: { count: 1, prompt: '请指一名玩家。' },
+  }),
   widow: active('寡妇', '下毒', '请选择一名玩家，使其持续中毒：', {
     hostTargetPrompt: '请选择一名善良玩家得知寡妇在场：',
   }),

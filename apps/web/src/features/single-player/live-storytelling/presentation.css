@@ -1,0 +1,252 @@
+.live-picker { display: grid; gap: 10px; }
+.live-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: .9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.live-message > svg, .live-message small { color: var(--gold-bright); }
+.live-message small { display: block; font-size: .75rem; }
+.modal:has(.live-picker) .modal__footer { justify-content: flex-start; }
+
+/* Keep the handoff opaque and the hold target stationary when the answer appears. */
+.live-privacy .modal::backdrop { background: #141a22; backdrop-filter: none; }
+.live-privacy .modal { width: min(480px, calc(100% - 24px)); user-select: none; -webkit-user-select: none; }
+.live-privacy .modal__heading { justify-content: center; padding-block: 22px 12px; }
+.live-privacy .modal__heading h2 { font: 900 1.375rem/1.4 var(--font-display); }
+.live-privacy .modal__heading .icon-button { position: absolute; right: 12px; }
+.live-privacy .modal__body { text-align: center; }
+.live-handoff .modal { height: min(500px, calc(100dvh - 32px)); }
+.live-handoff .modal__body { display: flex; flex-direction: column; justify-content: safe center; flex: 1; }
+.live-handoff .modal__footer { touch-action: none; flex-wrap: nowrap; }
+.live-handoff .modal .modal__footer > button.button:is(.button--primary, .button--ghost) { flex: 1; min-height: 50px; padding-inline: 5px; }
+.live-handoff .modal__footer .button--primary { touch-action: none; -webkit-touch-callout: none; }
+.live-curtain { display: grid; justify-items: center; gap: 24px; }
+.live-curtain > span {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--rim);
+  background: color-mix(in srgb, var(--metal) 7%, transparent);
+  color: var(--gold-bright);
+}
+.live-curtain p, .live-passcode p { color: var(--muted); font-size: .9375rem; }
+.live-handoff .information-card { flex: none; padding: 0; margin: 12px 0; border: none; background: none; }
+.live-handoff .information-card__items { gap: 16px; }
+.live-handoff .information-token > .seat-empty-number {
+  color: inherit;
+  font-size: calc(var(--information-token-size) * .36);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.live-handoff .information-card__item:only-child { flex-basis: 100%; gap: 18px; }
+.live-handoff .information-card__item:only-child .information-token { --information-token-size: clamp(76px, 20dvh, 124px); }
+.live-handoff .information-card__item:only-child .information-card__label { font-size: 1.25rem; }
+.live-handoff .information-card__item:only-child .information-token--value { font-size: 2rem; }
+.live-book { margin: 0; padding: 0; list-style: none; text-align: left; font-size: .9375rem; }
+.live-book li { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 10px; overflow-wrap: anywhere; }
+.live-book li + li { border-top: 1px solid var(--line); }
+html:root body .live-privacy .modal:has(.live-passcode) {
+  width: min(366px, calc(100% - 32px));
+  border: 1px solid #625844;
+  border-radius: 18px;
+  background: #1c2834;
+  color: #fff7e7;
+  box-shadow: 0 20px 64px #03070c66;
+}
+html:root body .live-privacy .modal:has(.live-passcode) .modal__heading { padding: 28px 42px 10px; border: none; }
+html:root body .live-privacy .modal:has(.live-passcode) h2 { color: inherit; font-size: 1.2rem; }
+html:root body .live-privacy .modal:has(.live-passcode) .modal__body { padding: 0 24px 24px; }
+.live-passcode { display: grid; gap: 22px; justify-items: stretch; }
+.live-passcode p { margin: 0; color: #c8d1d9; font-size: .875rem; line-height: 1.6; }
+.live-pin { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(100%, 246px); margin: 4px auto; }
+.live-pin input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; font-size: 16px; }
+.live-pin span, .live-password input {
+  display: grid; place-items: center; height: 58px; border-radius: 10px;
+  background: #121d27; color: #f4d7a0; border: 1px solid #516070;
+}
+.live-pin:focus-within [data-current=true], .live-password input:focus {
+  border-color: #f3cc86; box-shadow: 0 0 0 3px #f3cc861f;
+}
+.live-password input { width: 100%; padding-inline: 12px; font-size: 1rem; }
+.live-passcode [role=alert] { color: #ffaaa0; }
+html:root body .live-privacy .modal .live-passcode .button.button--primary {
+  width: 100%; min-height: 46px; border-radius: 10px; border: 0; background: #efd09a; color: #17212a;
+}
+html:root body .live-privacy .modal .live-passcode .button.button--primary:disabled { background: #394653; color: #b7c2cb; opacity: 1; }
+html:root body .live-privacy .modal .live-passcode .button.button--ghost { margin: -10px 0 -8px; color: #edce97; font-size: .875rem; }
+@media (max-height: 480px) {
+  .live-privacy .modal__heading { padding-block: 10px; }
+  .live-curtain { gap: 12px; }
+  .live-curtain > span { width: 62px; }
+}
+
+
+.live-night-tools, .live-show { display: flex; align-items: center; gap: 10px; }
+.live-show { width: 100%; justify-content: center; grid-column: 1 / -1; }
+.live-show > button, .live-screen button {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 9px;
+  font: 600 .9375rem/1.3 var(--font-body, sans-serif); cursor: pointer;
+}
+.live-show .live-hold {
+  touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  background: #193648; color: #fff0cc; border: 1px solid #967849; flex: 1;
+}
+.live-show .live-transfer { font-size: .8125rem; color: var(--muted); background: none; border: 0; padding: 0 4px; }
+.live-show button:hover { filter: brightness(1.16); }
+.action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
+.action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
+.action-deck__toolbar:has(.live-step-controls) {
+  container: action-toolbar / inline-size;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.live-step-controls { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.action-deck .action-deck__toolbar .live-step-controls + .action-deck__return { margin-inline-start: 0; }
+.live-step-next, .live-show > button.live-step-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 10px;
+  font: 600 .875rem/1.2 var(--font-body, sans-serif);
+  border-radius: 7px;
+  white-space: nowrap;
+  color: var(--button-ink, var(--on-cta, white));
+  background: var(--button-gold, var(--accent));
+  border: 1px solid var(--button-edge, var(--metal));
+}
+.live-step-next:disabled { opacity: .5; cursor: not-allowed; }
+.live-step-next span { max-width: 5em; overflow: hidden; text-overflow: ellipsis; }
+.action-deck__toolbar .live-step-next { min-height: 30px; font-size: .8125rem; }
+.action-deck__toolbar .live-step-next span { display: none; }
+@container action-toolbar (max-width: 550px) {
+  .action-deck__toolbar:has(.live-step-next) .action-deck__paging { gap: 4px; }
+  .action-deck__toolbar:has(.live-step-next) .action-deck__paging svg,
+  .live-step-controls .live-step-next svg { display: none; }
+}
+@container action-toolbar (max-width: 480px) {
+  .action-deck__toolbar:has(.live-step-controls) .action-deck__paging { gap: 4px; }
+  .action-deck__toolbar:has(.live-step-controls) .action-deck__paging svg { display: none; }
+  .action-deck .action-deck__toolbar:has(.live-step-controls) .button,
+  .live-step-controls .live-step-next { padding-inline: 6px; gap: 4px; }
+  .live-step-controls:has(.live-step-next) .live-step-toggle span { display: none; }
+}
+@container action-toolbar (max-width: 355px) {
+  .live-step-controls .live-step-toggle span { display: none; }
+  .action-deck .action-deck__toolbar .live-step-controls .live-step-toggle { min-width: 36px; }
+  .action-deck__toolbar:has(.live-step-next) .action-deck__paging .button { font-size: 0; width: 32px; }
+  .action-deck__toolbar:has(.live-step-next) .action-deck__paging .button > svg { display: block; }
+}
+@container action-toolbar (max-width: 320px) {
+  .action-deck__toolbar .live-step-controls { gap: 3px; }
+  .action-deck__toolbar .live-step-controls .live-step-next { width: 34px; font-size: 0; gap: 0; }
+  .live-step-controls .live-step-next svg { display: block; }
+}
+@container live-display (max-width: 420px) {
+  .live-step-next span { display: none; }
+  .live-show > button.live-transfer { padding: 0; gap: 3px; }
+}
+@container live-display (max-width: 350px) {
+  .live-show > button.live-transfer svg, .live-step-next svg { display: none; }
+  .action-shell__footer > .live-show > button.live-hold { font-size: .875rem; gap: 4px; }
+}
+@container live-display (max-width: 305px) {
+  .live-show > button.live-hold svg { display: none; }
+  .live-show > button.live-step-next { padding-inline: 7px; font-size: .8125rem; }
+}
+.live-message .live-hold, .live-screen button { background: #efce93; color: #14212e; border: none; }
+.live-show .live-screen[open] {
+  /* 全屏展示始终使用深色底，文字不能跟随外层房间的日夜主题。 */
+  --text: #fff; --ink1: var(--text); --muted: #d5e7f7; --gold: #ffd36a;
+  --game-good-text: #b0dfff; --game-evil-text: #ffb5ad;
+  --faction-townsfolk: #aedff8; --faction-outsider: #9eebcf;
+  --faction-minion: #ffb5ad; --faction-demon: #ff968b;
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; inset: 0; margin: 0;
+  background: #101d2b; color: var(--gold); border: 0; padding: clamp(12px, 4vmin, 24px); text-align: center;
+  display: grid; place-items: safe center; overflow: auto; user-select: none; -webkit-user-select: none;
+}
+.live-screen::backdrop { background: #101d2b; }
+.live-screen button { margin-top: 24px; padding: 0 32px; }
+.live-screen .information-card { width: min(100%, 760px); }
+.live-screen .information-card__item:only-child {
+  --live-seat-size: min(52vw, 36dvh, 260px);
+  gap: clamp(12px, 3.5dvh, 32px);
+}
+.live-screen .information-card__item:only-child .information-token:has(> .seat-empty-number) {
+  width: var(--live-seat-size);
+  height: var(--live-seat-size);
+}
+.live-screen .information-card__item:only-child .seat-empty-number {
+  font-size: calc(var(--live-seat-size) * .45);
+  line-height: 1;
+}
+.live-screen .information-card .seat-name { color: var(--text); gap: .35em; }
+.live-screen .information-card .seat-name .seat-name__number { color: var(--gold); }
+.live-screen .information-card .seat-role { color: var(--game-evil-text); }
+.live-screen .information-card .information-card__item:only-child .seat-name {
+  font-size: clamp(1.625rem, 7.5vmin, 2.5rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.live-screen .information-card .information-card__description {
+  color: #79f5e1;
+  font-size: clamp(1.25rem, 5.8vmin, 2rem);
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.live-screen .information-card__items + .information-card__description { margin-top: clamp(12px, 3dvh, 28px); }
+.live-screen.live-handoff .information-card__item:only-child .information-token--value:not(.action-shell__value-text) {
+  font: 900 min(44vw, 45dvh)/1 var(--font-display); width: auto; height: auto;
+  /* Full-screen values use the text line box, not the circular token mask. */
+  aspect-ratio: auto; border-radius: 0; overflow: visible;
+  color: #f5d59d; background: transparent; box-shadow: none; border: none;
+}
+@media (max-width: 480px) {
+  .live-show { gap: 6px; }
+  .live-show > button.live-hold { padding: 0 6px; font-size: .875rem; }
+  .live-show .live-transfer { font-size: .75rem; }
+  .live-night-tools { gap: 6px; }
+}
+
+/* Keep desktop sizing local to the live storyteller workspace. */
+@media (min-width: 901px) {
+  .single-player-layout[data-live="true"] .game-app .action-card.action-shell--standard {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: clamp(320px, min(100dvh - 380px, 50dvh + 8px), 520px);
+    gap: clamp(12px, 1.6dvh, 20px);
+    padding: clamp(16px, 2dvh, 26px) 20px;
+  }
+  .single-player-layout[data-live="true"] .game-app .action-shell.action-shell--standard > .action-shell__choice.game-stack {
+    height: auto;
+    min-height: 128px;
+    flex: 1 0 auto;
+    padding-block: 12px;
+  }
+  .single-player-layout[data-live="true"] .action-shell--standard .round-options--compact .information-token:only-child {
+    --information-token-size: clamp(64px, 8dvh, 88px);
+    font-size: clamp(1.375rem, 2.4dvh, 1.75rem);
+  }
+  .single-player-layout[data-live="true"] .game-app .action-shell--standard > .action-shell__prompt {
+    min-height: 2.25rem;
+    padding-block: 4px;
+  }
+  .single-player-layout[data-live="true"] .action-shell--standard .action-shell__effects--empty { display: none; }
+  .single-player-layout[data-live="true"] .action-shell--standard .action-shell__effects--notes { flex: none; height: auto; }
+}

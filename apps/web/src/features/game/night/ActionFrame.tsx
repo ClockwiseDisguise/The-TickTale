@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import type { ReactNode } from 'react';
 import { Moon } from 'lucide-react';
@@ -14,6 +15,10 @@ import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { GameText, RoleName } from '../text/GameText';
 
+export function DeliveryLabel() {
+  return useLive() ? '确认告知' : '确认发送';
+}
+
 /** Shared ownership, timing and feedback for role interaction cards. */
 export function ActionFrame({ action, snapshot, now, title, eventTitle, description, submitted = false, waiting, className = '', children, footer, contentMode, specialEffects, allowHostInspect = false }: {
   action: NightAction; snapshot: RoomSnapshot; now?: RoomTime; title?: string; eventTitle?: string; description?: string | null;
@@ -25,6 +30,7 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const actorName = storytellerActor ? '说书人' : actor ? playerName(actor.number, actor.name) : '对应玩家';
   const chooser = action.decision?.kind === 'choose' && action.decision.ownerSeat !== undefined ? snapshot.seats.find(seat => seat.number === action.decision!.ownerSeat) : actor;
   const chooserName = chooser ? playerName(chooser.number, chooser.name) : actorName;
+  const live = useLive();
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
   const storyteller = action.decision?.kind === 'storyteller';
   const delegated = action.status === 'delegated';
@@ -45,7 +51,14 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const headerTitle = eventTitle ?? (roleById(headerRoleId) ? <RoleName id={headerRoleId} />
     : evilSetup ? <span className="game-text game-text--evil">{title ?? nightActionName(action)}</span>
     : title ?? nightActionName(action));
-  const header = <><div className="action-shell__role">{snapshot.viewer === 'storyteller' && actor && <Avatar profile={{ displayName: actor.name ?? actorName, avatar: actor.avatar }} size={56} />}{headerRoleId && <ActionIcon roleId={headerRoleId} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && <span className="action-shell__source" title={actorName}>{actorName}</span>}</div></div>{action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" compact />}</>;
+  const choosing = live && action.decision?.kind === 'choose' && !action.decision.group && allowed;
+  const wake = choosing && snapshot.phase === 'night' && chooser && (action.choiceIndex ?? 1) === 1
+    && 'queue' in snapshot && !snapshot.queue.some(previous => previous !== action && action.actionId && previous.actionId === action.actionId
+      && previous.decisionKind === 'choose' && previous.status === 'done' && previous.actorId === action.actorId);
+  const hostLabel = choosing && chooser && chooser.id !== actor?.id
+    ? actorName + ' · ' + (wake ? '唤醒' : '由') + chooserName + (wake ? '' : '选择')
+    : wake ? '唤醒' + chooserName : actorName;
+  const header = <><div className="action-shell__role">{snapshot.viewer === 'storyteller' && actor && <Avatar profile={{ displayName: actor.name ?? actorName, avatar: actor.avatar }} size={56} />}{headerRoleId && <ActionIcon roleId={headerRoleId} size={56} />}<div className="action-shell__identity"><h3>{headerTitle}</h3>{snapshot.viewer === 'storyteller' && <span className="action-shell__source" title={hostLabel}>{hostLabel}</span>}</div></div>{!live && action.deadline !== undefined && now !== undefined && <Clock deadline={action.deadline} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} label="本次行动剩余" compact />}</>;
   const frozenPrompt = snapshot.viewer === 'player' && !storyteller && (pending || accepted) ? roleSubmittedPrompt(action) : undefined;
   const waitingPrompt = !allowed && !pending && !accepted && snapshot.viewer === 'storyteller' && !storyteller ? roleWaitingText(action, copyViewer, chooserName) : undefined;
   const grantedPlayerPrompt = snapshot.viewer === 'player' && abilityOwnership.usingAbilityRoleId && action.decision?.type === 'choosePlayer' && action.choiceOperation !== 'exchange'
@@ -53,7 +66,12 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     : undefined;
   const rawPromptText = frozenPrompt ?? waitingPrompt ?? description ?? grantedPlayerPrompt ?? roleActionPrompt(action, copyViewer, snapshot) ?? action.decision?.prompt ?? action.trigger ?? '';
   const perceived = roleById(abilityOwnership.perceivedRoleId);
-  const body = stripRolePrefix(rawPromptText);
+  const liveTarget = choosing && action.decision?.type === 'choosePlayer' && action.decision.min === action.decision.max
+    && !action.decision.requiredSeats?.length && !action.choiceContext && !action.decision.choiceContext
+    && !action.choiceOperation && !action.decision.reselect && !pending && !accepted
+    ? presentationForRole(abilityOwnership.usingAbilityRoleId ?? action.roleId)?.liveTarget : undefined;
+  const body = liveTarget && action.decision?.type === 'choosePlayer' && liveTarget.count === action.decision.max
+    ? liveTarget.prompt : stripRolePrefix(rawPromptText);
   const promptText = perceived ? body.replaceAll(`告诉${perceived.name}`, '告诉他').replaceAll(`告知${perceived.name}`, '告知他') : body;
   const abilityLead = !eventTitle && perceived
     ? <span className="action-shell__ability-lead">{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</span>

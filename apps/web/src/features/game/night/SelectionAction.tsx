@@ -8,7 +8,7 @@ import { playerName } from '../text/playerName';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { useActionDraft } from './useActionDraft';
 import { ChoiceResultCard, DemonBluffsCard, EmptySelectionResult, InformationCard, OptionResult } from './NightInformation';
-import { ActionFrame } from './ActionFrame';
+import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { canPassSelection, playerSelectionCopy, roleActionPrompt } from '../actions/rolePresentation';
 import { RoundOptions } from './RoundOptions';
 
@@ -55,7 +55,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     allowedCounts: decision?.allowedCounts, selected: draft.picks });
   const sendingInfo = decision?.type === 'bluffs' || decision?.kind === 'storyteller' && decision.type === 'choosePlayer' && role === 'nightwatchman';
   const passLabel = !toggle && canPassSelection(decision) && !draft.picks.length ? copy?.passLabel : undefined;
-  const submitLabel = sendingInfo ? '确认发送' : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? '确认选择';
+  const submitLabel = sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? '确认选择';
   const footer = <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || !valid}
     onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id,
       ...(paired ? { ids: draft.picks, roleIds: roleDraft.picks }

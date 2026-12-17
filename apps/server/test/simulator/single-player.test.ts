@@ -46,8 +46,8 @@ function request(type: ClientRequest['type'], payload: unknown): ClientRequest {
   return clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload });
 }
 const roles = ['slayer', 'soldier', 'mayor', 'poisoner', 'imp'];
-async function prepare(service: ReturnType<typeof fixture>, assignment = roles) {
-  const sim = state(await service.create(owner));
+async function prepare(service: ReturnType<typeof fixture>, assignment = roles, mode: 'manual' | 'live-storytelling' = 'manual') {
+  const sim = state(await service.create(owner, { mode }));
   const roomId = sim.snapshot.room.id;
   const run = (actorId: string, type: ClientRequest['type'], payload: Record<string, unknown> = {}) =>
     service.operate(owner, sim.id, { type: 'request', actorId, request: request(type, { roomId, ...payload }) });
@@ -58,6 +58,154 @@ async function prepare(service: ReturnType<typeof fixture>, assignment = roles) 
   } });
   return { sim: state(configured), run };
 }
+
+describe('live storytelling', () => {
+  const mode = 'live-storytelling';
+  it('isolates named seats and keeps the host projection through seating and restart', async () => {
+    const service = fixture();
+    const manual = state(await service.create(owner));
+    const sim = state(await service.create(owner, { mode }));
+    const memberId = sim.actors.find(member => member.seat === 1)!.id;
+    const rename = { type: 'rename', memberId, name: ' 秋山 ' } as const;
+    await expect(service.operate(owner, manual.id, rename)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.operate(owner, sim.id, { ...rename, memberId: owner.id })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.operate(owner, sim.id, { ...rename, name: 'a\nb' })).rejects.toMatchObject({ code: 'invalid-request' });
+    await expect(service.operate(owner, sim.id, { type: 'snapshot', actorId: memberId })).rejects.toMatchObject({ code: 'forbidden' });
+    await service.operate(owner, sim.id, rename);
+    const roomId = sim.snapshot.room.id;
+    const swap = state(await service.operate(owner, sim.id, { type: 'request', actorId: owner.id,
+      request: request('room.assignSeat', { roomId, targetId: memberId, seat: 2 }) }));
+    expect(swap.actors.find(actor => actor.id === memberId)).toMatchObject({ seat: 2, name: '秋山' });
+    expect(swap.actors.find(actor => actor.seat === 1)?.name).toBe('玩家 2');
+    expect(state(await service.mine(owner, mode)).snapshot.room.members.find(member => member.seat === 2)?.displayName).toBe('秋山');
+    expect(state(await service.operate(owner, sim.id, { ...rename, name: '' })).actors.find(actor => actor.id === memberId)?.name).toBe('玩家 1');
+    expect(state(await service.operate(owner, sim.id, { type: 'restart' })).id).not.toBe(sim.id);
+    expect(state(await service.mine(owner)).id).toBe(manual.id);
+  });
+
+  it('records a night choice and a ballot as the real seats and deduplicates advances', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, roles, mode);
+    const roomId = sim.snapshot.room.id;
+    const act = (seat: number, type: ClientRequest['type'], payload: object) => service.operate(owner, sim.id,
+      { type: 'act', seat, request: request(type, { roomId, ...payload }) });
+    const host = (type: string) => run(owner.id, 'game.command', { command: { type } }).then(state);
+    let current = await host('enterNight');
+    expect(current.snapshot.game?.confirmRoutineActions).toBe(false);
+    const choice = current.snapshot.game!.decisions[0]!;
+    expect(choice).toMatchObject({ ownerSeat: 4, canAnswer: true, type: 'choosePlayer' });
+    expect(current.snapshot.game?.actionCards).toContainEqual(expect.objectContaining({ decisionId: choice.id, canSubmit: true }));
+    await expect(act(4, 'game.command', { command: { type: 'enterDay' } })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(owner.id, 'decision.answer', { decisionId: choice.id, answer: [19] })).rejects.toBeTruthy();
+    current = state(await run(owner.id, 'decision.answer', { decisionId: choice.id, answer: [2] }));
+    expect(current.snapshot.game?.decisions).toEqual([]);
+    expect(current.snapshot.game?.players.find(player => player.seat === 2)?.poisoned).toBe(true);
+    expect((await host('enterDay')).liveDay).toHaveLength(5);
+    await host('nominations');
+    current = state(await act(1, 'game.command', { command: { type: 'nominate', nominee: 2 } }));
+    expect(current.snapshot.game?.dayStage).toBe('debate');
+    current = await host('startVote');
+    const voteId = current.snapshot.game!.voting!.id;
+    for (const seat of [1, 2, 3]) await act(seat, 'vote.set', { voteId, votes: 1 });
+    const advance = (expectedCursor: number) => ({ type: 'request' as const, actorId: owner.id, expectedCursor, request: request('vote.advance', { roomId, voteId }) });
+    const first = advance(0);
+    await service.operate(owner, sim.id, first);
+    expect(state(await service.operate(owner, sim.id, first)).snapshot.game?.voting?.cursor).toBe(1);
+    await expect(service.operate(owner, sim.id, { ...first, expectedCursor: 1 })).rejects.toMatchObject({ code: 'invalid-request' });
+    await expect(service.operate(owner, sim.id, advance(0))).rejects.toMatchObject({ code: 'stale-vote' });
+    await expect(service.operate(owner, sim.id, {
+      type: 'act', seat: 1, expectedStage: { day: 1, stage: 'vote', voteId, cursor: 0 }, request: request('vote.set', { roomId, voteId, votes: 0 }),
+    })).rejects.toMatchObject({ code: 'stale-vote' });
+    const before = state(await service.mine(owner, mode)).snapshot.game!;
+    const renamed = state(await service.operate(owner, sim.id, {
+      type: 'rename', memberId: sim.actors.find(member => member.seat === 1)!.id, name: '秋山',
+    }));
+    expect(renamed.snapshot.room.members.find(member => member.seat === 1)?.displayName).toBe('秋山');
+    expect(renamed.snapshot.game).toMatchObject({ voting: before.voting, journalHead: before.journalHead });
+    const review = state(await act(1, 'game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'live-shot' } } }));
+    expect(review.snapshot.game?.pendingDeclarationReview).toMatchObject({ actor: 1, id: 'live-shot' });
+    await expect(service.operate(owner, sim.id, advance(1))).rejects.toMatchObject({ code: 'game-busy' });
+    await run(owner.id, 'game.command', { command: { type: 'reviewDeclaration', id: 'live-shot', actor: 1, day: 1, allow: false } });
+    for (let cursor = 1; cursor < 5; cursor++) current = state(await service.operate(owner, sim.id, advance(cursor)));
+    expect(current.snapshot.game).toMatchObject({ voting: null, pendingExecution: 2, dayStage: 'nominations' });
+  });
+
+  it('returns only the selected spy’s authorized grimoire, never a player snapshot', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'spy', 'imp'], mode);
+    const night = state(await run(owner.id, 'game.command', { command: { type: 'enterNight' } }));
+    const approval = night.snapshot.game!.decisions[0]!;
+    const ready = state(await run(owner.id, 'decision.answer', { decisionId: approval.id, answer: { confirmed: true } }));
+    const grantId = ready.snapshot.game!.grimoire!.id!;
+    const open = (seat: number) => service.operate(owner, sim.id, { type: 'act', seat,
+      request: request('grimoire.open', { roomId: sim.snapshot.room.id, grantId }) });
+    const reveal = (seat: number) => service.operate(owner, sim.id, { type: 'reveal', seat });
+    await expect(service.operate(other, sim.id, { type: 'reveal', seat: 4 })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(open(2)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(state(await open(4)).snapshot.game!.grimoire!.players).toBeUndefined();
+    expect((await reveal(2)).result).not.toHaveProperty('grimoire.players');
+    expect((await reveal(4)).result).toMatchObject({ seat: 4, identity: { role: 'spy' },
+      grimoire: { id: grantId, state: 'viewing', players: expect.arrayContaining([expect.objectContaining({ seat: 5, role: 'imp' })]) } });
+    const masked = state(await service.operate(owner, sim.id, { type: 'lock', pin: '0123' }));
+    expect(masked).toMatchObject({ liveLocked: true, liveGrantId: grantId, snapshot: { game: null, roles: [] }, tasks: [] });
+    expect(masked.snapshot).not.toHaveProperty('configuration');
+    expect(masked.snapshot.room.members).toHaveLength(1);
+    expect(state(await service.mine(owner, mode)).liveLocked).toBe(true);
+    await expect(reveal(4)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.operate(owner, sim.id, { type: 'restart' })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(owner.id, 'grimoire.finish', { grantId })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.operate(owner, sim.id, { type: 'unlock', pin: '0000' })).rejects.toMatchObject({ code: 'forbidden' });
+    expect(state(await service.operate(owner, sim.id, { type: 'unlock', pin: '0123' }))).toMatchObject({ liveLocked: false, livePinSet: true });
+    await run(owner.id, 'grimoire.finish', { grantId });
+    expect((await reveal(4)).result).not.toHaveProperty('grimoire.players');
+  });
+
+  it('holds a timed parallel round until the physical deadline, preflights all seats and settles once', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);
+    const roomId = sim.snapshot.room.id;
+    const act = (seat: number, type: ClientRequest['type'], payload: object) => service.operate(owner, sim.id,
+      { type: 'act', seat, request: request(type, { roomId, ...payload }) });
+    const host = (type: string) => run(owner.id, 'game.command', { command: { type } }).then(state);
+    await host('enterNight');
+    await host('enterDay');
+    await host('nominations');
+    await act(1, 'game.command', { command: { type: 'nominate', nominee: 4 } });
+    const voteId = (await host('startVote')).snapshot.game!.voting!.id;
+    for (const seat of [1, 2, 3]) await act(seat, 'vote.set', { voteId, votes: 1 });
+    for (let expectedCursor = 0; expectedCursor < 5; expectedCursor++) await service.operate(owner, sim.id, {
+      type: 'request', actorId: owner.id, expectedCursor, request: request('vote.advance', { roomId, voteId }),
+    });
+    await host('endNominations');
+    const select = (await host('execute')).snapshot.game!.decisions[0]!;
+    const round = state(await run(owner.id, 'decision.answer', { decisionId: select.id, answer: [1, 2] }));
+    const decisions = round.snapshot.game!.decisions;
+    const cards = round.snapshot.game!.actionCards!;
+    const groupId = cards.find(card => card.decisionId === decisions[0]!.id)?.groupId;
+    expect(groupId).toBeTruthy();
+    // The explosion retains its own cause of death but belongs to the same invocation as the countdown.
+    expect(cards).toContainEqual(expect.objectContaining({
+      groupId, storytellerDetails: expect.objectContaining({ actualResult: expect.objectContaining({ type: 'death.resolved', sourceSeat: 4 }) }),
+    }));
+    expect(decisions).toHaveLength(5);
+    const group = decisions[0]!.group!;
+    expect(group.deadlineAt).toBeUndefined();
+    const answers = decisions.map((decision, i) => ({ decisionId: decision.id, answer: i === 0 ? null : [5] }));
+    const submit = () => service.operate(owner, sim.id, { type: 'group', answers });
+    const start = () => run(owner.id, 'game.command', { command: { type: 'groupChoiceClock', groupId: group.id, deadlineAt: round.clockNow + 10000 } });
+    await start();
+    await expect(start()).rejects.toMatchObject({ code: 'invalid-game' });
+    await expect(submit()).rejects.toMatchObject({ code: 'invalid-game' });
+    await service.operate(owner, sim.id, { type: 'advance', seconds: 20 });
+    await expect(service.operate(owner, sim.id, { type: 'group', answers: [...answers.slice(0, -1),
+      { decisionId: answers.at(-1)!.decisionId, answer: [4] }] })).rejects.toMatchObject({ code: 'invalid-decision-answer' });
+    const pending = state(await service.mine(owner, mode)).snapshot.game!.decisions;
+    expect(pending).toHaveLength(5);
+    expect(pending[0]?.group?.drafts).toEqual([]);
+    expect(state(await submit()).snapshot.game!.verdict?.winner).toBe('good');
+    expect(state(await submit()).snapshot.game!.verdict?.winner).toBe('good');
+  });
+});
 
 describe('single player runtime', () => {
   it('orders a fast-forwarded simulation by host time and preserves the chat clock through finish', async () => {

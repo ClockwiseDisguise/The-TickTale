@@ -5,7 +5,9 @@ import type { NightAction } from '../../src/features/game/model';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../../src/features/game/actions/storytellerTimeline';
 import { projectStorytellerQueue } from '../../src/features/game/adapter/projectStorytellerQueue';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
-import { hostSnapshot, room, targetAction } from '../fixtures/snapshots';
+import { hostSnapshot, networkSnapshot, room, targetAction } from '../fixtures/snapshots';
+import { LiveProvider } from '../../src/features/single-player/live-storytelling/context';
+import { SimulationSession } from '../../src/features/single-player/session';
 import { confirmationPresentation } from '../../src/features/game/actions/actionReferenceCopy';
 import { roleReadOnlyPrompt } from '../../src/features/game/actions/rolePresentation';
 import { officialCharacters } from '@ticktale/characters';
@@ -140,6 +142,72 @@ function receipt(id = 'delivered', stepIndex = 6, patch: Partial<NightAction> = 
     information: { id, actionId: 'divination', channel: 'ability', sourceRoleId: 'Fortuneteller', phaseKey: 'N1', round: 1,
       messageType: 'demonAmongTwo', playerIds: ['s2', 's3'], value: false, text: '本次结果' }, ...patch });
 }
+it('stops live follow on each delivery across roles and never submits a decision when paging', () => {
+  const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
+  const transport = vi.fn(async () => ({ state }));
+  const session = new SimulationSession(state, transport);
+  const props = { room, send: vi.fn(() => true), begin: vi.fn(), now: 0, confirm: vi.fn() };
+  const panel = (queue: NightAction[]) => <DecisionsPanel {...props} snapshot={hostSnapshot({ queue })} />;
+  const live = (queue: NightAction[]) => <LiveProvider session={session} state={state}>{panel(queue)}</LiveProvider>;
+  const first = receipt('first', 1, { cardRecipientId: 's1' });
+  const repeat = receipt('repeat', 2, { cardRecipientId: 's1' });
+  const second = receipt('second', 2, { cardRecipientId: 's2', groupId: 'second-role', roleId: 'Gambler' });
+  const active = chosen('active', 3, { groupId: 'third-role', roleId: 'Monk', status: 'active' });
+  const button = (name: string) => screen.getByRole('button', { name });
+  const view = render(live([editor()]));
+  view.rerender(live([first, repeat, second, active]));
+  expect(screen.getByRole('tabpanel').textContent).toContain('请告知');
+  const footer = button('按住给 1 号看').closest('footer')!;
+  expect(within(footer).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent))
+    .toEqual(['交给玩家操作', '按住给 1 号看', '下一步']);
+  expect(button('停止自动').closest('footer')).toBeNull();
+  const back = () => screen.getByRole('button', { name: /回到当前行动/ }) as HTMLButtonElement;
+  expect(back().disabled).toBe(true);
+  expect(screen.getByText('1 / 2')).toBeTruthy();
+  view.rerender(live([{ ...first }, repeat, { ...second }, active]));
+  expect(button('按住给 1 号看')).toBeTruthy();
+  fireEvent.click(button('下一步'));
+  expect(screen.getByText('2 / 2')).toBeTruthy();
+  fireEvent.click(button('上一张'));
+  expect(back().disabled).toBe(false);
+  expect(button('停止自动')).toBeTruthy();
+  fireEvent.click(back());
+  expect(screen.getByText('2 / 2')).toBeTruthy();
+  expect(back().disabled).toBe(true);
+  expect(button('按住给 1 号看')).toBeTruthy();
+  fireEvent.click(button('下一步'));
+  expect(button('按住给 2 号看')).toBeTruthy();
+  fireEvent.click(button('停止自动'));
+  fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
+  expect(button('恢复自动')).toBeTruthy();
+  fireEvent.click(back());
+  expect(button('按住给 2 号看')).toBeTruthy();
+  expect(button('恢复自动')).toBeTruthy();
+  fireEvent.click(button('下一步'));
+  expect(screen.getByRole('tab', { name: '僧侣', selected: true })).toBeTruthy();
+  view.rerender(live([first, repeat, second, { ...active, status: 'done' }, { ...active, id: 'last', groupId: 'fourth-role', roleId: 'Imp' }]));
+  expect(screen.getByRole('tab', { name: '僧侣', selected: true })).toBeTruthy();
+  expect(back().disabled).toBe(false);
+  fireEvent.click(back());
+  expect(screen.getByRole('tab', { name: '小恶魔', selected: true })).toBeTruthy();
+  expect(back().disabled).toBe(true);
+  fireEvent.click(button('恢复自动'));
+  expect(screen.getByRole('tab', { name: '小恶魔', selected: true })).toBeTruthy();
+  const group = { groupId: 'fourth-role', roleId: 'Imp' };
+  view.rerender(live([first, repeat, second, receipt('a', 3, { ...group, cardRecipientId: 's3' }),
+    receipt('b', 4, { ...group, cardRecipientId: 's4' })]));
+  expect(screen.getByRole('tabpanel').textContent).toContain('请分别告知以下玩家');
+  expect(button('按住给 3 号看')).toBeTruthy();
+  expect(button('按住给 4 号看')).toBeTruthy();
+  expect((button('下一步') as HTMLButtonElement).disabled).toBe(true);
+  expect(props.send).not.toHaveBeenCalled();
+  expect(transport).not.toHaveBeenCalled();
+  view.rerender(panel([first]));
+  fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('已告知');
+  expect(screen.queryByRole('button', { name: '停止自动' })).toBeNull();
+});
+
 function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}): NightAction {
   return chosen(id, stepIndex, { roleId: 'Monk', cardFamily: 'review', decisionKind: 'storyteller', decisionType: 'confirmation',
     cardReference: { action: 'protect', targets: [2], impaired: false }, targets: [],

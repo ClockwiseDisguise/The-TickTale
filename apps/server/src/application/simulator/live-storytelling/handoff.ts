@@ -1,0 +1,61 @@
+import { createPasswordHasher } from '@ticktale/accounts';
+import type { SimulationOperation, SimulationState, SnapshotDto } from '@ticktale/protocol';
+import { SinglePlayerError } from '../error.js';
+
+type Change = Extract<SimulationOperation, { type: 'lock' | 'unlock' }>;
+export type Handoff = ReturnType<typeof createHandoff>;
+
+/** Shared by all tabs for one table. Neither credential enters snapshots or operation receipts. */
+export function createHandoff(hostId: string, now: () => number, verifyOwner?: (id: string, password: string) => Promise<boolean>) {
+  const hasher = createPasswordHasher();
+  let pinHash: string | undefined;
+  let locked = false;
+  let failures = 0;
+  let retryAt = 0;
+  return {
+    get locked() { return locked; },
+    // 跨进程只保留遮屏要求，旧 PIN 和展示授权均不落盘。
+    restoreLock() { locked = true; },
+    get pinSet() { return !!pinHash; },
+    async change(operation: Change) {
+      if (operation.type === 'lock') {
+        if (locked || (pinHash ? !!operation.pin : !operation.pin)) throw new SinglePlayerError(400, 'invalid-request');
+        if (operation.pin) pinHash = await hasher.hash(operation.pin);
+        locked = true;
+        return;
+      }
+      if (!locked) throw new SinglePlayerError(403, 'forbidden');
+      if (now() < retryAt) throw new SinglePlayerError(429, 'rate-limited');
+      const valid = operation.password
+        ? await verifyOwner?.(hostId, operation.password)
+        : operation.pin && pinHash && await hasher.verify(operation.pin, pinHash);
+      if (!valid) {
+        if (++failures >= 5) {
+          failures = 0;
+          retryAt = now() + 30_000;
+          throw new SinglePlayerError(429, 'rate-limited');
+        }
+        throw new SinglePlayerError(403, 'forbidden');
+      }
+      if (operation.password) pinHash = undefined;
+      failures = 0;
+      locked = false;
+    },
+    mask({ room, game, serverTime }: SnapshotDto, id: string, clockNow: number): SimulationState {
+      const expired = !game || game.lifecycle === 'ended' || game.lifecycle === 'failed';
+      const liveGrantId = expired ? 'expired' : game.grimoire?.state === 'viewing' ? game.grimoire.id : undefined;
+      return {
+        id, mode: 'live-storytelling', hostId, clockNow, liveLocked: true, livePinSet: !!pinHash, liveGrantId,
+        actors: [{ id: hostId, name: '说书人', seat: null, storyteller: true }], tasks: [],
+        snapshot: {
+          room: { ...room, members: [{ accountId: hostId, seat: null, displayName: '说书人', joinedAt: room.createdAt }] },
+          setup: {
+            script: null, seatCount: room.seatCount, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' },
+            readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false },
+          },
+          game: null, roles: [], personas: [], serverTime,
+        },
+      };
+    },
+  };
+}

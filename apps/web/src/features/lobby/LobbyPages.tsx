@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, KeyRound, LoaderCircle, ShieldCheck, Users, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
+import { EntryCard } from '../../shared/ui/EntryCard';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 import { RoomEntrySteps } from '../../shared/ui/RoomEntrySteps';
@@ -15,7 +16,19 @@ import { createRemoteRoom, joinRemoteRoom } from './roomsApi';
 
 export { ClockLobby as LobbyHome } from './ClockLobby';
 export function IdentityPage({ onNavigate, onBack }: { onNavigate: (page: 'create' | 'join') => void; onBack(): void }) {
-  return <main className="account-main identity-page"><button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button><div className="center-heading"><h1>选择入座方式</h1><p>开设一间新房主持对局，或凭房号加入同伴的圆桌。</p></div><div className="identity-cards"><button type="button" aria-label="创建房间" className="identity-card identity-card--storyteller" onClick={() => onNavigate('create')}><div className="identity-card__art"><BookOpenText size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>创建房间</h2><p>亲自担任说书人，或交由 AI 主持</p><ul><li>执掌魔典，主导昼夜流转</li><li>交由 AI 主持，亲自入座推理</li><li>分享房号与密钥，邀请同伴加入</li></ul><span className="identity-card__action">创建新房间<ArrowRight size={20} /></span></button><button type="button" aria-label="加入房间" className="identity-card identity-card--player" onClick={() => onNavigate('join')}><div className="identity-card__art"><VenetianMask size={83} strokeWidth={.85} /><span className="identity-orbit" /></div><h2>加入房间</h2><p>凭房号与密钥，加入同伴的房间</p><ul><li>输入六位房间 ID 定位对局</li><li>验证房间密钥即可入座</li><li>在对话与投票中分辨真伪</li></ul><span className="identity-card__action">加入已有房间<ArrowRight size={20} /></span></button></div><p className="identity-note"><ShieldCheck size={15} />请妥善保管房间 ID 与密钥，仅分享给本局同伴。</p></main>;
+  return <main className="account-main identity-page">
+    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>
+    <div className="center-heading"><h1>选择入座方式</h1><p>开设一间新房主持对局，或凭房号加入同伴的圆桌。</p></div>
+    <div className="identity-cards">
+      <EntryCard variant="storyteller" icon={BookOpenText} title="创建房间" description="亲自担任说书人，或交由 AI 主持"
+        details={['执掌魔典，主导昼夜流转', '交由 AI 主持，亲自入座推理', '分享房号与密钥，邀请同伴加入']}
+        action="创建新房间" onClick={() => onNavigate('create')} />
+      <EntryCard variant="player" icon={VenetianMask} title="加入房间" description="凭房号与密钥，加入同伴的房间"
+        details={['输入六位房间 ID 定位对局', '验证房间密钥即可入座', '在对话与投票中分辨真伪']}
+        action="加入已有房间" onClick={() => onNavigate('join')} />
+    </div>
+    <p className="identity-note"><ShieldCheck size={15} />请妥善保管房间 ID 与密钥，仅分享给本局同伴。</p>
+  </main>;
 }
 
 export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume, onRefreshActiveRoom, activeRoom, notify }: { creating: boolean; profile: UserProfile; onNavigate: (page: 'identity') => void; onEnterRoom: (room: RoomEntry) => void; onResume: () => void; onRefreshActiveRoom?: () => Promise<RoomEntry | null>; activeRoom?: RoomEntry | null; notify: Notify }) {

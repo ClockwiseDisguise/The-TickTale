@@ -70,6 +70,8 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  /** Live in-person storytelling can present one hook as one timeline group. */
+  readonly groupImplicitActions?: boolean;
   readonly publicDayPolicy?: import('./game-loop.js').GameLoopDeps['publicDayPolicy'];
   readonly onPublicAnnouncement?: ContextFactoryDeps['onPublicAnnouncement'];
   readonly beforeInformation?: ContextFactoryDeps['beforeInformation'];
@@ -199,6 +201,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       buildGrantedContext: (grant) => contexts.buildGrantedContext!(grant),
     });
     contexts = createContextFactory({
+      groupImplicitActions: deps.groupImplicitActions,
       state: created,
       registry,
       gateway,

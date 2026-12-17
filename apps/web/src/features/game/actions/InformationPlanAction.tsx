@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useMemo, useState } from 'react';
 import type { GameInformation } from '@ticktale/core';
@@ -5,7 +6,7 @@ import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { informationContent, journalRoleName, renderInformation } from '../journal/journalRendering';
 import { RoundOptions } from '../night/RoundOptions';
-import { ActionFrame } from '../night/ActionFrame';
+import { ActionFrame, DeliveryLabel } from '../night/ActionFrame';
 import { ChoiceResultCard, InformationContent } from '../night/NightInformation';
 import { useActionSubmission } from '../night/useActionDraft';
 import { playerName } from '../text/playerName';
@@ -49,6 +50,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
 
 /** Each message and registration variant is selected from the same server-owned plan. */
 export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime; begin: BeginSelection }) {
+  const live = useLive();
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
   // Older open plans may still contain an arbitrary default; keep their allowed options and IDs.
@@ -91,10 +93,10 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const example = form.plan.options[0]?.message;
   const constrained = reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
-    description={example?.type === 'demonAmongTwo' ? constrainedPrompt(example, role, name) : example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
+    description={example?.type === 'demonAmongTwo' ? (live ? '其中有恶魔吗？' : constrainedPrompt(example, role, name)) : example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
       : constrained && example ? constrainedPrompt(example, role, name) : undefined}
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
-    footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}>确认发送</button>}>
+    footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}><DeliveryLabel /></button>}>
     <div className="action-plan-choice">
     {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
     {paginate && <label className="field"><span>搜索告知信息</span><input type="search" value={search} disabled={submission.blocked} placeholder="按玩家、角色或信息内容搜索" onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}

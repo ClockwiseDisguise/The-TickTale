@@ -1,3 +1,8 @@
+import { ShowInformation } from '../../single-player/live-storytelling/ShowInformation';
+import { messageKey } from '../actions/storytellerTimeline';
+import { useLive } from '../../single-player/live-storytelling/context';
+import { GroupRecording } from '../../single-player/live-storytelling/GroupRecording';
+import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import { useDeadlinePassed, type RoomTime } from '../roomTime';
 import { useActionSubmission } from './useActionDraft';
 import { TypedDecisionAction } from './TypedDecisionAction';
@@ -11,9 +16,9 @@ import { FortuneTellerAction } from './FortuneTellerAction';
 import { nightActionName } from './actionNames';
 import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, EmptySelectionResult, InformationCard, InformationContent, OptionResult } from './NightInformation';
 import type { Command, NightAction, RoomSnapshot } from '../model';
-import { remoteWriteBlocked } from '../model';
+import { isStoryteller, remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../selection/types';
-import { ActionFrame } from './ActionFrame';
+import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { SelectionAction } from './SelectionAction';
 import type { SendCommand } from '../panels/types';
 import { ActionCardShell } from '../actions/ActionCardShell';
@@ -31,7 +36,7 @@ import { confirmationPresentation, storytellerInformationState } from '../action
 import { ActionIcon } from './ActionIcon';
 import { GameText, RoleName } from '../text/GameText';
 
-type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime };
+type Props = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime; stepControls?: ReactNode };
 function ChoiceCard({ action, snapshot, send, now }: Props) {
   const decision = action.decision;
   const submission = useActionSubmission(action, snapshot);
@@ -45,7 +50,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
     choice = reference.groupRole === 'legion' && Array.isArray(reference.demons)
       ? <ChoiceResultCard seats={snapshot.seats} roleIds={[]} playerIds={reference.demons.map(p => String((p as {seat: number}).seat))} label="同组军团" />
       : <InformationContent info={{ id: action.id, channel: 'setup', messageType: 'evilRecognition', sourceRoleId: action.roleId, round: snapshot.round, playerIds: [], text: '', recognition: { demonId: String((reference.demon as { seat?: number })?.seat ?? ''), ...(Array.isArray(reference.demons) ? { demonIds: reference.demons.map(player => String((player as { seat: number }).seat)) } : {}), ...(reference.audience === 'demon' || reference.audience === 'minions' ? { audience: reference.audience } : {}), ...(reference.audience === 'demon' && Array.isArray(reference.marionetteSeats) ? { marionetteIds: reference.marionetteSeats.map(String) } : {}), minionIds: Array.isArray(reference.minions) ? reference.minions.map(player => String((player as { seat: number }).seat)) : [] } }} seats={snapshot.seats} />;
-    footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}>确认发送</button>;
+    footer = <button className="button button--primary" disabled={blocked} onClick={() => submit(true)}><DeliveryLabel /></button>;
   } else if (decision?.type === 'chooseAlignment') {
     choice = <RoundOptions label="选择阵营" options={[{ id: 'good', label: '善良', alignment: 'good' }, { id: 'evil', label: '邪恶', alignment: 'evil' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
     footer = <button className="button button--primary" disabled={blocked || !alignment} onClick={() => submit(alignment)}>确认行动</button>;
@@ -53,8 +58,10 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} footer={footer}>{choice}</ActionFrame>;
 }
 export function ActionCard(props: Props) {
+  const live = useLive();
   if (props.action.stage === 'complete') return <ReadOnlyAction {...props} />;
   const decision = props.action.decision;
+  if (live && decision?.group?.mode === 'parallel') return <GroupRecording key={decision.group.id} {...props} />;
   if (decision && (decision.type === 'chooseOption' || decision.group)) return <GroupChoiceAction key={decision.id} {...props} />;
   if (decision?.type === 'textInput') return <TextInputAction key={decision.id} {...props} />;
   if (decision?.type === 'roleListInformation' && decision.roleListInformation) return <RoleListInformationAction key={decision.id} {...props} />;
@@ -73,7 +80,8 @@ export function ActionCard(props: Props) {
 import { GrimoirePreparation } from '../panels/GrimoirePanel';
 import { SectsDecisionAction } from './SectsDecisionAction';
 import { GroupChoiceAction } from './GroupChoiceAction';
-function ReadOnlyAction({ action, snapshot, send, now }: Props) {
+function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
+  const live = useLive();
   const info = action.information;
   const parallelChoices = snapshot.viewer === 'storyteller' ? action.parallelChoices : undefined;
   const source = parallelChoices ? undefined : snapshot.seats.find(seat => seat.id === action.actorId);
@@ -108,12 +116,12 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
   if (liveGrimoire) {
     const actorLabel = source ? playerName(source.number, source.name) : `${liveGrimoire.actorSeat}号`;
     const isHost = snapshot.viewer === 'storyteller';
-    const grimoirePrompt = isHost ? '等待玩家查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
+    const grimoirePrompt = live ? '请向玩家展示魔典。' : isHost ? '等待玩家查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
     const grimoireBody = isHost
-      ? (liveGrimoire.state === 'viewing' ? `${actorLabel} 正在查看魔典` : `等待 ${actorLabel} 打开魔典`)
+      ? live ? actorLabel : (liveGrimoire.state === 'viewing' ? `${actorLabel} 正在查看魔典` : `等待 ${actorLabel} 打开魔典`)
       : (liveGrimoire.state === 'viewing' ? '魔典已在圆桌上展开，查看完毕后点击结束' : '点击下方按钮在圆桌上查看今晚的魔典');
     const grimoireFooter = isHost
-      ? <div className="action-shell__footer-actions">{timedOut && <button type="button" className="button button--secondary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireWait', id: liveGrimoire.id! })}>继续等待</button>}<button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>结束展示</button></div>
+      ? <div className="action-shell__footer-actions">{live && <PresentationButton snapshot={snapshot} book />}{timedOut && <button type="button" className="button button--secondary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireWait', id: liveGrimoire.id! })}>继续等待</button>}<button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>结束展示</button></div>
       : <div className="action-shell__footer-actions"><button type="button" className="button button--secondary" disabled={grimoireBlocked || liveGrimoire.state === 'awaiting'} onClick={() => send({ type: liveGrimoire.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen', id: liveGrimoire.id! })}>{liveGrimoire.state === 'viewing' ? '收起魔典' : '查看魔典'}</button><button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>查看完毕</button></div>;
     const common = {
       header,
@@ -169,6 +177,14 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     ?? parallelChoices?.map(({ actorId, text, targets }) => ({ recipientId: actorId, roleId: undefined, text, targets }));
   const submittedEmpty = copyViewer === 'player' && hasEmptySubmission(action);
   const emptyCopy = submittedEmpty ? playerSelectionCopy(action, snapshot) : undefined;
+  const showDelivery = (id?: string) => {
+    if (!live || !id || !isStoryteller(snapshot) || action.cardStage !== 'delivered') return null;
+    const recipient = seatFor(id);
+    const receipt = deliveries ? snapshot.queue.find(item => item.information?.id === deliveries.find(row => row.recipientId === id)?.information.id) : action;
+    if (!recipient || receipt?.cardRecipientId !== id || receipt.content?.type !== 'information') return null;
+    return <ShowInformation seat={recipient.number} phaseKey={receipt.phaseKey} messageKey={messageKey(receipt.content.message)}
+      stepControls={deliveries ? undefined : stepControls} />;
+  };
   const choice = rows ? <ul className="action-deliveries" aria-label={deliveries ? '送达明细' : '选择明细'}>
     {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
@@ -184,6 +200,7 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
             : targets?.length ? <ChoiceResultCard playerIds={targets} roleIds={[]} seats={snapshot.seats} />
             : <span><GameText text={text ?? ''} seats={snapshot.seats} /></span>}
         </span>
+        {deliveries && showDelivery(recipientId)}
       </li>;
     })}
   </ul> : ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>没有爪牙</p>
@@ -205,14 +222,19 @@ function ReadOnlyAction({ action, snapshot, send, now }: Props) {
     : !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorLabel}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
-  const promptNode = <>{abilityLead}<GameText text={roleReadOnlyPrompt(action, copyViewer, snapshot)} seats={snapshot.seats} /></>;
+  const receiptPrompt = roleReadOnlyPrompt(action, copyViewer, snapshot);
+  const prompt = live && copyViewer === 'storyteller' && info
+    ? receiptPrompt.replace(/^已告知/, '请告知').replace(/」，已告知：$/, '」，请告知：')
+    : receiptPrompt;
+  const promptNode = <>{abilityLead}<GameText text={prompt} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
   const noContent = !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
-  const common = { header, prompt: deliveries ? '已分别告知以下玩家' : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
-    footer: waiting ? null : <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
+  const deliveryPrompt = live ? '请分别告知以下玩家' : '已分别告知以下玩家';
+  const common = { header, prompt: deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+    footer: waiting ? null : (deliveries ? stepControls : showDelivery(action.cardRecipientId)) || <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {parallelChoices ? '已结算' : outcomes?.length ? <span className="action-shell__outcomes">{footer} · {outcomes.join('，')}</span> : footer}
     </p> };
   return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} /> : <ActionCardShell {...common} viewer="player" />;

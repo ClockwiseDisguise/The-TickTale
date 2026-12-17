@@ -1,12 +1,48 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { CompactGroup, CompactMenu } from '../../../shared/ui/CompactControls';
-import { Fragment } from 'react';
-import { BookOpen, Bot, UserPlus, UserRound } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { BookOpen, Bot, Check, Pencil, UserPlus, UserRound, X } from 'lucide-react';
 import { FramedAvatar } from '../../account/FramedAvatar';
 import type { RoomMember, RoomSnapshot } from '../model';
 import './room-members.css';
 
-export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller }: {
+type Rename = (memberId: string, name: string) => Promise<void>;
+
+function MemberNickname({ member, busy, onRename }: { member: RoomMember; busy: boolean; onRename: Rename }) {
+  const [draft, setDraft] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const label = member.seat === null ? '玩家昵称' : `${member.seat}号玩家昵称`;
+  if (draft === undefined) return <button type="button" className="member-list__name member-list__profile" aria-label={`修改${label}，${member.name}`}
+    onClick={() => { setDraft(member.name); setFailed(false); }}>{member.name} <Pencil size={12} /></button>;
+  return <form className="member-list__nickname" onSubmit={async event => {
+    event.preventDefault();
+    if (busy || saving) return;
+    setSaving(true); setFailed(false);
+    try { await onRename(member.id, draft.trim()); setDraft(undefined); }
+    catch { setFailed(true); }
+    finally { setSaving(false); }
+  }}>
+    <div className="member-list__nickname-field">
+      <span>{member.seat === null ? '未落座' : `${member.seat} 号`}</span>
+      <input type="text" autoFocus aria-label={label} autoComplete="off" enterKeyHint="done" maxLength={24} value={draft}
+        disabled={saving} onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) setDraft(undefined);
+        }} />
+      <button type="button" aria-label="取消" title="取消" disabled={saving} onClick={() => setDraft(undefined)}>
+        <X size={17} aria-hidden="true" />
+      </button>
+      <button type="submit" aria-label="保存" title="保存" disabled={busy || saving}>
+        <Check size={18} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    </div>
+    {failed && <span className="form-error" role="alert">昵称未保存，请重试。</span>}
+  </form>;
+}
+
+export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
+  onRename?: Rename;
   aiSeats?: { pick(): void; fill(): void; clear(): void };
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
@@ -45,7 +81,9 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
           <FramedAvatar profile={{ displayName: member.name, avatar: member.avatar }} size={32} />
           <div className="member-list__copy">
             <div className="member-list__name-line">
-              {!member.self && !member.aiControlled && onViewProfile
+              {onRename && !member.storyteller && !member.self
+                ? <MemberNickname member={member} busy={busy} onRename={onRename} />
+                : !member.self && !member.aiControlled && onViewProfile
                 ? <button type="button" className="member-list__name member-list__profile" aria-label={`查看${member.name}的个人主页`} title="查看个人主页" onClick={() => onViewProfile(member)}>{name}</button>
                 : <span className="member-list__name">{name}</span>}
               {member.host && <span className="member-list__badge">房主</span>}
@@ -58,7 +96,9 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
           </div>
         </div>
         {hasActions && <div className="member-list__actions">
-          {canSeat && (member.seat === null
+          {canSeat && (onRename && member.seat !== null
+            ? <button type="button" className={compact ? 'text-button member-seat-action' : 'button button--secondary'} aria-label={`为${member.seat}号 ${member.name}换座`} disabled={busy} onClick={() => onArrange(member)}>换座</button>
+            : member.seat === null
             ? <button type="button" className={compact ? 'text-button member-seat-action' : 'button button--secondary'} aria-label={`安排${member.name}入座`} disabled={busy} onClick={() => onArrange(member)}>{compact ? '入座' : '安排入座'}</button>
             : <button type="button" className={compact ? 'text-button member-seat-action' : 'button button--secondary'} aria-label={`将${member.name}移出座位`} disabled={busy} onClick={() => onUnseat(member)}>{compact ? '离座' : '移出座位'}</button>)}
           {compact ? (canTransfer || transferHost || canRemove) && <CompactMenu title={member.name + ' · 成员操作'} disabled={busy}>{more}</CompactMenu> : more}
@@ -70,8 +110,8 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
   return <div className="game-panel-body room-members-panel">
     <header className="member-overview">
       <div>
-        <h3>房间成员 <span className="member-overview__count">{members.length}{snapshot.memberLimit !== undefined && ` / ${snapshot.memberLimit}`}</span></h3>
-        <p>已落座 <strong>{seated.length} / {snapshot.seats.length}</strong><span>真人 {members.length - aiCount} · AI {aiCount}</span></p>
+        <h3>房间成员 <span className="member-overview__count">{members.length}{!onRename && snapshot.memberLimit !== undefined && ` / ${snapshot.memberLimit}`}</span></h3>
+        <p>已落座 <strong>{seated.length} / {snapshot.seats.length}</strong>{!onRename && <span>真人 {members.length - aiCount} · AI {aiCount}</span>}</p>
       </div>
       {onInvite && <div className="member-overview__actions">
         <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>

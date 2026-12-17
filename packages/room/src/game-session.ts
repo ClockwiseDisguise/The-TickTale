@@ -163,6 +163,7 @@ export interface GameSessionDeps {
   readonly archive?: RoomArchiveObserver;
   /** Simulations keep choices and phase changes under explicit user control. */
   readonly manualProgression?: boolean;
+  readonly liveStorytelling?: boolean;
   readonly deliveryDelay?: DeliveryDelay;
   readonly script?: StorytellerContextSnapshot['script'];
   readonly roleMetadata?: (id: string) => { readonly name?: string; readonly team?: Team } | undefined;
@@ -614,7 +615,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         const metadata = decision.group;
         let group = choiceGroups.get(metadata.id);
         if (!group) { const startedAt = now(); group = { metadata, startedAt,
-          ...(metadata.timeoutMs !== undefined ? { deadlineAt: startedAt + metadata.timeoutMs } : {}), drafts: new Map(), decisions: new Set() }; choiceGroups.set(metadata.id, group); }
+          ...(!deps.liveStorytelling && metadata.timeoutMs !== undefined ? { deadlineAt: startedAt + metadata.timeoutMs } : {}), drafts: new Map(), decisions: new Set() }; choiceGroups.set(metadata.id, group); }
         group.decisions.add(decision.id);
       }
       if (!decision.group && !(decision.question as { playerOnly?: boolean }).playerOnly && !deps.manualProgression && !deps.automatedHost && decision.kind === 'choose' && decision.ownerSeat !== undefined && engine.state.phase === 'night' && !choiceDeadlines.has(decision.id)) {
@@ -654,7 +655,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         dealing: operation === 'start',
         preparation: operation === 'enterNight' && !firstNightScheduled && engine.state.dayNumber === 0,
       });
-      if (decision) routine.opened(decision);
+      const reference = (decision?.question as { reference?: { winner?: unknown } } | undefined)?.reference;
+      if (decision && !(deps.liveStorytelling && reference?.winner !== undefined)) routine.opened(decision);
       observeOpened();
       void result.then(changed, changed);
       return result;
@@ -670,7 +672,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       const decision = source.pending().find(decision => decision.id === id);
       if (decision?.group) {
         const group = choiceGroups.get(decision.group.id)!;
-        if (group.deadlineAt !== undefined && now() >= group.deadlineAt) { freezeGroup(group.metadata.id); throw new RoomError('invalid-game', '群体选择时间已到'); }
+        if (!deps.liveStorytelling && group.deadlineAt !== undefined && now() >= group.deadlineAt) { freezeGroup(group.metadata.id); throw new RoomError('invalid-game', '群体选择时间已到'); }
       }
       source.answer(id, answer);
       if (decision?.group && decision.ownerSeat !== undefined) {
@@ -700,6 +702,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     });
   }
   engine = createGameEngine({
+    groupImplicitActions: deps.liveStorytelling === true,
     publicDayPolicy: deliveredDayPolicy,
     deferFirstNight: true,
     onPublicAnnouncement(entry) {
@@ -887,6 +890,14 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     if (command.type === 'groupChoiceClock') {
       if (actor.kind !== 'storyteller') throw new RoomError('forbidden', '只有说书人可以调整倒数');
       if (!choiceGroups.has(command.groupId) || !gateway.pending().some(decision => decision.group?.id === command.groupId)) throw new RoomError('invalid-game', '群体选择已结束');
+      if (deps.liveStorytelling) {
+        const group = choiceGroups.get(command.groupId)!;
+        if (!group.metadata.timeoutMs || (command.freeze
+          ? group.deadlineAt === undefined || now() < group.deadlineAt
+          : group.deadlineAt !== undefined || command.deadlineAt === undefined)) {
+          throw new RoomError('invalid-game', '当前不能开始或结束现场倒数');
+        }
+      }
       if (command.deadlineAt !== undefined && (!Number.isSafeInteger(command.deadlineAt) || command.deadlineAt < now())) throw new RoomError('invalid-game', '无效群体选择截止时间');
       return;
     }
@@ -1230,6 +1241,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       if (command.type === 'groupChoiceClock') {
         const group = choiceGroups.get(command.groupId)!;
         if (command.freeze) freezeGroup(command.groupId);
+        else if (deps.liveStorytelling) {
+          group.startedAt = now();
+          group.deadlineAt = group.startedAt + group.metadata.timeoutMs!;
+        }
         else if (command.deadlineAt === undefined) delete group.deadlineAt;
         else group.deadlineAt = command.deadlineAt;
         changed(); return { type: 'groupChoiceClock', accepted: true };
@@ -1359,7 +1374,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       declarationPresentation.tick();
       captureDeliveries();
       grimoire.validate();
-      for (const [id, group] of choiceGroups) if (group.deadlineAt !== undefined && now() >= group.deadlineAt
+      // At a live table the deadline fixes physical choices. The host still needs time to transcribe them.
+      for (const [id, group] of choiceGroups) if (!deps.liveStorytelling && group.deadlineAt !== undefined && now() >= group.deadlineAt
         && gateway.pending().some(decision => decision.group?.id === id)) freezeGroup(id);
       for (const [id, deadline] of choiceDeadlines) if (!deps.automatedHost && now() >= deadline && !delegatedChoices.has(id)) { delegatedChoices.add(id); changed(); }
       control.pump();
@@ -1415,7 +1431,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           ? { ...decision, question: { ...decision.question, roleId: knowledge.get(seat)?.role,
             presentation: cardState.presentationFor(decision.id, true) } }
           : decision,
-        canAnswer: decision.group ? (isStoryteller ? decision.ownerSeat === 0 && control.view.mode === 'human' : seat === decision.ownerSeat)
+        canAnswer: deps.liveStorytelling && isStoryteller && decision.kind === 'choose' ? true
+          : decision.group ? (isStoryteller ? decision.ownerSeat === 0 && control.view.mode === 'human' : seat === decision.ownerSeat)
           : isStoryteller
           ? decision.ownerSeat === undefined ? control.view.mode === 'human' && (!routine.owns(decision.id) || routine.failed) : isChoiceDelegated(decision.id)
           : seat === decision.ownerSeat && !isChoiceDelegated(decision.id),
@@ -1443,7 +1460,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
           });
           const { decisionId: _decisionId, ...readOnly } = card;
           const windowId = cardState.sealedWindowFor(card.cardId);
-          if (windowId && blindHostGroups.has(windowId)) return { ...readOnly, content: { type: 'status' as const, key: 'host.wait.player' as const }, stage: 'waitingPlayer' as const, canSubmit: false };
+          if (windowId && blindHostGroups.has(windowId) && !(deps.liveStorytelling && pending)) return { ...readOnly, content: { type: 'status' as const, key: 'host.wait.player' as const }, stage: 'waitingPlayer' as const, canSubmit: false };
           if (pending?.canAnswer && ['editing', 'waitingPlayer'].includes(card.stage))
             return { ...card, decisionId: pending.decision.id, canSubmit: true, stage: 'editing' as const };
           return { ...readOnly, canSubmit: false };

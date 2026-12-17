@@ -1,0 +1,142 @@
+import type { StorySaveRepository } from '@ticktale/persistence';
+import {
+  simulationOperationSchema, type AccountProfileDto, type LiveSaveCommand,
+  type SimulationMode, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto,
+} from '@ticktale/protocol';
+import type { Simulation } from './single-player.js';
+import { SinglePlayerError } from './error.js';
+import { requiresSave, StoryProgress, summary, writeStory } from './story-progress.js';
+
+interface Runtime {
+  initialize(owner: AccountProfileDto, mode: SimulationMode, story?: StoryProgress): Promise<Simulation>;
+  destroy(sim: Simulation): Promise<void>;
+  settle(sim: Simulation): Promise<SnapshotDto>;
+  snapshot(sim: Simulation): Promise<SimulationState>;
+  apply(sim: Simulation, operation: SimulationOperation): Promise<SimulationResponse>;
+}
+type Slot = { simulations: Map<SimulationMode, Simulation> };
+const mode = 'live-storytelling';
+const conflict = () => new SinglePlayerError(409, 'version-conflict');
+
+/** 调用方按账号排队。先恢复目标并确认写入，再替换原来的运行实例。 */
+export function createStoryLibrary(repository: StorySaveRepository, runtime: Runtime, now: () => number) {
+  async function retire(slot: Slot, sim: Simulation) {
+    if (slot.simulations.get(mode) === sim) slot.simulations.delete(mode);
+    await runtime.destroy(sim);
+  }
+
+  async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean) {
+    const old = slot.simulations.get(mode);
+    story.replayAt = story.row.createdAt;
+    const sim = await runtime.initialize(owner, mode, story);
+    try {
+      for (const step of story.data.steps) {
+        story.replayAt = step.at;
+        const operation = simulationOperationSchema.parse(step.operation);
+        if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart'].includes(operation.type)) {
+          throw new SinglePlayerError(409, 'invalid-game');
+        }
+        // 恢复期间不会等真实的展示时间。用存档时钟释放前一步的计时结算。
+        await sim.runtime.tick();
+        const view = await runtime.settle(sim);
+        if ('request' in operation && operation.request.type === 'grimoire.finish') {
+          const grantId = view.game?.grimoire?.id;
+          if (!grantId) throw new SinglePlayerError(409, 'invalid-game');
+          operation.request.payload.grantId = grantId;
+        }
+        await runtime.apply(sim, operation);
+      }
+      // 存档离线期间游戏时钟不走。跨进程不恢复临时展示权限。
+      sim.clockNow = story.data.clock;
+      sim.startedAt = now();
+      story.replayAt = undefined;
+      if (story.data.locked) sim.handoff!.restoreLock();
+      const state = await runtime.snapshot(sim);
+      if (touch) {
+        const row = story.record(state, undefined, Math.max(now(), (old?.story?.row.updatedAt ?? 0) + 1));
+        await writeStory(repository, owner.id, row);
+        story.row = row;
+      }
+      slot.simulations.set(mode, sim);
+      if (old) await retire(slot, old);
+      return story.project(state);
+    } catch (error) {
+      await retire(slot, sim);
+      throw error;
+    }
+  }
+
+  async function current(owner: AccountProfileDto, slot: Slot, create = false) {
+    const active = slot.simulations.get(mode);
+    if (active) return active.story!.project(await runtime.snapshot(active));
+    const [last] = await repository.list(owner.id, 1);
+    if (last) return activate(owner, slot, new StoryProgress(last), false);
+    return create ? activate(owner, slot, StoryProgress.fresh(now()), true) : null;
+  }
+
+  async function rows(owner: AccountProfileDto, slot: Slot) {
+    if (slot.simulations.get(mode)?.handoff?.locked) throw new SinglePlayerError(403, 'forbidden');
+    const saves = await repository.list(owner.id);
+    if (!slot.simulations.has(mode) && saves[0] && new StoryProgress(saves[0]).data.locked) {
+      throw new SinglePlayerError(403, 'forbidden');
+    }
+    return saves;
+  }
+
+  async function manage(owner: AccountProfileDto, slot: Slot, command: LiveSaveCommand) {
+    const saves = await rows(owner, slot);
+    if (command.type === 'new') return activate(owner, slot, StoryProgress.fresh(now()), true);
+    const row = saves.find(save => save.id === command.id);
+    if (!row) throw new SinglePlayerError(404, 'room-not-found');
+    if (row.version !== command.version) throw conflict();
+    const active = slot.simulations.get(mode);
+    const selected = active?.story?.row.id === row.id;
+    if (command.type === 'copy') return activate(owner, slot, StoryProgress.fresh(now(), row), true);
+    if (command.type === 'open') {
+      if (selected && active.story?.row.version === row.version) return current(owner, slot);
+      return activate(owner, slot, new StoryProgress(row), true);
+    }
+    if (command.type === 'rename') {
+      const story = new StoryProgress(row);
+      story.data.customName = true;
+      const updated = { ...row, name: command.name, version: row.version + 1 };
+      await writeStory(repository, owner.id, updated);
+      if (selected && active.story) {
+        active.story.data.customName = true;
+        active.story.row = { ...updated, data: active.story.data };
+      }
+    } else {
+      if (!await repository.remove(owner.id, row.id, row.version)) throw conflict();
+      if (selected) await retire(slot, active);
+    }
+    return current(owner, slot);
+  }
+
+  async function operate(owner: AccountProfileDto, slot: Slot, sim: Simulation, operation: SimulationOperation) {
+    const story = sim.story!;
+    const write = requiresSave(operation);
+    if ('expectedVersion' in operation && operation.expectedVersion !== undefined && operation.expectedVersion !== story.row.version) {
+      throw conflict();
+    }
+    if (operation.type === 'restart') {
+      const reset = StoryProgress.fresh(now());
+      reset.row = { ...reset.row, id: story.row.id, version: story.row.version };
+      return { state: await activate(owner, slot, reset, true) };
+    }
+    const response = await runtime.apply(sim, operation);
+    const state = response.state!;
+    if (write) {
+      try {
+        const next = story.record(state, operation, now());
+        await writeStory(repository, owner.id, next);
+        story.row = next;
+      } catch (error) {
+        // 不能继续在未落盘的分支上接受写入。重连会从上一次成功存档恢复。
+        await retire(slot, sim);
+        throw error;
+      }
+    }
+    return { ...response, state: story.project(state) };
+  }
+  return { current, manage, operate, list: async (owner: AccountProfileDto, slot: Slot) => (await rows(owner, slot)).map(summary) };
+}

@@ -671,7 +671,7 @@ it('renders public vote outcomes, execution without death, and daytime death acc
 
 it('derives preparation checks locally and edits clocks without asking the server', async () => {
   const adapter = start(); const data = live(); data.game = null;
-  data.setup.times = { night: 30, chat: 120, nomination: 20, debate: 45, vote: 10 };
+  data.setup = { ...data.setup, times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 10 } };
   data.configuration!.distribution = { current: { townsfolk: 0, outsider: 0, minion: 0, demon: 0 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } };
   data.configuration!.presetCandidates = [{ seat: 1, roles: ['imp'] }];
   data.configuration!.setupIssues = [{ code: 'missing-role', seat: 1, message: 'missing' }];
@@ -681,6 +681,33 @@ it('derives preparation checks locally and edits clocks without asking the serve
   await adapter.dispatch({ type: 'time', key: 'chat', value: 180 });
   expect(adapter.getSnapshot().times.chat).toBe(180);
   expect(transport.request).not.toHaveBeenCalled();
+});
+
+it('isolates preparation edits and removal between a live session and an online room with identical room keys', async () => {
+  const data = live();
+  data.game = null;
+  const open = (simulation = false) => {
+    const adapter = createRemoteAdapter(room, undefined, simulation ? { liveStorytelling: true } : {});
+    adapter.subscribe(() => {});
+    transport.status('connected');
+    transport.receive(data);
+    return adapter;
+  };
+  const online = open();
+  await online.dispatch({ type: 'randomize' });
+  await online.dispatch({ type: 'time', key: 'chat', value: 180 });
+  online.dispose?.();
+  const assistant = open(true);
+  expect(assistant.getSnapshot().times.chat).toBe(300);
+  await assistant.dispatch({ type: 'randomize' });
+  await assistant.dispatch({ type: 'time', key: 'chat', value: 240 });
+  assistant.dispose?.();
+  const resumed = open(true);
+  expect(resumed.getSnapshot().times.chat).toBe(240);
+  transport.removed('closed');
+  const restored = open();
+  expect(restored.getSnapshot().times.chat).toBe(180);
+  restored.dispose?.();
 });
 
 it('keeps dealt roles in preparation until the first enterNight operation', () => {

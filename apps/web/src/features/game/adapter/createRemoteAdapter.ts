@@ -1,7 +1,7 @@
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import { allowsPlayerCount } from '@ticktale/core';
 import { publicRoleDescription } from '@ticktale/content/roles';
-import type { GameActionDto, DecisionDto, JournalPageDto, RemovalReason, SnapshotDto } from '@ticktale/protocol';
+import type { GameActionDto, DecisionDto, JournalPageDto, LiveDraft, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
 import { TIME_FIELDS, aiSpeechConfigSchema, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
@@ -14,22 +14,27 @@ import type { Command, GameAdapter } from '../model';
 import { emptyInformation, informationChoice, reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
 import { createJournalSync } from './journalSync';
 import { projectSnapshot } from './projectSnapshot';
+import { dayCommand, numberSeat } from '../day/dayCommand';
 
 type DecisionAnswer = Extract<Request, { type: 'decision.answer' }>['payload']['answer'];
 const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)];
-const numberSeat = (id: string | undefined): number => {
-  const seat = Number(id);
-  if (!id || !Number.isSafeInteger(seat) || seat < 1 || String(seat) !== id) throw new Error('请选择当前房间中的座位');
-  return seat;
-};
 
 export type RemoteConnection = Pick<Connection, 'request' | 'dispose'>;
 export type RemoteConnectionFactory = (...args: ConstructorParameters<typeof Connection>) => RemoteConnection;
-export interface RemoteAdapterOptions { connectionFactory?: RemoteConnectionFactory; now?: () => number }
+export interface RemoteAdapterOptions {
+  connectionFactory?: RemoteConnectionFactory;
+  now?: () => number;
+  liveStorytelling?: boolean;
+  readPreparation?(): LiveDraft | undefined;
+  savePreparation?(draft: LiveDraft): void;
+}
 
 /** Combines viewer-projected network state with storyteller-only local preparation. */
 export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
   const now = options.now ?? Date.now;
+  const serverPreparation = options.liveStorytelling && (options.readPreparation || options.savePreparation);
+  // The offline preview has no server save hooks. Keep its draft out of online rooms.
+  const cacheOwner = options.liveStorytelling ? `live-storytelling:${room.profile.id}` : room.profile.id;
   let latest: SnapshotDto | undefined;
   let preparation: ReturnType<typeof createPreparationDraft> | undefined;
   let connectionState: 'connecting' | 'connected' | 'disconnected' = 'connecting';
@@ -103,9 +108,13 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   let snapshot = project();
   function publish() {
     if (disposed) return;
-    if (preparation && latest) writePreparationCache(latest, room.profile.id, preparation.read());
+    if (!serverPreparation && preparation && latest) writePreparationCache(latest, cacheOwner, preparation.read());
     snapshot = project();
     listeners.forEach(listener => listener());
+  }
+  function publishPreparation() {
+    if (serverPreparation && preparation) options.savePreparation?.(preparation.read());
+    publish();
   }
   function requireConnected() {
     if (disposed || connectionState !== 'connected' || !latest) throw new Error('尚未连接房间，请等待恢复最新状态');
@@ -209,7 +218,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!host() && !aiHost()) throw new Error('此操作仅房主或说书人可用'); const field = TIME_FIELDS.find(field => field.key === command.key);
         if (!field || command.value === undefined || !Number.isInteger(command.value) || command.value < field.min || command.value > field.max) throw new Error('时间超出允许范围');
         if (!latest!.game && aiHost()) return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
-        if (!latest!.game) { requireSetup(); preparation!.time(field.key, command.value); publish(); return; }
+        if (!latest!.game) { requireSetup(); preparation!.time(field.key, command.value); publishPreparation(); return; }
         return send({ type: 'room.setTime', payload: { roomId: room.id, key: field.key, value: command.value } });
       }
       case 'script': {
@@ -222,12 +231,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (!roles.every(role => enabled.has(role))) throw new Error('该剧本含当前不可用角色');
         const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers: selected.maxPlayers };
         if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script } });
-        preparation!.script(script); publish(); return;
+        preparation!.script(script); publishPreparation(); return;
       }
-      case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publish(); return;
-      case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publish(); return;
-      case 'outsiderAdjustment': requireSetup(); if (command.value !== undefined) preparation!.outsiderAdjustment(numberSeat(command.id), command.value); publish(); return;
-      case 'randomize': requireSetup(); preparation!.randomize(); publish(); return;
+      case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publishPreparation(); return;
+      case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publishPreparation(); return;
+      case 'outsiderAdjustment': requireSetup(); if (command.value !== undefined) preparation!.outsiderAdjustment(numberSeat(command.id), command.value); publishPreparation(); return;
+      case 'randomize': requireSetup(); preparation!.randomize(); publishPreparation(); return;
       case 'addAiAtSeat':
         requirePublicSetup();
         return send({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: numberSeat(command.id) } });
@@ -274,38 +283,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
           notify('设置已更新，将从下一项行动确认起应用。', 'info');
         });
       }
-      case 'slayerClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } });
-      case 'moonchildClaim': return gameCommand({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } });
-      case 'publicClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } });
-      case 'privateVisit': {
-        if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman' && command.key !== 'puzzlemaster') throw new Error('请选择私访能力');
-        const request = command.key === 'artist'
-          ? { type: 'artist', question: command.text?.trim() ?? '' }
-          : command.key === 'puzzlemaster'
-            ? { type: 'puzzlemaster', question: String(numberSeat(command.id ?? command.text?.trim())) }
-            : { type: command.key };
-        return gameCommand({ type: 'privateVisit', intentId: command.intentId ?? crypto.randomUUID(), request });
-      }
-      case 'customClaim': {
-        const tag = command.key?.trim();
-        if (!tag) throw new Error('缺少声明类型');
-        return gameCommand({ type: 'publicClaim', intentId: command.intentId ?? crypto.randomUUID(), claim: { type: 'custom', tag, text: command.text ?? '' } });
-      }
-      case 'alsaahirClaim': {
-        const guesses = command.teamGuesses ?? [];
-        if (!guesses.length) throw new Error('请至少指定一名邪恶玩家');
-        return gameCommand({
-          type: 'publicClaim',
-          intentId: command.intentId ?? crypto.randomUUID(),
-          claim: { type: 'teamGuess', guesses: guesses.map(g => ({ target: numberSeat(g.id), team: g.team })) },
-        });
-      }
-      case 'damselGuess':
-        return gameCommand({
-          type: 'publicClaim',
-          intentId: command.intentId ?? crypto.randomUUID(),
-          claim: { type: 'roleGuess', ability: 'damsel', guesses: [{ target: numberSeat(command.id), role: 'damsel' }] },
-        });
+      case 'slayerClaim': case 'moonchildClaim': case 'publicClaim': case 'privateVisit':
+      case 'customClaim': case 'alsaahirClaim': case 'damselGuess': case 'klutzClaim': case 'jugglerClaim':
+        return gameCommand(dayCommand(command, backendRole));
       case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
       case 'recordPhraseTrigger': {
         requireStoryteller();
@@ -335,12 +315,6 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
           ...(command.instanceId ? { instanceId: command.instanceId } : {}),
           intentId: command.intentId ?? crypto.randomUUID(),
         });
-      }
-      case 'klutzClaim': return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'custom', tag: 'klutz', text: String(numberSeat(command.id)) } });
-      case 'jugglerClaim': {
-        const ids = command.ids ?? [], roleIds = command.roleIds ?? [];
-        if (!ids.length || ids.length > 5 || ids.length !== roleIds.length) throw new Error('请完成一到五次角色猜测');
-        return gameCommand({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'roleGuess', guesses: ids.map((id, index) => ({ target: numberSeat(id), role: backendRole(roleIds[index]!) })) } });
       }
       case 'reviewDeclaration': requireStoryteller(); return gameCommand({ type: 'reviewDeclaration', id: command.id ?? '', actor: numberSeat(command.actorId), day: command.value!, allow: command.yes === true,
         ...(command.yes && command.statementTruth !== undefined ? { statementTruth: command.statementTruth } : {}),
@@ -459,9 +433,9 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
     if (!next.game && isHumanStoryteller(next.room, room.profile.id)) {
-      if (!preparation) preparation = createPreparationDraft(next, readPreparationCache(next, room.profile.id));
+      if (!preparation) preparation = createPreparationDraft(next, serverPreparation ? options.readPreparation?.() : readPreparationCache(next, cacheOwner), options.liveStorytelling);
       else preparation.sync(next);
-    } else { preparation = undefined; clearPreparationCache(next, room.profile.id); }
+    } else { preparation = undefined; if (!serverPreparation) clearPreparationCache(next, cacheOwner); }
     if (next.game?.id !== latest?.game?.id) nextTypingAt.clear();
     latest = next;
     journal.receiveSnapshot(next);
@@ -495,7 +469,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       } else error = message;
       publish();
     }, reason => {
-      if (latest) clearPreparationCache(latest, room.profile.id);
+      if (!serverPreparation && latest) clearPreparationCache(latest, cacheOwner);
       dispose();
       onRemoved(reason);
     }, event => {

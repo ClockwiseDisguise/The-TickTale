@@ -1,7 +1,9 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { CompactGroup } from '../../../shared/ui/CompactControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Dices, Moon } from 'lucide-react';
+import { ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
+import { useLive } from '../../single-player/live-storytelling/context';
+import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
@@ -109,7 +111,8 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void }) {
+  const live = useLive();
   const compact = useViewportMatch(compactViewportQuery);
   const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
@@ -121,6 +124,11 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
   const writeBlocked = remoteWriteBlocked(snapshot);
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
+  function randomize() {
+    const apply = () => send({ type: 'randomize' });
+    if (live && hasPresets) confirm('随机预设角色', '将覆盖已填写的角色和开局选择，是否继续？', apply);
+    else apply();
+  }
   // 座位右上角已提供的角色选择不在设置面板重复。
   const cornerChoiceSeats = snapshot.secretSeats.filter(secret => hasSeatRoleChoice(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
   const changeScript = (script: ScriptDto) => {
@@ -130,7 +138,11 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
   };
 
   return <div className="game-panel-body game-stack settings-panel">
-    <h2 className="sr-only">对局设置</h2>
+    {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}
+    {live && <div className="button-row">
+      {!ended && <button className="button button--secondary" onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
+      <button className="button button--ghost" disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
+    </div>}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />
@@ -138,14 +150,14 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
     <section className="game-section setup-seats">
       {(!compact || locked) && <div className="section-heading"><h3>座位与角色</h3><span className="muted">{compact ? `已入座 ${snapshot.seats.filter(seat => seat.playerId).length} / ${snapshot.seats.length}` : `${snapshot.seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
-        <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
-        <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={writeBlocked || seatsDirty || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={() => send({ type: 'randomize' })}><Dices size={16} />随机预设角色</button>
+        <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={live ? snapshot.script?.minPlayers ?? 5 : seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
+        <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={writeBlocked || seatsDirty || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={randomize}><Dices size={16} />随机预设角色</button>
       </div>}
       <AllocationCounts snapshot={snapshot} />
       {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
-    <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
+    {!live && <><TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
       statusText={locked ? '自动保存' : '分发时应用'}
       isFieldDisabled={key => ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && key !== 'night' && !(snapshot.phase === 'day' && (
         key === 'chat' && snapshot.dayStage === 'chat' || key === 'vote' && snapshot.dayStage !== 'vote' ||
@@ -154,13 +166,16 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, canT
     <ExtraSettings snapshot={snapshot} dirty={delayDirty || speechDirty}>
       <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
       <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
-    </ExtraSettings>
+    </ExtraSettings></>}
     {!locked && <section className="setup-readiness">
       <SetupIssues snapshot={snapshot} />
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}
-    {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
-    {snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
+    {snapshot.phase === 'setup' && snapshot.rolesDealt && <>
+      {live && <PresentationButton snapshot={snapshot} />}
+      <FirstNightControl snapshot={snapshot} send={send} />
+    </>}
+    {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
     {(snapshot.phase === 'night' || snapshot.phase === 'day') && <CompactGroup title="异常结束对局" className="setup-danger"><section className="game-section">
       <h3>异常结束对局</h3>
       <p className="muted settings-hint">选定获胜阵营后提前结束本局并保存结算。</p>

@@ -20,6 +20,7 @@ import type { AccountId } from '@ticktale/core';
 
 export interface AccountServices {
   readonly accounts: AccountService;
+  verifyAccountPassword(id: AccountId, password: string): Promise<boolean>;
   readonly sessions: SessionService;
   readonly friends: FriendsService;
   readonly gameStats: GameStatsService;
@@ -154,6 +155,11 @@ export function createAccountServices(
   });
   return {
     gameArchive: records.gameArchive, llmRequests: records.llmRequests,
+    async verifyAccountPassword(id, password) {
+      const account = await repository.findById(id);
+      const valid = await passwords.verify(password, account?.passwordHash);
+      return valid && account?.status === 'active';
+    },
     accounts, sessions, friends, gameStats, administration, invitationCodes, admissions, aiPresets, aiSettings, avatarFrames, bubbleThemes, cardBacks, customScripts,
   };
 }

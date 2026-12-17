@@ -3,7 +3,7 @@ import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import type { BeginSelection } from '../selection/types';
 import { RoleSelection } from '../selection/SelectionChoices';
-import { ActionFrame } from '../night/ActionFrame';
+import { ActionFrame, DeliveryLabel } from '../night/ActionFrame';
 import { ChoiceResultCard } from '../night/NightInformation';
 import { useActionDraft } from '../night/useActionDraft';
 
@@ -16,7 +16,7 @@ export function RoleListInformationAction({ action, snapshot, begin, send, now }
   const valid = draft.hasChoice && draft.picks.length >= form.minCount && draft.picks.length <= form.maxCount;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} contentMode="editor"
     footer={<button className="button button--primary" data-selection-submit disabled={draft.blocked || !valid}
-      onClick={() => draft.submit(() => send({type:'answer',actionId:action.id,answer:{type:'outsiderRoles',roles:draft.picks}}))}>确认发送</button>}>
+      onClick={() => draft.submit(() => send({type:'answer',actionId:action.id,answer:{type:'outsiderRoles',roles:draft.picks}}))}><DeliveryLabel /></button>}>
     {draft.submittedPicks ? <ChoiceResultCard playerIds={[]} roleIds={draft.submittedPicks} seats={snapshot.seats} label="待发送的信息" /> : <>
       <RoleSelection snapshot={snapshot} begin={begin} eligible={form.allowedRoleIds} selected={draft.picks} count={Math.min(form.maxCount, form.allowedRoleIds.length)} min={form.minCount}
         decisionId={action.id} label="选择告知的外来者角色" disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />

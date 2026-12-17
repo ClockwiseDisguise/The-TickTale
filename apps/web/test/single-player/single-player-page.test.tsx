@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
-import type { DecisionDto, GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
+import type { DecisionDto, GameDto, LiveSaveCommand, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
+import { PrivacyScreen, type Presentation } from '../../src/features/single-player/live-storytelling/presentation';
+import { createPreparationDraft } from '../../src/features/game/preparation/draft';
 import { App } from '../../src/app/App';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
@@ -12,6 +14,7 @@ let state: SimulationState;
 let operations: SimulationOperation[];
 let reads: string[];
 const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
+const current: LiveSaveSummary = { id: 'save-a', name: '周末场', version: 3, scriptName: '暗流涌动', seatCount: 7, phase: '准备中', finished: false, createdAt: 1000, updatedAt: 2000 };
 beforeEach(() => {
   sessionStorage.clear(); history.replaceState({}, '', '#single-player');
   state = { id: 'simulation-one', mode: 'manual', hostId: 'host', clockNow: 1_000, actors: [{ id: 'host', name: '说书人', seat: null, storyteller: true }, ...Array.from({ length: 7 }, (_, i) => ({ id: `p${i + 1}`, name: `玩家${i + 1}`, seat: i + 1, storyteller: false }))], snapshot: networkSnapshot(), tasks: [{ id: 'p1:vote', actorId: 'p1', label: '玩家1 待投票', panel: 'vote' }] };
@@ -22,6 +25,7 @@ beforeEach(() => {
     if (input === '/api/rooms/mine') return json({ activeRoom: null });
     if (input === '/api/friends/pending-count') return json({ requests: 0, invitations: 0 });
     if (input === '/api/single-player') return json({ state });
+    if (input === '/api/single-player?mode=live-storytelling') return json({ state });
     const operation = JSON.parse(String(init!.body)) as SimulationOperation;
     operations.push(operation);
     if (operation.type === 'advance') state = { ...state, clockNow: state.clockNow + operation.seconds * 1_000 };
@@ -41,6 +45,8 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   await act(async () => { await vi.dynamicImportSettled(); });
   fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
   fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '模拟对局' }));
+  await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('button', { name: '切换到说书人' });
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
   first.unmount();
@@ -51,6 +57,200 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
   expect(await screen.findByRole('button', { name: /开始游戏/ })).toBeTruthy();
   expect(location.hash).toBe('#lobby');
+});
+
+it('only reveals the answer during a locked handoff and hides it on blur or revocation', () => {
+  state.mode = 'live-storytelling';
+  const content: Presentation = {
+    seat: 1, seats: [], sessionId: state.id,
+    info: {
+      id: 'reading', channel: 'ability', round: 1, messageType: 'demonAmongTwo', sourceRoleId: 'fortuneteller',
+      text: '1号和2号中有恶魔。', playerIds: ['1', '2'], value: true,
+    },
+  };
+  const hide = vi.fn();
+  const view = (patch: Partial<SimulationState>) => <PrivacyScreen state={{ ...state, ...patch }}
+    content={content} hide={hide} onReturn={vi.fn()} />;
+  const { rerender } = render(view({ liveLocked: false }));
+  expect(screen.queryByText('按住查看')).toBeNull();
+  rerender(view({ liveLocked: true }));
+  const button = screen.getByRole('button', { name: '按住查看' });
+  expect(screen.queryByText('有')).toBeNull();
+  fireEvent.keyDown(button, { key: 'Enter' });
+  expect(screen.getByText('有')).toBeTruthy();
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/1号|2号|恶魔/);
+  fireEvent.blur(window);
+  expect(hide).toHaveBeenCalled();
+  expect(screen.queryByText('有')).toBeNull();
+  fireEvent.keyDown(button, { key: 'Enter' });
+  rerender(view({ liveLocked: true, liveGrantId: 'expired' }));
+  expect(screen.queryByText('有')).toBeNull();
+  expect(screen.queryByText('按住查看')).toBeNull();
+});
+
+it('opens the current live save directly without loading the simulation or switching actors', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  render(<App />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  fireEvent.click(await screen.findByRole('button', { name: '说书辅助' }));
+  await screen.findByRole('tab', { name: '对局设置' });
+  expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
+  expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');
+  expect(screen.queryByRole('complementary')).toBeNull();
+  expect(screen.queryByRole('tab', { name: '提名投票' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: '聊天室' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('button', { name: /修改3号玩家昵称/ }));
+  fireEvent.change(screen.getByLabelText('3号玩家昵称'), { target: { value: ' 秋山 ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() => expect(operations).toContainEqual({ type: 'rename', memberId: 'p3', name: '秋山', expectedVersion: current.version }));
+  expect(reads).not.toContain('/api/single-player');
+  expect(operations.some(operation => 'actorId' in operation && operation.actorId !== 'host')).toBe(false);
+});
+
+it('creates a live game on first entry only when no saved state exists', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const original = fetch;
+  const created: unknown[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/single-player?mode=live-storytelling') return json({ state: null });
+    if (input === '/api/single-player') created.push(JSON.parse(String(init?.body)));
+    return original(input, init);
+  });
+  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  await screen.findByRole('button', { name: '周末场 切换存档' });
+  expect(created).toEqual([{ mode: 'live-storytelling' }]);
+});
+
+it('lists the current save first, renames in place and switches to the requested version without restarting', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const other = { ...current, id: 'save-b', name: '周三场', version: 9 };
+  const commands: LiveSaveCommand[] = [];
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input !== '/api/single-player/saves') return original(input, init);
+    if (!init?.body) return json({ items: [other, state.liveSave] });
+    const command = JSON.parse(String(init.body)) as LiveSaveCommand;
+    commands.push(command);
+    if (command.type === 'rename') state = { ...state, liveSave: { ...current, version: 4, name: command.name } };
+    if (command.type === 'open') state = { ...state, id: 'runtime-b', liveSave: other };
+    return json({ state });
+  });
+  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('button', { name: '周末场 切换存档' }));
+  const menu = within(await screen.findByRole('dialog', { name: '对局存档' }));
+  const entries = await menu.findAllByRole('button', { name: /暗流涌动 · 7 人 · 准备中/ });
+  expect(entries[0]!.textContent).toContain('周末场');
+  fireEvent.click(menu.getByRole('button', { name: '删除「周末场」' }));
+  expect(screen.getByRole('dialog', { name: '删除存档？' }).textContent).toContain('周末场');
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(commands).toEqual([]);
+  fireEvent.click(menu.getByRole('button', { name: '重命名「周末场」' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '存档名称' }), { target: { value: '周日场' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  const trigger = await screen.findByRole('button', { name: '周日场 切换存档' });
+  expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('button', { name: /^周三场.*暗流涌动/ }));
+  await waitFor(() => expect(location.hash).toBe('#single-player/live-storytelling/runtime-b'));
+  expect(commands).toEqual([{ type: 'rename', id: current.id, version: 3, name: '周日场' }, { type: 'open', id: other.id, version: 9 }]);
+  expect(operations.some(operation => operation.type === 'restart')).toBe(false);
+});
+
+it('uses the active version for copy and opens a blank game after deleting the last save', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const commands: LiveSaveCommand[] = [];
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/single-player/saves') {
+      if (!init?.body) return json({ items: [state.liveSave] });
+      const command = JSON.parse(String(init.body)) as LiveSaveCommand;
+      commands.push(command);
+      if (command.type === 'delete') return json({ state: null });
+      return json({ state: { ...state, id: 'runtime-copy', liveSave: { ...current, id: 'save-c', name: '副本' } } });
+    }
+    if (input === '/api/single-player') state = { ...state, id: 'runtime-new', liveSave: { ...current, id: 'save-b', name: '新局', version: 1 } };
+    return original(input, init);
+  });
+  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: '周末场 切换存档' }));
+  fireEvent.click(await screen.findByRole('button', { name: '删除「周末场」' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+  fireEvent.click(await screen.findByRole('button', { name: '新局 切换存档' }));
+  fireEvent.click(await screen.findByRole('button', { name: '复制「新局」为下一局' }));
+  await screen.findByRole('button', { name: '副本 切换存档' });
+  expect(commands).toEqual([{ type: 'delete', id: current.id, version: 3 }, { type: 'copy', id: 'save-b', version: 1 }]);
+});
+
+it('restores a live game on a narrow screen with access to member names and no actor drawer', async () => {
+  history.replaceState({}, '', '#single-player/live-storytelling/simulation-one');
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const original = fetch;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
+    input === '/api/single-player/saves' ? json({ items: [current] }) : original(input, init));
+  render(<App />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  const bar = within(await screen.findByRole('navigation', { name: '房间主导航' }));
+  expect(bar.getAllByRole('button').map(node => node.textContent)).toEqual(['圆桌', '设置', '决策', '日志']);
+  expect(screen.queryByRole('button', { name: '打开侧边控制栏' })).toBeNull();
+  const trigger = screen.getByRole('button', { name: '周末场 切换存档' });
+  expect(trigger.closest('.mobile-room-header')).toBeTruthy();
+  fireEvent.click(trigger);
+  const menu = within(await screen.findByRole('dialog', { name: '对局存档' }));
+  await menu.findByRole('button', { name: '新建对局' });
+  expect(menu.getByText('已连接')).toBeTruthy();
+  fireEvent.click(menu.getByRole('button', { name: '关闭弹窗' }));
+  fireEvent.click(bar.getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+  fireEvent.click(screen.getByRole('button', { name: /修改3号玩家昵称/ }));
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(operations.some(operation => operation.type === 'rename')).toBe(false);
+});
+
+it('keeps the physical role with its member when swapping seats in a live setup', () => {
+  const current = networkSnapshot();
+  const draft = createPreparationDraft(current, undefined, true);
+  draft.preset(1, 'washerwoman');
+  draft.preset(2, 'imp');
+  const swapped = structuredClone(current);
+  swapped.room.members[1]!.seat = 2;
+  swapped.room.members[2]!.seat = 1;
+  draft.sync(swapped);
+  expect(draft.read().rolePresets).toEqual(expect.arrayContaining([
+    expect.objectContaining({ seat: 2, role: 'washerwoman' }),
+    expect.objectContaining({ seat: 1, role: 'imp' }),
+  ]));
+});
+
+it('keeps a live Savant draft through logs, in-game settings and screen shielding without submitting', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  state.snapshot.game = {
+    id: 'live-day', lifecycle: 'running', busy: false, phase: 'day', dayNumber: 1, dayStage: 'chat',
+    players: Array.from({ length: 7 }, (_, i) => ({ seat: i + 1, alive: true })), actions: [], journalHead: 0, journalEpoch: 'game',
+    decisions: [{ id: 'savant-1', actorSeat: 1, roleId: 'savant', kind: 'storyteller', type: 'savantInformation',
+      savantInformation: { type: 'savantInformation', truthPolicy: 'oneTrue' }, prompt: '博学者信息', canAnswer: true,
+      candidates: [], roles: [], pairs: [], min: 1, max: 1, allowNone: false }],
+    voting: null, nominations: [], pendingExecution: null, executionResolved: false, verdict: null,
+  };
+  history.replaceState({}, '', '#single-player/live-storytelling/simulation-one');
+  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={() => {}} />);
+  fireEvent.click(await screen.findByRole('tab', { name: '能力决策' }));
+  expect(screen.queryByRole('tab', { name: '对局设置' })).toBeNull();
+  fireEvent.change(await screen.findByRole('textbox', { name: '第二条信息' }), { target: { value: '未写完' } });
+  fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
+  fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '暂停并遮屏' }));
+  expect(screen.queryByRole('tab', { name: '全局日志' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '周末场 切换存档' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '返回说书人' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭对局设置' }));
+  expect(screen.getByRole('tab', { name: '全局日志' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  expect((screen.getByRole('textbox', { name: '第二条信息' }) as HTMLTextAreaElement).value).toBe('未写完');
+  expect(operations.some(operation => operation.type === 'request' && operation.request.type === 'decision.answer')).toBe(false);
 });
 
 it('executes a progress task directly while leaving ordinary identity tasks as navigation', async () => {

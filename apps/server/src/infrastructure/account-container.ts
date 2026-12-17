@@ -11,14 +11,16 @@ import {
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository,
   createInMemoryInvitationCodeRepository, createInMemoryRegistrationSubjectRepository, createInMemorySessionStore,
+  createInMemoryStorySaveRepository,
   createPostgresAccountRepository, createPostgresAdmissionPluginStateRepository, createPostgresAiPresetRepository,
   createPostgresAiSettingsRepository,
   createPostgresAvatarFrameRepository, createPostgresBubbleThemeRepository, createPostgresCardBackRepository,
   createPostgresCustomScriptRepository,
   createPostgresDatabase,
   createPostgresFriendRepository, createPostgresInvitationCodeRepository,
-  createPostgresRegistrationSubjectRepository,
+  createPostgresRegistrationSubjectRepository, createPostgresStorySaveRepository,
   createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
+  type StorySaveRepository,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from './env.js';
 import { ConfigurationError } from './env.js';
@@ -32,6 +34,7 @@ import type { AccountServices } from '../application/accounts/services.js';
 
 export interface AccountContainer extends AccountServices {
   readonly storage: StorageKind;
+  readonly storySaves?: StorySaveRepository;
   close(): Promise<void>;
 }
 
@@ -138,6 +141,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         },
       ),
       storage: 'memory',
+      storySaves: createInMemoryStorySaveRepository(),
       close: async () => {},
     };
   }
@@ -187,6 +191,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           },
         ),
         storage: 'pglite',
+        storySaves: createPostgresStorySaveRepository(db),
         close,
       };
     } catch (error) {
@@ -234,6 +239,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         },
       ),
       storage: 'database',
+      storySaves: createPostgresStorySaveRepository(database),
       async close() {
         if (closed) return;
         closed = true;

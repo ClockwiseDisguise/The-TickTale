@@ -1,4 +1,4 @@
-import { accountProfileSchema, simulationCreateSchema, simulationModeSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
+import { accountProfileSchema, liveSaveCommandSchema, liveSaveListSchema, simulationCreateSchema, simulationModeSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
 import { authenticate, parseBody, pathIdentifier, sendJson } from '../context.js';
 import type { RouteRequest, SessionAuthDeps } from '../context.js';
 import { readJsonBody } from '../body.js';
@@ -16,7 +16,13 @@ export async function handleSinglePlayerRoutes({ req, res, path, url }: RouteReq
   const owner = accountProfileSchema.parse(await authenticate(req, deps));
   let response;
   try {
-    if (path === '/api/single-player' && req.method === 'GET') {
+    if (path === '/api/single-player/saves' && req.method === 'GET') {
+      sendJson(res, 200, liveSaveListSchema.parse({ items: await deps.singlePlayer.listSaves(owner) }));
+      return true;
+    } else if (path === '/api/single-player/saves' && req.method === 'POST') {
+      const command = parseBody(liveSaveCommandSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      response = await deps.singlePlayer.manageSave(owner, command);
+    } else if (path === '/api/single-player' && req.method === 'GET') {
       const mode = parseBody(simulationModeSchema, url.searchParams.get('mode') ?? 'manual');
       response = await deps.singlePlayer.mine(owner, mode);
     } else if (path === '/api/single-player' && req.method === 'POST') {

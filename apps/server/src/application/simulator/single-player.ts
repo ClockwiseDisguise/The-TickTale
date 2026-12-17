@@ -1,22 +1,26 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Application, OperationFailure } from '@ticktale/communication';
 import {
   PROTOCOL_VERSION, clientRequestSchema, simulationCreateSchema, simulationOperationSchema,
-  type AccountProfileDto, type ApiErrorCode, type ClientRequest, type SimulationOperation,
+  type AccountProfileDto, type ClientRequest, type SimulationOperation,
   type SimulationMode, type SimulationResponse, type SimulationState, type SnapshotDto,
 } from '@ticktale/protocol';
+import { SinglePlayerError } from './error.js';
+import { createInMemoryStorySaveRepository, type StorySaveRepository } from '@ticktale/persistence';
+import type { RandomSource } from '@ticktale/core';
+import type { LiveSaveCommand } from '@ticktale/protocol';
+import type { StoryProgress } from './story-progress.js';
+import { createStoryLibrary } from './story-library.js';
+import { createLiveActions } from './live-storytelling/index.js';
+import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
 
 export interface SinglePlayerRuntime {
   application: Application;
   tick(): void | Promise<void>;
   dispose(): void | Promise<void>;
 }
-export class SinglePlayerError extends Error {
-  constructor(readonly status: number, readonly code: ApiErrorCode) {
-    super(code);
-  }
-}
-interface Simulation {
+export { SinglePlayerError } from './error.js';
+export interface Simulation {
   id: string;
   mode: SimulationMode;
   hostId: string;
@@ -25,6 +29,10 @@ interface Simulation {
   clockNow: number;
   startedAt: number;
   profiles: Map<string, AccountProfileDto>;
+  names: Map<string, string>;
+  receipts: Map<string, string>;
+  handoff?: Handoff;
+  story?: StoryProgress;
   runtime: SinglePlayerRuntime;
   seenSeats: Set<string>;
   reusable: Set<string>;
@@ -43,17 +51,22 @@ const blockedRequests = new Set<ClientRequest['type']>([
 ]);
 
 export function createSinglePlayerService(options: {
-  createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'> }) => SinglePlayerRuntime;
+  createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'>;
+    random?: RandomSource;
+    liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
+  storySaves?: StorySaveRepository;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
+  verifyOwner?: (id: string, password: string) => Promise<boolean>;
 }) {
+  const liveActions = createLiveActions({ read, settle, send, actor, clock, snapshot });
   const owners = new Map<string, OwnerSlot>();
   const runtimes = new Set<SinglePlayerRuntime>();
   let disposed = false;
   let closing: Promise<void> | undefined;
   const retiring = new Map<SinglePlayerRuntime, Promise<void>>();
   function clock(sim: Simulation) {
-    return sim.clockNow + (options.now ? options.now() - sim.startedAt : 0);
+    return sim.story?.replayAt ?? sim.clockNow + (options.now ? options.now() - sim.startedAt : 0);
   }
   function assertOpen() {
     if (disposed) throw new SinglePlayerError(503, 'invalid-game');
@@ -75,7 +88,7 @@ export function createSinglePlayerService(options: {
     return task;
   }
   function profile(sim: Simulation, name: string): AccountProfileDto {
-    const id = randomUUID();
+    const id = sim.story?.playerId() ?? randomUUID();
     const actor: AccountProfileDto = {
       id, username: `sim_${id.replaceAll('-', '').slice(0, 24)}`, displayName: name,
       email: `${id}@simulation.invalid`, avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: clock(sim), recordsVisibility: 'private', tutorialSeen: true, role: 'user',
@@ -114,6 +127,7 @@ export function createSinglePlayerService(options: {
     if (!sim.failure) return;
     const failure = sim.failure;
     sim.failure = undefined;
+    sim.receipts.delete(`request:${failure.requestId}`);
     throw new SinglePlayerError(failure.error.code === 'internal-error' ? 500 : 400, failure.error.code);
   }
   function actor(sim: Simulation, id = sim.hostId): AccountProfileDto {
@@ -134,7 +148,7 @@ export function createSinglePlayerService(options: {
     if (!game?.manualProgression || game.lifecycle === 'ended' || game.lifecycle === 'failed' || game.storytellerControl?.status === 'failed'
       || game.pendingDeclarationReview || game.pendingDeclaration) return;
     const vote = game.voting;
-    if (vote && vote.cursor < vote.order.length) return {
+    if (vote && vote.cursor < vote.order.length && !(sim.mode === 'live-storytelling' && game.decisions.length)) return {
       task: { id: `progress:${vote.id}:${vote.cursor}`, actorId: sim.hostId, label: `确认 ${vote.order[vote.cursor]} 号投票并推进`, panel: 'vote' as const, action: 'progress' as const },
       type: 'vote.advance' as const, payload: { roomId: sim.roomId, voteId: vote.id },
     };
@@ -160,7 +174,9 @@ export function createSinglePlayerService(options: {
     // Stop at an interaction so manual decisions never hold the owner's queue open.
     for (let attempt = 0; attempt < 32; attempt++) {
       const game = view.game;
-      if (!game?.busy || game.decisions.length > 0 || game.pendingDeclarationReview || game.grimoire || (game.voting && (game.manualProgression || game.voting.deadline > clock(sim)))) return view;
+      if (!game?.busy || game.decisions.some(decision => sim.mode !== 'live-storytelling' || decision.canAnswer)
+        || game.pendingDeclarationReview || game.grimoire
+        || (game.voting && game.voting.cursor < game.voting.order.length && (game.manualProgression || game.voting.deadline > clock(sim)))) return view;
       await new Promise<void>(resolve => setImmediate(resolve));
       view = await read(sim, actorId);
     }
@@ -169,9 +185,12 @@ export function createSinglePlayerService(options: {
   async function snapshot(sim: Simulation, actorId = sim.hostId): Promise<SimulationState> {
     actor(sim, actorId);
     const hostView = await settle(sim);
+    if (sim.handoff?.locked) return sim.handoff.mask(hostView, sim.id, clock(sim));
     const view = actorId === sim.hostId ? hostView : await read(sim, actorId);
     const memberAt = (seat: number) => hostView.room.members.find(member => member.seat === seat);
-    const label = (id: string, text: string) => `${actor(sim, id).displayName} · ${text}`.slice(0, 200);
+    const label = (id: string, text: string) => `${sim.names.get(id) ?? actor(sim, id).displayName} · ${text}`.slice(0, 200);
+    const live = sim.mode === 'live-storytelling';
+    const liveDay = live ? await liveActions.day(sim, view) : undefined;
     // An AI room's manager has no storyteller privileges. Collect user-controlled
     // interactions through each player's authorized projection instead.
     const interactionViews = sim.mode === 'ai-storyteller' && hostView.game
@@ -186,10 +205,10 @@ export function createSinglePlayerService(options: {
         : memberAt(decision.ownerSeat)?.accountId ?? sim.hostId;
       return {
         id: decision.id,
-        actorId: ownerId,
+        actorId: live ? sim.hostId : ownerId,
         label: label(ownerId, identity && actorSeat && ownerId === sim.hostId && actorId === sim.hostId
           ? `${actorSeat}号${identity} · ${decision.prompt}` : decision.prompt),
-        panel: ownerId === sim.hostId ? 'decisions' : 'role',
+        panel: live || ownerId === sim.hostId ? 'decisions' : 'role',
       };
     });
     const review = hostView.game?.pendingDeclarationReview;
@@ -202,7 +221,7 @@ export function createSinglePlayerService(options: {
     const voting = hostView.game?.voting;
     const votingSeat = voting?.order[voting.cursor];
     const voter = votingSeat === undefined ? undefined : memberAt(votingSeat);
-    if (voting && voter) tasks.push({
+    if (voting && voter && !live) tasks.push({
       id: `vote-${voting.id}-${voting.cursor}`,
       actorId: voter.accountId,
       label: label(voter.accountId, '确认本次投票选择'),
@@ -212,9 +231,9 @@ export function createSinglePlayerService(options: {
     const grimoireOwner = grimoire?.id ? memberAt(grimoire.actorSeat) : undefined;
     if (grimoire?.id && grimoireOwner) tasks.push({
       id: `grimoire-${grimoire.id}`,
-      actorId: grimoireOwner.accountId,
+      actorId: live ? sim.hostId : grimoireOwner.accountId,
       label: label(grimoireOwner.accountId, grimoire.state === 'viewing' ? '完成本次魔典查看' : '查看已授权魔典'),
-      panel: 'role',
+      panel: live ? 'decisions' : 'role',
     });
     const progress = progression(sim, hostView);
     if (progress) tasks.push(progress.task);
@@ -224,7 +243,8 @@ export function createSinglePlayerService(options: {
         id: member.accountId, name: member.displayName, seat: member.seat,
         storyteller: view.room.storyteller.kind === 'human' && member.accountId === view.room.storyteller.accountId,
       })),
-      snapshot: view, tasks,
+      snapshot: view, tasks, ...(liveDay ? { liveDay } : {}),
+      ...(sim.handoff ? { liveLocked: false, livePinSet: sim.handoff.pinSet } : {}),
     };
   }
   async function fillNewSeats(sim: Simulation, before?: SnapshotDto['room']) {
@@ -249,14 +269,19 @@ export function createSinglePlayerService(options: {
       sim.seenSeats.add(seatId);
     }
   }
-  async function initialize(owner: AccountProfileDto, mode: SimulationMode): Promise<Simulation> {
+  async function initialize(owner: AccountProfileDto, mode: SimulationMode, story?: StoryProgress): Promise<Simulation> {
     const recordingNow = options.now ?? Date.now;
     const startedAt = recordingNow();
     const sim: Simulation = {
-      id: randomUUID(), mode, hostId: '', roomId: '', roomKey: randomUUID().slice(0, 16), clockNow: startedAt, startedAt,
-      profiles: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
+      id: randomUUID(), mode, story, hostId: '', roomId: '', roomKey: randomBytes(12).toString('base64url'), clockNow: startedAt, startedAt,
+      profiles: new Map(), names: new Map(), receipts: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    sim.runtime = options.createRuntime(() => clock(sim), { recordingNow, manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName } });
+    if (mode === 'live-storytelling') sim.handoff = createHandoff(owner.id, recordingNow, options.verifyOwner);
+    sim.runtime = options.createRuntime(() => clock(sim), { recordingNow, manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName },
+      ...(story ? { random: story.random, liveStorytelling: {
+        memberName: (id: string) => sim.names.get(id) ?? sim.profiles.get(id)?.displayName,
+        saved: { roomId: story.data.roomId, gameId: story.data.gameId, restoring: () => story.replayAt !== undefined },
+      } } : {}) });
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
@@ -267,9 +292,10 @@ export function createSinglePlayerService(options: {
       const host = { ...owner, displayName: mode === 'ai-storyteller' ? '房主管理' : '说书人' };
       sim.profiles.set(host.id, host);
       sim.hostId = host.id;
-      const room = await send(sim, host, 'room.create', { title: mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
+      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '说书辅助' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
       await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: mode === 'ai-storyteller' ? 'ai' : 'human' });
+      if (mode === 'live-storytelling') await send(sim, host, 'room.setRoutineConfirmation', { roomId: room.id, confirmRoutineActions: false });
       await fillNewSeats(sim);
       return sim;
     } catch (error) {
@@ -277,9 +303,75 @@ export function createSinglePlayerService(options: {
       throw error;
     }
   }
+  async function apply(sim: Simulation, operation: SimulationOperation): Promise<SimulationResponse> {
+    const live = sim.mode === 'live-storytelling';
+    liveActions.authorize(sim, operation);
+    if (operation.type === 'lock' || operation.type === 'unlock') {
+      if (!sim.handoff) throw new SinglePlayerError(403, 'forbidden');
+      await sim.handoff.change(operation);
+      return { state: await snapshot(sim) };
+    }
+    if (operation.type === 'rename' || operation.type === 'group' || operation.type === 'reveal') {
+      return liveActions.record(sim, operation);
+    }
+    if (operation.type === 'restart') throw new SinglePlayerError(400, 'invalid-request');
+    if (operation.type === 'prepare') {
+      if (!sim.story) throw new SinglePlayerError(403, 'forbidden');
+      const state = await snapshot(sim);
+      sim.story.checkDraft(operation.draft, state);
+      return { state };
+    }
+    if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
+    if (operation.type === 'progress') {
+      actor(sim, operation.actorId);
+      const progress = progression(sim, await settle(sim));
+      if (!progress || progress.task.id !== operation.taskId) throw new SinglePlayerError(400, 'invalid-game');
+      await send(sim, actor(sim), progress.type, progress.payload);
+      return { state: await snapshot(sim, operation.actorId) };
+    }
+    if (operation.type === 'advance') {
+      if (live && options.now) throw new SinglePlayerError(403, 'forbidden');
+      actor(sim, operation.actorId);
+      for (let second = 0; second < operation.seconds; second++) {
+        assertOpen();
+        sim.clockNow += 1000;
+        await sim.runtime.tick();
+        await settle(sim);
+      }
+      return { state: await snapshot(sim, operation.actorId) };
+    }
+    const actorId = operation.type === 'act' ? sim.hostId : operation.actorId;
+    const command = operation.request;
+    if (blockedRequests.has(command.type) || !('roomId' in command.payload) || command.payload.roomId !== sim.roomId) {
+      throw new SinglePlayerError(403, 'forbidden');
+    }
+    const access = live ? await liveActions.admit(sim, operation) : undefined;
+    if (access?.replay) return { state: await snapshot(sim), result: { accepted: true } };
+    const requester = access?.requester ?? actor(sim, actorId);
+    const targets = command.payload as Record<string, unknown>;
+    for (const key of ['targetId', 'peerAccountId']) if (key in targets) actor(sim, targets[key] as string);
+    const before = command.type === 'room.removeSeat' || command.type === 'room.setSeatCount' ? (await read(sim)).room : undefined;
+    const result = await sim.runtime.application.request(requester, command);
+    assertOpen();
+    access?.accept();
+    if (command.type === 'room.sit' || command.type === 'room.stand') sim.reusable.delete(requester.id);
+    if (command.type === 'room.assignSeat' || command.type === 'room.removeFromSeat') sim.reusable.delete(command.payload.targetId);
+    if (command.type === 'room.addSeat' || command.type === 'room.removeSeat' || command.type === 'room.setSeatCount') await fillNewSeats(sim, before);
+    return { state: await snapshot(sim, actorId), result };
+  }
+
+  const library = createStoryLibrary(options.storySaves ?? createInMemoryStorySaveRepository(),
+    { initialize, destroy, snapshot, settle, apply }, options.now ?? Date.now);
   return {
+    listSaves(owner: AccountProfileDto) {
+      return queue(owner, slot => library.list(owner, slot));
+    },
+    manageSave(owner: AccountProfileDto, command: LiveSaveCommand): Promise<SimulationResponse> {
+      return queue(owner, async slot => ({ state: await library.manage(owner, slot, command) }));
+    },
     mine(owner: AccountProfileDto, mode: SimulationMode = 'manual'): Promise<SimulationResponse> {
       return queue(owner, async slot => {
+        if (mode === 'live-storytelling') return { state: await library.current(owner, slot) };
         const sim = slot.simulations.get(mode);
         return { state: sim ? await snapshot(sim) : null };
       });
@@ -289,6 +381,7 @@ export function createSinglePlayerService(options: {
         const parsed = simulationCreateSchema.safeParse(input);
         if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
         const mode = parsed.data.mode;
+        if (mode === 'live-storytelling') return { state: await library.current(owner, slot, true) };
         const sim = slot.simulations.get(mode) ?? await initialize(owner, mode);
         slot.simulations.set(mode, sim);
         return { state: await snapshot(sim) };
@@ -303,44 +396,15 @@ export function createSinglePlayerService(options: {
       const parsed = simulationOperationSchema.safeParse(input);
       if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
       const operation = parsed.data;
+      liveActions.authorize(sim, operation);
+      if (sim.story) return library.operate(owner, slot, sim, operation);
       if (operation.type === 'restart') {
         const replacement = await initialize(owner, sim.mode);
         slot.simulations.set(sim.mode, replacement);
         await destroy(sim);
         return { state: await snapshot(replacement) };
       }
-      if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
-      if (operation.type === 'progress') {
-        actor(sim, operation.actorId);
-        const progress = progression(sim, await settle(sim));
-        if (!progress || progress.task.id !== operation.taskId) throw new SinglePlayerError(400, 'invalid-game');
-        await send(sim, actor(sim), progress.type, progress.payload);
-        return { state: await snapshot(sim, operation.actorId) };
-      }
-      if (operation.type === 'advance') {
-        actor(sim, operation.actorId);
-        for (let second = 0; second < operation.seconds; second++) {
-          assertOpen();
-          sim.clockNow += 1000;
-          await sim.runtime.tick();
-          await settle(sim);
-        }
-        return { state: await snapshot(sim, operation.actorId) };
-      }
-      const requester = actor(sim, operation.actorId);
-      const command = operation.request;
-      if (blockedRequests.has(command.type) || !('roomId' in command.payload) || command.payload.roomId !== sim.roomId) {
-        throw new SinglePlayerError(403, 'forbidden');
-      }
-      const targets = command.payload as Record<string, unknown>;
-      for (const key of ['targetId', 'peerAccountId']) if (key in targets) actor(sim, targets[key] as string);
-      const before = command.type === 'room.removeSeat' || command.type === 'room.setSeatCount' ? (await read(sim)).room : undefined;
-      const result = await sim.runtime.application.request(requester, command);
-      assertOpen();
-      if (command.type === 'room.sit' || command.type === 'room.stand') sim.reusable.delete(requester.id);
-      if (command.type === 'room.assignSeat' || command.type === 'room.removeFromSeat') sim.reusable.delete(command.payload.targetId);
-      if (command.type === 'room.addSeat' || command.type === 'room.removeSeat' || command.type === 'room.setSeatCount') await fillNewSeats(sim, before);
-      return { state: await snapshot(sim, operation.actorId), result };
+      return apply(sim, operation);
     }); },
     dispose() {
       disposed = true;
