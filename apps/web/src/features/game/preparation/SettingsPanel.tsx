@@ -113,7 +113,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onGuestGuide, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onGuestGuide?(): void }) {
   const live = useLive();
   const guest = !!useGuestExit();
   const compact = useViewportMatch(compactViewportQuery);
@@ -143,7 +143,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   const tools = live && <div className={guest ? 'guest-tools' : 'button-row'}>
     {!ended && <button type="button" className={guest ? undefined : 'button button--secondary'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
     <button type="button" className={guest ? undefined : 'button button--ghost'} disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
-    {guest && <GuestHelp snapshot={snapshot} />}
+    {guest && <GuestHelp start={onGuestGuide} />}
   </div>;
   return <div className="game-panel-body game-stack settings-panel">
     {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}

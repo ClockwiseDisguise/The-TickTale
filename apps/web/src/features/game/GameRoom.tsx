@@ -102,6 +102,7 @@ export function GameRoom(props: Props) {
 function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
   const live = useLive();
   const exitGuest = useGuestExit();
+  const [guestTourOpen, setGuestTourOpen] = useState(false);
   const backLabel = exitGuest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅';
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
   const liveSettingsOpen = !!live && settingsOpen;
@@ -705,6 +706,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
             onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined}
             canTakeStoryteller={roomManagement && canTakeStoryteller} onTakeStoryteller={takeStoryteller} />
           : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} onRestart={onRestart}
+            onGuestGuide={exitGuest && snapshot.phase !== 'finished' ? startGuestTour : undefined}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             canTakeStoryteller={roomManagement && canTakeStoryteller} canUseAiStoryteller={roomManagement && canUseAiStoryteller}
             onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />
@@ -747,13 +749,18 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   </div> : undefined;
   const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
-  const guestGuide = exitGuest && snapshot.phase === 'setup' && !snapshot.rolesDealt && !selection
-    && <GuestGuide snapshot={snapshot} openSettings={toggleSettings} />;
+  function startGuestTour() {
+    showDynamic(snapshot.phase === 'night' ? 'decisions' : snapshot.phase === 'day' ? 'vote' : 'settings');
+    setGuestTourOpen(true);
+  }
+  const guestGuide = exitGuest && snapshot.phase !== 'finished' &&
+    <GuestGuide snapshot={snapshot} running={guestTourOpen} selecting={!!selection}
+      start={startGuestTour} close={() => setGuestTourOpen(false)} showSeats={() => showTable('status')} />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
   return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
-    {active && (isCompactViewport ? <MobileRoomHeader title={roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && snapshot.phase !== 'setup' ? '说书辅助' : roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}

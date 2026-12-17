@@ -61,9 +61,11 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
     <button type="button" className="button button--primary" disabled={disabled || !chosen.size || tooMany || invalidName} onClick={apply}>应用到本局</button>
   </>}>
     <div className="guest-editor">
-      <label className="field">剧本名称<input value={name} maxLength={64} placeholder="我的剧本" onChange={e => setName(e.target.value)} /></label>
-      <label className="guest-search"><Search size={16} /><input type="search" aria-label="搜索角色" placeholder="搜索所有角色"
-        value={query} onChange={e => { setQuery(e.target.value); setSelectedOnly(false); }} /></label>
+      <div className="guest-editor__fields">
+        <label><Feather size={16} /><input aria-label="剧本名称" value={name} maxLength={64} placeholder="剧本名称" onChange={e => setName(e.target.value)} /></label>
+        <label><Search size={16} /><input type="search" aria-label="搜索角色" placeholder="搜索角色"
+          value={query} onChange={e => { setQuery(e.target.value); setSelectedOnly(false); }} /></label>
+      </div>
       <div className="guest-categories">
         {(Object.keys(CATEGORY_NAMES) as Category[]).map(team => <button key={team} type="button"
           aria-pressed={!filter && !selectedOnly && category === team}

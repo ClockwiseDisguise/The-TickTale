@@ -47,9 +47,13 @@ html[data-theme] body.guest-table .game-app[data-sky] .settings-panel .guest-sea
 .guest-editor { display: grid; gap: 14px; }
 .guest-editor .guest-fit { margin: 0; font-size: .875rem; color: var(--ink2); line-height: 1.4; }
 .guest-table dialog:has(.guest-editor) .modal__footer { gap: 16px; padding-top: 14px; }
-.guest-search { position: relative; }
-.guest-search svg { position: absolute; left: 12px; top: calc(50% - 8px); }
-.guest-table .guest-search input { width: 100%; padding-left: 38px; }
+.guest-editor__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.guest-editor__fields label { position: relative; min-width: 0; }
+.guest-editor__fields svg { position: absolute; left: 10px; top: calc(50% - 8px); color: var(--ink2); pointer-events: none; }
+html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields input {
+  width: 100%; min-width: 0; padding: 0 6px 0 32px; text-overflow: ellipsis;
+  height: 40px; min-height: 40px; font-size: 16px; border-radius: 8px;
+}
 .guest-categories, .guest-roles { display: grid; gap: 10px; }
 .guest-categories { grid-template-columns: repeat(4, 1fr); }
 .guest-table .guest-categories button { font-size: .875rem; min-height: 40px; padding: 0; border-bottom: 2px solid var(--guest-edge); }
@@ -70,9 +74,9 @@ html[data-theme] body.guest-table .game-app[data-sky] .settings-panel .guest-sea
   .guest-table .game-app .setup-readiness { padding-top: 0; }
 }
 @media (max-width: 580px) {
-  .guest-roles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .guest-editor, .guest-editor__fields { gap: 10px; }
+  .guest-roles { grid-template-columns: repeat(2,minmax(0,1fr)); height: clamp(140px, 100dvh - 312px, 54dvh); }
   .guest-table .guest-roles button { padding-inline: 4px; gap: 4px; }
-  .guest-editor input { font-size: 16px; }
 }
 @media (max-width: 440px) {
   .guest-seats { width: 100%; justify-content: space-between; }
@@ -112,7 +116,9 @@ html[data-theme] body.guest-table .game-app[data-sky] .settings-panel .guest-sea
 }
 .guest-table .guest-tutorial button:hover { text-decoration: underline; }
 @media (max-width: 540px) {
-  .guest-table .mobile-room-header:has(.guest-tutorial) .mobile-room-header__phase { display: none; }
+  .guest-table .game-app[data-phase=setup] .mobile-room-header:has(.guest-tutorial) .mobile-room-header__phase { display: none; }
+  .guest-table .game-app:not([data-phase=setup]) .guest-tutorial :is(.guest-tutorial__prefix, button:first-child svg) { display: none; }
+  .guest-table .game-app:not([data-phase=setup]) .guest-tutorial button:first-child { padding-inline: 7px; }
 }
 @media (max-width: 380px) {
   .guest-table .guest-tutorial button:first-child svg { display: none; }
@@ -138,6 +144,7 @@ html[data-theme] body.guest-table .game-app[data-sky] .settings-panel .guest-sea
 .guest-tour__note h2 { margin: 6px 0 8px; font: 700 1.18rem var(--font-display); color: var(--ink1); }
 .guest-tour__note p { margin: 0; line-height: 1.65; color: var(--ink2); }
 .guest-tour__actions { margin-top: 18px; justify-content: flex-end; gap: 16px; }
+.guest-tour__alternative { text-align: right; margin: 10px -10px -6px 0; color: var(--gold-bright); }
 .guest-table .guest-tour__progress button { margin-right: -10px; color: var(--ink2); }
 .guest-table .guest-tour__actions button:last-child {
   min-height: 40px; padding-inline: 17px 12px; border-radius: 8px; font-weight: 700;
