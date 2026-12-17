@@ -17,9 +17,11 @@ import { LiveSaveTitle } from './live-storytelling/LiveSaveTitle';
 import { notify } from '../../shared/ui/useToast';
 import './single-player.css';
 
-export default function SimulationWorkspace({ session, owner, onLeave, onReconnect, onSwitch }: {
-  session: SimulationSession; owner: UserProfile; onLeave(): void; onReconnect(): void; onSwitch(state: SimulationState): void;
-}) {
+type WorkspaceProps = { session: SimulationSession; onLeave(): void; onReconnect(): void } & (
+  | { owner: UserProfile; onSwitch(state: SimulationState): void }
+  | { owner?: undefined; onSwitch?: undefined }
+);
+export default function SimulationWorkspace({ session, owner, onLeave, onReconnect, onSwitch }: WorkspaceProps) {
   const { state, selectedActorId, restarting, error } = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const live = state.mode === 'live-storytelling';
   const [visited, setVisited] = useState(() => new Set([selectedActorId]));
@@ -74,10 +76,11 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   useEffect(() => {
     if (lastId.current !== state.id) { setVisited(new Set([selectedActorId])); setFocus(undefined); lastId.current = state.id; }
     else setVisited(previous => previous.has(selectedActorId) ? previous : new Set([...previous, selectedActorId]));
+    if (!owner) return;
     if (!live) try { sessionStorage.setItem(actorStorageKey(owner.id, state.id), selectedActorId); } catch { /* Selection still works without browser storage. */ }
     replaceView({ surface: 'single-player' }, `#single-player/${live ? 'live-storytelling/' : ''}${encodeURIComponent(state.id)}`);
     document.title = '说书助手 · The TickTale';
-  }, [state.id, selectedActorId, owner.id]);
+  }, [state.id, selectedActorId, owner?.id]);
   useEffect(() => {
     if (restarting) return;
     const refresh = () => { if (document.visibilityState !== 'hidden') void session.refresh().catch(() => {}); };
@@ -114,7 +117,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   }
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
   const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
-  const account: AccountMenuProps = {
+  const account: AccountMenuProps | undefined = owner && {
     profile: owner,
     onProfile: () => { location.hash = 'profile'; },
     onSettings: () => { location.hash = 'settings'; },
@@ -122,7 +125,11 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
     onLogout: () => setLogoutOpen(true),
   };
   const workspace = <div className="single-player-app" data-controls-open={controlsOpen}>
-    {!compact && <div className="single-player-header" inert={controlsOpen}><AppHeader {...account} onHome={onLeave} /></div>}
+    {!compact && <div className="single-player-header" inert={controlsOpen}>{account
+      ? <AppHeader {...account} onHome={onLeave} />
+      : <header className="app-header"><div className="brand"><img src="/compact/icon.webp" width="40" height="40" alt="" />
+        <span className="brand__wordmark">The TickTale</span><span className="brand__divider" /><span>游客体验 · 临时保存</span></div>
+        <button type="button" className="guest-exit" onClick={onLeave}>结束体验</button></header>}</div>}
     <div className="single-player-layout" data-live={live}>
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
       {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="说书助手控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
@@ -154,7 +161,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
 }
 
 type Actor = SimulationState['actors'][number];
-function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onRestart, onSwitch, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onRestart?(): void; onSwitch(state: SimulationState): void; roomHeadingControl?: ReactNode; mobileAccount: AccountMenuProps }) {
+function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onRestart, onSwitch, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onRestart?(): void; onSwitch?(state: SimulationState): void; roomHeadingControl?: ReactNode; mobileAccount?: AccountMenuProps }) {
   const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '说书助手', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const live = state.mode === 'live-storytelling';
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
@@ -163,6 +170,6 @@ function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, on
   }), [session, actor.id, live]);
   const save = live && state.liveSave;
   return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory}
-    renderRoomTitle={save ? (blocked, details) => <LiveSaveTitle session={session} current={save} onSwitch={onSwitch} blocked={blocked} details={details} /> : undefined}
-    now={session.now} active={active} simulation hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onLeave={onLeave} onRestart={onRestart} onProfile={mobileAccount.onProfile} />;
+    renderRoomTitle={save && onSwitch ? (blocked, details) => <LiveSaveTitle session={session} current={save} onSwitch={onSwitch} blocked={blocked} details={details} /> : undefined}
+    now={session.now} active={active} simulation hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onLeave={onLeave} onRestart={onRestart} onProfile={mobileAccount?.onProfile ?? onLeave} />;
 }

@@ -2,6 +2,7 @@ import type { AccountEvent, Application } from '@ticktale/communication';
 import type { RoomAdministration } from '@ticktale/room';
 import type { FriendInvitationService } from '../../application/friends/friend-invitations.js';
 import type { createSinglePlayerService } from '../../application/simulator/single-player.js';
+import type { createGuestStorytellers } from '../../application/simulator/guest-storyteller.js';
 import type { CaptchaService } from '../../application/accounts/captcha/captcha-service.js';
 import type { AccountServices } from '../../application/accounts/services.js';
 import type { ServerConfig } from '../../infrastructure/env.js';
@@ -21,6 +22,7 @@ export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'ver
   readonly application?: Application;
   readonly release?: ReleaseGate;
   readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;
+  readonly guestStorytellers?: ReturnType<typeof createGuestStorytellers>;
   /** 房间运行时未装配时，后台房间接口返回 404。 */
   readonly roomAdministration?: RoomAdministration;
   /** 邀请依附于内存房间；HTTP 宿主没有房间运行时时可以缺省。 */

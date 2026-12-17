@@ -7,6 +7,8 @@ import { readServerConfig, type ServerConfig } from './infrastructure/env.js';
 import { createHttpHandler } from './interfaces/http/handler.js';
 import { consoleLogger, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
+import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
+import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository } from '@ticktale/persistence';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
 import { createRoomPlayerModel } from './application/ai-player/runtime/room-player-model.js';
@@ -42,6 +44,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let unmount: (() => void) | undefined;
   let server: ApplicationServer | undefined;
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
+  let guestStorytellers: ReturnType<typeof createGuestStorytellers> | undefined;
   try {
     const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const registry = options.registry ?? createOfficialRegistry();
@@ -86,6 +89,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
     retentionTimer = setInterval(() => {
+      void guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error));
       expiring ??= container.llmRequests.expireBodies(now(), retentionMs).then(() => {},
         () => logger.error('model request retention cleanup failed')).finally(() => { expiring = undefined; });
     }, 60_000);
@@ -99,7 +103,14 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
       }),
     });
-    const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application,
+    guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
+      // 新开、重开都只写入本局内存，避免将临时身份送入账号档案。
+      const gameArchive = createInMemoryGameArchiveRepository();
+      return createApplication({ ...container, gameArchive, llmRequests: createInMemoryLlmRequestRepository(gameArchive) }, config.cookieName, {
+        registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
+      });
+    });
+    const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application, guestStorytellers,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
@@ -117,7 +128,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     await expiring;
     const errors: unknown[] = [error];
     for (const cleanup of [() => unmount?.(),
-      () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
+      () => guestStorytellers?.dispose(), () => singlePlayer?.dispose(), () => runtime?.dispose(), () => container.close()]) {
       try { await cleanup(); } catch (failure) { errors.push(failure); }
     }
     throw errors.length === 1 ? error : new AggregateError(errors, 'Server initialization failed');
@@ -135,7 +146,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       active.closeAllConnections();
     });
     // Close both admission lanes immediately while their internal receipt sources drain.
-    const results = await Promise.allSettled([httpClosed, singlePlayer?.dispose(), runtime?.dispose()]);
+    const results = await Promise.allSettled([httpClosed, guestStorytellers?.dispose(), singlePlayer?.dispose(), runtime?.dispose()]);
     for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
     try { await container.close(); } catch (error) { errors.push(error); }
     if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Server shutdown failed');

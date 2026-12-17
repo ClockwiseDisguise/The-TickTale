@@ -38,6 +38,17 @@
 .auth-submit:hover:enabled > svg { transform: translateX(4px); }
 .auth-switch { text-align: center; color: var(--muted); font-size: .875rem; }
 .auth-switch .text-button { font-size: inherit; margin-left: 4px; }
+.auth-guest {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 46px; margin-bottom: 18px; padding: 8px 16px;
+  color: var(--clock-accent); text-decoration: none; font-size: .9375rem;
+  border: 1px solid color-mix(in srgb, currentColor 48%, transparent); border-radius: 6px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.auth-guest:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 13%, transparent); border-color: currentColor;
+}
+.auth-guest strong { flex: 1; letter-spacing: .045em; }
 
 @media (prefers-reduced-motion: no-preference) {
   .auth-form-body { animation: auth-enter 420ms cubic-bezier(.16,1,.3,1) backwards; }

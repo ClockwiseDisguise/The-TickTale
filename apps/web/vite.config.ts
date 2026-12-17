@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => ({
         if (warning.code === 'INVALID_ANNOTATION' && zodCore && prose) return;
         warn(warning);
       },
-      input: (mode === 'wiki-reading' ? ['./wiki-reading.html'] : ['./index.html', './wiki-reading.html', './clock-lobby-preview.html'])
+      input: (mode === 'wiki-reading' ? ['./wiki-reading.html'] : ['./index.html', './storyteller/index.html', './wiki-reading.html', './clock-lobby-preview.html'])
         .map(path => fileURLToPath(new URL(path, import.meta.url))),
     },
   },

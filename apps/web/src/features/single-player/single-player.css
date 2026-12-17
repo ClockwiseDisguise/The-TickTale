@@ -8,6 +8,11 @@
   color: var(--text);
 }
 .single-player-header { position: relative; flex-shrink: 0; }
+.single-player-header .guest-exit {
+  color: var(--frame-ink); background: transparent; border: 1px solid currentColor;
+  border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer;
+}
+.single-player-header .guest-exit:hover { background: var(--frame-raised); }
 .single-player-layout {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { networkSnapshot, profile } from '../fixtures/snapshots';
 import type { DecisionDto, GameDto, LiveSaveCommand, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
+import { GuestStorytellerPage } from '../../src/features/single-player/GuestStorytellerPage';
 import { PrivacyScreen, type Presentation } from '../../src/features/single-player/live-storytelling/presentation';
 import { createPreparationDraft } from '../../src/features/game/preparation/draft';
 import { App } from '../../src/app/App';
@@ -88,6 +89,28 @@ it('only reveals the answer during a locked handoff and hides it on blur or revo
   rerender(view({ liveLocked: true, liveGrantId: 'expired' }));
   expect(screen.queryByText('有')).toBeNull();
   expect(screen.queryByText('按住查看')).toBeNull();
+});
+
+it('游客入口只访问体验接口，不加载账号素材、好友、个人剧本或存档', async () => {
+  history.replaceState({}, '', '/storyteller/');
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  render(<StrictMode><GuestStorytellerPage /></StrictMode>);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await screen.findByRole('heading', { name: '说书辅助 · 游客' });
+  expect(screen.queryByRole('button', { name: '收起引导' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '带我走一遍' }));
+  fireEvent.click(screen.getByRole('button', { name: '收起引导' }));
+  fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
+  expect(screen.getByRole('searchbox', { name: '搜索角色' })).toBeTruthy();
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭弹窗' }));
+  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  expect(screen.getByRole('searchbox', { name: '搜索剧本名' })).toBeTruthy();
+  expect(screen.queryByText('管理常用')).toBeNull();
+  expect(screen.queryByText('切换存档')).toBeNull();
+  expect(reads.filter(path => path === '/api/guest-storyteller')).toHaveLength(1);
+  expect(reads.every(path => path.startsWith('/api/guest-storyteller'))).toBe(true);
+  expect(location.hash).toBe('');
+  history.replaceState({}, '', '/');
 });
 
 it('opens the current live save directly without loading the simulation or switching actors', async () => {

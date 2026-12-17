@@ -8,6 +8,7 @@ import { ScriptPicker } from './ScriptPicker';
 import { Modal } from '../../../shared/ui/Modal';
 import { Field } from '../../../shared/ui/Field';
 import { scriptsApi } from '../../scripts/transport';
+import { useGuestExit } from '../../single-player/guest';
 import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
@@ -92,9 +93,10 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
 }) {
   const compact = useViewportMatch(compactViewportQuery);
   const canChoose = !locked && (mode !== 'ai' || snapshot.isRoomHost === true);
-  const { scripts: library, error } = useLibraryScripts(canChoose);
+  const guest = !!useGuestExit();
+  const { scripts: library, error } = useLibraryScripts(canChoose && !guest);
   if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} compact={compact} disabled={disabled}
-    library={library} libraryError={error} onSelect={onSelect} />;
+    guest={guest} library={library} libraryError={error} onSelect={onSelect} />;
 
   const badge = locked ? '本局已锁定' : '仅房主可调整';
   const name = snapshot.script?.name ?? '未选择剧本';
@@ -194,7 +196,8 @@ export function SeatCountField({ count, min, max, disabled, send, onDirty }: { o
   const [draft, setDraft] = useState(String(count));
   useEffect(() => setDraft(String(count)), [count]);
   const next = Number(draft);
-  const pending = compact && next !== count;
+  const guest = !!useGuestExit();
+  const pending = (compact || guest) && next !== count;
   useEffect(() => {
     onDirty(pending);
     return () => onDirty(false);
@@ -203,6 +206,18 @@ export function SeatCountField({ count, min, max, disabled, send, onDirty }: { o
   const commit = () => {
     if (canCommit) send({ type: 'setSeatCount', value: next });
   };
+  if (guest) {
+    return <div className="guest-seats">
+      <span>座位人数</span>
+      <div>
+        <button type="button" aria-label="减少座位" disabled={disabled || count <= min} onClick={() => send({ type: 'setSeatCount', value: count - 1 })}><Minus size={16} /></button>
+        <input type="number" aria-label="座位人数" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
+          onChange={event => setDraft(event.target.value)} onBlur={() => { if (canCommit) commit(); else setDraft(String(count)); }}
+          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+        <button type="button" aria-label="增加座位" disabled={disabled || count >= max} onClick={() => send({ type: 'setSeatCount', value: count + 1 })}><Plus size={16} /></button>
+      </div>
+    </div>;
+  }
   if (compact) {
     return <div className="setup-seat-editor">
       <label>座位人数

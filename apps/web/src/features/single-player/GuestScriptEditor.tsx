@@ -1,0 +1,88 @@
+import { useMemo, useState } from 'react';
+import { Check, ChevronRight, Feather, Search } from 'lucide-react';
+import { scriptFeasibility } from '@ticktale/core';
+import type { ScriptDto } from '@ticktale/protocol';
+import { CATEGORY_NAMES, roleById, type Category } from '../../shared/roles/catalog';
+import { RoleIcon } from '../../shared/roles/RoleIcon';
+import { Modal } from '../../shared/ui/Modal';
+import type { RoomSnapshot } from '../game/model';
+import { preparationRegistry } from '../game/preparation/rules';
+
+type Props = { snapshot: RoomSnapshot; disabled: boolean; onSelect(script: ScriptDto): void };
+
+export function GuestScriptButton(props: Props) {
+  const [open, setOpen] = useState(false);
+  const script = props.snapshot.script;
+  const editing = script?.id.startsWith('guest-');
+  return <>
+    <button type="button" className="guest-compose" disabled={props.disabled} onClick={() => setOpen(true)}>
+      <Feather size={18} /><strong>{editing ? '编辑剧本' : '自定义剧本'}</strong>
+      <span>{script ? editing ? script.name : `从《${script.name}》修改` : '自由搭配角色'}</span><ChevronRight size={16} />
+    </button>
+    {open && <GuestScriptEditor {...props} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { onClose(): void }) {
+  const { script } = snapshot;
+  const available = snapshot.roles.filter(role => role.enabled);
+  const [name, setName] = useState(script?.id.startsWith('guest-') ? script.name : script ? script.name + '改编' : '');
+  // 投影剧本里的角色使用界面图标 ID，交给开局配置时还原为规则引擎的角色 ID。
+  const [chosen, setChosen] = useState(() => new Set(available.filter(role =>
+    script?.roles.includes(role.icon) || script?.roles.includes(role.id)).map(role => role.id)));
+  const [category, setCategory] = useState<Category>('townsfolk');
+  const [query, setQuery] = useState('');
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const filter = query.trim().toLowerCase();
+  const visible = available.filter(role => selectedOnly ? chosen.has(role.id)
+    : filter ? role.name.includes(filter) || role.id.toLowerCase().includes(filter) : role.team === category);
+  const selected = available.filter(role => chosen.has(role.id));
+  const count = snapshot.seats.length;
+  const fit = useMemo(() => chosen.size > 0 && chosen.size <= 100
+    ? scriptFeasibility({ roles: [...chosen], minPlayers: count, maxPlayers: count }, preparationRegistry(snapshot.roles))
+      .players.find(entry => entry.players === count)
+    : undefined, [chosen, count, snapshot.roles]);
+  const tooMany = chosen.size > 100;
+  const invalidName = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name.trim());
+  function toggle(id: string) {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    setChosen(next);
+  }
+  function apply() {
+    onSelect({ id: 'guest-' + crypto.randomUUID(), name: name.trim() || '我的剧本',
+      roles: selected.map(role => role.id), minPlayers: 5, maxPlayers: 15 });
+    onClose();
+  }
+  return <Modal title="自定义剧本" onClose={onClose} footer={<>
+    <button type="button" className="text-button" aria-pressed={selectedOnly} onClick={() => { setSelectedOnly(!selectedOnly); setQuery(''); }}>
+      {selectedOnly ? '继续选角' : `查看已选 (${chosen.size})`}
+    </button>
+    <button type="button" className="button button--primary" disabled={disabled || !chosen.size || tooMany || invalidName} onClick={apply}>应用到本局</button>
+  </>}>
+    <div className="guest-editor">
+      <label className="field">剧本名称<input value={name} maxLength={64} placeholder="我的剧本" onChange={e => setName(e.target.value)} /></label>
+      <label className="guest-search"><Search size={16} /><input type="search" aria-label="搜索角色" placeholder="搜索所有角色"
+        value={query} onChange={e => { setQuery(e.target.value); setSelectedOnly(false); }} /></label>
+      <div className="guest-categories">
+        {(Object.keys(CATEGORY_NAMES) as Category[]).map(team => <button key={team} type="button"
+          aria-pressed={!filter && !selectedOnly && category === team}
+          onClick={() => { setCategory(team); setSelectedOnly(false); setQuery(''); }}>
+          {CATEGORY_NAMES[team]} <span>{selected.filter(role => role.team === team).length}</span>
+        </button>)}
+      </div>
+      <p className="guest-fit" role="status">{tooMany ? '每个剧本最多可选 100 名角色。'
+        : !fit ? '请从四类角色中挑选，看看能组成怎样的一局。'
+          : fit.playable ? `这套角色可以开 ${count} 人局。` : `${count} 人局 · ${fit.reason}`}</p>
+      {invalidName && <p role="alert">请去掉名称中的控制字符。</p>}
+      <div className="guest-roles" key={selectedOnly ? 'selected' : filter || category}>
+        {!visible.length && <p className="muted">{selectedOnly ? '还没选择角色。' : '没有匹配的角色。'}</p>}
+        {visible.map(role => <button type="button" key={role.id} aria-pressed={chosen.has(role.id)}
+          onClick={() => toggle(role.id)} title={roleById(role.icon)?.text}>
+          <RoleIcon role={roleById(role.icon)} size={32} /><span>{role.name}</span>
+          {chosen.has(role.id) && <Check size={15} />}
+        </button>)}
+      </div>
+    </div>
+  </Modal>;
+}

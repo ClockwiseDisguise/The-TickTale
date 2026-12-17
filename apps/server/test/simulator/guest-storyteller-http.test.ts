@@ -1,0 +1,54 @@
+import type { AddressInfo } from 'node:net';
+import { expect, it } from 'vitest';
+import { simulationResponseSchema } from '@ticktale/protocol';
+import { createTestServer } from '../support/server-fixture.js';
+
+it('游客只能主持本浏览器的临时线下局，刷新可继续，结束或过期后失效', async () => {
+  let now = Date.now();
+  const server = await createTestServer({ now: () => now });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const url = origin + '/api/guest-storyteller';
+  const create = { mode: 'live-storytelling' };
+  function post(path = '', cookie = '', body: unknown = create, source = origin) {
+    return fetch(url + path, { method: 'POST', headers: { Cookie: cookie, Origin: source, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+  async function state(response: Response) {
+    expect(response.status).toBe(200);
+    return simulationResponseSchema.parse(await response.json()).state!;
+  }
+  try {
+    expect((await post('', '', create, 'https://unrelated.invalid')).status).toBe(403);
+    expect((await post('', '', { mode: 'ai-storyteller' })).status).toBe(403);
+    const response = await post();
+    const first = await state(response);
+    expect(first.mode).toBe('live-storytelling');
+    const header = response.headers.get('set-cookie')!;
+    expect(header).toContain('HttpOnly');
+    const cookie = header.split(';')[0]!;
+    const path = '/' + first.id;
+    const other = (await post()).headers.get('set-cookie')!.split(';')[0]!;
+    expect(other).not.toEqual(cookie);
+    for (const resource of ['/auth/me', '/single-player', '/single-player/saves']) {
+      expect((await fetch(origin + '/api' + resource, { headers: { cookie } })).status).toBe(401);
+    }
+    const memberId = first.actors.find(row => row.seat === 1)!.id;
+    const rename = { type: 'rename', memberId, name: '一号游客' };
+    expect((await post(path, '', rename)).status).toBe(404);
+    expect((await post(path, other, rename)).status).toBe(404);
+    await state(await post(path, cookie, rename));
+    const resumed = await state(await post('', cookie));
+    expect(resumed.id).toBe(first.id);
+    expect(resumed.actors.find(row => row.id === memberId)?.name).toBe('一号游客');
+    const reset = await state(await post(path, cookie, { type: 'restart' }));
+    expect(reset.id).not.toBe(first.id);
+    const end = '/' + reset.id + '/end';
+    expect((await post(end, other, {})).status).toBe(404);
+    expect((await post(end, cookie, {})).status).toBe(200);
+    expect((await post('/' + reset.id, cookie, { type: 'snapshot' })).status).toBe(404);
+    const second = await state(await post('', other));
+    now += 61 * 60_000;
+    expect((await post('/' + second.id, other, { type: 'snapshot' })).status).toBe(404);
+    expect((await state(await post('', other))).id).not.toBe(second.id);
+  } finally { await server.shutdown(); }
+}, 30_000);

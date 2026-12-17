@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
 import type { SimulationSession } from '../session';
+import { useGuestExit } from '../guest';
 
 export function AccessCode({ session, setup, onCancel, onSuccess }: {
   session: SimulationSession; setup: boolean; onCancel(): void; onSuccess(): void;
 }) {
-  const passwordOnly = !setup && session.getSnapshot().state.livePinSet === false;
+  const exitGuest = useGuestExit();
+  const passwordOnly = !exitGuest && !setup && session.getSnapshot().state.livePinSet === false;
   const [recover, setRecover] = useState(passwordOnly);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,8 @@ export function AccessCode({ session, setup, onCancel, onSuccess }: {
       </label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="button button--primary" disabled={busy || !ready}>{setup ? '设码并遮屏' : '解锁'}</button>
-      {!setup && !passwordOnly && <button type="button" className="button button--ghost" disabled={busy}
+      {!setup && exitGuest && <button type="button" className="button button--ghost" disabled={busy} onClick={exitGuest}>忘记解锁码，结束体验</button>}
+      {!setup && !exitGuest && !passwordOnly && <button type="button" className="button button--ghost" disabled={busy}
         onClick={() => { setRecover(!recover); setCode(''); setError(''); }}>{recover ? '使用解锁码' : '忘记解锁码'}</button>}
     </form>
   </Modal></div>;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { AdmissionPluginDescriptorDto, PublicConfigDto } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -118,6 +118,11 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
           : <ClockHeading className="auth-title" />}
         <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
+        <a className="auth-guest" href="/storyteller/">
+          <BookOpenText size={21} aria-hidden="true" />
+          <strong>免注册体验说书辅助</strong>
+          <ArrowRight size={17} aria-hidden="true" />
+        </a>
         {configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
           : config === null

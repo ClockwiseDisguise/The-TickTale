@@ -1,4 +1,5 @@
 import { playerName } from '../text/playerName';
+import { useGuestExit } from '../../single-player/guest';
 import { LoadingDots } from '../../../shared/ui/LoadingDots';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
@@ -59,6 +60,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
   onClearSeat?(): void;
 }) {
   const phaseId = useId();
+  const guest = !!useGuestExit();
   const [reviewOpen, setReviewOpen] = useState(!live || !!selectedSeatId);
   const [phaseFilter, setPhaseFilter] = useState(selectedSeatId ? 'all' : 'latest');
   const seat = snapshot.seats.find(item => item.id === selectedSeatId);
@@ -131,6 +133,6 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
       {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true, settlement: true }}
         includeEntry={live && !seat ? undefined : includeEntry} />}
     </section>}
-    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{live ? '返回说书助手' : '返回大厅'}</button></footer>
+    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{guest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅'}</button></footer>
   </div>;
 }

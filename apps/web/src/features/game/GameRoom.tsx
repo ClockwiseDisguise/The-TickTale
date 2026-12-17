@@ -9,6 +9,8 @@ import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
+import { useGuestExit } from '../single-player/guest';
+import { GuestGuide } from '../single-player/GuestGuide';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
@@ -99,6 +101,8 @@ export function GameRoom(props: Props) {
 
 function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
   const live = useLive();
+  const exitGuest = useGuestExit();
+  const backLabel = exitGuest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅';
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
   const liveSettingsOpen = !!live && settingsOpen;
   const panelId = useId();
@@ -132,7 +136,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
       if (active) notify(notice.message, 'info');
     }
   }, [snapshot.draftNotices, active]);
-  const roomTitle = live ? '说书辅助' : snapshot.roomTitle ?? room.title;
+  const roomTitle = exitGuest ? '说书辅助 · 游客' : live ? '说书辅助' : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
   }, [active, hideHeader, snapshot.roomTitle]);
@@ -140,7 +144,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   const remarkVersion = useRemarkVersion();
   useEffect(() => { adapter.refresh?.(); }, [adapter, remarkVersion]);
   // 进房即预取聊天气泡/牌背素材目录，聊天首开不跳动，发牌首帧也不会先回落内置卡背。
-  useEffect(() => { prefetchBubbleThemes(); prefetchCardBacks(); }, []);
+  useEffect(() => {
+    if (exitGuest) return;
+    prefetchBubbleThemes(); prefetchCardBacks();
+  }, [exitGuest]);
   const host = isStoryteller(snapshot);
   const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}:${snapshot.dayStage}`;
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
@@ -306,6 +313,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   } catch (error) { notify(error instanceof Error ? error.message : '操作失败，请重试', 'error'); return false; } }
   function confirm(title: string, body: string, action: () => void) { setConfirmation({ title, body, action }); }
   function leave() {
+    if (exitGuest) return exitGuest();
     if (live) {
       if (snapshot.phase === 'finished') onLeave();
       else confirm('返回说书助手', '本局会继续保留，未提交的内容需重新录入。', onLeave);
@@ -744,7 +752,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
 
   return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
-      control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label="返回说书助手" onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
+      control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={settings}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={dynamicTab === 'settings' && activeMobileView === 'dynamic'}
@@ -752,7 +760,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
-        <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={live ? '返回说书助手' : '返回大厅'} onClick={leave}><ArrowLeft size={18} /></button>
+        <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="room-heading__meta">{roomMeta}</div>
@@ -812,6 +820,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
           <div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
             aria-labelledby={isCompactViewport || liveSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
             aria-label={isCompactViewport || liveSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
+            {exitGuest && <GuestGuide snapshot={snapshot} />}
             {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
               || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
               .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}
