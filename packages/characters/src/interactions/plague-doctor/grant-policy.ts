@@ -1,14 +1,31 @@
 import type { AbilityGranter, PlayerRef, PluginContext } from '@ticktale/core';
 import { playerRef } from '../../ability/ability.js';
 import { characterName } from '../../define-character.js';
+import { concealedMagicians } from '../magician/legion.js';
 
 const TRANSFER = ['fearmonger', 'goblin', 'scarlet-woman', 'spy', 'wraith'];
+
+function adjacentDemons(ctx: PluginContext, seat: number) {
+  const seats = ctx.players.map(player => player.seat).sort((a, b) => a - b);
+  const i = seats.indexOf(seat);
+  return ctx.demons().filter(demon => (demon.actualAlive ?? demon.alive)
+    && (demon.seat === seats[(i + 1) % seats.length] || demon.seat === seats[(i + seats.length - 1) % seats.length]));
+}
 
 async function replaceCharacter(ctx: PluginContext, target: PlayerRef, nextRole: string) {
   // Only the resulting perceived identity may be sent, even for a hidden replacement.
   const identities = await ctx.changeRoles([{ seat: target.seat, nextRole }]);
   const known = identities.get(target.seat);
   if (known) await ctx.informPlayer(target, { type: 'identity', ...known });
+  if (nextRole !== 'marionette' || !ctx.players.some(p => p.seat === target.seat && p.role === nextRole)) return;
+  if (concealedMagicians(ctx).size || ctx.abilityProviders('poppygrower').some(p =>
+    p.alive && ctx.abilityIsEffective(p, 'poppygrower'))) return;
+  // Only disclose the new neighbor. Replaying team recognition would reveal unrelated players.
+  for (const demon of adjacentDemons(ctx, target.seat)) {
+    if (demon.team === 'demon' && demon.role !== 'legion') {
+      await ctx.informPlayer(playerRef(demon), { type: 'playerRole', player: { seat: target.seat }, role: nextRole });
+    }
+  }
 }
 
 /** These jinxes change who receives the ability, rather than the Plague Doctor's character. */
@@ -46,9 +63,7 @@ export async function applyPlagueDoctorGrantJinx(ctx: PluginContext, role: strin
   if (role === 'boomdandy' || role === 'eviltwin' || role === 'marionette') {
     let candidates = ctx.players.filter(p => p.seat !== ctx.self.seat && p.role !== role && ctx.interactions.allowsRoleChange(p, role));
     if (role === 'marionette') {
-      const seats = ctx.players.map(p => p.seat);
-      candidates = candidates.filter(p => p.alignment === 'good' && ctx.demons().some(d =>
-        [seats[(seats.indexOf(d.seat) + 1) % seats.length], seats[(seats.indexOf(d.seat) + seats.length - 1) % seats.length]].includes(p.seat)));
+      candidates = candidates.filter(p => p.alignment === 'good' && adjacentDemons(ctx, p.seat).length > 0);
     }
     if (!candidates.length) return true;
     const prompt = role === 'marionette' ? '请选择恶魔的一名善良邻座，让其成为提线木偶。' : `要让谁变成${characterName(role) ?? '这个角色'}？`;

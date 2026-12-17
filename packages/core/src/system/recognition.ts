@@ -5,6 +5,8 @@ export interface RecognitionPlan {
   readonly recipientSeats: readonly number[];
   readonly demons: readonly number[];
   readonly minions: readonly number[];
+  /** Candidate seats may be shown without disclosing which roles they hold. */
+  readonly concealMinionRoles?: boolean;
   readonly nightNumber: number;
 }
 export interface CharacterRecognition {

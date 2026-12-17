@@ -14,5 +14,6 @@ export function magicianMarionetteRecognition(ctx: PluginContext, plan: Recognit
     const i = ctx.players.findIndex(p => p.seat === seat);
     return i < 0 ? [] : [ctx.players[(i + ctx.players.length - 1) % ctx.players.length]!.seat, ctx.players[(i + 1) % ctx.players.length]!.seat];
   });
-  return { ...plan, minions: [...new Set([...plan.minions.filter(seat => !marionettes.has(seat)), ...neighbors])] };
+  return { ...plan, concealMinionRoles: true,
+    minions: [...new Set([...plan.minions.filter(seat => !marionettes.has(seat)), ...neighbors])] };
 }

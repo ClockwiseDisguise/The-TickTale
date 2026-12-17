@@ -35,7 +35,7 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
   const demons = ctx.random.shuffle(legion ? projected.demons.filter(seat => ctx.players.find(p => p.seat === seat)?.role === 'legion') : projected.demons).map(displayPlayer);
   const displayedMinions = ctx.random.shuffle(projected.minions).map(displayPlayer);
   // Only annotate seats already disclosed by the recognition projection.
-  const marionetteSeats = audience === 'demon' && !legion ? displayedMinions
+  const marionetteSeats = audience === 'demon' && !legion && !projected.concealMinionRoles ? displayedMinions
     .filter(({ seat }) => ctx.players.some(player => player.seat === seat && player.role === 'marionette'))
     .map(player => player.seat) : [];
   const labels = marionetteSeats.length ? { marionetteSeats } : {};

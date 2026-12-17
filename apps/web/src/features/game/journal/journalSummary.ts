@@ -545,6 +545,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
             change.seat === recipientSeat && change.after === actualMessage.role)) {
             parts.push(seatName(recipientSeat, reader) + '获知的身份为' + journalRoleName(actualMessage.role));
           }
+          if (actualMessage.type === 'playerRole' && actualMessage.role === 'marionette') {
+            parts.push(seatName(recipientSeat, reader) + '得知' + actualMessage.player.seat + '号是提线木偶');
+          }
         }
         return parts.join('，') + '。';
       }

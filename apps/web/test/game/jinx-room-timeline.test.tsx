@@ -16,12 +16,12 @@ import { networkSnapshot, room } from '../fixtures/snapshots';
 const host = { kind: 'storyteller' } as const;
 afterEach(cleanup);
 
-async function session(roles: string[], extra: string[]) {
+async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string }>) {
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'jinx' as GameId,
     registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
   const seats = roles.map((role, index) => ({ seat: index + 1, role }));
   await game.start({ gameId: game.gameId, script: { roles: [...roles, ...extra], minPlayers: 5, maxPlayers: 15 },
-    seats, options: { spectatorVisibility: 'public' } });
+    seats, ...(setupChoices ? { setupChoices } : {}), options: { spectatorVisibility: 'public' } });
   function read() {
     const entries = [...game.journalPage(host, { afterOffset: 0, epoch: 'initial', limit: 500 }).entries];
     const latest = { ...networkSnapshot(), game: mapGameSnapshot(game.snapshot(host)) };
@@ -49,8 +49,46 @@ async function session(roles: string[], extra: string[]) {
 }
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
-it('新提线木偶只有一个合法邻座，玩家只收到认知身份', async () => {
-  const { game, answer, own, read, next } = await session(['plaguedoctor', 'slayer', 'soldier', 'goblin', 'virgin', 'leviathan'], ['marionette', 'saint']);
+it('魔术师在场时恶魔看到两侧邻座，确认内容和实际收信均不标注提线木偶', async () => {
+  const { game, answer, own, next } = await session(['mayor', 'marionette', 'imp', 'slayer', 'magician', 'soldier', 'virgin'],
+    ['saint', 'chef', 'monk', 'butler'], new Map([[2, { disguise: 'saint' }]]));
+  try {
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer(true);
+    const question = (await next()).question;
+    await answer(true);
+    await answer(['chef', 'monk', 'butler']);
+    await night;
+    expect(question).toMatchObject({ form: { audience: 'demon' } });
+    expect(question).not.toHaveProperty('form.marionetteSeats');
+    const received = own(3, 'N1')![0];
+    expect(received).toMatchObject({ message: { type: 'teamRecognition', minions: expect.arrayContaining([{ seat: 2 }, { seat: 4 }, { seat: 5 }]) } });
+    expect(received).not.toHaveProperty('message.marionetteSeats');
+    expect(own(2, 'N1')).toEqual([]);
+    expect(own(4, 'N1')).toEqual([]);
+  } finally { game.close(); }
+});
+
+it('炸弹人换角保留原阵营，只有被选玩家收到身份，回看不重复结算', async () => {
+  const { game, answer, own, read } = await session(base, ['boomdandy']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    const death = game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+    await answer('boomdandy');
+    await answer([2]);
+    await death;
+    expect(game.state.players[1]).toMatchObject({ role: 'boomdandy', alignment: 'good' });
+    const { log, groups } = read();
+    expect(groups.find(group => group.label === '瘟疫医生')?.cards[1]?.action.targets).toEqual(['2']);
+    expect(log.filter(text => text.includes('炸弹人'))).toEqual([expect.stringMatching(/2号.*猎手.*变为炸弹人/)]);
+    expect(own(2, 'D1')).toEqual([{ type: 'information', message: { type: 'identity', role: 'boomdandy', alignment: 'good' } }]);
+    for (const seat of [1, 3, 4, 5, 6]) expect(own(seat, 'D1')).toEqual([]);
+  } finally { game.close(); }
+});
+
+it.each(['slayer', 'magician', 'poppygrower'])('新提线木偶只有一个合法邻座，恶魔获知受在场角色 %s 约束', async role => {
+  const { game, answer, own, read, next } = await session(['plaguedoctor', role, 'soldier', 'goblin', 'virgin', 'leviathan'], ['marionette', 'saint']);
   try {
     await game.dispatch({ type: 'enterNight' }, host);
     await game.dispatch({ type: 'enterDay' }, host);
@@ -61,7 +99,10 @@ it('新提线木偶只有一个合法邻座，玩家只收到认知身份', asyn
     await death;
     expect(game.state.players[4]!.role).toBe('marionette');
     expect(own(5, 'D1')).toEqual([{ type: 'information', message: { type: 'identity', role: 'saint', alignment: 'good' } }]);
-    expect(own(3, 'D1')).toEqual([]);
+    for (const seat of [1, 2, 3, 4]) expect(own(seat, 'D1')).toEqual([]);
+    expect(own(6, 'D1')).toEqual(role === 'slayer'
+      ? [{ type: 'information', message: { type: 'playerRole', player: { seat: 5 }, role: 'marionette' } }] : []);
+    expect(read().log.join('').includes('得知5号是提线木偶')).toBe(role === 'slayer');
     expect(read().log.join('')).toMatch(/5号.*贞洁者.*变为提线木偶.*获知的身份为圣徒/);
   } finally { game.close(); }
 });
