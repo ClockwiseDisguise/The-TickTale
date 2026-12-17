@@ -1,4 +1,5 @@
 import type { PlayerRef, PluginContext, RoleId } from '@ticktale/core';
+import { informAdjacentDemons } from './recognition.js';
 
 const pendingKey = 'marionette.deferred.pending';
 const identityKey = (seat: number) => `marionette.deferred.identity.${seat}`;
@@ -40,16 +41,22 @@ function neighbors(ctx: PluginContext, demonSeat: number) {
 /** Dead Demon choices may already end the game; they do not require a spare living good neighbor. */
 export function deferredMarionetteDemonCandidates(ctx: PluginContext, candidates: readonly PlayerRef[]): readonly PlayerRef[] | undefined {
   if (!pendingMarionette(ctx) || ctx.ability.mode !== 'actual') return undefined;
-  return candidates.filter(candidate => !candidate.alive || neighbors(ctx, candidate.seat).length > 0);
+  const eligible = candidates.filter(candidate => !candidate.alive || neighbors(ctx, candidate.seat).length > 0);
+  return eligible.length === candidates.length ? undefined : eligible;
 }
 
 export async function resolveDeferredMarionette(ctx: PluginContext, demonSeat: number): Promise<void> {
   if (!pendingMarionette(ctx) || ctx.ability.mode !== 'actual') return;
   const demon = ctx.players.find(player => player.seat === demonSeat);
   if (!demon || !(demon.actualAlive ?? demon.alive)) return;
+  await ctx.action.run('deferredMarionette', () => addNeighbor(ctx, demonSeat));
+}
+
+async function addNeighbor(ctx: PluginContext, demonSeat: number) {
   const candidates = neighbors(ctx, demonSeat);
   if (!candidates.length) throw new Error('延迟提线木偶：恶魔没有可加入的善良邻座，请重选恶魔');
-  const [selected] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: `请选择${demonSeat}号的一名善良邻座成为提线木偶。`,
+  const [selected] = candidates.length === 1 ? candidates : await ctx.storyteller.decide({ type: 'choosePlayer',
+    choiceContext: `为${demonSeat}号指定的提线木偶`, prompt: `请选择${demonSeat}号的一名善良邻座成为提线木偶。`,
     candidates: candidates.map(player => ({ seat: player.seat, alive: player.alive })), count: { min: 1, max: 1 } });
   const target = candidates.find(player => player.seat === selected?.seat);
   if (!target) throw new Error('延迟提线木偶：必须选择恶魔的一名善良邻座');
@@ -60,4 +67,5 @@ export async function resolveDeferredMarionette(ctx: PluginContext, demonSeat: n
   await ctx.gameFlags.set(pendingKey, null);
   const identity = known.get(target.seat);
   if (identity) await ctx.informPlayer(target, { type: 'identity', ...identity });
+  await informAdjacentDemons(ctx, target.seat);
 }

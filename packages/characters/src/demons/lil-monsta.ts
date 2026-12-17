@@ -37,6 +37,7 @@ async function care(ctx: NightContext): Promise<void> {
     } else await confirmAction(ctx, {action: 'caretaking', targets: [seat]});
     if (!ctx.ability.active || typeof ctx.gameFlags.get('lil-monsta.permanentHolder') === 'number' || seat === undefined) return;
     ctx.setDemonHolder(seat);
+    ctx.action.resolve({ outcome: 'effective', targetSeat: seat });
     await ctx.update(draft => {draft.state.lilMonstaInitialized = true;});
     await ctx.interactions.emit({type: 'reconcile'});
   });

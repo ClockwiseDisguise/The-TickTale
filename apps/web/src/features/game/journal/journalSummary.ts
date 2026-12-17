@@ -518,6 +518,16 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   if (reader.storyteller) {
     if (start?.abilityKey === 'caretaking' && start.role === 'lil-monsta') {
       const replies = eventsOf(entries, 'group-choice.resolved');
+      if (replies.length && replies.every(item => typeof item.value === 'number')) {
+        const proposals = replies.map(item => seatName(item.seat, reader) + '提议由' + seatName(Number(item.value), reader) + '照看');
+        if (result?.outcome === 'effective' && result.targetSeat !== undefined) {
+          const holder = seatName(result.targetSeat, reader);
+          if (replies.every(item => item.value === result.targetSeat))
+            return replies.map(item => seatName(item.seat, reader)).join('、') + '选定' + holder + '照看小怪宝。';
+          proposals.push('说书人指定' + holder + '照看小怪宝');
+        }
+        return proposals.join('，') + '。';
+      }
       if (replies.length) {
         const parts = replies.map(({ seat, value }) => seatName(seat, reader)
           + (value === 'yes' ? '接手照看小怪宝' : value === 'no' ? '拒绝照看小怪宝' : '未作答'));
@@ -525,8 +535,25 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
         if (Array.isArray(pick) && typeof pick[0] === 'number') parts.push('说书人指定' + seatName(pick[0], reader) + '照看小怪宝');
         return parts.join('，') + '。';
       }
+      if (result?.outcome === 'effective' && result.targetSeat !== undefined) {
+        const assigned = eventsOf(entries, 'ruling.made').some(item => item.rule === 'choosePlayer');
+        return (assigned ? '说书人指定' : '') + seatName(result.targetSeat, reader) + '照看小怪宝。';
+      }
     }
     const assignments = eventsOf(entries, 'identity.changed');
+    if (start?.abilityKey === 'deferredMarionette') {
+      const change = assignments.find(item => item.after === 'marionette');
+      if (change) {
+        const parts = [seatName(change.seat, reader) + '由' + journalRoleName(change.before) + '变为邪恶的提线木偶'];
+        for (const { recipientSeat, actualMessage } of eventsOf(entries, 'information.received')) {
+          if (recipientSeat === change.seat && actualMessage.type === 'identity')
+            parts.push('认知身份仍为' + journalRoleName(actualMessage.role));
+          if (actualMessage.type === 'playerRole' && actualMessage.role === 'marionette')
+            parts.push(seatName(recipientSeat, reader) + '得知' + change.seat + '号是提线木偶');
+        }
+        return parts.join('，') + '。';
+      }
+    }
     if (start?.abilityKey === 'plagueDoctorGrant') {
       const rulings = eventsOf(entries, 'ruling.made');
       const chosen = rulings.find(event => event.rule === 'chooseRole')?.answer;
@@ -1401,7 +1428,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   for (const entry of history) {
     if (!entry.actionId) continue;
     if (entry.event.type === 'action.started' && entry.event.system) systemActions.add(entry.actionId);
-    if (reader.storyteller && entry.event.type === 'action.started' && entry.event.abilityKey === 'plagueDoctorGrant')
+    if (reader.storyteller && entry.event.type === 'action.started' && ['plagueDoctorGrant', 'deferredMarionette'].includes(entry.event.abilityKey))
       mutationActions.add(entry.actionId);
     if (reader.storyteller && (entry.event.type === 'action.started' || entry.event.type === 'choice.made')
       && ['engineer', 'pithag'].includes(entry.event.type === 'action.started' ? entry.event.role : entry.event.displayRole))

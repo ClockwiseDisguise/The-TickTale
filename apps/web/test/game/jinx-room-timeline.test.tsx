@@ -308,6 +308,57 @@ it.each([1, 2])('第 %i 天男爵逐人换角，保留单一操作入口、两�
   } finally { game.close(); }
 });
 
+it.each([true, false])('小怪宝确定照看者后才添加邻座提线木偶，魔术师在场 %s', async magician => {
+  const { game, answer, own, next, read } = await session(
+    ['soldier', 'slayer', magician ? 'magician' : 'virgin', 'goblin', 'marionette'],
+    ['lil-monsta', 'saint'], new Map([[5, { disguise: 'saint' }]]));
+  try {
+    expect(game.state.players[4]).toMatchObject({ role: 'saint', alignment: 'good' });
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    expect((await next()).kind).toBe(magician ? 'storyteller' : 'choose');
+    await answer([4]);
+    await next();
+    expect(mapGameSnapshot(game.snapshot(host))!.decisions[0]?.candidates).toEqual([3, 5]);
+    await answer([5]);
+    await night;
+    expect(game.state.demonHolderSeat).toBe(4);
+    expect(game.state.players[4]).toMatchObject({ role: 'marionette', alignment: 'evil' });
+    expect(own(5, 'N1')).toEqual([{ type: 'information', message: { type: 'identity', role: 'saint', alignment: 'good' } }]);
+    expect(own(3, 'N1')).toEqual([]);
+    expect(own(4, 'N1')).toMatchObject(magician ? [] : [{ type: 'selection', seats: [4] }]);
+    const { log, groups } = read();
+    expect(log.join('')).toMatch(magician ? /说书人指定4号.*照看小怪宝/ : /4号.*选定4号.*照看小怪宝/);
+    expect(log.join('')).toMatch(/照看小怪宝.*5号.*变为邪恶的提线木偶.*认知身份仍为圣徒/);
+    expect(log.join('')).not.toContain('相克影响了可选玩家');
+    expect(groups.flatMap(group => group.cards).map(card => card.action.targets)).toContainEqual(['5']);
+  } finally { game.close(); }
+});
+
+it('召唤师创造恶魔后才加入邻座提线木偶，只有恶魔获知邻座真身', async () => {
+  const { game, answer, own, read } = await session(
+    ['marionette', 'soldier', 'slayer', 'virgin', 'summoner', 'mayor', 'pacifist', 'fool', 'artist', 'tealady'],
+    ['leviathan', 'saint'], new Map([[1, { disguise: 'saint' }]]));
+  try {
+    const first = game.dispatch({ type: 'enterNight' }, host);
+    await answer(true);
+    await first;
+    for (const type of ['enterDay', 'endDay', 'enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
+    expect(game.state.players.some(player => player.role === 'marionette')).toBe(false);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer({ seats: [3], role: 'leviathan' });
+    await answer({ confirmed: true });
+    await answer([2]);
+    await night;
+    expect(game.state.players[1]).toMatchObject({ role: 'marionette', alignment: 'evil' });
+    expect(own(2, 'N3')).toMatchObject([{ message: { type: 'identity', role: 'soldier', alignment: 'good' } }]);
+    expect(own(3, 'N3')).toMatchObject([{ message: { type: 'identity', role: 'leviathan' } },
+      { message: { type: 'playerRole', player: { seat: 2 }, role: 'marionette' } }]);
+    expect(own(5, 'N3')).toMatchObject([{ seats: [3] }, { roles: ['leviathan'] }]);
+    expect(own(1, 'N3')).toEqual([]);
+    expect(read().log.join('')).toMatch(/3号.*变为利维坦.*2号.*认知身份仍为士兵.*3号.*得知2号是提线木偶/);
+  } finally { game.close(); }
+});
+
 it.each([true, false])('小怪宝依次私问，只有说书人可回看完整顺序，第二人接手 %s', async accepts => {
   const { game, read, answer, own } = await session(['soldier', 'slayer', 'poppygrower', 'goblin', 'scarlet-woman'], ['lil-monsta']);
   try {

@@ -1,31 +1,16 @@
 import type { AbilityGranter, PlayerRef, PluginContext } from '@ticktale/core';
 import { playerRef } from '../../ability/ability.js';
 import { characterName } from '../../define-character.js';
-import { concealedMagicians } from '../magician/legion.js';
+import { adjacentDemons, informAdjacentDemons } from '../marionette/recognition.js';
 
 const TRANSFER = ['fearmonger', 'goblin', 'scarlet-woman', 'spy', 'wraith'];
-
-function adjacentDemons(ctx: PluginContext, seat: number) {
-  const seats = ctx.players.map(player => player.seat).sort((a, b) => a - b);
-  const i = seats.indexOf(seat);
-  return ctx.demons().filter(demon => (demon.actualAlive ?? demon.alive)
-    && (demon.seat === seats[(i + 1) % seats.length] || demon.seat === seats[(i + seats.length - 1) % seats.length]));
-}
 
 async function replaceCharacter(ctx: PluginContext, target: PlayerRef, nextRole: string) {
   // Only the resulting perceived identity may be sent, even for a hidden replacement.
   const identities = await ctx.changeRoles([{ seat: target.seat, nextRole }]);
   const known = identities.get(target.seat);
   if (known) await ctx.informPlayer(target, { type: 'identity', ...known });
-  if (nextRole !== 'marionette' || !ctx.players.some(p => p.seat === target.seat && p.role === nextRole)) return;
-  if (concealedMagicians(ctx).size || ctx.abilityProviders('poppygrower').some(p =>
-    p.alive && ctx.abilityIsEffective(p, 'poppygrower'))) return;
-  // Only disclose the new neighbor. Replaying team recognition would reveal unrelated players.
-  for (const demon of adjacentDemons(ctx, target.seat)) {
-    if (demon.team === 'demon' && demon.role !== 'legion') {
-      await ctx.informPlayer(playerRef(demon), { type: 'playerRole', player: { seat: target.seat }, role: nextRole });
-    }
-  }
+  if (nextRole === 'marionette') await informAdjacentDemons(ctx, target.seat);
 }
 
 /** These jinxes change who receives the ability, rather than the Plague Doctor's character. */
