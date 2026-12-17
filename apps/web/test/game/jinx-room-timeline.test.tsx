@@ -44,9 +44,19 @@ async function session(roles: string[], extra: string[], setupChoices?: Map<numb
     const task = await next();
     game.answer(task.id, value, task.kind === 'storyteller');
   }
+  async function summon(seat: number, role: string) {
+    await next();
+    if (mapGameSnapshot(game.snapshot(host))!.decisions[0]?.roles?.length) {
+      await answer({ seats: [seat], role });
+    } else {
+      await answer([seat]);
+      await answer(role);
+    }
+    await answer({ confirmed: true });
+  }
   const own = (seat: number, phase: string) => mapGameSnapshot(game.snapshot({ kind: 'player', seat }))!
     .actionCards?.filter(card => card.phaseKey === phase).map(card => card.content);
-  return { game, read, next, answer, own };
+  return { game, read, next, answer, own, summon };
 }
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
@@ -334,8 +344,65 @@ it.each([true, false])('小怪宝确定照看者后才添加邻座提线木偶�
   } finally { game.close(); }
 });
 
+it.each(['lordoftyphon', 'legion', 'zombuul', 'pukka', 'leviathan'])('召唤 %s 的目标、时机、实际身份和个人回看', async role => {
+  const { game, answer, own, read, summon } = await session(['summoner', 'soldier', 'slayer', 'virgin', 'mayor'],
+    role === 'lordoftyphon' ? [role, 'leviathan', 'goblin', 'scarlet-woman']
+      : role === 'leviathan' || role === 'pukka' ? ['pukka', 'leviathan'] : [role, 'leviathan']);
+  try {
+    await game.dispatch({ type: 'enterNight' }, host);
+    await game.dispatch({ type: 'enterDay' }, host);
+    if (role === 'zombuul') await game.dispatch({ type: 'storytellerKill', target: 2 }, host);
+    await game.dispatch({ type: 'endDay' }, host);
+    let night = game.dispatch({ type: 'enterNight' }, host);
+    if (role === 'pukka') {
+      await answer('pukka');
+      await answer([2]);
+      await answer({ confirmed: true });
+    } else {
+      if (role === 'leviathan') await answer(null);
+      await night;
+      await game.dispatch({ type: 'enterDay' }, host);
+      await game.dispatch({ type: 'endDay' }, host);
+      night = game.dispatch({ type: 'enterNight' }, host);
+      await summon(2, role);
+    }
+    if (role === 'lordoftyphon') await answer('goblin');
+    if (role === 'legion') await answer([]);
+    else if (role !== 'leviathan') {
+      await answer([4]);
+      await answer({ confirmed: true });
+    }
+    await night;
+    const phase = role === 'pukka' ? 'N2' : 'N3';
+    expect(own(2, phase)?.[0]).toMatchObject({ message: { type: 'identity', role, alignment: 'evil' } });
+    expect(own(5, phase)).toEqual([]);
+    const { log, groups } = read();
+    expect(log.join('')).toMatch(/召唤师.*选择让2号.*成为/);
+    expect(groups.some(group => group.label === '召唤师')).toBe(true);
+    if (role === 'pukka') {
+      expect(log.join('')).toContain('提前成为普卡');
+      expect(own(2, phase)?.[1]).toMatchObject({ seats: [4] });
+    } else if (role === 'leviathan') {
+      expect(log.join('')).toContain('保留第三夜的召唤机会');
+      expect(own(2, 'N2')).toEqual([]);
+    } else if (role === 'zombuul') {
+      expect(log.join('')).toContain('视为已死亡一次');
+      expect(log.join('')).not.toContain('复活了');
+      expect(mapGameSnapshot(game.snapshot({ kind: 'player', seat: 5 }))!.players[1]!.alive).toBe(false);
+      expect(game.state.players[1]!.alive).toBe(true);
+    } else if (role === 'legion') {
+      expect(own(1, phase)?.at(-1)).toMatchObject({ message: { type: 'identity', role: 'legion' } });
+      expect(game.state.players.filter(p => p.alignment === 'evil').map(p => p.role)).toEqual(['legion', 'legion']);
+    } else {
+      expect(own(3, phase)).toMatchObject([{ message: { type: 'identity', role: 'goblin', alignment: 'evil' } }]);
+      expect(own(1, phase)).toMatchObject([{ seats: [2] }, { roles: ['lordoftyphon'] }]);
+      expect(log.join('')).toMatch(/3号.*变为哥布林/);
+    }
+  } finally { game.close(); }
+});
+
 it('召唤师创造恶魔后才加入邻座提线木偶，只有恶魔获知邻座真身', async () => {
-  const { game, answer, own, read } = await session(
+  const { game, answer, own, read, summon } = await session(
     ['marionette', 'soldier', 'slayer', 'virgin', 'summoner', 'mayor', 'pacifist', 'fool', 'artist', 'tealady'],
     ['leviathan', 'saint'], new Map([[1, { disguise: 'saint' }]]));
   try {
@@ -345,8 +412,7 @@ it('召唤师创造恶魔后才加入邻座提线木偶，只有恶魔获知邻�
     for (const type of ['enterDay', 'endDay', 'enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
     expect(game.state.players.some(player => player.role === 'marionette')).toBe(false);
     const night = game.dispatch({ type: 'enterNight' }, host);
-    await answer({ seats: [3], role: 'leviathan' });
-    await answer({ confirmed: true });
+    await summon(3, 'leviathan');
     await answer([2]);
     await night;
     expect(game.state.players[1]).toMatchObject({ role: 'marionette', alignment: 'evil' });

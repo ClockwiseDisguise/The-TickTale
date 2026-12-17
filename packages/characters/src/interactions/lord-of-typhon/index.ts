@@ -37,7 +37,7 @@ const lordOfTyphonSummoner: InteractionRule = {
         .filter(role => ctx.interactions.allowsRoleChange(other, role.id))
         .map(role => ({ ...role, name: characterName(role.id) ?? role.id }));
       if (!candidates.length) return;
-      const role = await ctx.storyteller.decide({type: 'chooseRole',
+      const role = await ctx.storyteller.decide({type: 'chooseRole', choiceContext: `为堤丰之首的邻座${other.seat}号指定的邪恶爪牙`,
         prompt: `请为堤丰之首${event.target.seat}号的邻座${other.seat}号选择一个邪恶爪牙角色。`, candidates});
       const known = await ctx.changeRoles([{seat: other.seat, nextRole: role.id, alignment: 'evil'}], {enforceRoleLimits: true});
       await informChangedRoles(ctx, known);

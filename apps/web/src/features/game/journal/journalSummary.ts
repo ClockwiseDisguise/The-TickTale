@@ -473,6 +473,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const historicalStart = actionId ? history.find(entry => entry.actionId === actionId && entry.event.type === 'action.started')?.event : undefined;
   const ownStart = eventOf(entries, 'action.started');
   const start = ownStart ?? (historicalStart?.type === 'action.started' ? historicalStart : undefined);
+  if (reader.storyteller && reader.eventRoles && start?.abilityKey === 'summon') {
+    // A Legion summon can replace the actor too. Describe the choice with the roles at its start.
+    const eventRoles = new Map(reader.eventRoles);
+    for (const change of eventsOf(entries, 'identity.changed').reverse()) eventRoles.set(change.seat, change.before);
+    reader = { ...reader, eventRoles };
+  }
   const result = eventOf(entries, 'action.resolved');
   const system = start?.system || entries.some(isSystemEntry);
   const administrative = entries.every(entry => ['action.started', 'action.resolved', 'ruling.made'].includes(entry.event.type));
@@ -747,10 +753,18 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
   const summonTarget = reader.storyteller && start?.abilityKey === 'summon'
     ? eventsOf(entries, 'ruling.made').find(ruling => ruling.rule === 'choosePlayer' && ruling.role === 'summoner')?.answer : undefined;
-  const summonRole = choiceEvents.length === 1 && choiceEvents[0]?.type === 'choice.made' ? choiceEvents[0].selection : undefined;
-  const choice = Array.isArray(summonTarget) && typeof summonTarget[0] === 'number' && summonRole && 'role' in summonRole
-    ? `${actorWho}选择了${journalRoleName(summonRole.role)}，说书人指定${seatName(summonTarget[0], reader)}为召唤对象`
-    : combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
+  let choice = combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
+  if (start?.abilityKey === 'summon' && start.role === 'summoner') {
+    const early = entries[0]?.phase === 'night' && entries[0].day === 1;
+    const role = choiceEvents.flatMap(item => item.type === 'choice.made' && 'role' in item.selection ? [item.selection.role] : [])[0];
+    if (early && choiceEvents.some(item => item.type === 'choice.passed'))
+      return `${actorWho}本夜不提前召唤普卡，保留第三夜的召唤机会。`;
+    if (role && chosenSeats.length === 1) {
+      choice = `${actorWho}选择让${seatName(chosenSeats[0]!, reader)}${early ? '提前' : ''}成为${journalRoleName(role)}`;
+    } else if (role && Array.isArray(summonTarget) && typeof summonTarget[0] === 'number') {
+      choice = `${actorWho}选择了${journalRoleName(role)}，说书人指定${seatName(summonTarget[0], reader)}为召唤对象`;
+    }
+  }
   const attack = eventOf(entries, 'attack.declared');
   if (attack?.kind === 'pass' && !choice && !result && entries.every(({ event }) =>
     event.type === 'action.started' || event.type === 'attack.declared'
@@ -779,9 +793,17 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   const ruleParts = entries.filter(entry =>
     entry.event.type === 'rule.applied' && !(entry.event.rule === 'abilityConsumed' && result) && entry.event.rule !== 'appearedDead'
   ).map(entry => compactEntry(entry, reader));
-  const revivalParts = entries.filter(entry =>
-    entry.event.type === 'life.changed' && entry.event.alive
-  ).map(entry => compactEntry(entry, reader));
+  const summonedZombuul = start?.abilityKey === 'summon'
+    ? eventsOf(entries, 'identity.changed').find(change => change.after === 'zombuul')?.seat : undefined;
+  const revivalParts = entries.flatMap(entry => {
+    const change = entry.event;
+    if (change.type !== 'life.changed' || !change.alive) return [];
+    if (change.seat === summonedZombuul) {
+      identityParts.push(seatName(change.seat, reader) + '视为已死亡一次，仍显示为死亡。');
+      return [];
+    }
+    return [compactEntry(entry, reader)];
+  });
   const standaloneLifeDeaths = entries.filter(entry =>
     entry.event.type === 'life.changed' && !entry.event.alive &&
     !deaths.some(death => death.seat === (entry.event as EventOf<'life.changed'>).seat && death.outcome === 'killed')
