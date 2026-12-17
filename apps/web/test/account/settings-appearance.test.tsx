@@ -164,3 +164,75 @@ it('treats the system reduced motion preference as always on', () => {
   localStorage.setItem(REDUCE_MOTION_KEY, 'off');
   expect(prefersReducedMotion()).toBe(true);
 });
+
+function stubCompactViewport() {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: query === '(max-width: 900px)', media: query,
+    addEventListener() {}, removeEventListener() {},
+  })));
+}
+
+function cardBackFixture(index: number) {
+  return {
+    id: `back_${index}`, name: `卡背${index}`, url: `/api/card-backs/back_${index}/0123456789abcdef.png`,
+    width: 300, height: 420, disabled: false,
+  };
+}
+
+it('shows compact option rows on mobile with the equipped choice first and the full catalog in the modal', async () => {
+  stubCompactViewport();
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  const manyFrames = Array.from({ length: 10 }, (_, index) => ({
+    id: `frame_${index}`, name: `框${index}`, url: `/api/avatar-frames/frame_${index}/0123456789abcdef.png`, disabled: false,
+  }));
+  const manyThemes = Array.from({ length: 5 }, (_, index) => ({
+    id: `bubble_${index}`, name: `气泡${index}`, url: `/api/bubble-themes/bubble_${index}/0123456789abcdef.png`,
+    width: 325, height: 150, slice: { top: 50, right: 62, bottom: 40, left: 112 }, scaleBp: 620,
+    textColor: '#294643', disabled: false,
+  }));
+  const manyCardBacks = Array.from({ length: 10 }, (_, index) => cardBackFixture(index));
+  stubCatalogs({ frames: manyFrames, themes: manyThemes, cardBacks: manyCardBacks });
+  renderSettings({ ...profile, avatarFrameId: 'frame_6', bubbleThemeId: 'bubble_4', cardBackId: 'back_5' }, vi.fn());
+
+  const framesGroup = await screen.findByRole('radiogroup', { name: '头像框' });
+  const frameChoices = within(framesGroup).getAllByRole('radio');
+  expect(frameChoices).toHaveLength(8);
+  expect(frameChoices[0]?.textContent).toMatch(/框6.*使用中/);
+  expect(within(framesGroup).queryByText('框9')).toBeNull();
+
+  const themesGroup = screen.getByRole('radiogroup', { name: '气泡主题' });
+  const themeChoices = within(themesGroup).getAllByRole('radio');
+  expect(themeChoices).toHaveLength(4);
+  expect(themeChoices[0]?.textContent).toMatch(/气泡4.*使用中/);
+  expect(within(themesGroup).queryByText('气泡3')).toBeNull();
+
+  const cardBacksGroup = screen.getByRole('radiogroup', { name: '卡背' });
+  const cardBackChoices = within(cardBacksGroup).getAllByRole('radio');
+  expect(cardBackChoices).toHaveLength(8);
+  expect(cardBackChoices[0]?.textContent).toMatch(/卡背5.*使用中/);
+  expect(within(cardBacksGroup).queryByText('卡背9')).toBeNull();
+
+  expect(document.querySelector('.settings-picker')).toBeNull();
+  expect(screen.getAllByRole('button', { name: /查看全部/ })).toHaveLength(3);
+
+  fireEvent.click(within(framesGroup.closest('section')!).getByRole('button', { name: /查看全部/ }));
+  const dialog = await screen.findByRole('dialog', { name: '头像框' });
+  expect(within(dialog).getAllByRole('radio')).toHaveLength(11);
+  expect(within(dialog).getByRole('radio', { name: /框9/ })).toBeTruthy();
+  expect(within(dialog).getByText('头像框会叠加在头像外圈，房间内所有人可见。')).toBeTruthy();
+});
+
+it('hides the show-all link when every mobile shortcut fits in the two rows', async () => {
+  stubCompactViewport();
+  stubCatalogs();
+  renderSettings({ ...profile, avatarFrameId: 'frame_gold', bubbleThemeId: 'bubble_gold', cardBackId: 'back_dusk' }, vi.fn());
+
+  const framesGroup = await screen.findByRole('radiogroup', { name: '头像框' });
+  expect(within(framesGroup).getAllByRole('radio')[0]?.textContent).toMatch(/金边.*使用中/);
+  const themesGroup = screen.getByRole('radiogroup', { name: '气泡主题' });
+  expect(within(themesGroup).getAllByRole('radio')[0]?.textContent).toMatch(/花边信纸.*使用中/);
+  const cardBacksGroup = screen.getByRole('radiogroup', { name: '卡背' });
+  expect(within(cardBacksGroup).getAllByRole('radio')[0]?.textContent).toMatch(/暮色.*使用中/);
+  expect(screen.queryByRole('button', { name: /查看全部/ })).toBeNull();
+});

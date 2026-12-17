@@ -1,4 +1,3 @@
-import { CompactGroup } from '../../shared/ui/CompactControls';
 import { LayoutDashboard } from 'lucide-react';
 import { setLobbyView, useLobbyView, type LobbyView } from '../lobby/lobbyView';
 
@@ -13,8 +12,7 @@ const LOBBY_VIEW_DESCRIPTION: Record<LobbyView, string> = {
 
 export function LobbyViewSettings() {
   const view = useLobbyView();
-  return <CompactGroup title={<><LayoutDashboard size={16} />默认大厅</>} summary={LOBBY_VIEW_OPTIONS.find(option => option.value === view)?.label}>
-  <section className="settings-section lobby-view-settings" aria-labelledby="settings-lobby-view-title">
+  return <section className="settings-section lobby-view-settings" aria-labelledby="settings-lobby-view-title">
     <div className="settings-inline-row">
       <div className="settings-inline-row__copy">
         <div className="settings-section__heading"><h3 id="settings-lobby-view-title"><LayoutDashboard size={16} />默认大厅界面</h3></div>
@@ -28,5 +26,5 @@ export function LobbyViewSettings() {
         </button>)}
       </div>
     </div>
-  </section></CompactGroup>;
+  </section>;
 }

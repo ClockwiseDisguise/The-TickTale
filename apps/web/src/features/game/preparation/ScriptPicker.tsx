@@ -121,7 +121,7 @@ export function ScriptPicker(props: PickerProps) {
               remove={id => updatePins(pinned.filter(item => item !== id))} />
             {!complete && library && <p className="muted">剧本库已更新，请重新打开设置。</p>}
             <p className="muted">{pinned.length === 6 ? '常用已满，移出后可从收藏添加。'
-              : otherFavorites.length ? '从收藏添加' : '可在「全部剧本」收藏更多剧本。'}</p>
+              : otherFavorites.length ? '从收藏添加' : '在「全部剧本」收藏更多剧本后，可以添加到常用。'}</p>
             {otherFavorites.map(option => <div className="pick-line" key={option.id}>
               <img src={option.icon} alt="" /><span>{option.name}</span>
               <button type="button" className="icon-button" aria-label={'加入常用' + option.name}

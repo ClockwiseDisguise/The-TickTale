@@ -5,12 +5,15 @@ import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { simulationResponseSchema, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { http } from '../../shared/network';
-import { saveSession } from '../../shared/session';
+import { saveSession, SESSION_KEY, readSessionProfile } from '../../shared/session';
 import { replaceView } from '../../shared/viewHistory';
 import type { UserProfile } from '../../shared/types';
 import { actorStorageKey, SimulationSession } from './session';
 import { loadSimulationWorkspace } from '../lobby/preloadPages';
 import { notify } from '../../shared/ui/useToast';
+import { AppHeader } from '../../app/shell/AppHeader';
+import { Modal } from '../../shared/ui/Modal';
+import { remoteLogout } from '../account/remoteTransport';
 
 type WorkspaceView = Awaited<ReturnType<typeof loadSimulationWorkspace>>['default'];
 
@@ -26,9 +29,20 @@ type Mode = 'choose' | 'manual' | 'live-storytelling';
 export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(): void; initialMode?: Mode }) {
   const [mode, setMode] = useState(initialMode);
   const live = mode === 'live-storytelling';
+  const [profile] = useState(readSessionProfile);
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  async function logout() {
+    try {
+      await remoteLogout();
+      try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Cookie logout remains authoritative. */ }
+      if (typeof BroadcastChannel !== 'undefined') { const channel = new BroadcastChannel('ticktale-auth'); channel.postMessage('logout'); channel.close(); }
+      location.hash = 'login';
+    } catch (failure) { notify(failure instanceof Error ? failure.message : '退出失败，请重试', 'error'); }
+    setLogoutOpen(false);
+  }
   function enter(owner: UserProfile, state: SimulationState, Workspace: WorkspaceView) {
     if (state.mode !== (live ? 'live-storytelling' : 'manual')) throw new Error('对局模式不匹配，请重新进入。');
     setLoaded({ owner, Workspace, session: new SimulationSession(state, execute, live ? state.hostId : savedActor(owner.id, state)) });
@@ -77,6 +91,8 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
   }, [attempt, mode, loaded]);
   if (mode === 'choose') {
     return <div className="account-shell">
+      <AppHeader profile={profile} onHome={onLeave} onProfile={() => { location.hash = 'profile'; }} onSettings={() => { location.hash = 'settings'; }}
+        onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
       <main className="account-main identity-page">
         <button type="button" className="back-link" onClick={onLeave}><ArrowLeft size={16} />返回大厅</button>
         <div className="center-heading"><h1>说书助手</h1><p>现场主持，或独自推演。</p></div>
@@ -90,6 +106,7 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
         </div>
         <p className="identity-note"><ShieldCheck size={15} />两种模式分别保存进度。</p>
       </main>
+      {logoutOpen && <Modal title="确认退出登录？" onClose={() => setLogoutOpen(false)} footer={<><button type="button" className="button button--ghost" onClick={() => setLogoutOpen(false)}>取消</button><button type="button" className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>确认退出当前账号？</p></Modal>}
     </div>;
   }
   if (!loaded && !error) return <main className="loading-screen"><LoadingDots label="正在准备说书助手…" /></main>;

@@ -29,7 +29,7 @@ function ThemeSettings() {
 
 function MotionSettings() {
   const enabled = useReduceMotionPreference() === 'on';
-  return <section className="settings-section settings-inline-row" aria-labelledby="settings-motion-title">
+  return <section className="settings-section settings-inline-row motion-settings" aria-labelledby="settings-motion-title">
     <div className="settings-inline-row__copy">
       <div className="settings-section__heading"><h3 id="settings-motion-title"><CircleSpeedLines size={16} />减少动态效果</h3></div>
       <p className="settings-section__note">开启后关闭页面过渡与动画；系统已开启减弱动效时始终生效。</p>

@@ -47,6 +47,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
   fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
   expect(screen.getByRole('button', { name: '说书辅助' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /真实账号，个人菜单/ })).toBeTruthy();
   expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '模拟对局' }));
   await act(async () => { await vi.dynamicImportSettled(); });
