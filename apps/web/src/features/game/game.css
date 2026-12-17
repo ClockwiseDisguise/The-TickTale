@@ -345,7 +345,7 @@
 }
 .seat-disconnected{
   background:#313a49;
-  color:var(--muted);
+  color:#fff8e1;
   border-radius:4px
 }
 .seat-selected{

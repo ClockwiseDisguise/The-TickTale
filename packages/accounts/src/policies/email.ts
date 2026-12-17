@@ -4,6 +4,7 @@ import { AccountError } from '../errors.js';
 const supportedDomains = new Set([
   'gmail.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'me.com', 'yahoo.com', 'proton.me',
   'qq.com', 'foxmail.com', '163.com', '126.com', 'yeah.net', 'sina.com', 'sohu.com', '139.com', '189.cn', 'aliyun.com',
+  'mail.ustc.edu.cn', 'ustc.edu.cn', 'ustc.edu',
 ]);
 
 // 先按原文匹配 ASCII 字符集再转小写，避免 Unicode 近形字被折成合法地址。

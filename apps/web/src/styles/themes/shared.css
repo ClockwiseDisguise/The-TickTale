@@ -236,6 +236,12 @@ html body .game-app[data-sky] .game-sky__night{background:var(--dawn)}
 html body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
  background-color:var(--frame);color:var(--frame-ink);border-color:#fff2c812;--text:var(--frame-ink);--muted:#d6d2c8;--subtle:#c9c1b2;--gold:#edcd93;--gold-bright:#f1d39e;--success:#a5d9c3;--line:#505961;--blue:#b9d3de
 }
+/* The banner hangs under that dark bar but paints its own light surface, so it must not inherit the bar's light inks. */
+html[data-theme=light] body .selection-banner{
+ --text:var(--ink1);--muted:var(--ink2);--gold-bright:var(--hot);
+ & strong{color:var(--text)}
+ & small{color:var(--muted)}
+}
 html body .game-app[data-sky] .room-heading :is(h1,.room-code,.icon-button){color:var(--frame-ink)}
 html body .game-app[data-sky] .game-tabs .tab-indicator{background-color:var(--sheet)}
 html body .game-app[data-sky] .game-tabs .tab-indicator:after{background:var(--metal)}
