@@ -747,13 +747,15 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   </div> : undefined;
   const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
+  const guestGuide = exitGuest && snapshot.phase === 'setup' && !snapshot.rolesDealt && !selection
+    && <GuestGuide snapshot={snapshot} openSettings={toggleSettings} />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
   return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={settings}
+      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={dynamicTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
@@ -763,7 +765,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
-        <div className="room-heading__meta">{roomMeta}</div>
+        <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
@@ -820,7 +822,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
           <div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
             aria-labelledby={isCompactViewport || liveSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
             aria-label={isCompactViewport || liveSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
-            {exitGuest && <GuestGuide snapshot={snapshot} />}
             {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
               || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
               .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}

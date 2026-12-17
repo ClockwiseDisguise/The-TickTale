@@ -143,7 +143,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   const tools = live && <div className={guest ? 'guest-tools' : 'button-row'}>
     {!ended && <button type="button" className={guest ? undefined : 'button button--secondary'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
     <button type="button" className={guest ? undefined : 'button button--ghost'} disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
-    {guest && <GuestHelp />}
+    {guest && <GuestHelp snapshot={snapshot} />}
   </div>;
   return <div className="game-panel-body game-stack settings-panel">
     {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}

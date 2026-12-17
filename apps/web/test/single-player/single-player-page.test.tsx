@@ -92,15 +92,41 @@ it('only reveals the answer during a locked handoff and hides it on blur or revo
   expect(screen.queryByText('按住查看')).toBeNull();
 });
 
+it('游客教程只由用户开启，隐藏顶栏入口后仍可从体验说明打开', async () => {
+  history.replaceState({}, '', '/storyteller/');
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  localStorage.removeItem('ticktale.guest.hideTutorial');
+  const first = render(<StrictMode><GuestStorytellerPage /></StrictMode>);
+  const start = await screen.findByRole('button', { name: '新手教程' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByText('选一个故事开场')).toBeNull();
+  fireEvent.click(start);
+  fireEvent.click(screen.getByRole('button', { name: '下一步' }));
+  expect(screen.getByText('搭配自己的剧本')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '上一步' }));
+  expect(screen.getByText('选一个故事开场')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
+  fireEvent.click(screen.getByRole('button', { name: '隐藏新手教程入口' }));
+  expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
+  first.unmount();
+  render(<GuestStorytellerPage />);
+  const help = await screen.findByRole('button', { name: '体验说明' });
+  expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
+  fireEvent.click(help);
+  fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
+  expect(screen.getByText('选一个故事开场')).toBeTruthy();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByText('选一个故事开场')).toBeNull();
+  localStorage.removeItem('ticktale.guest.hideTutorial');
+  history.replaceState({}, '', '/');
+});
+
 it('游客入口只访问体验接口，不加载账号素材、好友、个人剧本或存档', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('heading', { name: '说书辅助 · 游客' });
-  expect(screen.queryByRole('button', { name: '收起引导' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '带我走一遍' }));
-  fireEvent.click(screen.getByRole('button', { name: '收起引导' }));
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   expect(screen.getByRole('searchbox', { name: '搜索角色' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭弹窗' }));
