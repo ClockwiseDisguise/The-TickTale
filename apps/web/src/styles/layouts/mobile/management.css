@@ -13,15 +13,25 @@
 .settings-appearance .settings-avatar-row { flex-direction: row; gap: 10px; align-items: center; }
 .settings-appearance :is(.settings-avatar-row, .settings-inline-row:has(.theme-options)) .settings-section__note { display: none; }
 .settings-appearance .settings-avatar-row__body { display: flex; }
-.settings-appearance .settings-picker {
-  width: 100%; min-height: 52px; border-top: 1px solid var(--compact-rule); border-radius: 0;
+.settings-appearance > .settings-section > .settings-section__note { display: none; }
+.settings-section__more {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0;
+  border: 0; background: none; color: var(--ink2); font-size: .8125rem; cursor: pointer;
 }
-.settings-picker > svg:first-child { color: var(--metal); }
-.settings-picker strong { font-weight: 500; margin-inline-end: auto; flex: none; }
-.settings-picker img { width: 34px; height: 34px; object-fit: contain; }
-.settings-picker > span:not(.framed-avatar) { color: var(--ink2); font-size: .8125rem; overflow-wrap: anywhere; }
+.settings-section__status + .settings-section__more { margin-left: 0; }
+.settings-section__more:is(:hover, :focus-visible) { color: var(--hot); }
+.settings-section__more > svg { flex: none; }
+.settings-appearance :is(.avatar-frame-options--compact, .card-back-options--compact) {
+  grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 0;
+}
+.settings-appearance .bubble-theme-options--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }
+.settings-appearance .bubble-theme-options--compact .bubble-theme-option__preview { overflow: visible; padding-block: 4px 10px; min-height: 68px; }
+.settings-appearance :is(.avatar-frame-options--compact, .bubble-theme-options--compact, .card-back-options--compact) > button {
+  padding: 6px 4px; gap: 4px;
+}
+.settings-appearance .card-back-options--compact .card-back-option__preview,
+.settings-appearance .card-back-options--compact .card-back-option__preview img { height: 48px; max-height: 48px; }
 .settings-catalog .settings-section { padding: 0; border: 0; }
-.settings-catalog .settings-section__heading h3 { display: none; }
 .settings-catalog :is(.card-back-options,.avatar-frame-options) { grid-template-columns: repeat(auto-fit, minmax(min(92px, 100%), 1fr)); }
 .settings-appearance .profile-visibility-options { width: auto; }
 .account-main .settings-body .profile-visibility-options button { white-space: nowrap; min-height: 32px; padding-block: 4px; }
@@ -91,21 +101,14 @@
 .invitation-rows td:last-child { grid-area: 2 / 2; }
 .admin-body .trace-results .admin-table__actions { grid-column: 2; text-align: end; }
 
-.settings-appearance .lobby-view-settings .settings-section__heading,
 .settings-appearance .lobby-view-settings .settings-section__note,
 .settings-appearance .mascot-settings .mascot-settings__note { display: none; }
-.settings-body .settings-appearance .compact-group > .game-disclosure__body > section { border: 0; padding: 0; }
-.settings-body .settings-appearance .lobby-view-settings .settings-inline-row { flex-direction: column-reverse; align-items: stretch; }
-.settings-appearance .lobby-view-settings .profile-visibility-options { display: grid; grid-template-columns: 1fr 1fr; }
+.settings-appearance .motion-settings .settings-section__note { display: none; }
+.settings-appearance .lobby-view-settings .profile-visibility-options { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 .settings-body .settings-appearance .mascot-settings .settings-inline-row { gap: 10px; }
 .settings-appearance .mascot-settings__controls { width: 100%; }
 .settings-appearance .mascot-settings__row { width: 100%; justify-content: space-between; }
 .settings-appearance .mascot-settings__row .profile-visibility-options { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
 .settings-appearance .mascot-settings__row button { padding-inline: 8px; }
-.settings-page .settings-appearance .compact-group .game-disclosure__title { display: flex; gap: 8px; align-items: center; }
-.settings-appearance .compact-group .game-disclosure__title svg { color: var(--metal); }
 .settings-appearance .settings-section__heading > h3 { font-weight: 500; font-size: .875rem; }
-.settings-appearance .settings-picker > strong { display: inline-flex; gap: 8px; align-items: center; }
-.settings-appearance .settings-picker > strong svg { color: var(--metal); }
-.settings-body .settings-appearance .settings-picker > .framed-avatar { margin-left: auto; }
 .admin-page .admin-search input::placeholder { font-size: .8125rem; }

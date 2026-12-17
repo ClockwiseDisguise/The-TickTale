@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronRight, Ellipsis } from 'lucide-react';
 import { compactViewportQuery, useViewportMatch } from '../useViewportMatch';
 import { Disclosure } from './Disclosure';
+import { LoadingDots } from './LoadingDots';
 import { Modal } from './Modal';
 
 /** Keep controls mounted while folded, including unfinished form fields. */
@@ -39,18 +40,46 @@ export function CompactOptions({ label, value, options, change }: {
   </div>;
 }
 
-export function CompactPicker({ title, icon, current, preview, children, busy }: {
-  title: string; icon: ReactNode; current: string; preview?: ReactNode; children: ReactNode; busy?: boolean;
+export function compactCatalogOrder<T>(options: readonly T[], isSelected: (option: T) => boolean, limit: number): T[] {
+  const selectedIndex = options.findIndex(isSelected);
+  const selectedOption = selectedIndex > 0 ? options[selectedIndex] : undefined;
+  const ordered = selectedOption === undefined
+    ? options
+    : [selectedOption, ...options.slice(0, selectedIndex), ...options.slice(selectedIndex + 1)];
+  return ordered.slice(0, limit);
+}
+
+export function CompactPicker({ title, icon, note, busy, loadingLabel, error, onRetry, total, capacity, renderOptions }: {
+  title: string; icon: ReactNode; note: string; busy?: boolean; loadingLabel: string; error: string; onRetry(): void;
+  total?: number; capacity: number; renderOptions(compact: boolean): ReactNode;
 }) {
   const compact = useViewportMatch(compactViewportQuery);
   const [open, setOpen] = useState(false);
-  if (!compact) return <>{children}</>;
+  const titleId = useId();
+  const ready = !error && total !== undefined;
+  const hasMore = compact && ready && total > capacity;
   return <>
-    <button type="button" className="compact-link settings-picker" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-      <strong>{icon}{title}</strong>{preview}<span>{current}</span><ChevronRight size={16} />
-    </button>
-    {open && <Modal title={title} onClose={() => setOpen(false)} dismissible={!busy}>
-      <div className="settings-catalog">{children}</div>
+    <section className="settings-section" aria-labelledby={titleId}>
+      <div className="settings-section__heading">
+        <h3 id={titleId}>{icon}{title}</h3>
+        {busy && <span className="settings-section__status" role="status">正在保存…</span>}
+        {hasMore && <button type="button" className="settings-section__more" aria-haspopup="dialog" aria-expanded={open}
+          onClick={() => setOpen(true)}>查看全部<ChevronRight size={14} /></button>}
+      </div>
+      <p className="settings-section__note">{note}</p>
+      {error
+        ? <div className="records-message" role="alert"><p>{error}</p><button type="button" className="button button--secondary" onClick={onRetry}>重新加载</button></div>
+        : total === undefined
+          ? <LoadingDots label={loadingLabel} />
+          : renderOptions(compact)}
+    </section>
+    {compact && open && <Modal title={title} onClose={() => setOpen(false)} dismissible={!busy}>
+      <div className="settings-catalog">
+        <div className="settings-section">
+          <p className="settings-section__note">{note}</p>
+          {renderOptions(false)}
+        </div>
+      </div>
     </Modal>}
   </>;
 }
