@@ -5,8 +5,11 @@
 .nomination-hand { transform-origin: 0 0; transition: transform 650ms cubic-bezier(.16, 1, .3, 1); filter: drop-shadow(0 1px 1px #101b2c66); }
 .nomination-actor { color: var(--blue); }
 .nomination-target { color: var(--danger); }
-.seat-ring .game-seat--nominator { border-color: var(--blue); }
-.seat-ring .game-seat--nominee { border-color: var(--danger); outline: 1px solid var(--danger); outline-offset: 3px; }
+/* 提名双方沿用同一圈金属边，长短指针区分身份。 */
+.seat-ring .seat-position > :is(.game-seat--nominator, .game-seat--nominee):not(.game-seat--eligible, .game-seat--selected, .game-seat--me) {
+  border-color: var(--metal);
+  box-shadow: 0 0 0 1px var(--metal), 0 2px 8px color-mix(in srgb, var(--metal) 24%, transparent);
+}
 .seat-ring .game-seat--voting { animation: none; outline: 2px solid var(--gold-bright); outline-offset: 5px; }
 .seat-ring .seat-vote { display: grid; place-items: center; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .seat-vote > img { width: 56%; height: 64%; object-fit: contain; filter: drop-shadow(0 2px 2px #0006); }
