@@ -182,7 +182,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .game-seat--dead { background: #acb8b0; opacity: .7; }
 .game-seat--me { border-color: var(--seat-self-rim, #ffe3a6); box-shadow: 0 0 12px 3px var(--seat-self-glow, #ffd080aa); }
 :is(.seat-ring, .round-options) .game-seat--eligible:not(:disabled):not(.game-seat--selected) {
-  background: #e5fff5;
+  background: var(--seat-eligible-fill, #e5fff5);
   border-color: var(--seat-eligible-rim, #a0ffe7);
   box-shadow: 0 0 7px 2px var(--seat-eligible-glow, #8cffe6d9), 0 0 20px 5px var(--seat-eligible-halo, #52dfc6a6), 0 5px 12px #031a2660;
 }

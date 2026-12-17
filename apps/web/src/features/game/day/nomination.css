@@ -7,10 +7,11 @@
 .nomination-target { color: var(--danger); }
 /* 提名双方沿用同一圈金属边，长短指针区分身份。 */
 .seat-ring .seat-position > :is(.game-seat--nominator, .game-seat--nominee):not(.game-seat--eligible, .game-seat--selected, .game-seat--me) {
-  border-color: var(--metal);
-  box-shadow: 0 0 0 1px var(--metal), 0 2px 8px color-mix(in srgb, var(--metal) 24%, transparent);
+  --rim-color: var(--seat-nomination-rim, var(--metal));
+  border-color: var(--rim-color);
+  box-shadow: 0 0 0 1px var(--rim-color), 0 2px 8px color-mix(in srgb, var(--rim-color) 24%, transparent);
 }
-.seat-ring .game-seat--voting { animation: none; outline: 2px solid var(--gold-bright); outline-offset: 5px; }
+.seat-ring .game-seat--voting { animation: none; outline: 2px solid var(--seat-counting-rim, var(--gold-bright)); outline-offset: 5px; }
 .seat-ring .seat-vote { display: grid; place-items: center; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .seat-vote > img { width: 56%; height: 64%; object-fit: contain; filter: drop-shadow(0 2px 2px #0006); }
 .seat-ring .game-seat:has(.seat-vote) > :is(.role-icon, .seat-monogram, .seat-avatar-default, img) { opacity: .25; }
