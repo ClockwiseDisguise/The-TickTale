@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ownDayAbilityKinds } from '../../src/features/game/day/DayAbilityCard';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import type { BeginSelection } from '../../src/features/game/selection/types';
