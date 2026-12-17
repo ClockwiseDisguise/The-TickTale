@@ -108,13 +108,6 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 .live-show button:hover { filter: brightness(1.16); }
 .action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
 .action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
-.action-deck__toolbar:has(.live-step-controls) {
-  container: action-toolbar / inline-size;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.live-step-controls { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
-.action-deck .action-deck__toolbar .live-step-controls + .action-deck__return { margin-inline-start: 0; }
 .live-step-next, .live-show > button.live-step-next {
   display: inline-flex;
   align-items: center;
@@ -131,31 +124,6 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 }
 .live-step-next:disabled { opacity: .5; cursor: not-allowed; }
 .live-step-next span { max-width: 5em; overflow: hidden; text-overflow: ellipsis; }
-.action-deck__toolbar .live-step-next { min-height: 30px; font-size: .8125rem; }
-.action-deck__toolbar .live-step-next span { display: none; }
-@container action-toolbar (max-width: 550px) {
-  .action-deck__toolbar:has(.live-step-next) .action-deck__paging { gap: 4px; }
-  .action-deck__toolbar:has(.live-step-next) .action-deck__paging svg,
-  .live-step-controls .live-step-next svg { display: none; }
-}
-@container action-toolbar (max-width: 480px) {
-  .action-deck__toolbar:has(.live-step-controls) .action-deck__paging { gap: 4px; }
-  .action-deck__toolbar:has(.live-step-controls) .action-deck__paging svg { display: none; }
-  .action-deck .action-deck__toolbar:has(.live-step-controls) .button,
-  .live-step-controls .live-step-next { padding-inline: 6px; gap: 4px; }
-  .live-step-controls:has(.live-step-next) .live-step-toggle span { display: none; }
-}
-@container action-toolbar (max-width: 355px) {
-  .live-step-controls .live-step-toggle span { display: none; }
-  .action-deck .action-deck__toolbar .live-step-controls .live-step-toggle { min-width: 36px; }
-  .action-deck__toolbar:has(.live-step-next) .action-deck__paging .button { font-size: 0; width: 32px; }
-  .action-deck__toolbar:has(.live-step-next) .action-deck__paging .button > svg { display: block; }
-}
-@container action-toolbar (max-width: 320px) {
-  .action-deck__toolbar .live-step-controls { gap: 3px; }
-  .action-deck__toolbar .live-step-controls .live-step-next { width: 34px; font-size: 0; gap: 0; }
-  .live-step-controls .live-step-next svg { display: block; }
-}
 @container live-display (max-width: 420px) {
   .live-step-next span { display: none; }
   .live-show > button.live-transfer { padding: 0; gap: 3px; }

@@ -160,7 +160,7 @@ it('stops live follow on each delivery across roles and never submits a decision
   const footer = button('按住给 1 号看').closest('footer')!;
   expect(within(footer).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent))
     .toEqual(['交给玩家操作', '按住给 1 号看', '下一步']);
-  expect(button('停止自动').closest('footer')).toBeNull();
+  expect(screen.queryByRole('button', { name: /停止自动|恢复自动/ })).toBeNull();
   const back = () => screen.getByRole('button', { name: /回到当前行动/ }) as HTMLButtonElement;
   expect(back().disabled).toBe(true);
   expect(screen.getByText('1 / 2')).toBeTruthy();
@@ -170,32 +170,27 @@ it('stops live follow on each delivery across roles and never submits a decision
   expect(screen.getByText('2 / 2')).toBeTruthy();
   fireEvent.click(button('上一张'));
   expect(back().disabled).toBe(false);
-  expect(button('停止自动')).toBeTruthy();
   fireEvent.click(back());
   expect(screen.getByText('2 / 2')).toBeTruthy();
   expect(back().disabled).toBe(true);
   expect(button('按住给 1 号看')).toBeTruthy();
   fireEvent.click(button('下一步'));
   expect(button('按住给 2 号看')).toBeTruthy();
-  fireEvent.click(button('停止自动'));
   fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
-  expect(button('恢复自动')).toBeTruthy();
+  expect(back().disabled).toBe(false);
   fireEvent.click(back());
   expect(button('按住给 2 号看')).toBeTruthy();
-  expect(button('恢复自动')).toBeTruthy();
   fireEvent.click(button('下一步'));
   expect(screen.getByRole('tab', { name: '僧侣', selected: true })).toBeTruthy();
   view.rerender(live([first, repeat, second, { ...active, status: 'done' }, { ...active, id: 'last', groupId: 'fourth-role', roleId: 'Imp' }]));
-  expect(screen.getByRole('tab', { name: '僧侣', selected: true })).toBeTruthy();
-  expect(back().disabled).toBe(false);
-  fireEvent.click(back());
   expect(screen.getByRole('tab', { name: '小恶魔', selected: true })).toBeTruthy();
   expect(back().disabled).toBe(true);
-  fireEvent.click(button('恢复自动'));
-  expect(screen.getByRole('tab', { name: '小恶魔', selected: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
   const group = { groupId: 'fourth-role', roleId: 'Imp' };
   view.rerender(live([first, repeat, second, receipt('a', 3, { ...group, cardRecipientId: 's3' }),
     receipt('b', 4, { ...group, cardRecipientId: 's4' })]));
+  expect(screen.getByRole('tab', { name: '占卜师', selected: true })).toBeTruthy();
+  fireEvent.click(back());
   expect(screen.getByRole('tabpanel').textContent).toContain('请分别告知以下玩家');
   expect(button('按住给 3 号看')).toBeTruthy();
   expect(button('按住给 4 号看')).toBeTruthy();
