@@ -81,7 +81,7 @@ it('Leviathan lets a living Ravenkeeper choose and learn without dying', async (
   expect(h.state.journal.entries.some(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === 2 && entry.event.actualMessage.type === 'playerRole')).toBe(true);
 });
 it('Leviathan gives a living Sage truthful killer information without a death event', async () => {
-  const h = fixture('leviathan', [[2], {type: 'demonKillerAmongTwo', players: [{seat: 1}, {seat: 3}]}], [sage], ['leviathan', 'sage', 'plain', 'minion', 'plain']);
+  const h = fixture('leviathan', [[2], {type: 'demonKillerAmongTwo', trigger: 'selection', players: [{seat: 1}, {seat: 3}]}], [sage], ['leviathan', 'sage', 'plain', 'minion', 'plain']);
   await h.night(); expect(h.state.players[1]!.alive).toBe(true); expect(h.ctx().history.deaths).toHaveLength(0);
   expect(h.state.journal.entries.some(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === 2 && entry.event.actualMessage.type === 'demonKillerAmongTwo')).toBe(true);
 });

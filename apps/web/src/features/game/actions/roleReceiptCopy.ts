@@ -84,7 +84,11 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       return `已向${actor}回答：${answers[answer]}。`;
     }
     case 'jugglerCount': return viewer === 'storyteller' ? `已告知${actor}：昨天共猜对 ${count} 组。` : `你得知昨天猜测正确的数量为 ${count}：`;
-    case 'demonKillerAmongTwo': return viewer === 'storyteller' ? `已告知${actor}：杀死贤者的恶魔在${targets}之中。` : '你得知杀死你的恶魔在以下两名玩家之中：';
+    case 'demonKillerAmongTwo':
+      if (message?.type === 'demonKillerAmongTwo' && message.trigger === 'selection') {
+        return viewer === 'storyteller' ? told(`选中贤者的恶魔在${targets}之中`) : '你得知选中你的恶魔在以下两名玩家之中：';
+      }
+      return viewer === 'storyteller' ? `已告知${actor}：杀死贤者的恶魔在${targets}之中。` : '你得知杀死你的恶魔在以下两名玩家之中：';
     case 'balloonistPlayer': return viewer === 'storyteller' ? `已告知${actor}：${target}。` : '你今晚得知的玩家是：';
     case 'wokeCount': return viewer === 'storyteller' ? `已告知${actor}：所选两人中有 ${count} 人因自身能力醒来。` : `你得知${targets || '所选两名玩家'}中因自身能力醒来的人数为 ${count}：`;
     case 'noblePlayers': return told('以下三名玩家中恰有一名邪恶玩家');

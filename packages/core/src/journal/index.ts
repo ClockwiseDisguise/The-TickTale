@@ -60,7 +60,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('artistAnswer'), question: z.string().min(1).max(4096), answer: z.enum(['yes', 'no', 'unknown']) }),
     z.strictObject({ type: z.literal('savantStatements'), statements: z.tuple([z.string().min(1).max(4096), z.string().min(1).max(4096)]) }),
     z.strictObject({ type: z.literal('jugglerCount'), count: z.number().int().min(0).max(5) }),
-    z.strictObject({ type: z.literal('demonKillerAmongTwo'), players: z.tuple([ref, ref]) }),
+    z.strictObject({ type: z.literal('demonKillerAmongTwo'), players: z.tuple([ref, ref]), trigger: z.literal('selection').optional() }),
     z.strictObject({ type: z.literal('madness'), source: z.literal('cerenovus'), role, untilDawn: z.number().int().nonnegative() }),
     z.strictObject({type:z.literal('identity'),role,alignment}),
     z.strictObject({ type: z.literal('wokeCount'), count: z.number().int().min(0).max(2) }),

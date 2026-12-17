@@ -11,7 +11,7 @@ async function killed(ctx: PluginContext, event: DeathEvent): Promise<void> {
   }
   return learnKiller(ctx, event.sourceSeat);
 }
-async function learnKiller(ctx: PluginContext, sourceSeat: number): Promise<void> {
+async function learnKiller(ctx: PluginContext, sourceSeat: number, trigger: 'death' | 'selection' = 'death'): Promise<void> {
   const killer = ctx.players.find(player => player.seat === sourceSeat);
   if (!killer) return;
   return ctx.action.run('deathInformation', async () => {
@@ -23,7 +23,8 @@ async function learnKiller(ctx: PluginContext, sourceSeat: number): Promise<void
       for (let second = first + 1; second < ctx.players.length; second++) {
         const a = ctx.players[first]!; const b = ctx.players[second]!;
         const containsCandidate = candidates.has(a.seat) || candidates.has(b.seat);
-        const message: GameInformation = { type: 'demonKillerAmongTwo', players: [informationRef(a), informationRef(b)] };
+        const message: GameInformation = { type: 'demonKillerAmongTwo', players: [informationRef(a), informationRef(b)],
+          ...(trigger === 'selection' ? { trigger } : {}) };
         messages.push(message);
         if (containsCandidate) truthful.push(message);
       }
@@ -35,7 +36,7 @@ async function learnKiller(ctx: PluginContext, sourceSeat: number): Promise<void
 }
 export const sage = defineCharacter('sage', '贤者', { team: 'townsfolk', order: 232, actsWhileDead: true, hooks: {
   onDeath: killed,
-  onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnKiller(ctx, event.source.seat);},
+  onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnKiller(ctx, event.source.seat, 'selection');},
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.sagePending; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.sagePending; }); },
   onNightSchedule: view => typeof view.state.sagePending !== 'number' ? [] : [{ order: 232, action: async ctx => {

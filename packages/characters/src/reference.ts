@@ -54,7 +54,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'artistAnswer': return `问题「${message.question}」的答案：${{ yes: '是', no: '否', unknown: '我不知道' }[message.answer]}。`;
     case 'savantStatements': return `第一条：${message.statements[0]}；第二条：${message.statements[1]}。`;
     case 'jugglerCount': return `你的公开猜测中有 ${message.count} 次正确。`;
-    case 'demonKillerAmongTwo': return `${message.players.map(player => name(player.seat)).join('与')}中有一人是杀死你的恶魔。`;
+    case 'demonKillerAmongTwo': return `${message.players.map(player => name(player.seat)).join('与')}中有一人是${message.trigger === 'selection' ? '选中' : '杀死'}你的恶魔。`;
     case 'madness': return `洗脑师要求你疯狂地证明自己是${roleName(message.role)}，直到第 ${message.untilDawn} 天黎明；否则你可能被处决。`;
     case 'identity': return `你的角色是${roleName(message.role)}，阵营为${faction(message.alignment)}。`;
     case 'wokeCount': return `你选择的玩家中有 ${message.count} 人在当晚因自身能力被唤醒。`;

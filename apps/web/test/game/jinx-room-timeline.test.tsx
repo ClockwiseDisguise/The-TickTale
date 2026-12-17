@@ -10,6 +10,7 @@ import { journalRoleId } from '../../src/features/game/journal/journalRendering'
 import { projectSnapshot } from '../../src/features/game/adapter/projectSnapshot';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../../src/features/game/actions/storytellerTimeline';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { receiptCopy } from '../../src/features/game/actions/roleReceiptCopy';
 import { mapGameSnapshot } from '../../../server/src/application/rooms/view-mapper';
 import { networkSnapshot, room } from '../fixtures/snapshots';
 
@@ -49,6 +50,55 @@ async function session(roles: string[], extra: string[], setupChoices?: Map<numb
 }
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
+
+it.each([['farmer', '农夫'], ['banshee', '报丧女妖'], ['ravenkeeper', '守鸦人'], ['sage', '贤者']])(
+  '利维坦命中 %s，分开回看选择与后续行动，恶魔不收到目标的私信', async (role, name) => {
+    const { game, answer, own, next, read } = await session([role, 'soldier', 'slayer', 'goblin', 'leviathan'], []);
+    try {
+      for (const type of ['enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
+      const night = game.dispatch({ type: 'enterNight' }, host);
+      await answer([1]);
+      await answer({ confirmed: true });
+      if (role === 'farmer' || role === 'ravenkeeper') {
+        await next();
+        if (role === 'farmer') expect(mapGameSnapshot(game.snapshot(host))!.decisions[0]!.candidates).toEqual([2, 3]);
+        await answer([2]);
+      }
+      if (role === 'ravenkeeper' || role === 'sage') {
+        await next();
+        const plan = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.informationPlan!.plan;
+        const option = plan.options.find(item => item.message.type === 'playerRole'
+          || (item.message.type === 'demonKillerAmongTwo' && item.message.players[0].seat === 4))!;
+        await answer({ planId: plan.id, revision: plan.revision, optionId: option.id });
+      }
+      await night;
+      const { log, groups } = read();
+      expect(groups.find(group => group.label === '利维坦')?.cards[0]?.action.targets).toEqual(['1']);
+      expect(log.join('')).toContain('按与' + name + '的相克规则选择了1号');
+      expect(own(5, 'N2')).toEqual([{ type: 'selection', seats: [1], roles: [] }]);
+      for (const seat of [3, 4]) expect(own(seat, 'N2')).toEqual([]);
+      expect(game.state.players[0]!.alive).toBe(role !== 'banshee');
+      if (role === 'banshee') {
+        expect(log.join('')).toMatch(/1号.*死亡并触发报丧女妖的能力/);
+        const publicLog = game.journalPage({ kind: 'player', seat: 3 }, { afterOffset: 0, epoch: 'initial', limit: 500 });
+        expect(publicLog.entries.map(entry => entry.event)).toContainEqual(expect.objectContaining({
+          type: 'ability.announced', fact: { key: 'banshee.activation', seat: 1, value: true },
+        }));
+      } else if (role === 'farmer') {
+        expect(own(2, 'N2')).toMatchObject([{ message: { type: 'identity', role: 'farmer' } }]);
+        expect(own(1, 'N2')).toEqual([]);
+      } else if (role === 'ravenkeeper') {
+        expect(own(1, 'N2')).toMatchObject([{ seats: [2] }, { message: { type: 'playerRole', player: { seat: 2 }, role: 'soldier' } }]);
+      } else {
+        expect(own(1, 'N2')).toMatchObject([{ message: { type: 'demonKillerAmongTwo', players: [{ seat: 4 }, { seat: 5 }] } }]);
+        const receipt = groups.flatMap(group => group.cards).find(card => card.action.information?.messageType === 'demonKillerAmongTwo')!;
+        expect(receiptCopy(receipt.action, 'player')).toContain('选中你的恶魔');
+        expect(receiptCopy(receipt.action, 'storyteller')).toContain('选中贤者的恶魔');
+        expect(log.join('')).toContain('选中自己的恶魔');
+      }
+    } finally { game.close(); }
+  });
+
 it('魔术师在场时恶魔看到两侧邻座，确认内容和实际收信均不标注提线木偶', async () => {
   const { game, answer, own, next } = await session(['mayor', 'marionette', 'imp', 'slayer', 'magician', 'soldier', 'virgin'],
     ['saint', 'chef', 'monk', 'butler'], new Map([[2, { disguise: 'saint' }]]));

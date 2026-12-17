@@ -8,7 +8,8 @@ async function succeed(ctx: PluginContext): Promise<void> {
   await ctx.action.run('succession', async () => {
     const candidates: PlayerRef[] = [];
     for (const player of ctx.players) {
-      if (player.alive && (await ctx.registration.identity(player, 'alignment', 'selectedRole')).alignment === 'good') candidates.push(playerRef(player));
+      if (player.alive && player.seat !== ctx.self.seat && player.role !== 'farmer'
+        && (await ctx.registration.identity(player, 'alignment', 'selectedRole')).alignment === 'good') candidates.push(playerRef(player));
     }
     if (!candidates.length) { ctx.action.resolve({ outcome: 'noChange' }); return; }
     const [target] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '农夫：选择一名存活的善良玩家变成农夫', candidates, count: { min: 1, max: 1 } });

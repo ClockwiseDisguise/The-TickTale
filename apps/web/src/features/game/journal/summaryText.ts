@@ -98,7 +98,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'artistAnswer': return `问题「${message.question}」的答案是「${artistAnswerLabel(message.answer)}」`;
     case 'savantStatements': return `第一条「${message.statements[0]}」，第二条「${message.statements[1]}」`;
     case 'jugglerCount': return `公开猜测中有${message.count}次正确`;
-    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是杀死${isSelf ? '你' : '自己'}的恶魔`;
+    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是${message.trigger === 'selection' ? '选中' : '杀死'}${isSelf ? '你' : '自己'}的恶魔`;
     case 'madness': return isSelf
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
