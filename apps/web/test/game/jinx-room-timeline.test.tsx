@@ -63,6 +63,51 @@ async function session(roles: string[], extra: string[], setupChoices?: Map<numb
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
 
+it.each(['goon', 'ogre', 'politician', 'cultleader'])('麻脸巫婆变成邪恶 %s 后不能因自身能力转善', async role => {
+  const { game, read, answer, own } = await session(['pithag', role === 'goon' ? 'monk' : 'artist', 'soldier', 'slayer', 'leviathan'], [role]);
+  try {
+    for (const type of ['enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer({ seats: [1], role });
+    await answer({ confirmed: true });
+    if (role === 'goon' || role === 'ogre') {
+      await answer([role === 'goon' ? 1 : 2]);
+      await answer({ confirmed: true });
+    }
+    await night;
+    if (role === 'politician') {
+      await game.dispatch({ type: 'enterDay' }, host);
+      await game.dispatch({ type: 'storytellerKill', target: 5 }, host);
+      expect(read().log.join('')).toContain('善良阵营获胜');
+    }
+    expect(game.state.players[0]).toMatchObject({ role, alignment: 'evil' });
+    expect(own(1, 'N2')).toContainEqual({ type: 'information', message: { type: 'identity', role, alignment: 'evil' } });
+    expect(own(3, 'N2')).toEqual([]);
+    expect(read().log.filter(text => text.includes('不能通过自身能力转为善良'))).toHaveLength(1);
+  } finally { game.close(); }
+});
+
+it.each(['spy', 'evil', 'good'])('食人魔选择间谍或陌客时的登记与私信 %s', async reading => {
+  const { game, read, answer, own } = await session(reading === 'spy'
+    ? ['ogre', 'spy', 'poppygrower', 'soldier', 'virgin', 'leviathan']
+    : ['ogre', 'recluse', 'soldier', 'baron', 'leviathan'], []);
+  try {
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer([2]);
+    await answer({ confirmed: true });
+    if (reading !== 'spy') await answer({ alignment: reading });
+    await night;
+    expect(game.state.players[0]!.alignment).toBe(reading === 'good' ? 'good' : 'evil');
+    expect(own(1, 'N1')).toMatchObject(reading === 'evil'
+      ? [{ seats: [2] }, { message: { type: 'identity', role: 'ogre', alignment: 'evil' } }] : [{ seats: [2] }]);
+    expect(own(2, 'N1')).toEqual([]);
+    const log = read().log.join('');
+    if (reading === 'spy') expect(log).toMatch(/选择2号.*作为朋友.*间谍.*登记为邪恶.*转为邪恶/);
+    if (reading === 'evil') expect(log).toMatch(/选择2号.*作为朋友.*陌客.*登记为邪恶.*获知自己的阵营/);
+    if (reading === 'good') expect(log).not.toContain('登记为邪恶');
+  } finally { game.close(); }
+});
+
 it.each(['clockmaker', 'king'])('%s 实际收信与说书人的相克判定分离', async role => {
   const clock = role === 'clockmaker';
   const { game, read, answer, next, own } = await session(clock

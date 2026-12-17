@@ -680,6 +680,19 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
 
   const choiceEvents = entries.flatMap(entry =>
     entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' ? [entry.event] : []);
+  if (reader.storyteller && start?.role === 'ogre' && start.abilityKey === 'friend') {
+    const selected = eventOf(entries, 'choice.made')?.selection;
+    const friend = selected && 'seats' in selected ? selected.seats[0] : undefined;
+    const rule = eventsOf(entries, 'interaction.applied').find(item => item.stage === 'alignmentDecision'
+      && (item.ruleId === 'ogre-spy' || item.ruleId === 'ogre-recluse'));
+    if (friend !== undefined && rule) {
+      const reason = rule.ruleId === 'ogre-spy' ? '间谍对食人魔始终登记为邪恶' : '陌客本次登记为邪恶';
+      const changed = eventsOf(entries, 'alignment.changed').some(item => item.seat === actorSeat);
+      const informed = eventsOf(entries, 'information.received').some(item => item.recipientSeat === actorSeat
+        && item.actualMessage.type === 'identity' && item.actualMessage.alignment === 'evil');
+      return `${actorWho}选择${seatName(friend, reader)}作为朋友，${reason}，食人魔${changed ? '转为邪恶' : '阵营不变'}${informed ? '并获知自己的阵营' : ''}。`;
+    }
+  }
   const silenced = eventsOf(entries, 'information.received').find(item => item.actualMessage.type === 'preacherChosen');
   if (reader.storyteller && silenced && actorSeat !== undefined)
     return `${actorWho}选中了${seatName(silenced.recipientSeat, reader)}，使其失去能力。`;
@@ -794,6 +807,12 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     return subject(firstDeath.sourceSeat ?? undefined, start?.role, reader) + '的能力导致' + joinNames(deaths.map(d => d.seat), reader) + '死亡。';
   }
   const effectAndStatusParts = summarizeEffectsAndStatuses(entries, reader);
+  if (reader.storyteller) {
+    for (const entry of entries) {
+      if (entry.event.type === 'interaction.applied' && entry.event.stage === 'alignmentChange'
+        && ['pit-hag-goon', 'pit-hag-ogre'].includes(entry.event.ruleId)) effectAndStatusParts.push(compactEntry(entry, reader));
+    }
+  }
   if (reader.storyteller && eventsOf(entries, 'interaction.applied').some(event =>
     event.stage === 'alignmentChange' && event.ruleId === 'boffin-goon')) {
     effectAndStatusParts.push('恶魔不能因科学怪人授予的莽夫能力转为善良，阵营不变。');

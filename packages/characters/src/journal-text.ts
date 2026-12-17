@@ -89,6 +89,13 @@ const interactionStages: Readonly<Record<string, string>> = {
 };
 
 function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  if (event.stage === 'alignmentChange') {
+    const restricted = {
+      'pit-hag-goon': '莽夫', 'pit-hag-ogre': '食人魔', 'pit-hag-politician': '政客', 'pit-hag-cult-leader': '异教领袖',
+    } as Record<string, string>;
+    const role = restricted[event.ruleId];
+    if (role) return `麻脸巫婆创造的邪恶${role}不能通过自身能力转为善良，阵营不变。`;
+  }
   if (event.stage === 'alignmentChange' && event.ruleId === 'boffin-cult-leader')
     return '恶魔通过科学怪人获得异教领袖能力，不能因此转为善良，阵营不变。';
   if (event.stage === 'grimoireDenied' && ['spy-poppy-grower', 'widow-poppy-grower'].includes(event.ruleId)) {
