@@ -34,7 +34,7 @@ async function care(ctx: NightContext): Promise<void> {
       const [picked] = await ctx.storyteller.decide({type: 'choosePlayer', choiceContext: '指定照看者', prompt, candidates: limited ? eligible : candidates,
         count: {min: 1, max: 1}});
       seat = picked?.seat;
-    } else await confirmAction(ctx, {action: 'caretaking', targets: [seat]});
+    } else await confirmAction(ctx, {action: 'caretaking', targets: [seat]}, {chosenByPlayers: true});
     if (!ctx.ability.active || typeof ctx.gameFlags.get('lil-monsta.permanentHolder') === 'number' || seat === undefined) return;
     ctx.setDemonHolder(seat);
     ctx.action.resolve({ outcome: 'effective', targetSeat: seat });

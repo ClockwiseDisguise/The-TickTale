@@ -9,10 +9,11 @@ async function align(ctx: PluginContext): Promise<void> {
   const neighbors = livingNeighbors(ctx.players, ctx.self.seat);
   const options = new Set<string>();
   for (const neighbor of neighbors) options.add((await ctx.registration.identity(neighbor, 'alignment', 'evilNeighborCount')).alignment);
-  if (!options.size) return;
+  // A borrowed ability may have no legal way to leave the current alignment.
+  const alternative = ctx.self.alignment === 'evil' ? 'good' : 'evil';
+  if (!options.has(alternative) || !ctx.interactions.allowsAlignmentChange(ctx.self, alternative)) return;
   const alignment = options.size === 1 ? [...options][0] : await ctx.storyteller.decide({type: 'chooseAlignment', prompt: '异教领袖：选择其中一名存活邻居的阵营'});
   if (alignment !== 'good' && alignment !== 'evil' || !options.has(alignment) || alignment === ctx.self.alignment) return;
-  if (!ctx.interactions.allowsAlignmentChange(ctx.self, alignment)) return;
   if (options.size === 1) await confirmAction(ctx, {action: 'changeAlignment', targets: [ctx.self.seat], alignment});
   if (!ctx.self.alive || !ctx.ability.active || impaired(ctx)) return;
   const currentOptions = new Set<string>();

@@ -346,7 +346,12 @@ function summarizeEffectsAndStatuses(
 
   for (const group of groups.values()) {
     const first = group[0]!;
-    const sourceWho = first.sourceSeat === null ? '说书人' : subject(first.sourceSeat, first.role, reader);
+    const source = entries.find(entry => entry.event.type === 'action.started'
+      && entry.actorSeat === first.sourceSeat && entry.event.role === first.role)?.event;
+    const sourceWho = first.sourceSeat === null ? '说书人'
+      : reader.storyteller && source?.type === 'action.started' && source.sourceRole !== first.role
+        ? actorSubjectWithSource(first.sourceSeat, first.role, source, reader).who
+        : subject(first.sourceSeat, first.role, reader);
     const kindLabel = first.kind === 'drunk' ? '醉酒效果' : '毒';
     if (first.prevented) {
       out.push(`${joinNames(group.map(effect => effect.targetSeat), reader)}免于${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
@@ -385,7 +390,9 @@ function summarizeEffectsAndStatuses(
           && (first.kind === 'drunk' ? matchingStatus.before.poisoned === matchingStatus.after.poisoned : matchingStatus.before.drunk === matchingStatus.after.drunk);
         if (simpleChange) handledStatusSeats.add(seat);
       }
-      if (first.state === 'active') {
+      if (first.key === 'interaction.alchemist-organ-grinder' && first.state === 'active') {
+        out.push(`炼金术士与街头风琴手的相克使${joinNames(targets, reader)}同时醉酒。`);
+      } else if (first.state === 'active') {
         out.push(`${sourceWho}使${joinNames(targets, reader)}${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
       } else if (first.state === 'ended') {
         const recovered = targets.filter(seat => statuses.some(s => s.seat === seat && (first.kind === 'drunk' ? s.before.drunk && !s.after.drunk : s.before.poisoned && !s.after.poisoned)));
@@ -787,6 +794,10 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     return subject(firstDeath.sourceSeat ?? undefined, start?.role, reader) + '的能力导致' + joinNames(deaths.map(d => d.seat), reader) + '死亡。';
   }
   const effectAndStatusParts = summarizeEffectsAndStatuses(entries, reader);
+  if (reader.storyteller && eventsOf(entries, 'interaction.applied').some(event =>
+    event.stage === 'alignmentChange' && event.ruleId === 'boffin-goon')) {
+    effectAndStatusParts.push('恶魔不能因科学怪人授予的莽夫能力转为善良，阵营不变。');
+  }
   const privateStateParts = summarizePrivateStates(entries, reader);
   const identityParts = summarizeIdentityAndAlignment(entries, reader);
   const setupParts = entries.filter(entry => entry.event.type === 'setup.applied').map(entry => compactEntry(entry, reader));

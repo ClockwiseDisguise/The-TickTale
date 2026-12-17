@@ -89,6 +89,8 @@ const interactionStages: Readonly<Record<string, string>> = {
 };
 
 function interactionText(event: Extract<JournalEvent, { type: 'interaction.applied' }>) {
+  if (event.stage === 'alignmentChange' && event.ruleId === 'boffin-cult-leader')
+    return '恶魔通过科学怪人获得异教领袖能力，不能因此转为善良，阵营不变。';
   if (event.stage === 'grimoireDenied' && ['spy-poppy-grower', 'widow-poppy-grower'].includes(event.ruleId)) {
     return '罂粟种植者能力生效，' + (event.ruleId === 'spy-poppy-grower' ? '间谍' : '寡妇') + '不能查看魔典。';
   }

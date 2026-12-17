@@ -18,12 +18,12 @@ import { networkSnapshot, room } from '../fixtures/snapshots';
 const host = { kind: 'storyteller' } as const;
 afterEach(cleanup);
 
-async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string }>, owner?: AccountId) {
+async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string } | { ability: string }>, owner?: AccountId) {
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'jinx' as GameId,
     ...(owner ? { members: [{ accountId: owner, seat: 1 }] } : {}),
     registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
   const seats = roles.map((role, index) => ({ seat: index + 1, role }));
-  await game.start({ gameId: game.gameId, script: { roles: [...roles, ...extra], minPlayers: 5, maxPlayers: 15 },
+  await game.start({ gameId: game.gameId, script: { roles: [...new Set([...roles, ...extra])], minPlayers: 5, maxPlayers: 15 },
     seats, ...(setupChoices ? { setupChoices } : {}), options: { spectatorVisibility: 'public' } });
   function read() {
     const entries = [...game.journalPage(host, { afterOffset: 0, epoch: 'initial', limit: 500 }).entries];
@@ -62,6 +62,118 @@ async function session(roles: string[], extra: string[], setupChoices?: Map<numb
 }
 
 const base = ['plaguedoctor', 'slayer', 'soldier', 'virgin', 'goblin', 'leviathan'];
+
+it.each(['clockmaker', 'king'])('%s 实际收信与说书人的相克判定分离', async role => {
+  const clock = role === 'clockmaker';
+  const { game, read, answer, next, own } = await session(clock
+    ? ['summoner', 'soldier', 'slayer', 'clockmaker', 'virgin']
+    : ['soldier', 'king', 'slayer', 'goblin', 'leviathan'], clock ? ['leviathan'] : []);
+  try {
+    if (!clock) {
+      const first = game.dispatch({ type: 'enterNight' }, host);
+      await answer({ confirmed: true });
+      await first;
+      expect(own(2, 'N1')).toEqual([]);
+      await game.dispatch({ type: 'enterDay' }, host);
+      await game.dispatch({ type: 'storytellerKill', target: 1 }, host);
+      await game.dispatch({ type: 'endDay' }, host);
+    }
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await next();
+    const plan = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.informationPlan!.plan;
+    const option = plan.options.find(item => clock || (item.message.type === 'kingRole' && item.message.role === 'leviathan'))!;
+    await answer({ planId: plan.id, revision: plan.revision, optionId: option.id });
+    await night;
+    if (clock) {
+      expect(own(4, 'N1')).toEqual([{ type: 'information', message: { type: 'demonMinionDistance', count: 0 } }]);
+      expect(read().log.join('')).toMatch(/召唤师.*被视为恶魔/);
+    } else {
+      expect(own(2, 'N2')).toMatchObject([{ message: { type: 'kingRole', role: 'leviathan' } }]);
+      expect(read().log.join('')).toContain('得知，利维坦仍然存活');
+    }
+  } finally { game.close(); }
+});
+
+it.each(['cultleader', 'goon'])('科学怪人授予 %s 时排除禁授角色，恶魔不能转善', async gift => {
+  const { game, read, next, answer, own } = await session(['boffin', 'soldier', 'slayer', 'monk', 'leviathan'],
+    ['drunk', 'heretic', 'ogre', 'politician', 'hermit', 'cultleader', 'goon']);
+  try {
+    const first = game.dispatch({ type: 'enterNight' }, host);
+    await next();
+    expect([...(mapGameSnapshot(game.snapshot(host))!.decisions[0]?.roles ?? [])].sort()).toEqual(['cultleader', 'goon']);
+    await answer(gift);
+    await first;
+    expect(own(1, 'N1')).toMatchObject([{ message: { type: 'abilityGrant', direction: 'given', role: gift } }]);
+    expect(own(5, 'N1')).toMatchObject([{ message: { type: 'abilityGrant', direction: 'received', role: gift } }]);
+    if (gift === 'goon') {
+      await game.dispatch({ type: 'enterDay' }, host);
+      await game.dispatch({ type: 'endDay' }, host);
+      const second = game.dispatch({ type: 'enterNight' }, host);
+      await answer([5]);
+      await answer({ confirmed: true });
+      await second;
+      expect(read().log.join('')).toMatch(/僧侣.*醉酒.*保护无效/);
+      expect(own(5, 'N2')).toEqual([]);
+    }
+    expect(game.state.players[4]).toMatchObject({ role: 'leviathan', alignment: 'evil' });
+    expect(read().log.join('')).toContain('阵营不变');
+  } finally { game.close(); }
+});
+
+it.each([1, 3])('场上有 %i 名村夫时，科学怪人只能在还有标记时授予村夫能力', async count => {
+  const { game, read, next, answer, own } = await session(
+    ['boffin', ...(count === 1 ? ['soldier', 'slayer'] : ['villageidiot', 'villageidiot']), 'villageidiot', 'leviathan'], ['mayor']);
+  try {
+    const first = game.dispatch({ type: 'enterNight' }, host);
+    if (count === 3) await answer([4]);
+    await next();
+    const roles = mapGameSnapshot(game.snapshot(host))!.decisions[0]?.roles;
+    expect(roles?.includes('villageidiot')).toBe(count === 1);
+    await answer(count === 1 ? 'villageidiot' : 'mayor');
+    if (count === 1) await answer([4]);
+    for (let i = 0; i < (count === 1 ? 2 : 3); i++) {
+      await answer([2]);
+      await next();
+      const plan = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.informationPlan!.plan;
+      await answer({ planId: plan.id, revision: plan.revision, optionId: plan.options[0]!.id });
+    }
+    await first;
+    expect(own(5, 'N1')?.[0]).toMatchObject({ message: { role: count === 1 ? 'villageidiot' : 'mayor' } });
+    if (count === 1) expect(read().log.join('')).toMatch(/5号.*利维坦.*使用村夫能力.*4号.*醉酒/);
+  } finally { game.close(); }
+});
+
+it.each(['mastermind', 'boffin', 'organgrinder', 'summoner'])('炼金术士的 %s 配方、实际获得和私信分离', async ability => {
+  const { game, read, answer, own } = await session(
+    ['alchemist', 'soldier', 'slayer', ability === 'organgrinder' ? ability : 'goblin', ability === 'summoner' ? 'virgin' : 'imp'],
+    [ability, 'mayor', 'imp', 'leviathan'], new Map([[1, { ability }]]));
+  try {
+    const first = game.dispatch({ type: 'enterNight' }, host);
+    if (ability === 'boffin') await answer('mayor');
+    if (ability === 'organgrinder') for (let i = 0; i < 2; i++) {
+      await answer([]);
+      await answer({ confirmed: true });
+    }
+    await first;
+    const formula = { message: { type: 'roleInPlay', role: ability } };
+    expect(own(1, 'N1')).toMatchObject(ability === 'organgrinder' ? [formula, { seats: [] }] : [formula]);
+    expect(own(3, 'N1')).toEqual([]);
+    if (ability === 'mastermind') expect(read().log.join('')).toContain('配方是主谋，没有主谋的能力');
+    if (ability === 'boffin') expect(own(5, 'N1')).toMatchObject([{ message: { type: 'abilityGrant', role: 'mayor' } }]);
+    if (ability === 'organgrinder') expect(read().log.join('')).toMatch(/炼金术士与街头风琴手的相克使1号.*4号.*同时醉酒/);
+    if (ability === 'summoner') {
+      for (const type of ['enterDay', 'endDay', 'enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
+      const third = game.dispatch({ type: 'enterNight' }, host);
+      await answer('leviathan');
+      await answer({ confirmed: true });
+      await answer([2]);
+      await third;
+      expect(own(1, 'N3')).toEqual([{ type: 'selection', seats: [], roles: ['leviathan'] }]);
+      expect(own(2, 'N3')).toMatchObject([{ message: { type: 'identity', role: 'leviathan' } }]);
+      expect(read().log.join('')).toMatch(/炼金术士.*使用召唤师能力.*利维坦.*说书人指定2号/);
+    }
+  } finally { game.close(); }
+});
 
 it.each([['spy', 'magician'], ['widow', 'magician'], ['spy', 'poppygrower'], ['widow', 'poppygrower']])(
   '%s 在 %s 生效时的魔典权限、落难少女中毒与通知顺序', async (role, blocker) => {
@@ -374,6 +486,11 @@ it.each([true, false])('小怪宝确定照看者后才添加邻座提线木偶�
     const night = game.dispatch({ type: 'enterNight' }, host);
     expect((await next()).kind).toBe(magician ? 'storyteller' : 'choose');
     await answer([4]);
+    if (!magician) {
+      await next();
+      expect(game.state.demonHolderSeat).toBeUndefined();
+      await answer({ confirmed: true });
+    }
     await next();
     expect(mapGameSnapshot(game.snapshot(host))!.decisions[0]?.candidates).toEqual([3, 5]);
     await answer([5]);
@@ -478,7 +595,8 @@ it.each([true, false])('小怪宝依次私问，只有说书人可回看完整�
     const night = game.dispatch({ type: 'enterNight' }, host);
     await answer('no');
     await answer(accepts ? 'yes' : 'no');
-    if (!accepts) await answer([4]);
+    if (accepts) await answer({ confirmed: true });
+    else await answer([4]);
     await night;
     const { log } = read();
     expect(log.filter(text => text.includes('小怪宝'))).toEqual([expect.stringMatching(accepts

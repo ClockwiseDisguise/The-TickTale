@@ -187,11 +187,12 @@ async function learnFalseInformation(ctx: PluginContext, truth: GameInformation,
 
 /** Shared acknowledgment for night effects and later day ceremonies. */
 export async function confirmAction(ctx: PluginContext, preview: JsonObject,
-  options: string | { readonly prompt?: string } = {},
+  options: string | { readonly prompt?: string; readonly chosenByPlayers?: boolean } = {},
 ): Promise<void> {
   // When the storyteller controls a granted ability, they already committed
   // the selection themselves. Keep independent rulings and automatic effects.
-  if (ctx.self.seat === 0 && (Array.isArray(preview.targets) && preview.targets.length > 0 || preview.outcome === 'passed')) return;
+  if (ctx.self.seat === 0 && !(typeof options === 'object' && options.chosenByPlayers)
+    && (Array.isArray(preview.targets) && preview.targets.length > 0 || preview.outcome === 'passed')) return;
   const { prompt = '请确认这次选择。' } = typeof options === 'string' ? { prompt: options } : options;
   const impairment = preview.impaired === true ? impairmentCause(ctx) : undefined;
   await ctx.storyteller.decide({

@@ -89,7 +89,8 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
     case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
-    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingRole': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'kingRole': return `${journalRoleName(message.role)}仍然存活`;
+    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
@@ -274,7 +275,7 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
   const teamNames: Record<string, string> = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇' };
   const value = event.reading === 'alignment' && 'alignment' in after
     ? factionName(after.alignment)
-    : event.reading === 'team' && 'team' in after
+    : 'team' in after && (event.reading === 'team' || ('role' in after && after.role === beforeRole && 'team' in event.before && event.before.team !== after.team))
       ? teamNames[after.team] ?? after.team
     : 'role' in after
       ? journalRoleName(after.role)
