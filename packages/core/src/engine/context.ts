@@ -1094,6 +1094,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         delete policy.extraDeathsResolved;
         throw error;
       });
+      // The resolver may run in a different Demon's context. Attribute the private
+      // decision to its origin, including an explicit choice of no extra deaths.
+      recordGameEvent(state, {
+        audience: { kind: 'truth' }, ...(sourceSeat === null ? {} : { actorSeat: sourceSeat }),
+        event: { type: 'ruling.made', abilityKey: 'extraDeaths', role: policy.role,
+          rule: 'choosePlayer', answer: chosen.map(target => target.seat) },
+      });
       // The death has its own journal entry, but remains a step of the originating action.
       const origin = policy.presentation && actions.get(policy.presentation.actionId);
       for (const target of chosen) {

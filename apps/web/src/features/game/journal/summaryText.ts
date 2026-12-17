@@ -397,6 +397,9 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       }
       if (message.type === 'abilityGrant') return `${person}${message.direction === 'given' ? '授予' : '获得'}了${journalRoleName(message.role)}的能力。`;
       if (message.type === 'identity') {
+        if (reader.storyteller && event.channel === 'setup' && reader.eventRoles?.get(event.recipientSeat) === 'marionette'
+          && message.role !== 'marionette')
+          return `${name(event.recipientSeat)}收到的认知身份是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营。`;
         if (event.channel === 'ability') {
           return event.recipientSeat === reader.selfSeat
             ? `${person}收到的信息是「${information(message, event.recipientSeat)}」。`
@@ -418,6 +421,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'action.started': return `${who}开始${event.mode === 'simulated' ? '模拟' : ''}${abilityLabel(event.abilityKey)}。`;
     case 'action.resolved': {
       if (event.reason === 'vortox') return '';
+      if (event.reason === 'nightSuppressed' && event.role === 'yaggababble') return `${who}本夜受到驱魔，无法杀人。`;
       if (event.abilityKey === 'madness') {
         return event.outcome === 'scheduled'
           ? `${who}的疯狂效果触发，${target || '目标玩家'}将被立即处决。`
@@ -470,6 +474,9 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'alignment.changed': return `${name(event.seat)}由${factionName(event.before)}转为${factionName(event.after)}。`;
     case 'registration.resolved': return registrationClause(event, reader);
     case 'ruling.made': {
+      if (event.abilityKey === 'extraDeaths') return renderJournalEntry(entry, name);
+      if (event.role === 'marionette' && event.rule === 'chooseRole' && event.abilityKey === 'decision' && typeof event.answer === 'string')
+        return `说书人为${who}指定的认知身份是${journalRoleName(event.answer)}。`;
       if (event.abilityKey === 'statement' && typeof event.answer === 'boolean') {
         return `说书人裁定${who}今日的公开声明为「${event.answer ? '真' : '假'}」。`;
       }

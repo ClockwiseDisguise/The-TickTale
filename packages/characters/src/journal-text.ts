@@ -37,6 +37,7 @@ const outcomes = { effective: '生效', ineffective: '未生效', noChange: '无
 const reasonNames: Record<string, string> = {
   impaired: '醉酒或中毒', simulated: '模拟能力', 'source-impaired': '来源玩家醉酒或中毒',
   vortox: '受涡流影响', abilityGained: '已获得所选角色能力', 'philosopher-inactive': '哲学家能力未生效',
+  nightSuppressed: '本夜受驱魔影响，无法杀人',
   notDemon: '目标未被视为恶魔', notTownsfolk: '未被视为镇民',
   'all-demons-dead': '所有恶魔均已死亡', 'two-players-left': '存活玩家已不足三人',
   'vortox-no-execution': '涡流在场且白天无人被处决', 'good-twin-executed': '镜像双子中的善良双子被处决',
@@ -229,6 +230,8 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'identity.changed': return `${name(event.seat)}的角色从${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
     case 'alignment.changed': return `${name(event.seat)}的阵营从${faction(event.before)}变为${faction(event.after)}。`;
     case 'ruling.made': {
+      if (event.abilityKey === 'extraDeaths' && Array.isArray(event.answer))
+        return `${journalRoleName(event.role)}创造了恶魔，说书人${event.answer.length ? '指定' + event.answer.map(seat => name(Number(seat))).join('、') + '为额外死亡目标' : '未指定额外死亡目标'}。`;
       const answer = event.rule === 'chooseRole' && typeof event.answer === 'string' ? journalRoleName(event.answer)
         : event.rule === 'chooseAlignment' && (event.answer === 'good' || event.answer === 'evil') ? faction(event.answer) : answerText(event.answer, name);
       return `${ability(event)}；裁定依据：${rule(event.rule)}${target(event)}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}；答案：${answer}。`;

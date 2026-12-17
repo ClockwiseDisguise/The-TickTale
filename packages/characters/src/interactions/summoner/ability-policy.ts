@@ -38,9 +38,19 @@ export function summonerIncapacityRule(id:string,source:'preacher'|'courtier'):I
   }}};
 }
 export function arbitrarySummonerDeaths(id:string,partner:string):InteractionRule {
-  return {...getInteractionDescription(id),support:'automatic',hooks:{informationPrerequisite:(ctx,kind)=>
-    ctx.ability.role==='summoner'&&kind==='summoner.arbitraryDeaths'&&(ctx.players.some(player=>player.role===partner)
-      ||ctx.grantedAbilities?.some(grant=>grant.role===partner&&grant.mode==='actual'))?true:undefined}};
+  const created = (instance: string) => `summoner.createdBy.${partner}.${instance}`;
+  return { ...getInteractionDescription(id), support: 'automatic', hooks: {
+    // A Pit Hag can replace itself. Bind the cause to this Summoner's lifetime.
+    onRoleChanged: async (ctx, event) => {
+      if (ctx.ability.role !== partner || ctx.ability.mode !== 'actual' || event.after !== 'summoner') return;
+      await ctx.gameFlags.set(created(ctx.abilityInstanceIdFor(event.target)), true);
+    },
+    informationPrerequisite: (ctx, kind) => {
+      if (ctx.ability.role !== 'summoner' || kind !== 'summoner.arbitraryDeaths') return;
+      if (ctx.gameFlags.get(created(summonOwner(ctx))) === true || ctx.players.some(player => player.role === partner)
+        || ctx.grantedAbilities?.some(grant => grant.role === partner && grant.mode === 'actual')) return true;
+    },
+  } };
 }
 export const summonerCourtier=summonerIncapacityRule('summoner-courtier','courtier');
 export const summonerClockmaker:InteractionRule={...getInteractionDescription('summoner-clockmaker'),support:'automatic',hooks:{informationPrerequisite:(ctx,kind)=>ctx.ability.role==='summoner'&&kind==='summoner.clockmaker'?true:undefined}};

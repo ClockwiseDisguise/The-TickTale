@@ -292,6 +292,8 @@ function impairmentCauseText(
 }
 
 function protectionNames(death: EventOf<'death.resolved'>, reader: JournalReader) {
+  if (death.tags.includes('demon-ability') && death.preventedBy?.length === 1
+    && ['summoner', 'pithag'].includes(death.preventedBy[0]!.role)) return '说书人按造魔规则';
   return death.preventedBy?.map(p => p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader)).join('、');
 }
 
@@ -378,7 +380,10 @@ function summarizeEffectsAndStatuses(
           continue;
         }
       }
-      if (first.sourceSeat === target && first.state === 'active') {
+      if (first.key === 'village-idiot-extra' && first.state === 'active') {
+        const grant = source?.type === 'action.started' && source.sourceRole !== first.role ? `${sourceWho}时，` : '';
+        out.push(`${grant}说书人指定${seatName(target, reader)}持续醉酒。`);
+      } else if (first.sourceSeat === target && first.state === 'active') {
         out.push(`${sourceWho}${first.kind === 'drunk' ? '醉酒' : '中毒'}了。`);
       } else out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[first.state]}。`);
     } else {
@@ -553,6 +558,18 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
         return (assigned ? '说书人指定' : '') + seatName(result.targetSeat, reader) + '照看小怪宝。';
       }
     }
+    if (start?.abilityKey === 'kill' && start.role === 'lil-monsta'
+      && eventsOf(entries, 'ruling.made').some(item => item.rule === 'choosePlayer' && Array.isArray(item.answer) && !item.answer.length))
+      return '说书人本夜未指定小怪宝杀人。';
+    const hunter = eventsOf(entries, 'ruling.made').find(item => item.role === 'bountyhunter' && item.rule === 'choosePlayer'
+      && (item.abilityKey === 'alignment' || item.abilityKey === 'decision'));
+    if (hunter && Array.isArray(hunter.answer)) {
+      const cause = hunter.abilityKey === 'alignment' ? '哲学家获得赏金猎人能力' : '卡扎力分配后赏金猎人仍在场';
+      if (!hunter.answer.length) return `${cause}，说书人未选择镇民变为邪恶。`;
+      const [target] = hunter.answer;
+      const change = eventsOf(entries, 'alignment.changed').find(item => item.seat === target && item.after === 'evil');
+      if (change) return `${cause}，说书人指定${summarizeIdentityAndAlignment(entries, reader).join('')}`;
+    }
     const assignments = eventsOf(entries, 'identity.changed');
     if (start?.abilityKey === 'deferredMarionette') {
       const change = assignments.find(item => item.after === 'marionette');
@@ -608,7 +625,8 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
           if (original && 'seats' in original && original.seats[0] && original.seats[0] !== assignments[0]!.seat)
             return `${subject(actorSeat, mutation, prior)}原选${seatName(original.seats[0], prior)}，说书人改为让${details[0]}。`;
         }
-        return `${subject(actorSeat, mutation, prior)}更换角色，${details.join('，')}。`;
+        const takeover = eventsOf(entries, 'interaction.applied').some(event => event.ruleId === 'engineer-summoner');
+        return `${subject(actorSeat, mutation, prior)}更换角色，${details.join('，')}。${takeover ? '说书人接手召唤师能力。' : ''}`;
       }
       if (!assignments.length && deliveries.length) {
         const details = deliveries.map(({ seat, role }) => reader.eventRoles?.get(seat) === role
@@ -733,6 +751,8 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     : undefined;
   if (start?.abilityKey === 'exorcise' && result?.outcome === 'effective' && crossPlayerRoleReceipt && reader.selfSeat !== crossPlayerRoleReceipt.recipientSeat) {
     const targetLabel = seatName(crossPlayerRoleReceipt.recipientSeat, reader);
+    if (reader.storyteller && rolesAt(history, reader, entries[0]!.seq).get(crossPlayerRoleReceipt.recipientSeat) === 'yaggababble')
+      return `${actorWho}对${targetLabel}驱魔。对方得知了驱魔人的身份，本夜无法杀人。`;
     return `${actorWho}对${targetLabel}驱魔。对方得知了驱魔人的身份，本夜不会因恶魔能力醒来。`;
   }
 
@@ -799,6 +819,19 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     } else if (role && Array.isArray(summonTarget) && typeof summonTarget[0] === 'number') {
       choice = `${actorWho}选择了${journalRoleName(role)}，说书人指定${seatName(summonTarget[0], reader)}为召唤对象`;
     }
+  }
+  if (reader.storyteller && start?.role === 'hatter' && start.abilityKey === 'changeCharacters') {
+    const picks = eventsOf(entries, 'choice.made').flatMap(event => 'role' in event.selection
+      ? [{ seat: event.chooserSeat, role: event.selection.role }] : []);
+    const holder = picks.find(pick => pick.role === 'lil-monsta');
+    const replacement = holder && eventsOf(entries, 'identity.changed').find(change => change.seat === holder.seat);
+    if (holder && replacement) {
+      const others = choiceEvents.filter(event => event.chooserSeat !== holder.seat);
+      const rest = combinedChoicesClause(others, reader);
+      choice = `${rest ? sentence(rest) : ''}${seatName(holder.seat, reader)}选择照看小怪宝，并选择成为${journalRoleName(replacement.after)}`;
+    }
+    if (eventsOf(entries, 'identity.changed').some(change => change.after === 'legion'))
+      choice = `${choice ? sentence(choice) : ''}帽匠换角产生军团，所有邪恶玩家一同变为军团`;
   }
   const attack = eventOf(entries, 'attack.declared');
   if (attack?.kind === 'pass' && !choice && !result && entries.every(({ event }) =>

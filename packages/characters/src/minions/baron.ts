@@ -11,7 +11,7 @@ export const baron = defineCharacter('baron', '男爵', {
   setup: characterSetupModifiers.baron,
   hooks: {
     onSetup: async (ctx) => {
-      if (ctx.state.baronSetupApplied)
+      if (ctx.clock.dayNumber > 0 || ctx.state.baronSetupApplied)
         return;
       await ctx.action.run('setup', async () => {
         await ctx.update(d => {
