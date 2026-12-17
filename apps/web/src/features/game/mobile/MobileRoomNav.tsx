@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { BookOpen, CircleEllipsis, ClipboardList, Dices, Gavel, Hand, MessagesSquare, ScrollText, UserRound, Users, X } from 'lucide-react';
+import { BookOpen, CircleEllipsis, ClipboardList, Gavel, Hand, MessagesSquare, ScrollText, UserRound, Users, X } from 'lucide-react';
+import { DoorClosedCog } from '../../../shared/ui/icons';
 import { canEditAiSpeech, isStoryteller, type RoomSnapshot } from '../model';
 
 export type RoomTab = 'role' | 'decisions' | 'settings' | 'vote' | 'chat' | 'declaration' | 'logs' | 'settlement';
@@ -9,7 +10,7 @@ const labels = {
   table: '圆桌', role: '角色', decisions: '决策', settings: '设置', vote: '投票', chat: '聊天', declaration: '公开声明', logs: '日志', settlement: '结算',
 };
 const icons = {
-  table: Users, role: UserRound, decisions: Gavel, settings: Dices, vote: Hand, chat: MessagesSquare, declaration: ScrollText, logs: ClipboardList, settlement: BookOpen,
+  table: Users, role: UserRound, decisions: Gavel, settings: DoorClosedCog, vote: Hand, chat: MessagesSquare, declaration: ScrollText, logs: ClipboardList, settlement: BookOpen,
 };
 
 export function liveRoomTabs(snapshot: RoomSnapshot): RoomTab[] {

@@ -133,6 +133,7 @@ it('toggles the reduced motion preference and marks the document', () => {
   const stop = installReduceMotion();
   try {
     renderSettings(profile, vi.fn());
+    fireEvent.click(screen.getByRole('tab', { name: '显示' }));
     const toggle = screen.getByRole('switch', { name: '减少动态效果' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(prefersReducedMotion()).toBe(false);

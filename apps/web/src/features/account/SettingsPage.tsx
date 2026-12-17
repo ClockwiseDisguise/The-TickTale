@@ -8,6 +8,7 @@ import type { Notify } from '../../shared/ui/useToast';
 import { AccountSettings } from './AccountSettings';
 import { AiSettings } from './AiSettings';
 import { AppearanceSettings } from './AppearanceSettings';
+import { DisplaySettings } from './DisplaySettings';
 import type { ProfileTransport } from './profileTransport';
 import { SettingsNavigation, settingsTabFromHash, type SettingsTab } from './SettingsNavigation';
 
@@ -26,7 +27,7 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify, ini
   profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void;
   onHome: () => void; notify: Notify; initialTab?: SettingsTab;
 }) {
-  const [tab, setTab] = useHashTab('settings', settingsTabFromHash, 'appearance', initialTab);
+  const [tab, setTab] = useHashTab('settings', settingsTabFromHash, 'dressup', initialTab);
   const panel = useRef<HTMLElement>(null);
   usePanelMotion(panel, tab);
   function changeTab(next: SettingsTab) {
@@ -35,11 +36,12 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify, ini
     setTab(next);
   }
   return <main className="account-main profile-page settings-page account-section-page">
-    <AccountPageHeader title="设置" description={<>调整你的外观、战绩可见性、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
+    <AccountPageHeader title="设置" description={<>调整你的装扮、显示偏好、战绩可见性、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
     <div className="settings-layout">
       <SettingsNavigation tab={tab} onChange={changeTab} />
       <section ref={panel} className="settings-body panel" role="tabpanel" tabIndex={0} id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>
-        {tab === 'appearance' ? <AppearanceSettings profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
+        {tab === 'dressup' ? <AppearanceSettings profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
+          : tab === 'display' ? <DisplaySettings />
           : tab === 'privacy' ? <ProfilePrivacy profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />
           : tab === 'ai' ? <AiSettings />
           : <AccountSettings profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />}

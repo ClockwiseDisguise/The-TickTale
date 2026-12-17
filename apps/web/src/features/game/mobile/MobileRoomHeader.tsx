@@ -1,6 +1,7 @@
 import type { RoomTime } from '../roomTime';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft, Dices } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { DoorClosedCog } from '../../../shared/ui/icons';
 import { AccountMenu, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import type { RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
@@ -47,7 +48,7 @@ export function MobileRoomHeader({ title, customTitle, snapshot, now, control, d
     {onOpenRoomSettings && <button type="button" className={`icon-button${roomSettingsActive ? ' is-active' : ''}`}
       aria-label={snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置'}
       aria-pressed={roomSettingsActive}
-      onClick={onOpenRoomSettings}><Dices size={18} aria-hidden="true" /></button>}
+      onClick={onOpenRoomSettings}><DoorClosedCog size={18} aria-hidden="true" /></button>}
     {account && <AccountMenu {...account} compact />}
   </header>;
 }
