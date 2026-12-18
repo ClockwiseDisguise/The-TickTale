@@ -95,14 +95,14 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
         onFriends={() => { location.hash = 'friends'; }} onLogout={() => setLogoutOpen(true)} />
       <main className="account-main identity-page">
         <button type="button" className="back-link" onClick={onLeave}><ArrowLeft size={16} />返回大厅</button>
-        <div className="center-heading"><h1>说书助手</h1><p>现场主持，或独自推演。</p></div>
+        <div className="center-heading"><h1>说书助手</h1><p>这次是为现场玩家主持，还是自己练习？</p></div>
         <div className="identity-cards">
-          <EntryCard variant="player" icon={BookOpenText} title="说书辅助" description="按现场座次主持真人对局"
-            details={['安排座位和角色', '向玩家单独展示信息', '记录提名与投票']}
-            action="进入说书辅助" onClick={() => setMode('live-storytelling')} />
-          <EntryCard variant="storyteller" icon={VenetianMask} title="模拟对局" description="一人分饰多角，练习说书与裁决"
-            details={['为虚拟玩家分配角色', '切换说书人和玩家视角', '逐步推演行动与结算']}
-            action="进入模拟对局" onClick={() => setMode('manual')} />
+          <EntryCard variant="player" icon={BookOpenText} title="说书辅助" description="线下真人对局，只有说书人需要登录"
+            details={['玩家无需加入房间', '按现场座次填写昵称、分配角色', '代录玩家选择，记录提名与投票']}
+            action="主持线下对局" onClick={() => setMode('live-storytelling')} />
+          <EntryCard variant="storyteller" icon={VenetianMask} title="模拟对局" description="一个人扮演说书人和所有玩家"
+            details={['系统自动安排虚拟玩家入座', '点击待办，切换到对应的玩家视角', '为每名玩家做选择，练习说书与裁决']}
+            action="独自模拟对局" onClick={() => setMode('manual')} />
         </div>
         <p className="identity-note"><ShieldCheck size={15} />两种模式分别保存进度。</p>
       </main>

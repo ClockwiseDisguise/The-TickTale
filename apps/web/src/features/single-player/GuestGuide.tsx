@@ -43,10 +43,10 @@ const night: Step[] = [
     tip: '按顺序查看夜晚行动。点角色可以翻看对应的行动卡，点「回到当前行动」就能继续主持。' },
   { target: '.decisions-panel .action-shell__header', fallback: '.night-actions__heading', title: '读懂行动卡',
     tip: '先核对角色和座位，再按卡片提示唤醒玩家。想了解角色能力，可以点卡片上的信息图标。' },
-  { target: '.decisions-panel .action-shell__choice .selection-choice', fallback: '.decisions-panel .action-shell__choice', title: '记录选择或查看信息',
-    tip: '要选人或角色时，点选择区，再到圆桌或剧本中点选。若卡片已给出结果，请按提示告知玩家。' },
-  { target: '.decisions-panel .action-shell__footer', fallback: '.action-deck__return:enabled', title: '确认行动，再唤醒下一位',
-    tip: '请先回到当前行动，留意特殊提示，核对信息或目标后再确认。完成所有行动就可以进入白天。' },
+  { target: '.decisions-panel .action-shell__choice .selection-choice', fallback: '.decisions-panel .action-shell__choice', title: '代录选择或确认信息',
+    tip: '需要玩家选人或选角色时，点选择区到圆桌或剧本中代录。若本步由说书人给出信息，核对后点「确认信息」生成展示卡。' },
+  { target: '.decisions-panel .action-shell__footer', fallback: '.action-deck__return:enabled', title: '展示信息，再点下一步',
+    tip: '展示卡出现后，可「按住给 X 号看」（松手自动遮屏）或「交由玩家查看」。告知完毕后点「下一步」推进，全部完成后进入白天。' },
 ];
 const day: Step[] = [
   { target: '.voting-heading', title: '小镇醒来了', tip: '先公布昨夜的消息，给大家留出讨论时间。这里可以查看当前阶段。' },
@@ -56,7 +56,7 @@ const day: Step[] = [
 
 function setupStep(snapshot: RoomSnapshot, manual: boolean): Step {
   if (snapshot.lifecycle === 'starting') return { target: '.guest-tools', title: '正在分发角色',
-    tip: '若有待处理的开局行动，请先退出教程，到「决策」中处理。' };
+    tip: '若有待处理的开局行动，请先退出教程，到「能力决策」中处理。' };
   if (snapshot.rolesDealt) return { target: '.first-night-control > button', title: '请大家闭眼',
     tip: '请先逐一告知玩家身份。大家准备好后，点「进入首夜」，一起看看第一张行动卡。' };
   if (!snapshot.script) return { target: '.pick-quick', title: '选一个故事开场',
