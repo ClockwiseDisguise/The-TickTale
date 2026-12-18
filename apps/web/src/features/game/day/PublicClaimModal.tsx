@@ -13,7 +13,7 @@ export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
 
 export function scriptPublicClaimRoles(snapshot: RoomSnapshot): PublicClaimRoleId[] {
   const scriptRoles = snapshot.script?.roles ?? [];
-  return PUBLIC_CLAIM_ROLE_IDS.filter(roleId => roleId === 'Alchemist' ? alchemistOptions(snapshot).length > 0 : scriptRoles.includes(roleId));
+  return PUBLIC_CLAIM_ROLE_IDS.filter(roleId => roleId === 'Alchemist' || roleId === 'Magician' ? alchemistOptions(snapshot, roleId).length > 0 : scriptRoles.includes(roleId));
 }
 
 export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
@@ -39,7 +39,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   ));
   const [target, setTarget] = useState('');
   const [formulaTag, setFormulaTag] = useState('');
-  const formulas = alchemistOptions(snapshot);
+  const formulas = alchemistOptions(snapshot, selectedRole ?? 'Alchemist');
   const formula = formulas.find(item => item.tag === formulaTag) ?? formulas[0];
   const [statement, setStatement] = useState('');
   const [jugglerSeat, setJugglerSeat] = useState('');
@@ -56,7 +56,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   }, [roles, selectedRole]);
 
   const seats = useMemo(() => snapshot.seats.filter(seat => seat.playerId), [snapshot.seats]);
-  const livingOnly = selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Alchemist';
+  const livingOnly = selectedRole === 'Moonchild' || selectedRole === 'Klutz' || selectedRole === 'Alchemist' || selectedRole === 'Magician';
   const singleTarget = livingOnly || selectedRole === 'Slayer' || selectedRole === 'Psychopath' || selectedRole === 'Damsel';
   const eligibleSeatIds = useMemo(
     () => new Set(seats.filter(seat => !livingOnly || seat.alive).map(seat => seat.id)),
@@ -112,6 +112,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
     const intentId = crypto.randomUUID();
     let accepted = false;
     switch (selectedRole) {
+      case 'Magician':
       case 'Alchemist': {
         const command = alchemistCommand(snapshot, formula?.tag, target, intentId);
         if (command) accepted = send(command);

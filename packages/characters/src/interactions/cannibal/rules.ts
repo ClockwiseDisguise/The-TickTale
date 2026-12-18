@@ -1,13 +1,18 @@
 import type { InteractionHooks } from '@ticktale/core';
 import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
-import { disclosesButler } from './butler-policy.js';
+import { disclosesVoteAbility } from './butler-policy.js';
+
+function voteGrant(role: string): InteractionHooks {
+  return { onAbilityAcquired: async ctx => {
+    if (ctx.ability.role === role && disclosesVoteAbility(role, ctx.ability.mode) && comesFromGrantedRole(ctx, 'cannibal')) {
+      await ctx.inform({ type: 'abilityGrant', role, direction: 'received' });
+    }
+  } };
+}
 
 const policies: Record<string, InteractionHooks> = {
-  'cannibal-butler': { onAbilityAcquired: async ctx => {
-    if (disclosesButler(ctx.ability.role, ctx.ability.mode) && comesFromGrantedRole(ctx, 'cannibal')) {
-      await ctx.inform({ type: 'abilityGrant', role: 'butler', direction: 'received' });
-    }
-  } },
+  'cannibal-butler': voteGrant('butler'),
+  'cannibal-zealot': voteGrant('zealot'),
   'cannibal-princess': { onAbilityAcquired: async ctx => {
     if (ctx.ability.role !== 'princess' || !comesFromGrantedRole(ctx, 'cannibal')) return;
     const seed = ctx.gameFlags.get(`interaction.cannibal.princess.${ctx.self.seat}`) as { firstDay: number; nominees: number[]; executed: boolean } | undefined;

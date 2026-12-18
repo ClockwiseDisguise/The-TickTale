@@ -115,3 +115,42 @@ it.each(['live', 'die'])('主谋延后哈迪寂亚胜负判定，第三名善良
     expect(log.join('')).toContain(last === 'live' ? '邪恶阵营获胜' : '善良阵营获胜');
   } finally { game.close(); }
 });
+
+it.each(['vizier', 'legion'])('只有狂热者和邪恶玩家举手时，%s 可将狂热者视为邪恶', async partner => {
+  const room = await session(partner === 'vizier' ? ['zealot', partner, 'soldier', 'slayer', 'imp', 'virgin']
+    : ['zealot', partner, partner, partner, 'soldier'], []);
+  const { game, read, own } = room;
+  try {
+    for (const type of ['enterNight', 'enterDay'] as const) await game.dispatch({ type }, host);
+    await ballot(room, 2, [1, 2], [{ role: 'zealot', team: 'outsider', alignment: 'evil' }]);
+    expect(read().log.join('')).toMatch(/本次投票中.*1.*视为邪恶/);
+    expect(game.state.players[0]?.alignment).toBe('good');
+    expect(own(1, 'D1')).toEqual([]);
+  } finally { game.close(); }
+});
+
+it('处决狂热者后只有食人族得知新投票义务，下一次处决后失效', async () => {
+  const room = await session(['cannibal', 'zealot', 'soldier', 'slayer', 'goblin', 'imp'], []);
+  const { game, read, own, answer } = room;
+  const { knownExtraAbilities } = await import('../../src/features/game/adapter/knownExtraAbilities');
+  const known = () => knownExtraAbilities(game.journalPage({ kind: 'player', seat: 1 },
+    { afterOffset: 0, epoch: 'initial', limit: 500 }).entries, 1, 'cannibal');
+  try {
+    for (const type of ['enterNight', 'enterDay'] as const) await game.dispatch({ type }, host);
+    await ballot(room, 2, [1, 2, 3, 4, 5]);
+    await game.dispatch({ type: 'execute' }, host);
+    expect(own(1, 'D1')).toMatchObject([{ message: { type: 'abilityGrant', role: 'zealot' } }]);
+    expect(known()).toEqual(['zealot']);
+    expect(own(3, 'D1')).toEqual([]);
+    expect(read().log.join('')).toContain('狂热者');
+    await game.dispatch({ type: 'endDay' }, host);
+    const night = game.dispatch({ type: 'enterNight' }, host);
+    await answer([3]);
+    await answer(yes);
+    await night;
+    await game.dispatch({ type: 'enterDay' }, host);
+    await ballot(room, 3, [1, 3, 4, 5]);
+    await game.dispatch({ type: 'execute' }, host);
+    expect(known()).toEqual([]);
+  } finally { game.close(); }
+});

@@ -13,6 +13,16 @@ export const vizierInvestigator: InteractionRule = {
       && ctx.scriptRoles.some(role => role.id === 'investigator') ? false : undefined,
   },
 };
-export const vizierUnavailable: readonly InteractionRule[] = ['vizier-lil-monsta', 'vizier-zealot'].map(id => ({
-  ...getInteractionDescription(id), ...(id==='vizier-lil-monsta'?{support:'automatic' as const}:{}), hooks: id==='vizier-lil-monsta'?{informationPrerequisite:(ctx,kind)=>ctx.ability.role==='vizier'&&kind==='executionProtection'&&ctx.demonHolder()?.seat===ctx.self.seat?false:undefined}:{},
-}));
+export const vizierLilMonsta: InteractionRule = {
+  ...getInteractionDescription('vizier-lil-monsta'), support: 'automatic', hooks: {
+    informationPrerequisite: (ctx, kind) => ctx.ability.role === 'vizier' && kind === 'executionProtection'
+      && ctx.demonHolder()?.seat === ctx.self.seat ? false : undefined,
+  },
+};
+export const vizierZealot: InteractionRule = {
+  ...getInteractionDescription('vizier-zealot'), hooks: {
+    informationPrerequisite: (ctx, kind) => ctx.ability.role === 'zealot' && kind === 'zealot.vizier' ? true : undefined,
+  },
+};
+
+export const vizierUnavailable = [vizierLilMonsta, vizierZealot];

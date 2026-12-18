@@ -2434,5 +2434,31 @@
         "counter": "对抗召唤师"
       }
     }
+  },
+  {
+    "id": "Zealot",
+    "name": "狂热者",
+    "category": "outsider",
+    "text": "你存活且场上至少有五名存活玩家时，每次提名你都必须投赞成票。",
+    "edition": "experimental",
+    "source": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Zealot&oldid=3589",
+      "revisionId": 3589,
+      "checkedAt": "2026-12-18",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Wraith",
+    "name": "幽魂",
+    "category": "minion",
+    "text": "你可以在夜晚睁眼。每当其他邪恶玩家醒来时，你也醒来。",
+    "edition": "experimental",
+    "source": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Wraith&oldid=3612",
+      "revisionId": 3612,
+      "checkedAt": "2026-12-18",
+      "sections": {}
+    }
   }
 ]

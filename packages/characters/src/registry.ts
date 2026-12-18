@@ -34,6 +34,7 @@ import { villageIdiot } from './townsfolk/village-idiot.js';
 import { lordOfTyphon } from './demons/lord-of-typhon.js';
 import { heretic } from './outsiders/heretic.js';
 import { politician } from './outsiders/politician.js';
+import { zealot } from './outsiders/zealot.js';
 import { magician } from './townsfolk/magician.js';
 import { poppyGrower } from './townsfolk/poppy-grower.js';
 import { widow } from './minions/widow.js';
@@ -97,6 +98,7 @@ import { baron } from './minions/baron.js';
 import { poisoner } from './minions/poisoner.js';
 import { scarletWoman } from './minions/scarlet-woman.js';
 import { spy } from './minions/spy.js';
+import { wraith } from './minions/wraith.js';
 import { butler } from './outsiders/butler.js';
 import { drunk } from './outsiders/drunk.js';
 import { goon } from './outsiders/goon.js';
@@ -183,6 +185,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   lordOfTyphon,
   heretic,
   politician,
+  zealot,
   alsaahir,
   princess,
   harpy,
@@ -270,6 +273,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   mastermind,
   poisoner,
   spy,
+  wraith,
   widow,
   poppyGrower,
   magician,

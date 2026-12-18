@@ -105,6 +105,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
+    case 'nightWake': return `看到${name(message.seat)}醒来`;
     case 'abilityState': return `能力已${message.active ? '恢复' : '失效'}`;
     case 'abilityChoice': return `${journalRoleName(message.role)}选择了${names(message.players.map(player => player.seat))}`;
     case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
@@ -284,7 +285,7 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
   const purpose = event.query?.purpose === 'balloonistPrevious' ? '上次比较（当前登记）：' : event.query?.purpose === 'balloonistCandidate' ? '本次候选：' : '';
   if (unchanged) return '';
   const observer = event.query?.abilityRole;
-  if (beforeRole === 'politician' && event.reading === 'alignment' && (observer === 'legion' || observer === 'vizier'))
+  if ((beforeRole === 'politician' || beforeRole === 'zealot') && event.reading === 'alignment' && (observer === 'legion' || observer === 'vizier'))
     return `本次投票中，${journalRoleName(observer)}将${targetWho}视为${value}${inline ? '' : '。'}`;
   if (inline) return `${purpose}本次查验中${targetWho}被视为${value}`;
   return `${purpose}${event.askerSeat === null ? '本次判定' : `${name(event.askerSeat)}的查验`}中，${targetWho}被视为${value}。`;

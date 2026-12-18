@@ -30,6 +30,7 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('nightWake'), seat }),
     z.strictObject({ type: z.literal('abilityState'), active: z.boolean() }),
     z.strictObject({ type: z.literal('abilityChoice'), role, players: boundedArray(ref) }),
     z.strictObject({ type: z.literal('alignment'), alignment }),

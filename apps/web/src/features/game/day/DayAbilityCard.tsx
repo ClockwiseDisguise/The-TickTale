@@ -15,12 +15,12 @@ import { isPrivateVisit, visitCompleted, PrivateVisit, type PrivateVisitKind } f
 export type DayAbilityKind =
   | PrivateVisitKind
   | 'Slayer' | 'Moonchild' | 'Klutz' | 'Gossip' | 'Juggler'
-  | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess' | 'Alchemist';
+  | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess' | 'Alchemist' | 'Magician';
 
 const OWN_DAY_ROLES = new Set<string>([
   'Artist', 'Savant', 'Fisherman', 'Puzzlemaster',
   'Slayer', 'Moonchild', 'Klutz', 'Gossip', 'Juggler',
-  'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Alchemist',
+  'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Alchemist', 'Magician',
 ]);
 
 function claimRole(kind: DayAbilityKind): PublicClaimRoleId | undefined {
@@ -46,7 +46,7 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
     const claim = claimRole(id as DayAbilityKind);
     if (claim && usedToday(snapshot, claim)) continue;
     if (id === 'Slayer' && id === ownRole.id && snapshot.myRole.remaining === 0) continue;
-    if (id === 'Alchemist' && (!ownAlchemistGuess(snapshot) || snapshot.dayStage !== 'complete' || !snapshot.executedToday)) continue;
+    if ((id === 'Alchemist' || id === 'Magician') && (!ownAlchemistGuess(snapshot, id) || snapshot.dayStage !== 'complete' || !snapshot.executedToday)) continue;
     if (id === 'Moonchild' && !diedToday(snapshot)) continue;
     if (id === 'Klutz' && (me?.alive || !(diedToday(snapshot) || snapshot.dayAbilities?.some(item => item.role === 'klutz' && item.publiclyDead)))) continue;
     if (id === 'Juggler' && snapshot.round !== firstDay) continue;
@@ -62,8 +62,9 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
 type DayCardProps = Pick<PanelProps, 'snapshot' | 'begin' | 'send'>;
 
 export function DayAbilityCard({ kind, ...props }: DayCardProps & { kind: DayAbilityKind }) {
-  const guess = kind === 'Alchemist' && props.snapshot.dayAbilities?.find(item => item.role === 'alchemist');
-  if (kind === 'Alchemist' && (!guess || !ownAlchemistGuess(props.snapshot))) return null;
+  const guessing = kind === 'Alchemist' || kind === 'Magician';
+  const guess = guessing && props.snapshot.dayAbilities?.find(item => item.role === kind.toLowerCase());
+  if (guessing && (!guess || !ownAlchemistGuess(props.snapshot, kind))) return null;
   return isPrivateVisit(kind) ? <PrivateVisit {...props} kind={kind} /> : <DeclarationAbilityCard key={guess ? guess.epoch : kind} {...props} kind={kind} />;
 }
 
@@ -103,7 +104,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     return seat ? playerName(seat.number, seat.name) : `${id}号`;
   };
 
-  const formula = kind === 'Alchemist' ? ownAlchemistGuess(snapshot) : undefined;
+  const formula = kind === 'Alchemist' || kind === 'Magician' ? ownAlchemistGuess(snapshot, kind) : undefined;
   const promptText = kind === 'Juggler' ? jugglerProgress(limit, jugglerGuesses.length) : meta?.prompt.replace('{n}', String(limit)).replace('{role}', formula?.name ?? '') ?? '';
   let choice: ReactNode = null;
   let submitLabel = meta?.submitLabel ?? '发动能力';
@@ -175,7 +176,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     canSubmit = !disabledReason && teamGuesses.length > 0;
     onSubmit = () => { if (send({ type: 'alsaahirClaim', teamGuesses, intentId: crypto.randomUUID() })) { setSubmitted(true); } };
   } else {
-    const livingOnly = kind === 'Moonchild' || kind === 'Klutz' || kind === 'Alchemist';
+    const livingOnly = kind === 'Moonchild' || kind === 'Klutz' || kind === 'Alchemist' || kind === 'Magician';
     const label = livingOnly ? '选择一名存活玩家' : kind === 'Slayer' ? '选择猎手射击目标'
       : kind === 'Psychopath' ? '选择击杀目标' : '选择猜测的落难少女';
     const eligible = livingOnly ? living : seated;
@@ -184,7 +185,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     canSubmit = eligible.includes(target);
     onSubmit = () => {
       const intentId = crypto.randomUUID();
-      if (kind === 'Alchemist') {
+      if (kind === 'Alchemist' || kind === 'Magician') {
         const command = alchemistCommand(snapshot, formula?.tag, target, intentId);
         if (command && send(command)) setSubmitted(true);
         return;

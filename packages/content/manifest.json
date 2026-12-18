@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-14.1",
+  "version": "content-2026-12-18.2",
   "knowledge": {
-    "version": "wiki-2026-12-09.3",
-    "digest": "5e8140325be2c9dcb28af9b85e125c8b199f0bc4ca8e0b3ef667ee0156bcef18"
+    "version": "wiki-2026-12-18.2",
+    "digest": "ad54fe04a92cce8aa3b4bcfc8bf213be81dc90b6461135d58e8d7415a6899a2f"
   },
-  "roleCatalogueVersion": "roles-2026-12-09.1",
+  "roleCatalogueVersion": "roles-2026-12-18.2",
   "roleActions": [
     "acrobat",
     "alchemist",
@@ -256,8 +256,10 @@
     "washerwoman",
     "widow",
     "witch",
+    "wraith",
     "xaan",
     "yaggababble",
+    "zealot",
     "zombuul"
   ],
   "personas": [
@@ -270,7 +272,7 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-09.2",
-    "digest": "d81abcb46a34ad8aeac2ac98deaf83c2b56d93fc46d5a5a327de48fd1da15ef4"
+    "version": "jinx-2026-12-18.2",
+    "digest": "648bd4afbbffb8904c590c88ee66bc140f1099b1f2ff9cac7f1e1f376d9cbfd3"
   }
 }

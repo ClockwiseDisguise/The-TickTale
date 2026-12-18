@@ -20,18 +20,18 @@ function guessTarget(claim: PublicClaim) {
   return claim.type === 'custom' && typeof claim.text === 'string' && /^[1-9]\d*$/.test(claim.text) ? Number(claim.text) : undefined;
 }
 
-function correctGuess(ctx: PluginContext, claim: PublicClaim, role: string) {
+export function correctGuess(ctx: PluginContext, claim: PublicClaim, role: string) {
   const seat = guessTarget(claim);
   return ctx.players.find(player => player.seat === seat && player.alive && player.actualAlive !== false && player.role === role);
 }
 
-function guessDeclaration(role: string): DayDeclarationDefinition {
-  const id = `alchemist-${role}`;
+export function guessDeclaration(role: string, source = 'alchemist'): DayDeclarationDefinition {
+  const id = `${source}-${role}`;
   return {
     id, matches: claim => claim.type === 'custom' && claim.tag === id,
-    stages: ['complete'], quota: { key: 'alchemist', limit: 1, scope: 'execution' },
+    stages: ['complete'], quota: { key: source, limit: 1, scope: 'execution' },
     validate: (claim, exists, script) => {
-      if (script && (!script.includes('alchemist') || !script.includes(role))) throw new Error('本剧本没有这项猜测');
+      if (script && (!script.includes(source) || !script.includes(role))) throw new Error('本剧本没有这项猜测');
       const seat = guessTarget(claim);
       if (!seat || !exists(seat, 'living')) throw new Error('请选择一名存活玩家');
     },
@@ -40,7 +40,7 @@ function guessDeclaration(role: string): DayDeclarationDefinition {
       if (!target) return;
       if (impaired(ctx)) {
         const state = ctx.self.status.poisoned ? '中毒' : ctx.self.status.drunk ? '醉酒' : '失去能力';
-        return `炼金术士已${state}，猜对也不会限制恶魔今晚的选择。`;
+        return `${characterName(source)}已${state}，猜对也不会限制恶魔今晚的选择。`;
       }
       return `${target.seat} 号是${characterName(role)}，恶魔今晚必须选择这名玩家。`;
     },
@@ -84,7 +84,7 @@ export const alchemist = defineCharacter('alchemist', '炼金术士', {
     },
   },
   dayAbilities: {
-    declarations: ALCHEMIST_GUESS_ROLES.map(guessDeclaration),
+    declarations: ALCHEMIST_GUESS_ROLES.map(role => guessDeclaration(role)),
     actual: (ctx, id) => {
       if (!id.startsWith('alchemist-')) return;
       const eligible = canGuess(ctx, id);

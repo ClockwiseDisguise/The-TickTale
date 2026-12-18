@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-09.2",
+  "version": "jinx-2026-12-18.2",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -362,8 +362,8 @@
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-07"
       },
-      "publicText": "每次处决后，存活魔术师可公开猜一名存活玩家是怨魂，猜对则恶魔当夜必须选择怨魂。",
-      "support": "unsupported"
+      "publicText": "每次处决后，存活魔术师可公开猜一名存活玩家是幽魂，猜对则恶魔当夜必须选择怨魂。",
+      "support": "automatic"
     },
     {
       "id": "lil-monsta-magician",
@@ -750,7 +750,7 @@
         "wraith"
       ],
       "publicText": "说书人本应获得幽魂能力时，一名爪牙获得该能力并得知此事。",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -890,7 +890,7 @@
         "zealot"
       ],
       "publicText": "食人族获得狂热者能力时，会得知此事。",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -988,7 +988,7 @@
         "wraith"
       ],
       "publicText": "炼金术士拥有幽魂能力时，没有幽魂能力且真实幽魂在场。每次处决后可公开猜一名活人为幽魂；猜中时恶魔当夜必须选择幽魂。",
-      "support": "unsupported",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
@@ -1245,7 +1245,7 @@
         "checkedAt": "2026-12-08"
       },
       "publicText": "狂热者可能被维齐尔当作邪恶。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "banshee-vortox",
@@ -1706,8 +1706,8 @@
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-09"
       },
-      "publicText": "狂热者可能向军团登记为邪恶；狂热者尚未实现。",
-      "support": "unsupported"
+      "publicText": "狂热者可能向军团登记为邪恶。",
+      "support": "automatic"
     }
   ]
 }

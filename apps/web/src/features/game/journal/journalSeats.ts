@@ -4,6 +4,7 @@ function informationSeats(message: GameInformation): number[] {
   switch (message.type) {
     case 'alignmentPlayers': return message.players.map(player => player.seat);
     case 'abilityChoice': return message.players.map(player => player.seat);
+    case 'nightWake': return [message.seat];
     case 'abilityState': return [];
     case 'alignment': return [];
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return [message.player.seat];

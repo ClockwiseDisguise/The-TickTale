@@ -2,7 +2,7 @@ import type { InteractionHooks, PluginContext } from '@ticktale/core';
 import { ALCHEMIST_GUESS_ROLES, alchemistForcedChoiceKey } from './ability-policy.js';
 import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
 import {alchemistOrganGrinder} from './organ-grinder.js';
-function forcedTarget(ctx: PluginContext, role: string): number | undefined {
+export function forcedTarget(ctx: PluginContext, role: string): number | undefined {
   const forced = ctx.gameFlags.get(alchemistForcedChoiceKey) as { role: string; target: number; night: number } | undefined;
   if (forced?.role !== role || forced.night !== ctx.clock.nightNumber || ctx.clock.phase !== 'night'
     || ctx.ability.mode !== 'actual' || !ctx.ability.active || ctx.self.team !== 'demon'
@@ -19,7 +19,7 @@ policies['alchemist-summoner']={informationPrerequisite:(ctx,kind)=>ctx.ability.
 policies['alchemist-organ-grinder'] = alchemistOrganGrinder;
 for (const role of ALCHEMIST_GUESS_ROLES) policies[`alchemist-${role}`] = {
   requiredPlayerSeats: (ctx, query) => {
-    if (query.chooserSeat !== ctx.self.seat) return;
+    if (query.chooserSeat !== ctx.self.seat || role === 'wraith' && !ctx.scriptRoles.some(r => r.id === 'alchemist')) return;
     const target = forcedTarget(ctx, role);
     // A restricted preliminary choice cannot fulfil the obligation. Keep it for the next eligible choice.
     if (target !== undefined && query.candidates.some(player => player.seat === target)) return [target];

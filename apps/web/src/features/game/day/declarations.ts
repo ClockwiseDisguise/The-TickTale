@@ -3,31 +3,38 @@ import { journalRoleId, journalRoleName } from '@ticktale/characters/journal-tex
 import type { Command, RoomSnapshot } from '../model';
 
 export const PUBLIC_CLAIM_ROLE_IDS = [
-  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel', 'Alchemist',
+  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel', 'Alchemist', 'Magician',
 ] as const;
 export type PublicClaimRoleId = typeof PUBLIC_CLAIM_ROLE_IDS[number];
 export type DeclarationClaim = NonNullable<RoomSnapshot['pendingDeclarationReview']>['claim'];
 
-const formulas = ALCHEMIST_GUESS_ROLES.map(id => ({
+const formulas = [{ id: 'wraith', role: 'Wraith', name: '幽魂', tag: 'magician-wraith', source: 'Magician' as const },
+  ...ALCHEMIST_GUESS_ROLES.map(id => ({ source: 'Alchemist' as const,
   id, role: journalRoleId(id), name: journalRoleName(id), tag: 'alchemist-' + id,
-}));
-export function alchemistOptions(snapshot: RoomSnapshot) {
-  return formulas.filter(item => snapshot.script?.roles.includes('Alchemist') && snapshot.script.roles.includes(item.role));
+}))];
+export function alchemistOptions(snapshot: RoomSnapshot, source = 'Alchemist') {
+  return formulas.filter(item => item.source === source && snapshot.script?.roles.includes(item.source) && snapshot.script.roles.includes(item.role));
 }
-export function ownAlchemistGuess(snapshot: RoomSnapshot) {
-  const ability = snapshot.dayAbilities?.find(item => item.role === 'alchemist');
-  return alchemistOptions(snapshot).find(item => item.id === ability?.guessRole);
+export function ownAlchemistGuess(snapshot: RoomSnapshot, source = 'Alchemist') {
+  const ability = snapshot.dayAbilities?.find(item => item.role === source.toLowerCase());
+  return alchemistOptions(snapshot, source).find(item => item.id === ability?.guessRole);
 }
 export function declaredFormula(claim?: DeclarationClaim, ability?: string) {
   return formulas.find(item => item.tag === (claim?.type === 'custom' ? claim.tag : ability));
 }
 export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string, intentId: string): Command | undefined {
   const seat = snapshot.seats.find(item => item.id === target && item.playerId && item.alive);
-  if (!seat || !tag || !alchemistOptions(snapshot).some(item => item.tag === tag) || unavailableReason(snapshot, 'Alchemist')) return;
+  const source = declaredFormula(undefined, tag)?.source;
+  if (!seat || !tag || !source || !alchemistOptions(snapshot, source).some(item => item.tag === tag) || unavailableReason(snapshot, source)) return;
   return { type: 'customClaim', key: tag, text: String(seat.number), intentId };
 }
 
 export const CLAIM_META = {
+  Magician: {
+    title: '魔术师', timing: '每次处决后一次', prompt: '请选择一名你认为是幽魂的存活玩家。',
+    recordingPrompt: '请选择该玩家猜测为幽魂的存活玩家。', submitLabel: '公开猜测',
+    review: '{actor}以魔术师身份公开猜测以下玩家是幽魂。', confirm: '确认猜测',
+  },
   Alchemist: {
     title: '炼金术士', timing: '每次处决后一次', prompt: '请选择一名你认为是{role}的存活玩家。', submitLabel: '公开猜测',
     review: '{actor}公开猜测以下玩家是{role}。', confirm: '确认猜测',
@@ -75,12 +82,13 @@ export const CLAIM_META = {
 } satisfies Record<PublicClaimRoleId, { title: string; timing: string; prompt: string; submitLabel: string; review: string; confirm: string }>;
 
 export function declarationRole(claim?: DeclarationClaim, ability?: string) {
-  if (declaredFormula(claim, ability)) return 'Alchemist';
+  const formula = declaredFormula(claim, ability);
+  if (formula) return formula.source;
   const key = claim?.type === 'roleGuess' ? claim.ability ?? 'juggler'
     : claim?.type === 'teamGuess' ? 'alsaahir'
     : claim?.type === 'statement' ? 'gossip'
     : claim?.type === 'custom' ? claim.tag : claim?.type ?? ability;
-  return PUBLIC_CLAIM_ROLE_IDS.find(role => role !== 'Alchemist' && role.toLowerCase() === key?.toLowerCase());
+  return PUBLIC_CLAIM_ROLE_IDS.find(role => role !== 'Alchemist' && role !== 'Magician' && role.toLowerCase() === key?.toLowerCase());
 }
 
 export function jugglerProgress(remaining: number, draft: number) {
@@ -99,7 +107,7 @@ export function jugglerRemaining(snapshot: RoomSnapshot) {
 }
 
 export function usedToday(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
-  if (roleId === 'Alchemist') return snapshot.usedDeclarationsToday?.includes('alchemist') ?? false;
+  if (roleId === 'Alchemist' || roleId === 'Magician') return snapshot.usedDeclarationsToday?.includes(roleId.toLowerCase()) ?? false;
   if (roleId === 'Juggler') return jugglerRemaining(snapshot) <= 0;
   if (roleId === 'Goblin') return false;
   const key = roleId === 'Klutz' ? 'custom' : roleId === 'Alsaahir' ? 'teamGuess'
@@ -121,7 +129,7 @@ export function diedToday(snapshot: RoomSnapshot) {
 export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
   const stage = snapshot.dayStage;
   const alive = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive;
-  if (roleId === 'Alchemist') {
+  if (roleId === 'Alchemist' || roleId === 'Magician') {
     if (!alive) return '你已死亡，无法发起这项声明。';
     if (snapshot.phase !== 'day' || stage !== 'complete' || !snapshot.executedToday) return '请在处决后、入夜前猜测。';
     if (usedToday(snapshot, roleId)) return '本次处决后你已提交过猜测。';

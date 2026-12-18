@@ -388,7 +388,7 @@ it('白天变为双子后当夜仅向双方各告知一次，次夜不重复', a
   } finally { game.close(); }
 });
 
-it.each(['scarlet-woman', 'fearmonger', 'goblin', 'spy'])('瘟疫医生转授 %s 给唯一爪牙，不改身份或重复询问', async role => {
+it.each(['scarlet-woman', 'fearmonger', 'goblin', 'spy', 'wraith'])('瘟疫医生转授 %s 给唯一爪牙，不改身份或重复询问', async role => {
   const { game, read, answer, own } = await session([...base.slice(0, 4), 'assassin', 'imp'], [role]);
   try {
     await game.dispatch({ type: 'enterNight' }, host);

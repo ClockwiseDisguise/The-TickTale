@@ -19,7 +19,7 @@ const impairedCopy: Partial<Record<PublicClaimRoleId, string>> = {
 };
 
 function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: DeclarationClaim, details: Details) {
-  if (role === 'Alchemist') return isStoryteller(snapshot) && (details.poisoned || details.drunk || !details.eligible)
+  if (role === 'Alchemist' || role === 'Magician') return isStoryteller(snapshot) && (details.poisoned || details.drunk || !details.eligible)
     ? details.reviewEffect : undefined;
   const name = CLAIM_META[role].title;
   if (role === 'Damsel' && claim.type === 'roleGuess' && isStoryteller(snapshot)) {
@@ -59,7 +59,7 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
   const label = role ? CLAIM_META[role].confirm : '确认声明';
   if (!role || !claim || !details) return { options: [{ label }] };
   const note = effectNote(snapshot, role, claim, details);
-  if (role === 'Alchemist' && isStoryteller(snapshot) && !note && details.reviewEffect) {
+  if ((role === 'Alchemist' || role === 'Magician') && isStoryteller(snapshot) && !note && details.reviewEffect) {
     return { result: details.reviewEffect, options: [{ label }] };
   }
   if (role === 'Gossip' && details.eligible && !note) {

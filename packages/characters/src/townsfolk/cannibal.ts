@@ -1,7 +1,7 @@
 import type { AbilityInstanceId, EffectId, PluginContext } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
-import { disclosesButler, projectCannibalButler } from '../interactions/cannibal/butler-policy.js';
+import { disclosesVoteAbility, projectCannibalButler } from '../interactions/cannibal/butler-policy.js';
 import { cannibalInheritedState } from '../interactions/cannibal/inheritance-policy.js';
 
 interface Food { grant?: AbilityInstanceId; poison?: EffectId; role?: string }
@@ -39,7 +39,7 @@ export const cannibal = defineCharacter('cannibal', '食人族', {
       const own = ctx.grantedAbilities?.find(g => g.id === ctx.ability.instanceId);
       const mode = evil ? 'simulated' : ctx.ability.mode;
       const grant = await ctx.grantAbility!({ role, statePath: [...(own?.statePath ?? []), 'cannibalAbility'], mode,
-        hiddenFromOwner: !disclosesButler(role, mode), impairmentMode: 'owner',
+        hiddenFromOwner: !disclosesVoteAbility(role, mode), impairmentMode: 'owner',
         persistAfterGranterDeath: true, persistAfterOwnerDeath: continuesAfterDeath(role) });
       await ctx.update(d => { Object.assign(d.state.cannibal as Food, { grant: grant.id, role }); });
     },

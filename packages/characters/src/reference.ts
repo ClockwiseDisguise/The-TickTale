@@ -3,7 +3,7 @@ import type { GameInformation } from '@ticktale/core';
 import { alchemistHasNoBorrowedAbility } from './interactions/alchemist/ability-policy.js';
 
 export { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
-export { currentCannibalButlerGrant } from './interactions/cannibal/butler-policy.js';
+export { currentCannibalVoteGrant } from './interactions/cannibal/butler-policy.js';
 
 const roleName = (id: string) => publicRoleDescription(id)?.name ?? id;
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
@@ -24,6 +24,7 @@ export function alchemistReceipt(role: string, subject = '你'): string {
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
+    case 'nightWake': return `你看到${name(message.seat)}醒来。`;
     case 'abilityState': return message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
     case 'abilityChoice': return `你得知${roleName(message.role)}选择了${message.players.map(player => name(player.seat)).join('、')}。`;
     case 'alignment': return `你的阵营变为${faction(message.alignment)}。`;

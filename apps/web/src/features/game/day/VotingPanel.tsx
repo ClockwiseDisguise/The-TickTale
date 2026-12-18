@@ -98,6 +98,10 @@ function Ballot({ snapshot, send, now }: Pick<PanelProps, 'snapshot' | 'send' | 
     note = butlerVote.master === null ? '你尚未选定主人。' : `你的主人 ${nameOf(snapshot, butlerVote.master)} 举手后，你才能举手。`;
   } else if (expired || snapshot.paused || snapshot.network.connection !== 'connected') {
     note = null;
+  } else if (me.alive && snapshot.seats.filter(seat => seat.alive).length >= 5
+    && [snapshot.myRole?.roleId, snapshot.myRole?.abilityRoleId, ...(snapshot.myRole?.abilityRoleIds ?? [])]
+      .some(id => id?.toLowerCase() === 'zealot')) {
+    note = '狂热者能力生效时，至少五人存活就必须为每次提名举手。';
   }
 
   return <>

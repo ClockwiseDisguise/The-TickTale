@@ -1,0 +1,41 @@
+{
+  "source": {
+    "url": "https://wiki.bloodontheclocktower.com/index.php?title=Wraith&oldid=3612",
+    "revisionId": 3612,
+    "checkedAt": "2026-12-18",
+    "sections": {}
+  },
+  "flavor": "“烛火灭了，影子还在看。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "夜间观察哪些座位醒来，用行动顺序判断可能的身份。其他邪恶玩家醒来时，你也会醒来。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "第二夜，恶魔和一名善良玩家先后醒来。你能看见醒来的玩家，但无法直接读取他们收到的数字或选择。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "死亡、醉酒、中毒或失去能力时停止观察。观察本身不改变其他玩家的选择。"
+      }
+    ],
+    "play": [
+      {
+        "kind": "p",
+        "text": "结合公开发言核对夜间观察，提前安排自己的伪装。"
+      }
+    ],
+    "counter": [
+      {
+        "kind": "p",
+        "text": "夜里被看见不等于被识破。避免主动把每次醒来的原因公开。"
+      }
+    ]
+  }
+}

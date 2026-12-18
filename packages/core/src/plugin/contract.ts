@@ -44,7 +44,7 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'voteInvalidation', 'informationPolicy', 'expectedNightWake', 'dayPolicy'];
+const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'voteInvalidation', 'informationPolicy', 'expectedNightWake', 'observesNightWakes', 'dayPolicy'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'winConditionWhileInactive',

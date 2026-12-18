@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-09.3",
+  "version": "wiki-2026-12-18.2",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1513,16 +1513,28 @@
         "play": "提示与技巧",
         "counter": "对抗召唤师"
       }
+    },
+    "Zealot": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Zealot&oldid=3589",
+      "revisionId": 3589,
+      "checkedAt": "2026-12-18",
+      "sections": {}
+    },
+    "Wraith": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Wraith&oldid=3612",
+      "revisionId": 3612,
+      "checkedAt": "2026-12-18",
+      "sections": {}
     }
   },
   "coverage": {
-    "roles": 132,
+    "roles": 134,
     "articles": 2,
-    "flavors": 132,
-    "examples": 132,
-    "plays": 129,
-    "bluffs": 88,
-    "counters": 41
+    "flavors": 134,
+    "examples": 134,
+    "plays": 131,
+    "bluffs": 89,
+    "counters": 42
   },
   "files": {
     "roles/Washerwoman.json": "8ab96bb1acde1ad6ffe989950a7059f3bda587cc6f84dc74ccc6a7bdc082a984",
@@ -1657,11 +1669,13 @@
     "roles/Legion.json": "e9cde5c23ca9f662c4241add08cc39188cff51c73f3a713ed0a70d75c014535b",
     "roles/Lilmonsta.json": "142ca709a822330da07294160151f128eabf36b9cb8ef40aeb3fd066383273e0",
     "roles/Summoner.json": "c1dfbea27f5effcc3f16ce27cfc90ec0146902d57de2b2f7e32b73c1560a3300",
+    "roles/Zealot.json": "c183fc52f261a69219ef60d28685851d15dc86e8ee6d82a29a3216f93c7f1e56",
+    "roles/Wraith.json": "03f27b53ec942e70cc1efce4d228846ee3645a9d3b2932e59983aee7acd544c9",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "roles-index.json": "c81e7e15a554ddad043d0a4489693846f8f6fc77235bf6885e619115e4d37a7f",
-    "role-catalogue": "a23ea48a4d44afee071a9b7eb0921e3b74d04afef71dbcfa2fc22eaed12f66a3",
+    "roles-index.json": "e42b6e0462c83c5fb7b6101884241875c438d2d5afaadd30361b177173d5fae7",
+    "role-catalogue": "2c4f38caebcce414febfb72eef6fe5213ea6bb4c5d310cd15a1fc2dd9c574719",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "5e8140325be2c9dcb28af9b85e125c8b199f0bc4ca8e0b3ef667ee0156bcef18"
+  "sha256": "ad54fe04a92cce8aa3b4bcfc8bf213be81dc90b6461135d58e8d7415a6899a2f"
 }

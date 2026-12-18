@@ -13,8 +13,8 @@ const guess = (role: string, text = '4', intentId = 'guess') => ({
   type: 'publicClaim' as const, intentId, claim: { type: 'custom' as const, tag: 'alchemist-' + role, text },
 });
 
-async function start(formula: 'spy' | 'widow', demon = 'imp', poison = 3) {
-  const roles = ['alchemist', 'virgin', 'fool', formula, demon];
+async function start(formula: 'spy' | 'widow' | 'wraith', demon = 'imp', poison = 3, source = 'alchemist') {
+  const roles = [source, 'virgin', 'fool', formula, demon];
   let now = 1000;
   const game = createGameSession({
     roomId: '123456' as RoomId, gameId: 'alchemist-day' as GameId, registry: createOfficialRegistry(),
@@ -30,7 +30,7 @@ async function start(formula: 'spy' | 'widow', demon = 'imp', poison = 3) {
   });
   await game.start({
     gameId: game.gameId, script: { roles: [...roles, formula === 'spy' ? 'widow' : 'spy', 'savant', 'artist', 'juggler'], minPlayers: 5, maxPlayers: 5 },
-    seats: roles.map((role, index) => ({ role, seat: index + 1 })), setupChoices: new Map([[1, { ability: formula }]]),
+    seats: roles.map((role, index) => ({ role, seat: index + 1 })), setupChoices: source === 'alchemist' ? new Map([[1, { ability: formula }]]) : new Map(),
     options: { spectatorVisibility: 'public' },
   });
   game.setStorytellerMode('automated');
@@ -56,7 +56,7 @@ async function start(formula: 'spy' | 'widow', demon = 'imp', poison = 3) {
     now += 2250;
     game.tick();
     await work;
-    expect(game.snapshot(player(actor)).usedDeclarationsToday).toContain('alchemist');
+    expect(game.snapshot(player(actor)).usedDeclarationsToday).toContain(source);
     expect(game.snapshot(spectator).declarationPresentation).toMatchObject({
       claim: command.claim, stage: 'revealed', resultText: '猜测已公开。',
     });
@@ -240,4 +240,30 @@ it('requires the guessed player in an Al-Hadikhia group without restricting the 
     game.answer(choice.id, [1, 4, 3]);
     await expect.poll(() => game.pending.some(decision => decision.group && decision.ownerSeat === 1)).toBe(true);
   } finally { game.close(); await work?.catch(() => {}); }
+});
+
+it.each(['alchemist', 'magician'])('%s 公开猜中幽魂只限制当夜恶魔，幽魂仅看到醒来座位', async source => {
+  const { game, publish } = await start('wraith', 'imp', 3, source);
+  try {
+    const command = { ...guess('wraith'), claim: { ...guess('wraith').claim, tag: source + '-wraith' } };
+    expect(() => game.validate(command, player(1))).toThrow();
+    await virgin(game);
+    expect(game.snapshot(player(1)).dayAbilities).toContainEqual(expect.objectContaining({ role: source, guessRole: 'wraith', remaining: 1 }));
+    await publish(1, command, true);
+    expect(() => game.validate({ ...command, intentId: 'again' }, player(1))).toThrow();
+    await night(game, (seat, candidates, question) => {
+      expect(seat).toBe(5);
+      expect(candidates).toEqual([4]);
+      expect(question.requiredSeats).toEqual([4]);
+      return [4];
+    });
+    const wakes = (seat: number) => game.journalPage(player(seat), { afterOffset: 0, epoch: 'initial', limit: 500 }).entries
+      .flatMap(({ event }) => event.type === 'information.received' && event.actualMessage.type === 'nightWake' ? [event.actualMessage] : []);
+    expect(wakes(4)).toContainEqual({ type: 'nightWake', seat: 5 });
+    expect(wakes(1)).toEqual([]);
+    expect(wakes(2)).toEqual([]);
+    expect(game.state.players[3]?.alive).toBe(false);
+    await game.dispatch({ type: 'enterDay' }, host);
+    expect(game.state.ruleState?.[alchemistForcedChoiceKey]).toBeFalsy();
+  } finally { game.close(); }
 });

@@ -1,3 +1,4 @@
+import { magicianGuess, magicianGuessHooks } from '../interactions/magician/wraith.js';
 import { defineCharacter } from '../define-character.js';
 import { impaired } from '../ability/ability.js';
 import { magicianMarionetteRecognition } from '../interactions/magician/marionette.js';
@@ -13,5 +14,6 @@ export const magician = defineCharacter('magician', '魔术师', {
       return magicianMarionetteRecognition(ctx, { ...plan, [field]: [...new Set([...plan[field], ctx.self.seat])] });
     },
   },
-  hooks: {},
+  dayAbilities: magicianGuess,
+  hooks: magicianGuessHooks,
 });

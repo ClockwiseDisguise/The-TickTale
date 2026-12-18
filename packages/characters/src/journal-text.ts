@@ -185,6 +185,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'public.claim': {
       const claim = event.claim;
       if (claim.type === 'custom' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) {
+        if (claim.tag === 'magician-wraith') return `${name(event.seat)}以魔术师身份公开猜测${name(Number(claim.text))}是幽魂。`;
         const formula = ALCHEMIST_GUESS_ROLES.find(role => claim.tag === 'alchemist-' + role);
         if (formula) return `${name(event.seat)}以炼金术士身份公开猜测${name(Number(claim.text))}是${journalRoleName(formula)}。`;
       }

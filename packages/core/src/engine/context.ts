@@ -730,7 +730,21 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     const markWake = () => {
       if (isStoryteller || state.phase !== 'night') return;
       const awakened = state.nightAwakened ??= [];
-      if (!awakened.includes(self.seat)) awakened.push(self.seat);
+      if (awakened.includes(self.seat)) return;
+      awakened.push(self.seat);
+      const informed = new Set<number>();
+      for (const entry of activeAbilityBindings(state, registry, contextBuilders())) {
+        const observer = entry.seat;
+        if (observer <= 0 || observer === self.seat || informed.has(observer)
+          || !entry.plugin.hooks.passive?.observesNightWakes?.(entry.buildContext())) continue;
+        informed.add(observer);
+        if (self.alignment === 'evil' && !awakened.includes(observer)) awakened.push(observer);
+        recordGameEvent(state, {
+          audience: {kind: 'seat', seat: observer}, actorSeat: observer,
+          event: {type: 'information.received', recipientSeat: observer, displayRole: entry.plugin.id,
+            channel: 'ability', actualMessage: {type: 'nightWake', seat: self.seat}},
+        });
+      }
     };
 
     let approvedChoice: { actionId: string; targets?: readonly number[]; role?: string; playerApproved?: true } | undefined;

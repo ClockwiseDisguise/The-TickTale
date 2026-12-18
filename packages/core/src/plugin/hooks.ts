@@ -425,6 +425,8 @@ export interface PassiveModifier {
   deathPreview?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | 'needsRuling';
   /** Pure restriction on the lethal effect itself; piercing immunity does not bypass it. */
   suppressDeath?(ctx: PluginContext, intent: DeathIntent, phase: Phase): boolean | Promise<boolean>;
+  /** Observe another seat waking, without access to the action or its result. */
+  observesNightWakes?(ctx: PluginContext): boolean;
   expectedNightWake?(ctx: PluginContext): boolean;
   informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
   dayPolicy?(ctx: PluginContext, target: PlayerRef): import('../day/policy.js').DayPolicy | undefined;

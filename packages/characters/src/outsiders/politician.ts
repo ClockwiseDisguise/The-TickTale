@@ -1,13 +1,13 @@
 import { defineCharacter } from '../define-character.js';
 import { impaired } from '../ability/ability.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
-import { politicianVizierIdentity, politicianVizierOptions } from '../interactions/politician/vizier.js';
+import { voterIdentity, voterOptions } from '../interactions/politician/vizier.js';
 
 export const politician = defineCharacter('politician', '政客', {
   team: 'outsider', actsWhileDead: true,
   hooks: {
-    onIdentityRegistration: politicianVizierIdentity,
-    onIdentityRegistrationOptions: politicianVizierOptions,
+    onIdentityRegistration: voterIdentity,
+    onIdentityRegistrationOptions: voterOptions,
     onFinalVerdict: async (ctx, verdict) => {
       if (!ctx.ability.active || impaired(ctx) || ctx.self.alignment === verdict.winner
         || !ctx.players.some(player => player.seat === ctx.self.seat)) return verdict;

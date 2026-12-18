@@ -47,12 +47,13 @@ export async function readFull(version: string, subject: string, section: RoleSe
   const role = publicRoleDescription(subject);
   if (!role) return;
   const doc = await roleDocument(role.id);
+  const original = Object.keys(doc.source.sections).length > 0;
   if (section === 'ability') {
     const blocks = [{ kind: 'p' as const, text: role.text }];
     const paragraphs = roleParagraphs(role.id, 'ability', blocks);
     return {
       version, section, title: sectionLabels.ability, status: 'available',
-      source: { origin: 'wiki-original', revisionId: doc.source.revisionId, url: doc.source.url ?? wikiUrl(role) },
+      source: { origin: original ? 'wiki-original' : 'wiki-reference', revisionId: doc.source.revisionId, url: doc.source.url ?? wikiUrl(role) },
       paragraphs, paragraphRefs: paragraphs.map(p => p.id), blocks,
     };
   }
@@ -65,7 +66,7 @@ export async function readFull(version: string, subject: string, section: RoleSe
     title: anchor ?? sectionLabels[section],
     status: blocks.length ? 'available' : 'absent',
     source: {
-      origin: blocks.length ? 'wiki-original' : 'wiki-reference',
+      origin: original && blocks.length ? 'wiki-original' : 'wiki-reference',
       revisionId: doc.source.revisionId,
       url: anchor ? wikiSectionUrl(role, anchor, doc.source.revisionId) : (doc.source.url ?? wikiUrl(role)),
     },
