@@ -428,9 +428,6 @@ html[data-theme=dark]:root body{
  & :is(.wiki-tabs>button span,.wiki-filters>button span,.wiki-group h2 span,.wiki-section-source,.wiki-role-contents small,
   .script-card__shared,.script-role-group>h3>span,.script-hints__note,.script-preview__group>summary>h4>span,
   .script-editor__mobile-tabs>button span){opacity:1}
- & :is(.scripts-page .script-editor__search input[type=search],.scripts-page .scripts-import__input,.wiki-search-box .wiki-search)::placeholder{
-  opacity:1;color:var(--ink3)
- }
  & .script-hints__pill.is-blocked{color:var(--danger)}
  & .lobby3d-page :is(.lobby3d-entrynav__title,.lobby3d-detail p,.lobby3d-loading,.loading-state__label,.lobby3d-note,.lobby3d-detail__close,.lobby3d-hover){
   color:var(--ink2)

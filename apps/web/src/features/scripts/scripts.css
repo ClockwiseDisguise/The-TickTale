@@ -77,7 +77,6 @@
   color: var(--text); font-size: .9375rem;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
-.scripts-page .scripts-import__input::placeholder { color: rgba(198, 222, 239, 0.5); }
 .scripts-page .scripts-import__input:hover { border-color: rgba(68, 117, 142, 0.62) !important; }
 .scripts-page .scripts-import__input:focus {
   background: #082034 !important;
@@ -205,7 +204,6 @@
   background: transparent !important; box-shadow: none !important; outline: none !important;
   color: var(--text); font-size: .9375rem; line-height: 1.5;
 }
-.scripts-page .script-editor__search input[type='search']::placeholder { color: rgba(198, 222, 239, 0.5); }
 .scripts-page .script-editor__search input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .script-editor__search-clear {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;

@@ -132,7 +132,6 @@
   line-height: 1.5;
   outline: none !important;
 }
-.wiki-search-box .wiki-search::placeholder { color: rgba(198, 222, 239, 0.5); }
 .wiki-search-box .wiki-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .wiki-search-clear {
   flex: 0 0 auto;
