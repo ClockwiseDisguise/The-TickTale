@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { AlsaahirFields, JugglerFields, useGuesses } from './GuessFields';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
-import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
+import { PlayerSelection } from '../selection/SelectionChoices';
 import { ChoiceResultCard } from '../night/NightInformation';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerProgress, jugglerRemaining, ownAlchemistGuess, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 import { RoleName } from '../text/GameText';
-import { playerName } from '../text/playerName';
 import { isPrivateVisit, visitCompleted, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
 
 export type DayAbilityKind =
@@ -71,10 +71,6 @@ export function DayAbilityCard({ kind, ...props }: DayCardProps & { kind: DayAbi
 function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & { kind: Exclude<DayAbilityKind, PrivateVisitKind> }) {
   const [target, setTarget] = useState('');
   const [text, setText] = useState('');
-  const [jugglerGuesses, setJugglerGuesses] = useState<{ id: string; roleId: string }[]>([]);
-  const [jugglerRole, setJugglerRole] = useState('');
-  const [teamGuesses, setTeamGuesses] = useState<{ id: string; team: 'minion' | 'demon' }[]>([]);
-  const [guessTeam, setGuessTeam] = useState<'minion' | 'demon'>('minion');
   const [submitted, setSubmitted] = useState(false);
 
   const ownRole = roleById(snapshot.myRole?.roleId);
@@ -84,9 +80,11 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
   const declaration = claimRole(kind);
   const meta = declaration && CLAIM_META[declaration];
   const limit = kind === 'Juggler' ? jugglerRemaining(snapshot) : 0;
+  const draft = useGuesses(snapshot, limit);
+  const { complete: jugglerGuesses, teams: teamGuesses } = draft;
   useEffect(() => {
     if (kind === 'Juggler') {
-      setJugglerGuesses([]);
+      draft.setRows([]);
       setSubmitted(false);
     }
   }, [kind, limit]);
@@ -99,10 +97,6 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
   const blocked = snapshot.paused || remoteWriteBlocked(snapshot) || !!(declaration && (snapshot.pendingDeclaration || snapshot.pendingDeclarationReview));
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
   const living = snapshot.seats.filter(seat => seat.playerId && seat.alive).map(seat => seat.id);
-  const seatLabel = (id: string) => {
-    const seat = snapshot.seats.find(item => item.id === id);
-    return seat ? playerName(seat.number, seat.name) : `${id}号`;
-  };
 
   const formula = kind === 'Alchemist' || kind === 'Magician' ? ownAlchemistGuess(snapshot, kind) : undefined;
   const promptText = kind === 'Juggler' ? jugglerProgress(limit, jugglerGuesses.length) : meta?.prompt.replace('{n}', String(limit)).replace('{role}', formula?.name ?? '') ?? '';
@@ -117,26 +111,9 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     canSubmit = !!text.trim();
     onSubmit = () => { if (send({ type: 'publicClaim', text: text.trim(), intentId: crypto.randomUUID() })) setSubmitted(true); };
   } else if (kind === 'Juggler') {
-    const scriptRoles = snapshot.script?.roles ?? [];
     submitLabel += `（${jugglerGuesses.length}/${limit}）`;
-    const full = blocked || submitted || !!disabledReason || jugglerGuesses.length >= limit;
-    choice = <div className="game-stack">
-      <div className="day-ability-pair">
-        <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []} label="选择玩家" disabled={full} onChange={([id]) => setTarget(id ?? '')} />
-        <RoleSelection snapshot={snapshot} begin={begin} eligible={scriptRoles} selected={jugglerRole ? [jugglerRole] : []} label="猜测角色" disabled={full} onChange={([id]) => setJugglerRole(id ?? '')} />
-        <button type="button" className="button button--secondary" disabled={full || !target || !jugglerRole} onClick={() => {
-          setJugglerGuesses(prev => [...prev, { id: target, roleId: jugglerRole }]);
-          setTarget(''); setJugglerRole('');
-        }}><Plus size={14} />添加</button>
-      </div>
-      {jugglerGuesses.length > 0 && <div className="group-choice__drafts">{jugglerGuesses.map((g, i) => (
-        <span key={`${g.id}:${g.roleId}:${i}`} className="group-choice__draft-pill">
-          <span>{seatLabel(g.id)}</span><strong>{roleById(g.roleId)?.name ?? g.roleId}</strong>
-          <button type="button" className="icon-button" aria-label="移除该猜测" disabled={submitted} onClick={() => setJugglerGuesses(prev => prev.filter((_, idx) => idx !== i))}><X size={12} /></button>
-        </span>
-      ))}</div>}
-    </div>;
-    canSubmit = jugglerGuesses.length > 0 && jugglerGuesses.length <= limit;
+    choice = <JugglerFields snapshot={snapshot} draft={draft} limit={limit} begin={begin} disabled={blocked || !!disabledReason || submitted} />;
+    canSubmit = draft.ready;
     onSubmit = () => {
       if (send({ type: 'jugglerClaim', ids: jugglerGuesses.map(g => g.id), roleIds: jugglerGuesses.map(g => g.roleId), intentId: crypto.randomUUID() })) {
         setSubmitted(true);
@@ -151,29 +128,9 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
       if (send({ type: 'customClaim', key: kind.toLowerCase(), text: invitation ? statement : '哥布林', intentId: crypto.randomUUID() })) setSubmitted(true);
     };
   } else if (kind === 'Alsaahir') {
-    const pickedIds = new Set(teamGuesses.map(g => g.id));
     submitLabel += `（${teamGuesses.length}人）`;
-    const locked = blocked || !!disabledReason || submitted;
-    choice = <div className="game-stack">
-      <div className="day-ability-pair">
-        <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated.filter(id => !pickedIds.has(id))} selected={target ? [target] : []} label="选择邪恶玩家" disabled={locked} onChange={([id]) => setTarget(id ?? '')} />
-        <div className="button-row" role="radiogroup" aria-label="邪恶类别">
-          <label className="checkbox-row"><input type="radio" name="alsaahir-team" disabled={locked} checked={guessTeam === 'minion'} onChange={() => setGuessTeam('minion')} />爪牙</label>
-          <label className="checkbox-row"><input type="radio" name="alsaahir-team" disabled={locked} checked={guessTeam === 'demon'} onChange={() => setGuessTeam('demon')} />恶魔</label>
-        </div>
-        <button type="button" className="button button--secondary" disabled={locked || !target} onClick={() => {
-          setTeamGuesses(prev => [...prev, { id: target, team: guessTeam }]);
-          setTarget('');
-        }}><Plus size={14} />加入</button>
-      </div>
-      {teamGuesses.length > 0 && <div className="group-choice__drafts">{teamGuesses.map(g => (
-        <span key={g.id} className="group-choice__draft-pill">
-          <span>{seatLabel(g.id)}</span><strong>{g.team === 'demon' ? '恶魔' : '爪牙'}</strong>
-          <button type="button" className="icon-button" aria-label="移除该指认" disabled={submitted} onClick={() => setTeamGuesses(prev => prev.filter(item => item.id !== g.id))}><X size={12} /></button>
-        </span>
-      ))}</div>}
-    </div>;
-    canSubmit = !disabledReason && teamGuesses.length > 0;
+    choice = <AlsaahirFields snapshot={snapshot} draft={draft} disabled={blocked || !!disabledReason || submitted} />;
+    canSubmit = draft.teamsReady;
     onSubmit = () => { if (send({ type: 'alsaahirClaim', teamGuesses, intentId: crypto.randomUUID() })) { setSubmitted(true); } };
   } else {
     const livingOnly = kind === 'Moonchild' || kind === 'Klutz' || kind === 'Alchemist' || kind === 'Magician';

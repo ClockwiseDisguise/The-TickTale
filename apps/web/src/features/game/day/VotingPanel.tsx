@@ -205,7 +205,7 @@ export function VotingPanel(props: VotingProps) {
     <header className="voting-heading">
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
-        : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? stages[stage] : '暂未开放')}</span>}
+        : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? (live && stage === 'chat' ? '自由讨论' : stages[stage]) : '暂未开放')}</span>}
       {live && stage && <LiveInitiative snapshot={snapshot} begin={props.begin} />}
     </header>
     <section className="voting-session" aria-label="提名投票进程">
@@ -215,7 +215,7 @@ export function VotingPanel(props: VotingProps) {
         <p>讨论结束后开放提名，依次记录提名人和被提名人。</p>
       </div>}
       {blind && voting && <p className="voting-blind-banner" role="status">{host
-        ? '本轮盲投，只有你能看到举手和票数。'
+        ? (live ? '本轮盲投，请让玩家闭眼投票，暂不公布票数。' : '本轮盲投，只有你能看到举手和票数。')
         : '本轮盲投，你看不到他人的举手和票数。'}</p>}
       {pair && <>
         <div className="voting-round" aria-label="当前提名次数">第 {round} 次提名</div>

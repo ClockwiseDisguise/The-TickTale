@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLive } from '../../single-player/live-storytelling/context';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot, type StorytellerPhraseTool } from '../model';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
@@ -19,6 +20,7 @@ function livingPlayers(snapshot: RoomSnapshot): string[] {
 }
 
 export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps & { tool: StorytellerPhraseTool }) {
+  const live = useLive();
   const [target, setTarget] = useState('');
   const [channel, setChannel] = useState<'public' | 'private'>('public');
   const eligible = seatedPlayers(snapshot);
@@ -41,7 +43,7 @@ export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps &
         <span className="action-shell__source">{holder ? playerName(holder.number, holder.name) : `${tool.seatId}号`}</span>
       </div>
     </div>}
-    prompt="谁说出了秘密词？是在公开场合还是私聊时？"
+    prompt={live ? '谁说出了秘密词？是在公开场合还是私下交谈时？' : '谁说出了秘密词？是在公开场合还是私聊时？'}
     choice={<>
       {tool.text && <p className="public-declaration__text">秘密词「{tool.text}」</p>}
       <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={seatedPlayers}
@@ -49,7 +51,7 @@ export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps &
         onChange={([id]) => setTarget(id ?? '')} />
       <div className="button-row" role="radiogroup" aria-label="发言场合">
         <label className="checkbox-row"><input type="radio" name={`mezepheles-ch-${tool.seatId}`} checked={channel === 'public'} disabled={blocked} onChange={() => setChannel('public')} />公开场合</label>
-        <label className="checkbox-row"><input type="radio" name={`mezepheles-ch-${tool.seatId}`} checked={channel === 'private'} disabled={blocked} onChange={() => setChannel('private')} />私聊场合</label>
+        <label className="checkbox-row"><input type="radio" name={`mezepheles-ch-${tool.seatId}`} checked={channel === 'private'} disabled={blocked} onChange={() => setChannel('private')} />{live ? '私下场合' : '私聊场合'}</label>
       </div>
     </>}
     hasEffects={false}

@@ -36,50 +36,61 @@ export const CLAIM_META = {
     review: '{actor}以魔术师身份公开猜测以下玩家是幽魂。', confirm: '确认猜测',
   },
   Alchemist: {
-    title: '炼金术士', timing: '每次处决后一次', prompt: '请选择一名你认为是{role}的存活玩家。', submitLabel: '公开猜测',
+    title: '炼金术士', timing: '每次处决后一次', prompt: '请选择一名你认为是{role}的存活玩家。',
+    recordingPrompt: '记录该玩家猜测为{role}的存活玩家：', submitLabel: '公开猜测',
     review: '{actor}公开猜测以下玩家是{role}。', confirm: '确认猜测',
   },
   Slayer: {
-    title: '猎手', timing: '每局一次', prompt: '请选择一名你要射杀的玩家：', submitLabel: '公开射击',
+    title: '猎手', timing: '每局一次', prompt: '请选择一名你要射杀的玩家：',
+    recordingPrompt: '记录该玩家选择射杀的玩家：', submitLabel: '公开射击',
     review: '猎手选择射杀：', confirm: '确认射击',
   },
   Gossip: {
-    title: '造谣者', timing: '每个白天一次', prompt: '请输入你今天要公开发表的声明：', submitLabel: '公开造谣',
+    title: '造谣者', timing: '每个白天一次', prompt: '请输入你今天要公开发表的声明：',
+    recordingPrompt: '记录该玩家今天公开发表的声明：', submitLabel: '公开造谣',
     review: '造谣者发表了以下声明：', confirm: '确认声明',
   },
   Juggler: {
-    title: '杂耍艺人', timing: '你的第一个白天', prompt: '请选择玩家并猜测其角色，你还可以猜测 {n} 次：', submitLabel: '公开猜测',
+    title: '杂耍艺人', timing: '你的第一个白天', recordingTiming: '第一个白天', prompt: '请选择玩家并猜测其角色，你还可以猜测 {n} 次：',
+    recordingPrompt: '记录该玩家猜测的玩家与角色，还可记录 {n} 次：', submitLabel: '公开猜测',
     review: '杂耍艺人猜测了以下玩家的角色：', confirm: '确认猜测',
   },
   Moonchild: {
-    title: '月之子', timing: '得知自己死亡时', prompt: '请选择一名存活的玩家：', submitLabel: '公开选择',
+    title: '月之子', timing: '得知自己死亡时', prompt: '请选择一名存活的玩家：',
+    recordingPrompt: '记录该玩家选择的存活玩家：', submitLabel: '公开选择',
     review: '月之子选择了：', confirm: '确认选择',
   },
   Klutz: {
-    title: '呆瓜', timing: '得知自己死亡时', prompt: '请选择一名你认为是善良阵营的存活玩家：', submitLabel: '公开选择',
+    title: '呆瓜', timing: '得知自己死亡时', prompt: '请选择一名你认为是善良阵营的存活玩家：',
+    recordingPrompt: '记录该玩家选择并认为善良的存活玩家：', submitLabel: '公开选择',
     review: '呆瓜选择了：', confirm: '确认选择',
   },
   Goblin: {
-    title: '哥布林', timing: '被提名后的辩论阶段', prompt: '你要公开宣称自己是哥布林吗？', submitLabel: '公开宣称',
+    title: '哥布林', timing: '被提名后的辩论阶段', prompt: '你要公开宣称自己是哥布林吗？',
+    recordingPrompt: '记录该玩家公开宣称自己是哥布林：', submitLabel: '公开宣称',
     review: '这名玩家公开宣称自己是：', confirm: '确认声明',
   },
   Alsaahir: {
-    title: '戏法师', timing: '每个白天一次', prompt: '请指出你认为是爪牙和恶魔的所有玩家：', submitLabel: '公开指认',
+    title: '戏法师', timing: '每个白天一次', prompt: '请指出你认为是爪牙和恶魔的所有玩家：',
+    recordingPrompt: '记录该玩家指认的所有爪牙和恶魔：', submitLabel: '公开指认',
     review: '戏法师指认了以下爪牙和恶魔：', confirm: '确认指认',
   },
   Psychopath: {
-    title: '精神病患者', timing: '每天提名开始前', prompt: '请选择一名你要杀害的玩家：', submitLabel: '公开杀害',
+    title: '精神病患者', timing: '每天提名开始前', prompt: '请选择一名你要杀害的玩家：',
+    recordingPrompt: '记录该玩家选择杀害的玩家：', submitLabel: '公开杀害',
     review: '精神病患者选择杀害：', confirm: '确认杀害',
   },
   Cultleader: {
-    title: '异教领袖', timing: '每个白天一次', prompt: '你要邀请所有玩家加入你的教派吗？', submitLabel: '发起邀请',
+    title: '异教领袖', timing: '每个白天一次', prompt: '你要邀请所有玩家加入你的教派吗？',
+    recordingPrompt: '记录该玩家邀请所有玩家加入教派：', submitLabel: '发起邀请',
     review: '异教领袖邀请所有玩家加入教派：', confirm: '确认邀请',
   },
   Damsel: {
-    title: '落难少女', timing: '所有爪牙每局共一次', prompt: '请选择一名你认为是落难少女的玩家：', submitLabel: '公开猜测',
+    title: '落难少女', timing: '所有爪牙每局共一次', prompt: '请选择一名你认为是落难少女的玩家：',
+    recordingPrompt: '记录该玩家猜测为落难少女的玩家：', submitLabel: '公开猜测',
     review: '{actor}猜测以下玩家是落难少女：', confirm: '确认猜测',
   },
-} satisfies Record<PublicClaimRoleId, { title: string; timing: string; prompt: string; submitLabel: string; review: string; confirm: string }>;
+} satisfies Record<PublicClaimRoleId, { title: string; timing: string; recordingTiming?: string; prompt: string; recordingPrompt: string; submitLabel: string; review: string; confirm: string }>;
 
 export function declarationRole(claim?: DeclarationClaim, ability?: string) {
   const formula = declaredFormula(claim, ability);
@@ -91,8 +102,8 @@ export function declarationRole(claim?: DeclarationClaim, ability?: string) {
   return PUBLIC_CLAIM_ROLE_IDS.find(role => role !== 'Alchemist' && role !== 'Magician' && role.toLowerCase() === key?.toLowerCase());
 }
 
-export function jugglerProgress(remaining: number, draft: number) {
-  return `已提交 ${5 - remaining} 次，草稿 ${draft} 次，还可添加 ${Math.max(0, remaining - draft)} 次。`;
+export function jugglerProgress(remaining: number, draft: number, recording = false) {
+  return `${recording ? '已记录' : '已提交'} ${5 - remaining} 次，草稿 ${draft} 次，还可添加 ${Math.max(0, remaining - draft)} 次。`;
 }
 
 export function jugglerRemaining(snapshot: RoomSnapshot) {
@@ -126,38 +137,40 @@ export function diedToday(snapshot: RoomSnapshot) {
       && entry.event.seat === self.number && !entry.event.alive);
 }
 
-export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId) {
+export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRoleId, recording = false) {
   const stage = snapshot.dayStage;
   const alive = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive;
+  const actor = recording ? '该玩家' : '你';
+  const chat = recording ? '自由讨论' : '公聊';
   if (roleId === 'Alchemist' || roleId === 'Magician') {
-    if (!alive) return '你已死亡，无法发起这项声明。';
+    if (!alive) return `${actor}已死亡，无法发起这项声明。`;
     if (snapshot.phase !== 'day' || stage !== 'complete' || !snapshot.executedToday) return '请在处决后、入夜前猜测。';
-    if (usedToday(snapshot, roleId)) return '本次处决后你已提交过猜测。';
+    if (usedToday(snapshot, roleId)) return recording ? '本次处决后该玩家已记录过猜测。' : '本次处决后你已提交过猜测。';
     return;
   }
   if (roleId === 'Moonchild' || roleId === 'Klutz') {
     const publiclyDead = roleId === 'Klutz' && snapshot.dayAbilities?.find(ability => ability.role === 'klutz')?.publiclyDead;
-    if (alive || !(publiclyDead || diedToday(snapshot))) return '得知自己死亡后才能选择玩家。';
+    if (alive || !(publiclyDead || diedToday(snapshot))) return recording ? '该玩家得知死亡后才能选择玩家。' : '得知自己死亡后才能选择玩家。';
     if (['accepting', 'debate', 'vote'].includes(stage)) return '请等这轮提名结束后再选择。';
   } else if (!alive && !['Slayer', 'Goblin', 'Damsel'].includes(roleId)) {
-    return '你已死亡，无法发起这项声明。';
+    return `${actor}已死亡，无法发起这项声明。`;
   }
-  if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return '你已经用过这局唯一的射击机会了。';
-  if (usedToday(snapshot, roleId)) return roleId === 'Juggler' ? '你今天的猜测次数已用完。' : '你今天已经发起过这项声明了。';
+  if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return `${actor}已经用过这局唯一的射击机会了。`;
+  if (usedToday(snapshot, roleId)) return roleId === 'Juggler' ? `${actor}今天的猜测次数已用完。` : `${actor}今天已经发起过这项声明了。`;
   switch (roleId) {
     case 'Slayer':
     case 'Damsel':
-      return ['chat', 'nominations', 'debate', 'vote'].includes(stage) ? undefined : '请在公聊、提名或投票时发起声明。';
+      return ['chat', 'nominations', 'debate', 'vote'].includes(stage) ? undefined : `请在${chat}、提名或投票时发起声明。`;
     case 'Gossip':
     case 'Juggler':
-      return ['chat', 'nominations'].includes(stage) ? undefined : '请在公聊或等待提名时发起声明。';
+      return ['chat', 'nominations'].includes(stage) ? undefined : `请在${chat}或等待提名时发起声明。`;
     case 'Goblin':
       return stage === 'debate' && snapshot.nomination?.targetId === snapshot.selfSeatId
-        ? undefined : '请在你被提名后的辩论阶段宣称身份。';
+        ? undefined : `请在${actor}被提名后的辩论阶段宣称身份。`;
     case 'Alsaahir':
     case 'Cultleader':
-      return ['chat', 'nominations', 'debate'].includes(stage) ? undefined : '请在公聊、等待提名或辩论时发起声明。';
+      return ['chat', 'nominations', 'debate'].includes(stage) ? undefined : `请在${chat}、等待提名或辩论时发起声明。`;
     case 'Psychopath':
-      return stage === 'chat' ? undefined : '请在提名开始前的公聊阶段选择玩家。';
+      return stage === 'chat' ? undefined : `请在提名开始前的${chat}阶段选择玩家。`;
   }
 }

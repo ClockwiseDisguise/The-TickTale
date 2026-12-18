@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Megaphone, Plus, X } from 'lucide-react';
+import { Check, Megaphone } from 'lucide-react';
+import { AlsaahirFields, JugglerFields, useGuesses } from './GuessFields';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
-import { playerName } from '../text/playerName';
 import { VisitFields, type PrivateVisitKind } from './PrivateVisit';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
@@ -32,22 +32,16 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   const privateOnly = !!recording?.visits.length;
   const roles = useMemo(() => privateOnly ? [] : scriptPublicClaimRoles(snapshot), [privateOnly, snapshot]);
   const [visit, setVisit] = useState<PrivateVisitKind | undefined>(() =>
-    roles.some(role => !unavailableReason(snapshot, role)) ? undefined : recording?.visits[0]);
+    roles.some(role => !unavailableReason(snapshot, role, !!recording)) ? undefined : recording?.visits[0]);
   const visiting = visit && recording?.visits.includes(visit);
   const [selectedRole, setSelectedRole] = useState<PublicClaimRoleId>(() => (
-    roles.find(roleId => !unavailableReason(snapshot, roleId)) ?? roles[0] ?? 'Slayer'
+    roles.find(roleId => !unavailableReason(snapshot, roleId, !!recording)) ?? roles[0] ?? 'Slayer'
   ));
   const [target, setTarget] = useState('');
   const [formulaTag, setFormulaTag] = useState('');
   const formulas = alchemistOptions(snapshot, selectedRole ?? 'Alchemist');
   const formula = formulas.find(item => item.tag === formulaTag) ?? formulas[0];
   const [statement, setStatement] = useState('');
-  const [jugglerSeat, setJugglerSeat] = useState('');
-  const [jugglerRole, setJugglerRole] = useState('');
-  const [jugglerGuesses, setJugglerGuesses] = useState<{ id: string; roleId: string }[]>([]);
-  const [alsaahirSeat, setAlsaahirSeat] = useState('');
-  const [alsaahirTeam, setAlsaahirTeam] = useState<'minion' | 'demon'>('minion');
-  const [teamGuesses, setTeamGuesses] = useState<{ id: string; team: 'minion' | 'demon' }[]>([]);
 
   useEffect(() => {
     if (roles.length > 0 && !roles.includes(selectedRole)) {
@@ -72,19 +66,10 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   const reason = recording?.busy ? '正在记录…' : snapshot.paused ? '对局暂停中，请稍等。'
     : remoteWriteBlocked(snapshot) ? '请等连接恢复后再试。'
     : snapshot.pendingDeclaration || snapshot.pendingDeclarationReview ? '请等上一条声明结束。'
-    : unavailableReason(snapshot, selectedRole);
+    : unavailableReason(snapshot, selectedRole, !!recording);
   const jugglerLimit = jugglerRemaining(snapshot);
-  const scriptRoleOptions = useMemo(
-    () => (snapshot.script?.roles ?? [])
-      .map(id => ({ id, name: roleById(id)?.name ?? id }))
-      .filter(item => item.name),
-    [snapshot.script?.roles],
-  );
-
-  const seatLabel = (id: string) => {
-    const seat = seats.find(item => item.id === id);
-    return seat ? playerName(seat.number, seat.name) : `${id}号`;
-  };
+  const draft = useGuesses(snapshot, jugglerLimit);
+  const { complete: jugglerGuesses, teams: teamGuesses } = draft;
 
   function selectRole(roleId: PublicClaimRoleId) {
     setVisit(undefined);
@@ -99,9 +84,9 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
     } else if (selectedRole === 'Gossip') {
       canSubmit = statement.trim().length > 0;
     } else if (selectedRole === 'Juggler') {
-      canSubmit = jugglerGuesses.length > 0 && jugglerGuesses.length <= jugglerLimit;
+      canSubmit = draft.ready;
     } else if (selectedRole === 'Alsaahir') {
-      canSubmit = teamGuesses.length > 0;
+      canSubmit = draft.teamsReady;
     } else if (selectedRole === 'Goblin' || selectedRole === 'Cultleader') {
       canSubmit = true;
     }
@@ -157,18 +142,18 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
     if (accepted) onClose();
   }
 
-  const pickedAlsaahirIds = new Set(teamGuesses.map(g => g.id));
+  const label = recording ? '记录声明' : meta.submitLabel;
   const submitText = selectedRole === 'Juggler'
-    ? `${meta.submitLabel}（${jugglerGuesses.length}/${jugglerLimit}）`
+    ? `${label}（${jugglerGuesses.length}/${jugglerLimit}）`
     : selectedRole === 'Alsaahir'
-      ? `${meta.submitLabel}（${teamGuesses.length}人）`
-      : meta.submitLabel;
+      ? `${label}（${teamGuesses.length}人）`
+      : label;
 
   return <Modal period="day" title={recording ? `${recording.name} · ${visiting ? '私访' : '公开声明'}` : '发表公开声明'}
     dismissible={!recording?.busy} onClose={onClose} footer={!visiting && <>
     <button type="button" className="button button--secondary" disabled={recording?.busy} onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={!canSubmit} onClick={handleSubmit}>
-      <Megaphone size={15} aria-hidden="true" />{recording ? '记录声明' : submitText}
+      <Megaphone size={15} aria-hidden="true" />{submitText}
     </button>
   </>}>
     <div className={recording ? 'public-claim-modal live-claim' : 'public-claim-modal'}>
@@ -184,7 +169,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
           const role = roleById(roleId);
           const active = !visiting && roleId === selectedRole;
           const used = usedToday(snapshot, roleId);
-          const blocked = !!unavailableReason(snapshot, roleId);
+          const blocked = !!unavailableReason(snapshot, roleId, !!recording);
           return <button key={roleId} type="button" role="tab" aria-selected={active}
             className={`public-claim-role${active ? ' is-active' : ''}${blocked ? ' is-unavailable' : ''}`}
             disabled={recording?.busy} onClick={() => selectRole(roleId)}>
@@ -203,9 +188,9 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
           <div className="public-claim-card__title">
             <div className="public-claim-card__heading">
               <h3>{roleCatalog?.name ?? meta.title}</h3>
-              <span className="public-claim-card__timing">{meta.timing}</span>
+              <span className="public-claim-card__timing">{recording && 'recordingTiming' in meta ? meta.recordingTiming : meta.timing}</span>
             </div>
-            <p className="public-claim-card__desc">{selectedRole === 'Juggler' ? jugglerProgress(jugglerLimit, jugglerGuesses.length) : meta.prompt.replace('{n}', String(jugglerLimit)).replace('{role}', formula?.name ?? '')}</p>
+            <p className="public-claim-card__desc">{selectedRole === 'Juggler' ? jugglerProgress(jugglerLimit, jugglerGuesses.length, !!recording) : (recording ? meta.recordingPrompt : meta.prompt).replace('{n}', String(jugglerLimit)).replace('{role}', formula?.name ?? '')}</p>
           </div>
         </header>
 
@@ -252,87 +237,8 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
             </label>
           )}
 
-          {selectedRole === 'Juggler' && (
-            <div className="public-claim-section">
-              <p className="public-claim-section__label">添加猜测</p>
-              <div className="public-claim-builder">
-                <select aria-label="选择被猜测玩家" value={jugglerSeat} disabled={!!reason || jugglerGuesses.length >= jugglerLimit}
-                  onChange={e => setJugglerSeat(e.target.value)}>
-                  <option value="">选择玩家…</option>
-                  {seats.map(seat => <option key={seat.id} value={seat.id}>{playerName(seat.number, seat.name)}</option>)}
-                </select>
-                <select aria-label="选择猜测角色" value={jugglerRole} disabled={!!reason || jugglerGuesses.length >= jugglerLimit}
-                  onChange={e => setJugglerRole(e.target.value)}>
-                  <option value="">选择角色…</option>
-                  {scriptRoleOptions.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
-                </select>
-                <button type="button" className="button button--secondary"
-                  disabled={!!reason || !jugglerSeat || !jugglerRole || jugglerGuesses.length >= jugglerLimit}
-                  onClick={() => {
-                    setJugglerGuesses(prev => [...prev, { id: jugglerSeat, roleId: jugglerRole }]);
-                    setJugglerSeat('');
-                    setJugglerRole('');
-                  }}>
-                  <Plus size={14} />添加
-                </button>
-              </div>
-              {jugglerGuesses.length > 0 && <div className="group-choice__drafts">
-                {jugglerGuesses.map((g, index) => (
-                  <span key={`${g.id}:${g.roleId}:${index}`} className="group-choice__draft-pill">
-                    <span>{seatLabel(g.id)}</span>
-                    <strong>{roleById(g.roleId)?.name ?? g.roleId}</strong>
-                    <button type="button" className="icon-button" aria-label="移除该猜测"
-                      onClick={() => setJugglerGuesses(prev => prev.filter((_, idx) => idx !== index))}>
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>}
-            </div>
-          )}
-
-          {selectedRole === 'Alsaahir' && (
-            <div className="public-claim-section">
-              <p className="public-claim-section__label">添加爪牙或恶魔</p>
-              <div className="public-claim-builder">
-                <select aria-label="选择邪恶玩家" value={alsaahirSeat} disabled={!!reason}
-                  onChange={e => setAlsaahirSeat(e.target.value)}>
-                  <option value="">选择玩家…</option>
-                  {seats.filter(seat => !pickedAlsaahirIds.has(seat.id)).map(seat => (
-                    <option key={seat.id} value={seat.id}>{playerName(seat.number, seat.name)}</option>
-                  ))}
-                </select>
-                <div className="public-claim-segment" role="radiogroup" aria-label="邪恶类别">
-                  <button type="button" role="radio" aria-checked={alsaahirTeam === 'minion'}
-                    className={alsaahirTeam === 'minion' ? 'is-active' : ''}
-                    disabled={!!reason} onClick={() => setAlsaahirTeam('minion')}>爪牙</button>
-                  <button type="button" role="radio" aria-checked={alsaahirTeam === 'demon'}
-                    className={alsaahirTeam === 'demon' ? 'is-active' : ''}
-                    disabled={!!reason} onClick={() => setAlsaahirTeam('demon')}>恶魔</button>
-                </div>
-                <button type="button" className="button button--secondary"
-                  disabled={!!reason || !alsaahirSeat}
-                  onClick={() => {
-                    setTeamGuesses(prev => [...prev, { id: alsaahirSeat, team: alsaahirTeam }]);
-                    setAlsaahirSeat('');
-                  }}>
-                  <Plus size={14} />加入
-                </button>
-              </div>
-              {teamGuesses.length > 0 && <div className="group-choice__drafts">
-                {teamGuesses.map(g => (
-                  <span key={g.id} className="group-choice__draft-pill">
-                    <span>{seatLabel(g.id)}</span>
-                    <strong>{g.team === 'demon' ? '恶魔' : '爪牙'}</strong>
-                    <button type="button" className="icon-button" aria-label="移除该指认"
-                      onClick={() => setTeamGuesses(prev => prev.filter(item => item.id !== g.id))}>
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>}
-            </div>
-          )}
+          {selectedRole === 'Juggler' && <JugglerFields snapshot={snapshot} draft={draft} limit={jugglerLimit} disabled={!!reason} />}
+          {selectedRole === 'Alsaahir' && <AlsaahirFields snapshot={snapshot} draft={draft} disabled={!!reason} />}
 
           {selectedRole === 'Goblin' && !reason && <p className="public-claim-callout">我是哥布林。</p>}
           {selectedRole === 'Cultleader' && !reason && <p className="public-claim-callout">请加入我的教派。</p>}

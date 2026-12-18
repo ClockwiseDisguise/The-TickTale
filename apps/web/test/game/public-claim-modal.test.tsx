@@ -34,6 +34,19 @@ function fullScriptSnapshot(overrides: Partial<RoomSnapshot> = {}): RoomSnapshot
 }
 
 describe('PublicClaimModal & SeatRing entry', () => {
+  it.each([true, false])('submits both filled guesses and blocks a half row (live=%s)', live => {
+    const send = vi.fn(() => true);
+    render(<PublicClaimModal snapshot={fullScriptSnapshot()} send={send} onClose={() => {}}
+      recording={live ? { name: '小满', visits: [], busy: false, error: '' } : undefined} />);
+    const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('tab', { name: /杂耍艺人/ }));
+    const submit = live ? /记录声明/ : /公开猜测/;
+    click('选择玩家'); click(/2号/); click('猜测角色'); click('小恶魔');
+    click('第 2 组玩家'); click(/2号/); click(submit);
+    expect(send).not.toHaveBeenCalled();
+    click('第 2 组角色'); click('洗衣妇'); click(submit);
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ids: ['s2','s2'], roleIds: ['Imp','Washerwoman'] }));
+  });
   it('renders 发表公开声明 trigger below table heading for players during day and hides old desktop 公开声明 tab', () => {
     const snapshot = fullScriptSnapshot();
     const store = snapshotStore(snapshot);
@@ -84,11 +97,13 @@ describe('PublicClaimModal & SeatRing entry', () => {
 
     // 3. Alsaahir
     fireEvent.click(within(dialog).getByRole('tab', { name: /戏法师/ }));
-    fireEvent.change(within(dialog).getByLabelText('选择邪恶玩家'), { target: { value: 's2' } });
-    fireEvent.click(within(dialog).getByRole('radio', { name: '恶魔' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
+    const groupSeat = (name: string, seat: RegExp) => within(within(dialog).getByRole('group', { name })).getByRole('button', { name: seat });
+    fireEvent.click(groupSeat('爪牙', /2号/));
+    fireEvent.click(groupSeat('爪牙', /3号/));
+    fireEvent.click(groupSeat('恶魔', /2号/));
+    expect(groupSeat('爪牙', /2号/).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(within(dialog).getByRole('button', { name: /公开指认/ }));
-    expect(commands.at(-1)).toMatchObject({ type: 'alsaahirClaim', teamGuesses: [{ id: 's2', team: 'demon' }] });
+    expect(commands.at(-1)).toMatchObject({ type: 'alsaahirClaim', teamGuesses: [{ id: 's3', team: 'minion' }, { id: 's2', team: 'demon' }] });
 
     // 4. Psychopath
     fireEvent.click(within(dialog).getByRole('tab', { name: /精神病患者/ }));

@@ -104,9 +104,7 @@ it('renders Alsaahir teamGuess card, Psychopath chat kill card, and Minion Damse
 
   const alsaahirSnap = { ...base, myRole: { roleId: 'Alsaahir', faction: 'good' as const } };
   render(<MyRolePanel room={playerRoom} snapshot={alsaahirSnap} send={send} begin={begin} now={0} />);
-  fireEvent.click(screen.getByRole('button', { name: /选择邪恶玩家/ }));
-  fireEvent.click(screen.getByRole('radio', { name: '恶魔' }));
-  fireEvent.click(screen.getByRole('button', { name: '加入' }));
+  for (const name of ['爪牙', '恶魔']) fireEvent.click(within(screen.getByRole('group', { name })).getByRole('button', { name: /2号/ }));
   fireEvent.click(screen.getByRole('button', { name: /公开指认/ }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({
     type: 'alsaahirClaim',
@@ -159,8 +157,7 @@ it('offers the Juggler on the first day of a new ability and caps each batch at 
   expect(screen.getByText(/已提交 4 次，草稿 0 次，还可添加 1 次/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选择玩家' }));
   fireEvent.click(screen.getByRole('button', { name: '猜测角色' }));
-  fireEvent.click(screen.getByRole('button', { name: '添加' }));
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '添加' }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: '第 2 组玩家' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '公开猜测（1/1）' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'jugglerClaim', ids: [base.seats[0]!.id] }));
 });
