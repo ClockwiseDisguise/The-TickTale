@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Role } from './catalog';
 
 function UnknownRoleMark() {
@@ -9,11 +9,23 @@ function UnknownRoleMark() {
   </svg>;
 }
 
+function RoleImage({ role }: { role: Role }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!failed || attempt >= 2) return;
+    const timer = window.setTimeout(() => {
+      setAttempt(n => n + 1);
+      setFailed(false);
+    }, attempt === 0 ? 600 : 1800);
+    return () => window.clearTimeout(timer);
+  }, [failed, attempt]);
+  if (failed) return <span aria-hidden="true">{role.name.slice(0, 1)}</span>;
+  return <img src={role.icon} alt="" onError={() => setFailed(true)} />;
+}
+
 export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {
-  const [failed, setFailed] = useState('');
   return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>
-    {role && failed !== role.id
-      ? <img src={role.icon} alt="" onError={() => setFailed(role.id)} />
-      : role ? <span aria-hidden="true">{role.name.slice(0, 1)}</span> : <UnknownRoleMark />}
+    {role ? <RoleImage key={role.icon} role={role} /> : <UnknownRoleMark />}
   </span>;
 }

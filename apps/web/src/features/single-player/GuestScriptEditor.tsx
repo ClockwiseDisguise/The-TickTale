@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Feather, Search } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
 import type { ScriptDto } from '@ticktale/protocol';
@@ -36,6 +36,25 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
   const filter = query.trim().toLowerCase();
   const visible = available.filter(role => selectedOnly ? chosen.has(role.id)
     : filter ? role.name.includes(filter) || role.id.toLowerCase().includes(filter) : role.team === category);
+  const listKey = selectedOnly ? 'selected' : filter ? `search:${filter}` : category;
+  const grid = useRef<HTMLDivElement>(null);
+  const [loaded, setLoaded] = useState(() => new Set<string>());
+  useEffect(() => {
+    const root = grid.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    // Native lazy loading considers almost this entire scroll panel near the viewport.
+    const observer = new IntersectionObserver(entries => {
+      const nearby = entries.filter(entry => entry.isIntersecting);
+      if (!nearby.length) return;
+      const ids = nearby.map(({ target }) => {
+        observer.unobserve(target);
+        return (target as HTMLElement).dataset.role!;
+      });
+      setLoaded(previous => new Set([...previous, ...ids]));
+    }, { root, rootMargin: '64px 0px' });
+    root.querySelectorAll('[data-role]').forEach(button => observer.observe(button));
+    return () => observer.disconnect();
+  }, [listKey, snapshot.roles]);
   const selected = available.filter(role => chosen.has(role.id));
   const count = snapshot.seats.length;
   const fit = useMemo(() => chosen.size > 0 && chosen.size <= 100
@@ -77,11 +96,14 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
         : !fit ? '请从四类角色中挑选，看看能组成怎样的一局。'
           : fit.playable ? `这套角色可以开 ${count} 人局。` : `${count} 人局 · ${fit.reason}`}</p>
       {invalidName && <p role="alert">请去掉名称中的控制字符。</p>}
-      <div className="guest-roles" key={selectedOnly ? 'selected' : filter || category}>
+      <div className="guest-roles" ref={grid} key={listKey}>
         {!visible.length && <p className="muted">{selectedOnly ? '还没选择角色。' : '没有匹配的角色。'}</p>}
-        {visible.map(role => <button type="button" key={role.id} aria-pressed={chosen.has(role.id)}
+        {visible.map(role => <button type="button" key={role.id} data-role={role.id} aria-pressed={chosen.has(role.id)}
           onClick={() => toggle(role.id)} title={roleById(role.icon)?.text}>
-          <RoleIcon role={roleById(role.icon)} size={32} /><span>{role.name}</span>
+          {loaded.has(role.id) || typeof IntersectionObserver === 'undefined'
+            ? <RoleIcon role={roleById(role.icon)} size={32} />
+            : <span className="role-icon" aria-hidden="true" style={{ width: 32, height: 32 }} />}
+          <span>{role.name}</span>
           {chosen.has(role.id) && <Check size={15} />}
         </button>)}
       </div>

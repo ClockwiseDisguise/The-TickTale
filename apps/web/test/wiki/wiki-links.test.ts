@@ -56,6 +56,7 @@ describe('wiki links', () => {
 
 const avatarDir = fileURLToPath(new URL('../../../../public/char-avatar/', import.meta.url));
 
-it('ships a local avatar for every role in the playable scripts', () => {
-  for (const id of new Set(SCRIPTS.flatMap(script => script.roles))) expect(existsSync(avatarDir + id + '.webp'), id).toBe(true);
+it('ships a local avatar for every role in the script editor and playable scripts', () => {
+  const ids = new Set([...ROLES.map(role => role.id), ...SCRIPTS.flatMap(script => script.roles)]);
+  for (const id of ids) expect(existsSync(avatarDir + id + '.webp'), id).toBe(true);
 });

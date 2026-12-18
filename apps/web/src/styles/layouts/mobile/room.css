@@ -312,7 +312,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-app .action-card__heading h3 { display: inline; margin: 0 8px 0 0; }
 .game-section { padding-top: 16px; margin-top: 0; }
 .game-section > .section-heading { margin-bottom: 10px; }
-.game-section > :last-child { margin-bottom: 0; }
+.game-section > :last-child:not(dialog) { margin-bottom: 0; }
 .game-section .game-stack { padding-top: 12px; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
 .game-app .field { gap: 5px; }
