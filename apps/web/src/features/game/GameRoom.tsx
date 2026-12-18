@@ -11,7 +11,8 @@ import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users }
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
-import { GuestGuide } from '../single-player/GuestGuide';
+import { GuestGuide, GuestTour, guestTourStep } from '../single-player/GuestGuide';
+import { GuestTourPanel } from '../single-player/GuestTourPreview';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
@@ -117,7 +118,7 @@ export function GameRoom(props: Props) {
 function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
   const live = useLive();
   const exitGuest = useGuestExit();
-  const [guestTourOpen, setGuestTourOpen] = useState(false);
+  const [tourIndex, setTourIndex] = useState<number>();
   const backLabel = exitGuest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅';
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
   const liveSettingsOpen = !!live && settingsOpen;
@@ -144,6 +145,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
     return () => { lease.active = false; queueMicrotask(() => { if (!lease.active) adapter.dispose?.(); }); };
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  // 只替换可见内容，实局的快照、页签、草稿和滚动位置都留在原处。
+  const tour = tourIndex !== undefined && !live?.isShielded() ? guestTourStep(tourIndex, snapshot) : undefined;
+  const displayed = tour?.snapshot ?? snapshot;
   const announcedDraftNotices = useRef(new Map<string, number>());
   useEffect(() => {
     for (const notice of snapshot.draftNotices ?? []) {
@@ -184,8 +188,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   const [preview, setPreview] = useState<GrimoirePreview>();
   const tableSnapshot = grimoireTable(snapshot, preview);
   const editingGrimoire = host && preview && tableSnapshot.grimoire?.players === preview.players ? preview : undefined;
-  const phaseSky = useSkyPhase(snapshot.phase);
-  const sky = phaseSky;
+  const sky = useSkyPhase(displayed.phase);
   const now = useMemo(() => createRoomTime(clock()), [clock]);
   const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
   const speechHost = canEditAiSpeech(snapshot);
@@ -216,7 +219,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   useEffect(() => { if (!seatNotesActive) setNoteSeatId(null); }, [seatNotesActive]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const staticTab = selection ? (selection.kind === 'players' ? 'status' : 'script') : requestedStaticTab;
-  const activeMobileView = liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
+  const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
+    : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
   const staticHidden = isCompactViewport && activeMobileView !== 'table';
   const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
   const showSelectionDock = isCompactViewport && !!selection && !selection.finishOnPick && selection.presetSeat === undefined && !publicDeclarationOpen;
@@ -689,7 +693,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
     else showDynamic('settings');
   };
   const roomMeta = <>
-    {live ? !isCompactViewport && snapshot.phase !== 'setup' && <button type="button" className="button button--secondary button--small"
+    {live ? !isCompactViewport && displayed.phase !== 'setup' && <button type="button" className="button button--secondary button--small"
       aria-pressed={liveSettingsOpen} disabled={!!selection} onClick={toggleSettings}><Dices size={16} />对局设置</button>
     : <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
       #{room.id}<Copy size={13} aria-hidden="true" />
@@ -765,23 +769,21 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   </div> : undefined;
   const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
-  function startGuestTour() {
-    showDynamic(snapshot.phase === 'night' ? 'decisions' : snapshot.phase === 'day' ? 'vote' : 'settings');
-    setGuestTourOpen(true);
-  }
-  const guestGuide = exitGuest && snapshot.phase !== 'finished' &&
-    <GuestGuide snapshot={snapshot} running={guestTourOpen} selecting={!!selection}
-      start={startGuestTour} close={() => setGuestTourOpen(false)} showSeats={() => showTable('status')} />;
+  function startGuestTour() { setTourIndex(0); }
+  const displayedStaticTab = tour ? 'status' : staticTab;
+  const displayedTab = tour?.tab ?? dynamicTab;
+  const displayedTabs = tour ? liveRoomTabs(displayed).flatMap(id => availableTabs.filter(tab => tab.id === id)) : tabs;
+  const guestGuide = exitGuest && snapshot.phase !== 'finished' && !selection && <GuestGuide start={startGuestTour} />;
   const themeSwitch = exitGuest && <GuestThemeSwitch />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
-  return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
-    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
+  return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} afterTitle={themeSwitch} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
-      roomSettingsActive={dynamicTab === 'settings' && activeMobileView === 'dynamic'}
+      roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
     <main className="game-workspace" inert={publicDeclarationOpen}>
@@ -795,21 +797,25 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
           <div className="game-box__heading">
-            <MotionTabs activeKey={staticTab} className="game-tabs game-tabs--table" label="对局展示">
+            <MotionTabs activeKey={displayedStaticTab} className="game-tabs game-tabs--table" label="对局展示">
               {staticOrder.map(tab => {
                 const entry = tableTabs[tab];
                 return <button key={tab} type="button" role="tab" disabled={publicDeclarationOpen || (!!selection && staticTab !== tab)}
-                  aria-selected={staticTab === tab} aria-controls={`${panelId}-static`} id={`${panelId}-tab-${tab}`}
-                  onClick={() => setStaticTab(tab)} className={staticTab === tab ? 'is-active' : ''}>
+                  aria-selected={displayedStaticTab === tab} aria-controls={`${panelId}-static`} id={`${panelId}-tab-${tab}`}
+                  onClick={() => setStaticTab(tab)} className={displayedStaticTab === tab ? 'is-active' : ''}>
                   {!isCompactViewport && <entry.icon size={16} />}{isCompactViewport ? entry.compactName : entry.name}
                 </button>;
               })}
             </MotionTabs>
-            {!(live && staticTab === 'members') && (!isCompactViewport || (!selection && staticTab !== 'members')) && <StaticSummary snapshot={tableSnapshot} tab={staticTab} />}
+            {!(live && displayedStaticTab === 'members') && (!isCompactViewport || (!selection && displayedStaticTab !== 'members')) && <StaticSummary snapshot={tour?.snapshot ?? tableSnapshot} tab={displayedStaticTab} />}
             {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection}
               exiting={!selection} onExited={() => setClosingSelection(null)} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
           </div>
-          <div ref={staticContent} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">
+          {tour && <div className="game-box__content" data-guest-preview="table" inert>
+            <SeatRing snapshot={tour.snapshot} compact={isCompactViewport} now={0} selection={null}
+              onSeat={() => {}} onChoose={() => {}} onManage={() => {}} />
+          </div>}
+          <div ref={staticContent} hidden={!!tour} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">
             {staticTab === 'status' && <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
               compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
               review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: [] } : undefined}
@@ -836,15 +842,18 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
           </div>
         </section>
         <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label="角色与对局操作">
-          {!isCompactViewport && <MotionTabs activeKey={dynamicTab} className="game-tabs game-tabs--dynamic"
-            style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} label="对局操作">
-            {tabs.map(tab => <button type="button" disabled={publicDeclarationOpen || (!!live && !!selection)} key={tab.id} role="tab"
-              id={`${panelId}-tab-${tab.id}`} aria-selected={dynamicTab === tab.id} aria-controls={`${panelId}-dynamic`}
-              className={dynamicTab === tab.id ? 'is-active' : ''} onClick={() => showDynamic(tab.id)}>
-              {tab.name}{tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
+          {!isCompactViewport && <MotionTabs activeKey={displayedTab} className="game-tabs game-tabs--dynamic"
+            style={{ gridTemplateColumns: `repeat(${displayedTabs.length}, minmax(0, 1fr))` }} label="对局操作">
+            {displayedTabs.map(tab => <button type="button" disabled={publicDeclarationOpen || (!!live && !!selection)} key={tab.id} role="tab"
+              id={`${panelId}-tab-${tab.id}`} aria-selected={displayedTab === tab.id} aria-controls={`${panelId}-dynamic`}
+              className={displayedTab === tab.id ? 'is-active' : ''} onClick={() => showDynamic(tab.id)}>
+              {tab.name}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
             </button>)}
           </MotionTabs>}
-          <div ref={dynamicContent} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
+          {tour && <div className="game-box__content" data-guest-preview="dynamic" inert>
+            <div className="game-dynamic-view"><GuestTourPanel scene={tour.scene} snapshot={tour.snapshot} room={viewRoom} /></div>
+          </div>}
+          <div ref={dynamicContent} hidden={!!tour} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
             aria-labelledby={isCompactViewport || liveSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
             aria-label={isCompactViewport || liveSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
             {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
@@ -856,10 +865,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
       </div>
       {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
-      {active && isCompactViewport && <MobileRoomNav snapshot={snapshot} panelId={panelId} live={!!live}
-        current={activeMobileView === 'table' ? 'table' : dynamicTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
+      {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
+        current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
+    {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))
       : snapshot.nightInformation ?? []}

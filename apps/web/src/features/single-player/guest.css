@@ -125,13 +125,16 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 /* 顶栏入口收起后，教程仍可从体验说明打开。 */
 .guest-tutorial {
   display: inline-flex; align-items: center; flex: none; border-radius: 18px;
-  color: inherit; border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  color: #fff8df; background: #176358; border: 1px solid #114d46;
 }
-.guest-table .guest-tutorial button, .guest-table .guest-tour button {
+html[data-theme=light] .guest-tutorial { color: #123d38; background: #aee9d6; border-color: #78c5b4; }
+.guest-table .guest-tutorial button, .guest-tour__note button {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px; border: 0;
   color: inherit; background: none; font: inherit; font-size: .875rem; cursor: pointer;
   min-height: 36px; padding: 0 10px;
 }
+.guest-table .guest-tutorial button:first-child { font-weight: 700; }
+.guest-tutorial button:focus-visible { border-radius: 16px; outline: 2px solid currentColor; outline-offset: -3px; }
 .guest-table .guest-tutorial button { min-height: 32px; font-size: .84rem; white-space: nowrap; }
 .guest-table .guest-tutorial button + button { width: 32px; padding: 0; position: relative; }
 .guest-tutorial button + button::before {
@@ -147,34 +150,65 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
   .guest-table .guest-tutorial button:first-child svg { display: none; }
   .guest-table .guest-tutorial button:first-child { padding-inline: 7px; }
 }
-@media (max-width: 395px) {
-  .guest-tutorial__prefix { display: none; }
+@media (max-width: 404px) {
   .guest-table .mobile-room-header__info h1 { font-size: .875rem; }
+  .guest-table .mobile-room-header:has(.guest-tutorial) { gap: 3px; }
+}
+@media (max-width: 387px) {
+  .guest-tutorial__prefix { display: none; }
 }
 @media (max-width: 345px) {
   .guest-table .guest-tutorial button:first-child { padding-inline: 5px; }
   .guest-table .game-app .guest-tutorial button:first-child svg { display: block; }
   .guest-table .guest-tutorial button:first-child > span { display: none; }
 }
-.guest-tour { position: fixed; inset: 0; z-index: 1200; pointer-events: none; overflow: hidden; }
+
+/* 高亮的是工作台内的临时示例，透明遮罩连同方框内部一起拦截操作。 */
+[data-guest-preview="dynamic"]::after { content: ''; display: block; height: var(--tour-space, 0); }
+[data-guest-preview] .seat-position { transition: none; }
+[data-guest-preview] .action-deck__content > [data-axis] { animation: none; }
+[data-guest-preview] .round-options .round-option:disabled { filter: none; opacity: .75; }
+[data-guest-preview] .round-options .round-option[aria-pressed=true] { opacity: 1; }
+dialog.guest-tour {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100dvh;
+  max-width: none; max-height: none; padding: 0; overflow: hidden;
+  border: 0; background: transparent; color: var(--ink1);
+}
+.guest-tour::backdrop { background: transparent; }
 .guest-tour__ring {
   position: absolute; border: 2px solid #ffd47c; border-radius: 13px;
   box-shadow: 0 0 0 200vmax #040911b8, 0 0 18px #ffcd7040;
 }
 .guest-tour__note {
-  position: absolute; width: min(340px, calc(100vw - 24px)); padding: 12px 20px 18px;
-  overflow: auto; overscroll-behavior: contain; pointer-events: auto; outline: none;
-  background: var(--sheet); color: var(--ink1); border: 1px solid var(--metal); border-radius: 16px;
+  position: absolute; width: min(356px, 100vw - 24px); padding: 10px 20px 16px;
+  max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  background: var(--sheet); border: 1px solid var(--metal); border-radius: 16px;
   box-shadow: 0 12px 34px #0005; font-size: .94rem; text-align: left;
 }
-.guest-tour__progress, .guest-tour__progress span, .guest-tour__actions { display: flex; align-items: center; gap: 10px; }
-.guest-tour__progress { justify-content: space-between; font-size: .875rem; color: var(--gold-bright); }
-.guest-tour__note h2 { margin: 6px 0 8px; font: 700 1.18rem var(--font-display); color: var(--ink1); }
-.guest-tour__note p { margin: 0; line-height: 1.65; color: var(--ink2); }
-.guest-tour__actions { margin-top: 18px; justify-content: flex-end; gap: 16px; }
-.guest-tour__alternative { text-align: right; margin: 10px -10px -6px 0; color: var(--gold-bright); }
-.guest-table .guest-tour__progress button { margin-right: -10px; color: var(--ink2); }
-.guest-table .guest-tour__actions button:last-child {
-  min-height: 40px; padding-inline: 17px 12px; border-radius: 8px; font-weight: 700;
-  background: #ffe2a1; color: #3f2b12;
+.guest-tour__progress, .guest-tour__progress span, .guest-tour__actions { display: flex; align-items: center; gap: 8px; }
+.guest-tour__progress { justify-content: space-between; font-size: .85rem; color: var(--gold-bright); }
+.guest-tour__note h2 { margin: 5px 0 7px; font: 900 1.18rem/1.35 var(--font-display); }
+.guest-tour__note p { margin: 0; line-height: 1.6; color: var(--ink2); }
+.guest-tour__actions { margin-top: 14px; justify-content: flex-end; gap: 16px; }
+.guest-tour__progress button { margin-right: -10px; color: var(--ink2); }
+.guest-tour__actions button:last-child {
+  min-height: 42px; min-width: 96px; border-radius: 8px; font-weight: 700;
+  background: var(--cta); color: var(--on-cta);
+}
+.guest-tour__actions button:last-child:hover { background: var(--cta-over); }
+.guest-tour button:focus-visible { outline: 2px solid var(--metal); outline-offset: 2px; }
+@media (max-width: 375px), (max-height: 680px) {
+  .guest-tour__note { padding: 5px 14px 12px; font-size: .875rem; }
+  .guest-tour__note h2 { font-size: 1.1rem; margin: 2px 0 4px; }
+  .guest-tour__note p { line-height: 1.5; }
+  .guest-tour__actions { margin-top: 8px; }
+  .guest-tour__progress, .guest-tour__progress button { font-size: .8rem; }
+}
+@media (max-width: 540px) {
+  .guest-table .game-app:not([data-phase=setup]):has([data-guest-preview]) .mobile-room-header .guest-tutorial { display: none; }
+}
+@media (min-width: 560px) and (max-width: 900px) and (max-height: 550px) {
+  .guest-tour__note { width: min(44vw, 340px); }
+  .game-box__content[data-guest-preview] { margin-right: calc(min(44vw, 340px) + 42px); }
+  .game-app [data-guest-preview] .action-card.action-shell { --action-choice-height: 100px; --action-effects-height: 30px; }
 }

@@ -1,190 +1,159 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronRight, CircleHelp, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, CircleHelp, X } from 'lucide-react';
 import { Modal } from '../../shared/ui/Modal';
-import { readyToDistribute } from '../game/preparation/SetupFeedback';
-import { isStoryteller, type RoomSnapshot } from '../game/model';
-import { useLive } from './live-storytelling/context';
+import type { RoomSnapshot } from '../game/model';
+import { previewSnapshot } from './GuestTourPreview';
 
 const hiddenKey = 'ticktale.guest.hideTutorial';
 function isHidden() {
   try { return localStorage.getItem(hiddenKey) === '1'; } catch { return false; }
 }
 
-type GuideProps = {
-  snapshot: RoomSnapshot;
-  running: boolean;
-  selecting: boolean;
-  start(): void;
-  close(): void;
-  showSeats(): void;
-};
-
-export function GuestGuide(props: GuideProps) {
+export function GuestGuide({ start }: { start(): void }) {
   const [hidden, setHidden] = useState(isHidden);
   function hide() {
     setHidden(true);
     try { localStorage.setItem(hiddenKey, '1'); } catch { /* 内置浏览器可能禁用存储。 */ }
   }
-  return <>
-    {!hidden && !props.selecting && <span className="guest-tutorial">
-      <button type="button" aria-label="新手教程" onClick={props.start}>
-        <BookOpen size={15} /><span><span className="guest-tutorial__prefix">新手</span>教程</span>
-      </button>
-      <button type="button" aria-label="隐藏新手教程入口" onClick={hide}><X size={15} /></button>
-    </span>}
-    {props.running && <Tour key={props.snapshot.phase} {...props} />}
-  </>;
+  if (hidden) return null;
+  return <span className="guest-tutorial">
+    <button type="button" aria-label="新手教程" aria-haspopup="dialog" onClick={start}>
+      <BookOpen size={16} /><span><span className="guest-tutorial__prefix">新手</span>教程</span>
+    </button>
+    <button type="button" aria-label="隐藏新手教程入口" onClick={hide}><X size={15} /></button>
+  </span>;
 }
 
-type Step = { target: string; title: string; tip: string; fallback?: string };
-const night: Step[] = [
-  { target: '.action-deck__tabs-row', fallback: '.night-actions__heading', title: '今晚轮到谁？',
-    tip: '按顺序查看夜晚行动。点角色可以翻看对应的行动卡，点「回到当前行动」就能继续主持。' },
-  { target: '.decisions-panel .action-shell__header', fallback: '.night-actions__heading', title: '读懂行动卡',
-    tip: '先核对角色和座位，再按卡片提示唤醒玩家。想了解角色能力，可以点卡片上的信息图标。' },
-  { target: '.decisions-panel .action-shell__choice .selection-choice', fallback: '.decisions-panel .action-shell__choice', title: '代录选择或确认信息',
-    tip: '需要玩家选人或选角色时，点选择区到圆桌或剧本中代录。若本步由说书人给出信息，核对后点「确认信息」生成展示卡。' },
-  { target: '.decisions-panel .action-shell__footer', fallback: '.action-deck__return:enabled', title: '展示信息，再点下一步',
-    tip: '展示卡出现后，可「按住给 X 号看」（松手自动遮屏）或「交由玩家查看」。告知完毕后点「下一步」推进，全部完成后进入白天。' },
-];
-const day: Step[] = [
-  { target: '.voting-heading', title: '小镇醒来了', tip: '先公布昨夜的消息，给大家留出讨论时间。这里可以查看当前阶段。' },
-  { target: '.voting-action-controls', fallback: '.voting-heading', title: '从提名到计票',
-    tip: '讨论结束后开放提名，依次选提名人和被提名人。投票时按现场举手情况记录，再核对待处决的玩家。' },
-];
+const steps = [
+  { scene: 'script', target: '.pick-quick', title: '选一个故事开场',
+    tip: '这次用《暗流涌动》带你主持一局。一路点「下一步」就能看完，演示不会改动你的对局。' },
+  { scene: 'seats', target: '.setup-seats > .button-row', title: '按到场人数安排座位',
+    tip: '这桌有 5 位玩家。人数定好后，「随机预设角色」能一次排好整桌身份。' },
+  { scene: 'table', target: '.seat-position[data-seat-id="2"]', title: '在圆桌上核对身份',
+    tip: '2 号分到了占卜师。开局前点座位，就能选择或更换角色。' },
+  { scene: 'deal', target: '.setup-readiness > button', title: '核对后再分发',
+    tip: '回到设置，核对座次、角色和开局选择。确认分发后座次就锁定了。' },
+  { scene: 'identity', target: '.decisions-panel .live-tool', title: '让每个人只看自己的身份',
+    tip: '用「给玩家看」逐一展示身份。等所有人看完，请大家闭眼，再点「进入首夜」。' },
+  { scene: 'poison', target: '.action-deck__tabs-row', title: '按队列主持首夜',
+    tip: '从左到右是今晚的行动顺序。点角色可以翻看行动卡，「回到当前行动」能接着主持。' },
+  { scene: 'poison', target: '.action-shell__header', title: '先核对角色和座位',
+    tip: '第一张卡是 5 号投毒者。唤醒 5 号，记录他选的 1 号，再请他闭眼。右侧信息图标可以查看角色能力。' },
+  { scene: 'empathy', target: '.action-shell__choice', title: '告诉共情者一个数字',
+    tip: '轮到 3 号共情者。两位邻座中只有 4 号是邪恶玩家，所以选 1。确认信息后，私下告诉 3 号这个数字。' },
+  { scene: 'pick', target: '.action-shell__choice', title: '代录占卜师的选择',
+    tip: '按提示设好干扰项，再唤醒 2 号占卜师。他指了 1 号和 4 号。从选择区进入圆桌，选中两人后点「记录选择」。' },
+  { scene: 'confirm', target: '.action-shell__footer', title: '核对答案，生成展示卡',
+    tip: '4 号是小恶魔，所以答案是「有」。金色「真」标出真实结果。核对特殊效果后，用「确认信息」生成展示卡。' },
+  { scene: 'show', target: '.action-shell__footer', title: '只把答案给 2 号看',
+    tip: '按住展示，松手就会遮屏。也可以「交由玩家查看」。告知后请 2 号闭眼，再继续下一步。' },
+  { scene: 'dawn', target: '.live-night-tools .button', title: '夜间行动全部完成',
+    tip: '队列里的三个角色都已行动。确认没有遗漏的信息后，进入白天，请所有玩家睁眼。' },
+  { scene: 'chat', target: '.voting-action-controls', title: '小镇醒来了',
+    tip: '先公布昨夜的消息，给大家留出讨论时间。讨论结束后，在投票面板开放提名。' },
+  { scene: 'nominations', target: '.live-nomination', title: '记下谁提名了谁',
+    tip: '先选提名人，再选被提名人。这次是 2 号提名 5 号。确认提名，让双方发言，再开始投票。' },
+  { scene: 'vote', target: '.live-ballots', title: '按现场举手情况计票',
+    tip: '按座位记录举手，误录可以撤销。这次有 3 人举手，达到处决门槛。核对后点「完成计票」。' },
+  { scene: 'execution', target: '.voting-session', title: '确认处决，进入下一夜',
+    tip: '5 号暂时待处决。等大家不再提名，结束提名并核对最终人选。确认处决后，若游戏继续，就进入下一夜，按队列主持。' },
+] as const;
 
-function setupStep(snapshot: RoomSnapshot, manual: boolean): Step {
-  if (snapshot.lifecycle === 'starting') return { target: '.guest-tools', title: '正在分发角色',
-    tip: '若有待处理的开局行动，请先退出教程，到「能力决策」中处理。' };
-  if (snapshot.rolesDealt) return { target: '.first-night-control > button', title: '请大家闭眼',
-    tip: '请先逐一告知玩家身份。大家准备好后，点「进入首夜」，一起看看第一张行动卡。' };
-  if (!snapshot.script) return { target: '.pick-quick', title: '选一个故事开场',
-    tip: '点选剧本就能继续。第一次说书，推荐《暗流涌动》。想自己搭配角色，也可以点「自定义剧本」。' };
-  if (manual) return { target: '.game-seat', title: '按座位预设角色',
-    tip: '请点一下高亮的座位，再从剧本中选一个角色。还有空位时会接着安排下一位。' };
-  if (readyToDistribute(snapshot)) return { target: '.setup-readiness > button', title: '核对每个人的身份',
-    tip: '点「核对并分发角色」查看座位和角色。确认无误再分发，想换角色可以先去圆桌调整。' };
-  const hasPresets = isStoryteller(snapshot) && snapshot.secretSeats.some(seat => seat.presetRole);
-  return { target: '.setup-seats > .button-row', title: '预设玩家身份',
-    tip: snapshot.canRandomize === false ? '当前阵容无法随机分配，请调整人数或退出教程修改剧本。'
-      : hasPresets ? '这局已有预设。可以去圆桌调整角色，或退出教程，按提示补全开局选择。'
-      : '按玩家人数调整座位，再点「随机预设角色」试试。想亲自安排身份？也可以去圆桌选人。' };
+export function guestTourStep(index: number, room: RoomSnapshot) {
+  const step = steps[index]!;
+  const snapshot = previewSnapshot(step.scene, room);
+  const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
+  return { ...step, index, snapshot, tab, table: step.scene === 'table' } as const;
 }
 
-function Tour({ snapshot, selecting, start, close, showSeats }: GuideProps) {
-  const [index, setIndex] = useState(0);
-  const [manual, setManual] = useState(false);
-  const steps = snapshot.phase === 'night' ? night : snapshot.phase === 'day' ? day : undefined;
-  const { target: selector, title, tip, fallback } = steps ? steps[index]! : setupStep(snapshot, manual);
-  const canPreset = snapshot.phase === 'setup' && !!snapshot.script && !snapshot.rolesDealt && snapshot.lifecycle !== 'starting';
+type Tour = ReturnType<typeof guestTourStep>;
+
+export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: number): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const ring = useRef<HTMLDivElement>(null);
-  const mask = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
-  const shielded = !!useLive()?.isShielded();
-  const paused = selecting || shielded;
+  const next = useRef<HTMLButtonElement>(null);
+  const last = step.index === steps.length - 1;
+  const phase = step.snapshot.phase === 'setup' ? '开局' : step.snapshot.phase === 'night' ? '首夜' : '白天';
 
   useLayoutEffect(() => {
-    if (paused) return;
-    const root = document.querySelector('.game-workspace');
-    let target: HTMLElement | null = null;
-    const frame = ring.current;
-    const note = card.current;
-    if (!root || !frame || !note) return;
+    const node = dialog.current!;
+    node.showModal();
+    next.current?.focus({ preventScroll: true });
+    return () => node.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    const frame = ring.current!;
+    const note = card.current!;
+    const panel = document.querySelector<HTMLElement>(step.table ? '[data-guest-preview="table"]' : '[data-guest-preview="dynamic"]');
+    const target = panel?.querySelector<HTMLElement>(step.target);
+    if (!panel || !target) return;
     function position() {
-      if (!target || !frame || !note) return;
-      const rect = target.getBoundingClientRect();
-      const left = rect.left - 5, top = rect.top - 5;
-      const right = rect.right + 5, bottom = rect.bottom + 5;
-      // 仅放行高亮区域的操作，避免误点遮罩下的重新开始等按钮。
-      if (mask.current) mask.current.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-        ${left}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${left}px ${bottom}px, ${left}px ${top}px)`;
-      Object.assign(frame.style, {
-        left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px',
-      });
+      if (!target || !panel) return;
+      const bounds = panel.getBoundingClientRect();
       const width = note.offsetWidth;
-      const side = left >= width + 32;
-      const below = innerHeight - bottom >= top;
-      const space = side ? innerHeight : below ? innerHeight - bottom : top;
-      note.style.maxHeight = Math.max(100, space - 30) + 'px';
-      const x = side ? left - width - 18 : (left + right - width) / 2;
-      const y = side ? (top + bottom - note.offsetHeight) / 2 : below ? bottom + 16 : top - note.offsetHeight - 16;
-      note.style.left = Math.max(12, Math.min(innerWidth - 12 - width, x)) + 'px';
-      note.style.top = Math.max(12, Math.min(innerHeight - 12 - note.offsetHeight, y)) + 'px';
-    }
-    // 切换昼夜、翻卡和移动端切换面板时，目标控件会被替换。
-    const observer = new ResizeObserver(position);
-    function locate() {
-      // 行动卡组保留已翻过的卡片，只指向当前显示的那一张。
-      const visible = (query: string) => Array.from(root!.querySelectorAll<HTMLElement>(query))
-        .find(node => !node.closest('[hidden]') && node.getClientRects().length);
-      const next = visible(selector) ?? (fallback ? visible(fallback) : undefined) ?? visible('.night-actions__heading');
-      if (next !== target) {
-        observer.disconnect();
-        target = next ?? null;
-        if (target) {
-          target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
-          observer.observe(target);
-          if (note) observer.observe(note);
-        }
+      const onLeft = bounds.left >= width + 32;
+      const onRight = innerWidth - bounds.right >= width + 32;
+      const side = onLeft || onRight;
+      const height = note.offsetHeight;
+      // 手机让示例面板自己滚动，给底部讲解留出位置，不滚动真实面板。
+      const space = side || step.table ? 0 : height + 28;
+      panel.style.setProperty('--tour-space', space + 'px');
+      let rect = target.getBoundingClientRect();
+      const bottom = Math.min(bounds.bottom, innerHeight - space);
+      const delta = Math.min(rect.top - bounds.top - 9, Math.max(0, rect.bottom - bottom + 9));
+      if (!step.table && Math.abs(delta) > 1) {
+        panel.scrollTop += delta;
+        rect = target.getBoundingClientRect();
       }
-      position();
+      const label = target.querySelector('.seat-labels')?.getBoundingClientRect();
+      const left = Math.max(3, Math.min(rect.left, label?.left ?? rect.left) - 5);
+      const top = Math.max(3, rect.top - 5);
+      const right = Math.min(innerWidth - 3, Math.max(rect.right, label?.right ?? rect.right) + 5);
+      const end = Math.min(innerHeight - 3, Math.max(rect.bottom, label?.bottom ?? 0) + 5);
+      Object.assign(frame.style, {
+        left: left + 'px', top: top + 'px', width: right - left + 'px', height: end - top + 'px',
+      });
+      const x = onLeft ? bounds.left - width - 24 : onRight ? bounds.right + 24 : (innerWidth - width) / 2;
+      const y = side ? Math.max(12, Math.min(innerHeight - 12, innerHeight / 2 + 110) - height)
+        : end + height + 24 <= innerHeight ? innerHeight - height - 12 : 12;
+      note.style.left = x + 'px';
+      note.style.top = y + 'px';
     }
-    const changes = new MutationObserver(locate);
-    changes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    note.focus({ preventScroll: true });
-    locate();
-    window.addEventListener('animationend', position, true);
-    window.addEventListener('transitionend', position, true);
+    position();
+    const resize = new ResizeObserver(position);
+    for (const element of [panel, target, note]) resize.observe(element);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
+    window.addEventListener('transitionend', position, true);
     return () => {
-      observer.disconnect();
-      changes.disconnect();
-      window.removeEventListener('animationend', position, true);
-      window.removeEventListener('transitionend', position, true);
+      resize.disconnect();
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
+      window.removeEventListener('transitionend', position, true);
     };
-  }, [selector, fallback, paused]);
+  }, [step.index, step.table, step.target]);
 
-  useLayoutEffect(() => {
-    if (paused) return;
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
-        event.stopPropagation();
-        close();
-      }
-    }
-    window.addEventListener('keydown', escape, true);
-    return () => window.removeEventListener('keydown', escape, true);
-  }, [close, paused]);
-
-  if (paused) return null;
-  return createPortal(<div className="guest-tour">
-    <div ref={mask} style={{ position: 'absolute', inset: 0, pointerEvents: 'auto' }} />
+  // 透明全屏层拦截全部点击和键盘焦点，包括高亮框内的示例控件。
+  return createPortal(<dialog ref={dialog} className="guest-tour" aria-label="新手教程"
+    onCancel={event => { event.preventDefault(); navigate(); }}>
     <div ref={ring} className="guest-tour__ring" aria-hidden="true" />
-    <aside ref={card} className="guest-tour__note" tabIndex={-1} aria-label="新手教程">
+    <aside ref={card} className="guest-tour__note" aria-label="新手教程">
       <div className="guest-tour__progress">
-        <span><BookOpen size={16} />{steps ? `${snapshot.phase === 'night' ? '夜晚' : '白天'} · ${index + 1} / ${steps.length}` : '开局引导'}</span>
-        <button type="button" onClick={close}>跳过教程</button>
+        <span><BookOpen size={16} />{phase} · {step.index + 1} / {steps.length} · 只读演示</span>
+        <button type="button" onClick={() => navigate()}>跳过教程</button>
       </div>
-      <div aria-live="polite"><h2>{title}</h2><p>{tip}</p></div>
-      {steps && <div className="guest-tour__actions">
-        {index > 0 && <button type="button" onClick={() => setIndex(index - 1)}>上一步</button>}
-        {index === steps.length - 1
-          ? <button type="button" onClick={close}>完成教程</button>
-          : <button type="button" onClick={() => setIndex(index + 1)}>下一步<ChevronRight size={16} /></button>}
-      </div>}
-      {canPreset && <div className={manual ? 'guest-tour__actions' : 'guest-tour__alternative'}>
-        <button type="button" onClick={() => {
-          setManual(!manual);
-          if (manual) start();
-          else showSeats();
-        }}>{manual ? '回到设置' : '去圆桌预设'}<ChevronRight size={16} /></button>
-      </div>}
+      <div aria-live="polite" aria-atomic="true"><h2>{step.title}</h2><p>{step.tip}</p></div>
+      <div className="guest-tour__actions">
+        {step.index > 0 && <button type="button" onClick={() => navigate(step.index - 1)}><ChevronLeft size={16} />上一步</button>}
+        <button type="button" ref={next} onClick={() => navigate(last ? undefined : step.index + 1)}>
+          {last ? '完成教程' : '下一步'}{!last && <ChevronRight size={16} />}
+        </button>
+      </div>
     </aside>
-  </div>, document.body);
+  </dialog>, document.body);
 }
 
 export function GuestHelp({ start }: { start?: () => void }) {
