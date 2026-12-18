@@ -8,6 +8,7 @@ import { ActionIcon } from '../night/ActionIcon';
 import { FactionRoleName, roleTone } from '../text/GameText';
 import type { Category, RoomSnapshot } from '../model';
 import { canPick, type Selection } from '../selection/types';
+import { TruthBadge } from '../selection/SelectionTokens';
 
 interface NightOrderNode {
   id: string;
@@ -73,8 +74,11 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
     const selecting = selection?.kind === 'roles';
     const eligible = onOpenRole ? !!roleById(role.id) : !selecting || canPick(selection, role.id);
     const selected = selection?.selected.includes(role.id);
+    const truthful = selecting && eligible && selection.truthfulId === role.id && 'viewer' in snapshot && snapshot.viewer === 'storyteller';
     const activate = selecting ? choose : onOpenRole;
-    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => activate?.(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}>
+    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => activate?.(role.id)} aria-label={`${role.name}：${role.text}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}
+      aria-description={truthful ? '真实结果' : undefined}>
+      {truthful && <TruthBadge />}
       <RoleIcon role={role.icon ? role : undefined} /><span className="script-role__identity"><strong><FactionRoleName id={role.id} fallback={role.name} /></strong><small>{CATEGORY_NAMES[role.category]}</small></span><span className="script-role__text">{role.text}</span>{selected && <Check size={18} />}
     </button>;
   };

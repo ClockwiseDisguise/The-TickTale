@@ -3,6 +3,9 @@ import type { BeginSelection } from '../../src/features/game/selection/types';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { DecisionDto } from '@ticktale/protocol';
+import type { GameInformation } from '@ticktale/core';
+import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
+import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { hostSnapshot, pairAction, targetAction } from '../fixtures/snapshots';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
@@ -11,7 +14,7 @@ import { officialCharacters } from '@ticktale/characters';
 import { rolePresentation } from '../../src/features/game/actions/rolePresentation';
 import { roleById } from '../../src/shared/roles/catalog';
 import { journalRoleId } from '../../src/features/game/journal/journalRendering';
-afterEach(() => { cleanup(); clearToasts(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 it('action cards explicitly map every registered character to an available role presentation', () => {
  expect(Object.keys(rolePresentation).sort()).toEqual(officialCharacters.map(role=>role.id).sort());
  expect(officialCharacters.every(role=>!!roleById(journalRoleId(role.id)))).toBe(true);
@@ -22,6 +25,85 @@ function open(patch: Partial<DecisionDto>, roleId = 'Fortuneteller') {
  const item={...base,decision};const send=vi.fn(()=>true);let request:Parameters<BeginSelection>[0]|undefined;
  render(<ActionCard action={item} snapshot={hostSnapshot()} host begin={value=>{request=value;}} send={send} now={0}/>);return {send,item,selection:()=>request};
 }
+function openPlan(role: string, messages: GameInformation[], truth: GameInformation, truthCount = 1, reason = 'malady') {
+  const options = messages.map((message, index) => ({ id: String(index), message, registrationVariantIds: [] }));
+  return open({ type: 'informationPlan', reference: { reason, truth, truthCount },
+    informationPlan: { type: 'informationPlan', registrationVariants: [],
+      plan: { id: 'plan', revision: 1, actionId: 'action', options, defaultVariantByOption: {} } } }, role);
+}
+
+it('marks the Fortune Teller reading without prefilling or changing the selected answer', () => {
+  const reading = (yes: boolean): GameInformation => ({ type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 3 }], yes });
+  const { send } = openPlan('Fortuneteller', [reading(false), reading(true)], reading(true));
+  const yes = screen.getByRole('button', { name: '是（真实结果）' });
+  expect(yes.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: '否' }));
+  expect(yes.contains(screen.getByText('真'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ answer: { planId: 'plan', revision: 1, optionId: '0' } }));
+});
+
+it('does not add a missing true option or a separate result under Vortox', () => {
+  const count = (count: number): GameInformation => ({ type: 'wokeCount', count });
+  openPlan('Chambermaid', [count(0), count(2)], count(1), 1, 'vortox');
+  expect(screen.queryByText(/真/)).toBeNull();
+  expect(screen.queryByRole('button', { name: '1' })).toBeNull();
+});
+
+it('marks the Village Idiot alignment, leaving the fixed target unmarked', () => {
+  const reading = (alignment: 'good' | 'evil'): GameInformation => ({ type: 'villageIdiotAlignment', alignment, player: { seat: 2 } });
+  openPlan('Villageidiot', [reading('good'), reading('evil')], reading('evil'));
+  expect(screen.getByRole('button', { name: '邪恶（真实结果）' }).contains(screen.getByText('真'))).toBe(true);
+});
+
+it('only marks a unique Shugenja direction', () => {
+  const left = { type: 'shugenjaDirection', direction: 'counterclockwise' } as const;
+  const right = { type: 'shugenjaDirection', direction: 'clockwise' } as const;
+  openPlan('Shugenja', [left, right], left, 2);
+  expect(screen.queryByText('真')).toBeNull();
+  cleanup();
+  openPlan('Shugenja', [left, right], right);
+  expect(screen.getByRole('button', { name: '顺时针（真实结果）' })).toBeTruthy();
+});
+
+it('marks the real role in the script picker and on the selected token', () => {
+  const reading = (role: string): GameInformation => ({ type: 'playerRole', player: { seat: 3 }, role });
+  const { selection } = openPlan('Ravenkeeper', [reading('imp'), reading('empath')], reading('empath'));
+  const trigger = screen.getByRole('button', { name: '选择告知角色' });
+  fireEvent.click(trigger);
+  const request = selection()!;
+  const picker = render(<ScriptInfo snapshot={hostSnapshot()} selection={{ ...request, selected: [] }} choose={id => request.complete([id])} />);
+  const role = screen.getByRole('button', { name: /^共情者：/ });
+  expect(role.contains(screen.getByText('真'))).toBe(true);
+  fireEvent.click(role);
+  picker.unmount();
+  expect(trigger.contains(screen.getByText('真'))).toBe(true);
+});
+
+it('marks the unique Choirboy killer on the seat ring, excluding ambiguous candidates', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const readings: GameInformation[] = [2, 3].map(seat => ({ type: 'choirboyDemon', player: { seat } }));
+  for (const total of [1, 2]) {
+    const { selection } = openPlan('Choirboy', readings, readings[1]!, total);
+    fireEvent.click(screen.getByRole('button', { name: '选择 1 名玩家' }));
+    render(<SeatRing snapshot={hostSnapshot()} selection={{ ...selection()!, selected: [] }} onChoose={vi.fn()} onSeat={vi.fn()} onManage={vi.fn()} now={0} />);
+    if (total === 1) expect(screen.getByText('真').closest('[data-seat-id]')?.getAttribute('data-seat-id')).toBe('s3');
+    else expect(screen.queryByText('真')).toBeNull();
+    cleanup();
+  }
+});
+
+it('updates the Mathematician marker only in the delivery choices when the ruling changes', () => {
+  const references = [0, 1].map(count => ({ type: 'abilityMalfunctionCount' as const, count }));
+  open({ type: 'subjectiveInformation', subjectiveInformation: { type: 'subjectiveInformation', references, policy: 'unrestricted' } }, 'Mathematician');
+  const ruling = within(screen.getByRole('group', { name: '你认为的异常人数' }));
+  for (const count of [1, 0]) {
+    fireEvent.click(ruling.getByRole('radio', { name: `${count} 人` }));
+    const delivery = within(screen.getByRole('group', { name: '告诉数学家的人数' }));
+    expect(delivery.getByRole('radio', { name: `${count} 人`, checked: false }).parentElement?.contains(screen.getByText('真'))).toBe(true);
+  }
+});
+
 it('action cards submit a subjective reference and permitted message together', () => {
  const reference={type:'abilityMalfunctionCount' as const,count:1}, message={type:'abilityMalfunctionCount' as const,count:0};
  const {send,item}=open({type:'subjectiveInformation',subjectiveInformation:{type:'subjectiveInformation',references:[reference],messages:[reference,message],policy:'false',defaultReference:reference}});
@@ -108,7 +190,7 @@ it('information plan token slots resolve only an exact legal pair and role after
   {id:'pair-34-librarian',message:{type:'twoPlayersOneRole' as const,players:[{seat:3},{seat:4}] as [{seat:number},{seat:number}],role:'librarian'},registrationVariantIds:[]},
   {id:'pair-34-investigator',message:{type:'twoPlayersOneRole' as const,players:[{seat:3},{seat:4}] as [{seat:number},{seat:number}],role:'investigator'},registrationVariantIds:[]},
  ];
- const {send,item,selection}=open({type:'informationPlan',informationPlan:{type:'informationPlan',plan:{id:'paired',revision:2,actionId:'action',options,defaultOptionId:'pair-23',defaultVariantByOption:{}},registrationVariants:[]}},'Washerwoman');
+ const {send,item,selection}=open({type:'informationPlan',reference:{truth:options[1]!.message},informationPlan:{type:'informationPlan',plan:{id:'paired',revision:2,actionId:'action',options,defaultOptionId:'pair-23',defaultVariantByOption:{}},registrationVariants:[]}},'Washerwoman');
  expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'选择 2 名玩家'}));
  expect(selection()!.initialSelected).toEqual([]);
@@ -117,6 +199,7 @@ it('information plan token slots resolve only an exact legal pair and role after
  expect((screen.getByRole('button',{name:'确认发送'}) as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByRole('button',{name:'选择告知角色'}));
  expect(selection()!.eligible.sort()).toEqual(['Investigator','Librarian']);
+ expect(selection()!.truthfulId).toBeUndefined();
  act(()=>selection()!.complete(['Librarian']));
  expect(send).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
@@ -422,7 +505,7 @@ it('impaired role information edits only the role while retaining the fixed quer
  expect(screen.getByLabelText('本次目标').textContent).toContain('2号');
  expect(screen.queryByRole('button',{name:'小恶魔'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/选择告知角色/}));
- expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Empath','Imp']});
+ expect(selection()).toMatchObject({kind:'roles',count:1,eligible:['Empath','Imp'],truthfulId:'Empath'});
  act(()=>selection()!.complete(['Imp']));
  expect(send).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'确认发送'}));
  expect(send).toHaveBeenCalledWith({type:'answer',actionId:item.id,answer:{...value,role:'imp'}});expect(screen.queryByRole('textbox')).toBeNull();

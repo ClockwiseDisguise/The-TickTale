@@ -4,6 +4,7 @@ import type { RoomSnapshot } from '../model';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import type { BeginSelection } from '../selection/types';
 import { RoundOptions } from '../night/RoundOptions';
+import { TruthBadge } from '../selection/SelectionTokens';
 import { renderInformation } from '../journal/journalRendering';
 import { playerName } from '../text/playerName';
 
@@ -39,8 +40,8 @@ export function hasTokenPlanChoices(options: readonly InformationOption[]): bool
 }
 
 /** Select visual slots, then resolve the exact server option. Partial drafts never author a message. */
-export function InformationPlanChoice({ options, selected, snapshot, begin, decisionId, disabled, onChange }: {
-  options: readonly InformationOption[]; selected?: InformationOption; snapshot: RoomSnapshot;
+export function InformationPlanChoice({ options, truth, selected, snapshot, begin, decisionId, disabled, onChange }: {
+  options: readonly InformationOption[]; truth?: InformationOption; selected?: InformationOption; snapshot: RoomSnapshot;
   begin: BeginSelection; decisionId: string; disabled: boolean; onChange(id: string): void;
 }) {
   const [draft, setDraft] = useState<Picks>(() => selected ? picks(selected.message) ?? emptyPicks() : emptyPicks());
@@ -51,7 +52,7 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
     const value = picks(option.message); return value ? [{ option, value }] : [];
   }), [options]);
   if (options.every(option => compactLabel(option.message) !== undefined)) return <RoundOptions compact label="实际告知"
-    options={options.map(option => ({ id: option.id, label: compactLabel(option.message)! }))} selected={selected?.id} disabled={disabled} onChange={onChange} />;
+    options={options.map(option => ({ id: option.id, label: compactLabel(option.message)!, truthful: option === truth }))} selected={selected?.id} disabled={disabled} onChange={onChange} />;
   if (options[0]?.message.type === 'villageIdiotAlignment') {
     const target = options[0].message.player.seat;
     const id = snapshot.seats.find(seat => seat.number === target)?.id ?? String(target);
@@ -60,7 +61,7 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
         label="查验对象" decisionId={decisionId} disabled onChange={() => {}} />
       <RoundOptions label="告知阵营" selected={selected?.id} disabled={disabled} onChange={onChange}
         options={options.flatMap(({id, message}) => message.type === 'villageIdiotAlignment'
-          ? [{ id, alignment: message.alignment, label: message.alignment === 'good' ? '善良' : '邪恶' }] : [])} />
+          ? [{ id, alignment: message.alignment, label: message.alignment === 'good' ? '善良' : '邪恶', truthful: id === truth?.id }] : [])} />
     </div>;
   }
   if (!rows.length) return null;
@@ -77,6 +78,8 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
   const roles = [...new Set(roleRows.map(row => row.value.role).filter(Boolean))];
   const secondRoles = [...new Set(roleRows.filter(row => !draft.role || row.value.role === draft.role).map(row => row.value.secondRole).filter(Boolean))];
   const noneSelected = !!selected && absent(selected.message);
+  const trueRole = truth?.message.type === 'playerRole' || truth?.message.type === 'executedRole' ? truth.message.role : undefined;
+  const truePlayer = truth?.message.type === 'choirboyDemon' ? seatId(truth.message.player.seat) : undefined;
   function update(next: Picks) {
     setDraft(next);
     const match = rows.find(row => samePlayers(row.value.players, next.players) && row.value.role === next.role && row.value.secondRole === next.secondRole);
@@ -85,6 +88,7 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
   return <div className="information-plan__slots">
     <div className="information-plan__slot-row">
       {count > 0 && <PlayerSelection snapshot={snapshot} begin={begin} count={count} eligible={ids(playerGroups.flat())} allowedGroups={playerGroups.map(ids)}
+        truthfulId={truePlayer}
         selected={ids(players)} label={fixedPlayers ? '本次告知的玩家' : `选择 ${count} 名玩家`} title={`选择告知的 ${count} 名玩家`} decisionId={decisionId}
         onCancel={() => update({ ...draft, players })}
         disabled={disabled || fixedPlayers || noneSelected} onChange={selectedIds => {
@@ -93,6 +97,7 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
           update({ players: nextPlayers, role: compatible ? draft.role : '', secondRole: compatible ? draft.secondRole : '' });
         }} />}
       {!!template.role && <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={draft.role ? [draft.role] : []}
+        truthfulId={trueRole}
         label={template.secondRole ? '选择善良角色' : '选择告知角色'} title={template.secondRole ? '选择告知的善良角色' : '选择告知角色'} decisionId={decisionId} disabled={disabled || noneSelected}
         onCancel={() => update({ ...draft, players })}
         onChange={([role = '']) => update({ players, role, secondRole: secondRoles.includes(draft.secondRole) && roleRows.some(row => row.value.role === role && row.value.secondRole === draft.secondRole) ? draft.secondRole : '' })} />}
@@ -102,6 +107,10 @@ export function InformationPlanChoice({ options, selected, snapshot, begin, deci
     </div>
     {fixedPlayers && !template.role && !template.secondRole && !noneSelected && <button type="button" className="button button--secondary" disabled={disabled} aria-pressed={selected?.id === rows[0]!.option.id} onClick={() => onChange(selected?.id === rows[0]!.option.id ? '' : rows[0]!.option.id)}>选择此组合</button>}
     {options.filter(option => absent(option.message)).map(option => <button key={option.id} type="button" className="button button--secondary night-empty-option"
-      disabled={disabled} aria-pressed={selected?.id === option.id} onClick={() => { setDraft(emptyPicks()); onChange(selected?.id === option.id ? '' : option.id); }}>{renderInformation(option.message, number => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name))}</button>)}
+      disabled={disabled} aria-pressed={selected?.id === option.id} aria-description={option === truth ? '真实结果' : undefined}
+      onClick={() => { setDraft(emptyPicks()); onChange(selected?.id === option.id ? '' : option.id); }}>
+      {renderInformation(option.message, number => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name))}
+      {option === truth && <TruthBadge />}
+    </button>)}
   </div>;
 }

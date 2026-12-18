@@ -8,6 +8,7 @@ import { isStoryteller, type RoomSnapshot, type Seat, type SecretSeat } from '..
 import { Clock } from '../panels/Clock';
 import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 import { canPick, type Selection } from '../selection/types';
+import { TruthBadge } from '../selection/SelectionTokens';
 import { circularSeatLayout } from './seatLayout';
 import { SeatPortrait } from './SeatPortrait';
 import { SeatLabels } from './SeatLabels';
@@ -74,6 +75,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
       </div>}
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
+        const truthful = host && choosing && eligible && selection.truthfulId === seat.id;
         const authorized = snapshot.grimoire?.state === 'viewing' ? snapshot.grimoire.players?.find(item => item.seat === seat.number) : undefined;
         const secret: (Omit<SecretSeat, 'trueFaction'> & { trueFaction?: SecretSeat['trueFaction'] }) | undefined = authorized
           ? { id: seat.id, trueFaction: authorized.alignment ?? undefined, perceivedRole: authorized.role === null ? undefined : seat.perceivedReveal, drunk: authorized.drunk, poisoned: authorized.poisoned }
@@ -100,8 +102,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const raised = hideVoteForBlind ? false : confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         const seatVoteCount = hideVoteForBlind ? undefined : confirmed ? nomination?.voteCounts?.[seat.id] : nomination?.hands?.[seat.id]?.votes;
         return <div key={seat.id} className="seat-position" data-seat-id={seat.id} style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
-          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}>
+          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}
+            aria-description={truthful ? '真实结果' : undefined}>
             <SeatPortrait seat={seat} role={displayRole} avatars={selection?.showAvatars ?? avatars} />
+            {truthful && <TruthBadge />}
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}
             {(confirmed || raised) && <span className={`seat-vote${raised ? '' : ' seat-vote--no'}`} role="img" aria-label={confirmed ? raised ? `已确认：举手${seatVoteCount && seatVoteCount > 1 ? `（${seatVoteCount}票）` : ''}` : '已确认：未举手' : `已举手${seatVoteCount && seatVoteCount > 1 ? `（${seatVoteCount}票）` : ''}，尚未确认`}><img src={`/grimoire/vote-${raised ? 'yes' : 'no'}.svg`} alt="" draggable={false} />{raised && seatVoteCount && seatVoteCount > 1 && <b className="seat-vote__count">×{seatVoteCount}</b>}</span>}
             {selected && <span className="seat-selected"><Check size={14} /></span>}

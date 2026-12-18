@@ -5,6 +5,7 @@ import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { journalRoleName, renderInformation } from '../journal/journalRendering';
 import { RoundOptions } from '../night/RoundOptions';
+import { TruthBadge } from '../selection/SelectionTokens';
 import { ActionFrame, DeliveryLabel } from '../night/ActionFrame';
 import { useActionSubmission } from '../night/useActionDraft';
 import type { BeginSelection } from '../selection/types';
@@ -53,7 +54,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     : value.type === 'abilityMalfunctionCount' ? `${value.count} 人`
     : value.type === 'generalAdvantage' ? {good:'善良阵营更占优势', evil:'邪恶阵营更占优势', neither:'双方势均力敌'}[value.advantage]
     : value.type === 'highPriestessPlayer' ? name(value.player.seat) : renderInformation(value, name);
-  const options = (values: GameInformation[], selected: string, onChange: (value: string) => void, title: string) => {
+  const options = (values: GameInformation[], selected: string, onChange: (value: string) => void, title: string, truth?: GameInformation) => {
     const players = values.filter((value): value is Extract<GameInformation, {type:'highPriestessPlayer'}> => value.type === 'highPriestessPlayer');
     const id = (seat: number) => snapshot.seats.find(player => player.number === seat)?.id ?? String(seat);
     const chosen = players.find(value => key(value) === selected);
@@ -62,11 +63,15 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
       selected={selected} disabled={submission.blocked} onChange={onChange} />;
     if (kind === 'abilityMalfunctionCount') return <fieldset className="action-number-options" aria-label={title}>
       <legend>{title}</legend>
-      <div>{values.map(value => value.type === 'abilityMalfunctionCount' && <label key={key(value)}>
-        <input type="radio" aria-label={label(value)} name={`${action.id}:${title}`} checked={selected === key(value)}
-          disabled={submission.blocked} onChange={() => onChange(key(value))} />
-        <span>{value.count}</span>
-      </label>)}</div>
+      <div>{values.map(value => {
+        if (value.type !== 'abilityMalfunctionCount') return null;
+        const truthful = values.length > 1 && truth?.type === value.type && truth.count === value.count;
+        return <label key={key(value)}>
+          <input type="radio" aria-label={label(value)} aria-description={truthful ? '真实结果' : undefined}
+            name={`${action.id}:${title}`} checked={selected === key(value)} disabled={submission.blocked} onChange={() => onChange(key(value))} />
+          <span>{value.count}</span>{truthful && <TruthBadge />}
+        </label>;
+      })}</div>
     </fieldset>;
     return <fieldset className="action-radio-list" aria-label={title}>{!players.length && <legend>{title}</legend>}{begin && players.length === values.length && players.length > 0
       ? <PlayerSelection snapshot={snapshot} begin={begin} count={1} eligible={players.map(value => id(value.player.seat))}
@@ -111,7 +116,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
       {reference?.type === 'abilityMalfunctionCount' && form.references.length === 1 && split
         ? <p>已核定异常人数为 {reference.count} 人。</p>
         : options(form.references, referenceKey, value => { setReference(value); setMessage(''); }, referenceLabel)}
-      {split && reference && options(messages, messageKey, setMessage, messageLabel)}
+      {split && reference && options(messages, messageKey, setMessage, messageLabel, reference)}
     </> : <p role="status">当前题型尚未提供合法选项，请刷新后重试。</p>}
   </ActionFrame>;
 }

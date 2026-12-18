@@ -47,6 +47,7 @@ describe('Choirboy', () => {
     await h.kill();
     await h.run();
     expect(h.received()).toEqual([demonInfo(4)]);
+    expect(h.questions.at(-1)).toMatchObject({ reference: { truth: demonInfo(3), truthCount: 1 } });
     expect(h.ctx().history.resolutions.at(-1)).toMatchObject({ role: 'choirboy', outcome: 'ineffective', reason: 'impaired' });
   });
 

@@ -118,9 +118,12 @@ export async function planInformation(ctx: PluginContext, options: {
   if (new Set(registration.queries.map(query => query.targetSeat)).size !== registration.queries.length) throw new Error('Repeated seats require query-scoped information evaluation');
   const evaluate = (identities: ReadonlyMap<string, RegisteredIdentity>) => options.evaluate(new Map(registration.queries.map(query => [query.targetSeat, identities.get(query.id)!])));
   const actualResult = evaluate(new Map(registration.queries.map(query => [query.id, query.actual])));
-  const actual = Array.isArray(actualResult) ? actualResult[0] : (actualResult as { truthful: readonly GameInformation[] }).truthful[0];
+  const truths = 'truthful' in actualResult ? actualResult.truthful : actualResult;
+  const actual = truths[0];
   const outcomes = await registrationOutcomesByQuery(ctx, registration, evaluate, options.messages[0], options.registrationEquivalence);
-  return deliverInformationPlan(ctx, registration, { ...options, outcomes, ...(actual ? { actual } : {}) });
+  // The first example alone cannot distinguish a unique answer from a tie.
+  return deliverInformationPlan(ctx, registration, { ...options, outcomes, ...(actual ? { actual } : {}),
+    referenceDetails: { ...options.referenceDetails, truthCount: truths.length } });
 }
 
 /** The gateway validates the whole draft before this function commits registration and delivers. */

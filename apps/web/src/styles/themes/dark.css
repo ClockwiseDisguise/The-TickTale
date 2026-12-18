@@ -460,7 +460,6 @@ html[data-theme=dark]:root body .action-card.action-shell{
  & .action-shell__choice{background:var(--sheet);border-color:var(--tone-line);color:var(--ink1)}
  & .action-shell__effects--empty{background:transparent;border-color:var(--tone-line);color:var(--ink3)}
  & .action-shell__effects--notes{background:#f7e3bd;border-color:#bf965a;color:#643b12}
- & .round-option__truth{color:var(--sheet)}
  & .button.button--primary{border-color:#af814d}
  & .button.button--primary:disabled{background:#e8dfce;color:var(--inactive-text);border-color:var(--inactive-edge)}
  & :focus-visible{outline-color:var(--hot)}

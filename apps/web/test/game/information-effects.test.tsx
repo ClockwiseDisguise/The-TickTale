@@ -34,6 +34,7 @@ const change = (seat: number) => ({ targetSeat: seat, reading: 'alignment' as co
 it('offers an empty execution alongside selectable player and role tokens', () => {
   const action = targetAction('Undertaker');
   action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
+    reference: { reason: 'malady', truth: { type: 'noExecutionToday' } },
     informationPlan: { type: 'informationPlan', registrationVariants: [], plan: { id: 'plan', revision: 1, actionId: action.id,
       options: [{ id: 'none', registrationVariantIds: [], message: { type: 'noExecutionToday' } },
         ...[1, 2].map(seat => ({ id: String(seat), registrationVariantIds: [],
@@ -41,7 +42,9 @@ it('offers an empty execution alongside selectable player and role tokens', () =
   render(<ActionCard action={action} host snapshot={hostSnapshot()} send={vi.fn()} begin={() => {}} now={0} />);
   expect(screen.getByRole('button', { name: '选择 1 名玩家' })).toBeTruthy();
   expect(screen.queryByRole('radio')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /没有玩家死于处决|无人死于处决/ }));
+  const none = screen.getByRole('button', { name: /没有玩家死于处决|无人死于处决/ });
+  expect(none.contains(screen.getByText('真'))).toBe(true);
+  fireEvent.click(none);
   expect(screen.getByRole('button', { name: '确认发送' }).hasAttribute('disabled')).toBe(false);
 });
 
@@ -59,7 +62,10 @@ it('explains only the variant that will be submitted, clearing the explanation o
   expect(effects()).toBe(none);
   fireEvent.click(screen.getByRole('button', { name: '1' }));
   expect(effects()).toBe('3号 玩家3被视为邪恶，这次结果由“0”变为“1”。');
-  fireEvent.click(screen.getByRole('button', { name: '0' }));
+  const truth = screen.getByRole('button', { name: '0（真实结果）' });
+  expect(truth.getAttribute('aria-pressed')).toBe('false');
+  expect(truth.contains(screen.getByText('真'))).toBe(true);
+  fireEvent.click(truth);
   expect(effects()).toBe(none);
   fireEvent.click(screen.getByRole('button', { name: '1' }));
   fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
@@ -88,7 +94,7 @@ it('checks the delivered result on replay and does not copy the information pena
 it('names the Drunk as the actor and explains the perceived Chef role only to the storyteller', () => {
   const action = { ...targetAction('Chef'), ownerRoleId: 'Drunk' };
   action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'informationPlan',
-    reference: { reason: 'malady', impairment: 'drunk' }, informationPlan: { type: 'informationPlan', registrationVariants: [],
+    reference: { reason: 'malady', impairment: 'drunk', truth: { type: 'evilNeighborPairs', count: 1 } }, informationPlan: { type: 'informationPlan', registrationVariants: [],
       plan: { id: 'plan', actionId: action.id, revision: 1, defaultVariantByOption: {},
         options: [0, 1].map(count => ({ id: String(count), message: { type: 'evilNeighborPairs', count }, registrationVariantIds: [] })) } } };
   const props = { action, send: () => true, begin: () => {}, now: 0 };
@@ -96,8 +102,9 @@ it('names the Drunk as the actor and explains the perceived Chef role only to th
   expect(screen.getByRole('heading').textContent).toBe('酒鬼');
   expect(view.container.textContent).toContain('1号玩家以为自己是厨师。要告诉他有几对相邻的邪恶玩家？');
   expect(effects()).toBe('该玩家醉酒，本次可以给出错误信息。');
+  expect(screen.getByText('真')).toBeTruthy();
   view.rerender(<ActionCard {...props} host={false} snapshot={playerSnapshot()} />);
-  expect(view.container.textContent).not.toMatch(/酒鬼|醉酒|以为/);
+  expect(view.container.textContent).not.toMatch(/酒鬼|醉酒|以为|真/);
 });
 
 it('keeps the Steward prompt neutral when Vortox requires false information', () => {

@@ -80,8 +80,17 @@
 .action-shell .action-shell__choice .round-options--compact .information-token { --information-token-size: 42px; font-size: 1.0625rem; }
 .action-shell .action-shell__choice .round-option, .game-app .action-card.action-shell .action-shell__choice .round-options .round-option { position: relative; background: var(--paper); color: var(--ink); border: 1.5px solid var(--gold-soft); box-shadow: none; }
 .action-shell .action-shell__choice .round-option[aria-pressed="true"], .game-app .action-card.action-shell .action-shell__choice .round-options .round-option[aria-pressed="true"] { outline: 2.5px solid var(--gold-bright); outline-offset: 2px; border-color: var(--gold-bright); box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent); }
-.round-option__truth { position: absolute; top: -5px; right: -5px; z-index: 2; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--ink); border: 1.5px solid var(--surface-soft); font-family: var(--font-body); font-size: .6875rem; font-weight: 700; line-height: 1; pointer-events: none; }
-.action-shell .action-shell__choice .round-option--labelled { padding: 8px; font-size: 1rem; line-height: 1.35; overflow: hidden; }
+.round-option__truth {
+  position: absolute; top: -5px; right: -5px; z-index: 2; width: 18px; height: 18px;
+  display: grid; place-items: center; border-radius: 50%; pointer-events: none;
+  background: var(--sun-b, #f2ca77); color: var(--button-ink, #342311); border: 1.5px solid var(--surface-soft);
+  font-family: var(--font-body); font-size: .6875rem; font-weight: 700; line-height: 1;
+}
+.action-shell .action-shell__choice .round-option--labelled { padding: 8px; font-size: 1rem; line-height: 1.35; }
+.selection-choice .information-token:has(> .round-option__truth) { position: relative; overflow: visible; }
+.script-role > .round-option__truth { grid-area: 1 / 1; }
+.seat-ring .game-seat:has(> .round-option__truth) .seat-disconnected { right: auto; left: -5px; }
+.action-radio-list label:has(> .round-option__truth), .night-empty-option:has(> .round-option__truth) { position: relative; }
 .action-shell .action-shell__choice .round-options--compact .round-option--labelled { padding: 4px; font-size: .875rem; line-height: 1.2; }
 .round-option--labelled > span { max-width: 100%; overflow-wrap: anywhere; }
 .action-shell .action-shell__choice .information-card__label, .action-shell .action-shell__choice .seat-name { font-size: .8125rem; line-height: 1.35; }
@@ -288,7 +297,7 @@
 .action-number-options > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 5px; }
 .action-number-options label { position: relative; cursor: pointer; }
 .action-number-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.action-number-options span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--paper); color: var(--ink); border: 1.5px solid var(--gold-soft); }
+.action-number-options input + span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--paper); color: var(--ink); border: 1.5px solid var(--gold-soft); }
 .action-number-options input:checked + span { outline: 2.5px solid var(--gold-bright); outline-offset: 2px; font-weight: 700; }
 .action-number-options input:focus-visible + span { box-shadow: inset 0 0 0 2px var(--ink); }
 .action-radio-list label > span { min-width: 0; }
@@ -375,7 +384,7 @@
   }
   .game-app .action-shell > .action-shell__choice.game-stack:has(.action-number-options) { padding-block: 6px; gap: 5px; }
   .action-number-options > div { gap: 6px; padding: 4px; }
-  .action-number-options span { width: 36px; height: 36px; }
+  .action-number-options input + span { width: 36px; height: 36px; }
   .game-app .action-shell .action-shell__header, .game-app .action-shell__role { gap: 8px; }
   .game-app .action-shell__role > :is(.avatar, .role-icon) {
     width: 36px !important; height: 36px !important; flex: 0 0 36px;

@@ -8,6 +8,28 @@ type RoleName = (id: string) => string;
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export const teamName = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
 
+/** Match the unmodified reading against the actual choices, independently of the selected registration. */
+export function truthfulPlanOption(options: readonly InformationOption[], raw: unknown): InformationOption | undefined {
+  if (options.length < 2) return;
+  const reference = record(raw);
+  const truth = gameInformationSchema.safeParse(reference.truth);
+  if (!truth.success) return;
+  switch (truth.data.type) {
+    case 'shugenjaDirection': case 'choirboyDemon':
+      // Older plans also stored the first of several possible answers as "truth".
+      if (reference.truthCount !== 1) return;
+      break;
+    case 'demonAmongTwo': case 'sameAlignment': case 'demonVoted': case 'minionNominated':
+    case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount':
+    case 'wokeCount': case 'jugglerCount': case 'villageIdiotAlignment':
+    case 'playerRole': case 'executedRole': case 'noExecutionToday':
+      break;
+    default: return;
+  }
+  const key = JSON.stringify(truth.data);
+  return options.find(({ message }) => message.type === truth.data.type && JSON.stringify(gameInformationSchema.parse(message)) === key);
+}
+
 /** The policy determines the constraint. A status alone never does. */
 export function informationConstraint(policy: unknown, message: GameInformation | undefined, role: string,
   impairment?: unknown, alignment?: unknown): string | undefined {

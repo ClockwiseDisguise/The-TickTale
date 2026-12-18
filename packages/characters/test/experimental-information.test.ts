@@ -143,10 +143,12 @@ describe('experimental information roles', () => {
     for (const player of h.state.players) player.alignment = 'good';
     h.state.players[direction === 'clockwise' ? 1 : 4]!.alignment = 'evil';
     await h.run(); expect(h.received()).toEqual([directionInfo(direction)]);
+    expect(h.questions.at(-1)).toMatchObject({ reference: { truth: directionInfo(direction), truthCount: 1 } });
   });
 
   it.each(['clockwise', 'counterclockwise'] as const)('Shugenja permits either equidistant direction (%s)', async direction => {
     const h = harness('shugenja', [directionInfo(direction)]); await h.run(); expect(h.received()).toEqual([directionInfo(direction)]);
+    expect(h.questions.at(-1)).toMatchObject({ reference: { truthCount: 2 } });
   });
 
   it.each(['clockwise', 'counterclockwise'] as const)('Vortox preserves arbitrary tied Shugenja information (%s)', async direction => {

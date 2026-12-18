@@ -11,6 +11,7 @@ type ChoiceProps = {
   snapshot: RoomSnapshot;
   begin: BeginSelection;
   eligible: readonly string[];
+  truthfulId?: string;
   selected?: readonly string[];
   count?: number;
   min?: number;
@@ -27,7 +28,7 @@ type ChoiceProps = {
   onChange(ids: string[]): void;
 };
 
-function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, allowedCounts, requiredIds, allowedGroups, currentCandidates,
+function Choice({ kind, begin, eligible, truthfulId, selected = [], count = 1, min = count, allowedCounts, requiredIds, allowedGroups, currentCandidates,
   label, title = label, decisionId, roleField, disabled = false, onChange, onCancel, connected, renderToken
 }: Omit<ChoiceProps, 'snapshot'> & { kind: Selection['kind']; connected: boolean; renderToken(id: string | undefined, index: number): ReactNode }) {
   const descriptionId = useId();
@@ -38,7 +39,7 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
       (!allowedGroups || allowedGroups.some(group => group.includes(id) && valid.every(other => group.includes(other))))) valid.push(id);
   }
   const picks = valid;
-  const request = { kind, count, min, allowedCounts, requiredIds, eligible: candidates, title, decisionId, roleField, allowedGroups, currentCandidates };
+  const request = { kind, count, min, allowedCounts, requiredIds, eligible: candidates, truthfulId, title, decisionId, roleField, allowedGroups, currentCandidates };
   const latest = useRef({ request, disabled, onChange, picks, connected });
   latest.current = { request, disabled, onChange, picks, connected };
   const previous = selected.filter(Boolean);
@@ -87,18 +88,22 @@ function Choice({ kind, begin, eligible, selected = [], count = 1, min = count, 
     <span id={descriptionId} className="information-card__items">{Array.from({ length: min < count && !allowedCounts ? Math.min(count, Math.max(1, min, picks.length + 1)) : count }, (_, index) => {
       const id = picks[index];
       const stateClass = id ? ' selection-choice__slot--selected' : !disabled && candidates.length > 0 && candidates.length >= min ? ' selection-choice__slot--eligible' : '';
-      return <span key={index} className={`information-card__item selection-choice__slot${stateClass}`}>{renderToken(id, index)}</span>;
+      return <span key={index} className={`information-card__item selection-choice__slot${stateClass}`}>
+        {renderToken(id, index)}
+        {truthfulId && id === truthfulId && <span className="sr-only">真实结果</span>}
+      </span>;
     })}</span>
     {hint && <span className="selection-choice__hint">{hint}</span>}
   </button>;
 }
 
-export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...props }: ChoiceProps) {
-  return <Choice {...props} kind="players" count={count} selected={selected} label={label} connected={snapshot.network.connection === 'connected'}
+export function PlayerSelection({ snapshot, selected = [], count = 1, label, truthfulId, ...props }: ChoiceProps) {
+  const truth = isStoryteller(snapshot) ? truthfulId : undefined;
+  return <Choice {...props} kind="players" count={count} selected={selected} truthfulId={truth} label={label} connected={snapshot.network.connection === 'connected'}
     renderToken={(id, index) => {
       const seat = snapshot.seats.find(seat => seat.id === id);
       return <>
-        <PlayerToken seat={seat} role={seat ? visibleSeatRole(snapshot, seat) : undefined} avatars={!isStoryteller(snapshot)} />
+        <PlayerToken seat={seat} role={seat ? visibleSeatRole(snapshot, seat) : undefined} avatars={!isStoryteller(snapshot)} truthful={!!truth && id === truth} />
         {seat ? <span className="information-card__label">{playerName(seat.number, seat.name)}</span>
           : <span className="sr-only">{count === 1 ? label : `第 ${index + 1} 名玩家`}</span>}
       </>;
@@ -106,16 +111,17 @@ export function PlayerSelection({ snapshot, selected = [], count = 1, label, ...
 }
 
 /** Converts catalogue icons back to the caller's original role IDs. */
-export function RoleSelection({ snapshot, eligible, selected = [], count = 1, label, onChange, currentCandidates, ...props }: ChoiceProps) {
+export function RoleSelection({ snapshot, eligible, selected = [], count = 1, label, onChange, currentCandidates, truthfulId, ...props }: ChoiceProps) {
   const icon = (id: string) => snapshot.roles.find(role => role.id === id || role.icon === id)?.icon ?? id;
+  const truth = isStoryteller(snapshot) && truthfulId ? icon(truthfulId) : undefined;
   const originals = new Map(eligible.map(id => [icon(id), id]));
-  return <Choice {...props} kind="roles" count={count} label={label} selected={selected.map(icon)} eligible={[...originals.keys()]} connected={snapshot.network.connection === 'connected'}
+  return <Choice {...props} kind="roles" count={count} label={label} selected={selected.map(icon)} truthfulId={truth} eligible={[...originals.keys()]} connected={snapshot.network.connection === 'connected'}
     currentCandidates={currentCandidates && (state => currentCandidates(state).map(id => state.roles.find(role => role.id === id)?.icon ?? id))}
     onChange={ids => onChange(ids.map(id => originals.get(id)!))}
     renderToken={(id, index) => {
       const name = id ? snapshot.roles.find(role => role.id === id || role.icon === id)?.name ?? roleById(id)?.name ?? id : undefined;
       return <>
-        <CharacterToken roleId={id} />
+        <CharacterToken roleId={id} truthful={!!truth && id === truth} />
         <span className={name ? 'information-card__label' : 'sr-only'}>{name ?? (count === 1 ? label : `第 ${index + 1} 个角色`)}</span>
       </>;
     }} />;

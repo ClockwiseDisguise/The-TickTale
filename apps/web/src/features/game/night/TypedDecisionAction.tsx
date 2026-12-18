@@ -119,6 +119,8 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
         {!resultPreview && form.targets.length > 0 && <ChoiceResultCard label="本次目标" playerIds={form.targets.map(String)} roleIds={[]} seats={snapshot.seats} />}
         {form.shape === 'none' ? <InformationContent info={informationContent(form.value as GameInformation,{id:action.id,channel:'ability',messageType:form.value.type as GameInformation['type'],sourceRoleId:action.roleId,round:snapshot.round,playerIds:[],text:renderInformation(form.value as GameInformation,seat=>seatName(snapshot,seat))})} seats={snapshot.seats} />
           : form.shape === 'role' && form.editable ? <RoleSelection snapshot={snapshot} begin={begin} eligible={form.roles}
+            truthfulId={values.length > 1 && (form.value.type === 'playerRole' || form.value.type === 'executedRole')
+              && typeof truthValue === 'string' && values.includes(truthValue) ? truthValue : undefined}
             selected={typeof selected === 'string' ? [selected] : []} label="选择告知角色" decisionId={action.id}
             disabled={blocked} onChange={([role]) => setSelection(role)} />
           : <RoundOptions label="告知结果" compact={!!resultPreview} options={displayValues.map(value => ({
@@ -126,7 +128,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
             label: typeof value === 'boolean' ? booleanResultLabel(form.value.type, value) : typeof value === 'string' ? roleName(snapshot, value) : String(value),
             roleId: typeof value === 'string' ? snapshot.roles.find(role => role.id === value || role.icon === value)?.icon ?? value : undefined,
             disabled: !values.includes(value),
-            truthful: form.editable && truthValue !== undefined && value === truthValue,
+            truthful: snapshot.viewer === 'storyteller' && form.editable && values.length > 1 && values.includes(value) && value === truthValue,
           }))} selected={selected === undefined ? undefined : String(selected)} disabled={blocked || (!resultPreview && !form.editable)}
             onChange={id => setSelection(values.find(value => String(value) === id))} />}
         {resultPreview && <><div className="action-shell__divider" /><ChoiceResultCard label={live ? '待告知的信息' : '待发送的信息'} seats={snapshot.seats} roleIds={[]} messageType={form.value.type as GameInformation['type']}

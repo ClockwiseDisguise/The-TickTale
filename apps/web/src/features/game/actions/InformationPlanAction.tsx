@@ -6,6 +6,7 @@ import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { informationContent, journalRoleName, renderInformation } from '../journal/journalRendering';
 import { RoundOptions } from '../night/RoundOptions';
+import { TruthBadge } from '../selection/SelectionTokens';
 import { ActionFrame, DeliveryLabel } from '../night/ActionFrame';
 import { ChoiceResultCard, InformationContent } from '../night/NightInformation';
 import { useActionSubmission } from '../night/useActionDraft';
@@ -14,7 +15,7 @@ import { GameText } from '../text/GameText';
 import { roleById } from '../../../shared/roles/catalog';
 import type { BeginSelection } from '../selection/types';
 import { hasCompactPlanChoices, hasTokenPlanChoices, InformationPlanChoice } from './InformationPlanChoice';
-import { informationPlanEffects, teamName } from './informationEffects';
+import { informationPlanEffects, teamName, truthfulPlanOption } from './informationEffects';
 
 /** Ask what to send, without requiring the storyteller to select a true statement. */
 function constrainedPrompt(message: GameInformation, role: string, name: (seat: number) => string): string {
@@ -53,6 +54,9 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const live = useLive();
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
+  const reference = action.decision?.reference ?? action.cardReference;
+  const truth = useMemo(() => form && snapshot.viewer === 'storyteller' ? truthfulPlanOption(form.plan.options, reference) : undefined,
+    [form, reference, snapshot.viewer]);
   // Older open plans may still contain an arbitrary default; keep their allowed options and IDs.
   const [optionId, setOption] = useState(form?.plan.options.length === 1 ? form.plan.defaultOptionId ?? '' : '');
   const [candidateIndex, setCandidate] = useState<number>();
@@ -87,7 +91,6 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   // A selected scalar is already its own preview. Keep the targets for paired answers.
   const showPreview = !tokenChoice || (hasCompactPlanChoices(form.plan.options) && !!receipt?.playerIds.length);
   const previewOnly = form.plan.options.length === 1 && !!option && showPreview;
-  const reference = action.decision?.reference ?? action.cardReference;
   const role = roleName(action.roleId);
   const planEffects = informationPlanEffects(form, reference, option, chosenVariant, role, roleName, name);
   const example = form.plan.options[0]?.message;
@@ -98,9 +101,13 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}><DeliveryLabel /></button>}>
     <div className="action-plan-choice">
-    {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
+    {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} truth={truth} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
     {paginate && <label className="field"><span>搜索告知信息</span><input type="search" value={search} disabled={submission.blocked} placeholder="按玩家、角色或信息内容搜索" onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}
-    <fieldset className="action-radio-list"><legend>实际告知</legend>{visible.map(({option:value,label}) => <label key={value.id}><input type="radio" name={`${action.id}:message`} disabled={submission.blocked} checked={option?.id === value.id} onChange={() => setOption(value.id)} /><span>{label}</span></label>)}</fieldset>
+    <fieldset className="action-radio-list"><legend>实际告知</legend>{visible.map(({option:value,label}) => <label key={value.id}>
+      <input type="radio" name={`${action.id}:message`} disabled={submission.blocked} checked={option?.id === value.id}
+        aria-description={value === truth ? '真实结果' : undefined} onChange={() => setOption(value.id)} />
+      <span>{label}</span>{value === truth && <TruthBadge />}
+    </label>)}</fieldset>
     {paginate && <nav className="information-plan__pagination" aria-label="信息候选分页"><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>上一页</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>下一页</button></div></nav>}
     {option && paginate && <p>已选信息：{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}

@@ -10,6 +10,7 @@ export interface Selection {
   showAvatars?: boolean;
   kind: 'players' | 'roles';
   eligible: string[];
+  truthfulId?: string;
   count: number;
   min?: number;
   allowedCounts?: readonly number[];
