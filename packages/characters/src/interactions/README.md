@@ -1,5 +1,11 @@
 # 相克策略：按角色归属分类
 
+当前版本 `jinx-2026-12-18.3` 收录 122 条，119 条自动、3 条辅助。魔术师与炼金术士猜测幽魂时，按声明来源记录当夜的选人限制。暴乱与利维坦复用夜间选人流程，按每项相克分别排除旧目标。详见[逐条房间实测](../../../../docs/jinx-interactions-20261214-192049/real-room-20261218.md)。
+
+## 早期目录和分批接入记录
+
+下文保留各批次当时的目录与支持状态，当前状态以 [official.json](../../../content/interaction-rules/official.json) 和注册表为准。
+
 分类依据：[官网 Djinn 相克清单](https://wiki.bloodontheclocktower.com/Djinn)，核对日期为 2026-12-07。以清单中角色组合的首位角色作为本仓库的归属目录，文件名使用另一方角色的英文名称。例如数学家相关的侍女、酒鬼、疯子条款统一放入 `mathematician/`。
 
 官网角色页的 Related Jinxes 可以从双方查到同一组合。本仓库每组规则只保留一份实现，按 Djinn 清单的归属集中维护，避免从双方目录重复注册。
@@ -85,7 +91,7 @@ interactions/
 
 公开条款仍由 `@ticktale/content/interaction-rules` 提供，通用分发机制仍位于 `core/src/interactions/`。目录归属只负责组织源码，不参与运行时规则匹配。
 
-当前共 19 个归属目录、32 条规则：10 条 `automatic`、2 条 `assisted`、20 条 `unsupported`。空 `hooks` 表示尚无结算实现；它们进入同一个注册表，由现有通用开局检查拒绝包含完整组合的剧本。仅补上对手角色插件不会自动解除限制。哥布林／国王／唱诗男孩批次的实施与调用链见[三角色后端报告](../../../../docs/experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
+该批次当时共 19 个归属目录、32 条规则：10 条 `automatic`、2 条 `assisted`、20 条 `unsupported`。空 `hooks` 表示尚无结算实现；它们进入同一个注册表，由现有通用开局检查拒绝包含完整组合的剧本。仅补上对手角色插件不会自动解除限制。哥布林／国王／唱诗男孩批次的实施与调用链见[三角色后端报告](../../../../docs/experimental-roles-jinx-20261204/07-goblin-king-choirboy-backend-20261206.md)。
 
 寡妇／罂粟种植者／魔术师批次依据 [Djinn 3669](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669)、[寡妇 3616](https://wiki.bloodontheclocktower.com/index.php?title=Widow&oldid=3616)、[罂粟种植者 3550](https://wiki.bloodontheclocktower.com/index.php?title=Poppy_Grower&oldid=3550) 和[魔术师 3556](https://wiki.bloodontheclocktower.com/index.php?title=Magician&oldid=3556) 新增 14 条相克，覆盖各角色页组合并去重。4 条自动魔典规则经 `grimoireProjection` 注册表统一分发，按查看能力 `abilityRole` 匹配间谍／寡妇，也适用于实际借用能力的查看者。保护源经通用 `abilityProviders` 查询，健康存活时生效；魔术师隐藏所有恶魔、实际魔术师和实际魔术师能力宿主的角色、认知角色与阵营字段，罂粟种植者直接拒绝投影。`grimoire-protection.ts` 只复用两组条款的投影策略，不另行注册规则。
 

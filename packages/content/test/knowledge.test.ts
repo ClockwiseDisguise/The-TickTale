@@ -4,7 +4,7 @@ import { allRoleDescriptions } from '../src/role-catalogue.js';
 import { verifyKnowledge } from '../scripts/wiki-verify.js';
 
 describe('unified versioned role knowledge', () => {
-  it('ships flavor text, overview, examples and rules for all 134 roles', async () => {
+  it('ships flavor text, overview, examples and rules for all 135 roles', async () => {
     for (const role of allRoleDescriptions) {
       const doc = await readRoleDocument(WIKI_VERSION, role.id);
       expect(doc?.flavor?.trim().length, role.id).toBeGreaterThan(0);
@@ -41,6 +41,6 @@ describe('unified versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 134, articles: 2, flavors: 134, examples: 134 });
+    expect(published.coverage).toMatchObject({ roles: 135, articles: 2, flavors: 135, examples: 135 });
   });
 });

@@ -5,19 +5,22 @@ import {inScriptOrPlay} from './common.js';
 import {characterName} from '../../define-character.js';
 
 interface Memory {night: number; seen: number[]}
+const memoryKey = (ctx: PluginContext) => ctx.ability.role + 'Interactions';
 function memory(ctx: PluginContext, role: string): Memory | undefined {
-  return (ctx.state.leviathanInteractions as Record<string, Memory> | undefined)?.[role];
+  return (ctx.state[memoryKey(ctx)] as Record<string, Memory> | undefined)?.[role];
 }
-function relevant(ctx: PluginContext, role: string): boolean {
-  return ctx.ability.role === 'leviathan' && ctx.self.alive && ctx.ability.active
+function relevant(ctx: PluginContext, role: string, demon: string): boolean {
+  return ctx.ability.role === demon && ctx.self.alive && ctx.ability.active
     && ctx.clock.nightNumber > 1 && inScriptOrPlay(ctx, role);
 }
 
-export function leviathanNightBenefit(id: string, role: string, anyAlignment = false): InteractionRule {
-  return {...getInteractionDescription(id), hooks: {
-    forecastWakes: ctx => relevant(ctx, role) ? [ctx.self.seat] : [],
+export function demonNightBenefit(id: string, role: string, anyAlignment = false): InteractionRule {
+  const rule = getInteractionDescription(id);
+  const demon = rule.participants.find(participant => participant !== role)!;
+  return {...rule, hooks: {
+    forecastWakes: ctx => relevant(ctx, role, demon) ? [ctx.self.seat] : [],
     onEvent: async (ctx, event) => {
-      if (event.type !== 'night' || !relevant(ctx, role) || memory(ctx, role)?.night === ctx.clock.nightNumber) return;
+      if (event.type !== 'night' || !relevant(ctx, role, demon) || memory(ctx, role)?.night === ctx.clock.nightNumber) return;
       await ctx.action.run('nightBenefit-' + role, async () => {
         // Each clause retains its own attempts. Hidden deaths, alignment and actual role
         // must never narrow the public candidates or cause a second attempt.
@@ -51,10 +54,10 @@ export function leviathanNightBenefit(id: string, role: string, anyAlignment = f
           ...(preview ? {targetEffective: ctx.abilityIsEffective(target, role)} : {}),
           ...(preview && lethal ? await ctx.preview.death(target, {tags: ['demon-ability']}) : {}),
         });
-        if (!relevant(ctx, role) || memory(ctx, role)?.night === ctx.clock.nightNumber) return;
+        if (!relevant(ctx, role, demon) || memory(ctx, role)?.night === ctx.clock.nightNumber) return;
         await ctx.update(draft => {
-          draft.state.leviathanInteractions = {
-            ...(ctx.state.leviathanInteractions as Record<string, Memory> | undefined),
+          draft.state[memoryKey(ctx)] = {
+            ...(ctx.state[memoryKey(ctx)] as Record<string, Memory> | undefined),
             [role]: {night: ctx.clock.nightNumber, seen: [...seen, target.seat]},
           };
         });

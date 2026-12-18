@@ -65,7 +65,7 @@ const cases: readonly Case[] = [
   },
   {
     id: 'riot', team: 'demon', counts: {
-      townsfolk: 3, outsider: 0, minion: 0, demon: 2
+      townsfolk: 3, outsider: 0, minion: 1, demon: 1
     }
   },
   {
@@ -88,7 +88,7 @@ function scenario(spec: Case) {
   const plugins = new Map<string, CharacterPlugin>();
   for (const team of ['townsfolk', 'outsider', 'minion', 'demon'] as const) {
     for (let index = 0; index < spec.counts[team]; index++) {
-      let id = team === spec.team && (index === 0 || spec.id === 'riot' || spec.id === 'legion') ? spec.id : `${team}-${index}`;
+      let id = team === spec.team && (index === 0 || spec.id === 'legion') ? spec.id : `${team}-${index}`;
       if (spec.id === 'huntsman' && team === 'outsider' && index === 0)
         id = 'damsel';
       if (spec.id === 'choirboy' && team === 'townsfolk' && index === 1)

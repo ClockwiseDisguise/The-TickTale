@@ -418,6 +418,13 @@ export const rolePresentation: Record<string, RolePresentation> = {
     hostPrompt: '街头风琴手今晚的选择是：',
     historyPrompt: '街头风琴手今晚的选择是：',
   }),
+  wraith: informed('幽魂', '夜间观察', '你看到了以下玩家醒来。'),
+  riot: active('暴乱', '目标', '请选择一名此前没有为这项相克选过的存活善良玩家。', {
+    submittedPrompt: '你为这项相克选择了以下玩家。',
+    hostPrompt: '暴乱为这项相克选择了以下玩家。',
+    historyPrompt: '暴乱为这项相克选择了以下玩家。',
+    waitingPrompt: '等待{actor}选择一名存活的善良玩家…',
+  }),
   leviathan: passive('利维坦', '利维坦在场（第 5 天黄昏或善良玩家累计被处决两次时邪恶获胜）：'),
   cultleader: passive('异教领袖', '异教领袖这次邀请的结果是：', {
     hostPrompt: '谁愿意加入异教领袖的教派？',

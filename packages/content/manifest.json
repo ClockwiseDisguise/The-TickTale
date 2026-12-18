@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-18.2",
+  "version": "content-2026-12-18.3",
   "knowledge": {
-    "version": "wiki-2026-12-18.2",
-    "digest": "ad54fe04a92cce8aa3b4bcfc8bf213be81dc90b6461135d58e8d7415a6899a2f"
+    "version": "wiki-2026-12-18.3",
+    "digest": "7b625692f3e4779540d41059aefb3c387877dba807ed923ce93bd6edad2a278f"
   },
-  "roleCatalogueVersion": "roles-2026-12-18.2",
+  "roleCatalogueVersion": "roles-2026-12-18.3",
   "roleActions": [
     "acrobat",
     "alchemist",
@@ -66,6 +66,7 @@
     "pukka",
     "puzzlemaster",
     "ravenkeeper",
+    "riot",
     "sage",
     "sailor",
     "savant",
@@ -227,6 +228,7 @@
     "puzzlemaster",
     "ravenkeeper",
     "recluse",
+    "riot",
     "sage",
     "sailor",
     "saint",
@@ -272,7 +274,7 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-18.2",
-    "digest": "648bd4afbbffb8904c590c88ee66bc140f1099b1f2ff9cac7f1e1f376d9cbfd3"
+    "version": "jinx-2026-12-18.3",
+    "digest": "90df9f51ac29a9d5f9bf8d911050b8490e81c77b97a4010ddd61a1a54aecda9c"
   }
 }

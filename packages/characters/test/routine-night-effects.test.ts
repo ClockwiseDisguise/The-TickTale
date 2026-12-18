@@ -5,7 +5,7 @@ import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { createOfficialRegistry } from '../src/registry.js';
 import { trialKey } from '../src/interactions/al-hadikhia/mastermind.js';
-import { leviathanNightBenefit } from '../src/interactions/leviathan/night-benefit.js';
+import { demonNightBenefit } from '../src/interactions/leviathan/night-benefit.js';
 
 it.each([
   { role: 'courtier', answers: [null] },
@@ -181,7 +181,7 @@ it.each(['mastermind-trial', 'leviathan-banshee'])('%s confirms the player selec
   const night = host.factory.buildNightContext({owner:state.players[0]!,role:roles[0]!,nightNumber:2,night:{insert(){},suppress(){},suppressWake(){},awaken(){}}});
   const before = state.journal.entries.length;
   const work = branch === 'mastermind-trial' ? registry.get('alhadikhia')!.hooks.onNight!(night)
-    : leviathanNightBenefit('leviathan-banshee','banshee').hooks.onEvent!(ctx,{type:'night'});
+    : demonNightBenefit('leviathan-banshee','banshee').hooks.onEvent!(ctx,{type:'night'});
   void Promise.resolve(work).catch(() => {});
   try {
     await expect.poll(() => gateway.pending()[0]?.kind).toBe('choose');

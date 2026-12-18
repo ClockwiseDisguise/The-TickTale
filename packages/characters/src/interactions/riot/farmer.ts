@@ -1,8 +1,3 @@
-import type { InteractionRule } from '@ticktale/core';
-import { getInteractionDescription } from '@ticktale/content/interaction-rules';
+import { demonNightBenefit } from '../leviathan/night-benefit.js';
 
-/** Pending Riot and a non-lethal, explicit ability trigger for Farmer. */
-export const riotFarmer: InteractionRule = {
-  ...getInteractionDescription('riot-farmer'),
-  hooks: {},
-};
+export const riotFarmer = demonNightBenefit('riot-farmer', 'farmer');

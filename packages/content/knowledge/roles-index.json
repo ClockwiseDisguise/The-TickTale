@@ -2460,5 +2460,18 @@
       "checkedAt": "2026-12-18",
       "sections": {}
     }
+  },
+  {
+    "id": "Riot",
+    "name": "暴乱",
+    "category": "demon",
+    "text": "第三天，爪牙变成暴乱。被提名的玩家立即死亡，并且必须立刻提名一名存活玩家。",
+    "edition": "experimental",
+    "source": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Riot&oldid=3505",
+      "revisionId": 3505,
+      "checkedAt": "2026-12-18",
+      "sections": {}
+    }
   }
 ]

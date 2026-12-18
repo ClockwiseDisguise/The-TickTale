@@ -1,2 +1,2 @@
-import {leviathanNightBenefit} from './night-benefit.js';
-export const leviathanFarmer = leviathanNightBenefit('leviathan-farmer', 'farmer');
+import {demonNightBenefit} from './night-benefit.js';
+export const leviathanFarmer = demonNightBenefit('leviathan-farmer', 'farmer');

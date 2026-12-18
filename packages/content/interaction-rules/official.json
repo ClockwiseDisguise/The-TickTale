@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-18.2",
+  "version": "jinx-2026-12-18.3",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -195,7 +195,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "除首夜外，暴乱每夜选择一名此前夜晚未选过的存活善良玩家；选中农夫时，农夫发动能力但不会因此死亡。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "riot-king",
@@ -209,7 +209,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "暴乱在场时，只要至少一名玩家已死亡，国王每夜就能得知一个存活角色。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "cerenovus-goblin",
@@ -362,7 +362,7 @@
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",
         "checkedAt": "2026-12-07"
       },
-      "publicText": "每次处决后，存活魔术师可公开猜一名存活玩家是幽魂，猜对则恶魔当夜必须选择怨魂。",
+      "publicText": "每次处决后，存活魔术师可公开猜一名存活玩家是幽魂，猜对则恶魔当夜必须选择幽魂。",
       "support": "automatic"
     },
     {
@@ -1273,7 +1273,7 @@
         "checkedAt": "2026-12-08"
       },
       "publicText": "每夜（除首夜）暴乱选择与此前不同的存活善良玩家：被选中的报丧女妖死亡并获得能力。",
-      "support": "unsupported"
+      "support": "automatic"
     },
     {
       "id": "leviathan-banshee",

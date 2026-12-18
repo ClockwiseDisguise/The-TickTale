@@ -176,7 +176,7 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   const name = (seat: number) => seatName(seat, reader);
   const actor = actorOverride ?? subject(event.chooserSeat, event.displayRole, reader);
   const roleName = journalRoleName(event.displayRole);
-  const who = !event.choiceContext ? actor : roleName === '利维坦'
+  const who = !event.choiceContext ? actor : roleName === '利维坦' || roleName === '暴乱'
     ? `${actor}按与${event.choiceContext}的相克规则`
     : `${event.choiceContext} · ${actor}`;
   if (event.choiceOperation === 'exchange') {

@@ -37,7 +37,7 @@ export const magicianGuessHooks: CharacterHooks = {
     const target = correctGuess(ctx, event.claim, 'wraith');
     await close(ctx);
     if (target && !impaired(ctx)) await ctx.gameFlags.set(alchemistForcedChoiceKey,
-      { role: 'wraith', target: target.seat, night: ctx.clock.nightNumber });
+      { source: 'magician', role: 'wraith', target: target.seat, night: ctx.clock.nightNumber });
   },
   onDusk: close, onAbilityLost: close,
   onDawn: async ctx => {
@@ -50,7 +50,7 @@ export const magicianWraith: InteractionRule = {
   hooks: {
     requiredPlayerSeats: (ctx, query) => {
       if (query.chooserSeat !== ctx.self.seat) return;
-      const target = forcedTarget(ctx, 'wraith');
+      const target = forcedTarget(ctx, 'wraith', 'magician');
       if (target !== undefined && query.candidates.some(player => player.seat === target)) return [target];
     },
   },

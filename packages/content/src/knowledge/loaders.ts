@@ -135,6 +135,7 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Lilmonsta: () => import('../../knowledge/roles/Lilmonsta.json', { with: { type: 'json' } }),
   Zealot: () => import('../../knowledge/roles/Zealot.json', { with: { type: 'json' } }),
   Wraith: () => import('../../knowledge/roles/Wraith.json', { with: { type: 'json' } }),
+  Riot: () => import('../../knowledge/roles/Riot.json', { with: { type: 'json' } }),
   Summoner: () => import('../../knowledge/roles/Summoner.json', { with: { type: 'json' } }),
 };
 

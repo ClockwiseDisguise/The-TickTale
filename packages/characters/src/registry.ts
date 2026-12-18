@@ -13,6 +13,7 @@ import {golem} from './outsiders/golem.js';
 import {banshee} from './townsfolk/banshee.js';
 import {vizier} from './minions/vizier.js';
 import {organGrinder} from './minions/organ-grinder.js';
+import { riot } from './demons/riot.js';
 import {leviathan} from './demons/leviathan.js';
 import { lleech } from './demons/lleech.js';
 import { ogre } from './outsiders/ogre.js';
@@ -163,7 +164,7 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   cultLeader, psychopath, boomdandy, alHadikhia, legion, lilMonsta, summoner,
-  engineer, hatter, kazali, golem, banshee, vizier, organGrinder, leviathan,
+  engineer, hatter, kazali, golem, banshee, vizier, organGrinder, leviathan, riot,
   puzzlemaster,
   lleech,
   ogre,

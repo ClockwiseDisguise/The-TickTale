@@ -24,7 +24,9 @@ const request = (roles: readonly string[]) => ({ gameId: 'interaction-admission'
 });
 
 it('keeps the complete public interaction catalogue synchronized with the executable registry', () => {
-  expect(officialInteractions.forScript(interactionDescriptions.flatMap(rule => rule.participants)))
+  const registry = createOfficialRegistry();
+  expect(unsupported).toEqual([]);
+  expect(officialInteractions.forScript(registry.all().map(role => role.id)))
     .toEqual(interactionDescriptions);
 });
 

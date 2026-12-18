@@ -89,11 +89,11 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'changeCharacters': prompt = '帽匠死亡，邪恶玩家选择更换以下角色：'; break;
     case 'nightBenefit': {
       const rule = typeof reference.role === 'string' ? journalRoleName(reference.role) : undefined;
-      prompt = rule ? `按${rule}的相克规则，利维坦选择了：` : '利维坦今晚选择了：';
+      prompt = rule ? `按${rule}的相克规则，${name}选择了：` : `${name}今晚选择了：`;
       if (rule && reference.matched && reference.eligible && !reference.impaired && reference.targetEffective !== false
         && reference.state !== 'knownProtected' && reference.protected !== true) {
-        prompt = reference.lethal ? `利维坦选中了${rule}，若因此死亡就能发动能力。`
-          : `利维坦选中了${rule}，可发动能力，不会因此死亡。`;
+        prompt = reference.lethal ? `${name}选中了${rule}，若因此死亡就能发动能力。`
+          : `${name}选中了${rule}，可发动能力，不会因此死亡。`;
       }
       break;
     }

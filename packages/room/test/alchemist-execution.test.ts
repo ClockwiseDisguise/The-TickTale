@@ -257,6 +257,9 @@ it.each(['alchemist', 'magician'])('%s 公开猜中幽魂只限制当夜恶魔�
       expect(question.requiredSeats).toEqual([4]);
       return [4];
     });
+    const rules = game.journalPage(host, { afterOffset: 0, epoch: 'initial', limit: 500 }).entries
+      .flatMap(({ event }) => event.type === 'interaction.applied' && event.stage === 'requiredPlayerSeats' ? [event.ruleId] : []);
+    expect([...new Set(rules)]).toEqual([command.claim.tag]);
     const wakes = (seat: number) => game.journalPage(player(seat), { afterOffset: 0, epoch: 'initial', limit: 500 }).entries
       .flatMap(({ event }) => event.type === 'information.received' && event.actualMessage.type === 'nightWake' ? [event.actualMessage] : []);
     expect(wakes(4)).toContainEqual({ type: 'nightWake', seat: 5 });

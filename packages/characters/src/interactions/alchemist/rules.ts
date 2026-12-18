@@ -2,9 +2,9 @@ import type { InteractionHooks, PluginContext } from '@ticktale/core';
 import { ALCHEMIST_GUESS_ROLES, alchemistForcedChoiceKey } from './ability-policy.js';
 import { comesFromGrantedRole, grantedRoleRules } from '../granted-source.js';
 import {alchemistOrganGrinder} from './organ-grinder.js';
-export function forcedTarget(ctx: PluginContext, role: string): number | undefined {
-  const forced = ctx.gameFlags.get(alchemistForcedChoiceKey) as { role: string; target: number; night: number } | undefined;
-  if (forced?.role !== role || forced.night !== ctx.clock.nightNumber || ctx.clock.phase !== 'night'
+export function forcedTarget(ctx: PluginContext, role: string, source = 'alchemist'): number | undefined {
+  const forced = ctx.gameFlags.get(alchemistForcedChoiceKey) as { role: string; target: number; night: number; source?: string } | undefined;
+  if (forced?.role !== role || (forced.source ?? 'alchemist') !== source || forced.night !== ctx.clock.nightNumber || ctx.clock.phase !== 'night'
     || ctx.ability.mode !== 'actual' || !ctx.ability.active || ctx.self.team !== 'demon'
     || ctx.character(ctx.ability.role)?.team !== 'demon') return;
   // Sequential attacks have already fulfilled the constraint once the required seat was selected, even if protected.
@@ -19,7 +19,7 @@ policies['alchemist-summoner']={informationPrerequisite:(ctx,kind)=>ctx.ability.
 policies['alchemist-organ-grinder'] = alchemistOrganGrinder;
 for (const role of ALCHEMIST_GUESS_ROLES) policies[`alchemist-${role}`] = {
   requiredPlayerSeats: (ctx, query) => {
-    if (query.chooserSeat !== ctx.self.seat || role === 'wraith' && !ctx.scriptRoles.some(r => r.id === 'alchemist')) return;
+    if (query.chooserSeat !== ctx.self.seat) return;
     const target = forcedTarget(ctx, role);
     // A restricted preliminary choice cannot fulfil the obligation. Keep it for the next eligible choice.
     if (target !== undefined && query.candidates.some(player => player.seat === target)) return [target];

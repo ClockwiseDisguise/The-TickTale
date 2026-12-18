@@ -6,6 +6,7 @@ export {golem} from './outsiders/golem.js';
 export {banshee} from './townsfolk/banshee.js';
 export {vizier} from './minions/vizier.js';
 export {organGrinder} from './minions/organ-grinder.js';
+export { riot } from './demons/riot.js';
 export {leviathan} from './demons/leviathan.js';
 export { lleech } from './demons/lleech.js';
 export { ogre } from './outsiders/ogre.js';

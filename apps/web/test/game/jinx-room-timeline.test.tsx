@@ -57,11 +57,11 @@ it.each(['spy', 'evil', 'good'])('食人魔选择间谍或陌客时的登记与�
   } finally { game.close(); }
 });
 
-it.each(['clockmaker', 'king'])('%s 实际收信与说书人的相克判定分离', async role => {
+it.each([['clockmaker', 'leviathan', '利维坦'], ['king', 'leviathan', '利维坦'], ['king', 'riot', '暴乱']])('%s 与 %s 实际收信与说书人的相克判定分离', async (role, demon, demonName) => {
   const clock = role === 'clockmaker';
   const { game, read, answer, next, own } = await session(clock
     ? ['summoner', 'soldier', 'slayer', 'clockmaker', 'virgin']
-    : ['soldier', 'king', 'slayer', 'goblin', 'leviathan'], clock ? ['leviathan'] : []);
+    : ['soldier', 'king', 'slayer', 'goblin', demon], clock ? ['leviathan'] : []);
   try {
     if (!clock) {
       const first = game.dispatch({ type: 'enterNight' }, host);
@@ -75,15 +75,15 @@ it.each(['clockmaker', 'king'])('%s 实际收信与说书人的相克判定分�
     const night = game.dispatch({ type: 'enterNight' }, host);
     await next();
     const plan = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.informationPlan!.plan;
-    const option = plan.options.find(item => clock || (item.message.type === 'kingRole' && item.message.role === 'leviathan'))!;
+    const option = plan.options.find(item => clock || (item.message.type === 'kingRole' && item.message.role === demon))!;
     await answer({ planId: plan.id, revision: plan.revision, optionId: option.id });
     await night;
     if (clock) {
       expect(own(4, 'N1')).toEqual([{ type: 'information', message: { type: 'demonMinionDistance', count: 0 } }]);
       expect(read().log.join('')).toMatch(/召唤师.*被视为恶魔/);
     } else {
-      expect(own(2, 'N2')).toMatchObject([{ message: { type: 'kingRole', role: 'leviathan' } }]);
-      expect(read().log.join('')).toContain('得知，利维坦仍然存活');
+      expect(own(2, 'N2')).toMatchObject([{ message: { type: 'kingRole', role: demon } }]);
+      expect(read().log.join('')).toContain('得知，' + demonName + '仍然存活');
     }
   } finally { game.close(); }
 });
@@ -214,9 +214,11 @@ it.each([['spy', 'magician'], ['widow', 'magician'], ['spy', 'poppygrower'], ['w
     } finally { game.close(); await night.catch(() => {}); }
   });
 
-it.each([['farmer', '农夫'], ['banshee', '报丧女妖'], ['ravenkeeper', '守鸦人'], ['sage', '贤者']])(
-  '利维坦命中 %s，分开回看选择与后续行动，恶魔不收到目标的私信', async (role, name) => {
-    const { game, answer, own, next, read } = await session([role, 'soldier', 'slayer', 'goblin', 'leviathan'], []);
+it.each([
+  ['leviathan', 'farmer', '农夫'], ['leviathan', 'banshee', '报丧女妖'], ['leviathan', 'ravenkeeper', '守鸦人'],
+  ['leviathan', 'sage', '贤者'], ['riot', 'farmer', '农夫'], ['riot', 'banshee', '报丧女妖'],
+])('%s 命中 %s，分开回看选择与后续行动，恶魔不收到目标的私信', async (demon, role, name) => {
+    const { game, answer, own, next, read } = await session([role, 'soldier', 'slayer', 'goblin', demon], []);
     try {
       for (const type of ['enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
       const night = game.dispatch({ type: 'enterNight' }, host);
@@ -236,7 +238,7 @@ it.each([['farmer', '农夫'], ['banshee', '报丧女妖'], ['ravenkeeper', '守
       }
       await night;
       const { log, groups } = read();
-      expect(groups.find(group => group.label === '利维坦')?.cards[0]?.action.targets).toEqual(['1']);
+      expect(groups.find(group => group.label === (demon === 'riot' ? '暴乱' : '利维坦'))?.cards[0]?.action.targets).toEqual(['1']);
       expect(log.join('')).toContain('按与' + name + '的相克规则选择了1号');
       expect(own(5, 'N2')).toEqual([{ type: 'selection', seats: [1], roles: [] }]);
       for (const seat of [3, 4]) expect(own(seat, 'N2')).toEqual([]);
@@ -247,6 +249,10 @@ it.each([['farmer', '农夫'], ['banshee', '报丧女妖'], ['ravenkeeper', '守
         expect(publicLog.entries.map(entry => entry.event)).toContainEqual(expect.objectContaining({
           type: 'ability.announced', fact: { key: 'banshee.activation', seat: 1, value: true },
         }));
+        await game.dispatch({ type: 'enterDay' }, host);
+        expect(game.snapshot({ kind: 'player', seat: 1 }).dayPolicy).toMatchObject({
+          allowWhileDead: true, maxNominationsPerDay: 2, maxVotesPerNomination: 2, consumeDeadVote: false,
+        });
       } else if (role === 'farmer') {
         expect(own(2, 'N2')).toMatchObject([{ message: { type: 'identity', role: 'farmer' } }]);
         expect(own(1, 'N2')).toEqual([]);
@@ -402,6 +408,18 @@ it.each(['scarlet-woman', 'fearmonger', 'goblin', 'spy', 'wraith'])('瘟疫医�
     for (const seat of [1, 2, 3, 4, 6]) expect(own(seat, 'D1')).toEqual([]);
     expect(groups.find(item => item.label === '瘟疫医生')?.cards).toHaveLength(2);
     expect(log.filter(text => text.includes('获得'))).toEqual([expect.stringMatching(/5号.*刺客.*获得.*能力/)]);
+    if (role === 'wraith') {
+      await game.dispatch({ type: 'endDay' }, host);
+      const night = game.dispatch({ type: 'enterNight' }, host);
+      await answer([3]);
+      await answer({ confirmed: true });
+      await answer([]);
+      await answer({ confirmed: true });
+      await night;
+      expect(own(5, 'N2')).toContainEqual({ type: 'information', message: { type: 'nightWake', seat: 6 } });
+      for (const seat of [1, 2, 3, 4, 6]) expect(JSON.stringify(own(seat, 'N2'))).not.toContain('nightWake');
+      expect(read().log.join('')).toMatch(/5号.*看到6号.*醒来/);
+    }
   } finally { game.close(); }
 });
 
@@ -598,5 +616,57 @@ it.each([true, false])('小怪宝依次私问，只有说书人可回看完整�
     expect(game.state.demonHolderSeat).toBe(accepts ? 5 : 4);
     expect(own(4, 'N1')).toEqual([{ type: 'statement', text: '否' }]);
     expect(own(5, 'N1')).toEqual([{ type: 'statement', text: accepts ? '是' : '否' }]);
+  } finally { game.close(); }
+});
+
+it('暴乱每夜排除上次选择，第三夜转化爪牙，最后一名暴乱死亡时立即停止提名', async () => {
+  const { game, next, answer, own, read } = await session(['slayer', 'artist', 'farmer', 'goblin', 'riot'], []);
+  try {
+    for (const type of ['enterNight', 'enterDay', 'endDay'] as const) await game.dispatch({ type }, host);
+    for (const seat of [1, 2]) {
+      const night = game.dispatch({ type: 'enterNight' }, host);
+      await next();
+      const candidates = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.candidates;
+      if (seat === 2) expect(candidates).not.toContain(1);
+      expect(candidates).toContain(seat);
+      await answer([seat]);
+      await answer({ confirmed: true });
+      await night;
+      await game.dispatch({ type: 'enterDay' }, host);
+      if (seat === 1) await game.dispatch({ type: 'endDay' }, host);
+    }
+    expect(own(4, 'N3')).toMatchObject([{ message: { type: 'identity', role: 'riot' } }]);
+    expect(own(1, 'N3')).toEqual([]);
+    await game.dispatch({ type: 'nominations' }, host);
+    const chain = game.dispatch({ type: 'nominate', nominee: 4 }, { kind: 'player', seat: 1 });
+    await answer({ confirmed: true });
+    expect((await next()).ownerSeat).toBe(4);
+    await answer([2]);
+    expect((await next()).ownerSeat).toBe(2);
+    await answer([5]);
+    await chain;
+    expect(game.state.players.filter(p => p.alive).map(p => p.seat)).toEqual([1, 3]);
+    expect(read().log.join('')).toContain('善良阵营获胜');
+  } finally { game.close(); }
+});
+
+it('第三天无人提名或倒数结束，暴乱由说书人接手且只结算一次', async () => {
+  const { game, next, answer, read } = await session(['slayer', 'artist', 'soldier', 'goblin', 'riot'], []);
+  try {
+    for (let day = 1; day <= 3; day++) {
+      for (const type of ['enterNight', 'enterDay'] as const) await game.dispatch({ type }, host);
+      if (day < 3) await game.dispatch({ type: 'endDay' }, host);
+    }
+    const chain = game.dispatch({ type: 'endDay' }, host);
+    await answer([1]);
+    const decision = await next();
+    expect(decision.group).toMatchObject({ timeoutMs: 3000, seats: [1] });
+    await game.dispatch({ type: 'groupChoiceClock', groupId: decision.group!.id, freeze: true }, host);
+    expect((await next()).kind).toBe('storyteller');
+    await answer([2]);
+    await answer([3]);
+    await chain;
+    expect(game.state.players.filter(p => p.alive).map(p => p.seat)).toEqual([4, 5]);
+    expect(read().log.filter(text => text.includes('邪恶阵营获胜'))).toHaveLength(1);
   } finally { game.close(); }
 });
