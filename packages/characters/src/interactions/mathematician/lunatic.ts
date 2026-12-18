@@ -22,7 +22,7 @@ export const mathematicianLunatic: InteractionRule = {
         && (record.abilityLineage ? record.abilityLineage.some(source => source.role === 'lunatic' && source.mode === 'actual') : record.sourceRole === 'lunatic'));
       const groups = new Map<string, AttackRecord[]>();
       for (const record of lunatics) {
-        const key = `${record.night}:${record.actor}:${record.abilityInstanceId}`;
+        const key = `${record.night}:${record.actor}:${record.abilityInstanceId}:${record.actionId}`;
         groups.set(key, [...(groups.get(key) ?? []), record]);
       }
       const evidence: MalfunctionEvidence[] = [];
@@ -36,28 +36,35 @@ export const mathematicianLunatic: InteractionRule = {
             reason: '缺少今晚恶魔的选择，请核对疯子和恶魔的攻击目标是否不同。' });
           continue;
         }
-        const simulatedIntent = intent(simulated);
-        const actualIntent = intent(actual);
         const declarations = [...simulated, ...actual];
-        const missingSnapshot = declarations.some(record => !record.livingDemonSeats);
-        const soleDemonSeats = new Set(declarations.flatMap(record => record.livingDemonSeats?.length === 1 ? record.livingDemonSeats : []));
-        const changedSource = soleDemonSeats.size > 1
-          || actual.some(record => record.livingDemonSeats?.length === 1 && record.livingDemonSeats[0] !== record.actor);
-        const ambiguous = missingSnapshot || changedSource
-          || declarations.some(record => record.livingDemonSeats?.length !== 1)
-          || new Set(actual.map(record => record.actor)).size !== 1
-          || new Set(actual.map(record => record.actionId)).size !== 1
-          || new Set(simulated.map(record => record.actionId)).size !== 1;
-        if (ambiguous || simulatedIntent === undefined || actualIntent === undefined) {
-          evidence.push({ ruleId: 'mathematician-lunatic', seat: first.actor, certainty: 'assisted', actionIds,
-            reason: missingSnapshot ? '旧日志缺少攻击声明时的真实恶魔快照，无法自动确定对应来源，请说书人核定。'
-              : changedSource ? '攻击声明之间的真实恶魔来源发生变化，或攻击者与声明时的唯一恶魔来源不匹配，请说书人核定。'
-              : ambiguous ? '同夜没有唯一真实恶魔或存在多次行动，无法自动确定疯子应对应的攻击，请说书人核定。'
-              : '角色选择尚未确定玩家目标，或攻击声明不完整，请说书人核定疯子与真实恶魔的攻击是否不同。' });
-        } else if (simulatedIntent !== actualIntent) {
-          evidence.push({ ruleId: 'mathematician-lunatic', seat: first.actor, certainty: 'automatic', actionIds,
-            reason: `疯子的选择是${simulatedIntent}，恶魔的选择是${actualIntent}。` });
+        const base = { ruleId: 'mathematician-lunatic', seat: first.actor, actionIds };
+        const sources = new Set(first.livingDemonSeats);
+        const declared = new Set(actual.map(record => record.actor));
+        // One action may contain multiple strikes. Never combine two different actions
+        // into a fictitious target set, or infer an attack from the death list.
+        const actions = new Map<string, AttackRecord[]>();
+        for (const record of actual) {
+          const key = record.actor + ':' + record.actionId;
+          actions.set(key, [...(actions.get(key) ?? []), record]);
         }
+        const actualIntents = [...actions.values()].map(intent);
+        const simulatedIntent = intent(simulated);
+        let reason: string | undefined;
+        if (declarations.some(r => !r.livingDemonSeats)) {
+          reason = '旧日志缺少攻击声明时的真实恶魔快照，无法自动确定对应来源，请说书人核定。';
+        } else if (declarations.some(r => r.livingDemonSeats!.length !== sources.size
+          || r.livingDemonSeats!.some(seat => !sources.has(seat))) || actual.some(r => !sources.has(r.actor))) {
+          reason = '攻击声明之间的真实恶魔来源发生变化或与攻击者不符，请说书人核定。';
+        } else if (declared.size !== sources.size) {
+          reason = '部分在场恶魔没有攻击声明，请核对疯子应对应的攻击。';
+        } else if (!simulatedIntent || actualIntents.includes(undefined)) {
+          reason = '目标未确定或攻击记录不完整，请核对攻击目标。';
+        } else if (actualIntents.includes(simulatedIntent) && actualIntents.some(value => value !== simulatedIntent)) {
+          reason = `疯子选择${simulatedIntent}，${[...actions.values()].map((rows, i) => rows[0]!.actor + '号恶魔选择' + actualIntents[i]).join('，')}。请核对本次对应的攻击。`;
+        }
+        if (reason) evidence.push({ ...base, certainty: 'assisted', reason });
+        else evidence.push({ ...base, certainty: actualIntents.includes(simulatedIntent) ? 'normal' : 'automatic',
+          reason: `疯子的选择是${simulatedIntent}，恶魔的选择是${[...new Set(actualIntents)].join('或')}。` });
       }
       return evidence;
     },

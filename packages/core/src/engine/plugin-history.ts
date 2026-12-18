@@ -15,6 +15,7 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
   const resolutions: Array<PluginContext['history']['resolutions'][number]> = [];
   const attacks: Array<PluginContext['history']['attacks'][number]> = [];
   const actions = new Map<string, {actor:number;mode:'actual'|'simulated';sourceRole?:string;abilityInstanceId?:string;abilityLineage?:readonly import('../interactions/types.js').AbilityLineageEntry[]}>();
+  const deathOutcomes = new Map<string, 'killed' | 'prevented' | 'noChange'>();
   const messages = new Map<string, import('../journal/index.js').GameInformation>();
   for (const entry of state.journal.entries) {
     if (entry.event.type === 'action.started' && entry.actionId) actions.set(entry.actionId, {actor:entry.actorSeat!,mode:entry.event.mode,...(entry.event.sourceRole?{sourceRole:entry.event.sourceRole}:{}),...(entry.event.abilityInstanceId?{abilityInstanceId:entry.event.abilityInstanceId}:{}),...(entry.event.abilityLineage?{abilityLineage:entry.event.abilityLineage}:{})});
@@ -24,6 +25,9 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
         role:event.role,sourceRole:event.sourceRole,mode:event.mode,day:entry.day,phase:entry.phase,night:event.night,kind:event.kind,targets:event.targets,
         ...(event.abilityLineage?{abilityLineage:event.abilityLineage}:{}),...(event.livingDemonSeats?{livingDemonSeats:event.livingDemonSeats}:{}),
         ...(event.selectedRole?{selectedRole:event.selectedRole}:{})});
+    }
+    if (entry.event.type === 'death.resolved' && entry.actionId && entry.event.sourceSeat !== null) {
+      deathOutcomes.set(`${entry.actionId}:${entry.event.sourceSeat}:${entry.event.seat}`, entry.event.outcome);
     }
     if (entry.event.type === 'information.received' && entry.actionId && entry.event.channel === 'ability') messages.set(entry.actionId, entry.event.actualMessage);
   }
@@ -47,7 +51,12 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
     } else if (event.type === 'execution.resolved') executions.push({day:entry.day,phase:entry.phase,seat:event.seat});
     else if (event.type === 'action.resolved') {
       const meta = entry.actionId ? actions.get(entry.actionId) : undefined;
-      resolutions.push({day:entry.day,phase:entry.phase,actor:meta?.actor ?? entry.actorSeat!,role:event.role,mode:meta?.mode ?? 'actual',outcome:event.outcome,
+      const actor = meta?.actor ?? entry.actorSeat!;
+      const deathOutcome = entry.actionId && event.targetSeat !== undefined
+        ? deathOutcomes.get(`${entry.actionId}:${actor}:${event.targetSeat}`) : undefined;
+      resolutions.push({day:entry.day,phase:entry.phase,actor,role:event.role,mode:meta?.mode ?? 'actual',outcome:event.outcome,
+        ...(deathOutcome ? { deathOutcome } : {}),
+        ...(event.targetSeat !== undefined ? {targetSeat:event.targetSeat} : {}),
         ...(entry.actionId?{actionId:entry.actionId}:{}),...(meta?.sourceRole?{sourceRole:meta.sourceRole}:{}),...(meta?.abilityInstanceId?{abilityInstanceId:meta.abilityInstanceId}:{}),
         ...(meta?.abilityLineage?{abilityLineage:meta.abilityLineage}:{}),
         ...(event.reason ? {reason:event.reason}:{}),...(event.referenceMessage ? {referenceMessage:event.referenceMessage}:{}),

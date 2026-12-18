@@ -108,7 +108,9 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
         <ul>{[...evidenceBySeat].sort(([a], [b]) => Number(counted.has(b)) - Number(counted.has(a)) || a - b).map(([seat, reasons]) =>
           <li key={seat}>{name(seat)} · {counted.has(seat) ? '已计入' : '待裁定'} · {[...reasons].join(' ')}</li>)}</ul>
       </details>}
-      {options(form.references, referenceKey, value => { setReference(value); setMessage(''); }, referenceLabel)}
+      {reference?.type === 'abilityMalfunctionCount' && form.references.length === 1 && split
+        ? <p>已核定异常人数为 {reference.count} 人。</p>
+        : options(form.references, referenceKey, value => { setReference(value); setMessage(''); }, referenceLabel)}
       {split && reference && options(messages, messageKey, setMessage, messageLabel)}
     </> : <p role="status">当前题型尚未提供合法选项，请刷新后重试。</p>}
   </ActionFrame>;

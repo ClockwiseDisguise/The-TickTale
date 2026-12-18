@@ -46,6 +46,18 @@ function open(role: string, form: NonNullable<DecisionDto['subjectiveInformation
   return {action, send};
 }
 
+it('只需为涡流选择错数时，数学家的确定人数只读并随消息提交', () => {
+  const reference = { type: 'abilityMalfunctionCount' as const, count: 1 };
+  const message = { type: 'abilityMalfunctionCount' as const, count: 0 };
+  const { action, send } = open('Mathematician', { type: 'subjectiveInformation', references: [reference],
+    messages: [reference, message], defaultReference: reference, policy: 'false' });
+  expect(screen.getByText('已核定异常人数为 1 人。')).toBeTruthy();
+  expect(screen.queryByRole('group', { name: '你认为的异常人数' })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: '0 人' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认发送' }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'answer', actionId: action.id, answer: { reference, message } });
+});
+
 it('labels Mathematician judgment separately and submits the selected reference and permitted false count together', () => {
   const reference = {type:'abilityMalfunctionCount' as const, count:1};
   const message = {type:'abilityMalfunctionCount' as const, count:0};

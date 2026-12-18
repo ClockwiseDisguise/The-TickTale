@@ -45,7 +45,8 @@ export interface MalfunctionEvidence {
   readonly ruleId: string;
   readonly seat: number;
   readonly reason: string;
-  readonly certainty: 'automatic' | 'assisted';
+  /** A confirmed normal action is distinct from missing evidence. */
+  readonly certainty: 'automatic' | 'assisted' | 'normal';
   readonly actionIds: readonly string[];
 }
 export interface InteractionRoleChange {

@@ -1,5 +1,6 @@
 import type { NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
+import { forcedFalseInformation, impaired } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 import { actualDayUse, knowledgeWindow, publicDeclarationStages } from '../ability/day-knowledge.js';
 import { rememberExecutedJuggler } from '../interactions/cannibal/inheritance-policy.js';
@@ -28,9 +29,16 @@ async function learn(ctx: NightContext): Promise<void> {
   const current = record(ctx)!;
   if (current.learned || current.firstDay !== ctx.clock.dayNumber) return;
   return ctx.action.run('information', async () => {
-    await planInformation(ctx, { prompt: '杂耍艺人：选择本次猜中角色的数量', reads: [],
-      evaluate: () => [{ type: 'jugglerCount', count: current.correct }],
-      messages: Array.from({ length: 6 }, (_, count) => ({ type: 'jugglerCount', count })) });
+    const truth = { type: 'jugglerCount', count: current.correct } as const;
+    const inherited = ctx.gameFlags.get(`interaction.cannibal.juggler.${ctx.ability.instanceId}`) === true;
+    if (inherited && ctx.ability.mode === 'actual' && !impaired(ctx) && !forcedFalseInformation(ctx)) {
+      await ctx.inform(truth);
+      ctx.action.resolve({ outcome: 'effective', referenceMessage: truth });
+    } else {
+      await planInformation(ctx, { prompt: '杂耍艺人：选择本次猜中角色的数量', reads: [],
+        evaluate: () => [truth],
+        messages: Array.from({ length: 6 }, (_, count) => ({ type: 'jugglerCount', count })) });
+    }
     await ctx.update(draft => { draft.state.juggler = { ...current, learned: true }; });
   });
 }

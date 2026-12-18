@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-18.3",
+  "version": "jinx-2026-12-18.4",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -27,7 +27,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "酒鬼的认知能力提供错误信息或未正常工作时，数学家获知失常。",
-      "support": "assisted"
+      "support": "automatic"
     },
     {
       "id": "mathematician-lunatic",
@@ -41,7 +41,7 @@
         "checkedAt": "2026-12-06"
       },
       "publicText": "疯子攻击的玩家与真实恶魔不同，数学家获知此失常。",
-      "support": "assisted"
+      "support": "automatic"
     },
     {
       "id": "recluse-sage",
@@ -876,7 +876,7 @@
         "juggler"
       ],
       "publicText": "杂耍艺人在自己的首个白天猜测后死于处决，当晚存活的食人族得知原猜测中正确的数量。",
-      "support": "assisted",
+      "support": "automatic",
       "revision": "djinn-3669-reviewed-20261208",
       "source": {
         "url": "https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3669",

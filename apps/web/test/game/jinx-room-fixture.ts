@@ -12,8 +12,9 @@ import { networkSnapshot, room } from '../fixtures/snapshots';
 
 export const host = { kind: 'storyteller' } as const;
 
-export async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string } | { ability: string }>, owner?: AccountId) {
+export async function session(roles: string[], extra: string[], setupChoices?: Map<number, { disguise: string } | { ability: string }>, owner?: AccountId, now?: () => number) {
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'jinx' as GameId,
+    ...(now ? { now } : {}),
     ...(owner ? { members: [{ accountId: owner, seat: 1 }] } : {}),
     registry: createOfficialRegistry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
   const seats = roles.map((role, index) => ({ seat: index + 1, role }));

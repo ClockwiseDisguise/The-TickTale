@@ -50,8 +50,11 @@ function harness(answers: readonly unknown[], demon: CharacterPlugin = imp, disg
   };
   const reference = () => {
     const question = [...questions].reverse().find(question => question.type === 'freeform' && question.prompt.startsWith('数学家：'));
-    if (!question || question.type !== 'freeform') throw new Error('数学家没有请求说书人核定');
-    return question.reference as { candidates: number[]; truth: { count: number }; evidence?: readonly { ruleId: string; seat: number; certainty: string; actionIds: readonly string[]; reason: string }[]; uncertainty?: readonly unknown[] };
+    const audit = state.journal.entries.findLast(({ event }) => event.type === 'information.rulingRecorded' && event.role === 'mathematician');
+    const value = question?.type === 'freeform' ? question.reference
+      : audit?.event.type === 'information.rulingRecorded' && audit.audience.kind === 'truth' ? audit.event.reference : undefined;
+    if (!value) throw new Error('缺少数学家计数依据');
+    return value as { candidates: number[]; truth: { count: number }; evidence?: readonly { ruleId: string; seat: number; certainty: string; actionIds: readonly string[]; reason: string }[]; uncertainty?: readonly unknown[] };
   };
   return { state, registry, host, questions, context, night, run, reference };
 }
@@ -81,13 +84,13 @@ describe('数学家的集中相克证据', () => {
     expect(h.context().history.attacks.map(record => record.targets)).toEqual([[5]]);
   });
 
-  it('真实夜间中疯子与小恶魔攻击不同玩家时自动建议1，最终仍由说书人核定', async () => {
-    const h = harness([[4], [5], { reference: { type: 'abilityMalfunctionCount', count: 2 }, message: { type: 'abilityMalfunctionCount', count: 2 } }]);
+  it('疯子与小恶魔攻击不同玩家且无其他疑点时自动发送1，不再等待核定', async () => {
+    const h = harness([[4], [5]]);
     await h.run();
     expect(h.reference().truth.count).toBe(1);
     expect(h.reference().candidates).toEqual([1]);
     expect(h.state.journal.entries.filter(entry => entry.event.type === 'information.received')
-      .some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'abilityMalfunctionCount' && entry.event.actualMessage.count === 2)).toBe(true);
+      .some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'abilityMalfunctionCount' && entry.event.actualMessage.count === 1)).toBe(true);
     expect(h.reference().evidence).toContainEqual(expect.objectContaining({ ruleId: 'mathematician-lunatic', seat: 1, certainty: 'automatic' }));
     expect(h.reference().evidence![0]!.actionIds).toHaveLength(2);
   });
@@ -98,6 +101,7 @@ describe('数学家的集中相克证据', () => {
     expect(h.reference().truth.count).toBe(count);
     expect(h.state.players.filter(player => player.alive).map(player => player.seat)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(h.context().history.attacks.map(record => record.targets)).toEqual([[fake], [actual]]);
+    expect(h.reference().uncertainty).toEqual([expect.objectContaining({ seat: 3, certainty: 'assisted' })]);
   });
 
   it('真攻击镇长发生代死仍比较镇长原目标，不把代死者追加为攻击', async () => {
@@ -135,7 +139,7 @@ describe('数学家的集中相克证据', () => {
   });
 
   it('珀蓄力后的三次选择使用同一行动并按无序目标集合比较', async () => {
-    const h = harness([[], [], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }, [4], [5], [6], [6], [4], [5], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], po);
+    const h = harness([[], [], [4], [5], [6], [6], [4], [5], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], po);
     await h.run(); h.state.dayNumber = 2; await h.run();
     expect(h.reference().truth.count).toBe(0);
     expect(h.context().history.attacks.filter(record => record.day === 2)).toHaveLength(6);
@@ -314,11 +318,20 @@ describe('数学家的集中相克证据', () => {
     expect(h.reference().evidence!.every(event => event.actionIds.length === 1)).toBe(true);
   });
 
-  it('酒鬼非信息能力失效仅给待裁定证据，不直接加1', async () => {
-    const h = harness([[4], [5], { reference: { type: 'abilityMalfunctionCount', count: 0 }, message: { type: 'abilityMalfunctionCount', count: 0 } }], imp, 'monk', drunk);
+  it.each([[4, 0], [5, 1]])('酒鬼以为自己是僧侣，守%s号，小恶魔杀死5号，自动计%s', async (ward, count) => {
+    const h = harness([[ward], [5]], imp, 'monk', drunk);
     h.registry.register(monk); await h.run();
-    expect(h.reference().truth.count).toBe(0);
-    expect(h.reference().uncertainty).toContainEqual(expect.objectContaining({ seat: 1, ruleId: 'mathematician-drunk', certainty: 'assisted' }));
+    expect(h.reference().truth.count).toBe(count);
+    expect(h.reference().uncertainty).toEqual([]);
+    expect(h.questions.some(q => q.type === 'freeform' && q.prompt.startsWith('数学家：'))).toBe(false);
+  });
+
+  it.each([[4, 1], [5, 0]])('同夜两个恶魔均攻击5号，疯子选择%s号，按一致的比较结果计%s', async (fake, count) => {
+    const h = harness([[fake], [5], [5]]);
+    h.state.players[5]!.role = 'imp'; h.state.players[5]!.alignment = 'evil';
+    await h.run();
+    expect(h.reference().truth.count).toBe(count);
+    expect(h.reference().uncertainty).toEqual([]);
   });
 
   it('仅有醉毒状态没有失常行动时不计数', async () => {

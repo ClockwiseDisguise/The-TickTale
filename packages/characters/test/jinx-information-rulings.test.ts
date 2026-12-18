@@ -119,14 +119,18 @@ it.each([true, false])('召唤师只有在改变钟表匠数字时才提示（�
   else expect(h.reference()).not.toHaveProperty('registrationResults');
 });
 
-it.each([true, false])('食人族只继承杂耍艺人自己首日的猜测，按猜测时的角色核定（首日 %s）', async first => {
+it.each([
+  { first: true, guess: 'soldier', count: 1 },
+  { first: true, guess: 'saint', count: 0 },
+  { first: false, guess: 'soldier', count: 0 },
+])('食人族按猜测时的角色继承杂耍艺人结果（首日 $first，猜 $guess）', async ({ first, guess, count }) => {
   const h = fixture(['cannibal', 'juggler', 'soldier', 'imp']);
   h.state.phase = 'day';
   if (!first) h.state.dayNumber = 1;
   await h.registry.get('juggler')!.hooks.onDawn!(h.ctx(2), {});
   h.state.dayNumber = 2;
   await h.bus.emit({ type: 'publicClaim', player: { seat: 2, alive: true }, claim: { type: 'roleGuess', ability: 'juggler',
-    guesses: [{ target: { seat: 3, alive: true }, role: 'soldier' }] } });
+    guesses: [{ target: { seat: 3, alive: true }, role: guess }] } });
   await h.ctx(4).changeRole({ seat: 3, alive: true }, 'saint');
   await h.execute(2);
   expect(h.questions).toEqual([]);
@@ -135,7 +139,8 @@ it.each([true, false])('食人族只继承杂耍艺人自己首日的猜测，�
   const inherited = Object.assign(h.factory.buildGrantedContext!(grant), { nightNumber: 3 }) as NightContext;
   await h.registry.get('juggler')!.hooks.onNight!(inherited);
   await h.registry.get('juggler')!.hooks.onNight!(inherited);
-  expect(h.messages(1)).toEqual(first ? [{ type: 'jugglerCount', count: 1 }] : []);
+  expect(h.questions).toEqual([]);
+  expect(h.messages(1)).toEqual(first ? [{ type: 'jugglerCount', count }] : []);
   expect(h.messages(2)).toEqual([]);
 });
 

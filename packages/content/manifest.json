@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-18.3",
+  "version": "content-2026-12-18.4",
   "knowledge": {
     "version": "wiki-2026-12-18.3",
     "digest": "7b625692f3e4779540d41059aefb3c387877dba807ed923ce93bd6edad2a278f"
@@ -274,7 +274,7 @@
     "timid-canary"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-18.3",
-    "digest": "90df9f51ac29a9d5f9bf8d911050b8490e81c77b97a4010ddd61a1a54aecda9c"
+    "version": "jinx-2026-12-18.4",
+    "digest": "09012f3c82e42d9c1a6fb7ceedd849639741344b1044c55764109bfd69f491bd"
   }
 }

@@ -8,8 +8,10 @@ const executionKey = (seat: number) => `interaction.cannibal.executedJuggler.${s
 /** Freeze the result before death reactions can replace the Juggler or a guessed character. */
 export async function rememberExecutedJuggler(ctx: PluginContext, current?: JugglerRecord): Promise<void> {
   if (ctx.ability.mode !== 'actual' || ctx.self.role !== 'juggler' || ctx.ability.instanceId !== ctx.abilityInstanceIdFor(ctx.self)) return;
+  // Missing state is not a verified zero. Older games may still contain public guesses.
+  if (!current) return;
   const day = ctx.clock.dayNumber;
-  const valid = current && current.firstDay === day && !current.learned && current.guesses > 0;
+  const valid = current.firstDay === day && !current.learned && current.guesses > 0;
   await ctx.gameFlags.set(executionKey(ctx.self.seat), { day, guesses: valid ? current.guesses : 0, correct: valid ? current.correct : 0 });
 }
 
