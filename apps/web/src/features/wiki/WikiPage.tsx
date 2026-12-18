@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import { BASE_SCRIPTS, CATEGORY_NAMES, ROLES as GAME_ROLES, WIKI_SCRIPTS } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
+import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
 import { pushView, replaceView } from '../../shared/viewHistory';
@@ -108,12 +109,13 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   if (selectedScript) return <ScriptWikiPage key={selectedScript.id} script={selectedScript} favorites={favorites} onOpenRole={openRole} onBack={() => openTab('scripts')} onHome={onHome} />;
 
   return <main className="account-main wiki-page">
-    {onBack && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
-    <div className="wiki-heading">
-      <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
-      <h1>钟楼百科</h1>
-      <p className="muted">{`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`}</p>
-    </div>
+    {onBack
+      ? <AccountPageHeader title="钟楼百科" description={`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`} onHome={onBack} />
+      : <div className="wiki-heading">
+        <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
+        <h1>钟楼百科</h1>
+        <p className="muted">{`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`}</p>
+      </div>}
     <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
       <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
         角色索引<span>{ROLES.length}</span>

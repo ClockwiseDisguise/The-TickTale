@@ -48,7 +48,7 @@
   .about-hero__lead { font-size: .9375rem; line-height: 1.7; }
 }
 @media (max-width: 600px) {
-  .about-page { padding-bottom: 34px; }
+  .about-page { padding-top: 10px; padding-bottom: 34px; }
   .about-hero { min-height: 190px; }
   .about-hero__copy { padding: 18px 16px 36px; }
   .about-hero h1 { margin: 8px 0 12px; font-size: 1.3125rem; }

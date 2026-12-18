@@ -140,9 +140,9 @@ html[data-reduce-motion] .entry-card:hover, html[data-reduce-motion] .entry-card
   .entry-card__icon > svg:not(.entry-card__accent) { width: 30px; height: 30px; }
   .entry-card__accent { width: 18px; height: 18px; }
   .lobby-footer { margin-top: 16px; padding-block: 12px 20px; }
-  .identity-page { padding: 12px 0 24px; }
-  .center-heading { padding: 10px 0 16px; }
-  .center-heading h1 { font-size: 1.3125rem; margin: 8px 0; }
+  .identity-page { padding: 8px 0 24px; }
+  .center-heading { padding: 6px 0 14px; }
+  .center-heading h1 { font-size: 1.3125rem; margin: 4px 0 6px; }
   .center-heading p { font-size: .8125rem; line-height: 1.65; }
   .identity-cards { gap: 12px; }
   .identity-card { border-radius: 28px 28px 10px 10px; padding: 12px 14px 0; }

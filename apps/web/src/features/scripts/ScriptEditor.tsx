@@ -41,6 +41,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
   const [maxPlayers, setMaxPlayers] = useState(String(script?.maxPlayers ?? MAX_PLAYERS));
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? []));
   const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<'all' | (typeof SCRIPT_CATEGORIES)[number]>('all');
   const [mobilePane, setMobilePane] = useState<MobilePane>('pick');
   const [busy, setBusy] = useState(false);
   const [forkConfirm, setForkConfirm] = useState(false);
@@ -68,6 +69,10 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
   const groups = useMemo(() => SCRIPT_CATEGORIES.map(category => ({
     category, roles: WORKSHOP_ROLES.filter(role => role.category === category && matchesQuery(role, query)),
   })), [query]);
+  const searching = query.trim().length > 0;
+  const visibleGroups = useMemo(() => (searching || activeCategory === 'all'
+    ? groups
+    : groups.filter(group => group.category === activeCategory)), [groups, searching, activeCategory]);
 
   const nameProblem = nameError(name);
   const minProblem = playersError(minPlayers);
@@ -155,25 +160,43 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     <div className="script-editor__layout" data-mobile-pane={mobilePane}>
       <div className="script-editor__main">
         <div className="script-editor__fields">
-          <Field label="剧本名称" error={name ? nameProblem : undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
-            <input value={name} maxLength={NAME_MAX_CODE_POINTS * 2} placeholder="例如：周五夜的鸦影镇" onChange={event => setName(event.target.value)} />
-          </Field>
-          <Field label="最少人数" error={minProblem || undefined}>
-            <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={minPlayers} onChange={event => setMinPlayers(event.target.value)} />
-          </Field>
-          <Field label="最多人数" error={maxProblem || rangeProblem || undefined}>
-            <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={maxPlayers} onChange={event => setMaxPlayers(event.target.value)} />
-          </Field>
-          <Field label="搜索角色" hint="按名称或 id 过滤">
-            <div className="script-editor__search">
-              <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
-              <input type="search" value={query} placeholder="输入角色名称" onChange={event => setQuery(event.target.value)} />
-              {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
-            </div>
-          </Field>
+          <div className="script-editor__field script-editor__field--name">
+            <Field label="剧本名称" error={name ? nameProblem : undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
+              <input value={name} maxLength={NAME_MAX_CODE_POINTS * 2} placeholder="例如：周五夜的鸦影镇" onChange={event => setName(event.target.value)} />
+            </Field>
+          </div>
+          <div className="script-editor__field script-editor__field--min">
+            <Field label="最少人数" error={minProblem || undefined}>
+              <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={minPlayers} onChange={event => setMinPlayers(event.target.value)} />
+            </Field>
+          </div>
+          <div className="script-editor__field script-editor__field--max">
+            <Field label="最多人数" error={maxProblem || rangeProblem || undefined}>
+              <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={maxPlayers} onChange={event => setMaxPlayers(event.target.value)} />
+            </Field>
+          </div>
+          <div className="script-editor__field script-editor__field--search">
+            <Field label="搜索角色" hint="按名称或 id 过滤">
+              <div className="script-editor__search">
+                <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
+                <input type="search" value={query} placeholder="搜索角色名称或 id" onChange={event => setQuery(event.target.value)} />
+                {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
+              </div>
+            </Field>
+          </div>
         </div>
 
-        {groups.map(({ category, roles: options }) => <section className="script-role-group" data-category={category} key={category} aria-label={CATEGORY_NAMES[category]}>
+        <div className="script-editor__filters" role="group" aria-label="按阵营筛选">
+          <button type="button" data-category="all" aria-pressed={!searching && activeCategory === 'all'} onClick={() => setActiveCategory('all')}>
+            全部<span>{roles.length}</span>
+          </button>
+          {SCRIPT_CATEGORIES.map(category => <button key={category} type="button" data-category={category}
+            aria-pressed={!searching && activeCategory === category} onClick={() => setActiveCategory(category)}>
+            {CATEGORY_NAMES[category]}<span>{counts.get(category) ?? 0}</span>
+          </button>)}
+        </div>
+
+        {visibleGroups.map(({ category, roles: options }) => <section className="script-role-group" data-category={category} key={category} aria-label={CATEGORY_NAMES[category]}>
           <h3>{CATEGORY_NAMES[category]}<span>已选 {counts.get(category) ?? 0} / {options.length}</span></h3>
           {options.length === 0 ? <p className="muted">没有匹配的角色。</p> : <div className="script-role-grid">
             {options.map(role => {
