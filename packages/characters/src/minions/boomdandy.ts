@@ -7,10 +7,13 @@ async function explode(ctx: PluginContext): Promise<void> {
   await ctx.update(d => { d.state.boomdandyExploded = true; });
   const living = ctx.players.filter(p => p.alive);
   const demons = ctx.demons().filter(p => p.alive);
-  const retainedDemon = demons.length > 1 ? (await ctx.storyteller.decide({type: 'choosePlayer', prompt: '炸弹人：选择一名必须保留的恶魔', candidates: demons, count: {min: 1, max: 1}}))[0] : demons[0];
+  const retainedDemon = demons.length === 1 ? demons[0] : undefined;
   const fixed = new Set(retainedDemon ? [retainedDemon.seat] : []);
   const count = Math.min(Math.max(0, 3 - fixed.size), living.filter(p => !fixed.has(p.seat)).length);
-  const selected = count ? await ctx.storyteller.decide({type: 'choosePlayer', prompt: '炸弹人：恶魔保留，选择其余保留的存活玩家',
+  const selected = count ? await ctx.storyteller.decide({type: 'choosePlayer',
+    ...(demons.length > 1 ? {atLeastOneOf: demons.map(p => p.seat)} : {}),
+    prompt: demons.length > 1 ? `请选择 ${count} 名幸存者，至少保留一名恶魔。`
+      : retainedDemon ? '恶魔已保留，请选择其余幸存者。' : '请选择幸存者。',
     candidates: living.filter(p => !fixed.has(p.seat)), count: {min: count, max: count}}) : [];
   const survivors = new Set([...fixed, ...selected.map(p => p.seat)]);
   // The explosion and the later vote are distinct causes of death.

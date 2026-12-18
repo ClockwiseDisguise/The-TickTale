@@ -107,6 +107,11 @@ export const decisionSchema = z.strictObject({
   deadline: timestampSchema.optional(), delegated: z.boolean().optional(),
   candidates: z.array(seatSchema).max(20), min: z.number().int().min(0).max(20), max: z.number().int().min(0).max(20),
   requiredSeats: z.array(seatSchema).min(1).max(20).optional(),
+  roleAssignments: z.array(z.strictObject({ seat: seatSchema, roles: z.array(identifierSchema).max(200) })).max(20).optional(),
+  roleSets: z.array(z.strictObject({ roles: z.array(identifierSchema).min(1).max(200), count: z.number().int().min(1).max(20) })).min(1).max(20).optional(),
+  atLeastOneOf: z.array(seatSchema).min(1).max(20).optional(),
+  fixedRoles: z.array(identifierSchema).min(2).max(20).optional(),
+  bluffRecipients: z.array(seatSchema).min(1).max(20).optional(),
   allowedCounts: z.array(z.number().int().min(0).max(20)).max(21).optional(),
   grantedByOther: z.literal(true).optional(),
   reselect: z.literal(true).optional(),
@@ -128,6 +133,26 @@ export const decisionSchema = z.strictObject({
 }).refine(decision => validPlayerCountRange(decision) && (decision.allowedCounts === undefined || decision.type === 'choosePlayer')
   && (decision.kind === 'storyteller' ? decision.ownerSeat === undefined : decision.ownerSeat !== undefined), 'inconsistent decision owner or bounds').superRefine((decision, ctx) => {
   const required = decision.requiredSeats;
+  const assignments = decision.roleAssignments;
+  if (decision.roleSets && (decision.kind !== 'choose' || decision.type !== 'chooseRole'
+    || decision.roleSets.some(set => new Set(set.roles).size < set.count || set.roles.some(id => !decision.roles.includes(id)))))
+    ctx.addIssue({ code: 'custom', path: ['roleSets'], message: 'invalid role sets' });
+  if (decision.fixedRoles && (decision.kind !== 'storyteller' || decision.type !== 'choosePlayer'
+    || decision.min !== decision.max || decision.candidates.length !== decision.max + 1
+    || decision.fixedRoles.length !== decision.candidates.length || new Set(decision.fixedRoles).size !== decision.fixedRoles.length))
+    ctx.addIssue({ code: 'custom', path: ['fixedRoles'], message: 'invalid fixed roles' });
+  if (decision.atLeastOneOf && (decision.kind !== 'storyteller' || decision.type !== 'choosePlayer'
+    || decision.atLeastOneOf.some(seat => !decision.candidates.includes(seat))))
+    ctx.addIssue({ code: 'custom', path: ['atLeastOneOf'], message: 'invalid seat constraint' });
+  if (decision.bluffRecipients && (decision.kind !== 'storyteller' || decision.type !== 'bluffs'
+    || new Set(decision.bluffRecipients).size !== decision.bluffRecipients.length))
+    ctx.addIssue({ code: 'custom', path: ['bluffRecipients'], message: 'invalid bluff recipients' });
+  if (assignments && (decision.kind !== 'choose' || decision.type !== 'choosePlayer' || decision.choiceOperation !== 'assign'
+    || decision.min !== decision.max || !decision.min || assignments.length !== decision.candidates.length
+    || new Set(assignments.map(row => row.seat)).size !== assignments.length
+    || assignments.some(row => !decision.candidates.includes(row.seat) || row.roles.some(role => !decision.roles.includes(role))))) {
+    ctx.addIssue({ code: 'custom', path: ['roleAssignments'], message: 'inconsistent role assignments' });
+  }
   if (required && (decision.kind !== 'choose' || decision.type !== 'choosePlayer' || !decision.ownerSeat
     || new Set(required).size !== required.length || required.some(seat => !decision.candidates.includes(seat))
     || required.length > decision.min || decision.min > new Set(decision.candidates).size)) {

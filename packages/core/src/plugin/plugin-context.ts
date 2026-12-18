@@ -57,6 +57,11 @@ export interface ChooseRoleOptions extends ChoicePresentation {
  * 醉酒、中毒或模拟能力的后续效果。
  */
 export interface ChooseContext {
+    /** Choose one complete set of distinct roles, or pass. */
+    roleSet?(options: ChooseRoleOptions, sets: NonNullable<import('../storyteller/decision-point.js').ChooseRoleQuestion['roleSets']>): Promise<readonly Role[]>;
+    /** Ordered, distinct player/role pairs. Older providers may return just the seats. */
+    assignRoles?(players: ChoosePlayersOptions, rolesFor: (target: PlayerRef) => readonly Role[]):
+      Promise<{ targets: readonly PlayerRef[]; roles?: readonly Role[] }>;
     /** Independent choices can share one prompt. Legacy providers may answer in two steps. */
     playerAndRole?(player: ChoosePlayerOptions, role: ChooseRoleOptions): Promise<{ target: PlayerRef; role: Role }>;
     player(options: ChoosePlayerOptions & {

@@ -149,8 +149,9 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
   if (answer === undefined) return '无附加答案';
   if (typeof answer === 'boolean') return answer ? '是' : '否';
   if (typeof answer === 'number' || typeof answer === 'string') return String(answer);
-  if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : journalRoleName(value)).join('、') || '无';
+  if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : Array.isArray(value) ? value.map(id => journalRoleName(id)).join('、') : journalRoleName(value)).join('、') || '无';
   if ('type' in answer) return renderInformation(answer, name);
+  if ('seat' in answer && 'role' in answer) return `${name(answer.seat)}获得${journalRoleName(answer.role)}的能力`;
   if ('reference' in answer && 'message' in answer) return `参考：${renderInformation(answer.reference, name)}；实际告知：${renderInformation(answer.message, name)}`;
   if ('message' in answer && 'helpsTeamWin' in answer) return `${renderInformation(answer.message, name)}；${answer.helpsTeamWin ? '有助' : '无助'}当前阵营获胜`;
   if ('message' in answer && !('truths' in answer)) return renderInformation(answer.message, name);
@@ -207,7 +208,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'vote.cast': return renderVoteCasts(event.casts, event.nominee, name);
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
     case 'execution.resolved': return `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
-    case 'choice.made': return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : journalRoleName(event.selection.role)}。`;
+    case 'choice.made': return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : [event.selection.role, ...event.selection.additionalRoles ?? []].map(id => journalRoleName(id)).join('、')}。`;
     case 'choice.passed': return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
     case 'information.received': {
       if (event.displayRole?.toLowerCase() === 'alchemist' && event.actualMessage.type === 'roleInPlay') {

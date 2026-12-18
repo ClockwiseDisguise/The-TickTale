@@ -51,6 +51,10 @@ export interface PlayerChoiceOrigin extends ChoicePresentation {
 export interface ChoosePlayerQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选中挑 min～max 个玩家，返回 PlayerRef 数组
   readonly type: 'choosePlayer';
   readonly pairedRoles?: readonly Role[];
+  readonly atLeastOneOf?: readonly number[];
+  /** One fixed role per row. The last seat may be implied by elimination. */
+  readonly fixedRoles?: readonly string[];
+  readonly roleAssignments?: readonly { readonly seat: number; readonly roles: readonly string[] }[];
   readonly prompt: string;
   readonly candidates: readonly PlayerRef[];
   readonly requiredSeats?: readonly number[];
@@ -65,6 +69,7 @@ export interface ChooseAlignmentQuestion extends QuestionSource { // 让说书�
 export interface ChooseRoleQuestion extends QuestionSource, PlayerChoiceOrigin { // 让说书人从候选角色里挑一个，返回 Role
   readonly type: 'chooseRole';
   readonly optional?: boolean;
+  readonly roleSets?: readonly { readonly roles: readonly string[]; readonly count: number }[];
   readonly prompt: string;
   readonly candidates: readonly Role[];
 }
@@ -92,6 +97,7 @@ export interface PairInformationForm {
 export interface BluffsForm {
   readonly type: 'bluffs';
   readonly roles: readonly { readonly id: string; readonly name: string; readonly team: string }[];
+  readonly recipients?: readonly number[];
   readonly count: number;
 }
 
@@ -216,7 +222,13 @@ export interface InformationPlanFilterForm {
   readonly reading: 'role' | 'team' | 'alignment';
   readonly candidates: readonly RegisteredIdentity[];
 }
-export type QuestionForm = PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
+export interface PlayerRoleForm {
+  readonly type: 'playerRole';
+  readonly candidates: readonly PlayerRef[];
+  readonly roles: readonly Role[];
+}
+
+export type QuestionForm = PlayerRoleForm | PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
   | DreamerInformationForm | SavantInformationForm | ArtistInformationForm | MadnessForm | BooleanRulingForm
   | SubjectiveInformationForm | FishermanForm | RoleListInformationForm | InformationPlanForm | InformationPlanFilterForm;
 

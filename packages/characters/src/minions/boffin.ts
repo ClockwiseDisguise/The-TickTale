@@ -27,11 +27,22 @@ async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
   if (previous && (current?.alive || !continuesAfterDeath(previous.role))) await ctx.revokeAbility!(previous.id, 'roleChange');
   const demons = ctx.demons().filter(p => p.alive);
   if (!demons.length) { await ctx.update(d => { delete d.state.boffin; }); return; }
-  if (!boffinGoodCandidates(ctx).length) return;
-  const [target] = demons.length === 1 ? demons : await ctx.storyteller.decide({ type: 'choosePlayer', prompt: '请选择获得能力的恶魔。', candidates: demons, count: { min: 1, max: 1 } });
-  const candidates = boffinGoodCandidates(ctx);
-  if (!target || !candidates.length) return;
-  const chosen = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请选择要授予恶魔的善良角色能力。', candidates: candidates.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) });
+  const candidates = boffinGoodCandidates(ctx).map(role => ({ ...role, name: characterName(role.id) ?? role.id }));
+  if (!candidates.length) return;
+  const pair = demons.length > 1 ? await ctx.storyteller.decide({
+    type: 'freeform', prompt: '请选择一名恶魔和要授予的善良角色能力。',
+    form: { type: 'playerRole', candidates: demons, roles: candidates },
+    schema: { parse(value: unknown) {
+      if (!value || typeof value !== 'object' || !('seats' in value) || !Array.isArray(value.seats)
+        || value.seats.length !== 1 || !demons.map(p => p.seat).includes(value.seats[0])
+        || !('role' in value) || typeof value.role !== 'string' || !candidates.some(r => r.id === value.role))
+        throw new Error('请选择一名存活的恶魔和一个可授予的角色。');
+      return { seat: value.seats[0] as number, role: value.role };
+    } },
+  }) : undefined;
+  const target = pair ? demons.find(p => p.seat === pair.seat)! : demons[0]!;
+  const chosen = pair ? candidates.find(role => role.id === pair.role)!
+    : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请选择要授予恶魔的善良角色能力。', candidates });
   if (!ctx.ability.active || !ctx.self.alive || !ctx.demons().some(p => p.seat === target.seat && p.alive)
     || !boffinGoodCandidates(ctx).some(role => role.id === chosen.id)) return;
   const grant = await ctx.grantAbility!({ seat: target.seat, role: chosen.id, impairmentMode: 'granter', persistAfterOwnerDeath: continuesAfterDeath(chosen.id) });

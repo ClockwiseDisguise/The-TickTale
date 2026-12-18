@@ -1572,7 +1572,7 @@ function createChooseContext(
   self: SelfPlayerRef,
   gateway: DecisionGateway,
   nextDecisionId: () => DecisionId,
-  record: (kind:'player'|'role',selection:{seats:number[]}|{role:string}|undefined,presentation?:ActionPresentationRef,choicePresentation?:ChoicePresentation)=>void,
+  record: (kind:'player'|'role',selection:{seats:number[]}|{role:string;additionalRoles?:string[]}|undefined,presentation?:ActionPresentationRef,choicePresentation?:ChoicePresentation)=>void,
   selected: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
   origin: PlayerChoiceOrigin = {},
   nextPresentation?: () => ActionPresentationRef,
@@ -1584,7 +1584,8 @@ function createChooseContext(
     options: ChoosePlayerOptions,
     requested: PlayerCountRange,
     paired?: ChooseRoleOptions,
-  ): Promise<{ targets: readonly PlayerRef[]; role?: Role }> {
+    rolesFor?: (target: PlayerRef) => readonly Role[],
+  ): Promise<{ targets: readonly PlayerRef[]; role?: Role; roles?: readonly Role[] }> {
     const policies = interactions?.();
     const legal = policies?.playerChoiceCandidates({ candidates: options.candidates, count: requested.max }) ?? options.candidates;
     const query = { chooserSeat: self.seat, candidates: legal, count: requested.max };
@@ -1596,6 +1597,7 @@ function createChooseContext(
       throw new EngineContextError('required players conflict with choice candidates or count');
     }
     const candidates = requiredSeats.length === 1 && count.max === 1 ? legal.filter(p => p.seat === requiredSeats[0]) : legal;
+    const assignments = rolesFor && !review ? new Map(candidates.map(target => [target.seat, rolesFor(target)])) : undefined;
     const valid = (targets: readonly PlayerRef[]) => requiredSeats.every(seat => targets.some(p => p.seat === seat))
       && policies?.validatePlayerChoice(targets, query) !== false;
     // The original optional prompt may still offer a pass (e.g. charge). Keep other clients' instructions consistent.
@@ -1614,15 +1616,27 @@ function createChooseContext(
         ...(reselect ? { reselect: true } : {}),
         candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
         ...(paired && !review ? { pairedRoles: paired.candidates } : {}),
+        ...(assignments ? { roleAssignments: Array.from(assignments, ([seat, pool]) => ({ seat, roles: pool.map(r => r.id) })) } : {}),
         ...(requiredSeats.length ? { requiredSeats } : {}),
         count: structuredClone(count),
       };
-      const answer = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[] | { targets: readonly PlayerRef[]; role: Role }>({
+      const answer = await gateway.open<ChoosePlayerQuestion, readonly PlayerRef[] | { targets: readonly PlayerRef[]; role?: Role; roles?: readonly Role[] }>({
         kind: 'choose',
         ownerSeat: self.seat,
         id: nextDecisionId(),
         question,
         parse: (answer) => {
+          // A seat-only answer remains valid for clients that ask for the roles separately.
+          if (assignments && answer && typeof answer === 'object' && !Array.isArray(answer)) {
+            if (!('seats' in answer) || !Array.isArray(answer.seats) || !answer.seats.every(Number.isInteger)
+              || !('roles' in answer) || !Array.isArray(answer.roles) || answer.roles.length !== answer.seats.length
+              || !answer.roles.every(id => typeof id === 'string') || new Set(answer.roles).size !== answer.roles.length)
+              throw new EngineContextError('invalid role assignments');
+            const targets = parsePlayerChoices(answer.seats, candidates, count);
+            if (!valid(targets)) throw new EngineContextError('choice violates an active constraint');
+            const roles = answer.roles.map((id, i) => canonicalRole(id, assignments.get(targets[i]!.seat)!));
+            return { targets, roles };
+          }
           const pair = question.pairedRoles && answer && typeof answer === 'object' && 'seats' in answer && 'role' in answer ? answer : undefined;
           if (pair && (!Array.isArray(pair.seats) || !pair.seats.every(Number.isInteger) || typeof pair.role !== 'string'))
             throw new EngineContextError('invalid paired player and role choice');
@@ -1636,11 +1650,13 @@ function createChooseContext(
       if (!valid(picked)) throw new EngineContextError('reviewed choice violates an active constraint');
       record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
       await observePlayerChoice(options, picked, selected);
-      if ('targets' in answer) {
+      if (!('targets' in answer)) return { targets: picked };
+      if (answer.role) {
         record('role', { role: answer.role.id }, nextPresentation?.(), choicePresentationFor(paired!, concealSource));
-        return answer;
       }
-      return { targets: picked };
+      answer.roles?.forEach((role, index) => record('role', { role: role.id }, nextPresentation?.(),
+        { choiceOperation: 'assign', choiceIndex: index + 1, choiceTotal: picked.length }));
+      return answer;
     }
   }
 
@@ -1681,6 +1697,9 @@ function createChooseContext(
   async function chooseRole(
     options: ChooseRoleOptions & { readonly optional?: boolean },
   ): Promise<Role | undefined> {
+    return (await selectRoles(options))[0];
+  }
+  async function selectRoles(options: ChooseRoleOptions & { readonly optional?: boolean }, roleSets?: ChooseRoleQuestion['roleSets']): Promise<Role[]> {
     let reselect = false;
     for (;;) {
       const prompt = concealSource ? '请选择一个角色' : options.prompt;
@@ -1691,32 +1710,46 @@ function createChooseContext(
         actorSeat: self.seat, roleId: self.role,
         type: 'chooseRole',
         optional: options.optional === true,
+        ...(roleSets && !review ? { roleSets } : {}),
         prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
         ...(reselect ? { reselect: true } : {}),
         candidates: options.candidates,
       };
-      const picked = await gateway.open<ChooseRoleQuestion, Role | undefined>({
+      const picked = await gateway.open<ChooseRoleQuestion, Role[]>({
         kind: 'choose',
         ownerSeat: self.seat,
         id: nextDecisionId(),
         question,
         parse: (answer) => {
+          if (question.roleSets && Array.isArray(answer)) {
+            if (!answer.length || !answer.every(id => typeof id === 'string') || new Set(answer).size !== answer.length
+              || !question.roleSets.some(set => set.count === answer.length && answer.every(id => set.roles.includes(id)))) {
+              throw new EngineContextError('invalid role set');
+            }
+            return answer.map(id => canonicalRole(id, options.candidates));
+          }
           if (answer === null || answer === undefined) {
             if (options.optional) {
-              return undefined;
+              return [];
             }
             throw new EngineContextError('role choice requires an answer');
           }
-          return canonicalRole(answer, options.candidates);
+          return [canonicalRole(answer, options.candidates)];
         },
       });
-      if (review && !await review(question, picked)) { reselect = true; continue; }
-      record('role',picked ? {role:picked.id}:undefined,question.presentation,choicePresentationFor(question));
+      const [first, ...rest] = picked;
+      if (review && !await review(question, first)) { reselect = true; continue; }
+      record('role', first ? { role: first.id, ...(rest.length ? { additionalRoles: rest.map(r => r.id) } : {}) } : undefined,
+        question.presentation, choicePresentationFor(question));
       return picked;
     }
   }
 
   return { player: choosePlayer, players: choosePlayers, role: chooseRole,
+    roleSet(options, sets) { return selectRoles({ ...options, optional: true }, sets); },
+    assignRoles(options, rolesFor) {
+      return openPlayerChoice({ ...options, choiceOperation: 'assign' }, { min: options.count, max: options.count }, undefined, rolesFor);
+    },
     async playerAndRole(player, role) {
       const result = await openPlayerChoice(player, { min: 1, max: 1 }, role);
       return { target: result.targets[0]!, role: result.role ?? await chooseRole(role) };
@@ -1784,8 +1817,12 @@ function parseStorytellerAnswer(
   registry: CharacterRegistry,
 ): unknown {
   switch (question.type) {
-    case 'choosePlayer':
-      return parsePlayerChoices(answer, question.candidates, question.count);
+    case 'choosePlayer': {
+      const targets = parsePlayerChoices(answer, question.candidates, question.count);
+      if (question.atLeastOneOf && !targets.some(p => question.atLeastOneOf!.includes(p.seat)))
+        throw new EngineContextError('required group not represented');
+      return targets;
+    }
     case 'chooseAlignment':
       if (answer === 'good' || answer === 'evil') {
         return answer;

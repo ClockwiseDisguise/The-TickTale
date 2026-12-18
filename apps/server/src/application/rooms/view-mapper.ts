@@ -110,8 +110,11 @@ function seats(value: unknown): number[] { return array(value).map(item => recor
 function roles(value: unknown): string[] { return array(value).map(item => typeof item === 'string' ? item : record(item).id).filter((id): id is string => typeof id === 'string'); }
 
 function mapDecision(decision: { readonly id: string; readonly kind: string; readonly ownerSeat?: number; readonly question: unknown }, canAnswer: boolean, deadline?: number, delegated?: boolean): DecisionDto {
-  const question = record(decision.question);
+  const source = record(decision.question);
   const storyteller = decision.kind === 'storyteller';
+  const pair = storyteller && record(source.form).type === 'playerRole' ? record(source.form) : undefined;
+  const question: Record<string, unknown> = pair
+    ? { ...source, type: 'choosePlayer', candidates: pair.candidates, pairedRoles: pair.roles } : source;
   const registration = record(question.registrationQuery);
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
@@ -120,6 +123,8 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     : question.type === 'chooseOption' || question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : type === 'chooseRole' && question.optional === true ? 0 : 1;
   const max = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.max ?? 1) : 1;
+  const assignments = decision.kind === 'choose' && type === 'choosePlayer' && Array.isArray(question.roleAssignments)
+    ? question.roleAssignments.map(row => ({ seat: record(row).seat, roles: roles(record(row).roles) })) : undefined;
   const pairs = type === 'pairInformation' ? array(form.pairs).map(value => {
     const pair = record(value); return { first: pair.first, second: pair.second, roles: roles(pair.roles) };
   }) : [];
@@ -133,6 +138,10 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(typeof question.roleId === 'string' ? { roleId: question.roleId } : {}),
     ...(question.presentation ? { presentation: question.presentation } : {}),
     candidates: type === 'choosePlayer' ? seats(question.candidates) : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => [pair.first, pair.second]))] : [], min, max,
+    ...(question.atLeastOneOf ? { atLeastOneOf: question.atLeastOneOf } : {}),
+    ...(question.fixedRoles ? { fixedRoles: question.fixedRoles } : {}),
+    ...(question.roleSets ? { roleSets: question.roleSets } : {}),
+    ...(type === 'bluffs' && form.recipients ? { bluffRecipients: form.recipients } : {}),
     ...(type === 'choosePlayer' && count.allowedCounts !== undefined ? { allowedCounts: count.allowedCounts } : {}),
     ...(decision.kind === 'choose' && type === 'choosePlayer' && question.requiredSeats !== undefined ? { requiredSeats: question.requiredSeats } : {}),
     ...(decision.kind === 'choose' && question.grantedByOther === true ? { grantedByOther: true } : {}),
@@ -143,8 +152,10 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
       ...(question.choiceIndex !== undefined ? { choiceIndex: question.choiceIndex } : {}),
       ...(question.choiceTotal !== undefined ? { choiceTotal: question.choiceTotal } : {}),
     } : {}),
-    roles: type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates)
-      : type === 'choosePlayer' && decision.kind === 'choose' ? roles(question.pairedRoles)
+    ...(assignments ? { roleAssignments: assignments } : {}),
+    roles: assignments ? [...new Set(assignments.flatMap(row => row.roles))]
+      : type === 'bluffs' ? roles(form.roles) : type === 'chooseRole' ? roles(question.candidates)
+      : type === 'choosePlayer' && (decision.kind === 'choose' || pair) ? roles(question.pairedRoles)
       : type === 'pairInformation' ? [...new Set(pairs.flatMap(pair => pair.roles))] : [],
     pairs,
     ...(type === 'information' ? { information: form } : {}),

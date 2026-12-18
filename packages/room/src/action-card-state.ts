@@ -8,6 +8,7 @@ type Card = Mutable<ActionCard>;
 type Source = ChoicePresentation & { actorSeat?: number; roleId?: string; presentation?: ActionPresentationRef;
   type?: string; systemId?: string; textInput?: unknown;
   prompt?: string; grantedByOther?: true; reference?: StorytellerCardDetails['reference'];
+  fixedRoles?: readonly string[]; candidates?: readonly { seat: number }[];
   form?: { type?: string;
     plan?: { id: string; revision: number; options: readonly { id: string; message: unknown }[] } } };
 const phaseOf = ({ phase, day }: Clock): PhaseKey => phase === 'night' ? `N${day + 1}` : `D${day}`;
@@ -98,7 +99,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     if (host.viewer === 'storyteller') host.storytellerDetails = { ...host.storytellerDetails,
       ...(clock.preparation ? { preparation: true } : {}),
       ...(decision.group?.mode === 'parallel' ? { parallelChoiceId: decision.group.id } : {}),
-      ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: form ?? source.type };
+      ...(['choose', 'storyteller'].includes(decision.kind) ? { questionKind: decision.kind as 'choose' | 'storyteller' } : {}), questionType: form === 'playerRole' ? 'choosePlayer' : form ?? source.type };
     const family: CardFamily = form === 'grimoire' || form === 'savantInformation' || form === 'fishermanAdvice' || form === 'textInput' ? 'editor'
       : form === 'confirmation' || form === 'informationPlanFilter' ? 'review'
       : form?.includes('Information') || form === 'information' || form === 'informationPlan' ? 'value' : 'target';
@@ -119,15 +120,23 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   function answered(decision: PendingDecision, answer: unknown) {
     const cards = decisions.get(decision.id);
     if (!cards) return;
-    const question = decision.question as Source & { type?: string };
+    const question = decision.question as Source;
     let content = cards.truth.content;
-    if (question.type === 'choosePlayer' && answer && typeof answer === 'object' && 'seats' in answer
-      && Array.isArray(answer.seats) && 'role' in answer && typeof answer.role === 'string')
-      content = { type: 'selection', seats: [...answer.seats], roles: [answer.role] };
-    if (question.type === 'choosePlayer' && Array.isArray(answer)) content = { type: 'selection',
-      seats: answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat), roles: [],
-      ...(question.prompt ? { prompt: question.prompt } : {}) };
-    if (question.type === 'chooseRole') content = { type: 'selection', seats: [], roles: typeof answer === 'string' ? [answer] : [],
+    if ((question.type === 'choosePlayer' || question.form?.type === 'playerRole') && answer && typeof answer === 'object' && 'seats' in answer && Array.isArray(answer.seats)) {
+      const roles = 'roles' in answer && Array.isArray(answer.roles) ? answer.roles
+        : 'role' in answer && typeof answer.role === 'string' ? [answer.role] : [];
+      content = { type: 'selection', seats: [...answer.seats], roles: [...roles] };
+    }
+    if (question.type === 'choosePlayer' && Array.isArray(answer)) {
+      const seats = answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat);
+      if (question.fixedRoles && seats.length + 1 === question.fixedRoles.length) {
+        const last = question.candidates?.find(player => !seats.includes(player.seat));
+        if (last) seats.push(last.seat);
+      }
+      content = { type: 'selection', seats, roles: [...question.fixedRoles ?? []],
+        ...(question.prompt && !question.fixedRoles ? { prompt: question.prompt } : {}) };
+    }
+    if (question.type === 'chooseRole') content = { type: 'selection', seats: [], roles: typeof answer === 'string' ? [answer] : Array.isArray(answer) ? [...answer] : [],
       ...(question.prompt ? { prompt: question.prompt } : {}) };
     if (question.type === 'chooseAlignment' && (answer === 'good' || answer === 'evil'))
       content = { type: 'information', message: { type: 'alignment', alignment: answer } };
@@ -198,7 +207,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const source: Source = { actorSeat: entry.actorSeat ?? action?.actor ?? eventActor, roleId: action?.system ? undefined : action?.role ?? eventRole };
     if (event.type === 'choice.made' || event.type === 'choice.passed') {
       const content: CardContent = { type: 'selection', seats: event.type === 'choice.made' && 'seats' in event.selection ? [...event.selection.seats] : [],
-        roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [] };
+        roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role, ...event.selection.additionalRoles ?? []] : [] };
       const card = truth.get(key) ?? build(key, ref, clock, content, { ...source, ...choicePresentationFor(event),
         actorSeat: event.chooserSeat, ...(event.grantedByOther ? { grantedByOther: true } : {}) });
       Object.assign(card, choicePresentationFor(event));
@@ -288,7 +297,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const key = keyOf(ref);
       const content: CardContent = { type: 'selection',
         seats: event.type === 'choice.made' && 'seats' in event.selection ? [...event.selection.seats] : [],
-        roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [] };
+        roles: event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role, ...event.selection.additionalRoles ?? []] : [] };
       const card = playerCards(seat).get(key) ?? build(key, ref, clock, content, { roleId: event.grantedByOther ? perceived(seat) : event.displayRole,
         ...choicePresentationFor(event), ...(event.grantedByOther ? { grantedByOther: true } : {}) }, seat);
       Object.assign(card, choicePresentationFor(event));

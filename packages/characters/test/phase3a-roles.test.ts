@@ -28,9 +28,16 @@ function fixture(role: string, answers: unknown[], roles = [role, 'minion-a', 'm
   return {registry, state, host, ctx, night};
 }
 it('Engineer collects a full Minion plan and swaps the two tokens atomically', async () => {
-  const h = fixture('engineer', ['minion-b', 'minion-a', [2]]);
+  const h = fixture('engineer', [['minion-b', 'minion-a'], [2]]);
   await h.night(); expect(h.state.players.slice(1, 3).map(p => p.role)).toEqual(['minion-b', 'minion-a']);
   expect(h.state.players.slice(1, 3).map(p => p.alignment)).toEqual(['evil', 'evil']);
+});
+it('rejects duplicate and mixed Engineer plans before changing a player', async () => {
+  for (const roles of [['minion-a','minion-a'], ['demon-a','minion-a']]) {
+    const h = fixture('engineer', [roles]);
+    await expect(h.night()).rejects.toThrow(/scripted answer did not pass validation/);
+    expect(h.state.players.slice(1, 3).map(p => p.role)).toEqual(['minion-a','minion-b']);
+  }
 });
 it('Engineer assigns the only Minion without a redundant seat decision', async () => {
   const h = fixture('engineer', ['minion-b'], ['engineer', 'plain', 'plain', 'demon-a', 'minion-a']);

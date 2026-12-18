@@ -8,8 +8,10 @@ const second = ['empath', 'saint', 'chef'];
 
 describe('Snitch', () => {
   it('gives each Minion three distinct not-in-play good bluffs only once', async () => {
-    const h = visitRolesFixture(snitch, [first, second]);
+    const h = visitRolesFixture(snitch, [[first, second]]);
     await h.run(); await h.run();
+    expect(h.questions).toHaveLength(1);
+    expect(h.questions[0]).toMatchObject({ form: { type: 'bluffs', recipients: [4, 5], count: 3 } });
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: first }, { type: 'demonBluffs', bluffs: second }]);
     expect(h.receipts().map(entry => entry.audience)).toEqual([{ kind: 'seat', seat: 4 }, { kind: 'seat', seat: 5 }]);
     expect(h.receipts().every(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability')).toBe(true);
@@ -17,14 +19,14 @@ describe('Snitch', () => {
   });
 
   it('allows each Minion a different set of three bluffs', async () => {
-    const h = visitRolesFixture(snitch, [first, ['chef', 'empath', 'extra-good']]);
+    const h = visitRolesFixture(snitch, [[first, ['chef', 'empath', 'extra-good']]]);
     h.registry.register({ id: 'extra-good', team: 'townsfolk', hooks: {} });
     await h.run();
     expect(h.received().at(-1)).toEqual({ type: 'demonBluffs', bluffs: ['chef', 'empath', 'extra-good'] });
   });
 
   it.each([['monk', 'empath', 'saint'], ['chef', 'chef', 'saint'], ['chef', 'empath'], ['chef', 'empath', 'imp'], ['chef', 'empath', 'unknown']].map(bluffs => ({ bluffs })))('rejects invalid bluffs $bluffs', async ({ bluffs }) => {
-    const h = visitRolesFixture(snitch, [bluffs]);
+    const h = visitRolesFixture(snitch, [[bluffs, second]]);
     await expect(h.run()).rejects.toThrow(); expect(h.received()).toEqual([]);
   });
 
@@ -36,18 +38,18 @@ describe('Snitch', () => {
   });
 
   it('Minion impairment does not remove the setup cognition', async () => {
-    const h = visitRolesFixture(snitch, [first, second]); await h.afflict(4, 'poisoned');
+    const h = visitRolesFixture(snitch, [[first, second]]); await h.afflict(4, 'poisoned');
     await h.run(); expect(h.received()).toHaveLength(2);
   });
 
   it('new Snitch created on the fourth night gives every Minion fresh bluffs', async () => {
-    const h = visitRolesFixture(snitch, [first, second]); h.state.dayNumber = 3;
+    const h = visitRolesFixture(snitch, [[first, second]]); h.state.dayNumber = 3;
     await h.run(); expect(h.received()).toHaveLength(2);
     await h.run(); expect(h.received()).toHaveLength(2);
   });
 
   it('creates a Snitch after the first-night slot has passed and delivers bluffs that night', async () => {
-    const h = visitRolesFixture(snitch, [first, second]); h.state.dayNumber = 3;
+    const h = visitRolesFixture(snitch, [[first, second]]); h.state.dayNumber = 3;
     h.state.players[0]!.role = 'monk';
     h.registry.register({ id: 'creator', team: 'townsfolk', order: 90, hooks: { onNight: async ctx => { await ctx.changeRole({ seat: 1, alive: true }, 'snitch'); } } });
     h.state.players[1]!.role = 'creator';
@@ -55,14 +57,14 @@ describe('Snitch', () => {
   });
 
   it('role loss and re-creation grant a fresh Snitch instance', async () => {
-    const h = visitRolesFixture(snitch, [first, second, first, second]); await h.run();
+    const h = visitRolesFixture(snitch, [[first, second], [first, second]]); await h.run();
     await h.context().changeRole({ seat: 1, alive: true }, 'monk');
     await h.host.factory.buildContext(h.state.players[0]!).changeRole({ seat: 1, alive: true }, 'snitch');
     await h.run(); expect(h.received()).toHaveLength(4);
   });
 
   it('resurrection restores first-night Snitch information without repeating it every night', async () => {
-    const h = visitRolesFixture(snitch, [first, second, second, first]);
+    const h = visitRolesFixture(snitch, [[first, second], [second, first]]);
     await h.run();
     const other = h.host.factory.buildContext(h.state.players[1]!);
     await other.kill({seat:1,alive:true});
@@ -72,10 +74,10 @@ describe('Snitch', () => {
     expect(h.received()).toHaveLength(4);
   });
 
-  it('retry after a later Minion’s invalid bluff choice does not duplicate earlier receipts', async () => {
-    const h = visitRolesFixture(snitch, [first, ['monk', 'empath', 'saint'], second]);
+  it('rejects the whole batch on an invalid second group and delivers once per Minion after retry', async () => {
+    const h = visitRolesFixture(snitch, [[first, ['monk', 'empath', 'saint']], [first, second]]);
     await expect(h.run()).rejects.toThrow();
-    expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: first }]);
+    expect(h.received()).toEqual([]);
     await h.run();
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: first }, { type: 'demonBluffs', bluffs: second }]);
   });
@@ -93,7 +95,7 @@ describe('Snitch', () => {
 
   it('Philosopher Snitch under Vortox gives each Minion a bluff list containing an in-play role', async () => {
     const mixed = ['monk', 'chef', 'empath'];
-    const h = await borrowedSnitch([mixed, mixed]);
+    const h = await borrowedSnitch([[mixed, mixed]]);
     await snitch.hooks.onFirstNight!(h.borrowed);
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: mixed }, { type: 'demonBluffs', bluffs: mixed }]);
     expect(h.receipts().every(entry => entry.event.type === 'information.received' && entry.event.channel === 'ability')).toBe(true);
@@ -102,13 +104,13 @@ describe('Snitch', () => {
   });
 
   it('Philosopher Snitch under Vortox rejects a completely truthful list of absent roles', async () => {
-    const h = await borrowedSnitch([first, second]);
+    const h = await borrowedSnitch([[['monk', 'chef', 'empath'], second]]);
     await expect(snitch.hooks.onFirstNight!(h.borrowed)).rejects.toThrow();
     expect(h.received()).toEqual([]);
   });
 
   it('native Outsider Snitch remains truthful under Vortox', async () => {
-    const h = visitRolesFixture(snitch, [first, second]);
+    const h = visitRolesFixture(snitch, [[first, second]]);
     h.registry.register(vortox); h.state.players[2]!.role = 'vortox';
     await snitch.hooks.onFirstNight!(h.nightContext());
     expect(h.received()).toEqual([{ type: 'demonBluffs', bluffs: first }, { type: 'demonBluffs', bluffs: second }]);

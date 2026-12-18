@@ -116,8 +116,15 @@ it('Princess protection covers reviving three targets and the final all-alive ki
   h.state.phase = 'night'; await h.plugin.hooks.onNight!(h.night());
   expect(h.state.players.slice(2).every(p => p.alive)).toBe(true);
 });
+it('rejects a survivor list without any living Demon before the explosion', async () => {
+  const h = await fixture('boomdandy', [[2,3,4]], ['boomdandy','town','town','town','legion','legion'],
+    [{id: 'legion', team: 'demon', hooks: {}}]);
+  await expect(executeSeat(h.state, 1, {registry: h.registry, bus: h.bus, deathResolver: h.host.deathResolver}, 2))
+    .rejects.toThrow(/scripted answer did not pass validation/);
+  expect(h.state.players.slice(1).every(player => player.alive)).toBe(true);
+});
 it('Boomdandy reduces multiple living Demons to three survivors without protecting every Demon', async () => {
-  const h = await fixture('boomdandy', [[2], [3, 4], 2, 2, 3, 3, 4, 4],
+  const h = await fixture('boomdandy', [[2, 3, 4], 2, 2, 3, 3, 4, 4],
     ['boomdandy', 'legion', 'legion', 'legion', 'legion', 'legion'], [{id: 'legion', team: 'demon', hooks: {}}]);
   await executeSeat(h.state, 1, {registry: h.registry, bus: h.bus, deathResolver: h.host.deathResolver}, 2);
   expect(h.state.players.filter(p => p.alive).map(p => p.seat)).toEqual([2, 3, 4]);

@@ -87,6 +87,14 @@ describe('Plague Doctor actual storyteller carrier', () => {
 });
 
 describe('Boffin independent ability', () => {
+  it('selects the recipient and gift together when two Demons live', async () => {
+    const h = await fixture(boffin, { extras: [idle('gift'), idle('second', 'demon')],
+      decide: q => q.form?.type === 'playerRole' ? {seats:[4], role:'gift'} : undefined });
+    await h.control().changeRole({ seat: 1, alive: true }, 'minion');
+    await h.control().changeRole({ seat: 4, alive: true }, 'second');
+    await h.control().changeRole({ seat: 1, alive: true }, 'boffin');
+    expect(h.engine.state.grantedAbilities).toMatchObject([{seat:4, role:'gift'}]);
+  });
   it('ignores Demon poisoning, follows Boffin poisoning, and cleans lasting effects on Boffin death', async () => {
     const observations: boolean[] = [];
     const gift: CharacterPlugin = { id: 'gift', team: 'townsfolk', firstNightOrder: 150, order: 150, hooks: {

@@ -85,15 +85,17 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
       const displayRole = question.roleId;
       if (!displayRole) return;
       if (question.type === 'choosePlayer' && answer && typeof answer === 'object' && 'seats' in answer
-        && Array.isArray(answer.seats) && 'role' in answer && typeof answer.role === 'string') {
+        && Array.isArray(answer.seats)) {
         action.targets = [...answer.seats];
-        action.roleTargets = [answer.role];
-        pendingChoices.push({ action, displayRole, kind: 'player' }, { action, displayRole, kind: 'role' });
+        action.roleTargets = 'roles' in answer && Array.isArray(answer.roles) ? [...answer.roles]
+          : 'role' in answer && typeof answer.role === 'string' ? [answer.role] : [];
+        pendingChoices.push({ action, displayRole, kind: 'player' });
+        for (const _ of action.roleTargets) pendingChoices.push({ action, displayRole, kind: 'role' });
       } else if (question.type === 'choosePlayer' && Array.isArray(answer)) {
         action.targets = answer.map(value => typeof value === 'number' ? value : (value as { seat: number }).seat);
         pendingChoices.push({ action, displayRole, kind: 'player' });
       } else if (question.type === 'chooseRole') {
-        action.roleTargets = typeof answer === 'string' ? [answer] : [];
+        action.roleTargets = typeof answer === 'string' ? [answer] : Array.isArray(answer) ? [...answer] : [];
         pendingChoices.push({ action, displayRole, kind: 'role' });
       }
       action.state = 'submitted';

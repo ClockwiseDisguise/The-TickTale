@@ -126,8 +126,13 @@ describe('Phase 1B production paths', () => {
     const demonInfo = h.messages().find(r => r.audience.kind === 'seat' && r.audience.seat === 1 && r.message.type === 'teamRecognition')!;
     expect(demonInfo.message).toMatchObject({ minions: expect.arrayContaining([{seat:2},{seat:7}]) });
   });
+  it('validates every Snitch group before disclosing any of the bluffs', async () => {
+    const h = fixture(['snitch','marionette','imp','poisoner','monk'], [[['chef','empath','damsel'], ['chef','chef','damsel']]], 'night', [snitch]);
+    await expect(h.run()).rejects.toThrow(/scripted answer did not pass validation/);
+    expect(h.messages().filter(r => r.message.type === 'demonBluffs')).toEqual([]);
+  });
   it('Snitch cannot deliver Minion bluffs to Marionette', async () => {
-    const h = fixture(['snitch','marionette','imp','poisoner','monk'], [['chef','empath','damsel'], ['chef','empath','damsel']], 'night', [snitch]);
+    const h = fixture(['snitch','marionette','imp','poisoner','monk'], [[['chef','empath','damsel'], ['chef','empath','damsel']]], 'night', [snitch]);
     await h.ctx(2).update(d => { d.state.marionette = { disguise: 'chef' }; });
     await h.run();
     expect(h.messages().filter(r => r.message.type === 'demonBluffs').map(r => r.audience)).toEqual([{ kind:'seat',seat:4 }]);

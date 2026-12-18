@@ -49,10 +49,12 @@ function pickRole(value: JsonValue | undefined, roles: readonly string[]): strin
 
 function playerContract(question: Extract<StorytellerQuestion, { type: 'choosePlayer' }>): AnswerContract {
   const seats = question.candidates.slice(0, question.count.min).map((candidate) => candidate.seat);
+  if (question.atLeastOneOf?.length && !seats.some(seat => question.atLeastOneOf!.includes(seat))) seats[0] = question.atLeastOneOf[0]!;
   const lengths = question.count.allowedCounts?.join(' 或 ') ?? `${question.count.min}–${question.count.max}`;
   const instruction = [
     `answer 必须是候选座位数组，长度 ${lengths}，座位不能重复，且只能取自 candidates。`,
     question.count.min === 0 ? '允许空数组 []。' : '不能返回空数组。',
+    question.atLeastOneOf ? '至少包含 atLeastOneOf 中的一名玩家。' : '',
     question.candidates.length === 0 ? '当前 candidates 为空。' : '',
   ].filter(Boolean).join(' ');
   return { instructions: instruction, example: envelope(seats) };
@@ -139,6 +141,10 @@ function pairInformationContract(form: PairInformationForm): AnswerContract {
 }
 
 function bluffsContract(form: BluffsForm): AnswerContract {
+  if (form.recipients) return {
+    instructions: `answer 按 form.recipients 顺序为每名收件人提供一组角色，每组是 ${form.count} 个不同的 form.roles 中的角色 id 数组。`,
+    example: envelope(form.recipients.map(() => form.roles.slice(0, form.count).map(role => role.id))),
+  };
   return {
     instructions: `answer 必须是 ${form.count} 个互不相同的角色 id 数组，每个 id 都来自 form.roles。`,
     example: envelope(form.roles.slice(0, form.count).map((role) => role.id)),
@@ -209,6 +215,9 @@ function formContract(form: QuestionForm): AnswerContract {
       return informationContract(form);
     case 'pairInformation':
       return pairInformationContract(form);
+    case 'playerRole':
+      return { instructions: 'answer 是包含 seats 和 role 的对象。seats 为只含一个候选座号的数组，role 为一个候选角色 id。',
+        example: envelope({ seats: [form.candidates[0]!.seat], role: form.roles[0]!.id }) };
     case 'bluffs':
       return bluffsContract(form);
     case 'recognition':

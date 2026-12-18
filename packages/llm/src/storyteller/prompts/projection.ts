@@ -106,6 +106,7 @@ function projectPairInformation(form: PairInformationForm): Record<string, unkno
 function projectBluffs(form: BluffsForm): Record<string, unknown> {
   return {
     type: 'bluffs',
+    ...(form.recipients && { recipients: form.recipients }),
     roles: form.roles.map((role) => ({ id: role.id, name: role.name, team: role.team })),
     count: form.count,
   };
@@ -141,6 +142,9 @@ function projectForm(form: QuestionForm): Record<string, unknown> {
       return projectInformation(form);
     case 'pairInformation':
       return projectPairInformation(form);
+    case 'playerRole':
+      return { type: form.type, candidates: form.candidates.map(projectPlayer),
+        roles: form.roles.map(({ id, name, team }) => ({ id, name, team })) };
     case 'bluffs':
       return projectBluffs(form);
     case 'recognition':
@@ -229,6 +233,7 @@ function projectQuestionBody(question: StorytellerQuestion): Record<string, unkn
         type: 'choosePlayer',
         prompt: question.prompt,
         ...source,
+        ...(question.atLeastOneOf && { atLeastOneOf: question.atLeastOneOf }),
         candidates: question.candidates.map(projectPlayer),
         count: { min: question.count.min, max: question.count.max,
           ...(question.count.allowedCounts && { allowedCounts: [...question.count.allowedCounts] }) },

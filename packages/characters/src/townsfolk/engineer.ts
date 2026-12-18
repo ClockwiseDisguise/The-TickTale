@@ -14,13 +14,21 @@ async function act(ctx: NightContext): Promise<void> {
       const enough = minions.length > 0 && ctx.scriptRoles.filter(role => role.team === 'minion').length >= minions.length;
       const available = ctx.scriptRoles.filter(role => role.team === 'minion' && enough || role.team === 'demon' && demons.length > 0);
       if (!available.length) return;
-      const first = await ctx.choose.role({prompt: '请选择要在场的爪牙或恶魔角色，也可以保留机会。', candidates: available.map(role => ({...role, name: characterName(role.id) ?? role.id})), optional: true});
+      const candidates = available.map(role => ({...role, name: characterName(role.id) ?? role.id}));
+      const plan = minions.length > 1 && enough && ctx.choose.roleSet
+        ? await ctx.choose.roleSet({prompt: `请选择一个恶魔角色或 ${minions.length} 个不同的爪牙角色，也可保留机会。`, candidates},
+          (['demon','minion'] as const).map(team => ({
+            roles: candidates.filter(role => role.team === team).map(role => role.id), count: team === 'demon' ? 1 : minions.length,
+          })).filter(set => set.roles.length))
+        : undefined;
+      const first = plan ? plan[0] : await ctx.choose.role({prompt: '请选择要在场的爪牙或恶魔角色，也可以保留机会。', candidates, optional: true});
       if (!first) {
         await confirmAction(ctx, {action: 'reconfigure', outcome: 'passed', targets: []});
         ctx.action.resolve({outcome: 'passed'}); return;
       }
-      const roles = [first];
-      if (first.team === 'minion') for (let index = 1; index < minions.length; index++) {
+      const roles = plan ? [...plan] : [first];
+      // Older clients and reviewed abilities still submit one role at a time.
+      if (first.team === 'minion') for (let index = roles.length; index < minions.length; index++) {
         const remaining = available.filter(role => role.team === 'minion' && !roles.some(chosen => chosen.id === role.id));
         roles.push(await ctx.choose.role({prompt: '请再选一个不同的爪牙角色。', candidates: remaining.map(role => ({...role, name: characterName(role.id) ?? role.id}))}));
       }
@@ -34,7 +42,8 @@ async function act(ctx: NightContext): Promise<void> {
       const names = roles.map(role => characterName(role.id) ?? role.name);
       const selected = count ? await ctx.storyteller.decide({
         type: 'choosePlayer', candidates: targets.map(playerRef), count: {min: count, max: count},
-        prompt: `工程师：${count === 1 ? '请选择' : '请依次选择'}变成${names.slice(0, count).join('、')}的玩家。`
+        ...(roles.length > 1 ? { fixedRoles: roles.map(role => role.id) } : {}),
+        prompt: `${count === 1 ? '请选择' : '请依次选择'}变成${names.slice(0, count).join('、')}的玩家。`
           + (roles.length > count ? `另一名玩家变成${names[count]}。` : ''),
       }) : [];
       const last = targets.find(player => !selected.some(pick => pick.seat === player.seat));

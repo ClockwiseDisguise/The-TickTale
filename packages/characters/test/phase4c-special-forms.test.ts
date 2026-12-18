@@ -54,7 +54,7 @@ it('Lil Monsta includes dead Minions in the shared choice and leaves the holder 
 it('Summoner creates an evil Demon on night three and its new role acts that night',async()=>{
   const summoner=await role('summoner');
   const demon:CharacterPlugin={id:'test-demon',team:'demon',order:170,hooks:{onNight:async ctx=>{await ctx.kill({seat:3,alive:true});}}};
-  const f=fixture([summoner,demon],['summoner','good-a','good-b','good-c','minion-a'],[[2],'test-demon'],2);
+  const f=fixture([summoner,demon],['summoner','good-a','good-b','good-c','minion-a'],[{seats:[2],role:'test-demon'}],2);
   await f.night();
   expect(f.state.players[1]).toMatchObject({role:'test-demon',alignment:'evil'});
   expect(f.state.players[2]!.alive).toBe(false);
