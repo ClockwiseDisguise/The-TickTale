@@ -5,7 +5,7 @@
 .friends-heading > button { flex-shrink: 0; white-space: nowrap; }
 .friends-workspace { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .friends-tabs { display: flex; border-bottom: 1px solid var(--line); }
-.friends-tabs > button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-width: 0; min-height: 56px; padding: 12px; border: 0; background: transparent; color: var(--muted); }
+.friends-tabs > button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-width: 0; min-height: 46px; padding: 10px 12px; border: 0; background: transparent; color: var(--muted); }
 .friends-tabs > button[aria-selected='true'] { color: var(--gold-bright); }
 .friends-tabs > button:hover { color: var(--text); }
 .friends-content { min-height: 420px; padding: 28px; }

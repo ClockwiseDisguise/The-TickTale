@@ -137,7 +137,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .game-box--static .game-box__content { border-top-left-radius: 0; }
 .game-box--selecting .game-box__content { border-color: #e7b66e; }
 .profile-tabs { gap: 20px; }
-.profile-tabs > button { padding-inline: 16px; font-weight: 500; font-size: .9375rem; }
+.profile-tabs > button { min-height: 44px; padding: 10px 6px; gap: 6px; font-weight: 400; font-size: .9375rem; }
 .profile-tabs > button[aria-selected='true'] { color: var(--gold-bright); border-bottom-color: transparent; }
 .profile-tabs .tab-indicator { height: 100%; }
 

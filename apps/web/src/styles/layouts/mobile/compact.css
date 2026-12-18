@@ -4,24 +4,24 @@
   --compact-type: .875rem;
   --compact-button: 32px;
 }
-html[data-theme] body .account-main .motion-tabs,
+html[data-theme] body .account-main .motion-tabs { gap: 0; }
 html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs {
   background: transparent; border: 0; border-radius: 0; padding-inline: 0; gap: 0;
   box-shadow: inset 0 -1px var(--compact-rule);
 }
-html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > .tab-indicator {
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > .tab-indicator {
   border-radius: 0; background: transparent;
 }
-html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > .tab-indicator::after {
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > .tab-indicator::after {
   height: 2px; width: min(36px, 52%); background: var(--metal);
 }
-html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[role=tab] {
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > button[role=tab] {
   background: transparent; border: 0; border-radius: 0; color: var(--ink2); font-weight: 400;
 }
-html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[role=tab]:is([aria-selected=true], :hover, :focus-visible) {
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > button[role=tab]:is([aria-selected=true], :hover, :focus-visible) {
   color: var(--hot); outline-color: var(--metal);
 }
-html[data-theme] body :is(.account-main, .game-app[data-sky]) .motion-tabs > button[aria-selected=true] { font-weight: 500; }
+html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > button[aria-selected=true] { font-weight: 500; }
 html[data-theme] body .game-app[data-sky] :is(.game-box__heading:has(.motion-tabs), .mobile-room-nav) {
   background: var(--sheet); border-color: var(--compact-rule); --muted: var(--ink2); --gold-bright: var(--hot);
 }

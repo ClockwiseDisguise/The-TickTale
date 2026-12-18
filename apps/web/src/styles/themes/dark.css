@@ -104,7 +104,7 @@ html[data-theme=dark] body .game-app[data-sky] .room-heading .identity-badge--pl
 html[data-theme=dark] body .game-app[data-sky] :is(.room-code,.icon-button):hover:not(:disabled){background-color:#64533620}
 html[data-theme=dark] body .game-app[data-sky] .room-heading :focus-visible{outline-color:var(--frame-metal)}
 /* Match the room tabs: flush first selection, rounded top, straight baseline. */
-html[data-theme=dark] body :is(.account-main .motion-tabs,.welcome-stage .game-tabs){
+html[data-theme=dark] body .welcome-stage .game-tabs{
  background:var(--frame);padding-inline:0;border-radius:8px 8px 0 0
 }
 html[data-theme=dark] body .welcome-stage .game-box__heading{background:var(--frame);border-radius:8px 8px 0 0}
@@ -117,11 +117,8 @@ html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]{
 html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]::after{
  content:"";display:block;position:absolute;bottom:0;left:min(16px,20%);right:min(16px,20%);height:3px;pointer-events:none
 }
-html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active),
-html[data-theme=dark] body .account-main .motion-tabs button:not([aria-selected=true]){color:var(--frame-ink)}
-html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active):is(:hover,:focus-visible),
-html[data-theme=dark] body .account-main .motion-tabs button:not([aria-selected=true]):is(:hover,:focus-visible){color:var(--frame-metal);outline-color:var(--frame-metal)}
-html[data-theme=dark] body .account-main .motion-tabs button[aria-selected=true]{color:var(--ink1)}
+html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active){color:var(--frame-ink)}
+html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active):is(:hover,:focus-visible){color:var(--frame-metal);outline-color:var(--frame-metal)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:#fbf3df}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header .account-menu__trigger{color:var(--frame-ink)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav__dot{background:#aa4636}
