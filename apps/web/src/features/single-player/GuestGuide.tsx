@@ -26,45 +26,25 @@ export function GuestGuide({ start }: { start(): void }) {
 }
 
 const steps = [
-  { scene: 'script', target: '.pick-quick', title: '选一个故事开场',
-    tip: '这次用《暗流涌动》带你主持一局。一路点「下一步」就能看完，演示不会改动你的对局。' },
-  { scene: 'seats', target: '.setup-seats > .button-row', title: '按到场人数安排座位',
-    tip: '这桌有 5 位玩家。人数定好后，「随机预设角色」能一次排好整桌身份。' },
-  { scene: 'table', target: '.seat-position[data-seat-id="2"]', title: '在圆桌上核对身份',
-    tip: '2 号分到了占卜师。开局前点座位，就能选择或更换角色。' },
-  { scene: 'deal', target: '.setup-readiness > button', title: '核对后再分发',
-    tip: '回到设置，核对座次、角色和开局选择。确认分发后座次就锁定了。' },
-  { scene: 'identity', target: '.decisions-panel .live-tool', title: '让每个人只看自己的身份',
-    tip: '用「给玩家看」逐一展示身份。等所有人看完，请大家闭眼，再点「进入首夜」。' },
-  { scene: 'poison', target: '.action-deck__tabs-row', title: '按队列主持首夜',
-    tip: '从左到右是今晚的行动顺序。点角色可以翻看行动卡，「回到当前行动」能接着主持。' },
-  { scene: 'poison', target: '.action-shell__header', title: '先核对角色和座位',
-    tip: '第一张卡是 5 号投毒者。唤醒 5 号，记录他选的 1 号，再请他闭眼。右侧信息图标可以查看角色能力。' },
-  { scene: 'empathy', target: '.action-shell__choice', title: '告诉共情者一个数字',
-    tip: '轮到 3 号共情者。两位邻座中只有 4 号是邪恶玩家，所以选 1。确认信息后，私下告诉 3 号这个数字。' },
-  { scene: 'pick', target: '.action-shell__choice', title: '代录占卜师的选择',
-    tip: '按提示设好干扰项，再唤醒 2 号占卜师。他指了 1 号和 4 号。从选择区进入圆桌，选中两人后点「记录选择」。' },
-  { scene: 'confirm', target: '.action-shell__footer', title: '核对答案，生成展示卡',
-    tip: '4 号是小恶魔，所以答案是「有」。金色「真」标出真实结果。核对特殊效果后，用「确认信息」生成展示卡。' },
-  { scene: 'show', target: '.action-shell__footer', title: '只把答案给 2 号看',
-    tip: '按住展示，松手就会遮屏。也可以「交由玩家查看」。告知后请 2 号闭眼，再继续下一步。' },
-  { scene: 'dawn', target: '.live-night-tools .button', title: '夜间行动全部完成',
-    tip: '队列里的三个角色都已行动。确认没有遗漏的信息后，进入白天，请所有玩家睁眼。' },
-  { scene: 'chat', target: '.voting-action-controls', title: '小镇醒来了',
-    tip: '先公布昨夜的消息，给大家留出讨论时间。讨论结束后，在投票面板开放提名。' },
-  { scene: 'nominations', target: '.live-nomination', title: '记下谁提名了谁',
-    tip: '先选提名人，再选被提名人。这次是 2 号提名 5 号。确认提名，让双方发言，再开始投票。' },
-  { scene: 'vote', target: '.live-ballots', title: '按现场举手情况计票',
-    tip: '按座位记录举手，误录可以撤销。这次有 3 人举手，达到处决门槛。核对后点「完成计票」。' },
-  { scene: 'execution', target: '.voting-session', title: '确认处决，进入下一夜',
-    tip: '5 号暂时待处决。等大家不再提名，结束提名并核对最终人选。确认处决后，若游戏继续，就进入下一夜，按队列主持。' },
+  { scene: 'deal', target: '.setup-readiness > button', title: '选本排座并分发',
+    tip: '选内置剧本或自定义拼板，可一键随机预设，也能点圆桌座位微调，核对后点「核对并分发角色」。' },
+  { scene: 'identity', target: '.decisions-panel .live-tool', title: '逐一给玩家看身份',
+    tip: '分发后点「给玩家看」向每人展示身份。全员确认并闭眼后，点「进入首夜」。' },
+  { scene: 'poison', target: '.action-deck__tabs-row', title: '按夜序代录行动',
+    tip: '顶部是从左到右的夜晚顺序。唤醒对应座位，点选目标后点「记录选择」，右上角可查角色能力。' },
+  { scene: 'confirm', target: '.action-shell__choice', title: '核对参考并确认信息',
+    tip: '金色「真」标出系统算出的真实结果，留意醉毒等提示，选定后点「确认信息」生成展示卡。' },
+  { scene: 'show', target: '.action-shell__footer', title: '按住展示，松手遮屏',
+    tip: '按住给对应玩家看信息，松手自动遮屏；也可「交由玩家查看」。夜晚走完后点「进入白天」。' },
+  { scene: 'vote', target: '.live-ballots', title: '白天提名与计票',
+    tip: '讨论结束开放提名，按现场举手逐席记录（误录可撤销），完成计票并处决后进入下一夜。' },
 ] as const;
 
 export function guestTourStep(index: number, room: RoomSnapshot) {
   const step = steps[index]!;
   const snapshot = previewSnapshot(step.scene, room);
   const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
-  return { ...step, index, snapshot, tab, table: step.scene === 'table' } as const;
+  return { ...step, index, snapshot, tab, table: false } as const;
 }
 
 type Tour = ReturnType<typeof guestTourStep>;
@@ -142,7 +122,7 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
     <div ref={ring} className="guest-tour__ring" aria-hidden="true" />
     <aside ref={card} className="guest-tour__note" aria-label="新手教程">
       <div className="guest-tour__progress">
-        <span><BookOpen size={16} />{phase} · {step.index + 1} / {steps.length} · 只读演示</span>
+        <span><BookOpen size={16} />{phase} · {step.index + 1} / {steps.length}</span>
         <button type="button" onClick={() => navigate()}>跳过教程</button>
       </div>
       <div aria-live="polite" aria-atomic="true"><h2>{step.title}</h2><p>{step.tip}</p></div>

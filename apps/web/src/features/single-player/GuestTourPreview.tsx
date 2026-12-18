@@ -21,12 +21,12 @@ const seats = ['Soldier', 'Fortuneteller', 'Empath', 'Imp', 'Poisoner'].map((rol
 const script = BASE_SCRIPTS.find(item => item.id === 'tb')!;
 
 const queue = [
-  { seat: 5, cards: [{ id: 'poison', prompt: '选择一名玩家，使其中毒。' }] },
+  { seat: 5, cards: [{ id: 'poison', prompt: '请让玩家指认一名今晚下毒的玩家。' }] },
   { seat: 3, cards: [{ id: 'empathy', prompt: '两名存活邻座中有几名邪恶玩家？' }] },
   { seat: 2, cards: [
-    { id: 'pick', prompt: '选择两名玩家，得知其中是否有恶魔。' },
+    { id: 'pick', prompt: '请让玩家指认两名要占卜的玩家。' },
     { id: 'confirm', prompt: '1 号和 4 号中有恶魔吗？' },
-    { id: 'show', prompt: '待告知的信息' },
+    { id: 'show', prompt: '请告知 2 号 玩家2：1 号和 4 号中有恶魔。' },
   ] },
 ] as const;
 

@@ -109,7 +109,9 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
   const chapters = new Set<string>();
   const roles: string[] = [];
   let sawBallot = false;
-  for (let i = 0; i < 20 && !guide.queryByRole('button', { name: '完成教程' }); i++) {
+  let totalSteps = 0;
+  for (let i = 0; i < 10; i++) {
+    totalSteps += 1;
     const preview = document.querySelector('.game-workspace .game-box--dynamic [data-guest-preview]')!;
     expect(preview.hasAttribute('inert')).toBe(true);
     chapters.add(preview.closest('.game-app')!.getAttribute('data-phase')!);
@@ -119,10 +121,13 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
       expect(preview.querySelector('.action-shell__header')!.textContent).toContain(role.getAttribute('aria-label'));
     }
     if (preview.textContent?.includes('完成计票')) sawBallot = true;
-    fireEvent.click(guide.getByRole('button', { name: '下一步' }));
+    const nextButton = guide.queryByRole('button', { name: '下一步' });
+    if (!nextButton) break;
+    fireEvent.click(nextButton);
   }
+  expect(totalSteps).toBe(6);
   expect([...chapters]).toEqual(['setup', 'night', 'day']);
-  expect([...new Set(roles)]).toEqual(['投毒者', '共情者', '占卜师']);
+  expect([...new Set(roles)]).toEqual(['投毒者', '占卜师']);
   expect(sawBallot).toBe(true);
   fireEvent.click(guide.getByRole('button', { name: '完成教程' }));
   expect(dialog.isConnected).toBe(false);
@@ -142,9 +147,9 @@ it('游客教程只由用户开启，隐藏顶栏入口后仍可从体验说明�
   fireEvent.click(start);
   const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
-  expect(guide.getByRole('heading', { name: '按到场人数安排座位' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '逐一给玩家看身份' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '上一步' }));
-  expect(guide.getByRole('heading', { name: '选一个故事开场' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
   fireEvent.click(screen.getByRole('button', { name: '隐藏新手教程入口' }));
   expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
@@ -155,7 +160,7 @@ it('游客教程只由用户开启，隐藏顶栏入口后仍可从体验说明�
   fireEvent.click(help);
   fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
   const reopened = screen.getByRole('dialog', { name: '新手教程' });
-  expect(within(reopened).getByRole('heading', { name: '选一个故事开场' })).toBeTruthy();
+  expect(within(reopened).getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
   fireEvent(reopened, new Event('cancel', { cancelable: true }));
   expect(reopened.isConnected).toBe(false);
   localStorage.removeItem('ticktale.guest.hideTutorial');
@@ -176,7 +181,7 @@ it('白天从体验说明打开完整演示，退出后保留原来的对局设�
   const requests = reads.length;
   fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
   const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
-  expect(guide.getByRole('heading', { name: '选一个故事开场' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
   fireEvent.click(guide.getByRole('button', { name: '跳过教程' }));
   expect(screen.getByRole('button', { name: '关闭对局设置' })).toBeTruthy();
