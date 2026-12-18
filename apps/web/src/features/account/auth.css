@@ -29,9 +29,6 @@
 .auth-captcha .captcha-image { display: grid; place-items: center; border-radius: 4px; background: #293044; overflow: hidden; }
 .captcha-image img { width: 100%; height: 100%; object-fit: contain; }
 .auth-captcha .refresh-button { height: 46px; padding: 0; }
-.auth-admission-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.auth-admission-tabs .button { flex: 1 1 auto; font-size: .875rem; }
-.auth-admission-tabs .is-active { color: var(--clock-accent); background: var(--surface-raised); border-color: var(--clock-accent); }
 .auth-submit { position: relative; letter-spacing: .08em; }
 .auth-submit:disabled { opacity: .85; }
 .auth-submit > svg:last-child { position: absolute; right: 18px; transition: transform 180ms ease; }
