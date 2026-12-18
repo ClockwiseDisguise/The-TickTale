@@ -2,7 +2,7 @@
 
 [产品流程](live-storytelling.md) · [文案与控件](copy.md) · [接入风险](role-coverage.md) · [现有逐项确认实测](routine-confirmation.md)
 
-以下为建议实现。现有代码链接指向复用位置。新增模式、操作名和状态约定均尚未上线。
+本地首版已接入，尚未发布。以下保留设计和验收目标。参见[开发进度与复查入口](progress.md)、[前端主持会话](../../apps/web/src/features/single-player/live-storytelling/context.tsx)与[服务端代录](../../apps/server/src/application/simulator/live-storytelling/index.ts)。
 
 ## 1　先复用，再补齐缺口
 
@@ -81,7 +81,7 @@
 
 ### 验收表
 
-下表全部是待测场景。按[现有统一标准](../role-interaction-audit-20261215/standard.md)核对。每个案例记一次发动的队列入口数、实际操作数、回看步骤与可见日志摘要。优先补新模式的差异，已充分验证的前置步骤快速走过。
+下表列出验收目标，各场景已覆盖的分支见[开发进度](progress.md)。按[现有统一标准](../role-interaction-audit-20261215/standard.md)核对。每个案例记一次发动的队列入口数、实际操作数、回看步骤与可见日志摘要。优先补新模式的差异，已充分验证的前置步骤快速走过。
 
 | 编号 | 场景与关键预期 | 规范 |
 | --- | --- | --- |
