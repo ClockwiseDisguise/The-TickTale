@@ -120,13 +120,18 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
   .guest-table .game-app:not([data-phase=setup]) .guest-tutorial :is(.guest-tutorial__prefix, button:first-child svg) { display: none; }
   .guest-table .game-app:not([data-phase=setup]) .guest-tutorial button:first-child { padding-inline: 7px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 440px) {
   .guest-table .guest-tutorial button:first-child svg { display: none; }
   .guest-table .guest-tutorial button:first-child { padding-inline: 7px; }
 }
-@media (max-width: 355px) {
+@media (max-width: 395px) {
   .guest-tutorial__prefix { display: none; }
   .guest-table .mobile-room-header__info h1 { font-size: .875rem; }
+}
+@media (max-width: 345px) {
+  .guest-table .guest-tutorial button:first-child { padding-inline: 5px; }
+  .guest-table .game-app .guest-tutorial button:first-child svg { display: block; }
+  .guest-table .guest-tutorial button:first-child > span { display: none; }
 }
 .guest-tour { position: fixed; inset: 0; z-index: 1200; pointer-events: none; overflow: hidden; }
 .guest-tour__ring {
