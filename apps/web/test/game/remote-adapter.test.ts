@@ -1202,7 +1202,7 @@ it('stores the Alchemist corner choice locally and includes it in the final deal
  adapter.dispose?.();
 });
 
-it.each([0, 1])('submits numeric outsider adjustment %i without adding a script preset', async adjustment => {
+it.each([0, 1])('automatically selects and submits outsider adjustment %i without adding a script preset', async adjustment => {
   const adapter = start();
   const initial = live();
   initial.game = null;
@@ -1226,17 +1226,26 @@ it.each([0, 1])('submits numeric outsider adjustment %i without adding a script 
   expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
   expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];
-  await act(async () => {
-    for (const [i, role] of roles.entries()) await adapter.dispatch({ type: 'preset', id: String(i + 1), text: role });
-  });
+  await act(async () => { await adapter.dispatch({ type: 'preset', id: '1', text: roles[0] }); });
   const group = screen.getByRole('radiogroup', { name: '调整外来者数量' });
+  expect(within(group).getByRole('radio', { checked: true }).textContent).toBe('0');
+  await act(async () => {
+    for (const [i, role] of roles.slice(1).entries()) await adapter.dispatch({ type: 'preset', id: String(i + 2), text: role });
+  });
   const distribute = screen.getByRole<HTMLButtonElement>('button', { name: /核对并分发角色/ });
   expect(within(group).getAllByRole('radio').map(button => button.textContent)).toEqual(['0', '+1']);
-  expect(distribute.disabled).toBe(true);
   const pillLabel = adjustment === 0 ? '0' : `+${adjustment}`;
-  fireEvent.click(within(group).getByRole('radio', { name: pillLabel }));
+  expect(within(group).getByRole('radio', { checked: true }).textContent).toBe(pillLabel);
   expect(adapter.getSnapshot().distribution?.target?.outsider).toBe(adjustment);
   expect(distribute.disabled).toBe(false);
+  if (adjustment === 0) {
+    fireEvent.click(within(group).getByRole('radio', { name: '+1' }));
+    act(() => { transport.receive(structuredClone(initial)); });
+    expect(within(group).getByRole('radio', { checked: true }).textContent).toBe('+1');
+    expect(distribute.disabled).toBe(true);
+    fireEvent.click(within(group).getByRole('radio', { name: '0' }));
+    expect(distribute.disabled).toBe(false);
+  }
   act(() => { transport.receive(structuredClone(initial)); });
   expect(within(group).getByRole('radio', { name: pillLabel }).getAttribute('aria-checked')).toBe('true');
   expect(transport.request).not.toHaveBeenCalled();

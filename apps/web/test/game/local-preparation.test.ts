@@ -42,7 +42,22 @@ describe('local preparation boundary', () => {
     expect(draft.inspect().presetCandidates![3]!.roles).not.toContain('villageidiot');
     expect(draft.inspect().readiness.canStart).toBe(true);
   });
-  it('lets a prepared Alchemist Godfather select an adjustment and clears it when changing ability', () => {
+  it('matches the Godfather adjustment to a five-seat roster even when -1 floors at zero', () => {
+    const snapshot = lobby(5);
+    snapshot.setup.script!.roles = ['washerwoman', 'investigator', 'butler', 'godfather', 'imp'];
+    const draft = createPreparationDraft(snapshot);
+    draft.preset(4, 'godfather');
+    expect(draft.inspect().rolePresets[0]?.outsiderAdjustment).toBe(-1);
+    draft.preset(1, 'washerwoman');
+    draft.preset(2, 'investigator');
+    draft.preset(3, 'butler');
+    draft.preset(5, 'imp');
+    expect(draft.inspect().distribution).toMatchObject({ current: { outsider: 1 }, target: { outsider: 1 } });
+    expect(draft.submission().rolePresets[3]).toEqual({ seat: 4, role: 'godfather', outsiderAdjustment: 1 });
+    draft.preset(3);
+    expect(draft.inspect().rolePresets.find(preset => preset.seat === 4)?.outsiderAdjustment).toBe(-1);
+  });
+  it('automatically adjusts a prepared Alchemist Godfather and clears it when changing ability', () => {
     const snapshot = lobby(6);
     snapshot.setup.script!.roles = ['alchemist', 'godfather', 'xaan', 'baron', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp', 'butler', 'saint'];
     const draft = createPreparationDraft(snapshot, { seatCount: 6, script: snapshot.setup.script!,
@@ -50,9 +65,10 @@ describe('local preparation boundary', () => {
       rolePresets: ['alchemist', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({
         seat: i + 1, role, ...(i === 0 ? { choices: { ability: 'godfather' } } : {}),
       })) });
-    expect(draft.inspect().rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1] });
-    draft.outsiderAdjustment(1, -1);
+    expect(draft.inspect().rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1], outsiderAdjustment: -1 });
     expect(draft.inspect().readiness.canStart).toBe(true);
+    draft.outsiderAdjustment(1, 1);
+    expect(draft.inspect().readiness.canStart).toBe(false);
     draft.choice(1, 'ability', 'baron');
     expect(draft.read().rolePresets[0]).not.toHaveProperty('outsiderAdjustment');
   });

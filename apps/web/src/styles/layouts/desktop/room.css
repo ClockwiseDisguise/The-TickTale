@@ -167,6 +167,7 @@
 .game-app .field input, .game-app .field textarea, .game-app .field select { min-height: 42px; padding: 8px 10px; line-height: 1.5; }
 .settings-panel > .game-section:first-of-type { padding-top: 0; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
+.settings-panel .allocation-counts + .outsider-adjust-bar { margin-top: 12px; }
 .game-section > :last-child:not(dialog) { margin-bottom: 0; }
 .action-card .game-stack { gap: 12px; }
 .game-app .action-card.game-stack > :is(.selection-choice, .information-tokens) { margin-block: 0; }

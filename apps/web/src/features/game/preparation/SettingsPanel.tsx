@@ -1,6 +1,6 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { CompactGroup } from '../../../shared/ui/CompactControls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { useGuestExit } from '../../single-player/guest';
@@ -17,31 +17,7 @@ import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
 import { ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 import { playerName } from '../text/playerName';
-
-type OutsiderAdjustmentItem = NonNullable<RoomSnapshot['outsiderAdjustments']>[number];
-interface MergedOutsiderOption {
-  total: number;
-  assignments: { seat: number; value: number }[];
-}
-
-function mergeOutsiderOptions(items: readonly OutsiderAdjustmentItem[]): MergedOutsiderOption[] {
-  if (!items.length) return [];
-  let combos: { total: number; assignments: { seat: number; value: number }[] }[] = [{ total: 0, assignments: [] }];
-  for (const item of items) {
-    const next: typeof combos = [];
-    for (const combo of combos) {
-      for (const option of item.options) {
-        next.push({ total: combo.total + option, assignments: [...combo.assignments, { seat: item.seat, value: option }] });
-      }
-    }
-    combos = next;
-  }
-  const byTotal = new Map<number, MergedOutsiderOption>();
-  for (const combo of combos) {
-    if (!byTotal.has(combo.total)) byTotal.set(combo.total, combo);
-  }
-  return [...byTotal.values()].sort((a, b) => a.total - b.total);
-}
+import { mergeOutsiderOptions, type MergedOutsiderOption } from './outsiderAdjustments';
 
 function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
   snapshot: RoomSnapshot;
@@ -53,33 +29,14 @@ function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
   const allSelected = items.length > 0 && items.every(item => item.value !== undefined);
   const appliedSum = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
   const activeTotal = allSelected ? appliedSum : undefined;
-  const currentOutsiders = snapshot.distribution?.current?.outsider;
-  const targetOutsiders = snapshot.distribution?.target?.outsider;
-  const lastSnapKey = useRef<string | undefined>(undefined);
 
   const applyOption = (option: MergedOutsiderOption) => {
+    if (activeTotal === option.total) return;
+    // Pin the whole combination, including seats that matched their automatic value.
     for (const { seat, value } of option.assignments) {
-      const current = items.find(item => item.seat === seat)?.value;
-      if (current !== value) {
-        send({ type: 'outsiderAdjustment', id: String(seat), value });
-      }
+      send({ type: 'outsiderAdjustment', id: String(seat), value });
     }
   };
-
-  // Auto-snap to the matching legal delta when the storyteller places/changes outsiders directly.
-  useEffect(() => {
-    if (disabled || !merged.length || currentOutsiders === undefined || targetOutsiders === undefined) return;
-    const baseOutsiders = targetOutsiders - appliedSum;
-    const neededDelta = currentOutsiders - baseOutsiders;
-    const snapKey = `${items.map(i => `${i.seat}:${i.options.join(',')}`).join('|')}@${currentOutsiders}`;
-    if (lastSnapKey.current === snapKey) return;
-    lastSnapKey.current = snapKey;
-    if (activeTotal === neededDelta) return;
-    const match = merged.find(option => option.total === neededDelta);
-    if (match && allSelected) {
-      applyOption(match);
-    }
-  }, [disabled, merged, currentOutsiders, targetOutsiders, appliedSum, activeTotal, allSelected, items]);
 
   if (!merged.length) return null;
 

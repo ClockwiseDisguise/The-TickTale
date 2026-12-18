@@ -108,8 +108,11 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
       if (presets) draft.rolePresets = presets;
     },
     submission(): StartConfigurationDto {
-      if (!inspect().readiness.canStart || !draft.script) throw new Error('请先完成开场检查');
-      return structuredClone({ seatCount: draft.seatCount, script: draft.script, times: draft.times, rolePresets: draft.rolePresets });
+      const { readiness, rolePresets } = inspect();
+      if (!readiness.canStart || !draft.script) throw new Error('请先完成开场检查');
+      return structuredClone({ seatCount: draft.seatCount, script: draft.script, times: draft.times,
+        rolePresets: rolePresets.map(({ requirements: _, outsiderAdjustmentOptions: __, ...preset }) => preset),
+      });
     },
   };
 }

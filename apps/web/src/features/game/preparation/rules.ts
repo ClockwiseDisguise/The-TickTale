@@ -2,6 +2,7 @@ import { createCharacterRegistry, officialCharacters } from '@ticktale/character
 import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
 import type { CharacterRegistry, SetupPreset } from '@ticktale/core';
 import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from '@ticktale/protocol';
+import { mergeOutsiderOptions } from './outsiderAdjustments';
 
 export interface PreparationDraft {
   seatCount: number;
@@ -45,15 +46,42 @@ export function prunePreparationChoices(draft: PreparationDraft, registry: Chara
   });
 }
 
+function resolveOutsiderAdjustments(draft: PreparationDraft, registry: CharacterRegistry, current: number) {
+  const presets = preparationChoices(draft, registry);
+  const pending = presets.flatMap(({ seat, outsiderAdjustment, outsiderAdjustmentOptions }) =>
+    outsiderAdjustment === undefined && outsiderAdjustmentOptions ? [{ seat, options: outsiderAdjustmentOptions }] : []);
+  const targetFor = (roles: SetupPreset[]) => expectedSetupCompositionForSeats(draft.seatCount, roles, registry, draft.script?.roles);
+  if (!pending.length) return { rolePresets: presets, target: targetFor(presets) };
+
+  // Fixed modifiers and the zero floor make subtracting a delta from the target unreliable.
+  const options = mergeOutsiderOptions(pending).sort((a, b) => Math.abs(a.total) - Math.abs(b.total));
+  let best: { rolePresets: typeof presets; target: ReturnType<typeof targetFor> } | undefined;
+  let distance = Infinity;
+  for (const { assignments } of options) {
+    const rolePresets = presets.map(preset => {
+      const assignment = assignments.find(item => item.seat === preset.seat);
+      return assignment ? { ...preset, outsiderAdjustment: assignment.value } : preset;
+    });
+    const target = targetFor(rolePresets);
+    const gap = target ? Math.abs(target.outsider - current) : Infinity;
+    if (!best || gap < distance) {
+      best = { rolePresets, target };
+      distance = gap;
+      if (gap === 0) break;
+    }
+  }
+  return best ?? { rolePresets: presets, target: null };
+}
+
 export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
   const { script, seatCount } = draft;
   const seats = Array.from({ length: seatCount }, (_, i) => i + 1);
-  const rolePresets = preparationChoices(draft, registry);
   const current = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
-  for (const preset of rolePresets) {
+  for (const preset of draft.rolePresets) {
     const team = registry.get(preset.role)?.team;
     if (team && team in current) current[team as keyof typeof current]++;
   }
+  const { rolePresets, target } = resolveOutsiderAdjustments(draft, registry, current.outsider);
   const allSeatsPreset = rolePresets.length === seatCount && seats.every(seat => rolePresets.some(preset => preset.seat === seat));
   const validation = script && allSeatsPreset ? validateSetup({ script, seats: rolePresets,
     setupChoices: new Map(rolePresets.map(preset => [preset.seat, preset.choices ?? {}])),
@@ -69,10 +97,11 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
   };
   readiness.canStart = readiness.scriptSelected && readiness.seatCountInRange && readiness.allSeatsOccupied && readiness.allSeatsPreset && readiness.assignmentValid;
   const feasibleRoles = script ? feasibleSetupRoles(script, seatCount, registry) : new Set<string>();
+  // Only manual choices constrain the next seat. Automatic choices follow the roster.
   const presetCandidates = seats.map(seat => ({ seat, roles: script
-    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: rolePresets })] : [] }));
+    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets })] : [] }));
   return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
-    distribution: { current, target: expectedSetupCompositionForSeats(seatCount, rolePresets, registry, script?.roles) },
+    distribution: { current, target },
     setupIssues: [...validation?.issues ?? []],
     pendingChoices: rolePresets.flatMap(preset => [
       ...preset.requirements.filter(item => !item.value && !registry.get(preset.role)?.setup?.requirements?.find(rule => rule.id === item.id)?.optional)
