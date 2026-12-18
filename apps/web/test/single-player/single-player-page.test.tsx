@@ -197,13 +197,14 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   const heading = await screen.findByRole('heading', { name: '说书辅助 · 游客' });
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
   expect(heading.closest('.room-heading__identity')?.nextElementSibling).toBe(switcher);
-  const light = within(switcher).getByRole('radio', { name: '浅色' });
-  const dark = within(switcher).getByRole('radio', { name: '深色', checked: true });
+  const light = within(switcher).getByRole('radio', { name: '浅色', checked: true });
+  const dark = within(switcher).getByRole('radio', { name: '深色' });
+  fireEvent.click(dark);
+  expect(within(switcher).getByRole('radio', { checked: true })).toBe(dark);
+  expect(localStorage.getItem('ticktale.theme')).toBe('dark');
   fireEvent.click(light);
   expect(within(switcher).getByRole('radio', { checked: true })).toBe(light);
   expect(localStorage.getItem('ticktale.theme')).toBe('light');
-  fireEvent.click(dark);
-  expect(localStorage.getItem('ticktale.theme')).toBe('dark');
   localStorage.removeItem('ticktale.theme');
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   expect(screen.getByRole('searchbox', { name: '搜索角色' })).toBeTruthy();

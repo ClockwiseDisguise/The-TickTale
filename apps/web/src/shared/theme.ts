@@ -5,7 +5,7 @@ export const theme = createPreference<Theme>({
   key: 'ticktale.theme',
   event: 'ticktale:theme',
   isValid: (value): value is Theme => value === 'light' || value === 'dark',
-  fallback: 'dark',
+  fallback: 'light',
 });
 
 export function applyTheme() {

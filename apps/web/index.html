@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -7,7 +7,7 @@
     <script>
       // 在样式表加载前恢复外观，避免刷新时短暂显示另一套主题。
       try {
-        if (localStorage.getItem('ticktale.theme') === 'light') document.documentElement.dataset.theme = 'light';
+        if (localStorage.getItem('ticktale.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
         if (localStorage.getItem('ticktale.reduce-motion') === 'on') document.documentElement.dataset.reduceMotion = 'true';
       } catch {}
     </script>
