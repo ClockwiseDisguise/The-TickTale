@@ -1,0 +1,83 @@
+/* Local layout comparison only. Keep the same shell, type and tokens as live play. */
+body:has(.choice-study) { overflow: auto; }
+main.choice-study.single-player-layout, .choice-study .game-app[data-sky] {
+  display: block; height: auto; min-height: 100dvh; padding: 0; overflow: visible;
+}
+.choice-study .game-app[data-sky] {
+  background: radial-gradient(ellipse at top, #31383b, #1d2226 80%);
+}
+.study-column { width: min(100% - 30px, clamp(440px, 36vw, 600px)); margin: auto; padding: clamp(12px, 7dvh, 80px) 0; }
+.study-column nav { display: flex; border-bottom: 1px solid #766749; }
+.study-column nav button {
+  flex: 1; color: #e3dbc5; padding: 12px 0; font: inherit; background: none; border: none; border-bottom: 3px solid transparent;
+}
+.study-column nav button[aria-pressed="true"] { border-color: #e9c474; color: #ffe5a5; }
+.study-options, .study-options label { display: flex; align-items: center; gap: 6px; }
+.study-options { justify-content: space-between; min-height: 52px; }
+.study-options, .study-note { color: #cfc7b8; font-size: .875rem; }
+.study-note { margin: 16px 0 0; text-align: center; }
+.study-options input { accent-color: #e9c474; }
+.choice-study .study-column .action-card.action-shell .information-plan__slot-row .information-card__items {
+  justify-content: space-evenly; gap: 4px;
+}
+.choice-study .study-column .action-card.action-shell .information-plan__slot-row .information-card__item {
+  flex: 1 1 0; min-width: 0; gap: 4px;
+}
+.choice-study .study-column .action-card.action-shell .study-rows .information-token {
+  --information-token-size: min(100cqi, clamp(48px, var(--row-height) - 36px, 58px));
+}
+.study-rows { --row-height: 50cqh; }
+.choice-study .study-rows .information-plan__slot-row {
+  min-height: var(--row-height); align-content: center; grid-auto-flow: row; gap: 6px;
+  padding: 5px 0; scroll-snap-align: start;
+}
+.study-rows .information-plan__slot-row + .information-plan__slot-row {
+  border-top: 1px solid color-mix(in srgb, var(--line) 46%, transparent);
+}
+.study-recipient { display: flex; justify-content: center; gap: 8px; font-size: .875rem; font-weight: 600; text-align: center; }
+.choice-study .study-column .study-scroll.action-shell > .action-shell__choice.game-stack {
+  container: choice / size;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain;
+  scroll-snap-type: y proximity; scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin; scrollbar-color: var(--gold-soft) transparent; padding-block: 0;
+}
+.choice-study .study-scroll .action-shell__choice:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@container choice (width >= 350px) {
+  .choice-study .study-rows .information-plan__slot-row:has(.study-recipient) {
+    grid-template-columns: 1fr 3fr; align-items: center;
+  }
+  .study-recipient { flex-direction: column; gap: 4px; }
+}
+@container choice (height >= 270px) {
+  .study-rows:not(:has(.study-recipient)) { --row-height: calc(100cqh / 3); }
+}
+@container choice (width >= 350px) and (height >= 270px) {
+  .study-rows { --row-height: calc(100cqh / 3); }
+}
+@media (min-width: 901px) {
+  .choice-study .study-column .study-scroll.action-card.action-shell {
+    height: clamp(388px, min(100dvh - 380px, 50dvh + 8px), 520px);
+  }
+  .choice-study .study-column .study-scroll.action-card.action-shell > .action-shell__choice.game-stack {
+    flex: 1 1 0; min-height: 0; padding-block: 0;
+  }
+}
+@media (max-width: 900px) {
+  .study-column { width: min(100% - 30px, 480px); padding: 14px 0; }
+  .study-options { min-height: 44px; }
+  .study-column nav button { font-size: .9375rem; }
+}
+/* On short screens or for tall batches use the shell's empty effects space.
+   Actual effects retain their own row and never scroll with the choices. */
+@media (max-width: 900px) {
+  .choice-study .study-batches { --empty-display: none; --choice-end: 5; --choice-size: auto; }
+}
+@media (max-width: 600px) and (max-height: 692px) {
+  .choice-study .study-scroll { --empty-display: none; --choice-end: 5; --choice-size: auto; }
+}
+@media (max-width: 900px) {
+  .choice-study .study-scroll .action-shell__effects--empty { display: var(--empty-display, grid); }
+  .choice-study .study-column .study-scroll:has(.action-shell__effects--empty) > .action-shell__choice.game-stack {
+    grid-row-end: var(--choice-end, 4); height: var(--choice-size, var(--action-choice-height));
+  }
+}
