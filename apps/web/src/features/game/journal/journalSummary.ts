@@ -3,7 +3,7 @@ import { verdictReasonText } from '@ticktale/characters/journal-text';
 import { journalRoleName } from './journalRendering';
 import { journalReaders, rolesAt, teamRecognitionText } from './journalOpening';
 import {
-  abilityNames, abilityLabel, artistAnswerLabel, changedStatus, combinedChoicesClause, compactEntry,
+  abilityNames, abilityLabel, artistAnswerLabel, assignmentChoices, changedStatus, combinedChoicesClause, compactEntry,
   factionName, informationText, groupAnswer, joinList, joinNames, joinSubjects, registrationClause,
   seatName, seatShowsRole, selfProtection, sentence, subject, voteSettledText, type JournalReader,
 } from './summaryText';
@@ -652,8 +652,11 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
       }
     }
     if (start?.abilityKey === 'assignMinions' && assignments.length && result?.outcome === 'effective') {
-      const details = assignments.map(change => `${seatName(change.seat, reader)}由${journalRoleName(change.before)}变为${journalRoleName(change.after)}`);
-      return `${subject(actorSeat, start.role, reader)}分配爪牙，${details.join('，')}。`;
+      const details = assignments.map(change => {
+        const prior = seatShowsRole(reader, change.seat, change.before) ? '' : `由${journalRoleName(change.before)}`;
+        return `${seatName(change.seat, reader)}${prior}变为${journalRoleName(change.after)}`;
+      });
+      return `${subject(actorSeat, start.role, reader)}指定爪牙，${details.join('，')}。`;
     }
     const grants = eventsOf(entries, 'information.received').flatMap(item => item.actualMessage.type === 'abilityGrant'
       ? [{ ...item.actualMessage, seat: item.recipientSeat }] : []);
@@ -1154,6 +1157,25 @@ function foldActionOutcomes(rows: JournalSummary[]): JournalSummary[] {
   return output;
 }
 
+/** Deferred setup deals in seat order, outside the originating action. Before
+ * the night commits, the host sees only the indexed choices and deliveries.
+ * Require an exact match and consume each recipient at most once. */
+function matchesAssignmentReceipt(previous: JournalSummary, current: JournalEntry) {
+  const { event, actionId } = current;
+  if (current.day !== 0 || current.phase !== 'night' || event.type !== 'information.received'
+    || event.channel !== 'setup' || event.actualMessage.type !== 'identity' || event.actualMessage.alignment !== 'evil') return false;
+  const entries = previous.entries;
+  const source = entries[0]?.actionId;
+  if (!source || actionId && actionId !== source
+    || eventsOf(entries, 'information.received').some(item => item.recipientSeat === event.recipientSeat)) return false;
+  const { recipientSeat, actualMessage } = event;
+  const result = eventOf(entries, 'action.resolved');
+  if (result) return result.abilityKey === 'assignMinions' && result.outcome === 'effective'
+    && eventsOf(entries, 'identity.changed').some(change => change.seat === recipientSeat && change.after === actualMessage.role);
+  const plan = assignmentChoices(eventsOf(entries, 'choice.made'));
+  return !!plan && plan.roles.length === plan.seats.length && plan.roles[plan.seats.indexOf(recipientSeat)] === actualMessage.role;
+}
+
 function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => JournalReader, history: readonly JournalEntry[]): JournalSummary[] {
   const combined: JournalSummary[] = [];
   for (const row of rows) {
@@ -1212,10 +1234,7 @@ function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => 
       continue;
     }
 
-    if (reader.storyteller && event.type === 'information.received' && event.actualMessage.type === 'identity'
-      && previous.entries.some(item => item.event.type === 'action.started' && item.event.abilityKey === 'assignMinions')
-      && previous.entries.some(item => item.event.type === 'identity.changed' && item.event.seat === event.recipientSeat
-        && event.actualMessage.type === 'identity' && item.event.after === event.actualMessage.role)) {
+    if (reader.storyteller && row.entries.length === 1 && matchesAssignmentReceipt(previous, current)) {
       combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
       continue;
     }
@@ -1542,6 +1561,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
     const hasGameStart = history.some(entry => entry.event.type === 'game.started');
     for (const entry of history) {
       if (entry.day > 0 || entry.event.type === 'phase.changed'
+        || (entry.event.type === 'choice.made' && entry.event.choiceOperation === 'assign')
         || ((!hasGameStart || openingIdentities.size > 0) && (entry.event.type === 'action.started' || entry.event.type === 'identity.changed'))) break;
       if (!entry.actionId && entry.event.type === 'information.received' && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity') {
         if (seenSeats.has(entry.event.recipientSeat)) break;

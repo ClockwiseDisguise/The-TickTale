@@ -54,7 +54,7 @@ export function GroupRecording({ action, snapshot, begin, now, send }: Selection
   const summary = choosingSide && side ? decision.options!.map(o =>
     o.label + ' ' + entries.filter(row => row.value === o.id).length + ' 人').join('，') : '';
   const missing = entries.filter(row => row.value === null).length;
-  const prompt = counting ? group.deadlineAt ? '请在倒数结束时保持指向。' : '准备好后开始倒数。'
+  const prompt = counting ? group.deadlineAt ? '请让玩家在倒数结束前保持指向。' : '准备好后开始倒数，请玩家在倒数结束前指向目标。'
     : byTarget ? '请选择被指认者，再记录指向他的玩家。'
     : choosingSide ? '请选择要记录的一方。' : decision.prompt;
   const source = 'queue' in snapshot && action.actionId ? snapshot.queue.find(item =>

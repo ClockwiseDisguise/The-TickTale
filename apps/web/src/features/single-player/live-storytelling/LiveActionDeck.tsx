@@ -1,13 +1,21 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ActionDeckView, type ActionDeckProps } from '../../game/actions/ActionDeck';
 import { useActionDeck } from '../../game/actions/useActionDeck';
 import type { NightAction } from '../../game/model';
 import { useLive } from './context';
 
+const LiveShownDeliveries = createContext<ReadonlySet<string> | undefined>(undefined);
+
 function deliveryKey(action?: NightAction) {
   if (action?.cardStage !== 'delivered' || !action.cardRecipientId || action.content?.type !== 'information') return;
   return action.parallelDeliveries?.map(row => row.information.id).join('|') ?? action.information?.id ?? action.id;
+}
+
+export function useLiveDeliveryShown(action?: NightAction): boolean {
+  const shown = useContext(LiveShownDeliveries);
+  const key = deliveryKey(action);
+  return !!shown && !!key && shown.has(key);
 }
 
 /** The server can finish several actions in one update. Only the host advances past a display. */
@@ -42,7 +50,9 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
     aria-label="下一步" title={nextLabel ? `下一步 · ${nextLabel}` : '下一步'}>
     下一步<ChevronRight size={15} aria-hidden="true" />{nextLabel && <span>{nextLabel}</span>}
   </button>;
-  return <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"
-    returnHint={pending.length ? '有信息待你展示' : props.returnHint}
-    footerControls={selected?.delivery ? nextButton : undefined} />;
+  return <LiveShownDeliveries.Provider value={shown}>
+    <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"
+      returnHint={pending.length ? '有信息待你展示' : props.returnHint}
+      footerControls={selected?.delivery ? nextButton : undefined} />
+  </LiveShownDeliveries.Provider>;
 }

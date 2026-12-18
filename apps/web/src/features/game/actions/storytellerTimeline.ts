@@ -126,7 +126,7 @@ export function composeStorytellerTimeline(actions: readonly NightAction[], seat
       // decision. Its role record has no question of its own.
       const pairedRole = !questionKind(action) && !questionType(action) && action.stage === 'complete'
         && action.content?.type === 'selection' && action.roleTargets.length === 1 && !action.targets.length
-        && targetThenRole.has(action.roleId) && current?.choice === 'choosePlayer'
+        && (targetThenRole.has(action.roleId) || action.choiceOperation === 'assign') && current?.choice === 'choosePlayer'
         && current.action.stepIndex! + 1 === action.stepIndex;
       const kind = pairedRole ? 'choose' : questionKind(action);
       const type = pairedRole ? 'chooseRole' : questionType(action);

@@ -97,10 +97,11 @@ interface ProjectionInput {
   error: string | undefined;
   commandFailure?: number;
   now: () => number;
+  liveStorytelling?: boolean;
 }
 
 export function projectSnapshot({
-  latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, accepted, journal, connectionState, busy, error, commandFailure, now,
+  latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, accepted, journal, connectionState, busy, error, commandFailure, now, liveStorytelling = false,
 }: ProjectionInput): RoomSnapshot {
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
     id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
@@ -122,7 +123,7 @@ export function projectSnapshot({
     const sourceRole = !isStoryteller && decision.grantedByOther ? game.self?.role : decision.roleId ?? game.players.find(player => player.seat === actorSeat)?.role ?? game.self?.role ?? undefined;
     const disguise = historicalDisplayRole(actorSeat);
     const role = uiRole((sourceRole === 'drunk' || sourceRole === 'marionette') && disguise && game.lifecycle !== 'starting' ? disguise : sourceRole ?? undefined);
-    const bluffs = decision.type === 'bluffs';
+    const bluffs = decision.type === 'bluffs' && !decision.bluffRecipients;
     const selectedBluffs = drafts.bluffs[decision.id];
     const reference = asRecord(decision.reference);
     const recognition = decision.type === 'recognition';
@@ -198,7 +199,7 @@ export function projectSnapshot({
     };
   });
   const information = viewer === 'player' && game ? ownInformationEntries(journal.entries, selfSeat).map(entry => informationReceipt(entry, journal.epoch, name)) : [];
-  const nativeActions = game?.actionCards !== undefined && viewer !== 'spectator' ? projectActionCards(game, viewer, actionFor, uiRole, name, submitted, accepted) : undefined;
+  const nativeActions = game?.actionCards !== undefined && viewer !== 'spectator' ? projectActionCards(game, viewer, actionFor, uiRole, name, submitted, accepted, liveStorytelling) : undefined;
   const pendingActions = nativeActions?.filter(action => action.decision) ?? game?.decisions.map(decision => actionFor(decision, game)) ?? [];
   const history: NightAction[] = nativeActions?.filter(action => !action.decision) ?? (game?.actions ?? []).map(summary => ({
     id: summary.id, actorId: String(summary.actorSeat),
@@ -208,7 +209,7 @@ export function projectSnapshot({
     stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
     targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
     eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,
-    result: summary.state === 'received' ? '本夜信息已送达。' : summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
+    result: summary.state === 'received' ? (liveStorytelling ? '本夜信息已告知。' : '本夜信息已送达。') : summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
   }));
   const placed = new Set<string>();
   const legacyQueue = history.filter(action => action.round === round).flatMap(action => {

@@ -554,7 +554,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
       : action.decision?.information?.shape === 'role' ? action.decision.information.roles.map(id => snapshot.roles.find(role => role.id === id)?.icon ?? id)
       : action.decision?.registration?.allowed.flatMap(option => option.role ? [snapshot.roles.find(role => role.id === option.role)?.icon ?? option.role] : []) ?? []);
     const bounds = action.decision;
-    const pureChoice = bounds && ['choosePlayer', 'chooseRole', 'bluffs'].includes(bounds.type);
+    // An assignment has several pairs, but each picker edits just one cell.
+    const pureChoice = bounds && !bounds.roleAssignments && !bounds.fixedRoles && !bounds.roleSets && !bounds.bluffRecipients && ['choosePlayer', 'chooseRole', 'bluffs'].includes(bounds.type);
     const count = pureChoice ? bounds.max : selection.count;
     const min = pureChoice ? bounds.min : selection.min;
     const allowedCounts = pureChoice ? bounds.allowedCounts : selection.allowedCounts;

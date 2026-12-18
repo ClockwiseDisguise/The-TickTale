@@ -193,7 +193,7 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
     return `${who}放弃了本次选择`;
   }
   if ('role' in event.selection) {
-    const selectedRole = journalRoleName(event.selection.role);
+    const selectedRole = joinList([event.selection.role, ...event.selection.additionalRoles ?? []].map(id => journalRoleName(id)));
     if (roleName === '哲学家') return `${who}选择获得${selectedRole}的能力`;
     if (roleName === '侍臣') return `${who}选择使${selectedRole}醉酒`;
     return `${who}选择了${selectedRole}`;
@@ -204,15 +204,47 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   return playerChoiceVerb(roleName, targets, who);
 }
 
+type Choice = Extract<JournalEvent, { type: 'choice.made' | 'choice.passed' }>;
+
+/** One action may restart after an illegal allocation. Indexes always refer to
+ * the latest target list, never to the order in which identities are sent. */
+export function assignmentChoices(choices: readonly Choice[]) {
+  const at = choices.findLastIndex(item => item.type === 'choice.made' && item.choiceOperation === 'assign' && 'seats' in item.selection);
+  const first = choices[at];
+  if (first?.type !== 'choice.made' || !('seats' in first.selection) || !first.selection.seats.length
+    || !choices.every(item => item.choiceOperation === 'assign' && item.chooserSeat === first.chooserSeat && item.displayRole === first.displayRole)) return;
+  const seats = first.selection.seats;
+  const roles: string[] = [];
+  for (const item of choices.slice(at + 1)) {
+    if (item.type !== 'choice.made' || !('role' in item.selection)
+      || item.choiceIndex !== roles.length + 1 || item.choiceTotal !== seats.length) return;
+    roles.push(item.selection.role);
+  }
+  return { seats, roles };
+}
+
 /** Merges multi-step choices (e.g. Gambler/Cerenovus/Pit-Hag player+role, or Shabaloth/Po sequential targets) into one clause. */
 export function combinedChoicesClause(
-  choices: readonly Extract<JournalEvent, { type: 'choice.made' | 'choice.passed' }>[],
+  choices: readonly Choice[],
   reader: JournalReader,
   actorOverride?: string,
 ): string | undefined {
   if (!choices.length) return undefined;
-  if (choices.length === 1) return choiceText(choices[0]!, reader, actorOverride);
   const first = choices[0]!;
+  if (first.choiceOperation === 'assign') {
+    const plan = assignmentChoices(choices);
+    if (plan) {
+      const who = actorOverride ?? subject(first.chooserSeat, first.displayRole, reader);
+      const { seats, roles } = plan;
+      if (seats.every((seat, i) => roles[i] && seatShowsRole(reader, seat, roles[i]!)))
+        return `${who}指定${joinNames(seats, reader)}为爪牙`;
+      const pairs = roles.map((role, i) => `${seatName(seats[i]!, reader)}为${journalRoleName(role)}`);
+      const rest = seats.slice(roles.length);
+      if (rest.length) pairs.push(`${joinNames(rest, reader)}为爪牙`);
+      return `${who}指定${pairs.join('，')}`;
+    }
+  }
+  if (choices.length === 1) return choiceText(first, reader, actorOverride);
   const sameChooser = choices.every(item => item.chooserSeat === first.chooserSeat && item.displayRole === first.displayRole);
   if (!sameChooser || choices.some(item => item.choiceContext)) return choices.map(item => sentence(choiceText(item, reader))).join('');
   const who = actorOverride ?? subject(first.chooserSeat, first.displayRole, reader);
@@ -260,10 +292,11 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
   if (typeof answer === 'boolean') return answer ? '是' : '否';
   if (typeof answer === 'string') return journalRoleName(answer);
   if (typeof answer === 'number') return String(answer);
-  if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : journalRoleName(value)).join('、') || '未选择';
+  if (Array.isArray(answer)) return answer.map(value => typeof value === 'number' ? name(value) : Array.isArray(value) ? value.map(id => journalRoleName(id)).join('、') : journalRoleName(value)).join('、') || '未选择';
   if ('message' in answer) return informationText(answer.message, undefined, reader);
   if ('planId' in answer) return '已确认本次信息方案';
   if ('type' in answer) return informationText(answer, undefined, reader);
+  if ('seat' in answer && 'role' in answer) return `${name(answer.seat)}获得${journalRoleName(answer.role)}的能力`;
   const teams = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇角色' };
   return ['role' in answer && answer.role && journalRoleName(answer.role), 'team' in answer && answer.team && teams[answer.team], 'alignment' in answer && answer.alignment && factionName(answer.alignment)].filter(Boolean).join('、') || '未指定身份';
 }

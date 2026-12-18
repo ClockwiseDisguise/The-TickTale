@@ -28,8 +28,21 @@ const copy = {
   'navigation.current.phase': '回到当前阶段',
 } as const;
 
+const liveCopy: Partial<Record<ActionCopyKey, string>> = {
+  'player.sending': '正在记录…',
+  'player.accepted': '已记录',
+  'player.content.accepted': '已记录',
+  'player.information.delivered': '已告知',
+  'host.wait.player': '待{actor}选择',
+  'host.wait.submit': '待记录选择',
+  'host.information.submit': '确认信息',
+  'history.sent': '已告知',
+  'host.delivery.pending': '待告知',
+};
+
 export type ActionCopyKey = keyof typeof copy;
 /** Variables must already belong to the viewer's authorized projection. */
-export function formatActionCopy(key: ActionCopyKey, variables: Record<string, string | number> = {}): string {
-  return copy[key].replace(/\{(\w+)\}/g, (_, name: string) => String(variables[name] ?? ''));
+export function formatActionCopy(key: ActionCopyKey, variables: Record<string, string | number> = {}, live = false): string {
+  const template = (live ? liveCopy[key] : undefined) ?? copy[key];
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(variables[name] ?? ''));
 }

@@ -167,15 +167,17 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
 }
 
 /** A ruling may contain the chosen message before the recipient actually receives it. */
-export function storytellerInformationState(action: NightAction): {
+export function storytellerInformationState(action: NightAction, live = false): {
   delivered: boolean;
-  footer: '尚未发送' | '等待送达' | '已发送';
+  footer: '尚未发送' | '等待送达' | '已发送' | '待确认' | '待告知' | '已告知';
   fallbackPrompt: string;
 } | undefined {
   if (!action.information && action.content?.type !== 'information') return undefined;
-  if (action.cardStage === 'delivered') return { delivered: true, footer: '已发送', fallbackPrompt: '已发送的信息：' };
-  if (action.cardStage && ['accepted', 'settled', 'completed'].includes(action.cardStage)) {
-    return { delivered: false, footer: '等待送达', fallbackPrompt: '待送达的信息：' };
+  if (action.cardStage === 'delivered') {
+    return { delivered: true, footer: live ? '已告知' : '已发送', fallbackPrompt: live ? '已告知的信息：' : '已发送的信息：' };
   }
-  return { delivered: false, footer: '尚未发送', fallbackPrompt: '待发送的信息：' };
+  if (action.cardStage && ['accepted', 'settled', 'completed'].includes(action.cardStage)) {
+    return { delivered: false, footer: live ? '待告知' : '等待送达', fallbackPrompt: live ? '待告知的信息：' : '待送达的信息：' };
+  }
+  return { delivered: false, footer: live ? '待确认' : '尚未发送', fallbackPrompt: live ? '待告知的信息：' : '待发送的信息：' };
 }

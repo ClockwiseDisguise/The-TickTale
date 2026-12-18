@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { Moon, Send } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
@@ -10,14 +11,15 @@ import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { ActionFrame, DeliveryLabel } from './ActionFrame';
 
 export function PairInformationAction({ action, snapshot, host, begin, send, now }: { action: NightAction; snapshot: RoomSnapshot; host: boolean; begin: BeginSelection; send: SendCommand; now?: RoomTime }) {
+  const live = useLive();
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked || snapshot.paused;
   const choice = action.informationChoice;
   const role = roleById(action.roleId);
   const noneLabel = action.roleId === 'Librarian' ? '没有外来者在场' : action.roleId === 'Investigator' ? '没有爪牙在场' : '没有镇民在场';
   if (host && choice && submission.submitted) return <ActionFrame action={action} snapshot={snapshot} now={now} submitted className="pair-information-action">
-    {choice.noneSelected ? <InformationCard label="已提交信息" description={noneLabel} /> :
-      <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label="已提交信息" />}
+    {choice.noneSelected ? <InformationCard label={live ? '已确认信息' : '已提交信息'} description={noneLabel} /> :
+      <ChoiceResultCard playerIds={choice.players.filter((id): id is string => id !== null)} roleIds={choice.roleId ? [choice.roleId] : []} seats={snapshot.seats} label={live ? '已确认信息' : '已提交信息'} />}
   </ActionFrame>;
   const footer = host && action.stage === 'decision' && choice && <button className="button button--primary button--wide" data-selection-submit disabled={!choice.ready || blocked} onClick={() => submission.submit(() => send({ type: 'resolve', actionId: action.id }))}><Send size={16} /><DeliveryLabel /></button>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} className="pair-information-action" footer={footer}>

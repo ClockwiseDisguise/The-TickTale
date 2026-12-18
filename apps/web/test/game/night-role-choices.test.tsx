@@ -10,6 +10,44 @@ import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/sn
 
 afterEach(cleanup);
 
+it('edits separate seat and role pairs in place with one submission, respecting the seat-specific pool', () => {
+  const action = targetAction('Kazali');
+  action.choiceOperation = 'assign';
+  action.eligiblePlayers = ['s2', 's3', 's4'];
+  action.eligibleRoles = ['Marionette', 'Witch'];
+  action.decision = { ...action.decision!, roleId: 'kazali', choiceOperation: 'assign', candidates: [2, 3, 4],
+    roles: ['marionette', 'witch'], roleAssignments: [
+      { seat: 2, roles: ['marionette', 'witch'] }, { seat: 3, roles: ['witch'] }, { seat: 4, roles: ['witch'] },
+    ] };
+  let picker!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  const view = render(<ActionCard action={action} snapshot={playerSnapshot()} begin={value => { picker = value; }} send={send} host={false} now={0} />);
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  const open = (label: string) => fireEvent.click(screen.getByRole('button', { name: label }));
+  const choose = (id: string) => act(() => picker.complete([id]));
+  open('第 1 组玩家');
+  expect(picker.count).toBe(1);
+  choose('s3');
+  open('第 1 组角色');
+  expect(picker.eligible).toEqual(['Witch']);
+  choose('Witch');
+  open('第 2 组角色');
+  expect(picker.eligible).toEqual(['Marionette']);
+  choose('Marionette');
+  expect(submit.disabled).toBe(true);
+  open('第 2 组玩家');
+  expect(picker.eligible).toEqual(['s2']);
+  choose('s2');
+  open('第 1 组玩家');
+  expect(picker.eligible).not.toContain('s2');
+  choose('s4');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id,
+    ids: ['s4', 's2'], roleIds: ['Witch', 'Marionette'] });
+  expect(view.container.querySelectorAll('.action-shell__choice .selection-choice')).toHaveLength(0);
+});
+
 it('keeps the player and role side by side for a paired choice and submits them together', () => {
   const action = targetAction('Gambler');
   action.decision = { ...action.decision!, roleId: 'gambler', min: 1, max: 1, roles: ['imp'], prompt: '请选择玩家和角色。' };
@@ -28,6 +66,72 @@ it('keeps the player and role side by side for a paired choice and submits them 
   fireEvent.click(submit);
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s2'], roleIds: ['Imp'] });
   expect(view.container.querySelectorAll('.action-shell__choice .information-token')).toHaveLength(2);
+});
+
+it('fills the remaining seat and swaps a fixed assignment without another prompt', () => {
+  const action = targetAction('Engineer');
+  action.eligiblePlayers = ['s2','s3','s4'];
+  action.decision = { ...action.decision!, kind: 'storyteller', candidates:[2,3,4],
+    fixedRoles: ['witch','poisoner','assassin'], min: 2, max: 2 };
+  let picker!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  render(<ActionCard action={action} snapshot={hostSnapshot()} begin={value => { picker = value; }} send={send} host now={0} />);
+  const assign = (index: number, id: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `第 ${index} 组玩家` }));
+    act(() => picker.complete([id]));
+  };
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认行动' });
+  assign(3, 's2');
+  expect(submit.disabled).toBe(true);
+  assign(1, 's4');
+  expect(submit.disabled).toBe(false);
+  assign(2, 's2');
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s4','s2'] });
+});
+
+it('keeps the Engineer plan editable and submits only the active team', () => {
+  const action = roleQuestion('Engineer', 'Imp', true);
+  action.eligibleRoles = ['Imp', 'Witch', 'Poisoner'];
+  action.decision = { ...action.decision!, roles: ['imp', 'witch', 'poisoner'],
+    roleSets: [{ roles: ['imp'], count: 1 }, { roles: ['witch', 'poisoner'], count: 2 }] };
+  let picker!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  render(<ActionCard action={action} snapshot={playerSnapshot()} begin={value => { picker = value; }} send={send} host={false} now={0} />);
+  const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  open('选择角色');
+  act(() => picker.complete(['Witch']));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' }).disabled).toBe(true);
+  open('第 2 个角色');
+  expect(picker.eligible).toEqual(['Poisoner']);
+  act(() => picker.complete(['Poisoner']));
+  open('选择角色');
+  act(() => picker.complete(['Imp']));
+  expect(screen.queryByRole('button', { name: '第 2 个角色' })).toBeNull();
+  open('确认选择');
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, roleIds: ['Imp'] });
+});
+
+it('copies a bluff group by request and keeps the original independent', () => {
+  const action = targetAction('Snitch');
+  action.eligibleRoles = ['Chef', 'Monk', 'Soldier', 'Empath'];
+  action.decision = { ...action.decision!, type: 'bluffs', kind: 'storyteller', roleId: 'snitch', min: 3, max: 3,
+    roles: ['chef','monk','soldier','empath'], bluffRecipients: [2,3] };
+  let picker!: Parameters<BeginSelection>[0];
+  const send = vi.fn(() => true);
+  const view = render(<ActionCard action={action} snapshot={hostSnapshot()} begin={value => { picker = value; }} send={send} host now={0} />);
+  const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const submit = view.container.querySelector<HTMLButtonElement>('[data-selection-submit]')!;
+  open('为2号选择伪装角色');
+  act(() => picker.complete(['Chef','Monk','Soldier']));
+  expect(submit.disabled).toBe(true);
+  open('沿用上一组');
+  open('为2号选择伪装角色');
+  act(() => picker.complete(['Chef','Monk','Empath']));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type:'submitAction', actionId:action.id,
+    roleIds:['Chef','Monk','Empath','Chef','Monk','Soldier'] });
 });
 
 function roleQuestion(roleId: string, candidate: string, optional: boolean, prompt = ''): NightAction {

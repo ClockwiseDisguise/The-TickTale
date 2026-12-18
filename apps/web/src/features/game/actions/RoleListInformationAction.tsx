@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import type { NightAction, RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
@@ -11,13 +12,14 @@ import { useActionDraft } from '../night/useActionDraft';
 export function RoleListInformationAction({ action, snapshot, begin, send, now }: {
   action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; now: RoomTime;
 }) {
+  const live = useLive();
   const form = action.decision!.roleListInformation!;
   const draft = useActionDraft(action, snapshot, form.allowedRoleIds, [], form.maxCount);
   const valid = draft.hasChoice && draft.picks.length >= form.minCount && draft.picks.length <= form.maxCount;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} contentMode="editor"
     footer={<button className="button button--primary" data-selection-submit disabled={draft.blocked || !valid}
       onClick={() => draft.submit(() => send({type:'answer',actionId:action.id,answer:{type:'outsiderRoles',roles:draft.picks}}))}><DeliveryLabel /></button>}>
-    {draft.submittedPicks ? <ChoiceResultCard playerIds={[]} roleIds={draft.submittedPicks} seats={snapshot.seats} label="待发送的信息" /> : <>
+    {draft.submittedPicks ? <ChoiceResultCard playerIds={[]} roleIds={draft.submittedPicks} seats={snapshot.seats} label={live ? '待告知的信息' : '待发送的信息'} /> : <>
       <RoleSelection snapshot={snapshot} begin={begin} eligible={form.allowedRoleIds} selected={draft.picks} count={Math.min(form.maxCount, form.allowedRoleIds.length)} min={form.minCount}
         decisionId={action.id} label="选择告知的外来者角色" disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
       {form.minCount === 0 && <button className="button button--secondary" disabled={draft.blocked} aria-pressed={draft.hasChoice && !draft.picks.length} onClick={() => draft.choose([])}>{draft.picks.length ? '清空告知角色' : '不告知任何外来者角色'}</button>}

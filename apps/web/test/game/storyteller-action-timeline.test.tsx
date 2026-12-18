@@ -159,7 +159,7 @@ it('stops live follow on each delivery across roles and never submits a decision
   expect(screen.getByRole('tabpanel').textContent).toContain('请告知');
   const footer = button('按住给 1 号看').closest('footer')!;
   expect(within(footer).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent))
-    .toEqual(['交给玩家操作', '按住给 1 号看', '下一步']);
+    .toEqual(['交由玩家查看', '按住给 1 号看', '下一步']);
   expect(screen.queryByRole('button', { name: /停止自动|恢复自动/ })).toBeNull();
   const back = () => screen.getByRole('button', { name: /回到当前行动/ }) as HTMLButtonElement;
   expect(back().disabled).toBe(true);

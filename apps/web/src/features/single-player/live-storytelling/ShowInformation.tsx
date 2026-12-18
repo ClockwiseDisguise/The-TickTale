@@ -60,7 +60,7 @@ export function ShowInformation({ seat, phaseKey, messageKey, onHandoff, stepCon
   }
 
   const transfer = <button type="button" className="live-transfer" disabled={live.busy} onClick={() => void show(true)}>
-    <LockKeyhole size={14} />交给玩家操作
+    <LockKeyhole size={14} />交由玩家查看
   </button>;
   return <div className="live-show">
     {!onHandoff && transfer}

@@ -102,6 +102,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     return projectSnapshot({
       latest, room, local: preparation?.inspect(), isStoryteller: host(), selfSeat: selfSeat(), uiRole,
       drafts, submitted, accepted, journal: journal.view(), connectionState, busy: inFlight > 0, error, commandFailure, now,
+      liveStorytelling: options.liveStorytelling,
     });
   }
 
@@ -376,6 +377,12 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const decision = current(command);
         if (decision.type === 'bluffs') {
           requireStoryteller(); const roles = (command.roleIds ?? []).map(backendRole);
+          if (decision.bluffRecipients) {
+            const groups = decision.bluffRecipients.map((_, index) => roles.slice(index * decision.max, (index + 1) * decision.max));
+            if (roles.length !== groups.length * decision.max || groups.some(group => unique(group).length !== decision.max)
+              || !roles.every(role => decision.roles.includes(role))) throw new Error('请为每名玩家选择不同的伪装角色。');
+            return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: groups } }, decision.id);
+          }
           if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请从可选范围内选择三个不同的伪装角色');
           drafts.bluffs[decision.id] = roles;
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
@@ -383,8 +390,17 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (decision.type === 'choosePlayer') {
           const ids = (command.ids ?? []).map(numberSeat);
           const missing = decision.requiredSeats?.filter(seat => !ids.includes(seat));
+          if (decision.atLeastOneOf && !decision.atLeastOneOf.some(seat => ids.includes(seat))) throw new Error('至少保留一名恶魔。');
           if (missing?.length) throw new Error(`必须选中${missing.map(seat => seat + '号').join('、')}。`);
           if (!allowsPlayerCount(decision, ids.length) || unique(ids).length !== ids.length || !ids.every(id => decision.candidates.includes(id))) throw new Error('请从可选范围内选择目标玩家');
+          if (decision.roleAssignments) {
+            const roles = (command.roleIds ?? []).map(backendRole);
+            const pool = decision.roleAssignments;
+            if (roles.length !== ids.length || unique(roles).length !== roles.length
+              || !roles.every((role, i) => pool.find(row => row.seat === ids[i])?.roles.includes(role)))
+              throw new Error('请为每名玩家指定不同的可选角色。');
+            return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: { seats: ids, roles } } }, decision.id);
+          }
           if (decision.roles.length) {
             const [role] = (command.roleIds ?? []).map(backendRole);
             if (!role || command.roleIds?.length !== 1 || !decision.roles.includes(role)) throw new Error('请选择一个可用角色');
@@ -396,6 +412,11 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         if (decision.type === 'chooseRole') {
           const roles = (command.roleIds ?? []).map(backendRole);
           if (!roles.length && decision.allowNone) return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: null } }, decision.id);
+          if (decision.roleSets) {
+            if (unique(roles).length !== roles.length || !decision.roleSets.some(set => roles.length === set.count && roles.every(id => set.roles.includes(id))))
+              throw new Error('请选择一组完整且不重复的角色。');
+            return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
+          }
           if (roles.length !== 1 || !decision.roles.includes(roles[0]!)) throw new Error('请从可选范围内选择角色');
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles[0]! } }, decision.id);
         }

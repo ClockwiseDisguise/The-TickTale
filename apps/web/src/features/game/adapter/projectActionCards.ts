@@ -7,7 +7,7 @@ import { roleById } from '../../../shared/roles/catalog';
 
 /** Consume the server's causal grouping; never join two steps by a player's seat. */
 export function projectActionCards(game: GameDto, viewer: 'player' | 'storyteller', actionFor: (decision: GameDto['decisions'][number], game: GameDto) => NightAction,
-  uiRole: (id: string | undefined) => string, name: (seat: number) => string, submitting: ReadonlySet<string>, accepted: ReadonlySet<string>): NightAction[] {
+  uiRole: (id: string | undefined) => string, name: (seat: number) => string, submitting: ReadonlySet<string>, accepted: ReadonlySet<string>, live = false): NightAction[] {
   return (game.actionCards ?? []).filter(card => card.viewer === viewer).map(card => {
     const decision = card.decisionId ? game.decisions.find(decision => decision.id === card.decisionId) : viewer === 'storyteller' && card.stage === 'waitingPlayer'
       ? game.decisions.find(decision => decision.presentation?.actionId === card.actionId && decision.presentation.stepIndex === card.stepIndex) : undefined;
@@ -29,6 +29,8 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       content, grantedByOther: card.grantedByOther ?? current?.grantedByOther, cardFamily: card.family, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: current?.roleId.startsWith('__') ? current.roleId : uiRole(card.displayRoleId),
       round: Number(card.phaseKey.slice(1)),
       targets: targets.map(String), roleTargets: roles.map(uiRole),
+      ...(card.viewer === 'storyteller' && card.storytellerDetails.questionKind === 'storyteller' && content.type === 'selection'
+        && targets.length > 1 && roles.length === targets.length ? { assignmentRoles: roles.map(uiRole) } : {}),
       canAnswer: !!decision?.canAnswer && (card.canSubmit || decision.delegated === true) && !submitting.has(decision.id),
       status: stage === 'skipped' ? 'skipped' : ['waitingPlayer', 'editing', 'awaitingRuling', 'submitting'].includes(stage) ? decision?.delegated ? 'delegated' : 'active' : 'done',
       ...(content.type === 'selection' && content.prompt ? { trigger: content.prompt } : {}),
@@ -43,10 +45,10 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
         decisionKind: card.storytellerDetails.questionKind, decisionType: card.storytellerDetails.questionType,
         cardReference: card.storytellerDetails.reference,
         relatedEvents: card.storytellerDetails.relatedEvents, cardActualResult: card.storytellerDetails.actualResult } : {}),
-      result: content.type === 'status' ? formatActionCopy(content.key, { actor: actorSeat === undefined ? '玩家' : name(actorSeat) })
-        : stage === 'completed' ? formatActionCopy('player.night.complete') : stage === 'accepted' ? formatActionCopy('player.accepted')
-        : stage === 'delivered' ? formatActionCopy(viewer === 'player' ? 'player.information.delivered' : 'history.sent')
-        : stage === 'settled' ? formatActionCopy('history.settled') : undefined,
+      result: content.type === 'status' ? formatActionCopy(content.key, { actor: actorSeat === undefined ? '玩家' : name(actorSeat) }, live)
+        : stage === 'completed' ? formatActionCopy('player.night.complete', {}, live) : stage === 'accepted' ? formatActionCopy('player.accepted', {}, live)
+        : stage === 'delivered' ? formatActionCopy(viewer === 'player' ? 'player.information.delivered' : 'history.sent', {}, live)
+        : stage === 'settled' ? formatActionCopy('history.settled', {}, live) : undefined,
     } as NightAction;
   });
 }

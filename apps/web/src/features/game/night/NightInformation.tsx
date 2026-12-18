@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { ConfirmationPresentation } from '../actions/actionReferenceCopy';
 import { journalRoleId, journalRoleName } from '../journal/journalRendering';
 import { Modal } from '../../../shared/ui/Modal';
@@ -34,11 +35,12 @@ export function InformationCard({ label, children, description, className = '' }
   </section>;
 }
 
-export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, label = '已提交选择', value, awaitingValue = false, messageType }: {
+export function ChoiceResultCard({ playerIds, roleIds, playerLabels, seats, label, value, awaitingValue = false, messageType }: {
   playerIds: readonly string[]; roleIds: readonly string[]; playerLabels?: readonly string[]; seats: Seat[]; label?: string; value?: number | boolean; awaitingValue?: boolean; messageType?: NightInformation['messageType'];
 }) {
+  const live = useLive();
   if (!playerIds.length && !roleIds.length && value === undefined && !awaitingValue) return null;
-  return <InformationCard label={label}>
+  return <InformationCard label={label ?? (live ? '已记录选择' : '已提交选择')}>
     {playerIds.map((id, index) => <InformationPlayer key={id} id={id} seats={seats} roleLabel={playerLabels?.[index]} />)}
     {roleIds.map(id => <div key={id} className="information-card__item" role="listitem">
       <CharacterToken roleId={id} /><span className="information-card__label"><RoleName id={id} fallback={id} /></span>

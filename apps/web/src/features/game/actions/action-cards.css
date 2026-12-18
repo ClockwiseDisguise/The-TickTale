@@ -102,6 +102,71 @@
 .action-shell .information-plan__slot-row .information-card__item { flex: 1 1 0; container-type: inline-size; }
 .action-shell__choice .information-card.selection-choice:disabled { opacity: 1; cursor: default; }
 .game-app .action-shell .information-plan__slot-row .information-token { --information-token-size: min(68px, 100cqi); }
+.choice-rows { --row-height: 100px; display: grid; min-width: 0; text-align: center; }
+.game-app .action-shell > .action-shell__choice.game-stack:has(.choice-rows), .choice-rows.guesses {
+  overscroll-behavior-y: contain; scroll-snap-type: y proximity; scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin; scrollbar-color: var(--gold-soft) transparent;
+}
+.game-app .action-shell > .action-shell__choice.game-stack:has(.choice-rows) {
+  container: choice / size; padding-block: 0; overflow: hidden auto;
+}
+.action-shell .choice-rows { --row-height: 50cqh; }
+.choice-rows > * { min-width: 0; padding-block: 5px; scroll-snap-align: start; align-content: center; min-height: var(--row-height); }
+.choice-rows > * + * { border-top: 1px solid color-mix(in srgb, var(--line) 46%, transparent); }
+.choice-rows .information-plan__slot-row { gap: 6px; }
+.choice-rows .selection-choice { min-width: 0; }
+.choice-rows .selection-choice__hint { margin-top: 2px; font-size: .8125rem; line-height: 1.3; }
+.game-app .action-shell .choice-rows .information-plan__slot-row .information-token {
+  --information-token-size: min(100cqi, clamp(48px, var(--row-height) - 36px, 58px));
+}
+.game-app .action-shell .choice-rows .information-card__items { gap: 4px; justify-content: space-evenly; }
+.game-app .action-shell .choice-rows .information-card__item { min-width: 0; gap: 4px; }
+.choice-rows .bluff-row { grid-auto-flow: row; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: center; }
+.bluff-recipient { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 4px; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.bluff-row > :last-child { grid-column: span 3; }
+@container choice (width >= 350px) {
+  .choice-rows .bluff-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .bluff-recipient { grid-column: auto; flex-direction: column; }
+}
+@container choice (height >= 270px) {
+  .action-shell .choice-rows:not(:has(.bluff-row)) { --row-height: calc(100cqh / 3); }
+}
+@container choice (width >= 350px) and (height >= 270px) {
+  .action-shell .choice-rows { --row-height: calc(100cqh / 3); }
+}
+@media (min-width: 901px) {
+  .single-player-layout[data-live=true] .game-app .action-card.action-shell--standard:has(.choice-rows) {
+    height: clamp(388px, min(100dvh - 380px, 50dvh + 8px), 520px);
+  }
+  .single-player-layout[data-live=true] .game-app .action-card.action-shell--standard:has(.choice-rows) > .action-shell__choice.game-stack {
+    flex: 1 1 0; min-height: 0; padding-block: 0;
+  }
+}
+@media (max-width: 900px) {
+  .game-app .action-shell:has(.choice-rows) > .action-shell__effects--empty { display: none; }
+  .game-app .action-shell:has(.choice-rows):has(.action-shell__effects--empty) > .action-shell__choice.game-stack {
+    grid-row-end: 5; height: auto;
+  }
+}
+.guess-row { position: relative; padding-inline: 28px; }
+.guess-row > .icon-button { position: absolute; inset: 50% 0 auto auto; transform: translateY(-50%); }
+.guess-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr)); gap: 6px; padding: 6px; }
+.guess-options button {
+  background: transparent; color: inherit; font: inherit; font-size: .8125rem; display: grid; justify-items: center;
+  align-content: start; gap: 4px; border: 1px solid transparent; border-radius: var(--radius);
+  padding: 6px 2px; overflow-wrap: anywhere; cursor: pointer; min-width: 0; text-align: center;
+}
+.guess-options button:is(:hover,:focus-visible,[aria-pressed=true]) { border-color: var(--gold); }
+.guess-options button[aria-pressed=true] { background: color-mix(in srgb, var(--gold) 18%, transparent); font-weight: 700; }
+.guess-options .information-token, .game-app .action-shell .guess-options .information-token { --information-token-size: 50px; }
+.guesses > [role=group] { align-content: start; scroll-snap-align: none; }
+.guesses > [role=group] > strong {
+  display: block; position: sticky; top: 0; z-index: 1; padding-block: 5px;
+  background: var(--surface-soft, var(--surface)); color: var(--gold);
+}
+.guesses:not(.action-shell *) { max-height: min(42dvh, 340px); overflow: hidden auto; }
+.guesses:not(.action-shell *) .information-token { --information-token-size: 56px; }
 .action-shell__choice > .button--primary { margin-top: auto; width: 100%; min-height: 44px; }
 .action-shell__effects { height: var(--action-effects-height); min-height: 0; overflow: auto; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--gold) 6%, var(--surface-soft)); color: var(--warning); font-size: .875rem; line-height: 1.55; }
 .action-shell__effects p { margin: 0; }
@@ -250,6 +315,12 @@
 .savant-information__heading { justify-content: space-between; }
 .savant-information__truth input { accent-color: var(--gold); }
 .action-shell small[role="alert"] { color: var(--danger, var(--text)); }
+@media (min-width: 901px) {
+  /* Grow only the choice area, keeping the existing space for the queue and footer. */
+  .game-app:not(.single-player-app *) .action-card.action-shell--standard {
+    --action-choice-height: clamp(236px, min(100dvh - 740px, 19vw), 368px);
+  }
+}
 @media (max-width: 900px) {
   .game-app .action-card.action-shell { padding: 14px 18px; }
   .action-deck__toolbar {

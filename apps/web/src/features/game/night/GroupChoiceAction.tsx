@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
@@ -28,6 +29,7 @@ function formatDraftValue(
 }
 
 export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: Props) {
+  const live = useLive();
   const decision = action.decision!;
   const group = decision.group;
   const isOption = decision.type === 'chooseOption' && !!decision.options?.length;
@@ -71,7 +73,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
     <button type="button" className="button button--secondary button--wide"
       disabled={remoteWriteBlocked(snapshot)}
       onClick={() => send({ type: 'groupChoiceClock', id: group.id, yes: true })}>
-      {group.mode === 'sequential' ? '结束本次询问' : '立即截止并结算'}
+      {group.mode === 'sequential' ? '结束本次询问' : live ? '结束记录并结算' : '立即截止并结算'}
     </button>
   ) : undefined;
 
@@ -99,7 +101,9 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
           disabled={blocked} onChange={([id]) => setPlayerPick(id ?? '')} />
       ))}
       {host && !decision.canAnswer && !drafts.length && (
-        <p className="muted group-choice__hint" role="status">等待参与玩家提交选择…</p>
+        <p className="muted group-choice__hint" role="status">
+          {live ? '请按顺序记录参与玩家的选择…' : '等待参与玩家提交选择…'}
+        </p>
       )}
       {mutable && !host && (
         <p className="muted group-choice__hint" role="status">

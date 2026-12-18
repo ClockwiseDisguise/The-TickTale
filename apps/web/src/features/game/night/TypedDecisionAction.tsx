@@ -1,3 +1,4 @@
+import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { playerName } from '../text/playerName';
 import type { BeginSelection } from '../selection/types';
@@ -44,6 +45,7 @@ function informationValues(form: InformationForm): (number | boolean | string)[]
 
 /** Bounded, storyteller-only answers. Payload targets always come from the server. */
 export function TypedDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: RoomTime }) {
+  const live = useLive();
   const [selection, setSelection] = useState<string | number | boolean>();
   const decision = action.decision!;
   const reference = decision.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
@@ -127,7 +129,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
             truthful: form.editable && truthValue !== undefined && value === truthValue,
           }))} selected={selected === undefined ? undefined : String(selected)} disabled={blocked || (!resultPreview && !form.editable)}
             onChange={id => setSelection(values.find(value => String(value) === id))} />}
-        {resultPreview && <><div className="action-shell__divider" /><ChoiceResultCard label="待发送的信息" seats={snapshot.seats} roleIds={[]} messageType={form.value.type as GameInformation['type']}
+        {resultPreview && <><div className="action-shell__divider" /><ChoiceResultCard label={live ? '待告知的信息' : '待发送的信息'} seats={snapshot.seats} roleIds={[]} messageType={form.value.type as GameInformation['type']}
           playerIds={form.targets.map(number => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number))}
           value={typeof selected === 'boolean' || typeof selected === 'number' ? selected : undefined} awaitingValue={selected === undefined} /></>}
       </> : <p role="status">正在加载行动选项…</p>}
