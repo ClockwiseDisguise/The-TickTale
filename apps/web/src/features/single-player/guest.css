@@ -3,6 +3,29 @@
   --guest-edge: color-mix(in srgb, var(--metal) 32%, transparent);
   --guest-tint: color-mix(in srgb, var(--metal) 8%, transparent);
 }
+.room-theme {
+  display: inline-flex; flex: none; margin-inline-end: auto; padding: 2px; border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+.room-heading > .room-theme {
+  align-self: stretch; align-items: center; padding: 6px;
+  background: var(--frame); color: var(--frame-ink); box-shadow: none;
+}
+.room-heading > .room-theme span { min-height: 36px; }
+.mobile-room-header__identity:has(+ .room-theme) { flex: 0 1 auto; }
+.room-theme label { cursor: pointer; }
+.room-theme span {
+  display: grid; place-items: center; min-width: 44px; min-height: 30px; border-radius: 6px;
+  font: 600 .8125rem/1.2 var(--font-body); letter-spacing: normal; white-space: nowrap;
+}
+.room-theme input:checked + span { color: var(--frame); background: var(--frame-ink); }
+.room-theme input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }
+.mobile-room-header .room-theme span { min-width: 36px; min-height: 32px; }
+@media (max-width: 375px) {
+  .mobile-room-header .room-theme span { min-width: 32px; font-size: .75rem; }
+  .mobile-room-header:has(.room-theme) { gap: 3px; }
+}
 .guest-compose, .guest-seats, .guest-seats > div, .guest-tools,
 .guest-tools button, .guest-seats button, .guest-roles button {
   display: flex; align-items: center;

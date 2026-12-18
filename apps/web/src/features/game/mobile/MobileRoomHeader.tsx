@@ -40,8 +40,8 @@ export function MobileRoomHeader({ title, customTitle, afterTitle, snapshot, now
         </summary>
         <div className="mobile-room-header__popover">{details}</div>
       </details>}
-      {afterTitle}
     </div>
+    {afterTitle}
     <div className="mobile-room-header__phase"><span>{phaseLabel(snapshot)}</span>
       {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock compact deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={disconnected} />}
     </div>

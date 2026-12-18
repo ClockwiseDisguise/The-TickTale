@@ -150,7 +150,7 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   await act(async () => { await vi.dynamicImportSettled(); });
   const heading = await screen.findByRole('heading', { name: '说书辅助 · 游客' });
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
-  expect(heading.nextElementSibling).toBe(switcher);
+  expect(heading.closest('.room-heading__identity')?.nextElementSibling).toBe(switcher);
   const light = within(switcher).getByRole('radio', { name: '浅色' });
   const dark = within(switcher).getByRole('radio', { name: '深色', checked: true });
   fireEvent.click(light);
@@ -184,7 +184,7 @@ it('opens the current live save directly without loading the simulation or switc
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
   expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
-  expect(screen.getByRole('radiogroup', { name: '界面主题' }).closest('.room-heading__title')).toBeTruthy();
+  expect(screen.queryByRole('radiogroup', { name: '界面主题' })).toBeNull();
   expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
   expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');
   expect(screen.queryByRole('complementary')).toBeNull();

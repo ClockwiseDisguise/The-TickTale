@@ -97,7 +97,7 @@ type Props = {
   mobileAccount?: AccountMenuProps;
 };
 
-function RoomThemeSwitch() {
+function GuestThemeSwitch() {
   const current = useSyncExternalStore(theme.subscribe, theme.read);
   const name = useId();
   return <div className="room-theme" role="radiogroup" aria-label="界面主题">
@@ -772,7 +772,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   const guestGuide = exitGuest && snapshot.phase !== 'finished' &&
     <GuestGuide snapshot={snapshot} running={guestTourOpen} selecting={!!selection}
       start={startGuestTour} close={() => setGuestTourOpen(false)} showSeats={() => showTable('status')} />;
-  const themeSwitch = live && <RoomThemeSwitch />;
+  const themeSwitch = exitGuest && <GuestThemeSwitch />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
@@ -787,8 +787,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}{themeSwitch}<span className="room-heading__status">{roomStatus}{settings}</span></div>
+          <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
+        {themeSwitch}
         <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
