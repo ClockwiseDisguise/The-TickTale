@@ -148,7 +148,14 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('heading', { name: '说书辅助 · 游客' });
+  const heading = await screen.findByRole('heading', { name: '说书辅助 · 游客' });
+  const toggle = screen.getByRole('button', { name: '切换到浅色主题' });
+  expect(heading.nextElementSibling).toBe(toggle);
+  fireEvent.click(toggle);
+  expect(localStorage.getItem('ticktale.theme')).toBe('light');
+  fireEvent.click(screen.getByRole('button', { name: '切换到深色主题' }));
+  expect(localStorage.getItem('ticktale.theme')).toBe('dark');
+  localStorage.removeItem('ticktale.theme');
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   expect(screen.getByRole('searchbox', { name: '搜索角色' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭弹窗' }));
@@ -174,6 +181,7 @@ it('opens the current live save directly without loading the simulation or switc
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
   expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '切换到浅色主题' }).closest('.room-heading__title')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
   expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');
   expect(screen.queryByRole('complementary')).toBeNull();

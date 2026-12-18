@@ -7,7 +7,8 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, Sun, UserRound, Users } from 'lucide-react';
+import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
 import { GuestGuide } from '../single-player/GuestGuide';
@@ -95,6 +96,16 @@ type Props = {
   renderRoomTitle?(blocked: boolean, mobileDetails?: ReactNode): ReactNode;
   mobileAccount?: AccountMenuProps;
 };
+function RoomThemeButton() {
+  const dark = useSyncExternalStore(theme.subscribe, theme.read) === 'dark';
+  const label = dark ? '切换到浅色主题' : '切换到深色主题';
+  const Icon = dark ? Sun : Moon;
+  return <button type="button" className="icon-button" aria-label={label} title={label}
+    onClick={() => theme.write(dark ? 'light' : 'dark')}>
+    <Icon size={18} aria-hidden="true" />
+  </button>;
+}
+
 export function GameRoom(props: Props) {
   return <GameWorkspace {...props} />;
 }
@@ -757,13 +768,14 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
   const guestGuide = exitGuest && snapshot.phase !== 'finished' &&
     <GuestGuide snapshot={snapshot} running={guestTourOpen} selecting={!!selection}
       start={startGuestTour} close={() => setGuestTourOpen(false)} showSeats={() => showTable('status')} />;
+  const themeButton = live && <RoomThemeButton />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
   return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={snapshot.phase} data-sky={sky}><GameSky />
-    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && snapshot.phase !== 'setup' ? '说书辅助' : roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={snapshot} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
+      customTitle={customTitle} afterTitle={themeButton} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={dynamicTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
@@ -771,7 +783,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onFrie
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
+          <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}{themeButton}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
