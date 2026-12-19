@@ -194,6 +194,37 @@
 .ai-settings__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ai-settings__footer > span { color: var(--subtle); font-size: 0.75rem; }
 .ai-settings__footer .button-row { display: flex; gap: 10px; }
+
+/* Leave compact disclosures on the settings panel's own background. */
+:where(html[data-theme=light]) .ai-model-entry { background: var(--surface-soft); }
+html[data-theme=light] .ai-model-entry__heading > strong { font-size: 1rem; }
+html[data-theme=light] .ai-key-status {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; line-height: 1.4;
+  color: var(--success); border-color: color-mix(in srgb, currentColor 26%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+html[data-theme=light] .ai-key-status:not(.ai-key-status--missing)::before {
+  content: ''; width: 8px; height: 4px; border: solid currentColor; border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+html[data-theme=light] .ai-key-status--missing { color: var(--gold-bright); background: var(--light); }
+html[data-theme=light] .ai-model-entry__actions .icon-button:disabled { opacity: .35; }
+html[data-theme=light] .ai-base-url code { font: .8125rem/1.5 ui-monospace, Consolas, monospace; }
+html[data-theme=light] .ai-model-entry__fields .field__label { color: var(--text); }
+html[data-theme=light] .settings-page .ai-model-entry__fields .field :is(input, select) {
+  border-color: var(--line-strong); background: color-mix(in srgb, var(--surface-soft) 30%, white);
+}
+html[data-theme=light] .ai-model-entry__fields input::placeholder { font-weight: 400; }
+@media (min-width: 901px) and (max-width: 1024px) {
+  html[data-theme=light] .ai-model-entry__fields input::placeholder { font-size: .75rem; }
+}
+@media (max-width: 900px) {
+  html[data-theme=light] .ai-model-entry__heading, html[data-theme=light] .ai-base-url { margin-bottom: 0; }
+  html[data-theme=light] .ai-base-url code { padding: 0; font-size: .75rem; }
+  html[data-theme=light] .ai-model-entry__test { margin-top: 0; }
+  html[data-theme=light] .ai-model-entry .password-input > .icon-button { top: 50%; right: 0; translate: 0 -50%; }
+}
+
 .profile-security { display: flex; justify-content: space-between; padding-top: 20px; margin-top: 24px; border-top: 1px solid var(--line); font-size: 0.875rem; }
 .profile-security > span { display: flex; align-items: center; gap: .5rem; color: var(--muted); }
 .profile-security .text-button { font-size: 0.875rem; }
