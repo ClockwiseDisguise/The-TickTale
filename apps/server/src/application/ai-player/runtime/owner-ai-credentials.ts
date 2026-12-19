@@ -6,15 +6,15 @@ import type { AccountServices } from '../../accounts/services.js';
 export function formatTrialBlockedMessage(reason: AiTrialUnavailableReason): string {
   switch (reason) {
     case 'account-exhausted':
-      return '平台免费体验额度已用完，已暂停 AI 请求；请前往「设置 → AI 说书人」切换为自己的模型配置。';
+      return '平台免费体验额度已用完，已暂停 AI 请求；请前往「设置 → AI 配置」切换为自己的模型配置。';
     case 'site-daily-exhausted':
-      return '今日全站免费体验额度已达上限（次日 04:00 刷新），请前往「设置 → AI 说书人」切换为自己的模型配置。';
+      return '今日全站免费体验额度已达上限（次日 04:00 刷新），请前往「设置 → AI 配置」切换为自己的模型配置。';
     case 'account-disabled':
-      return '当前账号暂不可使用平台免费体验，请前往「设置 → AI 说书人」切换为自己的模型配置。';
+      return '当前账号暂不可使用平台免费体验，请前往「设置 → AI 配置」切换为自己的模型配置。';
     case 'seat-limit':
       return '当前房间 AI 席位数超过平台免费体验限制，请减少 AI 席位或切换为自己的模型配置。';
     default:
-      return '平台免费体验通道当前不可用，请前往「设置 → AI 说书人」配置自己的模型。';
+      return '平台免费体验通道当前不可用，请前往「设置 → AI 配置」配置自己的模型。';
   }
 }
 

@@ -10,6 +10,7 @@ import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId,
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { createGameArchiveRecorder } from './records/game-archive-recorder.js';
+import { createOwnerAiCredentials } from './ai-player/runtime/owner-ai-credentials.js';
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../interfaces/http/cookies.js';
@@ -158,7 +159,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         ...(event.position ? { position: event.position } : {}), entry: mapChatEntry(event.entry),
         ...(event.receipt ? { operationId: event.receipt.operationId, receipt: event.receipt } : {}) });
     },
-    aiAvailable: async ownerId => (await services.aiSettings.credentials(ownerId)).length > 0,
+    aiAvailable: async ownerId => (await createOwnerAiCredentials({ services, ownerId }).loadCredentials()).length > 0,
     decideStoryteller: (id, ownerId, getSnapshot, gameId) => {
       const custom = options.storyteller?.(id);
       if (custom) return createStorytellerBridge(custom);
