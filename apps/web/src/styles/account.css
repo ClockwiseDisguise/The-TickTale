@@ -338,7 +338,8 @@ html[data-theme=light] .ai-source-badge--ok { color: var(--success); border-colo
 .win-rate__track > span { display: block; height: 100%; background: #c1a46f; }
 .stats-note { color: var(--subtle); font-size: 0.8125rem; line-height: 1.8; margin-top: 18px; }
 .empty-actions { display: flex; justify-content: center; padding-bottom: 30px; }
-.avatar-crop-canvas { width: min(300px, 100%); aspect-ratio: 1; margin: 22px auto; position: relative; border: 2px solid var(--gold); background: #111827; display: grid; place-items: center; }
+.avatar-crop-canvas { width: min(300px, 100%); aspect-ratio: 1; margin: 22px auto; position: relative; border: 2px solid var(--gold); background: #111827; display: grid; place-items: center; touch-action: none; user-select: none; cursor: grab; overflow: hidden; }
+.avatar-crop-canvas:active { cursor: grabbing; }
 .avatar-crop-canvas > canvas { width: 100%; height: 100%; display: block; position: absolute; inset: 0; }
 .avatar-crop-canvas::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 1px solid #ffffff70; border-radius: 50%; }
 .crop-controls { display: grid; gap: 10px; }
