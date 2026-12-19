@@ -1,8 +1,9 @@
 import { useDeadlinePassed } from '../roomTime';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Hand, Moon, Vote } from 'lucide-react';
+import { Avatar } from '../../../shared/ui/Avatar';
 import type { AskConfirm, PanelProps } from '../panels/types';
-import { isStoryteller, remoteWriteBlocked, type DayStage, type RoomSnapshot } from '../model';
+import { isStoryteller, remoteWriteBlocked, type DayStage, type RoomSnapshot, type Seat } from '../model';
 import { Clock } from '../panels/Clock';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
@@ -12,9 +13,20 @@ import { dayBlocked, useLiveDay } from './LiveDayProvider';
 import { LiveBallot, LiveNomination } from './LiveVoting';
 import { LiveInitiative } from './LiveInitiative';
 
-function nameOf(snapshot: RoomSnapshot, id: string) {
-  const seat = snapshot.seats.find(item => item.id === id);
+function seatLabel(seat?: Seat) {
   return seat ? playerName(seat.number, seat.name) : '—';
+}
+
+function nameOf(snapshot: RoomSnapshot, id: string) {
+  return seatLabel(snapshot.seats.find(item => item.id === id));
+}
+
+function NominationPlayer({ seat, side }: { seat?: Seat; side: 'actor' | 'target' }) {
+  const name = seatLabel(seat);
+  return <div className={`voting-player nomination-${side}`}>
+    {seat && <Avatar profile={{ displayName: seat.name?.trim() || name, avatar: seat.avatar }} size={36} />}
+    <strong title={name}><span className="sr-only">{side === 'actor' ? '提名者' : '被提名者'}</span>{name}</strong>
+  </div>;
 }
 
 function nominationCandidates(snapshot: RoomSnapshot) {
@@ -220,9 +232,9 @@ export function VotingPanel(props: VotingProps) {
       {pair && <>
         <div className="voting-round" aria-label="当前提名次数">第 {round} 次提名</div>
         {pair.actorId && <div className="voting-pair">
-          <strong className="nomination-actor" title={nameOf(snapshot, pair.actorId)}><span className="sr-only">提名者</span>{nameOf(snapshot, pair.actorId)}</strong>
+          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.actorId)} side="actor" />
           <ChevronRight size={18} aria-hidden="true" />
-          <strong className="nomination-target" title={nameOf(snapshot, pair.targetId)}><span className="sr-only">被提名者</span>{nameOf(snapshot, pair.targetId)}</strong>
+          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.targetId)} side="target" />
         </div>}
       </>}
       {!concealed && votes !== undefined && (voting || last) && !(live && voting) && <div className="voting-metrics">

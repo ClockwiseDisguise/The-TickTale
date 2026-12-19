@@ -37,7 +37,9 @@
 .voting-round { display: flex; gap: 12px; align-items: center; font-size: .875rem; color: var(--gold-bright); }
 .voting-round::before, .voting-round::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .voting-pair > svg { color: var(--subtle); }
-.voting-pair strong:last-child { text-align: right; }
+.voting-pair > strong:last-child, .live-nomination strong:last-child { text-align: right; }
+.voting-player { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.voting-player.nomination-target { flex-direction: row-reverse; text-align: right; }
 .voting-pair strong { max-width: 100%; font-size: 1.125rem; line-height: 1.5; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voting-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; border-block: 1px solid var(--line); padding-block: 4px; font-variant-numeric: tabular-nums; }
 .voting-metrics > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -81,6 +83,8 @@
 .voting-candidate--active strong { color: var(--gold-bright); }
 @media (max-width: 540px) {
   .voting-pair { gap: 8px; }
+  .voting-player { gap: 6px; }
+  .voting-player .avatar { max-width: 30px; max-height: 30px; }
   .voting-pair strong { font-size: 1rem; }
   .voting-metrics { gap: 8px; }
   .game-app .voting-action-controls .button { font-size: .8125rem; }
