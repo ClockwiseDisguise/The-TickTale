@@ -24,8 +24,8 @@ function nameOf(snapshot: RoomSnapshot, id: string) {
 function NominationPlayer({ seat, side }: { seat?: Seat; side: 'actor' | 'target' }) {
   const name = seatLabel(seat);
   return <div className={`voting-player nomination-${side}`}>
-    {seat && <Avatar profile={{ displayName: seat.name?.trim() || name, avatar: seat.avatar }} size={36} />}
     <strong title={name}><span className="sr-only">{side === 'actor' ? '提名者' : '被提名者'}</span>{name}</strong>
+    {seat && <Avatar profile={{ displayName: seat.name?.trim() || name, avatar: seat.avatar }} size={64} />}
   </div>;
 }
 
@@ -231,7 +231,7 @@ export function VotingPanel(props: VotingProps) {
         : '本轮盲投，你看不到他人的举手和票数。'}</p>}
       {pair && <>
         <div className="voting-round" aria-label="当前提名次数">第 {round} 次提名</div>
-        {pair.actorId && <div className="voting-pair">
+        {pair.actorId && <div className="voting-pair voting-pair--players">
           <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.actorId)} side="actor" />
           <ChevronRight size={18} aria-hidden="true" />
           <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.targetId)} side="target" />
