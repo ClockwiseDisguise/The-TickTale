@@ -353,32 +353,40 @@ it('maps model service failures to user-facing messages', async () => {
   expect(screen.queryByText('API Key 无效或无权访问该模型。')).toBeNull();
 });
 
-it('clears all entries and saved keys only after confirmation', async () => {
+it('saving with no models clears all saved entries and keys', async () => {
   const request = apiFetcher();
   await open(request);
-  fireEvent.click(screen.getByRole('button', { name: '清空配置' }));
-  const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByText(/删除全部模型条目及已保存的 API Key/)).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: '确认清空' }));
+  fireEvent.click(screen.getByRole('button', { name: '删除模型 1' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   await screen.findByText('AI 设置与已保存的 API Key 已清空。');
   expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText('AI 设置与已保存的 API Key 已清空。')).toBeNull();
   expect(screen.getByText('尚未配置 AI 模型')).toBeTruthy();
-  expect(screen.queryByLabelText(/^API Key/)).toBeNull();
+  expect(request).toHaveBeenCalledWith('/api/accounts/me/ai-settings', expect.objectContaining({ method: 'DELETE' }));
+  expect(request.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+});
+
+it('keeps the save button enabled when no models are configured', async () => {
+  const request = apiFetcher({ initial: [] });
+  await open(request, true);
+  const save = screen.getByRole('button', { name: '保存 AI 设置' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(false);
+  expect(screen.queryByRole('button', { name: '清空配置' })).toBeNull();
+  fireEvent.click(save);
+  await screen.findByText('AI 设置与已保存的 API Key 已清空。');
   expect(request).toHaveBeenCalledWith('/api/accounts/me/ai-settings', expect.objectContaining({ method: 'DELETE' }));
 });
 
-it('announces a failed clear outside the still-open confirmation dialog', async () => {
+it('announces a failed clear as an error toast', async () => {
   const normal = apiFetcher();
   await open(vi.fn(async (path: string, init?: RequestInit) => {
     if (init?.method === 'DELETE') throw new TypeError('offline');
     return normal(path, init);
   }));
-  fireEvent.click(screen.getByRole('button', { name: '清空配置' }));
-  const dialog = screen.getByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: '确认清空' }));
+  fireEvent.click(screen.getByRole('button', { name: '删除模型 1' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   const message = 'AI 设置未能保存，请检查网络后重试。';
   expect((await screen.findByText(message)).closest('.toast')).toBeTruthy();
-  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(screen.getByText('尚未配置 AI 模型')).toBeTruthy();
 });
 
 it('retains a failed save for retry and prevents duplicate writes', async () => {

@@ -10,7 +10,6 @@ import {
 import { HttpFailure } from '../../shared/network';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
-import { Modal } from '../../shared/ui/Modal';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import { notify } from '../../shared/ui/useToast';
 import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings } from './remoteTransport';
@@ -164,7 +163,6 @@ export function AiSettings() {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
   const [testingKey, setTestingKey] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, TestResult>>({});
@@ -272,7 +270,7 @@ export function AiSettings() {
   }
 
   async function save() {
-    if (!entries || entries.length === 0 || writing.current) return;
+    if (!entries || writing.current) return;
     const nextErrors: Record<string, string> = {};
     for (const entry of entries) {
       for (const issue of entryErrors(entry, presets, '新增条目或更换预设后必须填写 API Key')) {
@@ -286,6 +284,15 @@ export function AiSettings() {
     writing.current = true;
     setBusy(true);
     try {
+      if (entries.length === 0) {
+        await clearAiSettings();
+        setEntries([]);
+        setGuideOpen(true);
+        setTestResults({});
+        testSequence.current += 1;
+        notify('AI 设置与已保存的 API Key 已清空。', 'success');
+        return;
+      }
       const settings = await updateAiSettings({ entries: entries.map(entry => ({
         ...(entry.id ? { id: entry.id } : {}),
         presetId: entry.presetId,
@@ -305,25 +312,6 @@ export function AiSettings() {
       const message = saveErrorMessage(error);
       if (error instanceof HttpFailure && (error.code === 'invalid-ai-settings' || error.code === 'ai-settings-unreadable')) setSaveError(message);
       else notify(message, 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function clear() {
-    if (writing.current) return;
-    writing.current = true;
-    setBusy(true);
-    try {
-      await clearAiSettings();
-      setEntries([]);
-      setTestResults({});
-      testSequence.current += 1;
-      setConfirmClear(false);
-      notify('AI 设置与已保存的 API Key 已清空。', 'success');
-    } catch (error) {
-      notify(saveErrorMessage(error), 'error');
     } finally {
       writing.current = false;
       setBusy(false);
@@ -435,13 +423,9 @@ export function AiSettings() {
       <div className="ai-settings__footer">
         <span>最多配置 {MAX_AI_MODEL_ENTRIES} 条，调用失败时将按顺序切换下一条。</span>
         <div className="button-row">
-          {entries.length > 0 && <button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirmClear(true)}>清空配置</button>}
-          <button type="submit" className="button button--primary" disabled={busy || entries.length === 0}>{busy && !confirmClear ? <LoaderCircle className="spin" size={16} /> : null}{busy && !confirmClear ? '正在保存…' : '保存 AI 设置'}</button>
+          <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : null}{busy ? '正在保存…' : '保存 AI 设置'}</button>
         </div>
       </div>
     </form>}
-    {confirmClear && <Modal title="确认清空 AI 设置？" dismissible={!busy} onClose={() => { if (!busy) setConfirmClear(false); }} footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirmClear(false)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void clear()}>{busy ? '正在清空…' : '确认清空'}</button></>}>
-      <p>将删除全部模型条目及已保存的 API Key，不影响管理员维护的服务预设。</p>
-    </Modal>}
   </section>;
 }
