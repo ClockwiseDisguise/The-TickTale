@@ -324,9 +324,28 @@ it.each([{ supported: ['high'] as const, effort: 'high' }, { supported: ['low'] 
     await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...loweredVote, ...binding });
     expect(fake.calls[0]).not.toHaveProperty('thinking');
     expect(fake.calls[0]!.reasoning_effort).toBe(effort);
-    expect(fake.calls[0]!.max_tokens).toBe(512);
+    expect(fake.calls[0]!.max_tokens).toBe(effort ? 2048 : 512);
   },
 );
+
+it('raises lightweight decision max_completion_tokens to 2048 and lowers reasoning_effort to low for OpenAI reasoning models', async () => {
+  const fake = model(loweredVote);
+  const provider = player({
+    fetch: fake.fetch,
+    thinking: 'enabled',
+    loadCredentials: async () => [{
+      ...((await credentials())[0]!),
+      model: 'gpt-6-luna',
+      thinking: 'enabled',
+      reasoningEffort: 'high',
+      capabilities: { thinking: false, reasoningEfforts: ['low', 'high'] },
+    }],
+  });
+  await expect(provider.decide(context(), vote, voteCall)).resolves.toEqual({ ...loweredVote, ...binding });
+  expect((fake.calls[0] as unknown as Record<string, unknown>).max_completion_tokens).toBe(2048);
+  expect(fake.calls[0]!.reasoning_effort).toBe('low');
+  expect(fake.calls[0]!.max_tokens).toBeUndefined();
+});
 
 it('uses a 30-second non-thinking timeout for lightweight decisions even with explicit thinking enabled', async () => {
   vi.useFakeTimers();

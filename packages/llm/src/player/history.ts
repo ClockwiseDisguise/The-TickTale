@@ -32,10 +32,10 @@ export function promptSpeaker(speaker: PlayerChatSpeaker): PlayerPromptSpeaker {
   return typeof speaker === 'number' ? speaker : { kind: speaker.kind, name: speaker.name };
 }
 
-export function extractOwnStatements(records: readonly PlayerLogEntry[], selfSeat: number): readonly PlayerOwnStatement[] {
+export function extractOwnStatements(records: readonly PlayerLogEntry[], selfSeat: number, minChatDay = 0): readonly PlayerOwnStatement[] {
   const statements: PlayerOwnStatement[] = [];
   for (const row of records) {
-    if (row.kind !== 'chat' || row.from !== selfSeat) continue;
+    if (row.kind !== 'chat' || row.from !== selfSeat || row.day < minChatDay) continue;
     const channel = row.channel === 'evil' ? 'evil' : row.to !== undefined ? 'direct' : 'public';
     statements.push({
       day: row.day,
@@ -53,10 +53,20 @@ export function isPublicPlayerLogEntry(row: PlayerLogEntry): boolean {
     || (row.kind === 'chat' && row.channel !== 'evil' && row.to === undefined);
 }
 
-export function splitPlayerLog(records: readonly PlayerLogEntry[]): Pick<PlayerPromptHistory, 'publicLog' | 'privateLog'> {
+/**
+ * 滑动窗口裁剪历史聊天：所有天数的公开硬事件（死亡、提名、投票结果、处决等）永久保留，
+ * 普通聊天文本从第 3 天起仅保留最近 2 天（day >= minChatDay），防止长局上下文淹没导致后期降智。
+ */
+export function pruneOldChatEntries(records: readonly PlayerLogEntry[], minChatDay: number): readonly PlayerLogEntry[] {
+  if (minChatDay <= 1) return records;
+  return records.filter(row => row.kind !== 'chat' || row.day >= minChatDay);
+}
+
+export function splitPlayerLog(records: readonly PlayerLogEntry[], minChatDay = 0): Pick<PlayerPromptHistory, 'publicLog' | 'privateLog'> {
+  const retained = pruneOldChatEntries(records, minChatDay);
   const publicRows: PlayerLogEntry[] = [];
   const privateRows: PlayerLogEntry[] = [];
-  for (const row of records) {
+  for (const row of retained) {
     (isPublicPlayerLogEntry(row) ? publicRows : privateRows).push(row);
   }
   return { publicLog: groupPlayerLog(publicRows), privateLog: groupPlayerLog(privateRows) };

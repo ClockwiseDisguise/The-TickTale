@@ -385,17 +385,18 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(Object.keys(voteUser)).toEqual([
     'alignmentGuide', 'publicLog',
     'self', 'information',
-    'actions', 'privateLog',
+    'actions', 'privateLog', 'myPastStatements',
     'memory', 'strategy', 'mood',
     'taskGuide', 'task', 'contract',
   ]);
   expect(user.alignmentGuide).toBe(content.prompts.shared.alignments.good);
   const { task, contract, persona: personaBlock, mood: moodBlock, myPastStatements,
     roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = user;
-  const { task: voteTask, contract: voteContract, mood: voteMoodBlock,
+  const { task: voteTask, contract: voteContract, mood: voteMoodBlock, myPastStatements: votePastStatements,
     taskGuide: voteGuide, alignmentGuide: voteAlignment, publicLog: votePublicLog,
     privateLog: votePrivateLog, ...voteBlocks } = voteUser;
-  expect([voteAlignment, votePublicLog, votePrivateLog]).toEqual([alignmentGuide, publicLog, privateLog]);
+  expect([voteAlignment, votePublicLog, votePrivateLog, votePastStatements])
+    .toEqual([alignmentGuide, publicLog, privateLog, myPastStatements]);
   const { persona: _statePersona, log, ...stateBlocks } = context;
   expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
   expect(privateLog).toEqual([]);
@@ -582,10 +583,40 @@ it('extracts myPastStatements mechanically across channels and preserves public 
     { day: 1, phase: 'day', channel: 'direct', to: { kind: 'storyteller', name: '说书人' }, text: '私聊说书人' },
     { day: 2, phase: 'night', channel: 'evil', text: '邪恶阵营密聊' },
   ]);
-  expect(JSON.parse(turn2)).not.toHaveProperty('myPastStatements');
+  expect(JSON.parse(turn2).myPastStatements).toEqual(JSON.parse(turn1).myPastStatements);
   expect(JSON.parse(turn2).publicLog).toEqual(JSON.parse(turn1).publicLog);
   const volatileMarker = ',"self":';
   expect(turn1.slice(0, turn1.indexOf(volatileMarker))).toBe(turn2.slice(0, turn2.indexOf(volatileMarker)));
+});
+
+it('prunes chat older than yesterday on day 3 while keeping all death and public events', async () => {
+  const content = await playerContent();
+  const fixed = buildFixedPrompt(content, seat);
+  const log: PlayerContext['log'] = [
+    { id: 'c1', day: 1, phase: 'day', kind: 'chat', from: 2, text: '第一天公聊闲扯' },
+    { id: 'c2', day: 1, phase: 'day', kind: 'chat', from: 1, text: '我第一天发过言' },
+    { id: 'd1', day: 1, phase: 'day', kind: 'death', text: '3号在第一天被处决死亡' },
+    { id: 'p1', day: 1, phase: 'day', kind: 'public', text: '2号提名了3号' },
+    { id: 'c3', day: 2, phase: 'day', kind: 'chat', from: 2, text: '第二天公聊推理' },
+    { id: 'c4', day: 2, phase: 'day', kind: 'chat', from: 1, text: '我第二天推4号' },
+    { id: 'c5', day: 3, phase: 'day', kind: 'chat', from: 2, text: '第三天公聊总结' },
+  ];
+  const day3User = JSON.parse(buildPlayerMessages(content, fixed, {
+    ...context,
+    self: { ...context.self, day: 3 },
+    log,
+  }, speech)[1].content);
+  const flatPublic = expandHistory(day3User.publicLog) as Array<{ text?: string }>;
+  expect(flatPublic.map(entry => entry.text)).toEqual([
+    '3号在第一天被处决死亡',
+    '2号提名了3号',
+    '第二天公聊推理',
+    '我第二天推4号',
+    '第三天公聊总结',
+  ]);
+  expect(day3User.myPastStatements).toEqual([
+    { day: 2, phase: 'day', channel: 'public', text: '我第二天推4号' },
+  ]);
 });
 
 it('shares alignmentGuide and publicLog across speech and action families', async () => {

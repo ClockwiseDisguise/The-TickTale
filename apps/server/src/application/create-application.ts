@@ -59,10 +59,11 @@ function mapPublishedChat(publication: PublishedChat): AuthorizedSeatEvent {
 function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
   if (!game?.self) return null;
   const { seat, role, alignment, remaining, dayPolicy } = game.self;
-  const { dayNumber, phase, dayStage, pendingNomination, butlerVote, voting } = game;
-  return { dayNumber, phase, dayStage, pendingNomination, butlerVote, tallyConcealed: game.tallyConcealed,
+  const { dayNumber, phase, dayStage, pendingNomination, pendingExecution, nominations, butlerVote, voting } = game;
+  return { dayNumber, phase, dayStage, pendingNomination, pendingExecution, nominations, butlerVote, tallyConcealed: game.tallyConcealed,
     self: { seat, role, alignment, remaining, dayPolicy }, players: game.players.map(({ seat, alive, deadVoteAvailable }) => ({ seat, alive, deadVoteAvailable })),
     voting: voting ? { nominator: voting.nominator, nominee: voting.nominee, threshold: voting.threshold, visibility: voting.visibility,
+      order: voting.order, cursor: voting.cursor,
       ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, counted, votes })) } : null };
 }
 

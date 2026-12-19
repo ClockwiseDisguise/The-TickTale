@@ -1,7 +1,7 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, strategyStances,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, strategyStances, voteIntents,
   type PlayerActionRecord, type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
-  type PlayerTask,
+  type PlayerTask, type SeatBoardEntry,
 } from './types.js';
 import { array, boolean, integer, member, text, unique } from './validation.js';
 import { validPlayerCountRange } from '@ticktale/core';
@@ -34,6 +34,14 @@ function snapshotSelf(self: PlayerSelf): PlayerSelf {
       nominator: integer(voting.nominator), nominee: integer(voting.nominee),
       ...(voting.visibility === undefined ? {} : {visibility: member(voting.visibility, ['public', 'blind'] as const)}),
       ...(voting.threshold === undefined ? {} : { threshold: integer(voting.threshold, 0) }),
+      ...(voting.pendingExecution === undefined ? {} : { pendingExecution: voting.pendingExecution === null ? null : integer(voting.pendingExecution) }),
+      ...(voting.highestVotes === undefined ? {} : { highestVotes: voting.highestVotes === null ? null : integer(voting.highestVotes, 0) }),
+      ...(voting.votesToLead === undefined ? {} : { votesToLead: integer(voting.votesToLead, 0) }),
+      ...(voting.order === undefined ? {} : { order: snapshotSeats(voting.order) }),
+      ...(voting.cursor === undefined ? {} : { cursor: integer(voting.cursor, 0) }),
+      ...(voting.myOrderIndex === undefined ? {} : { myOrderIndex: integer(voting.myOrderIndex, 0) }),
+      ...(voting.confirmedYesVotes === undefined ? {} : { confirmedYesVotes: integer(voting.confirmedYesVotes, 0) }),
+      ...(voting.remainingVotersAfterMe === undefined ? {} : { remainingVotersAfterMe: integer(voting.remainingVotersAfterMe, 0) }),
       ...(voting.ballots === undefined ? {} : { ballots: voting.ballots.map(ballot => ({
         seat: integer(ballot.seat), raised: boolean(ballot.raised),
         ...(ballot.votes === undefined ? {} : {votes: integer(ballot.votes, 0)}),
@@ -104,9 +112,23 @@ function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
   };
 }
 
+function snapshotBoard(board: Readonly<Record<string, SeatBoardEntry>> | undefined): Readonly<Record<string, SeatBoardEntry>> | undefined {
+  if (board === undefined) return undefined;
+  const copy: Record<string, SeatBoardEntry> = {};
+  for (const [seatKey, entry] of Object.entries(board)) {
+    copy[seatKey] = {
+      ...(entry.claim === undefined ? {} : { claim: text(entry.claim) }),
+      ...(entry.note === undefined ? {} : { note: text(entry.note) }),
+      ...(entry.vote === undefined ? {} : { vote: member(entry.vote, voteIntents) }),
+    };
+  }
+  return copy;
+}
+
 function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState {
+  const board = snapshotBoard(memory.board);
   return {
-    memory: { notebook: text(memory.notebook) },
+    memory: { notebook: text(memory.notebook), ...(board === undefined ? {} : { board }) },
     strategy: {
       bluff: strategy.bluff === null ? null : snapshotBluff(strategy.bluff),
       stance: member(strategy.stance, strategyStances), disclose: member(strategy.disclose, disclosureModes),

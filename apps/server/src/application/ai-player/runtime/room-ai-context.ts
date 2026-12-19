@@ -21,16 +21,48 @@ function projectSelf({ game, names }: AuthorizedSeatHistory): PlayerSelf | undef
   const seatName = (seat: number) => bySeat.get(seat) ?? `${seat}号`;
   const { seat, role, alignment, remaining } = game.self;
   const { pendingNomination, voting, butlerVote } = game;
+  const votingView = voting ? (() => {
+    const pendingExecution = game.pendingExecution ?? null;
+    const leaderRecord = pendingExecution !== null && game.nominations
+      ? game.nominations.find(n => n.nominee === pendingExecution && n.result === 'passed' && typeof n.votes === 'number')
+      : undefined;
+    const highestVotes = leaderRecord && typeof leaderRecord.votes === 'number' && leaderRecord.votes >= 0
+      ? leaderRecord.votes
+      : null;
+    const votesToLead = highestVotes !== null ? highestVotes + 1 : voting.threshold;
+    const myOrderIndex = voting.order ? voting.order.indexOf(seat) : -1;
+    const confirmedYesVotes = voting.ballots.reduce(
+      (sum, ballot) => sum + (ballot.counted && ballot.raised ? (ballot.votes ?? 1) : 0),
+      0,
+    );
+    const remainingVotersAfterMe = voting.order && myOrderIndex >= 0
+      ? Math.max(0, voting.order.length - 1 - myOrderIndex)
+      : undefined;
+    return {
+      nominator: voting.nominator,
+      nominee: voting.nominee,
+      ...(voting.visibility ? { visibility: voting.visibility } : {}),
+      ...(voting.threshold !== undefined ? { threshold: voting.threshold } : {}),
+      pendingExecution,
+      highestVotes,
+      ...(votesToLead !== undefined ? { votesToLead } : {}),
+      ...(voting.order ? { order: voting.order } : {}),
+      ...(voting.cursor !== undefined ? { cursor: voting.cursor } : {}),
+      ...(myOrderIndex >= 0 ? { myOrderIndex } : {}),
+      confirmedYesVotes,
+      ...(remainingVotersAfterMe !== undefined ? { remainingVotersAfterMe } : {}),
+      ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({
+        seat, raised, ...(votes === undefined ? {} : { votes }), ...(counted !== undefined ? { counted } : {}),
+      })),
+    };
+  })() : undefined;
   return { seat, name: seatName(seat), role, alignment, alive: own.alive, day: game.dayNumber, phase: game.phase,
     ...(game.dayStage !== undefined ? { dayStage: game.dayStage } : {}),
     ...(game.tallyConcealed ? {tallyConcealed: true} : {}),
     ...(game.self.dayPolicy ? {dayPolicy: {...game.self.dayPolicy}} : {}),
     table: game.players.map(({ seat, alive }) => ({ seat, name: seatName(seat), alive })),
     ...(pendingNomination ? { pendingNomination: { nominator: pendingNomination.nominator, nominee: pendingNomination.nominee } } : {}),
-    ...(voting ? { voting: { nominator: voting.nominator, nominee: voting.nominee,
-      ...(voting.visibility ? {visibility: voting.visibility} : {}),
-      ...(voting.threshold !== undefined ? { threshold: voting.threshold } : {}),
-      ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, ...(votes === undefined ? {} : {votes}), ...(counted !== undefined ? { counted } : {}) })) } } : {}),
+    ...(votingView ? { voting: votingView } : {}),
     ...(butlerVote ? { butlerVote: { master: butlerVote.master, unlocked: butlerVote.unlocked } } : {}),
     ...(own.deadVoteAvailable !== undefined ? { deadVoteAvailable: own.deadVoteAvailable } : {}),
     ...(remaining === 0 || remaining === 1 ? { remaining } : {}),

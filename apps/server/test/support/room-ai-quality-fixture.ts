@@ -325,7 +325,9 @@ export async function runFiveSeat() {
       const withBallots = await table.until(view => !!view.voting && view.voting.order.every(seat =>
         view.voting!.ballots.some(ballot => ballot.seat === seat && ballot.raised === (seat !== nomination.nominee))), 'authorized ballots ' + day, 20);
       const votes = withBallots.voting!;
-      for (const _seat of votes.order) await table.send(table.owner, 'vote.advance', { voteId });
+      for (let step = votes.cursor; step < votes.order.length; step += 1) {
+        await table.send(table.owner, 'vote.advance', { voteId });
+      }
       const tallied = await table.until(view => !view.voting && !view.busy, 'tally ' + day);
       record(day, 'vote', { target: nomination.nominee, ballots: votes.ballots });
       if (tallied.pendingExecution !== nomination.nominee || tallied.nominations.at(-1)?.votes !== votes.order.length - 1) {

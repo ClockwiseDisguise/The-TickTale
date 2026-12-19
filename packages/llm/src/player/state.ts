@@ -1,6 +1,7 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds,
-  type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type StateScope, strategyStances,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, voteIntents,
+  type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type SeatBoardEntry,
+  type StateScope, strategyStances,
 } from './types.js';
 import { keys, member, object, optional, text } from './validation.js';
 
@@ -8,16 +9,40 @@ type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']
 
 export function createInitialPlayerState(_otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
   return {
-    memory: { notebook: '' },
+    memory: { notebook: '', board: {} },
     strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
     persona: { cardId: persona.cardId, mood: { kind: 'calm', intensity: 1 } },
   };
 }
 
-function parseMemory(value: unknown): NonNullable<PlayerStatePatch['memory']> {
+function parseBoard(value: unknown, scope: StateScope): Readonly<Record<string, SeatBoardEntry | null>> {
   const row = object(value);
-  keys(row, ['notebook'], 'update.memory');
-  return { ...optional(row, 'notebook', text) };
+  const validSeats = new Set(scope.seats.map(String));
+  const result: Record<string, SeatBoardEntry | null> = {};
+  for (const [seatKey, entry] of Object.entries(row)) {
+    if (!validSeats.has(seatKey)) throw new Error(`update.memory.board 含无效座号 ${seatKey}`);
+    if (entry === null) {
+      result[seatKey] = null;
+      continue;
+    }
+    const item = object(entry);
+    keys(item, ['claim', 'note', 'vote'], `update.memory.board.${seatKey}`);
+    result[seatKey] = {
+      ...optional(item, 'claim', text),
+      ...optional(item, 'note', text),
+      ...optional(item, 'vote', vote => member(vote, voteIntents)),
+    };
+  }
+  return result;
+}
+
+function parseMemory(value: unknown, scope: StateScope): NonNullable<PlayerStatePatch['memory']> {
+  const row = object(value);
+  keys(row, ['notebook', 'board'], 'update.memory');
+  return {
+    ...optional(row, 'notebook', text),
+    ...optional(row, 'board', board => parseBoard(board, scope)),
+  };
 }
 
 function sameBluffRole(before: PlayerBluff | null, patch: BluffPatch): before is PlayerBluff {
@@ -90,14 +115,34 @@ export function parseStatePatch(value: unknown, before: PlayerState, scope: Stat
   const row = object(value);
   keys(row, ['memory', 'strategy', 'persona'], 'update');
   return {
-    ...optional(row, 'memory', parseMemory),
+    ...optional(row, 'memory', value => parseMemory(value, scope)),
     ...optional(row, 'strategy', value => parseStrategy(value, before, scope)),
     ...optional(row, 'persona', parsePersona),
   };
 }
 
+function mergeBoard(
+  before: Readonly<Record<string, SeatBoardEntry>> | undefined,
+  patch: Readonly<Record<string, SeatBoardEntry | null>> | undefined,
+): Readonly<Record<string, SeatBoardEntry>> | undefined {
+  if (patch === undefined) return before;
+  const next: Record<string, SeatBoardEntry> = { ...(before ?? {}) };
+  for (const [seatKey, entry] of Object.entries(patch)) {
+    if (entry === null) {
+      delete next[seatKey];
+      continue;
+    }
+    next[seatKey] = { ...(next[seatKey] ?? {}), ...entry };
+  }
+  return next;
+}
+
 function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerStatePatch['memory']>): PlayerState['memory'] {
-  return { notebook: patch.notebook ?? before.notebook };
+  const board = mergeBoard(before.board, patch.board);
+  return {
+    notebook: patch.notebook ?? before.notebook,
+    ...(board === undefined ? {} : { board }),
+  };
 }
 
 function mergeBluff(before: PlayerBluff | null, patch: BluffPatch | null | undefined): PlayerBluff | null {

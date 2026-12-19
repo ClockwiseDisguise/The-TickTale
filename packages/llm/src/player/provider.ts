@@ -1,6 +1,6 @@
 import { createModelTrace, resolveTraceProvider, type ModelTraceObserver } from '../client/model-trace.js';
 import {
-  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
+  ChatCompletionError, DEFAULT_CHAT_TIMEOUT_MS, isOpenAiReasoningModel, observeModelRequest, requestChatCompletion, resolveChatThinking, resolveMaxOutputTokens,
   type AbortSignalLike, type ChatFetch, type ChatThinkingMode, type LlmModelCredential, type ModelAttemptGate,
   type ModelAttemptReservation, type ModelAttemptWeight, type ModelRequestObserver, type PromptMessage, type RequestAttempt,
 } from '../client/chat-completion.js';
@@ -18,6 +18,7 @@ import type {
 export const DEFAULT_PLAYER_MAX_TOKENS = 4096;
 const DEFAULT_PLAYER_THINKING_MAX_TOKENS = 8192;
 const DEFAULT_PLAYER_DECISION_MAX_TOKENS = 512;
+const DEFAULT_PLAYER_REASONING_DECISION_MAX_TOKENS = 2048;
 const DEFAULT_PLAYER_TURN_BUDGET_MS = 30_000;
 const DEFAULT_PLAYER_THINKING_TIMEOUT_MS = 60_000;
 const THINKING_WINDOW_MARGIN_MS = 5_000;
@@ -279,8 +280,15 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         // A format retry needs final JSON, not a second full reasoning trace. Keep
         // the original turn deadline even though this physical attempt is faster.
         const attemptThinking = isRepair && effectiveThinking === 'enabled' && canDisableThinking ? 'disabled' : effectiveThinking;
+        const attemptReasoningEffort = lightweightDecision && !canDisableThinking && isOpenAiReasoningModel(credential.model)
+          && (credential.capabilities?.reasoningEfforts.includes('low') ?? true)
+          ? 'low' as const
+          : credential.reasoningEffort;
+        const decisionCeiling = isOpenAiReasoningModel(credential.model) || attemptThinking === 'enabled'
+          ? DEFAULT_PLAYER_REASONING_DECISION_MAX_TOKENS
+          : DEFAULT_PLAYER_DECISION_MAX_TOKENS;
         const maxTokens = lightweightDecision ? Math.min(
-          DEFAULT_PLAYER_DECISION_MAX_TOKENS, explicitMaxTokens ?? Infinity,
+          decisionCeiling, explicitMaxTokens ?? Infinity,
           credential.maxTokens ?? Infinity, credential.capabilities?.maxOutputTokens ?? Infinity,
         ) : resolveMaxOutputTokens({ ...credential, maxTokens: explicitMaxTokens ?? credential.maxTokens },
           attemptThinking === 'enabled' ? DEFAULT_PLAYER_THINKING_MAX_TOKENS : DEFAULT_PLAYER_MAX_TOKENS);
@@ -330,7 +338,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
               ensureActive(attemptDeadline, signal);
               if (speechWindowClosed()) throw new ChatCompletionError('timeout', '发言窗口剩余时间不足');
             },
-            ...credential, messages, maxTokens, temperature, thinking: attemptThinking,
+            ...credential,
+            ...(attemptReasoningEffort === undefined ? {} : { reasoningEffort: attemptReasoningEffort }),
+            messages, maxTokens, temperature, thinking: attemptThinking,
             fetch: guardedFetch, reserveAttempt: reserve,
             timeoutMs: Math.max(1, attemptDeadline - now()), signal: activeSignal,
             onRequestFinished: observer.onRequestFinished,

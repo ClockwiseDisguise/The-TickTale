@@ -350,6 +350,17 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       state.wasUnableToRaise = !plan.task.canRaise;
       state.consideredSpeechSeq = state.nomineeSpeechSeq;
       localVote = shortcut();
+      if (!localVote && !state.tried) {
+        const voting = current(host.seat)?.game?.voting;
+        if (voting) {
+          const myIndex = voting.order.indexOf(host.seat.seat);
+          const stepsAhead = myIndex >= 0 ? myIndex - voting.cursor : 0;
+          const msUntilMyTurn = plan.deadlineAt !== undefined ? plan.deadlineAt - now() : 0;
+          // 顺时针看票再落票：顺位靠后的 AI 等指针临近自己（2 席内或 10 秒内）再调模型，
+          // 这样能真实看到前面已定格的举手票数，避免第 0 秒全员盲投。
+          if (stepsAhead > 2 && msUntilMyTurn > 10_000) return;
+        }
+      }
     } else if (!forced(plan.task)) {
       const revision = host.seat.revision();
       const phase = phaseKey(current(host.seat)!.game!);

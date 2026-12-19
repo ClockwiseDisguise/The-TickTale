@@ -227,8 +227,13 @@ describe('buildTurnContract', () => {
   it('exposes only seat and roleId definitions in the contract', () => {
     const schema = buildTurnContract(speech, initial(), scope);
     expect(Object.keys(schema.$defs)).toEqual(['seat', 'roleId']);
-    expect(schema.properties.update.properties.memory).toEqual({
-      type: 'object', additionalProperties: false, properties: { notebook: { type: 'string' } },
+    expect(schema.properties.update.properties.memory).toMatchObject({
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        notebook: { type: 'string' },
+        board: { type: 'object', additionalProperties: { oneOf: [{ type: 'null' }, { type: 'object' }] } },
+      },
     });
   });
 

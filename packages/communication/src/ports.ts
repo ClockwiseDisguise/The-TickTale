@@ -37,10 +37,12 @@ export type AuthorizedSeatEvent = { readonly publishOrder: number } & (
       readonly state: 'received' | 'completed' }
 );
 
-type SeatSnapshot = Pick<GameDto, 'dayNumber' | 'phase' | 'dayStage' | 'pendingNomination' | 'butlerVote' | 'tallyConcealed'> & {
+type SeatSnapshot = Pick<GameDto, 'dayNumber' | 'phase' | 'dayStage' | 'pendingNomination' | 'butlerVote' | 'tallyConcealed'>
+  & Partial<Pick<GameDto, 'pendingExecution' | 'nominations'>> & {
   readonly self: Pick<NonNullable<GameDto['self']>, 'seat' | 'role' | 'alignment' | 'remaining' | 'dayPolicy'>;
   readonly players: readonly Pick<GameDto['players'][number], 'seat' | 'alive' | 'deadVoteAvailable'>[];
-  readonly voting: (Pick<VotingDto, 'nominator' | 'nominee' | 'threshold' | 'visibility'> & {
+  readonly voting: (Pick<VotingDto, 'nominator' | 'nominee' | 'threshold' | 'visibility'>
+    & Partial<Pick<VotingDto, 'order' | 'cursor'>> & {
     readonly ballots: readonly Pick<VotingDto['ballots'][number], 'seat' | 'raised' | 'counted' | 'votes'>[];
   }) | null;
 };

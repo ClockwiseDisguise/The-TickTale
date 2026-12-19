@@ -14,7 +14,7 @@ describe('player state', () => {
   it('initializes empty notebook and keeps persona text out of runtime state', () => {
     const before = createInitialPlayerState([2, 4], persona);
     expect(before).toEqual({
-      memory: { notebook: '' },
+      memory: { notebook: '', board: {} },
       strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
       persona: { cardId: 'pink-elf', mood: { kind: 'calm', intensity: 1 } },
     });
@@ -42,9 +42,41 @@ describe('player state', () => {
       memory: { notebook: '[D1公聊] 4号认领厨师\n[推演] 世界A：4号真则2号假' },
       persona: { mood: { kind: 'eager' } },
     }, scope);
-    expect(after.memory).toEqual({ notebook: '[D1公聊] 4号认领厨师\n[推演] 世界A：4号真则2号假' });
+    expect(after.memory).toEqual({ notebook: '[D1公聊] 4号认领厨师\n[推演] 世界A：4号真则2号假', board: {} });
     expect(after.persona).toEqual({ ...persona, mood: { kind: 'eager', intensity: 3 } });
     expect(before.memory.notebook).toBe('[D1公聊] 4号认领厨师');
+  });
+
+  it('merges memory.board incrementally per seat, deletes with null, and rejects invalid seats or votes', () => {
+    const step1 = applyStatePatch(initial(), {
+      memory: {
+        board: {
+          '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'hold' },
+          '4': { claim: '厨师', vote: 'push' },
+        },
+      },
+    }, scope);
+    expect(step1.memory.board).toEqual({
+      '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'hold' },
+      '4': { claim: '厨师', vote: 'push' },
+    });
+    const step2 = applyStatePatch(step1, {
+      memory: {
+        board: {
+          '2': { vote: 'willing' },
+          '4': null,
+        },
+      },
+    }, scope);
+    expect(step2.memory.board).toEqual({
+      '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'willing' },
+    });
+    expect(() => applyStatePatch(step2, {
+      memory: { board: { '99': { vote: 'push' } } },
+    }, scope)).toThrow();
+    expect(() => applyStatePatch(step2, {
+      memory: { board: { '2': { vote: 'kill' as unknown as 'push' } } },
+    }, scope)).toThrow();
   });
 
   it('clears notebook, bluff and push using their explicit empty values', () => {

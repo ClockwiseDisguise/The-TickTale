@@ -28,8 +28,21 @@ export interface PlayerSelf {
   readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
   readonly tallyConcealed?: true;
   readonly dayPolicy?: import('@ticktale/core').ResolvedDayPolicy;
-  readonly voting?: { readonly visibility?: 'blind' | 'public'; readonly nominator: number; readonly nominee: number; readonly threshold?: number;
-    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly votes?: number; readonly counted?: boolean }[] };
+  readonly voting?: {
+    readonly visibility?: 'blind' | 'public';
+    readonly nominator: number;
+    readonly nominee: number;
+    readonly threshold?: number;
+    readonly pendingExecution?: number | null;
+    readonly highestVotes?: number | null;
+    readonly votesToLead?: number;
+    readonly order?: readonly number[];
+    readonly cursor?: number;
+    readonly myOrderIndex?: number;
+    readonly confirmedYesVotes?: number;
+    readonly remainingVotersAfterMe?: number;
+    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly votes?: number; readonly counted?: boolean }[];
+  };
   readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
   readonly deadVoteAvailable?: boolean;
   readonly remaining?: 0 | 1;
@@ -79,9 +92,18 @@ export const strategyStances = ['push', 'watch', 'defend'] as const;
 export const disclosureModes = ['full', 'half', 'fake', 'others-only'] as const;
 export const moodKinds = ['calm', 'pressed', 'angry', 'eager', 'uneasy'] as const;
 export const moodIntensities = [1, 2, 3] as const;
+export const voteIntents = ['push', 'willing', 'hold', 'avoid'] as const;
+export type VoteIntent = typeof voteIntents[number];
+
+export interface SeatBoardEntry {
+  readonly claim?: string;
+  readonly note?: string;
+  readonly vote?: VoteIntent;
+}
 
 export interface PlayerMemory {
   readonly notebook: string;
+  readonly board?: Readonly<Record<string, SeatBoardEntry>>;
 }
 
 export interface PlayerBluff {
@@ -130,7 +152,10 @@ export interface PlayerContext extends PlayerState {
 }
 
 export interface PlayerStatePatch {
-  readonly memory?: Partial<PlayerMemory>;
+  readonly memory?: {
+    readonly notebook?: string;
+    readonly board?: Readonly<Record<string, SeatBoardEntry | null>>;
+  };
   readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
     readonly bluff?: Partial<PlayerBluff> | null;
   };

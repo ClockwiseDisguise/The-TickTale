@@ -103,11 +103,14 @@ export function buildPlayerMessages(
   options?: { readonly repair?: boolean; readonly repairReason?: string | DecisionCandidateError },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
   const { self, information, actions, log, memory, strategy, persona } = context;
-  const { publicLog, privateLog } = splitPlayerLog(log);
+  // 第 3 天起自动丢弃更早的旧聊天文本，只保留昨天+今天的聊天，所有天数的死亡/提名/处决硬事件永久保留。
+  const minChatDay = self.day >= 3 ? self.day - 1 : 0;
+  const { publicLog, privateLog } = splitPlayerLog(log, minChatDay);
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const { shared, action } = content.prompts;
   const isSpeech = task.kind === 'speech';
+  const includeOwnStatements = isSpeech || task.kind === 'vote' || task.kind === 'nominate';
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
   const seats = self.table.map(seat => seat.seat);
   const ineligibleSeats = task.kind === 'nominate' ? seats.filter(seat => !task.candidates.includes(seat)) : [];
@@ -127,7 +130,7 @@ export function buildPlayerMessages(
     ? { maxBubbles, summary, traits, style, stress, rewrites, avoid }
     : undefined;
   const thinkingBudgetHint = isSpeech && self.day >= 3
-    ? '当前已进入中后期（第 3 天及以后），内部思考请简练收敛：直接抓最核心的 1–2 条矛盾与最终结论，不要反复枚举细枝末节或逐字推敲措辞，留足输出预算写出完整合法的 JSON。'
+    ? '当前已进入中后期（第 3 天及以后），早期旧聊天已自动折叠：请优先核对 memory.board 座位账本与近两天硬冲突，同步更新有变化的座位与投票意愿，留足输出预算写出完整合法的 JSON。'
     : undefined;
   return [
     { role: 'system', content: fixed.system },
@@ -139,7 +142,7 @@ export function buildPlayerMessages(
       ...(isSpeech ? { roleStrategies: fixed.roleStrategies } : roleAction ? { roleAction } : {}),
       actions: groupPlayerHistory(actions),
       privateLog,
-      ...(isSpeech && { myPastStatements: extractOwnStatements(log, self.seat) }),
+      ...(includeOwnStatements && { myPastStatements: extractOwnStatements(log, self.seat, minChatDay) }),
       memory,
       strategy,
       mood: persona.mood,
