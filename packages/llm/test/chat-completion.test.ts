@@ -349,3 +349,29 @@ it('accepts zero token counts and reports network failure once', async () => {
   expect(receipts).toEqual([{ usage: { inputTokens: 0, outputTokens: 0 }, durationMs: expect.any(Number) },
     { usage: null, durationMs: expect.any(Number) }]);
 });
+
+it('uses max_completion_tokens and omits temperature and thinking for OpenAI GPT-5/GPT-6 reasoning models', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  await requestChatCompletion({
+    baseUrl: 'https://api.openai.com/v1/chat/completions',
+    apiKey: 'sk-test',
+    model: 'gpt-6-luna',
+    messages: [{ role: 'user', content: 'hi' }],
+    thinking: 'enabled',
+    reasoningEffort: 'low',
+    capabilities: { thinking: true, reasoningEfforts: ['low', 'high'] },
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"ok":true}' } }] }) };
+    },
+  });
+  expect(bodies[0]).toMatchObject({
+    model: 'gpt-6-luna',
+    max_completion_tokens: 4096,
+    reasoning_effort: 'low',
+    response_format: { type: 'json_object' },
+  });
+  expect(bodies[0]).not.toHaveProperty('max_tokens');
+  expect(bodies[0]).not.toHaveProperty('temperature');
+  expect(bodies[0]).not.toHaveProperty('thinking');
+});

@@ -138,6 +138,19 @@ const runtime = globalThis as unknown as TimerApi & {
   AbortController?: AbortControllerConstructor;
 };
 
+const OPENAI_REASONING_MODEL = /^(?:openai\/)?(?:gpt-(?:[5-9]|\d{2,})|o[134](?:$|[-.]))/i;
+const OPENAI_OFFICIAL_ENDPOINT = /^https:\/\/api\.openai\.com(?:\/|$)/i;
+
+/**
+ * OpenAI 原生推理系列（o1/o3/o4、GPT-5/GPT-6+）在 /v1/chat/completions 上：
+ * 1) 使用 max_completion_tokens（不接受 max_tokens）；
+ * 2) 不接受自定义 temperature；
+ * 3) 通过 reasoning_effort 控制思考深度，不接受非标准的 thinking: { type } 字段。
+ */
+export function isOpenAiReasoningModel(model: string): boolean {
+  return OPENAI_REASONING_MODEL.test(model.trim());
+}
+
 /** 统一实际模式，供请求、回合截止时间和连接测试使用。 */
 export function resolveChatThinking(request: LlmModelCredential): ChatThinkingMode | undefined {
   const capabilities = request.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES;
@@ -162,7 +175,10 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   const supportedEffort = request.reasoningEffort !== undefined && capabilities.reasoningEfforts.includes(request.reasoningEffort)
     ? request.reasoningEffort : undefined;
   const thinking = resolveChatThinking({ ...request, baseUrl: url });
-  const requestedMaxTokens = resolveMaxOutputTokens(request, thinking === 'enabled' ? MIN_MAX_TOKENS_WITH_THINKING : DEFAULT_CHAT_MAX_TOKENS);
+  const openAiReasoning = isOpenAiReasoningModel(request.model);
+  const omitThinkingField = openAiReasoning || OPENAI_OFFICIAL_ENDPOINT.test(url);
+  const thinkingLike = thinking === 'enabled' || openAiReasoning;
+  const requestedMaxTokens = resolveMaxOutputTokens(request, thinkingLike ? MIN_MAX_TOKENS_WITH_THINKING : DEFAULT_CHAT_MAX_TOKENS);
   if (!Number.isSafeInteger(requestedMaxTokens) || requestedMaxTokens < 1) {
     throw new ChatCompletionError('invalid-request', 'maxTokens 必须是正整数');
   }
@@ -174,7 +190,7 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
     throw new ChatCompletionError('invalid-request', 'temperature 必须在 0 到 2 之间');
   }
-  const timeoutMs = request.timeoutMs ?? (thinking === 'enabled' ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
+  const timeoutMs = request.timeoutMs ?? (thinkingLike ? MIN_TIMEOUT_MS_WITH_THINKING : DEFAULT_CHAT_TIMEOUT_MS);
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
     throw new ChatCompletionError('invalid-request', 'timeoutMs 必须是正数');
   }
@@ -218,10 +234,9 @@ export async function requestChatCompletion(request: ChatCompletionRequest): Pro
         body: JSON.stringify({
           model: request.model,
           messages: request.messages,
-          max_tokens: maxTokens,
-          temperature,
-          ...(thinking === undefined || !capabilities.thinking ? {} : { thinking: { type: thinking } }),
-          ...(thinking === 'enabled' && supportedEffort !== undefined ? { reasoning_effort: supportedEffort } : {}),
+          ...(openAiReasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens, temperature }),
+          ...(omitThinkingField || thinking === undefined || !capabilities.thinking ? {} : { thinking: { type: thinking } }),
+          ...(thinkingLike && supportedEffort !== undefined ? { reasoning_effort: supportedEffort } : {}),
           stream: false,
           response_format: { type: 'json_object' },
         }),
